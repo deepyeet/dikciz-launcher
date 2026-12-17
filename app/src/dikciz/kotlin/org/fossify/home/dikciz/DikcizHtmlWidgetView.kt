@@ -427,7 +427,7 @@ internal class DikcizHtmlWidgetView(
         }
         isReleased = true
         val address = widgetContext.optString("address")
-        if (address.isNotEmpty()) DikcizSensorStreams.stopOwner("html:" + address)
+        if (address.isNotEmpty()) DikcizSensorStreams.stopOwner("htmlWidget:" + address)
         generation++
         releaseCommandBridge()
         webView.stopLoading()

@@ -58,8 +58,8 @@ internal object DikcizSensorStreams {
     private const val CHECK_MS = 250L
     private const val MIN_STALL_MS = 2_000L
     private const val FOREGROUND_START_GRACE_MS = 5_000L
-    private const val OWNER_LOCAL = "local-owner"
-    private const val APP_PREFIX = "app:"
+    private const val OWNER_LOCAL = "ownerUi:local"
+    private const val APP_PREFIX = "customApp:"
     private const val ACTIVE = "active"
     private const val STOPPED = "stopped"
 
@@ -91,8 +91,10 @@ internal object DikcizSensorStreams {
         (manager.getSensorList(Sensor.TYPE_ALL) + manager.getDynamicSensorList(Sensor.TYPE_ALL)).distinct()
 
     fun execute(context: Context, command: DikcizAutomationCommand): JSONObject {
-        val owner = command.access?.let { "remote:" + it.id }
-            ?: command.actor?.effective?.label
+        // Canonical actor label everywhere (kind:id, token id for
+        // tokens): stopOwner/stopMissingOwners match the same strings.
+        val owner = command.actor?.effective?.label
+            ?: command.access?.id
             ?: DikcizOperations.currentActor()
             ?: OWNER_LOCAL
         return when (command.type) {

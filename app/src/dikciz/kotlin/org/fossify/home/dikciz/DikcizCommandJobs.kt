@@ -144,7 +144,21 @@ internal object DikcizCommandJobs {
                     persist(record)
                 }
                 logger.info("command_job_started", mapOf("job_id" to id, "command_type" to command.getString("type")))
-                val reply = DikcizLocalCommands.execute(DikcizActor.job(id, origin), command, access, readOnly)
+                // Fresh policy/activation recheck: a script/rule origin
+                // is rebuilt from current configuration at execution
+                // time. A script disabled, deactivated or narrowed
+                // after submission does not execute with stale grants.
+                val freshOrigin = freshOrigin(context, origin)
+                val reply = if (freshOrigin == null) {
+                    DikcizLocalCommands.Reply(
+                        JSONObject().put("type", "error")
+                            .put("code", DikcizActorPipeline.ERROR_DENIED)
+                            .put("message", "Originating script is no longer active"),
+                        command.getString("type"),
+                    ) {}
+                } else {
+                    DikcizLocalCommands.execute(DikcizActor.job(id, freshOrigin), command, access, readOnly)
+                }
                 synchronized(this) {
                     val response = reply.response
                     record.put("response", response).put("outcomeKnown", true)
@@ -168,6 +182,31 @@ internal object DikcizCommandJobs {
         tasks[id] = task
         executor.execute(task)
         return metadata(record).put("deduplicated", false)
+    }
+
+    /**
+     * Rebuild a script/rule origin from current configuration, or null
+     * when it may no longer run. Other origins (owner, token, widget,
+     * custom app) pass through; token currency is rechecked by the
+     * pipeline at execution.
+     */
+    private fun freshOrigin(context: Context, origin: DikcizActor): DikcizActor? {
+        val effective = origin.effective
+        if (effective.kind !in setOf(DikcizActorKind.Script, DikcizActorKind.Rule)) return origin
+        val configuration = runCatching { HomeConfigStore(context).loadOrCreate() }.getOrNull()
+            ?: return null
+        val script = configuration.scripts.firstOrNull { it.id == effective.id } ?: return null
+        if (!script.enabled) return null
+        val automation = configuration.automation.scripts
+            .firstOrNull { it.scriptID == script.id && it.enabled } ?: return null
+        if (!DikcizActivationPins.isScriptActive(context, configuration, script.id)) return null
+        val policy = configuration.automation.policy(automation.policyID) ?: return null
+        val grants = policy.actions.map(DikcizAutomationActionCapability::persistedValue).toSet()
+        return if (effective.kind == DikcizActorKind.Rule) {
+            DikcizActor.rule(script.id, grants)
+        } else {
+            DikcizActor.script(script.id, grants)
+        }
     }
 
     private fun cancel(record: JSONObject): JSONObject {

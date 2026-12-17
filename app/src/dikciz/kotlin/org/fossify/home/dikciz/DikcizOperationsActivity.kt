@@ -383,7 +383,7 @@ internal class DikcizOperationsActivity : Activity() {
 
     private fun friendlyActor(value: String): String = when {
         value in setOf("owner", "Owner", "local-owner") -> "You"
-        value.startsWith("html:") -> "Widget · " + value.substringAfter('-').replace('-', ' ')
+        value.startsWith("htmlWidget:") -> "Widget · " + value.substringAfter('-').replace('-', ' ')
         value.startsWith("lua:") -> "Script · " + value.substringAfter(':').replace('-', ' ')
         value == "chat" || value.startsWith("chat:") -> "Assistant (removed)"
         value == "remote-owner" -> "Remote owner"

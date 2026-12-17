@@ -1543,7 +1543,7 @@ internal class DikcizAutomationRuntime(
         const val REASON_TARGET_UNAVAILABLE = "target_unavailable"
         const val RESOLVE_ACTIVITY_FLAGS = PackageManager.MATCH_DEFAULT_ONLY
         const val REASON_SCRIPT_DISABLED = "script_disabled"
-        const val LOCAL_COMMAND_OWNER_PREFIX = "lua:"
+        const val LOCAL_COMMAND_OWNER_PREFIX = "script:"
         const val MESSAGE_OWNER_SCRIPT_DISABLED = "The owner script is no longer enabled."
         const val REASON_SUBSCRIPTION_MISMATCH = "subscription_mismatch"
         const val STATUS_ACTION_REJECTED_PREFIX = "Action rejected: "

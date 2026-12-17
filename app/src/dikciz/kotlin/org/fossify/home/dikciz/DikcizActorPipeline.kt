@@ -102,6 +102,18 @@ internal object DikcizActorPipeline {
         safeMode: Boolean = false,
     ): DikcizCommandCell? {
         val effective = actor.effective
+        // autoRequestPermissions prompts the owner: placed content and
+        // unattended scripts/rules may never trigger owner prompts.
+        // Owner and scoped-token recovery flows keep it.
+        if (request?.optBoolean("autoRequestPermissions") == true &&
+            effective.kind in setOf(
+                DikcizActorKind.Script, DikcizActorKind.Rule,
+                DikcizActorKind.HtmlWidget, DikcizActorKind.CustomApp,
+                DikcizActorKind.Gesture,
+            )
+        ) {
+            throw denied(type, "autoRequestPermissions is not available to ${effective.label}")
+        }
         val cell = DikcizCommandRegistry.cellFor(type, DikcizCommandRegistry.selectors(type, request))
         if (safeMode && cell?.safeModeAllowed != true && type != "tap") {
             throw denied(type, "safe mode blocks this operation")

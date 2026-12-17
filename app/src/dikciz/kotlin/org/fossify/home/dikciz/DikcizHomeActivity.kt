@@ -13360,7 +13360,7 @@ class DikcizHomeActivity : Activity() {
         const val EVENT_WIDGET_CONFIGURATION_REJECTED = "widget_configuration_rejected"
         const val EVENT_WIDGET_CONFIGURATION_REQUESTED = "widget_configuration_requested"
         const val EVENT_WIDGET_DELETED = "widget_deleted"
-        const val LOCAL_HTML_COMMAND_OWNER_PREFIX = "html:"
+        const val LOCAL_HTML_COMMAND_OWNER_PREFIX = "htmlWidget:"
         const val EVENT_WIDGET_DELETION_REJECTED = "widget_deletion_rejected"
         const val EVENT_WIDGET_ID_GENERATION_REJECTED = "widget_id_generation_rejected"
         const val EVENT_PAGE_GRID_REJECTED = "page_grid_rejected"

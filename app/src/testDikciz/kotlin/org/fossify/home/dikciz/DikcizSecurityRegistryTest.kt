@@ -102,13 +102,27 @@ class DikcizSecurityRegistryTest {
         val safeTypes = DikcizCommandRegistry.SAFE_MODE_TYPES
         for (type in listOf(
             "contentQuery", "notificationsList", "clipboardGet", "locationGet",
-            "fileRead", "simList", "eventJournalRead", "backupList",
+            "fileRead", "simList", "eventJournalRead", "backupList", "scriptLogs",
         )) {
             assertFalse(type, type in safeTypes)
         }
         for (type in listOf("configReplace", "configSeed", "reset", "restart", "configValidate")) {
             assertTrue(type, type in safeTypes)
         }
+        // Foreground usage is a content read, not safe-mode recovery.
+        val foreground = DikcizCommandRegistry.CELLS.single {
+            it.type == "appCatalogue" && it.predicate["sort"] == "foreground"
+        }
+        assertFalse(foreground.safeModeAllowed)
+        // autoRequestPermissions: placed content/scripts never prompt owner.
+        val widget = DikcizActor.htmlWidget("1H1V-w")
+        assertFalse(DikcizActorPipeline.allowsCommand(
+            widget, "deviceInfo",
+            org.json.JSONObject().put("autoRequestPermissions", true),
+        ))
+        assertTrue(DikcizActorPipeline.allowsCommand(
+            widget, "deviceInfo", org.json.JSONObject(),
+        ))
     }
 
     @Test

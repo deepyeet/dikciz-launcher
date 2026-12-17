@@ -390,7 +390,7 @@ internal object DikcizCustomApps {
         try {
             val configuration = HomeConfigStore(context).loadOrCreate()
             val script = DikcizLuaScript(app.id, app.title, true, app.source, 1, app.state, app.language)
-            val event = DikcizAutomationEvent(DikcizAutomationEventType.Custom, "app:" + app.id, System.currentTimeMillis(), name,
+            val event = DikcizAutomationEvent(DikcizAutomationEventType.Custom, "customApp:" + app.id, System.currentTimeMillis(), name,
                 JSONObject(payload.toString()), customEventName = name)
             val replies = mutableListOf<DikcizLocalCommands.Reply>()
             val execute = if (app.language == DikcizScriptLanguage.JavaScript) javascript::executeEvent else lua::executeEvent
@@ -433,7 +433,7 @@ internal object DikcizCustomApps {
                     }
                     run.put("outcome", "completed").put("status", result.status ?: JSONObject.NULL)
                     result.actions.filterIsInstance<DikcizLuaAutomationAction.EmitEvent>().forEach { action ->
-                        if (!DikcizAutomationEventBus.enqueueCustomEvent(context, action.eventName, "app:" + app.id, action.payload, action.coalescingKey, 1)) {
+                        if (!DikcizAutomationEventBus.enqueueCustomEvent(context, action.eventName, "customApp:" + app.id, action.payload, action.coalescingKey, 1)) {
                             DikcizNativeCommands.failure("event_rejected", "App output event was rejected")
                         }
                     }
