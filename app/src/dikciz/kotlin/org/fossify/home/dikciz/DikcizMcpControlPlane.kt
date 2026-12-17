@@ -466,30 +466,6 @@ internal class DikcizMcpControlPlane(
         return jsonRpcError(requestID, JSON_RPC_INTERNAL_ERROR, MESSAGE_RESOURCE_FAILED)
     }
 
-    internal fun executeOwnerRequest(method: String, params: JSONObject, readOnly: Boolean): JSONObject {
-        return when (method) {
-            "tools/list" -> toolsListResult(readOnly)
-            "tools/call" -> try {
-                DikcizOperations.withDefaultActor("chat") {
-                    callTool(JSONObject().put("params", params), null, readOnly, remote = false)
-                }
-            } catch (exception: McpHttpException) {
-                toolFailure(exception.message.orEmpty(), exception.reason)
-            }
-            "tools/responseRecorded" -> {
-                if (readOnly) requireReadOnlyCommand(TOOL_COMMANDS[params.getString(KEY_NAME)].orEmpty(), JSONObject())
-                val result = params.getJSONObject(KEY_RESULT)
-                if (!result.optBoolean(KEY_IS_ERROR)) {
-                    target.responseSent(TOOL_COMMANDS.getValue(params.getString(KEY_NAME)), result.getJSONObject(KEY_STRUCTURED_CONTENT))
-                }
-                JSONObject()
-            }
-            "resources/list" -> resources.list(params)
-            "resources/read" -> resources.read(params)
-            else -> throw IllegalArgumentException("Unsupported local MCP method")
-        }
-    }
-
     private fun toolsListResult(readOnly: Boolean = false, access: DikcizRemoteAccess? = null): JSONObject =
         DikcizRemotePolicy.filterCatalogue(toolCatalogue(readOnly), access)
 
@@ -1648,7 +1624,7 @@ internal class DikcizMcpControlPlane(
             if (!allowed || request.optBoolean(DikcizPermissionRequests.KEY_AUTO_REQUEST)) {
                 throw DikcizAutomationRequestException(
                     ERROR_READ_ONLY_VIOLATION,
-                    "Read-only mode blocks this operation. The owner can change access in chat model settings.",
+                    "Read-only mode blocks this operation.",
                 )
             }
         }

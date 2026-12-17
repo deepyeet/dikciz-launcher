@@ -152,9 +152,6 @@ class DikcizHomeActivity : Activity() {
     private lateinit var dikcizThemeStore: DikcizThemeStore
     private lateinit var automationControlPlane: DikcizAutomationControlPlane
     private lateinit var mcpControlPlane: DikcizMcpControlPlane
-    private val chatBadgeObserver: () -> Unit = {
-        launcherControl.setChatUnread(DikcizChatRuntime.get(applicationContext).store.conversations().sumOf { it.getInt("unread") })
-    }
     private val deviceFiles by lazy { DikcizDeviceFiles(this, dikcizLogger) }
     private val nativeData by lazy { DikcizNativeData(this, dikcizLogger) }
     private lateinit var dikcizLogger: DikcizLogger
@@ -239,6 +236,7 @@ class DikcizHomeActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DikcizLegacyChatCleanup.runOnce(applicationContext)
         setContentView(R.layout.activity_dikciz_home)
         bindViews()
         prepareStartupBrand(savedInstanceState)
@@ -385,8 +383,6 @@ class DikcizHomeActivity : Activity() {
             { request, authorization, readOnly, remote -> automationControlPlane.executeLocalCommand(request, authorization, readOnly, remote) },
             DikcizMcpResources(assets, dikcizLogger),
         )
-        DikcizChatRuntime.get(applicationContext).attachMcp(automationInstanceID, mcpControlPlane::executeOwnerRequest)
-        DikcizChatRuntime.get(applicationContext).observe(chatBadgeObserver)
         DikcizAutomationEventBus.setHtmlDomPatchListener(applicationContext, ::patchRenderedHtmlDom)
         DikcizDeviceAccessActivity.attachHost(automationInstanceID, ::publishAutomationUIRendered)
         ContextCompat.registerReceiver(
@@ -435,8 +431,6 @@ class DikcizHomeActivity : Activity() {
                 dikcizLogger.warn("journey_resume_rejected", mapOf("code" to exception.code))
             }
         }
-        val chat = DikcizChatRuntime.get(applicationContext)
-        if (!isSafeMode && (chat.busy() || chat.hasRules())) DikcizChatService.start(applicationContext)
         openRequestedDeviceAccessSetup()
     }
 
@@ -444,7 +438,6 @@ class DikcizHomeActivity : Activity() {
         super.onResume()
         isActivityResumed = true
         mainHandler.post { showPendingPermissionRequest() }
-        DikcizChatService.showShortcut(applicationContext)
     }
 
     override fun onPause() {
@@ -455,7 +448,6 @@ class DikcizHomeActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        DikcizChatService.showShortcut(applicationContext)
         mainHandler.post { if (!isFinishing && !isDestroyed) showPendingPermissionRequest() }
         hasPendingDefaultHomePageSelection = isLauncherHomeIntent()
         dikcizLogger.info(
@@ -496,8 +488,6 @@ class DikcizHomeActivity : Activity() {
 
     override fun onDestroy() {
         unregisterReceiver(appGroupPackageReceiver)
-        DikcizChatRuntime.get(applicationContext).unobserve(chatBadgeObserver)
-        DikcizChatRuntime.get(applicationContext).detachMcp(automationInstanceID)
         DikcizDeviceAccessActivity.detachHost(automationInstanceID)
         DikcizLocalCommands.detach(automationInstanceID)
         dismissStartupBrand()
@@ -648,9 +638,7 @@ class DikcizHomeActivity : Activity() {
         launcherControl.onControlsRequested = ::showLauncherControlSheet
         launcherControl.onPageSearchRequested = ::showPageSearchSheet
         launcherControl.onAppDrawerRequested = { openAppDrawer(DRAWER_SOURCE_CONTROL) }
-        launcherControl.onChatRequested = { unread ->
-            startActivity(Intent(this, DikcizChatActivity::class.java).putExtra(EXTRA_UNREAD_CHATS, unread))
-        }
+        launcherControl.onAssistantRequested = { openAssistantApp() }
         bindAppDrawer()
         pageScrollView.setOnTouchListener { view, event ->
             if (isSafeMode) {
@@ -6740,13 +6728,26 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
+    /**
+     * The assistant button launches the Muse app. When it is not installed,
+     * say so and fall back to the app drawer instead of doing nothing.
+     */
+    private fun openAssistantApp() {
+        val launchIntent = packageManager.getLaunchIntentForPackage(ASSISTANT_PACKAGE)
+        if (launchIntent != null) {
+            startActivity(launchIntent)
+        } else {
+            Toast.makeText(this, R.string.dikciz_assistant_not_installed, Toast.LENGTH_SHORT).show()
+            openAppDrawer(DRAWER_SOURCE_CONTROL)
+        }
+    }
+
     private fun configureLauncherControl() {
         launcherControl.setControlsVisible(!isSafeMode)
         registerAutomationView(SEMANTIC_LAUNCHER_CONTROL, launcherControl.controlButton)
         registerAutomationView(SEMANTIC_PAGE_SEARCH, launcherControl.pageSearchButton)
         registerAutomationView("launcher:android-apps", launcherControl.appDrawerButton)
-        registerAutomationView("launcher:chat", launcherControl.chatButton)
-        chatBadgeObserver()
+        registerAutomationView("launcher:assistant", launcherControl.assistantButton)
         if (appDrawer.isOpen) {
             registerAppDrawerAutomationViews()
         }
@@ -7427,10 +7428,10 @@ class DikcizHomeActivity : Activity() {
             "Browse widget templates") {
             homeConfiguration?.selectedPage()?.let { page -> showWidgetPicker(page, page.widgets.size) }
         }
-        step(3, "Connect your assistant", "Choose a provider, enter its API key and select a model. Read-only mode lets the assistant inspect without changing your phone.",
-            "Open Frecency chat") {
+        step(3, "Open your assistant", "The assistant button opens the Muse app. Assistant skills, agents and rules stay in the library for external agents to read.",
+            "Open Muse") {
             activeDialog?.dismiss()
-            DikcizChatRuntime.get(this).execute(JSONObject().put("action", "show"))
+            openAssistantApp()
         }
         step(4, "Choose remote access", "Listeners start on this phone only. To connect over Wi-Fi or Tailscale, configure the listen address and protect remote access with named tokens.",
             "Configure remote control", ::showAutomationSettings)
@@ -11734,7 +11735,7 @@ class DikcizHomeActivity : Activity() {
             return
         }
         DikcizClipboardMonitor.sync(this, configuration)
-        if (!configuration.requiresBackgroundAutomationService() && !DikcizChatRuntime.get(this).hasRules() && !DikcizCustomApps.requiresAutomationService()) {
+        if (!configuration.requiresBackgroundAutomationService() && !DikcizCustomApps.requiresAutomationService()) {
             requestAutomationServiceStop()
             return
         }
@@ -12558,6 +12559,7 @@ class DikcizHomeActivity : Activity() {
         const val INITIAL_PROVIDER_AUTOMATION_RENDER_TOKEN = 0L
         const val PROVIDER_AUTOMATION_RENDER_TOKEN_INCREMENT = 1L
         const val EMPTY_QUERY = ""
+        const val ASSISTANT_PACKAGE = "com.facebook.aura"
         const val DRAWER_SOURCE_CONTROL = "launcher_control"
         const val DRAWER_SOURCE_GESTURE = "home_gesture"
         const val STARTUP_DISMISS_SOURCE_TOUCH = "touch"

@@ -26,23 +26,19 @@ internal class DikcizBackupSettings(
         val form = column()
         val views = linkedMapOf<String, View>()
         form.addView(TextView(context).apply {
-            text = "Encrypted backups include your home, widget files, scripts, custom apps and their state/files, assistant instructions, conversations and provider settings. Keep the passphrase safe. Remote credentials and control ports stay on this device."
+            text = "Encrypted backups include your home, widget files, scripts, custom apps and their state/files, and assistant instructions. Keep the passphrase safe. Remote credentials and control ports stay on this device."
         })
         val password = EditText(context).apply {
             hint = "Backup passphrase, at least 12 characters"; contentDescription = hint
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
         form.addView(password); views["backups:passphrase"] = password
-        val includeKeys = CheckBox(context).apply {
-            text = "Include provider API keys inside the encrypted backup"; isChecked = false
-        }
-        form.addView(includeKeys); views["backups:include-keys"] = includeKeys
         val feedback = TextView(context).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         form.addView(feedback); views["backups:status"] = feedback
         val create = Button(context).apply { text = "Create encrypted backup"; isAllCaps = false }
         form.addView(create); views["backups:create"] = create
         create.setOnClickListener {
-            val request = JSONObject().put("passphrase", password.text.toString()).put("includeApiKeys", includeKeys.isChecked)
+            val request = JSONObject().put("passphrase", password.text.toString())
             password.text.clear()
             create.isEnabled = false
             feedback.text = "Encrypting backup…"
@@ -109,14 +105,14 @@ internal class DikcizBackupSettings(
         val form = column()
         val summary = TextView(context).apply {
             text = "${preview.getInt("pages")} pages · ${preview.getInt("widgets")} widgets\n" +
-                "${preview.getInt("scripts")} scripts · ${preview.getInt("conversations")} conversations\n" +
-                "${preview.getInt("profiles")} provider profiles\n" +
+                "${preview.getInt("scripts")} scripts\n" +
+                (if (preview.optBoolean("legacyChatIgnored")) "Legacy chat data in this archive will be ignored.\n" else "") +
                 "${preview.optInt("customApps")} custom apps, ${preview.optInt("assistantFiles")} assistant files\n\n" +
-                (if (preview.optInt("version", 1) >= 2) "This replaces your home, apps, assistant files and chat history. " else "This replaces your home and chat history; existing apps and assistant files are preserved. ") +
-                "Control listener addresses and remote credentials stay unchanged. Stop active assistant work first. Restored pending app timers always require review and explicit rearming."
+                (if (preview.optInt("version", 1) >= 2) "This replaces your home, apps and assistant files. " else "This replaces your home; existing apps and assistant files are preserved. ") +
+                "Control listener addresses and remote credentials stay unchanged. Restored pending app timers always require review and explicit rearming."
         }
         form.addView(summary)
-        val activate = CheckBox(context).apply { text = "Activate restored scripts, apps and chat event rules"; isChecked = false }
+        val activate = CheckBox(context).apply { text = "Activate restored scripts and apps"; isChecked = false }
         form.addView(activate)
         val status = TextView(context).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         form.addView(status)

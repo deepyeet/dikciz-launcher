@@ -16,7 +16,6 @@ from .test_native_data import native_call, PROTOCOLS, grant_permissions
 from .test_operations_ux import tap
 from .test_remote_tokens import token_owner, create as token_create, call as token_call, catalogue as token_catalogue
 from .test_remote_tokens import http_command
-from .test_chat_agent import provider_endpoint, conversation, chat, send, wait_turn, cleanup
 from .ui import direct_tap, direct_tap_at, physical_bounds_for, wait_for_physical_text_bounds
 
 COMMAND_LIST = "customAppsList"
@@ -520,37 +519,6 @@ def test_custom_apps_exact_byte_limits_and_disabled_stop_cleanup(app_factory):
     status, result = http_command(None, COMMAND_INSTALL, fields)
     assert status == 200 and result["code"] == "validation_failed", result
     assert len(native_call("http", COMMAND_READ, {"appId": identifier})["backgroundSource"]) == 262144
-
-
-@pytest.mark.parametrize("provider", ["openai", "anthropic"])
-def test_custom_apps_read_only_chat_hides_and_blocks_mutations(websocket_control, provider_endpoint, provider):
-    endpoint, script, _ = provider_endpoint
-    _, identifier = conversation(endpoint, provider)
-    try:
-        chat("configure", conversationId=identifier, settings={"readOnly": True})
-        script.update(text="Discovery complete.", wrapper_calls=[("phone_tools", {"query": "custom app"})])
-        send(identifier)
-        rows = wait_turn(identifier)
-        results = [json.loads(json.loads(row["blocks"])[0]["text"]) for row in rows if row["role"] == "tool"]
-        names = {tool["name"] for tool in results[0]["tools"]}
-        assert "dikciz_custom_app_read" in names
-        assert not names.intersection({"dikciz_custom_app_event", "dikciz_custom_app_install", "dikciz_custom_app_control", "dikciz_custom_app_state", "dikciz_custom_app_schedule", "dikciz_custom_app_alert"})
-        assert all(tool["annotations"]["readOnlyHint"] for tool in results[0]["tools"])
-    finally:
-        cleanup(identifier)
-    _, identifier = conversation(endpoint, provider)
-    try:
-        chat("configure", conversationId=identifier, settings={"readOnly": True})
-        writes = [("dikciz_custom_app_" + name, {}) for name in ("event", "install", "control", "state", "schedule", "alert")]
-        script.update(wrapper_calls=[], tools=writes + [("dikciz_custom_apps_list", {})], text="Read-only complete.")
-        send(identifier)
-        rows = wait_turn(identifier)
-        results = [json.loads(json.loads(row["blocks"])[0]["text"]) for row in rows if row["role"] == "tool"]
-        assert len(results) == len(writes) + 1
-        assert all(result["isError"] and result.get("structuredContent", result)["code"] == "read_only_violation" for result in results[:-1])
-        assert "items" in results[-1].get("structuredContent", results[-1])
-    finally:
-        cleanup(identifier)
 
 
 def test_custom_apps_custom_event_runs_headless_and_timer_cancel(app_factory):

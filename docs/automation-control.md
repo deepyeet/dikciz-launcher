@@ -26,11 +26,9 @@ Open **Frecency > Automation debugger** for retained SQLite execution history, c
 
 Open **Frecency > Skills, agents & rules** to manage owner instructions. `assistantLibrary` lists, reads or inspects the library; `assistantLibraryValidate` checks a draft; `assistantLibraryManage` performs revision-checked changes. Built-in authoring guides load on demand. Instruction semantic IDs derive from their paths and remain stable when content or enabled state changes. Read-only discovery hides management and the executor rejects forced writes. See [assistant authoring](assistant-library.md#author-through-the-shared-api).
 
-## On-device assistant
+## Assistant
 
-`chatControl` and MCP `dikciz_chat` manage the same provider connections, per-conversation model/token settings, queue, event rules and panel used by the native cheese button. Sends report queue state; poll the transcript and actual tool outcomes. The agent discovers and invokes existing MCP handlers in process. The shared `task` action offers widget creation on the current page and read-only screen explanation that hides chat and reads the accessibility tree. Enable `settings.supportsVision` to include a display screenshot. See [chat setup, actions and context budgets](embedded-chat.md). Use `configure` with `settings.supportsVision` to include screenshot images. The default sends accessibility text. The settings response reports `automaticOutput`. A provider cutoff ends the request and reply as `incomplete` with code `output_limit` or `context_limit`. Calls in that response never execute. Earlier results and partial text remain available. Chat status includes `visibleConversationId` when an open panel has a selected conversation.
-
-`assistantLibrary`, MCP `dikciz_assistant_library`, lists skill/agent/rule metadata or reads a relative file under `/sdcard/Dikciz/assistant/`. It shares the executor across ordinary bindings and requires the corresponding read grant for remote tokens. The built-in `phone_library` and `phone_agent` tools support on-demand instructions and restricted delegation. See [skills, agents and rules](assistant-library.md).
+The assistant button opens the Muse app (`com.facebook.aura`); there is no built-in chat. `assistantLibrary`, MCP `dikciz_assistant_library`, lists skill/agent/rule metadata or reads a relative file under `/sdcard/Dikciz/assistant/` for external agents. It shares the executor across ordinary bindings and requires the corresponding read grant for remote tokens. See [skills, agents and rules](assistant-library.md).
 
 ## Companion workflows
 

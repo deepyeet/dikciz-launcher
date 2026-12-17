@@ -21,7 +21,7 @@ For menus, forms and recovery dialogs, use [Screens and guided workflows](screen
 1. [Install and grant access](#1-install-and-grant-access)
 2. [Explore the starter home](#2-explore-the-starter-home)
 3. [Build and customize a page](#3-build-and-customize-a-page)
-4. [Connect the on-device assistant](#4-connect-the-on-device-assistant)
+4. [Open the assistant](#4-open-the-assistant)
 5. [Connect without USB](#5-connect-without-usb)
 6. [Build an event pipeline](#6-build-an-event-pipeline)
 7. [Use Android data and hardware](#7-use-android-data-and-hardware)
@@ -137,68 +137,9 @@ Add native app shortcuts or Android provider widgets through the same page contr
 
 </details>
 
-## 4. Connect the on-device assistant
+## 4. Open the assistant
 
-Tap the assistant button beside the launcher controls to open the Muse app if it is installed.
-
-1. Tap **Add provider**, or find it under **Chat options** and **Provider profiles**.
-2. Choose **OpenAI**, **Anthropic** or **Custom**. The first two fill the standard host and protocol. Custom accepts your own compatible base URL.
-3. Enter the API key and save. Keys are stored separately with Android Keystore encryption and omitted from reads.
-5. Review the context size, maximum output, reasoning and access setting for this conversation. Several conversations can share one provider connection while using different models and budgets.
-
-The current OpenAI-compatible protocol is streaming Chat Completions; Anthropic-compatible uses streaming Messages. A provider template does not make every model or API feature compatible. Read [provider settings](embedded-chat.md#connect-a-provider) before choosing an endpoint that only supports another protocol.
-
-Known model metadata can fill token limits. For GLM, a 131072-token context defaults to a 32768-token reply reserve unless the provider reports a lower ceiling. Use Tune to set an explicit budget. Maximum output is both the provider response cap and a reserve subtracted from total context alongside the safety margin. Choose `drop-oldest` to omit older complete exchanges from outgoing requests, or `summarize` to replace an older prefix with a saved summary. Both keep the full local transcript.
-
-Start with **Read-only phone access** enabled in model settings. Ask the assistant to inspect battery state and explain the result. Read-only mode hides write tools and independently blocks direct write calls in the executor. A model cannot bypass it with an argument. Permission prompts, app launches, shell commands and messaging are writes, so arrange needed grants yourself before this exercise.
-
-For a separate writable exercise, disable read-only while idle and use **Make me a widget** on the spare page. Describe a small note or status widget. Inspect the resulting document and tool results; generation can fail or leave a partial result. **Explain this screen** hides chat, sends the accessibility tree to your configured model, and adds a screenshot only if you enable **Supports vision** under **Chat options > Tune**. Leave that switch off for a text-only model. That turn is read-only even in a writable conversation, without changing its saved access setting.
-
-Chat streams Markdown. Scroll up to inspect earlier messages; use **Latest** to resume following output. Hidden work appears in a progress notification. Tap it to return to the exact conversation, or use **Stop** to cancel active and queued work. Completed phone actions remain completed. The quiet **Open chat** notification opens the panel over another app when Android access and notification settings permit it.
-
-An event rule can wake a conversation while chat is closed. Configure one only after testing its trigger and instructions. It can make paid API requests. Stopping a turn does not disable its event rules; clear those separately.
-
-**Check:** send a follow-up question that depends on the previous reply. Confirm continuity, inspect a tool result, then test Stop during a new turn. The [chat guide](embedded-chat.md) covers failures, context recovery, conversations and event rules.
-
-### Chat screens
-
-<p><a href="images/tutorial/chat-conversations.png"><img src="images/tutorial/chat-conversations.png" alt="Find unread conversations at the top and tap one to read its replies." width="280"></a><br>Find unread conversations at the top and tap one to read its replies.</p>
-
-<p><a href="images/tutorial/chat-event-rules.png"><img src="images/tutorial/chat-event-rules.png" alt="An event rule can wake this conversation for a scoped read-only task." width="280"></a><br>An event rule can wake this conversation for a scoped read-only task.</p>
-
-<p><a href="images/tutorial/chat-phone-tool.png"><img src="images/tutorial/chat-phone-tool.png" alt="The assistant executed a real read-only SDK call through the phone tools." width="280"></a><br>The assistant executed a real read-only SDK call through the phone tools.</p>
-
-<p><a href="images/tutorial/chat-tool-result.png"><img src="images/tutorial/chat-tool-result.png" alt="Expand a tool result to inspect the actual response instead of trusting only the reply." width="280"></a><br>Expand a tool result to inspect the actual response instead of trusting only the reply.</p>
-
-<p><a href="images/tutorial/chat-provider-settings.png"><img src="images/tutorial/chat-provider-settings.png" alt="The OpenAI template fills its standard API host and protocol." width="280"></a><br>The OpenAI template fills its standard API host and protocol.</p>
-
-<p><a href="images/tutorial/chat-provider-templates.png"><img src="images/tutorial/chat-provider-templates.png" alt="Choose OpenAI, Anthropic or Custom before entering connection details." width="280"></a><br>Choose OpenAI, Anthropic or Custom before entering connection details.</p>
-
-<p><a href="images/tutorial/chat-anthropic-settings.png"><img src="images/tutorial/chat-anthropic-settings.png" alt="The Anthropic template fills the Messages-compatible provider connection." width="280"></a><br>The Anthropic template fills the Messages-compatible provider connection.</p>
-
-<p><a href="images/tutorial/chat-custom-settings.png"><img src="images/tutorial/chat-custom-settings.png" alt="Custom enables your own compatible host and protocol. Replace this example URL with your real server." width="280"></a><br>Custom enables your own compatible host and protocol. Replace this example URL with your real server.</p>
-
-<p><a href="images/tutorial/chat-model-dropdown.png"><img src="images/tutorial/chat-model-dropdown.png" alt="Choose a discovered model from the provider catalogue. Names here are demonstration models." width="280"></a><br>Choose a discovered model from the provider catalogue. Names here are demonstration models.</p>
-
-<p><a href="images/tutorial/chat-model-settings.png"><img src="images/tutorial/chat-model-settings.png" alt="Set read-only access, tool filters and token budgets." width="280"></a><br>Set read-only access, tool filters and token budgets.</p>
-
-<p><a href="images/tutorial/chat-sheet-half.png"><img src="images/tutorial/chat-sheet-half.png" alt="Half-screen chat renders streamed Markdown." width="280"></a><br>Half-screen chat renders streamed Markdown.</p>
-
-<p><a href="images/tutorial/chat-sheet-full.png"><img src="images/tutorial/chat-sheet-full.png" alt="Expand the same conversation for more reading space." width="280"></a><br>Expand the same conversation for more reading space.</p>
-
-<p><a href="images/tutorial/chat-sheet-keyboard.png"><img src="images/tutorial/chat-sheet-keyboard.png" alt="The composer moves above the keyboard and retains its draft." width="280"></a><br>The composer moves above the keyboard and retains its draft.</p>
-
-<p><a href="images/tutorial/chat-progress-notification.png"><img src="images/tutorial/chat-progress-notification.png" alt="Background progress offers Stop and a route back to the conversation." width="280"></a><br>Background progress offers Stop and a route back to the conversation.</p>
-
-<p><a href="images/tutorial/chat-sheet-empty.png"><img src="images/tutorial/chat-sheet-empty.png" alt="The empty state shows how to start a conversation." width="280"></a><br>The empty state shows how to start a conversation.</p>
-
-### Install skills, rules and a specialist agent
-
-Create `/sdcard/Dikciz/assistant/AGENTS.md` for short owner instructions. Add `skills/inspect-device/SKILL.md` using the [assistant library guide](assistant-library.md), then ask chat for `$inspect-device`. Its next turn loads the skill body; supporting references stay available on demand.
-
-Add `agents/device-reader.md` using the guide's read-only example and ask chat to delegate a device-health check to `device-reader`. Inspect its child conversation transcript. It inherits the parent's access restrictions. Edit a rule and send another turn to use its current instructions.
-
-**Check:** call `assistantLibrary` with `action: "list"` and read a returned relative path. Catalog entries report metadata and a content revision. The guide documents Codex, Claude Code and Hermes directory conventions, fields and limits.
+Tap the assistant button beside the launcher controls to open the Muse app if it is installed; otherwise Frecency says so and opens the app drawer. There is no built-in chat or provider setup in the launcher. Assistant skills, agents and rules under `/sdcard/Dikciz/assistant/` remain available to external agents through the assistant library tools.
 
 ## 5. Connect without USB
 

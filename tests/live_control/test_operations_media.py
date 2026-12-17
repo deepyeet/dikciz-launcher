@@ -10,7 +10,6 @@ import pytest
 
 from . import *
 from .test_native_data import native_call, PROTOCOLS, grant_permissions
-from .test_chat_agent import provider_endpoint, conversation
 
 
 def await_stream(protocol, kind, identifier, terminal=False):
@@ -92,35 +91,6 @@ def test_operations_media_partial_speech_and_stop(websocket_control, installed_c
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)
-def test_operations_media_file_transcription(websocket_control, provider_endpoint, protocol):
-    endpoint, script, records = provider_endpoint
-    profile, _ = conversation(endpoint)
-    audio = io.BytesIO()
-    with wave.open(audio, "wb") as output:
-        output.setnchannels(1)
-        output.setsampwidth(2)
-        output.setframerate(16000)
-        output.writeframes(b"\0\0" * 1600)
-    content = audio.getvalue()
-    path = "/sdcard/Android/data/" + DIKCIZ_DEBUG_PACKAGE + "/files/private-name-" + uuid.uuid4().hex + ".wav"
-    native_call("http", "fileWrite", {"path": path, "dataBase64": base64.b64encode(content).decode()})
-    arguments = {"path": path, "profileId": profile["id"], "model": "fixture-audio", "language": "en"}
-    result = native_call(protocol, "speechTranscribeFile", arguments)
-    assert result["text"] == "Fixture audio transcript" and not result["microphoneUsed"]
-    assert result["uploadedBytes"] == len(content)
-    assert records[-1]["usedFixtureKey"] and records[-1]["audioFields"]["file"] == content
-    assert records[-1]["audioFields"]["model"] == b"fixture-audio"
-    assert records[-1]["audioFields"]["language"] == b"en"
-    script["mode"] = "transcription_redirect"
-    native_call(protocol, "speechTranscribeFile", arguments, error="transcription_provider_rejected")
-    assert not any(row["path"] == "/unexpected-redirect" for row in records)
-    script["mode"] = "transcription_large"
-    native_call(protocol, "speechTranscribeFile", arguments, error="transcription_response_too_large")
-    script["mode"] = "transcription_delay"
-    native_call(protocol, "speechTranscribeFile", {**arguments, "timeoutMilliseconds": 1000}, error="transcription_transport_failed")
-
-
-@pytest.mark.parametrize("protocol", PROTOCOLS)
 def test_operations_media_validation(websocket_control, protocol):
     for command, arguments in [
         ("imageStreamStart", {"source": "arbitrary"}),
@@ -129,7 +99,5 @@ def test_operations_media_validation(websocket_control, protocol):
         ("speechStreamStart", {"mode": "arbitrary"}),
         ("speechStreamStart", {"timeoutMilliseconds": 120001}),
         ("speechStreamRead", {"streamId": "../bad"}),
-        ("speechTranscribeFile", {}),
-        ("speechTranscribeFile", {"profileId": "missing", "path": "/missing.wav", "model": "fixture", "timeoutMilliseconds": 0}),
     ]:
         native_call(protocol, command, arguments, error="validation_failed")

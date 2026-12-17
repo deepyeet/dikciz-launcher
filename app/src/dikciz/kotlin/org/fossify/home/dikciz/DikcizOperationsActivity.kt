@@ -91,8 +91,8 @@ internal class DikcizOperationsActivity : Activity() {
         filterButton = button(FILTERS[filterMode] + " ▾") {
             if (mode == "history") {
                 AlertDialog.Builder(this).setTitle("Show history")
-                    .setItems(arrayOf("All records", "Events", "Scripts", "Apps", "Commands", "Assistant turns", "Returned actions")) { _, selected ->
-                        historyKind = listOf("", "event", "script", "app", "command", "chat", "action")[selected]
+                    .setItems(arrayOf("All records", "Events", "Scripts", "Apps", "Commands", "Returned actions")) { _, selected ->
+                        historyKind = listOf("", "event", "script", "app", "command", "action")[selected]
                         historyOffset = 0; updateTabs(); refresh(true)
                     }.setNegativeButton("Cancel", null).show().also(::showModal)
                 return@button
@@ -261,14 +261,6 @@ internal class DikcizOperationsActivity : Activity() {
             val box = card(widget.getString("title"), "HTML widget · " + if (widget.getBoolean("enabled")) "Enabled" else "Disabled")
             if (widget.getBoolean("enabled")) resourceButton(box, "Pause widget", "widget", widget.getString("id"), widget.getString("pageId"))
         }
-        val conversations = result.getJSONObject("conversations").getJSONArray("items")
-        for (index in 0 until conversations.length()) {
-            val conversation = conversations.getJSONObject(index)
-            val activeConversation = result.getJSONObject("assistant").optString("activeConversationId")
-            if (conversation.optString("subscriptions", "[]") == "[]" && conversation.getString("id") != activeConversation) continue
-            val box = card(conversation.getString("title"), "Assistant conversation")
-            resourceButton(box, "Pause event rules and stop", "conversation", conversation.getString("id"))
-        }
         val captures = result.getJSONObject("imageStreams").getJSONArray("items")
         for (index in 0 until captures.length()) {
             val capture = captures.getJSONObject(index)
@@ -348,7 +340,7 @@ internal class DikcizOperationsActivity : Activity() {
         value in setOf("owner", "Owner", "local-owner") -> "You"
         value.startsWith("html:") -> "Widget · " + value.substringAfter('-').replace('-', ' ')
         value.startsWith("lua:") -> "Script · " + value.substringAfter(':').replace('-', ' ')
-        value == "chat" || value.startsWith("chat:") -> "Frecency chat"
+        value == "chat" || value.startsWith("chat:") -> "Assistant (removed)"
         value == "remote-owner" -> "Remote owner"
         value == "settings:rules" -> "Automation rules"
         value == "settings:backups" -> "Backup settings"

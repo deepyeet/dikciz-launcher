@@ -11,10 +11,6 @@ from .test_operations_ux import settings, tap
 from .test_custom_apps import app_factory, open_app_manager
 from .test_remote_tokens import token_owner, create, bearer
 from .test_native_data import native_call, grant_permissions
-from .test_chat_background import chat_notification_access
-from . import test_chat_presentation as presentation
-from . import test_chat_agent as agent
-from .test_chat_agent import provider_endpoint, conversation, chat, cleanup
 from .ui import direct_tap, wait_for_physical_text_bounds, wait_for_physical_description_bounds, physical_nodes, node_bounds
 
 pytestmark = pytest.mark.skipif(os.environ.get("DIKCIZ_GUIDE_CAPTURE") != "true", reason="Explicit documentation capture")
@@ -83,70 +79,6 @@ def test_documentation_screens_companion_forms(websocket_control):
     text("wpa2")
     capture("wifi-password")
     tap(websocket_control, "companion:close")
-
-
-def test_documentation_screens_chat_dialogs(websocket_control, provider_endpoint):
-    profile = chat("profileSave", profile={"name": "Example compatible API", "protocol": "openai", "baseUrl": provider_endpoint[0], "apiKey": "EXAMPLE-DO-NOT-USE", "model": "fixture-model"})
-    identifier = chat("create", profileId=profile["id"], title="Weekend plans")["id"]
-    try:
-        chat("rename", conversationId=identifier, title="Weekend plans")
-        chat("show", conversationId=identifier)
-        description("Chats")
-        capture("conversations")
-        description("Actions for Weekend plans")
-        capture("conversation-actions")
-        text("Rename")
-        capture("conversation-rename")
-        text("Cancel")
-        description("Actions for Weekend plans")
-        text("Delete")
-        capture("conversation-delete")
-        text("Cancel")
-        text("New chat")
-        capture("new-conversation")
-        back()
-        description("Back to chat")
-        description("Chat options")
-        for action, name in (("Change provider", "conversation-provider"), ("Run a routine", "routines")):
-            text(action)
-            capture(name)
-            if action == "Run a routine":
-                node = next(node for node in physical_nodes() if node.get("text", "").startswith("Morning briefing"))
-                direct_tap(node_bounds(node))
-                capture("routine-confirmation")
-            back()
-        text("Make me a widget")
-        capture("widget-request")
-        text("Cancel")
-        chat("subscribe", conversationId=identifier, rules=[{"id":"example-report", "subscription":{"event":"example.check", "minimumIntervalMilliseconds":60000}, "instructions":"Read the event and summarize its fields."}])
-        text("Event rules")
-        capture("event-rules")
-        text("Cancel")
-        text("Tune")
-        description("Context policy: drop-oldest or summarize")
-        capture("chat-compaction")
-        back()
-        node = next(node for node in physical_nodes() if node.get("content-desc") == "Chat model settings form")
-        bounds = node_bounds(node)
-        assert bounds is not None
-        middle = (bounds["left"] + bounds["right"]) // 2
-        device_command(f"input swipe {middle} {bounds['bottom'] - 60} {middle} {bounds['top'] + 60} 500")
-        capture("chat-model-lower")
-        back()
-        description("Chat provider settings")
-        capture("provider-list")
-        text("Add provider")
-        capture("provider-openai")
-        description("Provider template")
-        capture("provider-templates")
-        text("Anthropic")
-        capture("provider-anthropic")
-        description("Provider template")
-        text("Custom")
-        capture("provider-custom")
-        back()
-    finally:
-        cleanup(identifier)
 
 
 def test_documentation_screens_backup_preview(websocket_control):
@@ -324,34 +256,6 @@ def capture_operation_details(websocket_control):
     reveal_form_field("Condition matched.", 10, True)
     capture("rule-editor-test")
     back()
-
-
-def test_documentation_screens_chat_on_home(websocket_control, provider_endpoint, chat_notification_access):
-    guide.reset_to_starter_home()
-    document = guide.current_configuration(websocket_control)
-    widget = next(widget for page in document["launcher"]["home"]["pages"] for widget in page["widgets"] if widget["id"] == "time-weather")
-    widget["state"] = {"city":{"name":"London", "latitude":51.5074, "longitude":-.1278, "source":"manual"}}
-    AUTOMATION.request(websocket_control, "configReplace", config=document)
-    time.sleep(20)
-    presentation.test_chat_presentation_sheet_keyboard_and_notification(websocket_control, provider_endpoint, chat_notification_access)
-
-
-def test_documentation_screens_chat_tool_result(websocket_control, provider_endpoint):
-    _, identifier = conversation(provider_endpoint[0], readOnly=True)
-    provider_endpoint[1].update(text="Android returned the battery capacity. Open the tool result to inspect the response.", tools=[("dikciz_android_api_read", {"className":"android.os.BatteryManager", "member":"getIntProperty(int)", "target":"service:batterymanager", "arguments":[4]})])
-    try:
-        chat("rename", conversationId=identifier, title="Phone status")
-        agent.send(identifier, "Read the battery capacity without changing anything.")
-        rows = agent.wait_turn(identifier)
-        assert any(row["role"] == "tool" for row in rows)
-        chat("show", conversationId=identifier, fullScreen=True)
-        time.sleep(1)
-        capture("chat-phone-tool")
-        node = next(node for node in physical_nodes() if node.get("text", "").startswith("Result"))
-        direct_tap(node_bounds(node))
-        capture("chat-tool-result")
-    finally:
-        cleanup(identifier)
 
 
 def test_documentation_screens_recorded_route(websocket_control):

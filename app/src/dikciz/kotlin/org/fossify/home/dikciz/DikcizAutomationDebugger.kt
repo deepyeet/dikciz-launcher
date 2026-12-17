@@ -6,8 +6,6 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.security.MessageDigest
 import java.util.UUID
-import kotlinx.coroutines.asContextElement
-import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -84,23 +82,6 @@ internal object DikcizAutomationDebugger {
         try { return action() }
         catch (exception: Exception) { mark("failed", exception.javaClass.simpleName); throw exception }
         finally { finish(span) }
-    }
-
-    suspend fun turn(parentId: String?, name: String, action: suspend () -> String) {
-        val parent = parentId?.let { id ->
-            synchronized(this) {
-                database().rawQuery("SELECT trace_id FROM history WHERE id = ?", arrayOf(id)).use {
-                    if (it.moveToFirst()) Span(id, it.getString(0), null) else null
-                }
-            }
-        }
-        val span = withParent(parent) { begin("chat", name) }
-        // The coroutine element must hold the new span across suspension, not its parent.
-        withContext(current.asContextElement(span)) {
-            try { mark(action()) }
-            catch (exception: Exception) { mark("interrupted", exception.javaClass.simpleName); throw exception }
-            finally { finish(span) }
-        }
     }
 
     fun revision(source: String): String = MessageDigest.getInstance("SHA-256")

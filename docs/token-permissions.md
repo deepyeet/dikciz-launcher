@@ -82,10 +82,6 @@ Basic device/control/authentication status, self access information and packaged
 | [assistantLibrary](#assistantlibrary) | [dikciz_assistant_library](command-reference.md#dikciz_assistant_library) |
 | [assistantLibraryManage](#assistantlibrarymanage) | [dikciz_assistant_library_manage](command-reference.md#dikciz_assistant_library_manage) |
 | [assistantLibraryValidate](#assistantlibraryvalidate) | [dikciz_assistant_library_validate](command-reference.md#dikciz_assistant_library_validate) |
-| [assistantRoutinePreview](#assistantroutinepreview) | [dikciz_assistant_routine_preview](command-reference.md#dikciz_assistant_routine_preview) |
-| [assistantRoutineRun](#assistantroutinerun) | [dikciz_assistant_routine_run](command-reference.md#dikciz_assistant_routine_run) |
-| [assistantRoutineSubscribe](#assistantroutinesubscribe) | [dikciz_assistant_routine_subscribe](command-reference.md#dikciz_assistant_routine_subscribe) |
-| [assistantRoutines](#assistantroutines) | [dikciz_assistant_routines](command-reference.md#dikciz_assistant_routines) |
 | [audioDevices](#audiodevices) | [dikciz_audio_devices](command-reference.md#dikciz_audio_devices) |
 | [audioPlayback](#audioplayback) | [dikciz_audio_playback](command-reference.md#dikciz_audio_playback) |
 | [automationDispatch](#automationdispatch) | [dikciz_automation_dispatch](command-reference.md#dikciz_automation_dispatch) |
@@ -114,7 +110,6 @@ Basic device/control/authentication status, self access information and packaged
 | [cameraCapture](#cameracapture) | [dikciz_camera_capture](command-reference.md#dikciz_camera_capture) |
 | [cameraList](#cameralist) | [dikciz_camera_list](command-reference.md#dikciz_camera_list) |
 | [cameraVideoRecord](#cameravideorecord) | [dikciz_camera_video_record](command-reference.md#dikciz_camera_video_record) |
-| [chatControl](#chatcontrol) | [dikciz_chat](command-reference.md#dikciz_chat) |
 | [clipboardGet](#clipboardget) | [dikciz_clipboard_get](command-reference.md#dikciz_clipboard_get) |
 | [clipboardSet](#clipboardset) | [dikciz_clipboard_set](command-reference.md#dikciz_clipboard_set) |
 | [configGet](#configget) | [dikciz_config_get](command-reference.md#dikciz_config_get) |
@@ -261,7 +256,6 @@ Basic device/control/authentication status, self access information and packaged
 | [speechStreamStop](#speechstreamstop) | [dikciz_speech_stream_stop](command-reference.md#dikciz_speech_stream_stop) |
 | [speechStreamsList](#speechstreamslist) | [dikciz_speech_streams_list](command-reference.md#dikciz_speech_streams_list) |
 | [speechSynthesize](#speechsynthesize) | [dikciz_speech_synthesize](command-reference.md#dikciz_speech_synthesize) |
-| [speechTranscribeFile](#speechtranscribefile) | [dikciz_speech_transcribe_file](command-reference.md#dikciz_speech_transcribe_file) |
 | [speechVoices](#speechvoices) | [dikciz_speech_voices](command-reference.md#dikciz_speech_voices) |
 | [systemSetting](#systemsetting) | [dikciz_system_setting](command-reference.md#dikciz_system_setting) |
 | [tap](#tap) | [dikciz_tap](command-reference.md#dikciz_tap) |
@@ -519,46 +513,6 @@ MCP: [`dikciz_assistant_library_validate`](command-reference.md#dikciz_assistant
 | --- | --- | --- |
 | `command.assistantLibraryValidate` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
-## assistantRoutinePreview
-
-Read the exact instructions and access mode of a built-in routine without invoking a provider.
-
-MCP: [`dikciz_assistant_routine_preview`](command-reference.md#dikciz_assistant_routine_preview). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.assistantRoutinePreview` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
-## assistantRoutineRun
-
-Queue a built-in briefing in an existing conversation. Its entire turn is forcibly read-only at discovery and execution regardless of conversation settings. Poll chatControl read/status. Uses the saved provider; requestKey prevents duplicate queueing.
-
-MCP: [`dikciz_assistant_routine_run`](command-reference.md#dikciz_assistant_routine_run). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.assistantRoutineRun` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
-## assistantRoutineSubscribe
-
-Add or replace one named read-only routine event rule while preserving the conversation's other rules. subscription uses the canonical automation subscription schema. Background reports use the existing chat notifications and Stop control.
-
-MCP: [`dikciz_assistant_routine_subscribe`](command-reference.md#dikciz_assistant_routine_subscribe). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.assistantRoutineSubscribe` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
-## assistantRoutines
-
-List built-in read-only briefing routines. No provider request or phone mutation.
-
-MCP: [`dikciz_assistant_routines`](command-reference.md#dikciz_assistant_routines). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.assistantRoutines` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
 ## audioDevices
 
 List Android audio input and output devices, sample rates and channel counts.
@@ -700,7 +654,7 @@ MCP: [`dikciz_automation_trigger`](command-reference.md#dikciz_automation_trigge
 
 ## backupCreate
 
-Create an AES-GCM encrypted portable home, widget-state, Lua, custom-app files/state/runtime, assistant skills/rules/agents, chat and provider-settings snapshot. Passphrase required. API keys excluded unless explicitly requested. Remote credentials and control ports always remain outside backups. Requires the matching explicit operation grant for scoped remote clients.
+Create an AES-GCM encrypted portable home, widget-state, Lua, custom-app files/state/runtime and assistant skills/rules/agents snapshot. Passphrase required. Remote credentials and control ports always remain outside backups. Requires the matching explicit operation grant for scoped remote clients.
 
 MCP: [`dikciz_backup_create`](command-reference.md#dikciz_backup_create). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -720,7 +674,7 @@ MCP: [`dikciz_backup_preview`](command-reference.md#dikciz_backup_preview). The 
 
 ## backupRestore
 
-Replace home and chat from a validated preview, with rollback recovery. Requires idle assistant, previewId, exact sha256 and confirm=true. Future automation remains disabled unless activateAutomation=true. Imported pending or claimed app timers always require review; active alerts and native sessions are not resumed. Remote auth and ports remain.
+Replace home from a validated preview, with rollback recovery. A legacy chat section in an older archive is ignored. Requires previewId, exact sha256 and confirm=true. Future automation remains disabled unless activateAutomation=true. Imported pending or claimed app timers always require review; active alerts and native sessions are not resumed. Remote auth and ports remain.
 
 MCP: [`dikciz_backup_restore`](command-reference.md#dikciz_backup_restore). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -862,34 +816,6 @@ MCP: [`dikciz_camera_video_record`](command-reference.md#dikciz_camera_video_rec
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.cameraVideoRecord` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
-## chatControl
-
-Manage the on-device Frecency assistant. Actions: status, profiles, profileSave, models, create, list, read, rename, settings, configure, delete, send, task, stop, subscribe, show, hide, fullscreen. A send is queued, not proof of completion. Poll read/status. Profile reads never return API keys. Save a connection without a model, discover its models, then configure each conversation with independent model and token settings. settings reads effective values and modelLimits. Selecting a known model fills context defaults and selects a model-aware reply reserve; explicit token fields win. models exposes known context/output/input ceilings and limitsSource, using provider metadata before the bundled catalog. Manual budgets remain editable. configure patches settings and optionally changes profileId. Changing providers retains read-only access and resets other overrides. settings.agent selects an installed named agent from assistantLibrary and reloads its instructions and narrowed tool access each turn. settings.readOnly defaults to false; true hides mutating tools and blocks their execution and permission prompts. subscribe replaces the conversation's event rules; each rule has id, subscription (canonical automation event subscription) and instructions. show/hide/fullscreen control the chat panel independently of the agent. task starts widget creation (task:widget, text required) or a read-only screen explanation (task:explainScreen, optional text), with conversationId and requestKey. Screen tasks read the accessibility tree. Set settings.supportsVision to true to include screenshots. Read the chat MCP guide for fields and examples.
-
-MCP: [`dikciz_chat`](command-reference.md#dikciz_chat). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.chatControl` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.chatControl.action.status` | action=status | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.chatControl.action.profiles` | action=profiles | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.chatControl.action.profileSave` | action=profileSave | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.chatControl.action.models` | action=models | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.chatControl.action.create` | action=create | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.chatControl.action.list` | action=list | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.chatControl.action.read` | action=read | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.chatControl.action.rename` | action=rename | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.chatControl.action.settings` | action=settings | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.chatControl.action.configure` | action=configure | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.chatControl.action.delete` | action=delete | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.chatControl.action.send` | action=send | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.chatControl.action.task` | action=task | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.chatControl.action.stop` | action=stop | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.chatControl.action.subscribe` | action=subscribe | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.chatControl.action.show` | action=show | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.chatControl.action.hide` | action=hide | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.chatControl.action.fullscreen` | action=fullscreen | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## clipboardGet
 
@@ -2592,16 +2518,6 @@ MCP: [`dikciz_speech_synthesize`](command-reference.md#dikciz_speech_synthesize)
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.speechSynthesize` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
-## speechTranscribeFile
-
-Upload one audio file to the explicitly selected OpenAI-compatible provider's audio/transcriptions endpoint. Uses its encrypted saved API key. Requires profileId, model and path. Sends file contents outside the phone; never opens the microphone. Provider support and usage charges apply. Requires the matching explicit operation grant for scoped remote clients.
-
-MCP: [`dikciz_speech_transcribe_file`](command-reference.md#dikciz_speech_transcribe_file). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.speechTranscribeFile` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## speechVoices
 

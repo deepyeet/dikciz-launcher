@@ -82,4 +82,4 @@ The generic `search/LocalSearchIndex.kt` owns SQLite persistence, collection iso
 
 Aliases are reviewed text in [`app/src/dikciz/assets/search/aliases.json`](https://github.com/psyb0t/dikciz-launcher/blob/main/app/src/dikciz/assets/search/aliases.json). `make dikciz-search-docs` deterministically generates the bundled corpus from the current Markdown. Run it after changing documentation or aliases. `make dikciz-search-docs-check` rejects stale assets; normal lint and tooling CI include that check. `make dikciz-search-docs-test` checks generation. Live Android verification uses `make dikciz-test-existing-apk DIKCIZ_TEST_SELECTOR=test_local_search`.
 
-See [MCP resources](mcp-resources.md), [shared control](automation-control.md), [embedded chat](embedded-chat.md) and the generated [command reference](command-reference.md).
+See [MCP resources](mcp-resources.md), [shared control](automation-control.md) and the generated [command reference](command-reference.md).

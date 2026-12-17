@@ -7,11 +7,10 @@ import time
 
 import pytest
 
-from . import test_chat_agent as agent
-from .test_chat_agent import provider_endpoint
 from .test_native_data import PROTOCOLS, native_call
 
-websocket_control = agent.websocket_control
+from . import *
+from .fixtures import websocket_control
 
 
 def sdk(protocol, class_name, member, arguments=None, write=False, **options):
@@ -107,76 +106,6 @@ def test_android_sdk_idempotency_callback_and_pagination(websocket_control, prot
     native_call(protocol, "androidApiRelease", {"objectRef": ref}, error="android_api_object_not_found")
 
 
-@pytest.mark.parametrize("provider", ["openai", "anthropic"])
-def test_android_sdk_assistant_read_only(websocket_control, provider_endpoint, provider):
-    endpoint, script, records = provider_endpoint
-    _, identifier = agent.conversation(endpoint, provider)
-    try:
-        agent.chat("configure", conversationId=identifier, settings={"readOnly": True})
-        calls = [
-            ("dikciz_android_api_discover", {"className": "android.os.SystemClock"}),
-            ("dikciz_android_api_read", {"className": "android.os.SystemClock", "member": "sleep(long)", "arguments": [{"objectRef": "missing"}]}),
-            ("dikciz_android_api_invoke", {"className": "android.os.SystemClock", "member": "sleep(long)", "arguments": [0], "idempotencyKey": uuid.uuid4().hex, "readOnly": False}),
-            ("dikciz_android_api_callback", {"className": "java.lang.Runnable"}),
-            ("dikciz_android_api_release", {"objectRef": "missing"}),
-            ("dikciz_android_api_read", {"className": "android.os.SystemClock", "member": "uptimeMillis()", "arguments": [], "autoRequestPermissions": True}),
-        ]
-        script.update(text="Read-only execution checked.", wrapper_calls=[("phone_tools", {"query": "android_api"})] + [
-            ("phone_call", {"name": name, "arguments_json": json.dumps(arguments)}) for name, arguments in calls
-        ])
-        agent.send(identifier)
-        rows = agent.wait_turn(identifier)
-        results = [json.loads(json.loads(row["blocks"])[0]["text"]) for row in rows if row["role"] == "tool"]
-        assert len(results) == len(calls) + 1
-        names = {t["name"] for t in results[0]["tools"]}
-        assert names == {"dikciz_android_api_discover", "dikciz_android_api_read", "dikciz_android_api_objects"}
-        assert all("autoRequestPermissions" not in t["inputSchema"]["properties"] for t in results[0]["tools"])
-        discovery = results[1].get("structuredContent", results[1])
-        assert discovery["readOnly"] is True
-        assert all(m["readOnly"] for m in discovery["items"])
-        assert "sleep(long)" not in {m["id"] for m in discovery["items"]}
-        assert all(r.get("structuredContent", r)["code"] == "read_only_violation" for r in results[2:])
-        assert agent.chat("settings", conversationId=identifier)["settings"]["readOnly"] is True
-    finally:
-        agent.cleanup(identifier)
-
-
-@pytest.mark.parametrize("provider", ["openai", "anthropic"])
-def test_android_sdk_read_only_revoked_during_turn(websocket_control, provider_endpoint, provider):
-    endpoint, script, records = provider_endpoint
-    _, identifier = agent.conversation(endpoint, provider)
-    path = "/sdcard/Dikciz/sdk-access-revocation-" + uuid.uuid4().hex + ".txt"
-    arrived = threading.Event()
-    release = threading.Event()
-    arguments = {"name": "dikciz_file_write", "arguments_json": json.dumps({"path": path, "dataBase64": "eA=="})}
-
-    class DelayedArguments(list):
-        def __getitem__(self, index):
-            if index == 0:
-                arrived.set()
-                assert release.wait(agent.TURN_TIMEOUT)
-            return super().__getitem__(index)
-
-        def __iter__(self):
-            arrived.set()
-            assert release.wait(agent.TURN_TIMEOUT)
-            return super().__iter__()
-
-    script.update(tools=[("dikciz_file_write", {})], argument_chunks=DelayedArguments([json.dumps(arguments)]), text="Access revocation checked.")
-    try:
-        agent.send(identifier)
-        assert arrived.wait(agent.TURN_TIMEOUT)
-        agent.chat("configure", conversationId=identifier, settings={"readOnly": True})
-        release.set()
-        rows = agent.wait_turn(identifier)
-        result = next(json.loads(json.loads(row["blocks"])[0]["text"]) for row in rows if row["role"] == "tool")
-        assert result.get("structuredContent", result).get("code") == "read_only_violation", result
-        native_call("http", "fileRead", {"path": path}, error="file_not_found")
-    finally:
-        release.set()
-        agent.cleanup(identifier)
-
-
 @pytest.mark.parametrize("binding", ["html", "lua"])
 def test_android_sdk_acceptance_embedded_bindings(websocket_control, binding):
     from .test_entrypoint_parity import parity_html_configuration, wait_for_parity_response
@@ -195,14 +124,14 @@ def test_android_sdk_acceptance_embedded_bindings(websocket_control, binding):
   local denied = context.requestJson({type="androidApiRead",className="android.os.SystemClock",member="sleep(long)",arguments={1}})
   return {actions={{type="patchState",values={sdkRead=read,sdkDenied=denied}}}}
 end'''
-            configured = agent.automation_configuration(original, source, {}, ["manualTrigger"], ["patchState"],
+            configured = automation_configuration(original, source, {}, ["manualTrigger"], ["patchState"],
                 [{"event": "manual", "minimumIntervalMilliseconds": 0, "coalescingKey": "sdk-contract"}])
             native_call("http", "configReplace", {"config": configured})
-            native_call("http", "automationTrigger", {"scriptId": agent.AUTOMATION_LIVE_SCRIPT_ID})
-            deadline = time.monotonic() + agent.TURN_TIMEOUT
+            native_call("http", "automationTrigger", {"scriptId": AUTOMATION_LIVE_SCRIPT_ID})
+            deadline = time.monotonic() + 40
             while time.monotonic() < deadline:
                 config = native_call("http", "configGet")["config"]
-                state = next(item["state"] for item in config["scripts"] if item["id"] == agent.AUTOMATION_LIVE_SCRIPT_ID)
+                state = next(item["state"] for item in config["scripts"] if item["id"] == AUTOMATION_LIVE_SCRIPT_ID)
                 if "sdkRead" in state and "sdkDenied" in state:
                     result = {"read": json.loads(state["sdkRead"]), "denied": json.loads(state["sdkDenied"])}
                     break
@@ -222,8 +151,3 @@ def test_android_sdk_acceptance_packaged_sections(websocket_control):
     test_mcp_resources_walk_all_pages_and_read_each_section(websocket_control)
 
 
-@pytest.mark.parametrize("provider", ["openai", "anthropic"])
-@pytest.mark.parametrize("saved_read_only", [False, True])
-def test_android_sdk_acceptance_screen_access_context(websocket_control, provider_endpoint, provider, saved_read_only):
-    from .test_sim_numbers_and_chat_contract import test_sim_numbers_chat_access_context_survives_screen_task
-    test_sim_numbers_chat_access_context_survives_screen_task(websocket_control, provider_endpoint, provider, saved_read_only)

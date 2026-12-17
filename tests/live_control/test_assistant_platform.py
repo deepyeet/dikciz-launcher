@@ -12,7 +12,6 @@ import pytest
 
 from . import *
 from .test_native_data import native_call, PROTOCOLS
-from .test_chat_agent import provider_endpoint, conversation, chat, send, wait_turn, cleanup
 from .test_custom_apps import app_factory, control, wait_state, COMMAND_READ, COMMAND_STATE, COMMAND_SCHEDULE
 from .test_operations_backups import PASSPHRASE, read_archive, upload_archive, transform_archive
 from .test_operations_backups import backup_rollback_copy
@@ -96,71 +95,6 @@ def test_assistant_platform_library_rejects_invalid(instruction_files, case):
         native_call("http", "fileWrite", {"path": ASSISTANT_ROOT + "/AGENTS.md", "dataBase64": "/w==", "overwrite": True})
     expected = "assistant_library_too_large" if case == "oversized" else "validation_failed"
     native_call("http", "assistantLibrary", {"action": "list"}, error=expected)
-
-
-@pytest.mark.parametrize("protocol", ["openai", "anthropic"])
-def test_assistant_platform_prompt_and_on_demand_skill(instruction_files, provider_endpoint, protocol):
-    endpoint, script, records = provider_endpoint
-    _, identifier = conversation(endpoint, protocol)
-    script["wrapper_calls"] = [("phone_skill", {"name": SKILL})]
-    try:
-        send(identifier, "Inspect the fixture")
-        messages = wait_turn(identifier)
-        first = json.dumps(records[0]["body"])
-        assert "Owner fixture instruction" in first and "Scoped rule marker 613" in first
-        assert "Inspect a fixture using native APIs" in first
-        assert "Skill body marker 731" not in first
-        assert "Skill body marker 731" in json.dumps(messages)
-        assert "Skill body marker 731" in json.dumps(records[1]["body"])
-        write_text(ASSISTANT_ROOT + "/AGENTS.md", "Updated owner instruction marker 815.")
-        records.clear()
-        script["wrapper_calls"] = []
-        send(identifier, "$fixture-skill use the installed instructions")
-        wait_turn(identifier)
-        assert "Updated owner instruction marker 815" in json.dumps(records[0]["body"])
-        assert "Skill body marker 731" in json.dumps(records[0]["body"])
-    finally:
-        cleanup(identifier)
-
-
-@pytest.mark.parametrize("access", ["inherited", "agent", "tools"])
-def test_assistant_platform_agents_inherit_access_and_depth(instruction_files, provider_endpoint, access):
-    endpoint, script, records = provider_endpoint
-    tools = "dikciz_device_info" if access == "tools" else "dikciz_device_info, dikciz_file_write"
-    write_text(ASSISTANT_ROOT + "/agents/" + AGENT + ".md",
-               "---\nname: fixture-agent\ndescription: Inspect a fixture independently.\nreadOnly: " +
-               ("false" if access in ("inherited", "task") else "true") + "\ntools: [" + tools + "]\n---\nNamed agent instruction marker 927.")
-    _, identifier = conversation(endpoint, readOnly=access in ("inherited", "tools"), maximumRounds=8)
-    marker = "/sdcard/Dikciz/assistant/forbidden.txt"
-    script["text"] = "Agent fixture completed."
-    script["wrapper_calls"] = [("phone_agent", {"name": AGENT, "prompt": "Inspect the fixture"}),
-        ("phone_call", {"name": "dikciz_file_write", "arguments_json": json.dumps({"path": marker, "dataBase64": "eA==", "overwrite": True})})]
-    before = {row["id"] for row in chat("list")["items"]}
-    try:
-        if access == "task":
-            chat("task", conversationId=identifier, task="deviceAudit", requestKey=str(uuid.uuid4()))
-        else:
-            send(identifier)
-        messages = wait_turn(identifier)
-        agents = [row for row in chat("list")["items"] if row["id"] not in before]
-        assert len(agents) == 2, agents
-        for row in agents:
-            saved = chat("read", conversationId=row["id"])
-            assert saved["settings"]["readOnly"] is True
-        bodies = json.dumps([row["body"] for row in records])
-        assert "Named agent instruction marker 927" in bodies
-        assert "agent_depth_exceeded" in bodies
-        assert ("agent_tool_denied" if access == "tools" else "read_only_violation") in bodies
-        if access == "agent":
-            assert native_call("http", "fileRead", {"path": marker})["dataBase64"] == "eA=="
-        else:
-            native_call("http", "fileRead", {"path": marker}, error="file_not_found")
-        assert "Agent fixture completed" in json.dumps(messages)
-    finally:
-        for row in chat("list")["items"]:
-            if row["id"] not in before:
-                cleanup(row["id"])
-        cleanup(identifier)
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)
@@ -305,6 +239,8 @@ def test_assistant_platform_backup_restore_checkpoint_coordinates_runtime(instru
     write_text(ASSISTANT_ROOT + "/AGENTS.md", "Changed instruction.")
     run_device_operation("app-stop", PACKAGE_NAME=DIKCIZ_DEBUG_PACKAGE)
     private_json("files/backup-work/restore.json", {"id": identifier, "version": 2})
+    if committed:
+        private_json("files/backup-work/restore-committed.json", {"id": identifier})
     restore_system_home()
     wait_native_control("http")
     app = native_call("http", COMMAND_READ, {"appId": app_id})
@@ -315,34 +251,6 @@ def test_assistant_platform_backup_restore_checkpoint_coordinates_runtime(instru
     expected = "Changed instruction." if committed else "Owner fixture instruction: describe outcomes precisely."
     assert native_call("http", "assistantLibrary", {"action": "read", "path": "AGENTS.md"})["text"] == expected
     assert "restore.json" not in device_command("run-as " + DIKCIZ_DEBUG_PACKAGE + " ls files/backup-work")
-
-
-def test_assistant_platform_agent_cancellation(instruction_files, provider_endpoint):
-    endpoint, script, records = provider_endpoint
-    _, identifier = conversation(endpoint)
-    before = {row["id"] for row in chat("list")["items"]}
-    gate = threading.Event()
-    script["text_gate"] = gate
-    script["wrapper_calls"] = [("phone_agent", {"name": AGENT, "prompt": "Inspect a fixture"})]
-    try:
-        send(identifier)
-        deadline = time.monotonic() + 20
-        while len(records) < 4 and time.monotonic() < deadline:
-            time.sleep(.1)
-        assert len(records) >= 4
-        chat("stop", conversationId=identifier)
-        wait_turn(identifier, "cancelled")
-        children = [row for row in chat("list")["items"] if row["id"] not in before]
-        assert children
-        for row in children:
-            saved = chat("read", conversationId=row["id"])["messages"]["items"]
-            assert not any(item["state"] in ("running", "executing", "queued") for item in saved)
-    finally:
-        gate.set()
-        for row in chat("list")["items"]:
-            if row["id"] not in before:
-                cleanup(row["id"])
-        cleanup(identifier)
 
 
 @pytest.mark.parametrize("layout", ["portrait", "landscape", "large_text"])
@@ -471,10 +379,6 @@ def test_assistant_platform_library_app_backup_callback_is_busy(app_factory, lan
     assert result["result"]["code"] == "backup_busy"
 
 
-def test_assistant_platform_library_temporary_agent_access(instruction_files, provider_endpoint):
-    test_assistant_platform_agents_inherit_access_and_depth(instruction_files, provider_endpoint, "task")
-
-
 def stage_library_files(files):
     import io
     import tarfile
@@ -528,20 +432,6 @@ def test_assistant_platform_library_exact_limits(websocket_control, boundary):
         remove_path(ASSISTANT_ROOT)
 
 
-def test_assistant_platform_library_prompt_limit(websocket_control, provider_endpoint):
-    endpoint, script, records = provider_endpoint
-    _, identifier = conversation(endpoint)
-    try:
-        stage_library_files({"rules/one.md": b"x" * 65536, "rules/two.md": b"y" * 65536})
-        assert len(native_call("http", "assistantLibrary", {"action": "list"})["entries"]) == 2
-        send(identifier)
-        messages = wait_turn(identifier, "failed")
-        assert not records and "Owner instructions exceed the prompt budget" in json.dumps(messages)
-    finally:
-        remove_path(ASSISTANT_ROOT)
-        cleanup(identifier)
-
-
 def test_assistant_platform_library_long_backup_path(websocket_control):
     path = "assets/" + "/".join(["a" * 90] * 6) + "/reference.md"
     try:
@@ -555,48 +445,6 @@ def test_assistant_platform_library_long_backup_path(websocket_control):
         assert native_call("http", "assistantLibrary", {"action": "read", "path": path})["text"] == "Long path fixture."
     finally:
         remove_path(ASSISTANT_ROOT)
-
-
-def test_chat_widget_source_respects_tool_allowlist(websocket_control, provider_endpoint):
-    config = native_call("http", "configGet")["config"]
-    page = next(page for page in config["launcher"]["home"]["pages"]
-                if any(widget["type"] == "html" for widget in page["widgets"]))
-    widget = next(widget for widget in page["widgets"] if widget["type"] == "html")
-    position = page["position"]
-    address = f'{position["column"] + 1}H{position["row"] + 1}V-{widget["id"]}'
-    endpoint, script, records = provider_endpoint
-    _, identifier = conversation(endpoint, toolAllowlist=["dikciz_widget_get"])
-    script.update(wrapper_calls=[("dikciz_widget_get", {"widgetAddress": address})],
-                  text="Fixture metadata checked.")
-    try:
-        send(identifier)
-        rows = wait_turn(identifier)
-        results = [json.loads(json.loads(row["blocks"])[0]["text"]) for row in rows if row["role"] == "tool"]
-        assert len(records) == 2
-        assert len(results) == 1
-        item = results[0]["structuredContent"]
-        assert item["title"] == widget["title"]
-        assert "source" not in item
-        assert widget["html"] not in json.dumps(records[-1]["body"], ensure_ascii=False)
-    finally:
-        cleanup(identifier)
-
-
-def test_assistant_platform_library_search_restrictions(websocket_control, provider_endpoint):
-    endpoint, script, records = provider_endpoint
-    _, identifier = conversation(endpoint, toolAllowlist=["dikciz_device_info"])
-    script["text"] = "Restricted search fixture."
-    script["wrapper_calls"] = [("phone_search", {"query": "fixture", "collection": "fixture-private"}),
-                                ("phone_search", {"query": "battery", "collection": "docs"})]
-    try:
-        send(identifier)
-        messages = wait_turn(identifier)
-        tools = [row for row in messages if row["role"] == "tool"]
-        assert len(tools) == 2
-        assert "agent_tool_denied" in tools[0]["blocks"]
-        assert "agent_tool_denied" not in tools[1]["blocks"]
-    finally:
-        cleanup(identifier)
 
 
 @pytest.mark.parametrize("size", [2048, 2049])

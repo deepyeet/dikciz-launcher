@@ -11,7 +11,6 @@ import pytest
 
 from . import *
 from .test_native_data import native_call, PROTOCOLS
-from .test_chat_agent import provider_endpoint, conversation, chat, send, wait_turn
 
 PASSPHRASE = "EXAMPLE-DO-NOT-USE"
 
@@ -47,30 +46,22 @@ def transform_archive(tmp_path, mode, content):
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)
-def test_operations_backup_round_trip(websocket_control, provider_endpoint, protocol, tmp_path):
-    endpoint, _, _ = provider_endpoint
-    profile, identifier = conversation(endpoint)
-    send(identifier, "Fixture backup history")
-    before = wait_turn(identifier)
+def test_operations_backup_round_trip(websocket_control, protocol, tmp_path):
     ports = native_call("http", "fileRead", {"path": "/sdcard/Dikciz/control/ports.json"}, allowed_errors=("file_not_found",))
     backup = native_call(protocol, "backupCreate", {"passphrase": PASSPHRASE})
     encoded = read_archive(backup["path"])
-    assert encoded.startswith(b"DIKCIZB1") and b"Fixture backup history" not in encoded
+    assert encoded.startswith(b"DIKCIZB1")
     decoded = json.loads(transform_archive(tmp_path, "decrypt", encoded))
-    assert not decoded["includesApiKeys"]
-    assert all("apiKey" not in row for row in decoded["chat"]["profiles"])
+    # New archives carry no chat section and no provider-key flag.
+    assert "chat" not in decoded and "includesApiKeys" not in decoded
     assert all(not row["path"].startswith("control/") for row in decoded["files"])
-    assert any(row["conversation_id"] == identifier for row in decoded["chat"]["messages"])
     preview = native_call(protocol, "backupPreview", {"path": backup["path"], "passphrase": PASSPHRASE})
-    assert preview["state"] == "ready_for_confirmation" and preview["conversations"] >= 1
-    assert chat("read", conversationId=identifier)["messages"]["items"] == before
-    chat("delete", conversationId=identifier)
+    assert preview["state"] == "ready_for_confirmation" and preview["legacyChatIgnored"] is False
+    assert "conversations" not in preview and "profiles" not in preview
     native_call(protocol, "backupRestore", {"previewId": preview["previewId"], "sha256": preview["sha256"], "confirm": False},
                 error="validation_failed")
     restored = native_call(protocol, "backupRestore", {"previewId": preview["previewId"], "sha256": preview["sha256"], "confirm": True})
     assert restored["state"] == "restored" and not restored["automationActivated"]
-    after = chat("read", conversationId=identifier)["messages"]["items"]
-    assert [row["blocks"] for row in after] == [row["blocks"] for row in before]
     observed_ports = native_call("http", "fileRead", {"path": "/sdcard/Dikciz/control/ports.json"}, allowed_errors=("file_not_found",))
     if "dataBase64" in ports:
         assert observed_ports["dataBase64"] == ports["dataBase64"]
@@ -80,14 +71,25 @@ def test_operations_backup_round_trip(websocket_control, provider_endpoint, prot
     assert not any(row["enabled"] for row in document["scripts"])
 
 
-def test_operations_backup_validation_and_secret_boundaries(websocket_control, provider_endpoint, tmp_path):
-    endpoint, _, _ = provider_endpoint
-    profile, _ = conversation(endpoint)
-    backup = native_call("http", "backupCreate", {"passphrase": PASSPHRASE, "includeApiKeys": True})
+def test_operations_backup_legacy_chat_section_ignored(websocket_control, tmp_path):
+    # An archive written before the built-in chat was removed: its chat
+    # section is accepted and ignored, never staged or restored.
+    backup = native_call("http", "backupCreate", {"passphrase": PASSPHRASE})
+    decoded = json.loads(transform_archive(tmp_path, "decrypt", read_archive(backup["path"])))
+    decoded["chat"] = {"conversations": [{"id": "legacy"}], "profiles": [], "messages": []}
+    decoded["includesApiKeys"] = True
+    archive = transform_archive(tmp_path, "encrypt", json.dumps(decoded).encode())
+    preview = native_call("http", "backupPreview", {"path": upload_archive(archive), "passphrase": PASSPHRASE})
+    assert preview["state"] == "ready_for_confirmation" and preview["legacyChatIgnored"] is True
+    restored = native_call("http", "backupRestore", {"previewId": preview["previewId"],
+                           "sha256": preview["sha256"], "confirm": True})
+    assert restored["state"] == "restored"
+
+
+def test_operations_backup_validation_and_secret_boundaries(websocket_control, tmp_path):
+    backup = native_call("http", "backupCreate", {"passphrase": PASSPHRASE})
     encoded = read_archive(backup["path"])
     decoded = json.loads(transform_archive(tmp_path, "decrypt", encoded))
-    assert decoded["includesApiKeys"]
-    assert next(row for row in decoded["chat"]["profiles"] if row["id"] == profile["id"])["apiKey"] == "EXAMPLE-DO-NOT-USE"
     native_call("http", "backupPreview", {"path": backup["path"], "passphrase": "ANOTHER-EXAMPLE-DO-NOT-USE"},
                 error="backup_decryption_failed")
     damaged = bytearray(encoded)
@@ -103,8 +105,6 @@ def test_operations_backup_validation_and_secret_boundaries(websocket_control, p
                     error="validation_failed")
     assert AUTOMATION.request(websocket_control, "configGet")["config"] == original
     preview = native_call("http", "backupPreview", {"path": backup["path"], "passphrase": PASSPHRASE})
-    private = "/data/user/0/" + DIKCIZ_DEBUG_PACKAGE + "/files/backup-work/previews/" + preview["previewId"] + "/chat.json"
-    native_call("http", "fileRead", {"path": private}, error="file_access_denied")
     native_call("http", "backupRestore", {"previewId": preview["previewId"], "sha256": "0" * 64, "confirm": True},
                 error="validation_failed")
 
@@ -112,6 +112,13 @@ def test_operations_backup_validation_and_secret_boundaries(websocket_control, p
 def backup_checkpoint(identifier):
     import shlex
     path = "files/backup-work/restore.json"
+    statement = "mkdir -p files/backup-work && printf %s " + shlex.quote(json.dumps({"id": identifier})) + " > " + path
+    device_command("run-as " + DIKCIZ_DEBUG_PACKAGE + " sh -c " + shlex.quote(statement))
+
+
+def backup_committed_marker(identifier):
+    import shlex
+    path = "files/backup-work/restore-committed.json"
     statement = "mkdir -p files/backup-work && printf %s " + shlex.quote(json.dumps({"id": identifier})) + " > " + path
     device_command("run-as " + DIKCIZ_DEBUG_PACKAGE + " sh -c " + shlex.quote(statement))
 
@@ -145,6 +152,10 @@ def test_operations_backup_restart_checkpoint(websocket_control, committed):
     AUTOMATION.request(websocket_control, "configReplace", config=changed)
     device_command("am force-stop " + DIKCIZ_DEBUG_PACKAGE)
     backup_checkpoint(identifier)
+    if committed:
+        # The private committed marker is the commit record now; a matching
+        # marker means recovery must not roll back.
+        backup_committed_marker(identifier)
     restore_system_home()
     wait_native_control("http")
     restored = native_call("http", "configGet")["config"]

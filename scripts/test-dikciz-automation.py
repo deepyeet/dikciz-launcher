@@ -542,7 +542,6 @@ NATIVE_MCP_TOOLS.update({
     "imageStreamsList": "dikciz_image_streams_list", "imageStreamForget": "dikciz_image_stream_forget",
     "speechStreamStart": "dikciz_speech_stream_start", "speechStreamRead": "dikciz_speech_stream_read", "speechStreamStop": "dikciz_speech_stream_stop",
     "speechStreamsList": "dikciz_speech_streams_list", "speechStreamForget": "dikciz_speech_stream_forget",
-    "speechTranscribeFile": "dikciz_speech_transcribe_file",
 })
 NATIVE_COMMAND_FIELDS.update({
     "imageStreamStart": ("source", "cameraId", "maxDimension", "frameIntervalMilliseconds", "maximumDurationMilliseconds", "bufferBytes", "maximumEvents", "startupTimeoutMilliseconds"),
@@ -550,7 +549,6 @@ NATIVE_COMMAND_FIELDS.update({
     "imageStreamsList": ("limit", "offset"), "imageStreamForget": ("streamId",),
     "speechStreamStart": ("mode", "language", "timeoutMilliseconds"), "speechStreamRead": ("streamId", "cursor", "limit", "waitMilliseconds"),
     "speechStreamStop": ("streamId",), "speechStreamsList": ("limit", "offset"), "speechStreamForget": ("streamId",),
-    "speechTranscribeFile": ("path", "profileId", "model", "language", "timeoutMilliseconds"),
 })
 NATIVE_MCP_TOOLS.update({"activityRead": "dikciz_activity_read", "resourceUsage": "dikciz_resource_usage", "activityCancel": "dikciz_activity_cancel"})
 NATIVE_COMMAND_FIELDS.update({"activityRead": ("limit", "offset", "actor", "outcome", "mutatingOnly"), "resourceUsage": (), "activityCancel": ("activityId",)})
@@ -618,16 +616,7 @@ NATIVE_READ_COMMANDS.add("backupsList")
 NATIVE_READ_COMMANDS.update({"imageStreamRead", "imageStreamsList", "speechStreamRead", "speechStreamsList"})
 NATIVE_READ_COMMANDS.update({"activityRead", "resourceUsage"})
 NATIVE_READ_COMMANDS.update({"eventJournalStatus", "eventJournalRead", "microphoneStreamRead", "microphoneStreamsList"})
-NATIVE_COMMAND_FIELDS["chatControl"] = ("action", "conversationId", "profileId", "title", "text", "requestKey", "profile", "rules", "settings", "task", "fullScreen", "limit", "offset")
-NATIVE_MCP_TOOLS["chatControl"] = "dikciz_chat"
-COMPANION_COMMANDS = {'assistantRoutines': ('dikciz_assistant_routines', (), True),
- 'assistantRoutinePreview': ('dikciz_assistant_routine_preview', ('routineId',), True),
- 'assistantRoutineRun': ('dikciz_assistant_routine_run',
-                         ('routineId', 'conversationId', 'requestKey'),
-                         False),
- 'assistantRoutineSubscribe': ('dikciz_assistant_routine_subscribe',
-                               ('routineId', 'conversationId', 'ruleId', 'subscription'),
-                               False),
+COMPANION_COMMANDS = {
  'sosPlanSave': ('dikciz_sos_plan_save',
                  ('contacts',
                   'message',

@@ -12,16 +12,16 @@ Once Frecency is installed, your home screen is yours to mess with. Start here t
 
 For a complete editable app, follow [Travel todo](todo-app-tutorial.md). For events, HTML widgets, Lua/JavaScript scripts, and typed actions, start with the [scripting tutorial](scripting-tutorial.md). Read [Frecency configuration](dikciz-configuration.md) for the editable-file layout and [automation control](automation-control.md) for WebSocket, MCP, and remote-control commands.
 
-Tap the cheese beside the launcher controls to open the [on-device assistant](embedded-chat.md). **Chats** opens saved conversations and **New chat**. Use **Chat options** for provider profiles, models and quick tasks. Expand the panel or hide it while the agent works.
+Tap the assistant button beside the launcher controls to open the Muse app. If it is not installed, Frecency says so and opens the app drawer instead.
 
-Use [Screens and guided workflows](screens.md) for complete app management, assistant controls, providers, tokens, backups, permission reviews and device forms.
+Use [Screens and guided workflows](screens.md) for complete app management, tokens, backups, permission reviews and device forms.
 
 ## Install Frecency and make it your home screen
 
 1. Open the Frecency APK from your browser, file manager, or Downloads app.
 2. If Android asks, allow that app to install unknown apps, then accept Android's installation screen.
 3. Open Frecency. If Android asks which Home app to use, choose **Frecency** and make it the default. If it does not ask, press the Home button and choose Frecency there.
-4. On a cold start, Frecency shows its mark and five joke lines for five seconds. The bottom of this screen shows the running version and build type, such as release or debug. Tap anywhere to skip it.
+4. On a cold start, Frecency shows its mark and startup status lines. The bottom of this screen shows the running version and build type, such as release or debug. Tap anywhere to skip it.
 5. The first Frecency screen asks for shared-storage access. Tap **Grant file access**, enable access for Frecency in the Android panel, then return to Frecency.
 
 That access lets Frecency create and watch `/sdcard/Dikciz/`. It contains your pages, widgets, themes, scripts, packages, and logs. Frecency cannot load or save your home until Android grants it.

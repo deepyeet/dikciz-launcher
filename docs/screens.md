@@ -14,8 +14,7 @@ Use the [main tutorial](tutorial.md) for the complete first-run path and the [ho
 
 - [Startup and version](#startup-and-version)
 - [Apps and complete bundles](#apps-and-complete-bundles)
-- [Assistant and conversations](#assistant-and-conversations)
-- [Providers, models and access](#providers-models-and-access)
+- [Assistant](#assistant)
 - [Remote access tokens](#remote-access-tokens)
 - [Activity, resources and rules](#activity-resources-and-rules)
 - [Backups and recovery](#backups-and-recovery)
@@ -109,79 +108,9 @@ Open the Frecency mark, then **Frecency apps**. Tap an app row to open it. Home 
 
 </details>
 
-## Assistant and conversations
+## Assistant
 
-Tap the cheese beside the Home controls. If it has a badge, it opens Conversations with unread chats first. Opening a transcript clears that chat's count. Drag or tap the top handle to switch heights. The composer stays above the keyboard and saves a draft for each conversation. **Chats** opens searchable history. Tap a row to resume it, use its menu to rename or delete it, or choose **New chat**. **Chat options** opens model controls, quick tasks, event rules and provider profiles. Scroll up to read earlier messages. **Latest** resumes following the stream. The working notification reopens its conversation or stops remaining work. See [embedded chat](embedded-chat.md) for tool execution and cancellation.
-
-<details>
-<summary>View the screens</summary>
-
-<p><a href="images/screens/chat-sheet-empty.png"><img src="images/screens/chat-sheet-empty.png" alt="Empty assistant" width="280"></a><br>Empty assistant.</p>
-
-<p><a href="images/screens/chat-sheet-half.png"><img src="images/screens/chat-sheet-half.png" alt="Half-height streamed Markdown" width="280"></a><br>Half-height streamed Markdown.</p>
-
-<p><a href="images/screens/chat-sheet-options.png"><img src="images/screens/chat-sheet-options.png" alt="Chat options with the model picker and quick tasks" width="280"></a><br>Chat options.</p>
-
-<p><a href="images/screens/chat-sheet-full.png"><img src="images/screens/chat-sheet-full.png" alt="Full-height assistant" width="280"></a><br>Full-height assistant.</p>
-
-<p><a href="images/screens/chat-sheet-keyboard.png"><img src="images/screens/chat-sheet-keyboard.png" alt="Typing with the keyboard" width="280"></a><br>Typing with the keyboard.</p>
-
-<p><a href="images/screens/chat-progress-notification.png"><img src="images/screens/chat-progress-notification.png" alt="Working notification and Stop" width="280"></a><br>Working notification and Stop.</p>
-
-<p><a href="images/screens/conversations.png"><img src="images/screens/conversations.png" alt="Searchable conversation history with a New chat action" width="280"></a><br>Unread conversations appear first with a count beside each title.</p>
-
-<p><a href="images/screens/conversation-actions.png"><img src="images/screens/conversation-actions.png" alt="Conversation management" width="280"></a><br>Conversation management.</p>
-
-<p><a href="images/screens/conversation-rename.png"><img src="images/screens/conversation-rename.png" alt="Rename a conversation" width="280"></a><br>Rename a conversation.</p>
-
-<p><a href="images/screens/conversation-provider.png"><img src="images/screens/conversation-provider.png" alt="Change provider" width="280"></a><br>Change provider.</p>
-
-<p><a href="images/screens/chat-provider-review.png"><img src="images/screens/chat-provider-review.png" alt="Review the destination before changing the conversation's provider" width="280"></a><br>Review the new provider and choose whether to keep this conversation.</p>
-
-<p><a href="images/screens/conversation-delete.png"><img src="images/screens/conversation-delete.png" alt="Delete confirmation" width="280"></a><br>Delete confirmation.</p>
-
-<p><a href="images/screens/new-conversation.png"><img src="images/screens/new-conversation.png" alt="Choose a provider for a new conversation" width="280"></a><br>Choose a provider for a new conversation.</p>
-
-<p><a href="images/screens/routines.png"><img src="images/screens/routines.png" alt="Read-only routines" width="280"></a><br>Read-only routines.</p>
-
-<p><a href="images/screens/event-rules.png"><img src="images/screens/event-rules.png" alt="Conversation event subscriptions" width="280"></a><br>Conversation event subscriptions.</p>
-
-<p><a href="images/screens/routine-confirmation.png"><img src="images/screens/routine-confirmation.png" alt="Review a routine before running it" width="280"></a><br>Review a routine before running it.</p>
-
-<p><a href="images/screens/widget-request.png"><img src="images/screens/widget-request.png" alt="Describe a widget before creating it" width="280"></a><br>Describe a widget before creating it.</p>
-
-<p><a href="images/screens/chat-phone-tool.png"><img src="images/screens/chat-phone-tool.png" alt="Phone tool call in the transcript" width="280"></a><br>Phone tool call in the transcript. The provider is a demonstration endpoint; the tool reads the emulator's actual Android SDK result.</p>
-
-<p><a href="images/screens/chat-tool-result.png"><img src="images/screens/chat-tool-result.png" alt="Expanded tool result" width="280"></a><br>Expanded tool result. The provider is a demonstration endpoint; the tool reads the emulator's actual Android SDK result.</p>
-
-</details>
-
-## Providers, models and access
-
-Choose **Add provider** from the empty chat, or open **Chat options** and **Provider profiles**. OpenAI and Anthropic templates fill the protocol and base URL. **Custom** accepts your compatible host. Enter your own API key and save the connection. Open **Chat options** to select a model. **Tune** opens that conversation's context, output, compaction, reasoning, access and **Supports vision** settings. Leave vision off for text-only models. See [provider setup](embedded-chat.md#connect-a-provider).
-
-<details>
-<summary>View the screens</summary>
-
-<p><a href="images/screens/provider-list.png"><img src="images/screens/provider-list.png" alt="Saved provider connections" width="280"></a><br>Saved provider connections.</p>
-
-<p><a href="images/screens/provider-templates.png"><img src="images/screens/provider-templates.png" alt="Provider template picker" width="280"></a><br>Provider template picker.</p>
-
-<p><a href="images/screens/provider-openai.png"><img src="images/screens/provider-openai.png" alt="OpenAI connection" width="280"></a><br>OpenAI connection.</p>
-
-<p><a href="images/screens/provider-anthropic.png"><img src="images/screens/provider-anthropic.png" alt="Anthropic connection" width="280"></a><br>Anthropic connection.</p>
-
-<p><a href="images/screens/provider-custom.png"><img src="images/screens/provider-custom.png" alt="Custom API connection" width="280"></a><br>Custom API connection.</p>
-
-<p><a href="images/screens/chat-model-dropdown.png"><img src="images/screens/chat-model-dropdown.png" alt="Model discovery and selection" width="280"></a><br>Model discovery and selection.</p>
-
-<p><a href="images/screens/chat-model-settings.png"><img src="images/screens/chat-model-settings.png" alt="Model settings showing an active tool allowlist with read-only off" width="280"></a><br>Read-only access, tool filters and token budgets.</p>
-
-<p><a href="images/screens/chat-model-lower.png"><img src="images/screens/chat-model-lower.png" alt="Tool rounds, timeout, safety margin and system instructions" width="280"></a><br>Scroll the model form for tool rounds, turn timeout, context safety margin and additional system instructions.</p>
-
-<p><a href="images/screens/chat-compaction.png"><img src="images/screens/chat-compaction.png" alt="Context compaction policies" width="280"></a><br>Choose drop-oldest to leave earlier exchanges out of the next model request, or summarize to send a shorter account of them. Both keep the full transcript on the phone.</p>
-
-</details>
+Tap the assistant button beside the Home controls to open the Muse app (`com.facebook.aura`). If it is not installed, Frecency says so and opens the app drawer instead. There is no built-in chat, provider configuration or conversation history in the launcher; assistant skills, agents and rules live in the [assistant library](assistant-library.md) for external agents.
 
 ## Remote access tokens
 

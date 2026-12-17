@@ -1,6 +1,6 @@
 ---
 title: "Live images and speech"
-description: "Stream camera and display images, inspect partial speech recognition and transcribe recorded files with retained status and owner controls."
+description: "Stream camera and display images and inspect partial speech recognition with retained status and owner controls."
 permalink: /visual-streams/
 nav_order: 3
 parent: "Phone APIs"
@@ -29,14 +29,6 @@ Call speechStreamStart with mode=onDevice or mode=system and optional language a
 Read speechStreamRead for partial events and a final event containing the ordinary recognition result. Providers may emit no partial callbacks. A final result or explicit failure is authoritative; a partial draft can change.
 
 Use speechStreamStop to cancel, then inspect active and hardwareReleaseConfirmed. speechStreamsList and speechStreamForget manage retained sessions. Replay holds up to 64 events and 1 MiB, expires five minutes after completion and is lost on process death.
-
-## Transcribe an existing recording
-
-speechTranscribeFile takes path, profileId and model. It uploads that file to the saved OpenAI-compatible provider's audio/transcriptions endpoint using its encrypted API key. It does not activate the microphone. Anthropic chat profiles are not audio transcription endpoints.
-
-Files must be readable by Frecency, use a supported audio extension and fit within 32 MiB. Optional language is a two-letter code. timeoutMilliseconds defaults to 30 seconds and can be set from 1 to 300 seconds. Redirects and automatic retries are disabled, so a redirect cannot forward the credential or recording to another host. Responses are capped at 256 KiB. Returned text, uploadedBytes and microphoneUsed=false describe the completed request.
-
-Only upload recordings the owner intends to send to that provider. File transcription, stream start, stop and forget are mutating operations and are hidden and blocked in read-only assistant mode. Reading an existing stream or listing sessions starts no capture.
 
 ## Resource controls
 

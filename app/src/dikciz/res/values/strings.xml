@@ -406,8 +406,8 @@
     <string name="dikciz_device_admin_name">Frecency screen lock automation</string>
     <string name="dikciz_device_admin_description">Allows an approved Frecency automation policy to lock this device.</string>
     <string name="dikciz_device_admin_explanation">Frecency requests only the Android screen lock policy. It cannot wipe, reset, or manage the device.</string>
-    <string name="dikciz_chat_open">Open Frecency chat</string>
-    <string name="dikciz_chat_open_unread">Open Frecency chat. %1$d unread</string>
+    <string name="dikciz_assistant_open">Open Muse</string>
+    <string name="dikciz_assistant_not_installed">Muse app is not installed</string>
     <string name="dikciz_launcher_control_open_description">Open Frecency launcher controls</string>
     <string name="dikciz_page_search_open_description">Search Frecency pages</string>
     <string name="dikciz_page_search_title">Go to page</string>

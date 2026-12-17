@@ -1,6 +1,6 @@
 ---
 title: Assistant skills, agents and rules
-description: Install SD-card skills, named agents and owner rules for Frecency chat, with on-demand instructions, isolated conversations and inherited tool access.
+description: Install SD-card skills, named agents and owner rules for external agents, with on-demand instructions read through the assistant library tools.
 permalink: /assistant-library/
 nav_order: 4
 parent: Developer manual
@@ -8,7 +8,7 @@ parent: Developer manual
 
 # Assistant skills, agents and rules
 
-If you keep telling the cheese how to do the same job, give it a skill. Its instruction files live in `/sdcard/Dikciz/assistant/`. Open **Frecency > Skills, agents & rules** to manage them, or edit them with a file manager and the shared file commands. No APK rebuild or remote token is needed for the built-in assistant. Chat reads the current library between model rounds; named agent instructions and restrictions are selected when an agent starts a turn.
+If you keep telling your assistant how to do the same job, give it a skill. Its instruction files live in `/sdcard/Dikciz/assistant/`. Open **Frecency > Skills, agents & rules** to manage them, or edit them with a file manager and the shared file commands. External agents read the current library through the assistant library tools; there is no built-in chat.
 
 ```text
 assistant/
@@ -45,13 +45,13 @@ restrictions. Do not change settings or stop applications.
 Read references/checks.md if the owner asks for a detailed interpretation.
 ```
 
-Only its metadata and content revision (`sha256`) enter the initial request. A changed revision tells the assistant to re-read previously loaded instructions. The assistant calls `phone_skill` with the exact skill name to load its instructions and directory. To read a supporting file, it uses `phone_library` with `action:read` and the exact relative path. Ask for `$inspect-device` to load that skill explicitly in the next turn. Skill names must match their directory, use lowercase letters, digits and single hyphens, and contain at most 64 characters. Descriptions are required and limited to 1024 characters.
+Only its metadata and content revision (`sha256`) enter discovery. A changed revision tells an external agent to re-read previously loaded instructions. Load a skill with `dikciz_assistant_library` action `loadSkill` and the exact skill name; read a supporting file with action `read` and the exact relative path. Skill names must match their directory, use lowercase letters, digits and single hyphens, and contain at most 64 characters. Descriptions are required and limited to 1024 characters.
 
 Files under `references/`, `scripts/` and `assets/` stay available on demand. Reading a script never runs it. Execution uses the ordinary phone tools and their current permissions. Optional metadata such as `license`, `compatibility` and `metadata` remains descriptive. A skill's `allowed-tools` is not a grant or an executor boundary; use agent tool restrictions or a scoped remote token when that boundary is needed.
 
 ## Named agents
 
-An agent adds a specialized prompt to an isolated, persistent chat conversation. Create `agents/device-reader.md`:
+An agent is a specialized prompt file for external agent harnesses; the launcher stores and validates it but does not run it. Create `agents/device-reader.md`:
 
 ```markdown
 ---
@@ -66,13 +66,7 @@ Report battery, memory and storage using native APIs. Keep the answer short.
 Do not guess missing measurements. Explain Android restrictions when present.
 ```
 
-Ask Frecency to delegate a device-health check to `device-reader`. The compact `phone_agent` tool takes the exact installed `name` and a self-contained `prompt`. It runs the child in the parent's cancellable coroutine and returns the answer with a `conversationId`. Full transcripts remain available in the conversation list. A child can delegate up to two levels; attempts beyond that fail with `agent_depth_exceeded`. Stop and the parent's turn timeout also stop its children. Already completed phone effects remain completed.
-
-The child inherits the current provider, model, token budgets, reasoning and access mode. Optional `model`, `contextTokens`, `maxOutputTokens`, `maximumRounds`, `timeoutMilliseconds` and `reasoning` fields select its settings. Use a model ID supported by that provider and set suitable budgets when changing models. `model: inherit` keeps the parent's model. The saved child retains its named agent selection. For an ordinary conversation, select one programmatically with `chatControl`, action `configure`, and `settings.agent`.
-
-`readOnly: true` narrows access. `false` cannot undo an inherited restriction. Optional `tools` allows only exact Frecency MCP tool names; `disallowedTools` denies exact names. Both affect tool discovery and execution. Parent restrictions continue to apply. Offline documentation discovery remains available. Unknown or unavailable phone tools never become executable merely because their name appears in a file. Read-only mode governs phone effects; local chat history and provider requests still occur.
-
-Inherited tool restrictions are saved with child conversations, so reopening one does not widen its authority. Programmatic conversation settings `toolAllowlist` and `toolDenylist` accept arrays of exact MCP names, up to 512 entries each. An absent allowlist inherits available tools; an empty array allows no phone operations. A denylist removes names from that set. These settings narrow the local executor. Owner configuration changes remain subject to normal chat access and idle-state checks.
+An external harness reads the agent file through the library tools and applies its prompt and restrictions in its own session. `readOnly: true`, `tools` and `disallowedTools` describe the intended narrowing with exact Frecency MCP names; they never grant access, and enforcement belongs to the harness plus token grants and executor read-only mode. Optional `model`, `contextTokens`, `maxOutputTokens`, `maximumRounds`, `timeoutMilliseconds` and `reasoning` fields are advisory budgets for the harness.
 
 | Agent front matter | Accepted value | Behavior |
 | --- | --- | --- |
@@ -82,9 +76,9 @@ Inherited tool restrictions are saved with child conversations, so reopening one
 | `tools` | List of exact Frecency MCP names | Allows only these phone tools, intersected with inherited access. |
 | `disallowedTools` | List of exact Frecency MCP names | Denies these tools in addition to inherited denials. |
 | `model` | Provider model ID or `inherit` | Selects the child's model at creation. |
-| `contextTokens`, `maxOutputTokens` | Integer | Child input/output budgets using the [chat limits](embedded-chat.md). |
+| `contextTokens`, `maxOutputTokens` | Integer | Child input/output budgets for external agent harnesses. |
 | `maximumRounds`, `timeoutMilliseconds` | Integer | Bounds child execution within the parent's remaining time. |
-| `reasoning` | Supported provider effort | Uses the same validation as ordinary chat settings. |
+| `reasoning` | Supported provider effort | Interpreted by the external agent harness. |
 
 ## Rules and portable directories
 
@@ -101,13 +95,13 @@ explicitly requested their removal. Verify the saved app after editing it.
 
 Inside the assistant root, Frecency also recognizes skills in `.agents/skills/`, `.claude/skills/` and `.hermes/skills/`; agents in `.agents/agents/` and `.claude/agents/`; and rules in `.agents/rules/` and `.claude/rules/`. Duplicate names within a kind fail rather than silently choosing one. These are portable instruction formats, not full emulation of another harness. Codex TOML agent configuration, Claude hooks, MCP server definitions, permission modes, background/isolation directives and external harness executables are not installed or executed by copying them here.
 
-Front matter supports scalar fields, quoted strings, indented literal/folded text and simple inline or indented lists. Use plain Markdown for complex instructions. YAML anchors, tags and executable harness directives are rejected. Invalid instructions produce a visible turn error rather than silently disappearing. Supporting files must be UTF-8 for library reads; ordinary binary file APIs remain available separately.
+Front matter supports scalar fields, quoted strings, indented literal/folded text and simple inline or indented lists. Use plain Markdown for complex instructions. YAML anchors, tags and executable harness directives are rejected. Invalid instructions produce a visible validation error rather than silently disappearing. Supporting files must be UTF-8 for library reads; ordinary binary file APIs remain available separately.
 
 ## Discovery, limits and backups
 
-`assistantLibrary` is exposed as `dikciz_assistant_library` on MCP and shares the native executor across HTTP, WebSocket, Lua and JavaScript. `action:list` returns the root and bounded entry metadata. `action:read` requires a relative `path`. Entry `id` values are stable SHA-256 hashes of their instruction paths without the `.disabled` suffix; they do not change when the content or enabled state changes. Use `action:loadSkill` with the exact `name` of an enabled skill to read its text, relative directory and revision. `phone_skill` and `phone_library` share this executor and its grants. Remote clients need the installed library read grant; it does not imply file writes or chat control. Discover the current contract and grant IDs from the phone.
+`assistantLibrary` is exposed as `dikciz_assistant_library` on MCP and shares the native executor across HTTP, WebSocket, Lua and JavaScript. `action:list` returns the root and bounded entry metadata. `action:read` requires a relative `path`. Entry `id` values are stable SHA-256 hashes of their instruction paths without the `.disabled` suffix; they do not change when the content or enabled state changes. Use `action:loadSkill` with the exact `name` of an enabled skill to read its text, relative directory and revision. Remote clients need the installed library read grant; it does not imply file writes. Discover the current contract and grant IDs from the phone.
 
-The library allows 512 files, 128 instruction entries, 12 directory levels, 64 KiB per text file, 512 KiB of instruction metadata/body data, and 128 KiB of injected owner instructions/catalog data. Exceeding a budget fails explicitly. The model's own input budget must also fit the selected instructions. Paths cannot escape the assistant root, include dot segments or follow symlinks. Put credentials in the provider connection settings, never in these files.
+The library allows 512 files, 128 instruction entries, 12 directory levels, 64 KiB per text file, 512 KiB of instruction metadata/body data, and 128 KiB of injected owner instructions/catalog data. Exceeding a budget fails explicitly. The model's own input budget must also fit the selected instructions. Paths cannot escape the assistant root, include dot segments or follow symlinks. Keep credentials out of these files.
 
 [Encrypted backups](backups.md) include this entire assistant directory alongside custom-app source, state and files. Preview before a restore: replacing executable instructions can change future assistant behavior. Older archives preserve assistant files because their format did not include them.
 
@@ -119,17 +113,17 @@ The library allows 512 files, 128 instruction entries, 12 directory levels, 64 K
 <figure><img width="280" src="images/automation-workbench/editor.png" alt="Complete Markdown skill editor with its name, description, validation and save controls"><figcaption>Edit and validate the complete instruction.</figcaption></figure>
 </div>
 
-The manager lists skills, agents and rules with enabled, disabled, invalid and built-in states. Tap an owner item to edit the complete Markdown file. **New instruction** offers the three kinds. **Validate** checks the instruction format without saving; provider compatibility and agent token budgets are checked when an agent starts its turn. **Save** validates and atomically replaces the file. Errors keep the text in place. Rotation preserves an open draft. The item's **More** menu holds enable/disable and confirmed deletion. Deleting the instruction preserves its supporting files. Disabling adds `.disabled` to its filename, excluding it from subsequent model rounds. Re-enabling validates it and rejects duplicate identities.
+The manager lists skills, agents and rules with enabled, disabled, invalid and built-in states. Tap an owner item to edit the complete Markdown file. **New instruction** offers the three kinds. **Validate** checks the instruction format without saving. **Save** validates and atomically replaces the file. Errors keep the text in place. Rotation preserves an open draft. The item's **More** menu holds enable/disable and confirmed deletion. Deleting the instruction preserves its supporting files. Disabling adds `.disabled` to its filename, excluding it from subsequent discovery. Re-enabling validates it and rejects duplicate identities.
 
-**Built-in guides** explain how the assistant can write its own skills, rules and agents, plus how to debug automations. Their discovery metadata is always present. Their short bodies load on demand. Read them by name with `phone_skill`. The APK supplies the guides. Copy a guide to a differently named owner skill to customize it. The names below are reserved for bundled guides. If an older owner skill or agent uses one, rename it and update its front matter before using chat.
+**Built-in guides** explain how the assistant can write its own skills, rules and agents, plus how to debug automations. Their discovery metadata is always present. Their short bodies load on demand. Read them by name with action `loadSkill`. The APK supplies the guides. Copy a guide to a differently named owner skill to customize it. The names below are reserved for bundled guides. If an older owner skill or agent uses one, rename it and update its front matter.
 
 | Guide | Purpose |
 | --- | --- |
 | `dikciz-write-skill` | Select a narrow trigger, write a procedure and optional references, validate and verify its installation. |
-| `dikciz-write-agent` | Write a named prompt, exact tool restrictions and read-only settings, then test isolated delegation. |
+| `dikciz-write-agent` | Write a named prompt, exact tool restrictions and read-only settings for external harnesses. |
 | `dikciz-write-rule` | Place persistent owner preferences in the right scope without duplicating existing instructions. |
 | `dikciz-debug-automation` | Follow causal history, inspect retained events and simulate a current handler. |
-| `dikciz-write-widget` | Create and verify an HTML widget on a specific page. The Make widget task loads this guide automatically. |
+| `dikciz-write-widget` | Create and verify an HTML widget on a specific page. |
 | `dikciz-write-script` | Validate a Lua or JavaScript handler against fixture events and verify its saved state. |
 | `dikciz-write-app` | Install or edit a custom app with a web UI and background handler. |
 

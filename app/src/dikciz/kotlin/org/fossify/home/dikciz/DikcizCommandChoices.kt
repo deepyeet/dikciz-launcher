@@ -24,7 +24,6 @@ internal object DikcizCommandChoices {
         "bluetoothScan" to mapOf("mode" to listOf("ble", "classic")),
         "bluetoothGatt" to mapOf("action" to listOf("discover", "read", "write", "readDescriptor", "writeDescriptor", "observe")),
         "deviceConnectionExchange" to mapOf("action" to listOf("control", "bulk", "interrupt", "transceive", "readNdef", "writeNdef", "discover", "read", "write", "subscribe", "unsubscribe", "notifications")),
-        "chatControl" to mapOf("action" to listOf("status", "profiles", "profileSave", "models", "create", "list", "read", "rename", "settings", "configure", "delete", "send", "task", "stop", "subscribe", "show", "hide", "fullscreen")),
     )
 
     fun apply(tool: JSONObject) {

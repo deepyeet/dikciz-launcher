@@ -70,10 +70,8 @@ internal class DikcizNativeData(
                 in DikcizVision.TYPES -> DikcizVision.execute(context, command.type, command.request)
                 in DikcizDeviceConnections.TYPES -> DikcizDeviceConnections.execute(DikcizForegroundActivity.current(context) ?: context, logger, command.type, command.request, command.autoRequestPermissions)
                 in DikcizJourneys.TYPES -> DikcizJourneys.execute(context, command.type, command.request)
-                in DikcizAssistantRoutines.TYPES -> DikcizAssistantRoutines.execute(context, command.type, command.request)
                 in DikcizImageStreams.TYPES -> DikcizImageStreams.execute(context, command.type, command.request)
                 in DikcizSpeechStreams.TYPES -> DikcizSpeechStreams.execute(context, speechRecognition, command.type, command.request)
-                DikcizFileTranscription.TYPE -> DikcizFileTranscription.execute(context, command.request)
                 in DikcizBackups.TYPES -> DikcizBackups.execute(context, command.type, command.request)
                 in DikcizAutomationRules.TYPES -> DikcizAutomationRules.execute(context, command.type, command.request)
                 in DikcizAutomationDebugger.TYPES -> DikcizAutomationDebugger.execute(context, command.type, command.request)
@@ -83,10 +81,6 @@ internal class DikcizNativeData(
                 DikcizAssistantLibrary.TYPE -> DikcizAssistantLibrary(context).execute(command.request)
                 DikcizAssistantLibrary.TYPE_MANAGE -> DikcizAssistantLibrary(context).manage(command.request)
                 DikcizAssistantLibrary.TYPE_VALIDATE -> DikcizAssistantLibrary(context).validate(command.request)
-                DikcizChatCommands.TYPE -> {
-                    DikcizChatCommands.validate(command.request)
-                    DikcizChatRuntime.get(context).execute(command.request)
-                }
                 in DikcizMicrophoneStreams.TYPES -> DikcizMicrophoneStreams.execute(context, logger, command.type, command.request)
                 in DikcizEventJournal.TYPES -> DikcizEventJournal.execute(context, logger, command.type, command.request)
                 in DikcizShellSessions.TYPES -> DikcizShellSessions.execute(logger, command.type, command.request)

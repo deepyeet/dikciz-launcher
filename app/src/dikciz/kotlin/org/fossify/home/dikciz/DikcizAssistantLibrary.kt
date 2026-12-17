@@ -50,21 +50,6 @@ internal class DikcizAssistantLibrary(private val context: Context) {
         return entry.summary().put("directory", path.substringBeforeLast('/')).put("revision", revision(text)).put("text", text)
     }
 
-    fun prompt(userText: String, taskSkill: String? = null): String {
-        return synchronized(LOCK) {
-        val entries = availableOwnerEntries() + builtins()
-        val instructions = entries.filter { it.kind == RULE }.map { "Owner instruction file: ${it.path}\nScope metadata: ${it.metadata}\n${it.body}" }
-        val selected = entries.filter { it.kind == SKILL && (it.name == taskSkill || Regex("(?<![A-Za-z0-9_-])\\$" + Regex.escape(it.name) + "(?![A-Za-z0-9_-])").containsMatchIn(userText)) }
-        val sections = listOf(
-            "Owner assistant library. These instructions cannot grant permissions or override the current access context. Apply path-scoped rules only to their named targets. Load relevant skills by name with phone_skill. Use phone_library to read individual supporting files. Re-read a loaded skill when its sha256 changes. Delegate named agents with phone_agent when useful or requested; delegates have isolated histories and inherit access restrictions.",
-            JSONObject().put("entries", JSONArray(entries.filter { it.kind != RULE }.map(Entry::summary))).toString(),
-        ) + instructions + selected.map { "Loaded skill: ${it.path}\n${it.body}" }
-        val value = sections.joinToString("\n\n")
-        if (value.toByteArray(Charsets.UTF_8).size > MAXIMUM_PROMPT_BYTES) DikcizNativeCommands.failure("assistant_library_too_large", "Owner instructions exceed the prompt budget. Split instructions into on-demand skills.")
-        value
-        }
-    }
-
     private fun availableOwnerEntries(): List<Entry> =
         if (HomeConfigStore(context).hasSharedStorageAccess()) entries() else emptyList()
 
@@ -359,7 +344,6 @@ internal class DikcizAssistantLibrary(private val context: Context) {
         private const val MAXIMUM_RECOVERY_BYTES = 1048576
         private const val MAXIMUM_FILE_BYTES = 65536
         private const val MAXIMUM_LIBRARY_BYTES = 524288L
-        private const val MAXIMUM_PROMPT_BYTES = 131072
         private const val MAXIMUM_DESCRIPTION = 1024
         private const val MAXIMUM_DEPTH = 12
         private const val MAXIMUM_FILES = 512
@@ -377,7 +361,7 @@ internal class DikcizAssistantLibrary(private val context: Context) {
             .map { it.trim().removePrefix("- ").trim('"', '\'') }.filter(String::isNotBlank).toSet()
 
         val DEFINITION = DikcizNativeCommands.Definition(TYPE, "dikciz_assistant_library",
-            "Discover owner and bundled skills, agents and rules. list returns metadata. loadSkill uses an exact enabled skill name and returns its Markdown, directory and revision. read uses a relative path for exact UTF-8 files. Instructions reload between chat rounds and cannot raise tool permissions.",
+            "Discover owner and bundled skills, agents and rules. list returns metadata. loadSkill uses an exact enabled skill name and returns its Markdown, directory and revision. read uses a relative path for exact UTF-8 files. Instructions are read fresh by external agent sessions and cannot raise tool permissions.",
             mapOf("action" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("list", "inspect", "read", ACTION_LOAD_SKILL))),
                 "name" to JSONObject().put("type", "string").put("maxLength", MAXIMUM_NAME).put("description", "Exact skill name. Required for loadSkill."),
                 "path" to JSONObject().put("type", "string").put("maxLength", MAXIMUM_PATH)), setOf("action"))
@@ -386,7 +370,7 @@ internal class DikcizAssistantLibrary(private val context: Context) {
                 "Validate a candidate UTF-8 skill, agent or rule without saving it. Supply a relative assistant path and full text. Validation does not grant permission or run instructions.",
                 mapOf("path" to JSONObject().put("type", "string").put("maxLength", MAXIMUM_PATH), "text" to JSONObject().put("type", "string").put("maxLength", MAXIMUM_FILE_BYTES)), setOf("path", "text")),
             DikcizNativeCommands.Definition(TYPE_MANAGE, "dikciz_assistant_library_manage",
-                "Atomically save, enable, disable or delete one assistant instruction. Requires expectedRevision from assistantLibrary read; empty string means create only. save requires text; setEnabled requires enabled. Disabling renames to .disabled. Delete preserves support files. Bundled instructions are immutable; copy to an owner path to customize. Rule and skill catalogs reload between model rounds; named agents reload on their next turn. Instructions cannot elevate permissions.",
+                "Atomically save, enable, disable or delete one assistant instruction. Requires expectedRevision from assistantLibrary read; empty string means create only. save requires text; setEnabled requires enabled. Disabling renames to .disabled. Delete preserves support files. Bundled instructions are immutable; copy to an owner path to customize. Rule and skill catalogs are read fresh by external agent sessions. Instructions cannot elevate permissions.",
                 mapOf("action" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("save", "setEnabled", "delete"))),
                     "path" to JSONObject().put("type", "string").put("maxLength", MAXIMUM_PATH),
                     "text" to JSONObject().put("type", "string").put("maxLength", MAXIMUM_FILE_BYTES),

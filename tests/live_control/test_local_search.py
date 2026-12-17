@@ -8,12 +8,10 @@ import uuid
 import pytest
 
 from . import *
-from . import test_chat_agent as agent
 from . import test_entrypoint_parity as parity
-from .test_chat_agent import provider_endpoint
 from .test_native_data import PROTOCOLS, native_call
 
-websocket_control = agent.websocket_control
+from .fixtures import websocket_control
 COLLECTION_PREFIX = "search-fixture-"
 
 
@@ -112,7 +110,14 @@ def test_local_search_custom_collections_pagination_and_mutations(websocket_cont
         native_call(protocol, "searchIndex", {"collection": collection, "action": "remove", "ids": ["item-03"]})
         native_call(protocol, "searchRead", {"collection": collection, "id": "item-03"}, error="search_not_found")
         native_call(protocol, "restart")
-        agent.wait_chat_ready()
+        deadline = time.monotonic() + 40
+        while True:
+            try:
+                native_call("http", "deviceInfo")
+                break
+            except AssertionError:
+                assert time.monotonic() < deadline
+                time.sleep(0.2)
         assert query(protocol, "telemetry", collection)["total"] == 12
         page = native_call(protocol, "searchCollections", {"limit": 20})
         assert any(item["collection"] == collection for item in page["items"])
@@ -184,39 +189,6 @@ def test_local_search_rank_and_concurrent_updates(websocket_control):
         assert query("http", "concurrencyfixture", collection)["total"] == 6
     finally:
         clear(collection)
-
-
-@pytest.mark.parametrize("provider", ("openai", "anthropic"))
-def test_local_search_agent_wrappers_and_read_only(websocket_control, provider_endpoint, provider):
-    endpoint, script, records = provider_endpoint
-    collection = collection_name()
-    _, identifier = agent.conversation(endpoint, provider)
-    script.update(text="Search fixture finished.", wrapper_calls=[
-        ("phone_search", {"query": "event pipeline"}),
-        ("phone_tools", {"query": "file"}),
-        ("phone_call", {"name": "dikciz_search_query", "arguments_json": json.dumps({"collection": "tools", "query": "file"})}),
-        ("phone_call", {"name": "dikciz_search_read", "arguments_json": json.dumps({"collection": "tools", "id": "dikciz_file_write"})}),
-        ("phone_call", {"name": "dikciz_search_index", "arguments_json": json.dumps({"collection": collection, "action": "clear"})}),
-    ])
-    try:
-        agent.chat("configure", conversationId=identifier, settings={"readOnly": True})
-        agent.send(identifier)
-        rows = agent.wait_turn(identifier)
-        results = [json.loads(json.loads(row["blocks"])[0]["text"]) for row in rows if row["role"] == "tool"]
-        assert results[0]["items"] and any("event" in item["id"] for item in results[0]["items"])
-        contracts = results[1]["tools"]
-        contracts += [item["tool"] for item in results[2]["structuredContent"]["items"]]
-        assert contracts and all(tool["annotations"]["readOnlyHint"] for tool in contracts)
-        assert all("autoRequestPermissions" not in tool["inputSchema"]["properties"] for tool in contracts)
-        assert all(tool["name"] != "dikciz_file_write" for tool in contracts)
-        assert results[3]["structuredContent"]["code"] == "search_not_found"
-        assert results[4]["structuredContent"]["code"] == "read_only_violation"
-        assert records
-        from .test_sim_numbers_and_chat_contract import request_access_context
-        revision = request_access_context(records[0]["body"])["toolCatalogueRevision"]
-        assert len(revision) == 64 and all(character in "0123456789abcdef" for character in revision)
-    finally:
-        agent.cleanup(identifier)
 
 
 def test_local_search_html_and_lua_use_shared_executor(websocket_control):

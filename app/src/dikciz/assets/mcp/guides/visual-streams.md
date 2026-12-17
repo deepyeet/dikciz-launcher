@@ -8,4 +8,3 @@ speechStreamStart uses onDevice/system mode and optional language/timeoutMillise
 
 Visual and speech replay expires five minutes after completion and is lost on process death. Read/list never start capture. Start/stop/forget are hidden and blocked in read-only mode.
 
-speechTranscribeFile uploads an existing readable recording to profileId's OpenAI-compatible audio/transcriptions endpoint. Supply path and model. It never activates the microphone. Maximum file 32 MiB; timeoutMilliseconds defaults 30000, allowed 1000..300000. Optional language is two letters. Redirects and automatic retries are disabled. Check returned text and uploadedBytes. Use only the owner's intended provider.

@@ -56,7 +56,7 @@ Schemas from the installed build are authoritative. A new APK can add commands t
 | Bluetooth, Wi-Fi, NFC and USB | [Bluetooth](bluetooth-control.md), [Wi-Fi](wifi-control.md), [NFC](nfc-control.md), [USB](usb-control.md) |
 | Notifications, media, device settings and SDK | [Notifications](notification-management.md), [hardware](hardware-controls.md), [SDK](android-sdk.md) |
 | Safety, journeys, health and document capture | [Companion](companion.md), [journeys](safety-and-journeys.md), [coverage](capability-coverage.md) |
-| Chat, search, operations and recovery | [Chat](embedded-chat.md), [search](search.md), [operations](operations.md), [backups](backups.md) |
+| Search, operations and recovery | [search](search.md), [operations](operations.md), [backups](backups.md) |
 
 ## Result contract
 

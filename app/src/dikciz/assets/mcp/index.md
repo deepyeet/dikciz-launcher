@@ -25,7 +25,6 @@ Search with dikciz_search_query; read relevant URIs. [Search](dikciz://docs/guid
 - [Security](dikciz://docs/guides/security).
 - [SIM numbers](dikciz://docs/guides/sim).
 - [Assistant library](dikciz://docs/guides/assistant-library).
-- [Chat contracts](dikciz://docs/guides/chat-tools).
 - [Native data](dikciz://docs/guides/native-data).
 - [Hardware](dikciz://docs/guides/hardware).
 - [Speech recognition](dikciz://docs/guides/speech).
@@ -44,7 +43,6 @@ Search with dikciz_search_query; read relevant URIs. [Search](dikciz://docs/guid
 - [Event replay](dikciz://docs/guides/event-replay).
 - [Shell sessions](dikciz://docs/guides/shell-sessions).
 
-Chat: [operation](dikciz://docs/guides/chat), [context](dikciz://docs/guides/chat-context), [events](dikciz://docs/guides/chat-events).
 
 - [Activity and resources](dikciz://docs/guides/operations).
 - [Backups](dikciz://docs/guides/backups).

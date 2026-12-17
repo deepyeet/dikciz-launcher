@@ -19,7 +19,6 @@ The Safety tab opens the bundled SOS [custom app](custom-apps.md). Its complete 
 | Read text/barcodes or create cleaned image PDFs | [Image recognition](image-recognition.md) |
 | Inspect grants, read/aggregate records and write owned Health Connect data | [Health records](health-records.md) |
 | Suggest/save a network, request a local connection or start a local-only hotspot | [Wi-Fi networks](wifi-networks.md) |
-| Run repeatable read-only briefings with a saved provider | [Assistant routines](assistant-routines.md) |
 | Stage base/split APKs together or cancel an owned install session | [Package installation](package-installation.md) |
 
 MCP starts at dikciz://docs/guides/companion. Search also indexes the focused manuals and installed tool schemas. Missing hardware, provider access or foreground eligibility remains explicit. Nothing starts sending SMS, recording a route or connecting a peripheral merely because the app was installed.

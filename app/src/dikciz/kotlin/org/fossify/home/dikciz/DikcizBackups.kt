@@ -24,6 +24,7 @@ internal object DikcizBackups {
     const val TYPE_RESTORE = "backupRestore"
     const val TYPE_LIST = "backupsList"
     private const val WORK_DIRECTORY = "backup-work"
+    private const val COMMITTED_MARKER_FILE = "restore-committed.json"
     private const val ARCHIVE_DIRECTORY = "backups"
     private const val MAXIMUM_ARCHIVE_BYTES = 67108864
     private const val MAXIMUM_DATA_BYTES = 33554432L
@@ -91,8 +92,13 @@ internal object DikcizBackups {
         val id = record.optString("id")
         if (record.keys().asSequence().toSet() !in setOf(setOf("id"), setOf("id", "version")) || record.has("version") && record.opt("version") != 2 || !ID.matches(id)) DikcizNativeCommands.failure("backup_recovery_failed", "Invalid restore recovery record")
         val roots = if (record.optInt("version", 1) == 2) ROOTS else LEGACY_ROOTS
-        val chat = DikcizChatRuntime.get(context).store
-        if (chat.committedRestoreID() != id) {
+        // The private committed marker replaces the old chat-database commit
+        // record: it is written atomically only after the restored public
+        // tree and app runtime are in place and the configuration loads.
+        // A checkpoint without a matching marker rolls back; a matching
+        // marker means the restore committed and only cleanup was lost.
+        val committedMarker = File(work, COMMITTED_MARKER_FILE)
+        if (committedRestoreID(committedMarker) != id) {
             val previous = File(work, "rollback/" + id)
             if (!previous.isDirectory || !File(previous, "config.json").isFile || File(previous, "config.json").length() == 0L) {
                 DikcizNativeCommands.failure("backup_recovery_failed", "Restore rollback data is missing or incomplete")
@@ -110,7 +116,17 @@ internal object DikcizBackups {
         } else {
             AtomicFile(checkpoint).delete()
         }
+        AtomicFile(committedMarker).delete()
         File(work, "rollback/" + id).deleteRecursively()
+    }
+
+    private fun committedRestoreID(marker: File): String? {
+        if (!marker.isFile || marker.length() > 1024) return null
+        return try {
+            JSONObject(marker.readText()).optString("id").takeIf { ID.matches(it) }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     fun execute(context: Context, type: String, request: JSONObject): JSONObject {
@@ -150,8 +166,6 @@ internal object DikcizBackups {
             val files = snapshotFiles(root(context))
             JSONObject().put("version", 2).put("appRuntime", DikcizCustomApps.exportBackup(context)).put("createdAt", System.currentTimeMillis())
                 .put("configuration", config.readConfigurationDocument()).put("files", files)
-                .put("chat", DikcizChatRuntime.get(context).store.exportBackup(request.optBoolean("includeApiKeys", false)))
-                .put("includesApiKeys", request.optBoolean("includeApiKeys", false))
         }
         }
         val plain = snapshot.toString().toByteArray(Charsets.UTF_8)
@@ -162,7 +176,7 @@ internal object DikcizBackups {
         val destination = File(directory, UUID.randomUUID().toString() + ".dikciz-backup")
         atomicWrite(destination, encoded)
         return JSONObject().put("path", destination.absolutePath).put("bytes", encoded.size).put("sha256", digest(encoded))
-            .put("encrypted", true).put("includesApiKeys", snapshot.getBoolean("includesApiKeys"))
+            .put("encrypted", true)
             .put("message", "Remote credentials and control listener settings are excluded.")
     }
 
@@ -200,8 +214,18 @@ internal object DikcizBackups {
         }
         val snapshot = try { JSONObject(plain.toString(Charsets.UTF_8)) } finally { plain.fill(0) }
         val version = snapshot.opt("version")
-        val expected = setOf("version", "createdAt", "configuration", "files", "chat", "includesApiKeys") + if (version == 2) setOf("appRuntime") else emptySet()
-        if (snapshot.keys().asSequence().toSet() != expected || version !in setOf(1, 2) || snapshot.opt("includesApiKeys") !is Boolean) {
+        // Archives written before the built-in chat was removed carry a chat
+        // section (and an includesApiKeys flag). Accept and ignore both:
+        // the section is shape-checked only, never staged or restored.
+        val base = setOf("version", "createdAt", "configuration", "files") +
+            if (version == 2) setOf("appRuntime") else emptySet()
+        val keys = snapshot.keys().asSequence().toSet()
+        val legacyChatIgnored = "chat" in keys
+        if (!keys.containsAll(base) || !(keys - base).all { it in setOf("chat", "includesApiKeys") } ||
+            version !in setOf(1, 2) ||
+            snapshot.has("includesApiKeys") && snapshot.opt("includesApiKeys") !is Boolean ||
+            snapshot.has("chat") && snapshot.opt("chat") !is JSONObject
+        ) {
             DikcizNativeCommands.invalid("Unsupported backup format")
         }
         val id = UUID.randomUUID().toString()
@@ -243,8 +267,6 @@ internal object DikcizBackups {
                 val normalized = stagedStore.replaceConfigurationDocument(snapshot.getJSONObject("configuration"))
                 if (!stagedStore.hasSameSerializedConfiguration(configuration, normalized)) DikcizNativeCommands.invalid("Backup manifest and assembled home disagree")
             }
-            val chat = DikcizChatRuntime.get(context).store.validateBackup(snapshot.getJSONObject("chat"))
-            atomicWrite(File(stage, "chat.json"), chat.toString().toByteArray(Charsets.UTF_8))
             val appStore = DikcizCustomAppStore(context, public)
             if (version == 2) {
                 for (appId in appStore.ids()) appStore.read(appId)
@@ -255,12 +277,11 @@ internal object DikcizBackups {
             val metadata = JSONObject().put("id", id).put("sha256", checksum).put("createdAt", System.currentTimeMillis())
                 .put("files", files.length()).put("bytes", total).put("pages", configuration.pages.size)
                 .put("widgets", configuration.pages.sumOf { it.widgets.size }).put("scripts", configuration.scripts.size)
-                .put("conversations", chat.getJSONArray("conversations").length()).put("profiles", chat.getJSONArray("profiles").length())
-                .put("includesApiKeys", snapshot.getBoolean("includesApiKeys")).put("version", version)
+                .put("legacyChatIgnored", legacyChatIgnored).put("version", version)
                 .put("customApps", appStore.ids().size).put("assistantFiles", paths.count { it.startsWith("assistant/") })
             atomicWrite(File(stage, "preview.json"), metadata.toString().toByteArray(Charsets.UTF_8))
             return metadata.put("previewId", id).put("state", "ready_for_confirmation")
-                .put("message", "Restore replaces home and chat, plus apps and assistant files in format 2. Older archives preserve those directories. Remote authentication and listener settings remain. Automation stays disabled unless activateAutomation=true. Imported pending app timers always require review.")
+                .put("message", "Restore replaces home, plus apps and assistant files in format 2. Older archives preserve those directories, and any legacy chat section in them is ignored. Remote authentication and listener settings remain. Automation stays disabled unless activateAutomation=true. Imported pending app timers always require review.")
         } catch (exception: Exception) {
             stage.deleteRecursively()
             throw exception
@@ -279,16 +300,16 @@ internal object DikcizBackups {
             DikcizNativeCommands.failure("backup_preview_expired", "Preview expired. Preview the archive again.")
         }
         if (request.getString("sha256") != metadata.getString("sha256")) DikcizNativeCommands.invalid("Confirm the exact preview checksum")
-        val runtime = DikcizChatRuntime.get(context)
-        if (runtime.busy()) DikcizNativeCommands.failure("backup_busy", "Stop active assistant turns before restoring")
         val store = HomeConfigStore(context)
-        return DikcizCustomApps.withBackupLock { runtime.withIdleState { store.withConfigurationLock {
+        return DikcizCustomApps.withBackupLock { store.withConfigurationLock {
             val rollback = File(work(context), "rollback/" + id)
             if (!rollback.mkdirs()) DikcizNativeCommands.failure("backup_storage_failed", "Cannot prepare restore rollback")
             val roots = if (metadata.optInt("version", 1) == 2) ROOTS else LEGACY_ROOTS
             copyPublic(root(context), rollback, roots)
             if (metadata.optInt("version", 1) == 2) atomicWrite(File(rollback, "app-runtime.json"),
                 DikcizCustomApps.exportBackup(context).toString().toByteArray(Charsets.UTF_8))
+            val committedMarker = File(work(context), COMMITTED_MARKER_FILE)
+            AtomicFile(committedMarker).delete()
             val checkpoint = File(work(context), "restore.json")
             atomicWrite(checkpoint, JSONObject().put("id", id).apply { if (metadata.optInt("version", 1) == 2) put("version", 2) }.toString().toByteArray(Charsets.UTF_8))
             try {
@@ -302,10 +323,12 @@ internal object DikcizBackups {
                     if (metadata.optInt("version", 1) == 2) DikcizCustomApps.restoreBackup(context,
                         JSONArray(File(stage, "app-runtime.json").readText()), request.optBoolean("activateAutomation", false))
                     store.loadOrCreate()
-                    runtime.store.restoreBackup(JSONObject(File(stage, "chat.json").readText()), id, request.optBoolean("activateAutomation", false))
-                    runtime.refreshAfterRestore()
                 }
+                // Commit point: after this atomic marker lands, recovery
+                // treats the restore as committed and never rolls back.
+                atomicWrite(committedMarker, JSONObject().put("id", id).toString().toByteArray(Charsets.UTF_8))
                 AtomicFile(checkpoint).delete()
+                AtomicFile(committedMarker).delete()
                 DikcizCustomApps.refreshAfterBackup(context)
                 rollback.deleteRecursively()
                 stage.deleteRecursively()
@@ -315,7 +338,7 @@ internal object DikcizBackups {
                 recoverLocked(context)
                 throw exception
             }
-        } } }
+        } }
     }
 
     private fun replacePublic(context: Context, source: File, roots: Set<String> = ROOTS) {
@@ -411,11 +434,11 @@ internal object DikcizBackups {
     private val PASSWORD = text(1024).put("minLength", 12).put("description", "Backup encryption passphrase. Never log or put it in prompts.")
     private val BOOLEAN = JSONObject().put("type", "boolean").put("default", false)
     val DEFINITIONS = listOf(
-        DikcizNativeCommands.Definition(TYPE_CREATE, "dikciz_backup_create", "Create an AES-GCM encrypted portable home, widget-state, Lua, custom-app files/state/runtime, assistant skills/rules/agents, chat and provider-settings snapshot. Passphrase required. API keys excluded unless explicitly requested. Remote credentials and control ports always remain outside backups. Requires the matching explicit operation grant for scoped remote clients.",
-            mapOf("passphrase" to PASSWORD, "includeApiKeys" to BOOLEAN), setOf("passphrase"), readOnly = false),
+        DikcizNativeCommands.Definition(TYPE_CREATE, "dikciz_backup_create", "Create an AES-GCM encrypted portable home, widget-state, Lua, custom-app files/state/runtime and assistant skills/rules/agents snapshot. Passphrase required. Remote credentials and control ports always remain outside backups. Requires the matching explicit operation grant for scoped remote clients.",
+            mapOf("passphrase" to PASSWORD), setOf("passphrase"), readOnly = false),
         DikcizNativeCommands.Definition(TYPE_PREVIEW, "dikciz_backup_preview", "Decrypt and validate an archive into protected staging without replacing current state. Returns counts, previewId and sha256 for explicit restore confirmation. Preview expires after 15 minutes. Requires the matching explicit operation grant for scoped remote clients.",
             mapOf("path" to text(4096), "passphrase" to PASSWORD), setOf("path", "passphrase"), readOnly = false),
-        DikcizNativeCommands.Definition(TYPE_RESTORE, "dikciz_backup_restore", "Replace home and chat from a validated preview, with rollback recovery. Requires idle assistant, previewId, exact sha256 and confirm=true. Future automation remains disabled unless activateAutomation=true. Imported pending or claimed app timers always require review; active alerts and native sessions are not resumed. Remote auth and ports remain.",
+        DikcizNativeCommands.Definition(TYPE_RESTORE, "dikciz_backup_restore", "Replace home from a validated preview, with rollback recovery. A legacy chat section in an older archive is ignored. Requires previewId, exact sha256 and confirm=true. Future automation remains disabled unless activateAutomation=true. Imported pending or claimed app timers always require review; active alerts and native sessions are not resumed. Remote auth and ports remain.",
             mapOf("previewId" to text(36), "sha256" to text(64), "confirm" to BOOLEAN, "activateAutomation" to BOOLEAN),
             setOf("previewId", "sha256", "confirm"), readOnly = false),
         DikcizNativeCommands.Definition(TYPE_LIST, "dikciz_backups_list", "List encrypted archive paths and metadata without reading contents. Requires the matching explicit operation grant for scoped remote clients.",

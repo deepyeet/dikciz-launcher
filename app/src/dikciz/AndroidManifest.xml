@@ -167,21 +167,6 @@
 
         <receiver android:name=".dikciz.DikcizSmsStatusReceiver" android:exported="false" />
 
-        <activity
-            android:name=".dikciz.DikcizChatActivity"
-            android:enableOnBackInvokedCallback="true"
-            android:exported="false"
-            android:launchMode="singleTask"
-            android:taskAffinity="${applicationId}.chat"
-            android:theme="@style/DikcizChatWindow"
-            android:windowSoftInputMode="adjustResize" />
-        <service
-            android:name=".dikciz.DikcizChatService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Owner-configured phone assistant conversations and automation event processing" />
-        </service>
         <service
             android:name=".dikciz.DikcizImageCaptureService"
             android:exported="false"

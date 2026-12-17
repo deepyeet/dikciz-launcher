@@ -9,14 +9,14 @@ seo:
 
 # Frecency Launcher documentation
 
-Frecency (say it out loud: *dick cheese*) is an Android launcher you can program. Want a [todo list that checks itself off when you reach a city](todo-app-tutorial.md)? You can build one on the phone. Want the torch and speaker to make a scene? Open the Goblin page on the [starter home](starter-home.md).
+Frecency is an Android launcher you can program, organised around app search and frequent apps. Want a [todo list that checks itself off when you reach a city](todo-app-tutorial.md)? You can build one on the phone.
 
 Teach the assistant your own tricks with [skills, named agents and rules](assistant-library.md). [Encrypted backups](backups.md) keep those files along with your apps and their state.
 
 When a script does something weird, open the [automation debugger](automation-debugger.md) to see which event fired and what the handler did.
 
 <div class="docs-routes">
-<div><h2>Use your phone</h2><p>Install the APK, choose your home, grant Android access and set up chat.</p><p><a href="tutorial.md">Follow the illustrated tutorial</a></p></div>
+<div><h2>Use your phone</h2><p>Install the APK, choose your home and grant Android access.</p><p><a href="tutorial.md">Follow the illustrated tutorial</a></p></div>
 <div><h2>Build something</h2><p>Write widgets, background scripts and complete apps with their own saved state.</p><p><a href="todo-app-tutorial.md">Build the GPS todo app</a></p></div>
 <div><h2>Connect an agent</h2><p>Reach your phone over a private network and give each client the access it needs.</p><p><a href="automation-control.md">Connect HTTP, WebSocket or MCP</a></p></div>
 </div>
@@ -39,7 +39,6 @@ Use the [tutorial](tutorial.md) for installation and first steps, or choose a ta
 | Find a screen, dialog, menu or recovery step | [Screens and guided workflows](screens.md) |
 | Discover and invoke public SDK overloads, handles and callbacks | [Android SDK bridge](android-sdk.md) |
 | Install, choose Home, navigate, edit pages/widgets, manage apps and scripts | [Illustrated user guide](user-guide.md) |
-| Configure the on-device assistant and event-driven conversations | [Embedded chat](embedded-chat.md) |
 | Browse every bundled page, HTML template and Lua example | [Starter home](starter-home.md) |
 | Build a checklist that checks a task after GPS arrival | [Travel todo tutorial and source](todo-app-tutorial.md) |
 | Use phone motion to trigger a warning and a contact SMS | [Impact Response for Android](app-impact-response.md) |

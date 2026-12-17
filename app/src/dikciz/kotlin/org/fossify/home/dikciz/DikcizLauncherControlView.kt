@@ -79,9 +79,8 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
     val pageSearchButton: Button
     val appDrawerButton: Button
     val controlButton: Button
-    val chatButton: Button
-    var onChatRequested: ((Boolean) -> Unit)? = null
-    private var hasUnreadChats = false
+    val assistantButton: Button
+    var onAssistantRequested: (() -> Unit)? = null
 
     init {
         orientation = HORIZONTAL
@@ -101,28 +100,17 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
             iconResourceID = R.drawable.dikciz_icon_route_app_drawer,
             descriptionResourceID = R.string.dikciz_launcher_control_app_drawer,
         ) { onAppDrawerRequested?.invoke() }
-        chatButton = createPillButton(
-            iconResourceID = R.drawable.dikciz_chat_cheese,
-            descriptionResourceID = R.string.dikciz_chat_open,
-            iconSizeDp = CHAT_ICON_DP,
-        ) { onChatRequested?.invoke(hasUnreadChats) }
-        chatButton.setTextColor(context.getColor(R.color.dikciz_brand_cheese))
-        chatButton.textSize = CHAT_UNREAD_TEXT_SP
-        chatButton.compoundDrawablePadding = densityPixels(CHAT_UNREAD_GAP_DP)
+        // Opens the Muse app (com.facebook.aura); the home activity owns
+        // the launch intent and the not-installed fallback.
+        assistantButton = createPillButton(
+            iconResourceID = R.drawable.dikciz_icon_assistant,
+            descriptionResourceID = R.string.dikciz_assistant_open,
+            iconSizeDp = ASSISTANT_ICON_DP,
+        ) { onAssistantRequested?.invoke() }
         addView(appDrawerButton, pillLayoutParameters())
         addView(pageSearchButton, pillLayoutParameters())
-        addView(chatButton, pillLayoutParameters())
+        addView(assistantButton, pillLayoutParameters())
         addView(controlButton, pillLayoutParameters())
-    }
-
-    fun setChatUnread(count: Int) {
-        hasUnreadChats = count > 0
-        chatButton.text = if (count == 0) "" else count.coerceAtMost(99).toString()
-        chatButton.contentDescription = if (count == 0) {
-            context.getString(R.string.dikciz_chat_open)
-        } else {
-            context.getString(R.string.dikciz_chat_open_unread, count)
-        }
     }
 
     fun setControlsVisible(areControlsVisible: Boolean) {
@@ -192,9 +180,7 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
     }
 
     private companion object {
-        const val CHAT_ICON_DP = 20
-        const val CHAT_UNREAD_TEXT_SP = 11f
-        const val CHAT_UNREAD_GAP_DP = 3
+        const val ASSISTANT_ICON_DP = 20
         const val CONTROL_SIZE_DP = 48
         const val CONTROL_INSET_DP = 8
         const val CONTROL_ICON_SIZE_DP = 16

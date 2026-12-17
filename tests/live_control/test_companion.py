@@ -9,8 +9,6 @@ import pytest
 
 from . import *
 from .test_native_data import native_call, grant_permissions, PROTOCOLS
-from . import test_chat_agent as agent
-from .test_chat_agent import provider_endpoint
 from .test_remote_tokens import token_owner
 
 
@@ -25,9 +23,6 @@ def test_companion_discovery_validation_and_inactive_safety(websocket_control, p
     preview = native_call(protocol, "sosPreview")
     assert preview["dryRun"] and not preview["smsSubmitted"]
     assert preview["contacts"] == plan["contacts"]
-    routines = native_call(protocol, "assistantRoutines")["items"]
-    assert len(routines) == 5 and all(row["readOnly"] for row in routines)
-    assert native_call(protocol, "assistantRoutinePreview", {"routineId": "deviceAudit"})["providerCalled"] is False
     assert isinstance(native_call(protocol, "deviceConnectionsList")["items"], list)
     assert isinstance(native_call(protocol, "wifiConnectionsList")["items"], list)
     health = native_call(protocol, "healthRecordsCatalogue")
@@ -45,7 +40,6 @@ def test_companion_discovery_validation_and_inactive_safety(websocket_control, p
         ("apkInstallSet", {"apks": [{"path": "x", "unknown": True}]}),
         ("wifiConnectionStart", {"ssid": "x", "security": "wpa2", "passphrase": "short"}),
         ("imageRecognize", {"path": "x", "rotationDegrees": 45}),
-        ("assistantRoutinePreview", {"routineId": "invented"}),
     ]
     for command, arguments in invalid:
         native_call(protocol, command, arguments, error="validation_failed")
@@ -111,7 +105,7 @@ def test_companion_vision_real_models_and_document(websocket_control, protocol):
             source = """function on_event(event)
   if event.type ~= "fixture.companion.bindings" then return end
   return {actions={{type="patchState",values={
-    nativeReply=context.requestJson({type="assistantRoutines"})
+    nativeReply=context.requestJson({type="healthRecordsCatalogue"})
   }}}}
 end"""
             configured = automation_configuration(original,source,{},["manualTrigger"],["patchState"],
@@ -120,8 +114,7 @@ end"""
             widget["javascript"] = """window.addEventListener("dikciz-ready",async()=>{
   try {
     const health=await dikciz.command("healthRecordsCatalogue",{});
-    const routines=await dikciz.command("assistantRoutines",{});
-    await selfWidget.patchState({healthKinds:health.items.length,routineCount:routines.items.length});
+    await selfWidget.patchState({healthKinds:health.items.length});
   } catch(error) { await selfWidget.patchState({probeError:error.code||error.message}); }
 });"""
             AUTOMATION.request(websocket_control,"configReplace",config=configured)
@@ -136,8 +129,8 @@ end"""
                 if "nativeReply" in lua and state.get("healthKinds")==16:
                     break
                 time.sleep(.25)
-            assert state.get("healthKinds")==16 and state.get("routineCount")==5,state
-            assert len(json.loads(lua["nativeReply"])["result"]["items"])==5,lua
+            assert state.get("healthKinds")==16,state
+            assert len(json.loads(lua["nativeReply"])["result"]["items"])==16,lua
     finally:
         for path in paths + outputs:
             native_call("http", "fileManage", {"action": "delete", "path": path})
@@ -184,40 +177,6 @@ def test_companion_followup_journey(websocket_control):
             native_call("http", "journeyDelete", {"id": trip["id"], "confirm": True})
         emulator_geo_fix(0, 0)
 
-
-@pytest.mark.parametrize("provider", ["openai", "anthropic"])
-def test_companion_routines_forced_read_only(websocket_control, provider_endpoint, provider):
-    endpoint, script, records = provider_endpoint
-    _, identifier = agent.conversation(endpoint, provider)
-    writes = [
-        ("dikciz_sos_control", {"action": "trigger", "confirm": True}),
-        ("dikciz_geofence_save", {}),
-        ("dikciz_device_connection_open", {}),
-        ("dikciz_device_connection_exchange", {}),
-        ("dikciz_document_scan", {}),
-        ("dikciz_health_records_write", {}),
-        ("dikciz_health_records_delete", {}),
-        ("dikciz_health_permissions_request", {}),
-        ("dikciz_wifi_connection_start", {}),
-        ("dikciz_wifi_hotspot_start", {}),
-        ("dikciz_apk_install_set", {}),
-        ("dikciz_apk_install_cancel", {}),
-    ]
-    script.update(text="Routine fixture completed.", tools=writes + [("dikciz_device_state", {})])
-    try:
-        assert agent.chat("settings", conversationId=identifier)["settings"]["readOnly"] is False
-        native_call("http", "assistantRoutineRun", {"routineId": "deviceAudit",
-            "conversationId": identifier, "requestKey": uuid.uuid4().hex})
-        rows = agent.wait_turn(identifier)
-        results = [json.loads(json.loads(row["blocks"])[0]["text"]) for row in rows if row["role"] == "tool"]
-        assert len(results) == len(writes) + 1, results
-        for result in results[:-1]:
-            assert result["isError"] and result.get("structuredContent", result)["code"] == "read_only_violation", result
-        assert "batteryLevel" in json.dumps(results[-1])
-        assert agent.chat("settings", conversationId=identifier)["settings"]["readOnly"] is False
-        agent.assert_tool_pairing(records[-1]["body"])
-    finally:
-        agent.cleanup(identifier)
 
 def test_companion_native_tabs_version_and_forms(websocket_control):
     import shutil
@@ -345,31 +304,6 @@ def test_companion_extended_health_validation_and_wifi_approval(websocket_contro
     assert native_call("mcp", "wifiConnectionStatus", {"id": saved["id"]})["state"] == "cancelled"
     restore_system_home()
 
-
-@pytest.mark.parametrize("provider", ["openai", "anthropic"])
-def test_companion_extended_event_routine_read_only(websocket_control, provider_endpoint, provider):
-    endpoint, script, records = provider_endpoint
-    _, identifier = agent.conversation(endpoint, provider)
-    event = "fixture.routine." + uuid.uuid4().hex
-    script.update(text="Event routine completed.", tools=[("dikciz_sos_control", {"action": "trigger", "confirm": True})])
-    try:
-        native_call("http", "assistantRoutineSubscribe", {"routineId": "eventReport",
-            "conversationId": identifier, "ruleId": "fixture", "subscription": {
-                "event": event, "minimumIntervalMilliseconds": 60000}})
-        rules = json.loads(agent.chat("read", conversationId=identifier)["conversation"]["subscriptions"])
-        assert rules[0]["routineId"] == "eventReport"
-        native_call("http", "automationDispatch", {"sourceWidgetAddress": "1H1V-welcome",
-            "actions": [{"type": "emitEvent", "event": event, "payload": {"fixture": True}}]})
-        deadline = time.monotonic() + 20
-        while not records and time.monotonic() < deadline:
-            time.sleep(.1)
-        assert records
-        rows = agent.wait_turn(identifier)
-        results = [json.loads(json.loads(row["blocks"])[0]["text"]) for row in rows if row["role"] == "tool"]
-        assert len(results) == 1 and results[0].get("structuredContent", results[0])["code"] == "read_only_violation", results
-        assert agent.chat("settings", conversationId=identifier)["settings"]["readOnly"] is False
-    finally:
-        agent.cleanup(identifier)
 
 def test_companion_followup_split_install(websocket_control):
     import hashlib

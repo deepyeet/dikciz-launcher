@@ -8,7 +8,6 @@ from . import *
 from .test_native_data import PROTOCOLS, native_call
 from .test_event_replay import emit_replay, await_replay
 from .test_capability_expansion import wait_native_control
-from .test_chat_agent import provider_endpoint
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)
@@ -88,8 +87,7 @@ def test_operations_visual_rules_simulate_real_lua(websocket_control, protocol):
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)
-def test_operations_resource_controls(websocket_control, provider_endpoint, protocol):
-    from .test_chat_agent import conversation, chat
+def test_operations_resource_controls(websocket_control, protocol):
     config = AUTOMATION.request(websocket_control, "configGet")["config"]
     page = next(page for page in config["launcher"]["home"]["pages"] if any(widget["type"] == "html" for widget in page["widgets"]))
     widget = next(widget for widget in page["widgets"] if widget["type"] == "html")
@@ -102,39 +100,16 @@ def test_operations_resource_controls(websocket_control, provider_endpoint, prot
     for row in updated["widgets"]:
         if row["id"] != widget["id"]:
             assert row == next(original for original in page["widgets"] if original["id"] == row["id"])
-    profile, identifier = conversation(provider_endpoint[0])
-    chat("subscribe", conversationId=identifier, rules=[{"id": "fixture-pause", "subscription": {"event": "fixture.pause", "minimumIntervalMilliseconds": 60000},
-         "instructions": "Report the fixture event"}])
-    paused = native_call(protocol, "resourceControl", {"target": "conversation", "id": identifier})
-    assert paused["eventRulesDisabled"] and chat("read", conversationId=identifier)["conversation"]["subscriptions"] == "[]"
     native_call(protocol, "resourceControl", {"target": "arbitrary", "id": "missing"}, error="validation_failed")
     native_call(protocol, "resourceControl", {}, error="validation_failed")
     native_call(protocol, "resourceControl", {"target": "widget", "scriptId": "missing"}, error="validation_failed")
     resources = native_call(protocol, "resourceUsage")
-    assert resources["widgets"] and resources["conversations"]["items"]
+    assert resources["widgets"] and "conversations" not in resources and "assistant" not in resources
     actual = AUTOMATION.request(websocket_control, "configGet")["config"]
     expected_ids = {widget["id"] for page in actual["launcher"]["home"]["pages"] for widget in page["widgets"] if widget["type"] == "html"}
     assert {widget["id"] for widget in resources["widgets"]} == expected_ids
     assert {script["id"] for script in resources["scripts"]} == {script["id"] for script in actual["scripts"]}
     assert "items" in resources["imageStreams"]
-
-
-def test_operations_rapid_event_pause_keeps_services_alive(websocket_control, provider_endpoint):
-    from .test_chat_agent import conversation, chat, cleanup
-    identifier = conversation(provider_endpoint[0])[1]
-    before = native_call("http", "deviceInfo")["application"]["instanceId"]
-    rules = [{"id": "fixture-toggle", "subscription": {"event": "fixture.toggle", "minimumIntervalMilliseconds": 60000},
-              "instructions": "Report the fixture event"}]
-    try:
-        for index in range(12):
-            protocol = PROTOCOLS[index % len(PROTOCOLS)]
-            chat("subscribe", conversationId=identifier, rules=rules)
-            native_call(protocol, "resourceControl", {"target": "conversation", "id": identifier})
-        time.sleep(7)
-        assert native_call("http", "deviceInfo")["application"]["instanceId"] == before
-        assert chat("read", conversationId=identifier)["conversation"]["subscriptions"] == "[]"
-    finally:
-        cleanup(identifier)
 
 
 def test_operations_cancel_interrupts_the_selected_worker(websocket_control):

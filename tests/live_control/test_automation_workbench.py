@@ -12,7 +12,6 @@ from . import *
 from .test_native_data import native_call, PROTOCOLS
 from .test_custom_apps import app_factory, wait_state
 from .test_remote_tokens import token_owner, create as token_create, call as token_call, catalogue as token_catalogue
-from .test_chat_agent import provider_endpoint, conversation, chat, send, wait_turn, cleanup
 from .test_assistant_platform import write_text, remove_path, ASSISTANT_ROOT
 from .test_operations_ux import tap, capture
 
@@ -174,27 +173,6 @@ def test_automation_workbench_history_pages_and_validation(websocket_control):
     assert result["outcome"] == "failed" and result["commands"] == []
 
 
-@pytest.mark.parametrize("provider", ["openai", "anthropic"])
-def test_automation_workbench_chat_read_only(workbench_files, provider_endpoint, provider):
-    endpoint, script, _ = provider_endpoint
-    _, identifier = conversation(endpoint, provider)
-    path, text = workbench_files("rule")
-    try:
-        chat("configure", conversationId=identifier, settings={"readOnly": True})
-        request = {"action": "save", "path": path, "text": text, "expectedRevision": ""}
-        script.update(wrapper_calls=[("phone_tools", {"query": "assistant library"}),
-            ("phone_call", {"name": "dikciz_assistant_library_manage", "arguments_json": json.dumps(request)})], tools=[], text="Read-only checked.")
-        send(identifier)
-        rows = wait_turn(identifier)
-        results = [json.loads(json.loads(row["blocks"])[0]["text"]) for row in rows if row["role"] == "tool"]
-        assert "dikciz_assistant_library_manage" not in {tool["name"] for tool in results[0]["tools"]}
-        assert all(tool["annotations"]["readOnlyHint"] for tool in results[0]["tools"])
-        assert results[1]["isError"] and results[1]["structuredContent"]["code"] == "read_only_violation"
-        native_call("http", "assistantLibrary", {"action": "read", "path": path}, error="assistant_file_missing")
-    finally:
-        cleanup(identifier)
-
-
 def test_automation_workbench_rendered_manager_and_debugger(workbench_files, websocket_control):
     path, text = workbench_files("rule")
     native_call("http", "assistantLibraryManage", {"action": "save", "path": path, "text": text, "expectedRevision": ""})
@@ -223,26 +201,6 @@ def test_automation_workbench_rendered_manager_and_debugger(workbench_files, web
     capture("automation-trace")
     device_command("input keyevent 4")
     device_command("input keyevent 4")
-
-
-@pytest.mark.parametrize("provider", ["openai", "anthropic"])
-def test_automation_workbench_chat_authors_and_reloads_rule(workbench_files, provider_endpoint, provider):
-    endpoint, script, records = provider_endpoint
-    _, identifier = conversation(endpoint, provider)
-    path, text = workbench_files("rule")
-    try:
-        script.update(tools=[("dikciz_assistant_library_manage", {"action": "save", "path": path, "text": text, "expectedRevision": ""})], text="Saved the instruction.")
-        send(identifier)
-        rows = wait_turn(identifier)
-        assert library_read(path)["text"] == text
-        system = records[-1]["body"].get("system") if provider == "anthropic" else [item for item in records[-1]["body"]["messages"] if item["role"] == "system"]
-        assert "Describe the observed outcome." in json.dumps(system, ensure_ascii=False)
-        history = wait_history(kind="chat", name=identifier)["items"][0]
-        trace = native_call("http", "automationHistory", {"traceId": history["traceId"]})["items"]
-        write = next(row for row in trace if row["name"] == "assistantLibraryManage" and row["kind"] == "command")
-        assert write["parentId"] == history["id"]
-    finally:
-        cleanup(identifier)
 
 
 def test_automation_workbench_expired_payload_keeps_metadata(websocket_control):

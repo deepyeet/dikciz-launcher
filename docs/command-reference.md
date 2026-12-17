@@ -39,10 +39,6 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`assistantLibrary`](#dikciz_assistant_library) | [`dikciz_assistant_library`](#dikciz_assistant_library) |
 | [`assistantLibraryManage`](#dikciz_assistant_library_manage) | [`dikciz_assistant_library_manage`](#dikciz_assistant_library_manage) |
 | [`assistantLibraryValidate`](#dikciz_assistant_library_validate) | [`dikciz_assistant_library_validate`](#dikciz_assistant_library_validate) |
-| [`assistantRoutinePreview`](#dikciz_assistant_routine_preview) | [`dikciz_assistant_routine_preview`](#dikciz_assistant_routine_preview) |
-| [`assistantRoutineRun`](#dikciz_assistant_routine_run) | [`dikciz_assistant_routine_run`](#dikciz_assistant_routine_run) |
-| [`assistantRoutineSubscribe`](#dikciz_assistant_routine_subscribe) | [`dikciz_assistant_routine_subscribe`](#dikciz_assistant_routine_subscribe) |
-| [`assistantRoutines`](#dikciz_assistant_routines) | [`dikciz_assistant_routines`](#dikciz_assistant_routines) |
 | [`audioDevices`](#dikciz_audio_devices) | [`dikciz_audio_devices`](#dikciz_audio_devices) |
 | [`audioPlayback`](#dikciz_audio_playback) | [`dikciz_audio_playback`](#dikciz_audio_playback) |
 | [`automationDispatch`](#dikciz_automation_dispatch) | [`dikciz_automation_dispatch`](#dikciz_automation_dispatch) |
@@ -71,7 +67,6 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`cameraCapture`](#dikciz_camera_capture) | [`dikciz_camera_capture`](#dikciz_camera_capture) |
 | [`cameraList`](#dikciz_camera_list) | [`dikciz_camera_list`](#dikciz_camera_list) |
 | [`cameraVideoRecord`](#dikciz_camera_video_record) | [`dikciz_camera_video_record`](#dikciz_camera_video_record) |
-| [`chatControl`](#dikciz_chat) | [`dikciz_chat`](#dikciz_chat) |
 | [`clipboardGet`](#dikciz_clipboard_get) | [`dikciz_clipboard_get`](#dikciz_clipboard_get) |
 | [`clipboardSet`](#dikciz_clipboard_set) | [`dikciz_clipboard_set`](#dikciz_clipboard_set) |
 | [`configGet`](#dikciz_config_get) | [`dikciz_config_get`](#dikciz_config_get) |
@@ -218,7 +213,6 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`speechStreamStop`](#dikciz_speech_stream_stop) | [`dikciz_speech_stream_stop`](#dikciz_speech_stream_stop) |
 | [`speechStreamsList`](#dikciz_speech_streams_list) | [`dikciz_speech_streams_list`](#dikciz_speech_streams_list) |
 | [`speechSynthesize`](#dikciz_speech_synthesize) | [`dikciz_speech_synthesize`](#dikciz_speech_synthesize) |
-| [`speechTranscribeFile`](#dikciz_speech_transcribe_file) | [`dikciz_speech_transcribe_file`](#dikciz_speech_transcribe_file) |
 | [`speechVoices`](#dikciz_speech_voices) | [`dikciz_speech_voices`](#dikciz_speech_voices) |
 | [`systemSetting`](#dikciz_system_setting) | [`dikciz_system_setting`](#dikciz_system_setting) |
 | [`tap`](#dikciz_tap) | [`dikciz_tap`](#dikciz_tap) |
@@ -1302,179 +1296,6 @@ WebView invocation: `await dikciz.command("assistantLibraryValidate", fields)`. 
 }
 ```
 
-## dikciz_assistant_routine_preview
-
-Read the exact instructions and access mode of a built-in routine without invoking a provider.
-
-Ordinary command: `assistantRoutinePreview`. [Token scope definitions](token-permissions.md#assistantroutinepreview). [Result envelope and task guides](developer-manual.md#result-contract).
-
-WebView invocation: `await dikciz.command("assistantRoutinePreview", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "assistantRoutinePreview"}))`. Lua: set `request.type = "assistantRoutinePreview"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
-
-| Parameter | Required | Type | Default | Definition and bounds |
-| --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
-| `routineId` | Yes | `string` | `Not declared` | See the complete schema below. {"minLength": 1, "maxLength": 32} |
-
-
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "routineId": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 32
-    },
-    "autoRequestPermissions": {
-      "type": "boolean",
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
-    }
-  },
-  "required": [
-    "routineId"
-  ],
-  "additionalProperties": false
-}
-```
-
-## dikciz_assistant_routine_run
-
-Queue a built-in briefing in an existing conversation. Its entire turn is forcibly read-only at discovery and execution regardless of conversation settings. Poll chatControl read/status. Uses the saved provider; requestKey prevents duplicate queueing.
-
-Ordinary command: `assistantRoutineRun`. [Token scope definitions](token-permissions.md#assistantroutinerun). [Result envelope and task guides](developer-manual.md#result-contract).
-
-WebView invocation: `await dikciz.command("assistantRoutineRun", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "assistantRoutineRun"}))`. Lua: set `request.type = "assistantRoutineRun"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
-
-| Parameter | Required | Type | Default | Definition and bounds |
-| --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
-| `conversationId` | Yes | `string` | `Not declared` | See the complete schema below. {"minLength": 1, "maxLength": 80} |
-| `requestKey` | Yes | `string` | `Not declared` | See the complete schema below. {"minLength": 1, "maxLength": 80} |
-| `routineId` | Yes | `string` | `Not declared` | See the complete schema below. {"minLength": 1, "maxLength": 32} |
-
-
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "routineId": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 32
-    },
-    "conversationId": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 80
-    },
-    "requestKey": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 80
-    },
-    "autoRequestPermissions": {
-      "type": "boolean",
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
-    }
-  },
-  "required": [
-    "routineId",
-    "conversationId",
-    "requestKey"
-  ],
-  "additionalProperties": false
-}
-```
-
-## dikciz_assistant_routine_subscribe
-
-Add or replace one named read-only routine event rule while preserving the conversation's other rules. subscription uses the canonical automation subscription schema. Background reports use the existing chat notifications and Stop control.
-
-Ordinary command: `assistantRoutineSubscribe`. [Token scope definitions](token-permissions.md#assistantroutinesubscribe). [Result envelope and task guides](developer-manual.md#result-contract).
-
-WebView invocation: `await dikciz.command("assistantRoutineSubscribe", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "assistantRoutineSubscribe"}))`. Lua: set `request.type = "assistantRoutineSubscribe"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
-
-| Parameter | Required | Type | Default | Definition and bounds |
-| --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
-| `conversationId` | Yes | `string` | `Not declared` | See the complete schema below. {"minLength": 1, "maxLength": 80} |
-| `routineId` | Yes | `string` | `Not declared` | See the complete schema below. {"minLength": 1, "maxLength": 32} |
-| `ruleId` | Yes | `string` | `Not declared` | See the complete schema below. {"minLength": 1, "maxLength": 80} |
-| `subscription` | Yes | `object` | `Not declared` | See the complete schema below. |
-
-
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "routineId": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 32
-    },
-    "conversationId": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 80
-    },
-    "ruleId": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 80
-    },
-    "subscription": {
-      "type": "object"
-    },
-    "autoRequestPermissions": {
-      "type": "boolean",
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
-    }
-  },
-  "required": [
-    "routineId",
-    "conversationId",
-    "ruleId",
-    "subscription"
-  ],
-  "additionalProperties": false
-}
-```
-
-## dikciz_assistant_routines
-
-List built-in read-only briefing routines. No provider request or phone mutation.
-
-Ordinary command: `assistantRoutines`. [Token scope definitions](token-permissions.md#assistantroutines). [Result envelope and task guides](developer-manual.md#result-contract).
-
-WebView invocation: `await dikciz.command("assistantRoutines", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "assistantRoutines"}))`. Lua: set `request.type = "assistantRoutines"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
-
-| Parameter | Required | Type | Default | Definition and bounds |
-| --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
-
-
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "autoRequestPermissions": {
-      "type": "boolean",
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
-    }
-  },
-  "required": [],
-  "additionalProperties": false
-}
-```
-
 ## dikciz_audio_devices
 
 List Android audio input and output devices, sample rates and channel counts.
@@ -2532,7 +2353,7 @@ WebView invocation: `await dikciz.command("automationTrigger", fields)`. Headles
 
 ## dikciz_backup_create
 
-Create an AES-GCM encrypted portable home, widget-state, Lua, custom-app files/state/runtime, assistant skills/rules/agents, chat and provider-settings snapshot. Passphrase required. API keys excluded unless explicitly requested. Remote credentials and control ports always remain outside backups. Requires the matching explicit operation grant for scoped remote clients.
+Create an AES-GCM encrypted portable home, widget-state, Lua, custom-app files/state/runtime and assistant skills/rules/agents snapshot. Passphrase required. Remote credentials and control ports always remain outside backups. Requires the matching explicit operation grant for scoped remote clients.
 
 Ordinary command: `backupCreate`. [Token scope definitions](token-permissions.md#backupcreate). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -2541,7 +2362,6 @@ WebView invocation: `await dikciz.command("backupCreate", fields)`. Headless Jav
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
-| `includeApiKeys` | No | `boolean` | `false` | See the complete schema below. |
 | `passphrase` | Yes | `string` | `Not declared` | Backup encryption passphrase. Never log or put it in prompts. {"minLength": 12, "maxLength": 1024} |
 
 
@@ -2555,10 +2375,6 @@ WebView invocation: `await dikciz.command("backupCreate", fields)`. Headless Jav
       "maxLength": 1024,
       "minLength": 12,
       "description": "Backup encryption passphrase. Never log or put it in prompts."
-    },
-    "includeApiKeys": {
-      "type": "boolean",
-      "default": false
     },
     "autoRequestPermissions": {
       "type": "boolean",
@@ -2619,7 +2435,7 @@ WebView invocation: `await dikciz.command("backupPreview", fields)`. Headless Ja
 
 ## dikciz_backup_restore
 
-Replace home and chat from a validated preview, with rollback recovery. Requires idle assistant, previewId, exact sha256 and confirm=true. Future automation remains disabled unless activateAutomation=true. Imported pending or claimed app timers always require review; active alerts and native sessions are not resumed. Remote auth and ports remain.
+Replace home from a validated preview, with rollback recovery. A legacy chat section in an older archive is ignored. Requires previewId, exact sha256 and confirm=true. Future automation remains disabled unless activateAutomation=true. Imported pending or claimed app timers always require review; active alerts and native sessions are not resumed. Remote auth and ports remain.
 
 Ordinary command: `backupRestore`. [Token scope definitions](token-permissions.md#backuprestore). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -3361,120 +3177,6 @@ WebView invocation: `await dikciz.command("cameraVideoRecord", fields)`. Headles
     }
   },
   "required": [],
-  "additionalProperties": false
-}
-```
-
-## dikciz_chat
-
-Manage the on-device Frecency assistant. Actions: status, profiles, profileSave, models, create, list, read, rename, settings, configure, delete, send, task, stop, subscribe, show, hide, fullscreen. A send is queued, not proof of completion. Poll read/status. Profile reads never return API keys. Save a connection without a model, discover its models, then configure each conversation with independent model and token settings. settings reads effective values and modelLimits. Selecting a known model fills context defaults and selects a model-aware reply reserve; explicit token fields win. models exposes known context/output/input ceilings and limitsSource, using provider metadata before the bundled catalog. Manual budgets remain editable. configure patches settings and optionally changes profileId. Changing providers retains read-only access and resets other overrides. settings.agent selects an installed named agent from assistantLibrary and reloads its instructions and narrowed tool access each turn. settings.readOnly defaults to false; true hides mutating tools and blocks their execution and permission prompts. subscribe replaces the conversation's event rules; each rule has id, subscription (canonical automation event subscription) and instructions. show/hide/fullscreen control the chat panel independently of the agent. task starts widget creation (task:widget, text required) or a read-only screen explanation (task:explainScreen, optional text), with conversationId and requestKey. Screen tasks read the accessibility tree. Set settings.supportsVision to true to include screenshots. Read the chat MCP guide for fields and examples.
-
-Ordinary command: `chatControl`. [Token scope definitions](token-permissions.md#chatcontrol). [Result envelope and task guides](developer-manual.md#result-contract).
-
-WebView invocation: `await dikciz.command("chatControl", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "chatControl"}))`. Lua: set `request.type = "chatControl"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
-
-| Parameter | Required | Type | Default | Definition and bounds |
-| --- | --- | --- | --- | --- |
-| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["status", "profiles", "profileSave", "models", "create", "list", "read", "rename", "settings", "configure", "delete", "send", "task", "stop", "subscribe", "show", "hide", "fullscreen"], "maxLength": 32} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
-| `conversationId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
-| `fullScreen` | No | `boolean` | `Not declared` | See the complete schema below. |
-| `limit` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 1, "maximum": 200} |
-| `offset` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 0, "maximum": 1000000} |
-| `profile` | No | `object` | `Not declared` | See the complete schema below. |
-| `profileId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
-| `requestKey` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
-| `rules` | No | `array` | `Not declared` | See the complete schema below. |
-| `settings` | No | `object` | `Not declared` | See the complete schema below. |
-| `task` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 32} |
-| `text` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 32768} |
-| `title` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 256} |
-
-
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "task": {
-      "type": "string",
-      "maxLength": 32
-    },
-    "action": {
-      "type": "string",
-      "maxLength": 32,
-      "enum": [
-        "status",
-        "profiles",
-        "profileSave",
-        "models",
-        "create",
-        "list",
-        "read",
-        "rename",
-        "settings",
-        "configure",
-        "delete",
-        "send",
-        "task",
-        "stop",
-        "subscribe",
-        "show",
-        "hide",
-        "fullscreen"
-      ]
-    },
-    "conversationId": {
-      "type": "string",
-      "maxLength": 80
-    },
-    "profileId": {
-      "type": "string",
-      "maxLength": 80
-    },
-    "title": {
-      "type": "string",
-      "maxLength": 256
-    },
-    "text": {
-      "type": "string",
-      "maxLength": 32768
-    },
-    "requestKey": {
-      "type": "string",
-      "maxLength": 80
-    },
-    "profile": {
-      "type": "object"
-    },
-    "settings": {
-      "type": "object"
-    },
-    "rules": {
-      "type": "array"
-    },
-    "fullScreen": {
-      "type": "boolean"
-    },
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200
-    },
-    "offset": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 1000000
-    },
-    "autoRequestPermissions": {
-      "type": "boolean",
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
-    }
-  },
-  "required": [
-    "action"
-  ],
   "additionalProperties": false
 }
 ```
@@ -10804,66 +10506,6 @@ WebView invocation: `await dikciz.command("speechSynthesize", fields)`. Headless
   },
   "required": [
     "text"
-  ],
-  "additionalProperties": false
-}
-```
-
-## dikciz_speech_transcribe_file
-
-Upload one audio file to the explicitly selected OpenAI-compatible provider's audio/transcriptions endpoint. Uses its encrypted saved API key. Requires profileId, model and path. Sends file contents outside the phone; never opens the microphone. Provider support and usage charges apply. Requires the matching explicit operation grant for scoped remote clients.
-
-Ordinary command: `speechTranscribeFile`. [Token scope definitions](token-permissions.md#speechtranscribefile). [Result envelope and task guides](developer-manual.md#result-contract).
-
-WebView invocation: `await dikciz.command("speechTranscribeFile", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "speechTranscribeFile"}))`. Lua: set `request.type = "speechTranscribeFile"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
-
-| Parameter | Required | Type | Default | Definition and bounds |
-| --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
-| `language` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 2} |
-| `model` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 256} |
-| `path` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 4096} |
-| `profileId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
-| `timeoutMilliseconds` | No | `integer` | `30000` | See the complete schema below. {"minimum": 1000, "maximum": 300000} |
-
-
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "path": {
-      "type": "string",
-      "maxLength": 4096
-    },
-    "profileId": {
-      "type": "string",
-      "maxLength": 80
-    },
-    "model": {
-      "type": "string",
-      "maxLength": 256
-    },
-    "language": {
-      "type": "string",
-      "maxLength": 2
-    },
-    "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1000,
-      "maximum": 300000,
-      "default": 30000
-    },
-    "autoRequestPermissions": {
-      "type": "boolean",
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
-    }
-  },
-  "required": [
-    "path",
-    "profileId",
-    "model"
   ],
   "additionalProperties": false
 }

@@ -10,11 +10,11 @@ parent: "Remote control"
 
 The Android APK is the MCP server. Each owner supplies a reachable phone endpoint such as `http://phone.example:19002/mcp` and, when enabled, an owner credential or scoped bearer token. There is no shared hosted phone service. The plugin supplies operating instructions; the MCP connection points directly to the installed launcher. Use [private-network setup](automation-control.md#connect-without-usb) first.
 
-## Assistant inside the launcher
+## Assistant
 
-Frecency also has its own [on-device chat](embedded-chat.md). Add an OpenAI-compatible or Anthropic-compatible provider connection in the cheese panel, choose its API models per conversation, and open **Chat options > Tune** to set token budgets, enable **Supports vision** for an image-capable model, or restrict the conversation to read-only phone tools. That agent discovers the existing local MCP tools and documentation directly; external MCP clients still connect as described below. Its profiles, conversations, event rules and visibility use the shared `dikciz_chat` tool.
+The launcher's assistant button opens the Muse app (`com.facebook.aura`) when installed, and falls back to the app drawer otherwise. There is no built-in chat or provider configuration in the launcher.
 
-Install the launcher's own [skills, named agents and rules](assistant-library.md) under `/sdcard/Dikciz/assistant/`. Portable Markdown conventions are supported; copying files does not install an external harness or its hooks. The on-device `phone_library` and `phone_agent` tools read instructions and delegate with inherited access.
+Install the launcher's own [skills, named agents and rules](assistant-library.md) under `/sdcard/Dikciz/assistant/`. Portable Markdown conventions are supported; copying files does not install an external harness or its hooks. External agents read the library through the `dikciz_assistant_library` tools.
 
 ## Find procedures and tool contracts
 

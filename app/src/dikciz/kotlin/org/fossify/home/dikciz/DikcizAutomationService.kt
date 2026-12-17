@@ -365,7 +365,7 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
     }
 
     private fun configureSources(loadedConfiguration: HomeConfiguration) {
-        if (!loadedConfiguration.requiresBackgroundAutomationService() && !DikcizChatRuntime.get(this).hasRules() && !DikcizCustomApps.requiresAutomationService()) {
+        if (!loadedConfiguration.requiresBackgroundAutomationService() && !DikcizCustomApps.requiresAutomationService()) {
             cancelAlarm()
             unregisterSources()
             unregisterLocation()
@@ -1002,7 +1002,7 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
             .filter(HtmlHomeWidget::enabled)
             .flatMap { widget -> widget.eventSubscriptions.asSequence() }
             .filter { subscription -> event == null || subscription.event == event }
-            .toList() + (DikcizChatRuntime.get(this).subscriptions(configuration) + DikcizCustomApps.subscriptions()).filter { event == null || it.event == event }
+            .toList() + DikcizCustomApps.subscriptions().filter { event == null || it.event == event }
     }
 
     private fun registeredSubscriptions(

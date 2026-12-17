@@ -229,7 +229,6 @@ internal object DikcizAutomationEventBus {
     ) {
         val reference = DikcizEventJournal.append(event)
         DikcizAutomationDebugger.dispatch(reference, event.name) {
-            DikcizChatRuntime.get(context).onEvent(event)
             runtime(context).dispatch(event)
             DikcizCustomApps.onEvent(context, event)
             eventListeners[context.packageName]?.invoke(event)

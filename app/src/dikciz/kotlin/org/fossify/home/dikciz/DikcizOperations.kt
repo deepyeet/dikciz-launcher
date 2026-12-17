@@ -47,9 +47,6 @@ internal object DikcizOperations {
     suspend fun <T> withActorContext(value: String, action: suspend () -> T): T =
         withContext(actor.asContextElement(value.take(MAXIMUM_ACTOR))) { action() }
 
-    fun <T> withDefaultActor(value: String, action: () -> T): T =
-        if (actor.get() == null) withActor(value, action) else action()
-
     fun <T> withActor(value: String, action: () -> T): T {
         val previous = actor.get()
         actor.set(value.take(MAXIMUM_ACTOR))
@@ -166,12 +163,6 @@ internal object DikcizOperations {
             return DikcizUiCommands.execute("settings:resources", if (target == "imageStream")
                 DikcizImageStreams.TYPE_STOP else DikcizSpeechStreams.TYPE_STOP, JSONObject().put("streamId", id))
         }
-        if (target == "conversation") {
-            val chat = DikcizChatRuntime.get(context)
-            chat.execute(JSONObject().put("action", "subscribe").put("conversationId", id).put("rules", JSONArray()))
-            return chat.execute(JSONObject().put("action", "stop").put("conversationId", id))
-                .put("target", target).put("id", id).put("eventRulesDisabled", true)
-        }
         if (target !in setOf("script", "widget")) DikcizNativeCommands.invalid("Unknown resource target")
         val configStore = HomeConfigStore(context)
         configStore.withConfigurationLock {
@@ -255,15 +246,13 @@ internal object DikcizOperations {
                     .put("subscriptions", JSONArray(widget.eventSubscriptions.map { it.event.persistedValue }))
             }
         })
-        val chat = DikcizChatRuntime.get(requireNotNull(application))
-        val conversations = chat.execute(JSONObject().put("action", "list").put("limit", 200))
         val scripts = JSONArray(configuration?.scripts.orEmpty().map { script ->
             JSONObject().put("id", script.id).put("title", script.title).put("enabled", script.enabled)
                 .put("subscriptions", JSONArray(configuration?.automation?.scripts.orEmpty()
                     .filter { it.scriptID == script.id && it.enabled }.flatMap { it.subscriptions }.map { it.event.persistedValue }))
         })
         val uid = Process.myUid()
-        return JSONObject().put("scripts", scripts).put("widgets", widgets).put("conversations", conversations).put("assistant", chat.execute(JSONObject().put("action", "status")))
+        return JSONObject().put("scripts", scripts).put("widgets", widgets)
             .put("imageStreams", DikcizImageStreams.execute(requireNotNull(application), DikcizImageStreams.TYPE_LIST, JSONObject()))
             .put("process", requireNotNull(metrics).read()).put("actors", actors)
             .put("uidReceivedBytes", TrafficStats.getUidRxBytes(uid)).put("uidSentBytes", TrafficStats.getUidTxBytes(uid))
@@ -311,9 +300,9 @@ internal object DikcizOperations {
         DikcizNativeCommands.Definition(TYPE_RESOURCES, "dikciz_resource_usage",
             "Read measured process CPU/RAM/storage, UID network counters and command executor CPU grouped by actor. Explicitly excludes unmeasurable per-widget battery and WebView CPU attribution. Requires the matching explicit operation grant for scoped remote clients.", emptyMap()),
         DikcizNativeCommands.Definition(TYPE_CONTROL, "dikciz_resource_control",
-            "Stop one resource: target script/widget disables future configuration work; conversation clears event rules and requests cancellation; imageStream/speechStream stops capture. Supply target and id, plus pageId for widgets. Legacy scriptId is accepted alone. Requires the matching explicit operation grant for scoped remote clients.",
+            "Stop one resource: target script/widget disables future configuration work; imageStream/speechStream stops capture. Supply target and id, plus pageId for widgets. Legacy scriptId is accepted alone. Requires the matching explicit operation grant for scoped remote clients.",
             mapOf("scriptId" to text(MAXIMUM_ACTOR), "id" to text(MAXIMUM_ACTOR), "pageId" to text(MAXIMUM_ACTOR),
-                "target" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("script", "widget", "conversation", "imageStream", "speechStream")))),
+                "target" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("script", "widget", "imageStream", "speechStream")))),
             readOnly = false),
         DikcizNativeCommands.Definition(TYPE_CANCEL, "dikciz_activity_cancel",
             "Request best-effort thread interruption of one running activity. Does not roll back completed effects or prove Android stopped work. Poll activityRead. Requires the matching explicit operation grant for scoped remote clients.",
