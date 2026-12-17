@@ -13,6 +13,18 @@ import android.os.IBinder
 import org.fossify.home.R
 
 /**
+ * Whether a keepalive start request should proceed: the persisted
+ * preference must allow it, the notification-Stop latch must not be
+ * set (it outranks a record whose opt-out persist failed), and the
+ * service must not already be running or start-requested.
+ */
+internal fun dikcizKeepaliveShouldStart(
+    keepaliveEnabled: Boolean,
+    stopOptOutLatched: Boolean,
+    isRunning: Boolean,
+): Boolean = keepaliveEnabled && !stopOptOutLatched && !isRunning
+
+/**
  * Foreground-service keepalive for the MCP and WebSocket control listeners.
  *
  * The listeners themselves live in [DikcizHomeActivity] (their command
@@ -53,7 +65,12 @@ internal class DikcizControlPlaneService : Service() {
         if (intent?.action == ACTION_STOP) {
             // The notification Stop action is an opt-out, not a pause:
             // persist it first so the activity watchdog does not restart
-            // the service on its next poll.
+            // the service on its next poll. The in-process latch covers
+            // a persist failure: without it the watchdog re-reads the
+            // still-enabled record, restarts the service, and Stop
+            // loops forever. Only an explicit re-enable clears it.
+            stopOptOutLatched = true
+            isRunning = false
             persistKeepaliveEnabled(false)
             host?.onKeepaliveDisabled()
             if (!startForegroundNotification()) {
@@ -70,10 +87,12 @@ internal class DikcizControlPlaneService : Service() {
             // startForeground makes the platform kill the whole launcher
             // process at the deadline, so stop instead; the next Home
             // start requests the service again from the foreground.
+            isRunning = false
             stopSelfResult(startId)
             return START_NOT_STICKY
         }
-        if (!keepaliveEnabled() || (host == null && !isDefaultHome())) {
+        if (stopOptOutLatched || !keepaliveEnabled() || (host == null && !isDefaultHome())) {
+            isRunning = false
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelfResult(startId)
             return START_NOT_STICKY
@@ -95,8 +114,13 @@ internal class DikcizControlPlaneService : Service() {
         try {
             controlPorts().setKeepaliveEnabled(enabled)
         } catch (exception: RuntimeException) {
-            // The stop still proceeds; the activity watchdog re-reads the
-            // record and the settings toggle remains the durable path.
+            // The stop still proceeds under the in-process latch; the
+            // settings toggle remains the durable path. Log the class
+            // only: the record path is not diagnostic material.
+            android.util.Log.w(
+                LOG_TAG,
+                "keepalive opt-out persist failed: ${exception.javaClass.simpleName}",
+            )
         }
     }
 
@@ -197,9 +221,32 @@ internal class DikcizControlPlaneService : Service() {
         const val ACTION_STOP = "org.fossify.home.dikciz.action.STOP_CONTROL_KEEPALIVE"
         private const val NOTIFICATION_ID = DikcizNotificationIds.CONTROL_PLANE_KEEPALIVE
 
+        /**
+         * Running or start-requested. Updated synchronously by
+         * [ensureStarted]/[stop]/the Stop action, not only in
+         * onCreate/onDestroy, so a listenerKeepaliveSet result never
+         * reports the pre-change state while Android delivers the
+         * start/stop asynchronously. A refused promotion or a destroy
+         * resets it to false.
+         */
         @Volatile
         var isRunning: Boolean = false
             private set
+
+        /**
+         * Notification-Stop opt-out latch for this process. Set even
+         * when persisting the opt-out fails, so the watchdog cannot
+         * restart the service against a still-enabled record and loop
+         * the Stop action. Cleared only by an explicit re-enable
+         * (settings switch or listenerKeepaliveSet true).
+         */
+        @Volatile
+        var stopOptOutLatched: Boolean = false
+            private set
+
+        fun clearStopOptOut() {
+            stopOptOutLatched = false
+        }
 
         @Volatile
         private var host: Host? = null
@@ -226,19 +273,23 @@ internal class DikcizControlPlaneService : Service() {
          * never started, whatever the caller believes.
          */
         fun ensureStarted(context: Context, keepaliveEnabled: Boolean): Boolean {
-            if (!keepaliveEnabled) {
-                return false
+            if (!dikcizKeepaliveShouldStart(keepaliveEnabled, stopOptOutLatched, isRunning)) {
+                return isRunning && keepaliveEnabled && !stopOptOutLatched
             }
-            if (isRunning) {
-                return true
-            }
-            return try {
+            val accepted = try {
                 context.startForegroundService(
                     Intent(context, DikcizControlPlaneService::class.java),
                 ) != null
             } catch (exception: RuntimeException) {
                 false
             }
+            // Synchronous state: callers reporting keepaliveRunning
+            // (listenerKeepaliveSet) must not read the stale
+            // pre-start value while onCreate is still queued.
+            if (accepted) {
+                isRunning = true
+            }
+            return accepted
         }
 
         /** Stops the keepalive now; the persisted opt-out is the caller's. */
@@ -246,6 +297,10 @@ internal class DikcizControlPlaneService : Service() {
             listenersRunning = false
             try {
                 context.stopService(Intent(context, DikcizControlPlaneService::class.java))
+                // Synchronous state, as in ensureStarted: a following
+                // listenerKeepaliveGet/Set must not report the service
+                // still running while onDestroy is queued.
+                isRunning = false
             } catch (exception: RuntimeException) {
                 // Nothing to stop through a refused call; the service's
                 // own start-command checks still bound its lifetime.

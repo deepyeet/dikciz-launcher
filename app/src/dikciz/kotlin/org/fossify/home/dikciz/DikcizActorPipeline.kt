@@ -223,6 +223,25 @@ internal object DikcizActorPipeline {
         false
     }
 
+    /**
+     * Whether [actor] may read usage-ordered app data: exactly the
+     * appCatalogue sort=foreground cell (DATA_READ.usage). Owner and
+     * apps.read/explicit-usage tokens and commandDataRead.usage scripts
+     * pass; a bare snapshot/screenshot holder (ui.read, ui.control,
+     * screen.capture, commandUiControl) does not. A null actor fails
+     * closed. Dock identity (ordered recents/frecents) is gated on this
+     * everywhere it could leak: semantic and accessibility snapshots,
+     * screenshots, and the dock long-press dialog.
+     */
+    fun mayReadUsage(actor: DikcizActor?): Boolean {
+        if (actor == null) return false
+        return allowsCommand(
+            actor,
+            DikcizAutomationControlPlane.TYPE_APP_CATALOGUE,
+            JSONObject().put(DikcizAutomationControlPlane.KEY_SORT, "foreground"),
+        )
+    }
+
     private fun requireReadOnlyCell(type: String, cell: DikcizCommandCell?) {
         if (cell?.readOnly != true) {
             throw DikcizAutomationRequestException(

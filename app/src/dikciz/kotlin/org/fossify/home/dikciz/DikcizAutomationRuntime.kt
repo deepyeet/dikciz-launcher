@@ -458,7 +458,17 @@ internal class DikcizAutomationRuntime(
         }
         val visibleEvent = DikcizAutomationEventAccess.visibleEvent(deliveryPolicy, event)
         var actionConfiguration = configuration
-        val accessibilitySnapshot = accessibilitySnapshot(event)
+        // The event-context accessibility snapshot is dock-redacted
+        // unless this script's policy holds usage authority, exactly
+        // like the accessibilitySnapshot command.
+        val accessibilitySnapshot = accessibilitySnapshot(
+            event,
+            DikcizActor.script(
+                script.id,
+                deliveryPolicy.actions
+                    .map(DikcizAutomationActionCapability::persistedValue).toSet(),
+            ),
+        )
         matchingSubscriptions.forEach { _ ->
             val span = DikcizAutomationDebugger.begin("script", script.id, DikcizAutomationDebugger.revision(script.source), trigger = event.name)
             try {
@@ -779,8 +789,8 @@ internal class DikcizAutomationRuntime(
             is DikcizLuaAutomationAction.SetMediaVolume -> setMediaVolume(configuration, action)
             is DikcizLuaAutomationAction.NotificationControl -> notificationControl(configuration, actor, policy, action)
             is DikcizLuaAutomationAction.EmitEvent -> emitEvent(configuration, event, scriptID, action)
-            is DikcizLuaAutomationAction.AccessibilityAction -> accessibilityAction(configuration, action)
-            is DikcizLuaAutomationAction.AccessibilityGesture -> accessibilityGesture(configuration, action)
+            is DikcizLuaAutomationAction.AccessibilityAction -> accessibilityAction(configuration, actor, action)
+            is DikcizLuaAutomationAction.AccessibilityGesture -> accessibilityGesture(configuration, actor, action)
             is DikcizLuaAutomationAction.AccessibilityGlobalAction -> accessibilityGlobalAction(configuration, action)
             DikcizLuaAutomationAction.LockDevice -> lockDevice(configuration)
         }
@@ -831,12 +841,17 @@ internal class DikcizAutomationRuntime(
         }
     }
 
-    private fun accessibilitySnapshot(event: DikcizAutomationEvent): JSONObject? {
+    private fun accessibilitySnapshot(
+        event: DikcizAutomationEvent,
+        actor: DikcizActor,
+    ): JSONObject? {
         if (event.type != DikcizAutomationEventType.AccessibilityWindow) {
             return null
         }
         return try {
-            DikcizAccessibilityAutomation.snapshot()
+            DikcizAccessibilityAutomation.snapshot(
+                redactDock = !DikcizActorPipeline.mayReadUsage(actor),
+            )
         } catch (exception: DikcizAccessibilityAutomationException) {
             logger.warn(EVENT_ACCESSIBILITY_SNAPSHOT_UNAVAILABLE, mapOf(FIELD_REASON to exception.code))
             null
@@ -845,6 +860,7 @@ internal class DikcizAutomationRuntime(
 
     private fun accessibilityAction(
         configuration: HomeConfiguration,
+        actor: DikcizActor,
         action: DikcizLuaAutomationAction.AccessibilityAction,
     ): AutomationActionExecution {
         return try {
@@ -853,6 +869,7 @@ internal class DikcizAutomationRuntime(
                 nodeID = action.nodeID,
                 actionName = action.action,
                 text = action.text,
+                allowDockLongClick = DikcizActorPipeline.mayReadUsage(actor),
             )
             AutomationActionExecution(configuration, result.getString(FIELD_OUTCOME))
         } catch (exception: DikcizAccessibilityAutomationException) {
@@ -862,10 +879,14 @@ internal class DikcizAutomationRuntime(
 
     private fun accessibilityGesture(
         configuration: HomeConfiguration,
+        actor: DikcizActor,
         action: DikcizLuaAutomationAction.AccessibilityGesture,
     ): AutomationActionExecution {
         return try {
-            val result = DikcizAccessibilityAutomation.performGesture(action.gesture)
+            val result = DikcizAccessibilityAutomation.performGesture(
+                action.gesture,
+                allowDockHold = DikcizActorPipeline.mayReadUsage(actor),
+            )
             AutomationActionExecution(configuration, result.getString(FIELD_OUTCOME))
         } catch (exception: DikcizAccessibilityAutomationException) {
             AutomationActionExecution(configuration, exception.code)

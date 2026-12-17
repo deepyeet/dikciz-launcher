@@ -575,6 +575,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         if (isFinishing || (!isChangingConfigurations && !isRemoteRestartScheduled)) {
             DikcizControlPlaneService.stop(this)
         }
+        DikcizAccessibilityAutomation.publishDockBounds(null)
         super.onDestroy()
     }
 
@@ -683,6 +684,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun bindViews() {
         bottomChromeRow = findViewById(R.id.dikciz_bottom_chrome_row)
         dockView = findViewById(R.id.dikciz_dock)
+        // Keep the accessibility layer's dock bounds current for
+        // screenshot masking and dock-hold gating.
+        dockView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            publishDockBounds()
+        }
         horizontalPageIndicator = findViewById(R.id.dikciz_horizontal_page_indicator)
         launcherContent = findViewById(R.id.dikciz_launcher_content)
         launcherWallpaper = findViewById(R.id.dikciz_launcher_wallpaper)
@@ -1165,6 +1171,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // are foreground and both listeners die with it. The owner's
         // keepalive opt-out is honoured here and on every watchdog tick.
         if (listenerConfiguration.keepaliveEnabled &&
+            !DikcizControlPlaneService.stopOptOutLatched &&
             !DikcizControlPlaneService.ensureStarted(this, true)
         ) {
             dikcizLogger.warn(EVENT_CONTROL_PLANE_SERVICE_START_FAILED)
@@ -4868,20 +4875,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     /**
-     * Whether the current actor may read usage-ordered app data: the
-     * appCatalogue sort=foreground cell (DATA_READ.usage). Owner and
-     * apps.read/explicit-usage tokens and commandDataRead.usage scripts
-     * pass; a bare snapshot holder (ui.read, commandUiControl) does not.
-     * No actor in context fails closed.
+     * Whether the current actor may read usage-ordered app data (see
+     * [DikcizActorPipeline.mayReadUsage]). No actor in context fails
+     * closed.
      */
-    private fun actorMayReadUsage(): Boolean {
-        val actor = DikcizActorContext.current() ?: return false
-        return DikcizActorPipeline.allowsCommand(
-            actor,
-            DikcizAutomationControlPlane.TYPE_APP_CATALOGUE,
-            JSONObject().put(DikcizAutomationControlPlane.KEY_SORT, "foreground"),
-        )
-    }
+    private fun actorMayReadUsage(): Boolean =
+        DikcizActorPipeline.mayReadUsage(DikcizActorContext.current())
 
     private fun describeAutomationView(semanticID: String, view: View): JSONObject {
         val bounds = Rect()
@@ -4990,7 +4989,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         return when (command.type) {
             DikcizDeviceInspection.TYPE_DISPLAY_SCREENSHOT -> {
                 try {
-                    encodeAutomationScreenshot(DikcizAccessibilityAutomation.screenshot())
+                    encodeAutomationScreenshot(
+                        DikcizAccessibilityAutomation.screenshot(
+                            maskDock = !actorMayReadUsage(),
+                        ),
+                    )
                 } catch (exception: DikcizAccessibilityAutomationException) {
                     throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty())
                 }
@@ -5199,7 +5202,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun accessibilitySnapshot(): JSONObject {
         return try {
-            DikcizAccessibilityAutomation.snapshot()
+            // Same dock redaction as the semantic snapshot: the
+            // accessibility tree otherwise hands ordered recents
+            // (button content descriptions, bounds order) to a bare
+            // ui.read/ui.control or commandUiControl holder.
+            DikcizAccessibilityAutomation.snapshot(redactDock = !actorMayReadUsage())
         } catch (exception: DikcizAccessibilityAutomationException) {
             dikcizLogger.warn(
                 EVENT_ACCESSIBILITY_SNAPSHOT_REJECTED,
@@ -5217,6 +5224,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 nodeID = command.request.getString(DikcizAutomationControlPlane.KEY_NODE_ID),
                 actionName = action,
                 allowDikcizControl = command.access?.isOwner != false,
+                allowDockLongClick = actorMayReadUsage(),
                 text = if (command.request.has(DikcizAutomationControlPlane.KEY_TEXT)) {
                     command.request.getString(DikcizAutomationControlPlane.KEY_TEXT)
                 } else {
@@ -6334,7 +6342,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun listenerKeepaliveDocument(): JSONObject {
         val status = controlPorts.status()
         return JSONObject()
-            .put(KEY_KEEPALIVE_ENABLED, status.keepaliveEnabled)
+            // The notification-Stop latch outranks the record: if
+            // persisting the opt-out failed, the record still says
+            // enabled while the service is stopped for this process.
+            .put(
+                KEY_KEEPALIVE_ENABLED,
+                status.keepaliveEnabled && !DikcizControlPlaneService.stopOptOutLatched,
+            )
             .put(KEY_KEEPALIVE_RUNNING, DikcizControlPlaneService.isRunning)
             .put(KEY_LISTENERS_RUNNING, controlPlanesStarted && controlPlanesHealthy())
     }
@@ -6358,8 +6372,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun applyKeepalivePreference(enabled: Boolean) {
         if (!enabled) {
             DikcizControlPlaneService.stop(this)
-        } else if (controlPlanesStarted) {
-            DikcizControlPlaneService.ensureStarted(this, true)
+        } else {
+            // Explicit re-enable is the one path that clears the
+            // notification-Stop latch.
+            DikcizControlPlaneService.clearStopOptOut()
+            if (controlPlanesStarted) {
+                DikcizControlPlaneService.ensureStarted(this, true)
+            }
         }
     }
 
@@ -6688,6 +6707,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun longPressAutomationView(command: DikcizAutomationCommand): JSONObject {
         val semanticID = command.request.getString(DikcizAutomationControlPlane.KEY_SEMANTIC_ID)
+        // Dock long-press opens a dialog naming the app and package:
+        // usage authority required, matching snapshot redaction. Tap
+        // stays allowed; launching reveals the foreground app as the
+        // accepted consequence of tap authority.
+        if (semanticID.startsWith("$SEMANTIC_DOCK:") && !actorMayReadUsage()) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Dock long-press requires usage authority",
+            )
+        }
         val view = requireAutomationView(semanticID)
         val pageInsertionTarget = pageInsertionTargetForSemanticID(semanticID)
         if (pageInsertionTarget != null) {
@@ -7145,6 +7174,35 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val source = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(source)
         root.draw(canvas)
+        // Dock pixels are ordered-recents identity: mask the row for
+        // a screenshot holder without usage authority, before any
+        // dialog overlay draws (an owner-opened dialog stays visible
+        // screen content). Only the home window contains the dock.
+        if (root === window.decorView && warningRoot == null && !actorMayReadUsage() &&
+            dockView.entries.isNotEmpty() && dockView.visibility == View.VISIBLE
+        ) {
+            val rootLocation = IntArray(2)
+            val dockLocation = IntArray(2)
+            root.getLocationOnScreen(rootLocation)
+            dockView.getLocationOnScreen(dockLocation)
+            val rect = dikcizDockMaskRect(
+                dockLocation[0] - rootLocation[0],
+                dockLocation[1] - rootLocation[1],
+                dockLocation[0] - rootLocation[0] + dockView.width,
+                dockLocation[1] - rootLocation[1] + dockView.height,
+                source.width,
+                source.height,
+            )
+            if (rect != null) {
+                canvas.drawRect(
+                    rect[0].toFloat(), rect[1].toFloat(),
+                    rect[2].toFloat(), rect[3].toFloat(),
+                    android.graphics.Paint().apply {
+                        color = android.graphics.Color.BLACK
+                    },
+                )
+            }
+        }
         dialog?.takeIf { warningRoot == null && it.isShowing }?.window?.let { dialogWindow ->
             val overlay = dialogWindow.decorView
             val rootLocation = IntArray(2)
@@ -8490,9 +8548,35 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
+    /**
+     * Publishes the dock row's screen bounds for screenshot masking
+     * and dock-hold gating in the accessibility layer. Hidden or
+     * empty rows publish null; the layout listener republishes after
+     * every layout pass, so bounds track rotation and entry changes.
+     */
+    private fun publishDockBounds() {
+        if (!::dockView.isInitialized || dockView.entries.isEmpty() ||
+            dockView.visibility != View.VISIBLE || dockView.width <= 0 || dockView.height <= 0
+        ) {
+            DikcizAccessibilityAutomation.publishDockBounds(null)
+            return
+        }
+        val location = IntArray(2)
+        dockView.getLocationOnScreen(location)
+        DikcizAccessibilityAutomation.publishDockBounds(
+            Rect(
+                location[0],
+                location[1],
+                location[0] + dockView.width,
+                location[1] + dockView.height,
+            ),
+        )
+    }
+
     private fun registerDockAutomationViews() {
         registeredDockSemanticIDs.forEach(automationViews::remove)
         registeredDockSemanticIDs.clear()
+        publishDockBounds()
         if (dockView.entries.isEmpty()) {
             return
         }
@@ -10003,7 +10087,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val keepaliveSwitch = Switch(this).apply {
             text = getString(R.string.dikciz_control_keepalive_toggle)
             contentDescription = text
-            isChecked = initialStatus.keepaliveEnabled
+            isChecked = initialStatus.keepaliveEnabled &&
+                !DikcizControlPlaneService.stopOptOutLatched
             setOnCheckedChangeListener { _, isChecked ->
                 try {
                     controlPorts.setKeepaliveEnabled(isChecked)

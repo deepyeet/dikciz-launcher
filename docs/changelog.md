@@ -7,6 +7,11 @@ nav_order: 10
 
 # Changelog
 
+## [0.40.2] - 2026-12-17
+
+- Dock privacy completed: the accessibility snapshot no longer bypasses semantic-snapshot redaction. Without usage authority (being able to run `appCatalogue` with `sort: "foreground"`), dock labels/text redact in both snapshots — including the snapshot handed to a script's accessibility-window event handler — screenshot/display-screenshot and display image-stream frames mask the dock row's pixels while a Frecency window is foreground, and dock long-press is denied (`capability_denied`) as semantic `longPress`, accessibility `longClick`, and a hold gesture over the row, since its dialog names the app and package. Tap/click launching a slot remains allowed. Owner labels and the default `recents` dock mode are unchanged; no new commands or Android permissions.
+- Keepalive: `listenerKeepaliveSet`/`listenerKeepaliveGet` report `keepaliveRunning` for the post-change state instead of the stale pre-change service state, and a notification Stop whose opt-out persist fails now latches for the process instead of letting the watchdog restart the service and loop the Stop action; only an explicit re-enable clears it.
+
 ## [0.40.1] - 2026-12-17
 
 - UI/perf tranche review blockers. The keepalive foreground service no longer shares notification ID 7303 with the microphone capture service (fixed notification IDs are now a registry with a uniqueness test, and dynamic IDs hash into a reserved range). Empty `chromeShortcuts` no longer kills the drawer swipe-up gesture, and empty shortcuts plus hidden page indicators render one launcher-control pill instead of locking touch out of the drawer and settings. Chrome commands moved to their own `LAUNCHER.chrome` bucket: scripts need `commandLauncherChrome`, and an existing `commandLauncher` grant no longer silently includes `chromeGet`/`chromeSet` (token bundles `launcher.read.v2`/`launcher.edit.v2` and explicit `command.chromeGet`/`command.chromeSet` grants are unchanged).

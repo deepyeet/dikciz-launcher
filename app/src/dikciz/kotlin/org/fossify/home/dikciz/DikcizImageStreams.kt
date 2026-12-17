@@ -29,6 +29,14 @@ internal object DikcizImageStreams {
     private class Session(val context: Context, val request: JSONObject) {
         val id = UUID.randomUUID().toString()
         val source = request.getString("source")
+
+        /**
+         * Display frames mask the dock row unless the actor that
+         * started the stream held usage authority, matching
+         * displayScreenshot. Captured at start: the producer thread
+         * has no actor context of its own.
+         */
+        val maskDock = !DikcizActorPipeline.mayReadUsage(DikcizActorContext.current())
         val started = SystemClock.elapsedRealtime()
         val ready = CountDownLatch(1)
         val replay = DikcizBoundedReplay(request.optInt("bufferBytes", 1048576), request.optInt("maximumEvents", 16))
@@ -173,7 +181,7 @@ internal object DikcizImageStreams {
                     val bytes = camera.frame(session.request.optLong("startupTimeoutMilliseconds", 10000))
                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                         ?: DikcizNativeCommands.failure("camera_image_invalid", "Camera returned an invalid JPEG")
-                } else DikcizAccessibilityAutomation.screenshot()
+                } else DikcizAccessibilityAutomation.screenshot(maskDock = session.maskDock)
                 val scale = minOf(1.0, maximum.toDouble() / maxOf(original.width, original.height))
                 var image = if (scale < 1.0) Bitmap.createScaledBitmap(original,
                     (original.width * scale).toInt().coerceAtLeast(1), (original.height * scale).toInt().coerceAtLeast(1), true) else original
