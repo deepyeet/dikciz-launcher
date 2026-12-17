@@ -42,7 +42,8 @@ internal object DikcizAudioPlayback {
     private const val DEFAULT_DURATION = 3_600_000L
     private const val MAXIMUM_DURATION = 86_400_000L
     private val actions = setOf(ACTION_PLAY, ACTION_STATUS, ACTION_PAUSE, ACTION_RESUME, ACTION_SEEK, ACTION_VOLUME, ACTION_STOP)
-    private val handler = Handler(Looper.getMainLooper())
+    // Lazy: see DikcizTorchControl — class init must not touch the main looper.
+    private val handler by lazy { Handler(Looper.getMainLooper()) }
     private var player: MediaPlayer? = null
     private var manager: AudioManager? = null
     private var focus: AudioFocusRequest? = null

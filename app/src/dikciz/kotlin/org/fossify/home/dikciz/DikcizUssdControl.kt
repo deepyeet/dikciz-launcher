@@ -20,7 +20,8 @@ internal object DikcizUssdControl {
     private const val MAXIMUM_CODE_LENGTH = 182
     private val codePattern = Regex("[*#][0-9*#+]*#")
     private val busy = AtomicBoolean()
-    private val main = Handler(Looper.getMainLooper())
+    // Lazy: see DikcizTorchControl — class init must not touch the main looper.
+    private val main by lazy { Handler(Looper.getMainLooper()) }
 
     fun execute(context: Context, request: JSONObject): JSONObject {
         if (context.checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {

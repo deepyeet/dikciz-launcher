@@ -38,7 +38,8 @@ internal object DikcizWifiNetworks {
     const val HOTSPOT_STOP="wifiHotspotStop"
     private const val MAX_REQUESTS=16
     private const val DEFAULT_TIMEOUT=30000
-    private val handler=Handler(Looper.getMainLooper())
+    // Lazy: see DikcizTorchControl — class init must not touch the main looper.
+    private val handler by lazy { Handler(Looper.getMainLooper()) }
     private val timers=Executors.newSingleThreadScheduledExecutor()
     private data class Request(val id: String, val kind: String, val document: JSONObject,
         val active: AtomicBoolean=AtomicBoolean(true), var callback: ConnectivityManager.NetworkCallback?=null,

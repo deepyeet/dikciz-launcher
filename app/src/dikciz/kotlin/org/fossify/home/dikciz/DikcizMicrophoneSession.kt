@@ -42,7 +42,8 @@ internal object DikcizMicrophoneSession {
     private const val DEFAULT_RATE = 44_100
     private const val DEFAULT_BIT_RATE = 128_000
     private const val CHECK_INTERVAL = 250L
-    private val handler = Handler(Looper.getMainLooper())
+    // Lazy: see DikcizTorchControl — class init must not touch the main looper.
+    private val handler by lazy { Handler(Looper.getMainLooper()) }
     private val actions = setOf(ACTION_START, ACTION_STATUS, ACTION_STOP, ACTION_CANCEL)
     private val rates = setOf(8000, 16000, 22050, 44100, 48000)
     private var recorder: MediaRecorder? = null

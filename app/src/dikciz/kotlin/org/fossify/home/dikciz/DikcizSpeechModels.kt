@@ -33,7 +33,8 @@ internal object DikcizSpeechModels {
     private const val CLEANUP_TIMEOUT = 5000L
     private const val MAXIMUM_LANGUAGES = 10000
     private const val MAXIMUM_LANGUAGE_LENGTH = 128
-    private val main = Handler(Looper.getMainLooper())
+    // Lazy: see DikcizTorchControl — class init must not touch the main looper.
+    private val main by lazy { Handler(Looper.getMainLooper()) }
     private val busy = AtomicBoolean()
     private var lastDownload = JSONObject().put(KEY_STATE, "idle")
 
