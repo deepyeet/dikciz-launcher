@@ -716,3 +716,28 @@ authoring and run history are explicit-grant only, activation
 grants are inert for scoped holders. Specified in
 [Playbooks](playbooks.md); the command reference lists the
 schemas.
+
+
+## Lifecycle (0.50.0)
+
+Eleven commands: `lifecycleGet`/`lifecycleUpdate` (owner-only
+administration; material configuration phone-only, revision CAS),
+`lifecycleStatus` (watchdog/listener health, update/backup/sync/
+token summaries; scoped view carries no paths, URLs or
+credentials), `updateCheck` (owner-configured GitHub/manifest
+source, check only, never downloads or installs),
+`packagesWatch`, `nasBackupRun` (encrypted archive to the
+phone-configured folder/https target, sha256 read-back, pattern
+retention, dry-run cell), `configSyncStatus`/
+`configSyncPublish`/`configSyncApply` (versioned manifest,
+mandatory local/remote CAS, conflict refusal, owner-only force,
+activation gating on apply), `tokenLifecycle` (status/pruneExpired
+cells) and `listenerHeal`. New bundle `lifecycle.read` only;
+egress/backup/sync/heal/token operations are explicit-grant only;
+script buckets `commandLifecycle.read`/`.run` and
+`commandTokenLifecycle`, admin inert; widgets/custom apps denied.
+Material configuration suspends pre-existing holders until phone
+reaffirmation (dormant grants). Owner `capabilities` carries the
+`health` block and, for owner-over-network callers, a scoped-token
+hint. See [Lifecycle](lifecycle.md); the command reference lists
+the exact schemas.

@@ -583,6 +583,54 @@ compartments as the primary surface.
   runs are marked, never replayed. Downgrade ignores the
   definition directories and private state.
 
+## Lifecycle (T10, 0.50.0)
+
+- No new Android permissions, components or exported surfaces
+  (merged total stays 27). Self-update is awareness only: the
+  check reads an owner-configured https source and returns
+  version/release/digest; it never downloads or installs, and no
+  install-packages permission is added.
+- All lifecycle configuration is private security-policy state
+  (`filesDir/control/lifecycle.json`), never config-resident,
+  excluded from backup/sync/undo. Update source, NAS target,
+  passphrase opt-in, schedule, heartbeat, dormant reaffirmation
+  and reset are phone-only; administration is owner-only and
+  explicit grants / the `commandLifecycleAdmin` script bucket are
+  inert. A scoped token cannot point backups at its own server,
+  set a heartbeat exfiltration URL, or reaffirm itself.
+- Secrets (target password, heartbeat token, backup passphrase)
+  exist only as Android-Keystore AES-GCM wrapped ciphertext in
+  private state; surfaces report configured booleans. Egress URLs
+  are owner-configured https only, no userinfo/fragment,
+  same-host https redirects only (max 3), credentials never
+  forwarded across redirects, bodies capped. Callers never supply
+  a URL, so update/backup/heartbeat egress is not an SSRF surface;
+  LAN/private hosts are allowed precisely because the owner
+  configured them on the phone.
+- Folder targets must be under shared storage outside the
+  Frecency config tree; symlink components/files are refused.
+  Retention deletes only the tranche filename pattern inside the
+  target. Backup/sync archives are the unchanged encrypted format
+  (auth/ports/private state excluded); sync apply preserves
+  destination auth/ports and synced executable config arrives
+  inactive unless the owner activates it. Sync publish/apply
+  require local+remote revision CAS; diverged state refuses
+  without owner force; there is no automatic merge.
+- Material configuration bumps the dormant epoch: pre-existing
+  scoped/script lifecycle holders suspend until phone
+  reaffirmation. Listener healing rebinds only to the configured
+  address (never widens, auth interlock unchanged) with a
+  crash-loop degraded latch instead of silent retry forever.
+- Grants (G1): one new bundle `lifecycle.read` (status/watch/
+  sync-status reads, no paths/URLs/credentials to holders).
+  Egress, NAS backup, sync publish/apply, listener heal and token
+  lifecycle are explicit-grant only; script buckets
+  `commandLifecycle.read`/`.run`, `commandTokenLifecycle`, inert
+  admin; widgets/custom apps denied every cell. Existing bundles,
+  `BASE_TOOLS` and schemas gain nothing. Corrupt state fails
+  closed; downgrade ignores the private file and target
+  bundles/manifest.
+
 ## Bundled defaults
 - Starter home: one page, quick-apps search + most-used-apps.
 - Bundled widget packages reduced to search/frequent oriented set; no

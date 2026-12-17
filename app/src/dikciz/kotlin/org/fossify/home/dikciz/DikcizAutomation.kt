@@ -428,6 +428,15 @@ internal enum class DikcizAutomationActionCapability(
     CommandPlaybooksRun("commandPlaybooks.run"),
     CommandPlaybooksWrite("commandPlaybooks.write"),
     CommandPlaybooksAdmin("commandPlaybooksAdmin"),
+    // T10 lifecycle buckets (design §12): read/run split so a
+    // health-reading script cannot trigger egress, NAS backup or
+    // sync; token lifecycle is its own bucket (credential admin);
+    // commandLifecycleAdmin is deliberately inert (administration
+    // is owner-only, material configuration phone-only).
+    CommandLifecycleRead("commandLifecycle.read"),
+    CommandLifecycleRun("commandLifecycle.run"),
+    CommandLifecycleAdmin("commandLifecycleAdmin"),
+    CommandTokenLifecycle("commandTokenLifecycle"),
     // T4 automation actions (script-returned / dispatch).
     SwitchProfile("switchProfile"),
     ActivateMode("activateMode"),

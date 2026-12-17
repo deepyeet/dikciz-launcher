@@ -119,6 +119,12 @@ internal object DikcizRemotePolicy {
     const val PERMISSION_FILES_READ_V2 = "files.read.v2"
     const val PERMISSION_SENSORS_READ_V2 = "sensors.read.v2"
     const val PERMISSION_PLAYBOOKS_READ = "playbooks.read"
+    // T10 bundle is a new ID (G1): existing holders gain nothing.
+    // lifecycle.read covers health/status/watch/sync-status reads
+    // only. Update check (egress), NAS backup, sync publish/apply,
+    // listener heal and token lifecycle are explicit-grant only;
+    // lifecycle administration is owner-only.
+    const val PERMISSION_LIFECYCLE_READ = "lifecycle.read"
     const val ACTION_CATALOG = "catalog"
     const val ACTION_LIST = "list"
     const val ACTION_CREATE = "create"
@@ -250,6 +256,9 @@ internal object DikcizRemotePolicy {
             "dikciz_playbooks_list", "dikciz_playbook_read", "dikciz_playbook_validate",
             "dikciz_app_state_machines_list", "dikciz_app_state_machine_read",
             "dikciz_app_state_machine_validate", "dikciz_app_state_machine_status"),
+        grant(PERMISSION_LIFECYCLE_READ, "Read lifecycle health and sync state", "Read listener/watchdog health, update-check record, backup schedule state, watched package versions and config sync relationship with dikciz_lifecycle_status, dikciz_packages_watch and dikciz_config_sync_status. Target paths, URLs and credentials are never returned to bundle holders. Update check, NAS backup, sync publish/apply, listener heal and token lifecycle need explicit command grants; lifecycle administration is owner-only. No existing bundle gains lifecycle access.",
+            "dikciz_lifecycle_status", "dikciz_packages_watch",
+            "dikciz_config_sync_status"),
         grant(PERMISSION_LAUNCHER_SAFE_MODE, "Restart into safe mode", "Restart Frecency into safe mode only (restart with safeMode true). Does not permit a plain restart, leaving safe mode, or any other operation; a plain restart needs the explicit command.restart grant.",
             "dikciz_restart"),
     )
@@ -372,6 +381,11 @@ internal object DikcizRemotePolicy {
         // activate a definition it authored could arm its own
         // workflow.
         if (type in DikcizPlaybooks.OWNER_ONLY_TYPES) return false
+        // T10: lifecycle administration is owner-only. Explicit
+        // command.lifecycleGet/Update grants are inert for scoped
+        // tokens: a token that could set the backup target, update
+        // source or heartbeat could authorise its own exfiltration.
+        if (type in DikcizLifecycle.OWNER_ONLY_TYPES) return false
         // T8: the files search collection is files.read.v2 only.
         // search.read, files.read and the all-operations explicit
         // command.searchQuery/searchRead grants do not include

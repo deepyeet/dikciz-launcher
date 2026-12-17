@@ -279,6 +279,11 @@
    "dikciz_sim_list",
    "dikciz_usage_analytics"
   ],
+  "PERMISSION_LIFECYCLE_READ": [
+   "dikciz_config_sync_status",
+   "dikciz_lifecycle_status",
+   "dikciz_packages_watch"
+  ],
   "PERMISSION_LOCATION_READ": [
    "dikciz_geocode",
    "dikciz_gnss_status",
@@ -10064,6 +10069,188 @@
    "scriptGrant": "commandPlaybooks.run",
    "type": "appStateMachineAdvance",
    "widgetAllowed": false
+  },
+  {
+   "bucket": "LIFECYCLE.admin",
+   "customAppAllowed": false,
+   "policyFamily": "lifecycle",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLifecycleAdmin",
+   "type": "lifecycleGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LIFECYCLE.admin",
+   "customAppAllowed": false,
+   "policyFamily": "lifecycle",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLifecycleAdmin",
+   "type": "lifecycleUpdate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LIFECYCLE.read",
+   "customAppAllowed": false,
+   "policyFamily": "lifecycle",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLifecycle.read",
+   "type": "lifecycleStatus",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LIFECYCLE.run",
+   "customAppAllowed": false,
+   "policyFamily": "lifecycle",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLifecycle.run",
+   "type": "updateCheck",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LIFECYCLE.read",
+   "customAppAllowed": false,
+   "policyFamily": "lifecycle",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLifecycle.read",
+   "type": "packagesWatch",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LIFECYCLE.run",
+   "customAppAllowed": false,
+   "policyFamily": "lifecycle",
+   "predicate": "dryRun=true",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLifecycle.run",
+   "type": "nasBackupRun",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LIFECYCLE.run",
+   "customAppAllowed": false,
+   "policyFamily": "lifecycle",
+   "predicate": "dryRun=false",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLifecycle.run",
+   "type": "nasBackupRun",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LIFECYCLE.run",
+   "customAppAllowed": false,
+   "policyFamily": "lifecycle",
+   "predicate": "dryRun=<absent>",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLifecycle.run",
+   "type": "nasBackupRun",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LIFECYCLE.read",
+   "customAppAllowed": false,
+   "policyFamily": "lifecycle",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLifecycle.read",
+   "type": "configSyncStatus",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LIFECYCLE.run",
+   "customAppAllowed": false,
+   "policyFamily": "lifecycle",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLifecycle.run",
+   "type": "configSyncPublish",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LIFECYCLE.run",
+   "customAppAllowed": false,
+   "policyFamily": "lifecycle",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLifecycle.run",
+   "type": "configSyncApply",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "TOKENS.lifecycle",
+   "customAppAllowed": false,
+   "policyFamily": "tokens",
+   "predicate": "action=status",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandTokenLifecycle",
+   "type": "tokenLifecycle",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "TOKENS.lifecycle",
+   "customAppAllowed": false,
+   "policyFamily": "tokens",
+   "predicate": "action=pruneExpired",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandTokenLifecycle",
+   "type": "tokenLifecycle",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LIFECYCLE.run",
+   "customAppAllowed": false,
+   "policyFamily": "lifecycle",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLifecycle.run",
+   "type": "listenerHeal",
+   "widgetAllowed": false
   }
  ],
  "events": {
@@ -10448,6 +10635,15 @@
   ],
   "configSeed": [
    "command.configSeed"
+  ],
+  "configSyncApply": [
+   "command.configSyncApply"
+  ],
+  "configSyncPublish": [
+   "command.configSyncPublish"
+  ],
+  "configSyncStatus": [
+   "command.configSyncStatus"
   ],
   "configValidate": [
    "command.configValidate"
@@ -10926,6 +11122,18 @@
   "layoutApply": [
    "command.layoutApply"
   ],
+  "lifecycleGet": [
+   "command.lifecycleGet"
+  ],
+  "lifecycleStatus": [
+   "command.lifecycleStatus"
+  ],
+  "lifecycleUpdate": [
+   "command.lifecycleUpdate"
+  ],
+  "listenerHeal": [
+   "command.listenerHeal"
+  ],
   "listenerKeepaliveGet": [
    "command.listenerKeepaliveGet"
   ],
@@ -10984,6 +11192,9 @@
   "museStatus": [
    "command.museStatus"
   ],
+  "nasBackupRun": [
+   "command.nasBackupRun"
+  ],
   "nativeDataStatus": [
    "command.nativeDataStatus"
   ],
@@ -11026,6 +11237,9 @@
   ],
   "packageInfo": [
    "command.packageInfo"
+  ],
+  "packagesWatch": [
+   "command.packagesWatch"
   ],
   "pageManage": [
    "command.pageManage",
@@ -11442,6 +11656,11 @@
   "themeApply": [
    "command.themeApply"
   ],
+  "tokenLifecycle": [
+   "command.tokenLifecycle",
+   "command.tokenLifecycle.action.pruneExpired",
+   "command.tokenLifecycle.action.status"
+  ],
   "torchControl": [
    "command.torchControl",
    "command.torchControl.action.off",
@@ -11459,6 +11678,9 @@
   ],
   "undoPreview": [
    "command.undoPreview"
+  ],
+  "updateCheck": [
+   "command.updateCheck"
   ],
   "usageAnalytics": [
    "command.usageAnalytics"
@@ -13240,6 +13462,12 @@
     "keepCurrentSessionAndOpenActivity",
     "switchToNewSessionAndDontOpenActivity",
     "keepCurrentSessionAndDontOpenActivity"
+   ]
+  },
+  "dikciz_token_lifecycle": {
+   "action": [
+    "status",
+    "pruneExpired"
    ]
   },
   "dikciz_torch_control": {
@@ -16386,6 +16614,88 @@
    ],
    "type": "object"
   },
+  "dikciz_config_sync_apply": {
+   "additionalProperties": false,
+   "properties": {
+    "activateAutomation": {
+     "type": "boolean"
+    },
+    "allowWithoutUndo": {
+     "type": "boolean"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "confirm": {
+     "type": "boolean"
+    },
+    "expectedLocalRevision": {
+     "maxLength": 128,
+     "type": "string"
+    },
+    "expectedRemoteRevision": {
+     "maxLength": 128,
+     "type": "string"
+    },
+    "force": {
+     "type": "boolean"
+    },
+    "passphrase": {
+     "maxLength": 1024,
+     "type": "string"
+    }
+   },
+   "required": [
+    "expectedLocalRevision",
+    "expectedRemoteRevision",
+    "confirm"
+   ],
+   "type": "object"
+  },
+  "dikciz_config_sync_publish": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "expectedLocalRevision": {
+     "maxLength": 128,
+     "type": "string"
+    },
+    "expectedRemoteRevision": {
+     "maxLength": 128,
+     "type": "string"
+    },
+    "force": {
+     "type": "boolean"
+    },
+    "passphrase": {
+     "maxLength": 1024,
+     "type": "string"
+    }
+   },
+   "required": [
+    "expectedLocalRevision",
+    "expectedRemoteRevision"
+   ],
+   "type": "object"
+  },
+  "dikciz_config_sync_status": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
   "dikciz_config_validate": {
    "additionalProperties": false,
    "properties": {
@@ -19228,6 +19538,103 @@
    ],
    "type": "object"
   },
+  "dikciz_lifecycle_get": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_lifecycle_status": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_lifecycle_update": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "backupPassphrase": {
+     "maxLength": 1024,
+     "type": "string"
+    },
+    "backupSchedule": {
+     "description": "{enabled, intervalHours, retention}",
+     "type": "object"
+    },
+    "backupTarget": {
+     "description": "{kind: folder|https|\"\", folderPath?, baseUrl?, username?, password?}",
+     "type": "object"
+    },
+    "expectedRevision": {
+     "maxLength": 128,
+     "type": "string"
+    },
+    "heartbeat": {
+     "description": "{enabled, url, token?, intervalMinutes}",
+     "type": "object"
+    },
+    "reaffirmHolders": {
+     "items": {
+      "maxLength": 160,
+      "type": "string"
+     },
+     "maxItems": 256,
+     "type": "array",
+     "uniqueItems": true
+    },
+    "reset": {
+     "type": "boolean"
+    },
+    "tokenPolicy": {
+     "description": "{expiryWarningDays, rotationAgeDays}",
+     "type": "object"
+    },
+    "updateSource": {
+     "description": "{kind: github|manifest|\"\", url, checkIntervalHours?}",
+     "type": "object"
+    },
+    "watchPackages": {
+     "items": {
+      "maxLength": 256,
+      "type": "string"
+     },
+     "maxItems": 64,
+     "type": "array",
+     "uniqueItems": true
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_listener_heal": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
   "dikciz_listener_keepalive_get": {
    "additionalProperties": false,
    "properties": {
@@ -19647,6 +20054,25 @@
    "required": [],
    "type": "object"
   },
+  "dikciz_nas_backup_run": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "passphrase": {
+     "maxLength": 1024,
+     "type": "string"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
   "dikciz_native_data_status": {
    "additionalProperties": false,
    "properties": {
@@ -19939,6 +20365,18 @@
    "required": [
     "packageName"
    ],
+   "type": "object"
+  },
+  "dikciz_packages_watch": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
    "type": "object"
   },
   "dikciz_page_manage": {
@@ -22793,6 +23231,38 @@
    ],
    "type": "object"
   },
+  "dikciz_token_lifecycle": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "enum": [
+      "status",
+      "pruneExpired"
+     ],
+     "maxLength": 16,
+     "type": "string"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "ids": {
+     "items": {
+      "maxLength": 16,
+      "pattern": "^[a-f0-9]{16}$",
+      "type": "string"
+     },
+     "maxItems": 512,
+     "type": "array",
+     "uniqueItems": true
+    }
+   },
+   "required": [
+    "action"
+   ],
+   "type": "object"
+  },
   "dikciz_torch_control": {
    "additionalProperties": false,
    "properties": {
@@ -22924,6 +23394,18 @@
    "required": [
     "undoId"
    ],
+   "type": "object"
+  },
+  "dikciz_update_check": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
    "type": "object"
   },
   "dikciz_usage_analytics": {

@@ -184,6 +184,7 @@ internal class DikcizMcpResources(
             "guides/shell-sessions" to "Shell sessions for every binding",
             "guides/jobs" to "Durable command jobs",
             "guides/playbooks" to "Verified workflows and app state machines",
+            "guides/lifecycle" to "Health, update check, NAS backup, sync and token lifecycle",
             "guides/usb" to "USB host access and transfers",
             "guides/location" to "Location, geocoding and GNSS",
             "guides/nfc" to "NFC tags and transactions",

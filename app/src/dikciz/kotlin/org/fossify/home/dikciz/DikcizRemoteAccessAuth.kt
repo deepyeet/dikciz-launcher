@@ -506,6 +506,11 @@ internal class DikcizRemoteAccessAuth(
         }
         val updatedRecord = record.copy(tokens = updated)
         writeRecord(updatedRecord)
+        if (action == DikcizRemotePolicy.ACTION_ROTATE && changed != null) {
+            // T10 token lifecycle: rotation time lives in private
+            // lifecycle state, never in the strict token record.
+            runCatching { DikcizLifecycle.recordTokenRotation(changed.id) }
+        }
         if (action == ACTION_CREATE && changed != null) {
             lineageRows = lineageRows.map { row ->
                 if (row.tokenId == changed.id) row.copy(committed = true) else row
@@ -524,6 +529,98 @@ internal class DikcizRemoteAccessAuth(
                 changed?.let { put("item", metadata(updatedRecord, lineageRows, it)) }
                 createdSecret?.let { put(KEY_TOKEN, it) }
             }
+    }
+
+    /**
+     * T10 token lifecycle snapshot: visible tokens (owner: all;
+     * scoped: self + descendants; phone: all) with expiry, lineage
+     * and effective-enabled state. No digests or secrets.
+     */
+    fun tokenLifecycleSnapshot(
+        caller: DikcizRemoteAccess?,
+    ): List<JSONObject> = locked {
+        val record = readState().record ?: return@locked emptyList()
+        val rows = ensureLineage(record)?.rows.orEmpty()
+        val descendants = caller?.takeUnless { it.isOwner }?.let {
+            DikcizTokenAttenuation.descendants(rows, it.id)
+        }.orEmpty()
+        record.tokens.filter { token ->
+            caller == null || caller.isOwner ||
+                token.id == caller.id || token.id in descendants
+        }.map { metadata(record, rows, it) }
+    }
+
+    /**
+     * T10: revoke expired tokens the caller may administer (owner/
+     * phone: all expired; scoped: expired descendants, never self
+     * implicitly). Returns revoked ids. Descendants of a pruned
+     * token become effectively disabled (parent missing), exactly
+     * as with an ordinary revoke; they are reported, not silently
+     * deleted.
+     */
+    fun pruneExpiredTokens(
+        caller: DikcizRemoteAccess?,
+        onlyIds: Set<String>?,
+    ): JSONObject = locked(write = true) {
+        val record = requireValidRecord()
+        if (!record.enabled) throw DikcizRemoteAccessAuthException(
+            ERROR_AUTH_REQUIRED,
+            "Enable owner authentication before managing tokens",
+        )
+        val lineage = ensureLineage(record)
+            ?: throw DikcizRemoteAccessAuthException(
+                ERROR_LINEAGE_UNAVAILABLE,
+                "Token lineage could not be stamped; token " +
+                    "administration is disabled until storage recovers",
+            )
+        val rows = lineage.rows
+        val descendants = caller?.takeUnless { it.isOwner }?.let {
+            DikcizTokenAttenuation.descendants(rows, it.id)
+        }.orEmpty()
+        val now = System.currentTimeMillis()
+        val pruned = record.tokens.filter { token ->
+            token.rules.expiresAt in 1..now &&
+                (onlyIds == null || token.id in onlyIds) &&
+                (caller == null || caller.isOwner ||
+                    token.id in descendants)
+        }
+        if (pruned.isNotEmpty()) {
+            val prunedIds = pruned.map(TokenRecord::id).toSet()
+            writeRecord(
+                record.copy(
+                    tokens = record.tokens.filter {
+                        it.id !in prunedIds
+                    },
+                ),
+            )
+            logger.info(
+                "remote_tokens_pruned_expired",
+                mapOf(
+                    FIELD_ACTOR to (caller?.id ?: ACTOR_PHONE),
+                    "count" to pruned.size,
+                ),
+            )
+        }
+        val orphaned = if (pruned.isEmpty()) {
+            emptyList()
+        } else {
+            val prunedIds = pruned.map(TokenRecord::id).toSet()
+            record.tokens.filter { it.id !in prunedIds }
+                .filter { token ->
+                    DikcizTokenAttenuation.descendants(rows, token.id)
+                        .isEmpty() &&
+                        rows.any {
+                            it.tokenId == token.id &&
+                                it.parentId in prunedIds
+                        }
+                }.map(TokenRecord::id)
+        }
+        JSONObject()
+            .put(
+                "prunedTokenIds",
+                JSONArray(pruned.map(TokenRecord::id).sorted()),
+            )
+            .put("orphanedDescendantIds", JSONArray(orphaned.sorted()))
     }
 
     fun setPasswordFromPhone(password: CharArray) {

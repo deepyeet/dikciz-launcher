@@ -252,6 +252,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private var isActivityStarted = false
     private var isActivityResumed = false
     private var controlPlaneStartAttemptsRemaining = CONTROL_PLANE_START_ATTEMPTS
+    // T10 self-healing: heal timestamps for the crash-loop guard,
+    // network callback for configured-address rebind, degraded latch.
+    private val controlPlaneHealTimes = mutableListOf<Long>()
+    private var controlPlaneDegradedNotified = false
+    private var lifecycleNetworkCallback:
+        android.net.ConnectivityManager.NetworkCallback? = null
     private var isControlPlaneStartRetryScheduled = false
     private var isConfigurationErrorVisible = false
     private var systemBackCallback: OnBackInvokedCallback? = null
@@ -267,6 +273,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     // the automation service runs there too, and Android kills the process when
     // it cannot reach startForeground within five seconds of a foreground start.
     private val configurationPollExecutor: ExecutorService =
+        Executors.newSingleThreadExecutor()
+    // T10 lifecycle work (NAS backup/sync-sized transfers,
+    // heartbeat, update check) never blocks the watchdog poll.
+    private val lifecycleExecutor: ExecutorService =
         Executors.newSingleThreadExecutor()
     // Usage-event scans for the dock never run on the main thread and never
     // queue behind configuration loads.
@@ -463,6 +473,19 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         automationControlPlane.onAcceptFailure = healOnAcceptFailure
         mcpControlPlane.onAcceptFailure = healOnAcceptFailure
+        // T10: listenerHeal command + lifecycle state attach.
+        DikcizLifecycle.attach(applicationContext)
+        DikcizLifecycle.healCallback = {
+            mainHandler.post {
+                controlPlaneHealTimes.clear()
+                DikcizLifecycleHealth.degraded = false
+                controlPlaneDegradedNotified = false
+                healControlPlanes(REASON_MANUAL_HEAL)
+            }
+            publishLifecycleHealth()
+            DikcizLifecycleHealth.document(owner = true)
+        }
+        registerLifecycleNetworkCallback()
         DikcizControlPlaneService.attachHost(this)
         DikcizAutomationEventBus.setHtmlDomPatchListener(applicationContext, ::patchRenderedHtmlDom)
         DikcizDeviceAccessActivity.attachHost(automationInstanceID, ::publishAutomationUIRendered)
@@ -2091,6 +2114,454 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         showActiveDialog(dialog, policyDialog = true)
     }
 
+
+    /**
+     * Lifecycle (T10): phone-only configuration of update source,
+     * NAS backup target/schedule/passphrase, heartbeat, watch
+     * packages and dormant reaffirmation, plus manual run/check/
+     * sync/heal/prune actions. Secrets entered here are
+     * Keystore-wrapped in private state and never shown again.
+     * Buttons reuse the policy dialog real-touch arming.
+     */
+    private fun showLifecycleSettings() {
+        deregisterPolicySemanticViews()
+        val actor = DikcizActor.ownerUi("lifecycle")
+        fun execute(type: String, request: JSONObject): JSONObject =
+            DikcizLifecycleCommands.execute(
+                applicationContext, type, request, actor,
+            )
+        val state = runCatching {
+            execute(DikcizLifecycle.TYPE_GET, JSONObject())
+        }.getOrElse { JSONObject() }
+        val source = state.optJSONObject("updateSource") ?: JSONObject()
+        val target = state.optJSONObject("backupTarget") ?: JSONObject()
+        val schedule =
+            state.optJSONObject("backupSchedule") ?: JSONObject()
+        val heartbeat = state.optJSONObject("heartbeat") ?: JSONObject()
+        val health = state.optJSONObject("health") ?: JSONObject()
+        fun toast(message: String) {
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        }
+        fun update(patch: JSONObject) {
+            runCatching {
+                execute(
+                    DikcizLifecycle.TYPE_UPDATE,
+                    patch.put(
+                        "expectedRevision",
+                        state.optString("revision"),
+                    ),
+                )
+            }.onSuccess { toast("Lifecycle saved") }
+                .onFailure {
+                    toast(it.message ?: "Lifecycle update failed")
+                }
+            showLifecycleSettings()
+        }
+        fun background(label: String, action: () -> JSONObject) {
+            Thread {
+                val message = runCatching {
+                    label + ": " + action().toString().take(300)
+                }.getOrElse {
+                    label + " failed: " + (it.message ?: it.javaClass.simpleName)
+                }
+                mainHandler.post { toast(message) }
+            }.start()
+        }
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                standardPadding(), NO_PADDING, standardPadding(),
+                NO_PADDING,
+            )
+            fun label(textValue: String) {
+                addView(TextView(this@DikcizHomeActivity).apply {
+                    text = textValue
+                    contentDescription = textValue
+                })
+            }
+            fun field(
+                hint: String,
+                semanticID: String,
+                initial: String = "",
+                password: Boolean = false,
+            ): EditText {
+                val edit = EditText(this@DikcizHomeActivity).apply {
+                    this.hint = hint
+                    contentDescription = hint
+                    setSingleLine(true)
+                    setText(initial)
+                    if (password) {
+                        inputType = InputType.TYPE_CLASS_TEXT or
+                            InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    }
+                }
+                registerAutomationView(semanticID, edit)
+                addView(edit)
+                return edit
+            }
+            label(
+                "Self-healing, update awareness (check only), " +
+                    "scheduled encrypted NAS backup, config sync " +
+                    "and token lifecycle. Targets, sources and " +
+                    "secrets are configured only here; secrets are " +
+                    "Keystore-wrapped and never shown again.\n" +
+                    "Health: degraded=" +
+                    health.optBoolean("degraded") +
+                    " restarts=" + health.optInt("restarts") +
+                    " lastError=" + health.optString("lastError") +
+                    "\nBackup: target=" +
+                    target.optString("kind", "none") +
+                    " passphrase=" +
+                    state.optBoolean("passphraseConfigured") +
+                    " schedule=" + schedule.optBoolean("enabled") +
+                    " last=" + schedule.optString("lastState") +
+                    "\nSuspended holders: " +
+                    (state.optJSONArray("suspendedHolders")
+                        ?: JSONArray()),
+            )
+            val suspended = state.optJSONArray("suspendedHolders")
+            if (suspended != null) {
+                for (index in 0 until suspended.length()) {
+                    val holder = suspended.optString(index)
+                    if (!DikcizBridgeCommands.isHolderId(holder)) {
+                        continue
+                    }
+                    addView(policyDialogButton(
+                        "Reaffirm $holder",
+                        "policy:lifecycle:reaffirm:$holder",
+                    ) {
+                        update(
+                            JSONObject().put(
+                                "reaffirmHolders",
+                                JSONArray().put(holder),
+                            ),
+                        )
+                    })
+                }
+            }
+            label("\nUpdate source (github releases API or manifest)")
+            val sourceKind = field(
+                "kind: github or manifest",
+                "policy:lifecycle:source-kind",
+                source.optString("kind"),
+            )
+            val sourceUrl = field(
+                "https source URL",
+                "policy:lifecycle:source-url",
+                source.optString("url"),
+            )
+            val sourceInterval = field(
+                "auto-check interval hours (0 = manual only)",
+                "policy:lifecycle:source-interval",
+                source.optInt("checkIntervalHours").toString(),
+            )
+            addView(policyDialogButton(
+                "Save update source",
+                "policy:lifecycle:source-save",
+            ) {
+                update(
+                    JSONObject().put(
+                        "updateSource",
+                        JSONObject()
+                            .put("kind", sourceKind.text.toString().trim())
+                            .put("url", sourceUrl.text.toString().trim())
+                            .put(
+                                "checkIntervalHours",
+                                sourceInterval.text.toString()
+                                    .trim().toIntOrNull() ?: 0,
+                            ),
+                    ),
+                )
+            })
+            addView(policyDialogButton(
+                "Check for update now",
+                "policy:lifecycle:update-check",
+            ) {
+                background("Update check") {
+                    execute(
+                        DikcizLifecycle.TYPE_UPDATE_CHECK,
+                        JSONObject(),
+                    )
+                }
+            })
+            label("\nNAS backup target (folder or https WebDAV)")
+            val targetKind = field(
+                "kind: folder or https",
+                "policy:lifecycle:target-kind",
+                target.optString("kind"),
+            )
+            val targetFolder = field(
+                "folder path under shared storage",
+                "policy:lifecycle:target-folder",
+                target.optString("folderPath"),
+            )
+            val targetUrl = field(
+                "https base URL",
+                "policy:lifecycle:target-url",
+                target.optString("baseUrl"),
+            )
+            val targetUser = field(
+                "username (https only)",
+                "policy:lifecycle:target-user",
+                target.optString("username"),
+            )
+            val targetPassword = field(
+                "password (blank keeps current)",
+                "policy:lifecycle:target-password",
+                password = true,
+            )
+            addView(policyDialogButton(
+                "Save backup target",
+                "policy:lifecycle:target-save",
+            ) {
+                val patch = JSONObject()
+                    .put("kind", targetKind.text.toString().trim())
+                    .put(
+                        "folderPath",
+                        targetFolder.text.toString().trim(),
+                    )
+                    .put("baseUrl", targetUrl.text.toString().trim())
+                    .put(
+                        "username",
+                        targetUser.text.toString().trim(),
+                    )
+                val password = targetPassword.text.toString()
+                if (password.isNotEmpty()) {
+                    patch.put("password", password)
+                }
+                update(JSONObject().put("backupTarget", patch))
+            })
+            val passphrase = field(
+                "backup passphrase opt-in (blank keeps, " +
+                    "CLEAR removes)",
+                "policy:lifecycle:passphrase",
+                password = true,
+            )
+            addView(policyDialogButton(
+                "Save backup passphrase",
+                "policy:lifecycle:passphrase-save",
+            ) {
+                val value = passphrase.text.toString()
+                update(
+                    JSONObject().put(
+                        "backupPassphrase",
+                        if (value == "CLEAR") "" else value,
+                    ),
+                )
+            })
+            val scheduleEnabled = field(
+                "schedule enabled: true or false",
+                "policy:lifecycle:schedule-enabled",
+                schedule.optBoolean("enabled").toString(),
+            )
+            val scheduleInterval = field(
+                "schedule interval hours",
+                "policy:lifecycle:schedule-interval",
+                schedule.optInt("intervalHours", 24).toString(),
+            )
+            val scheduleRetention = field(
+                "retention (newest backups kept)",
+                "policy:lifecycle:schedule-retention",
+                schedule.optInt("retention", 7).toString(),
+            )
+            addView(policyDialogButton(
+                "Save backup schedule",
+                "policy:lifecycle:schedule-save",
+            ) {
+                update(
+                    JSONObject().put(
+                        "backupSchedule",
+                        JSONObject()
+                            .put(
+                                "enabled",
+                                scheduleEnabled.text.toString()
+                                    .trim() == "true",
+                            )
+                            .put(
+                                "intervalHours",
+                                scheduleInterval.text.toString()
+                                    .trim().toIntOrNull() ?: 24,
+                            )
+                            .put(
+                                "retention",
+                                scheduleRetention.text.toString()
+                                    .trim().toIntOrNull() ?: 7,
+                            ),
+                    ),
+                )
+            })
+            addView(policyDialogButton(
+                "Run NAS backup now",
+                "policy:lifecycle:backup-run",
+            ) {
+                background("NAS backup") {
+                    execute(
+                        DikcizLifecycle.TYPE_NAS_BACKUP_RUN,
+                        JSONObject(),
+                    )
+                }
+            })
+            label("\nConfig sync (same target, CAS + conflict refusal)")
+            addView(policyDialogButton(
+                "Publish config sync",
+                "policy:lifecycle:sync-publish",
+            ) {
+                background("Sync publish") {
+                    val status = execute(
+                        DikcizLifecycle.TYPE_SYNC_STATUS,
+                        JSONObject(),
+                    )
+                    val remote = status.optJSONObject("remote")
+                    execute(
+                        DikcizLifecycle.TYPE_SYNC_PUBLISH,
+                        JSONObject()
+                            .put(
+                                "expectedLocalRevision",
+                                status.optString("localRevision"),
+                            )
+                            .put(
+                                "expectedRemoteRevision",
+                                remote?.optString("revision")
+                                    ?: "none",
+                            ),
+                    )
+                }
+            })
+            addView(policyDialogButton(
+                "Apply config sync",
+                "policy:lifecycle:sync-apply",
+            ) {
+                background("Sync apply") {
+                    val status = execute(
+                        DikcizLifecycle.TYPE_SYNC_STATUS,
+                        JSONObject(),
+                    )
+                    val remote = status.optJSONObject("remote")
+                        ?: throw IllegalStateException(
+                            "No remote sync manifest",
+                        )
+                    execute(
+                        DikcizLifecycle.TYPE_SYNC_APPLY,
+                        JSONObject()
+                            .put(
+                                "expectedLocalRevision",
+                                status.optString("localRevision"),
+                            )
+                            .put(
+                                "expectedRemoteRevision",
+                                remote.optString("revision"),
+                            )
+                            .put("confirm", true),
+                    )
+                }
+            })
+            label("\nHeartbeat (optional health POST, no content)")
+            val heartbeatEnabled = field(
+                "heartbeat enabled: true or false",
+                "policy:lifecycle:heartbeat-enabled",
+                heartbeat.optBoolean("enabled").toString(),
+            )
+            val heartbeatUrl = field(
+                "https heartbeat URL",
+                "policy:lifecycle:heartbeat-url",
+                heartbeat.optString("url"),
+            )
+            val heartbeatToken = field(
+                "heartbeat token (blank keeps current)",
+                "policy:lifecycle:heartbeat-token",
+                password = true,
+            )
+            val heartbeatInterval = field(
+                "heartbeat interval minutes",
+                "policy:lifecycle:heartbeat-interval",
+                heartbeat.optInt("intervalMinutes", 60).toString(),
+            )
+            addView(policyDialogButton(
+                "Save heartbeat",
+                "policy:lifecycle:heartbeat-save",
+            ) {
+                val patch = JSONObject()
+                    .put(
+                        "enabled",
+                        heartbeatEnabled.text.toString()
+                            .trim() == "true",
+                    )
+                    .put("url", heartbeatUrl.text.toString().trim())
+                    .put(
+                        "intervalMinutes",
+                        heartbeatInterval.text.toString()
+                            .trim().toIntOrNull() ?: 60,
+                    )
+                val token = heartbeatToken.text.toString()
+                if (token.isNotEmpty()) patch.put("token", token)
+                update(JSONObject().put("heartbeat", patch))
+            })
+            label("\nWatched packages (comma separated)")
+            val watch = field(
+                "package names",
+                "policy:lifecycle:watch-packages",
+                (state.optJSONArray("watchPackages") ?: JSONArray())
+                    .let { array ->
+                        (0 until array.length())
+                            .joinToString(",") { array.optString(it) }
+                    },
+            )
+            addView(policyDialogButton(
+                "Save watched packages",
+                "policy:lifecycle:watch-save",
+            ) {
+                val packages = watch.text.toString()
+                    .split(',').map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                update(
+                    JSONObject().put(
+                        "watchPackages",
+                        JSONArray(packages),
+                    ),
+                )
+            })
+            addView(policyDialogButton(
+                "Heal listeners now",
+                "policy:lifecycle:heal",
+            ) {
+                background("Listener heal") {
+                    execute(
+                        DikcizLifecycle.TYPE_LISTENER_HEAL,
+                        JSONObject(),
+                    )
+                }
+            })
+            addView(policyDialogButton(
+                "Prune expired tokens",
+                "policy:lifecycle:prune-expired",
+            ) {
+                background("Prune expired tokens") {
+                    execute(
+                        DikcizLifecycle.TYPE_TOKEN_LIFECYCLE,
+                        JSONObject().put("action", "pruneExpired"),
+                    )
+                }
+            })
+            if (state.optBoolean("corrupt")) {
+                addView(policyDialogButton(
+                    "Reset corrupt lifecycle state",
+                    "policy:lifecycle:reset",
+                ) {
+                    update(JSONObject().put("reset", true))
+                })
+            }
+        }
+        val scroll = android.widget.ScrollView(this).apply {
+            addView(form)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Lifecycle")
+            .setView(scroll)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        showActiveDialog(dialog, policyDialog = true)
+    }
+
     private fun openRequestedDeviceAccessSetup() {
         if (!intent.getBooleanExtra(DikcizDeviceAccessActivity.EXTRA_OPEN_SETUP, false)) return
         val token = intent.getStringExtra(DikcizInternalHandoff.EXTRA_TOKEN)
@@ -2117,6 +2588,17 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     override fun onDestroy() {
+        lifecycleNetworkCallback?.let { callback ->
+            runCatching {
+                getSystemService(
+                    android.net.ConnectivityManager::class.java,
+                )?.unregisterNetworkCallback(callback)
+            }
+        }
+        lifecycleNetworkCallback = null
+        if (DikcizLifecycle.healCallback != null) {
+            DikcizLifecycle.healCallback = null
+        }
         unregisterReceiver(appGroupPackageReceiver)
         DikcizAgentCards.removeListener(agentCardListener)
         DikcizDeviceAccessActivity.detachHost(automationInstanceID)
@@ -2131,6 +2613,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         mainHandler.removeCallbacks(restartControlPlanesRunnable)
         // A queued drop must finish its atomic write after activity destruction.
         configurationPollExecutor.shutdown()
+        lifecycleExecutor.shutdown()
         dockExecutor.shutdown()
         mainHandler.removeCallbacks(hidePageIndicatorsRunnable)
         mainHandler.removeCallbacks(retryControlPlaneStartRunnable)
@@ -2602,7 +3085,33 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         if (now - lastControlPlaneHealAtElapsed < CONTROL_PLANE_HEAL_MINIMUM_INTERVAL_MILLISECONDS) {
             return
         }
+        // T10 crash-loop guard: repeated heals degrade to a
+        // phone-visible state instead of silent retry forever.
+        // Manual listenerHeal / Lifecycle settings clears it.
+        if (reason != REASON_MANUAL_HEAL &&
+            DikcizLifecycle.degradedAfterHeals(
+                controlPlaneHealTimes, now,
+            )
+        ) {
+            DikcizLifecycleHealth.degraded = true
+            DikcizLifecycleHealth.lastError = "crash_loop_guard"
+            publishLifecycleHealth()
+            if (!controlPlaneDegradedNotified) {
+                controlPlaneDegradedNotified = true
+                Toast.makeText(
+                    this,
+                    "Frecency listeners keep failing and are " +
+                        "degraded. Open Lifecycle settings to heal.",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+            return
+        }
         lastControlPlaneHealAtElapsed = now
+        controlPlaneHealTimes += now
+        controlPlaneHealTimes.removeAll { now - it > 600_000 }
+        DikcizLifecycleHealth.restarts += 1
+        DikcizLifecycleHealth.lastError = reason
         dikcizLogger.warn(
             EVENT_CONTROL_PLANE_REBIND,
             mapOf(FIELD_REASON to reason),
@@ -2689,6 +3198,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .put("listening", true)
         controlPlanesStartedAtElapsed = SystemClock.elapsedRealtime()
         controlPlaneStartAttemptsRemaining = CONTROL_PLANE_START_ATTEMPTS
+        DikcizLifecycleHealth.degraded = false
+        publishLifecycleHealth()
         DikcizControlPlaneService.setListenersRunning(this, true)
         // Keep the process at foreground importance while the listeners
         // are up; a cached launcher process is killed while other apps
@@ -2795,7 +3306,103 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
+    /**
+     * T10: publish watchdog health and run due lifecycle work
+     * (scheduled NAS backup, heartbeat, scheduled update check) on
+     * the poll executor, never the main thread.
+     */
+    private fun publishLifecycleHealth() {
+        val configured = appliedControlPorts ?: controlPorts.status()
+        DikcizLifecycleHealth.lastCheckAt = System.currentTimeMillis()
+        DikcizLifecycleHealth.websocketListening =
+            automationControlPlane.isListening()
+        DikcizLifecycleHealth.mcpListening = mcpControlPlane.isListening()
+        DikcizLifecycleHealth.listenAddress = configured.listenAddress
+        DikcizLifecycleHealth.websocketPort = configured.websocketPort
+        DikcizLifecycleHealth.mcpPort = configured.mcpPort
+        DikcizLifecycleHealth.configLoaded = homeConfiguration != null
+        DikcizLifecycleHealth.journalWritable = runCatching {
+            File(filesDir, "control").canWrite()
+        }.getOrDefault(false)
+        DikcizLifecycleHealth.addressPresent =
+            configuredAddressPresent(configured.listenAddress)
+    }
+
+    private fun configuredAddressPresent(address: String): Boolean =
+        runCatching {
+            if (controlPorts.isLoopback(address)) return true
+            java.net.NetworkInterface.getNetworkInterfaces()
+                .toList().any { networkInterface ->
+                    networkInterface.isUp &&
+                        networkInterface.inetAddresses.toList().any {
+                            it.hostAddress == address
+                        }
+                }
+        }.getOrDefault(false)
+
+    /**
+     * T10 rebind on address change: when networks change and the
+     * configured listen address is present again while listeners
+     * are down (or bound elsewhere), heal — rebinding only to the
+     * configured address, never widening to 0.0.0.0. Address
+     * configuration itself stays phone-only.
+     */
+    private fun registerLifecycleNetworkCallback() {
+        val manager = getSystemService(
+            android.net.ConnectivityManager::class.java,
+        ) ?: return
+        val callback =
+            object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(
+                    network: android.net.Network,
+                ) {
+                    mainHandler.post { onLifecycleNetworkChanged() }
+                }
+
+                override fun onLinkPropertiesChanged(
+                    network: android.net.Network,
+                    linkProperties: android.net.LinkProperties,
+                ) {
+                    mainHandler.post { onLifecycleNetworkChanged() }
+                }
+
+                override fun onLost(network: android.net.Network) {
+                    mainHandler.post { publishLifecycleHealth() }
+                }
+            }
+        lifecycleNetworkCallback = callback
+        runCatching {
+            manager.registerNetworkCallback(
+                android.net.NetworkRequest.Builder().build(),
+                callback,
+            )
+        }
+    }
+
+    private fun onLifecycleNetworkChanged() {
+        if (isDestroyed || isFinishing) return
+        publishLifecycleHealth()
+        val configured = controlPorts.status()
+        if (controlPorts.isLoopback(configured.listenAddress)) return
+        if (!configuredAddressPresent(configured.listenAddress)) return
+        val applied = appliedControlPorts
+        if (!controlPlanesStarted ||
+            !controlPlanesHealthy() ||
+            applied?.listenAddress != configured.listenAddress
+        ) {
+            healControlPlanes(REASON_ADDRESS_RETURNED)
+        }
+    }
+
     private fun pollControlConfigurationOnMain(fingerprint: String?) {
+                publishLifecycleHealth()
+                lifecycleExecutor.execute {
+                    runCatching {
+                        DikcizLifecycleCommands.schedulerTick(
+                            applicationContext,
+                        )
+                    }
+                }
                 // Watchdog: this poll keeps running while Home is
                 // backgrounded, so a dead listener or a stopped keepalive
                 // service heals without the owner reopening Home.
@@ -14671,6 +15278,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 )
             })
             addView(Button(this@DikcizHomeActivity).apply {
+                text = "Lifecycle"
+                contentDescription = text
+                setOnClickListener { showLifecycleSettings() }
+                registerAutomationView(
+                    SEMANTIC_SETTINGS_LIFECYCLE, this,
+                )
+            })
+            addView(Button(this@DikcizHomeActivity).apply {
                 text = "Data surface"
                 contentDescription = text
                 setOnClickListener { showDataSurfaceSettings() }
@@ -19807,6 +20422,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val EVENT_CONTROL_PLANE_SERVICE_START_FAILED = "control_plane_service_start_failed"
         const val REASON_ACCEPT_FAILURE = "accept_failure"
         const val REASON_LISTENER_UNHEALTHY = "listener_unhealthy"
+        const val REASON_ADDRESS_RETURNED = "address_returned"
+        const val REASON_MANUAL_HEAL = "manual_heal"
         const val CONTROL_PLANE_HEALTH_GRACE_MILLISECONDS = 5_000L
         const val CONTROL_PLANE_HEAL_MINIMUM_INTERVAL_MILLISECONDS = 30_000L
         const val EVENT_CHROME_SAVED = "chrome_saved"
@@ -20207,6 +20824,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val SEMANTIC_SETTINGS_PRIVILEGED = "settings:privileged"
         const val SEMANTIC_SETTINGS_DATA_SURFACE = "settings:dataSurface"
         const val SEMANTIC_SETTINGS_PLAYBOOKS = "settings:playbooks"
+        const val SEMANTIC_SETTINGS_LIFECYCLE = "settings:lifecycle"
         const val SEMANTIC_POLICY_EMERGENCY_TOGGLE = "policy:emergency-toggle"
         const val SEMANTIC_POLICY_CONFIRM_PREFIX = "policy:confirm:"
         const val SEMANTIC_CONTROL_PORTS_PREFIX = "control-ports:"

@@ -10,7 +10,7 @@ parent: "Remote control"
 
 <!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. -->
 
-This reference contains 325 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 336 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -95,6 +95,9 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`configReplace`](#dikciz_config_replace) | [`dikciz_config_replace`](#dikciz_config_replace) |
 | [`reset`](#dikciz_config_reset) | [`dikciz_config_reset`](#dikciz_config_reset) |
 | [`configSeed`](#dikciz_config_seed) | [`dikciz_config_seed`](#dikciz_config_seed) |
+| [`configSyncApply`](#dikciz_config_sync_apply) | [`dikciz_config_sync_apply`](#dikciz_config_sync_apply) |
+| [`configSyncPublish`](#dikciz_config_sync_publish) | [`dikciz_config_sync_publish`](#dikciz_config_sync_publish) |
+| [`configSyncStatus`](#dikciz_config_sync_status) | [`dikciz_config_sync_status`](#dikciz_config_sync_status) |
 | [`configValidate`](#dikciz_config_validate) | [`dikciz_config_validate`](#dikciz_config_validate) |
 | [`contentBatch`](#dikciz_content_batch) | [`dikciz_content_batch`](#dikciz_content_batch) |
 | [`contentQuery`](#dikciz_content_query) | [`dikciz_content_query`](#dikciz_content_query) |
@@ -184,6 +187,10 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`launcherCatalogue`](#dikciz_launcher_catalogue) | [`dikciz_launcher_catalogue`](#dikciz_launcher_catalogue) |
 | [`launcherHandoff`](#dikciz_launcher_handoff) | [`dikciz_launcher_handoff`](#dikciz_launcher_handoff) |
 | [`layoutApply`](#dikciz_layout_apply) | [`dikciz_layout_apply`](#dikciz_layout_apply) |
+| [`lifecycleGet`](#dikciz_lifecycle_get) | [`dikciz_lifecycle_get`](#dikciz_lifecycle_get) |
+| [`lifecycleStatus`](#dikciz_lifecycle_status) | [`dikciz_lifecycle_status`](#dikciz_lifecycle_status) |
+| [`lifecycleUpdate`](#dikciz_lifecycle_update) | [`dikciz_lifecycle_update`](#dikciz_lifecycle_update) |
+| [`listenerHeal`](#dikciz_listener_heal) | [`dikciz_listener_heal`](#dikciz_listener_heal) |
 | [`listenerKeepaliveGet`](#dikciz_listener_keepalive_get) | [`dikciz_listener_keepalive_get`](#dikciz_listener_keepalive_get) |
 | [`listenerKeepaliveSet`](#dikciz_listener_keepalive_set) | [`dikciz_listener_keepalive_set`](#dikciz_listener_keepalive_set) |
 | [`locationGet`](#dikciz_location_get) | [`dikciz_location_get`](#dikciz_location_get) |
@@ -199,6 +206,7 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`microphoneStreamsList`](#dikciz_microphone_streams_list) | [`dikciz_microphone_streams_list`](#dikciz_microphone_streams_list) |
 | [`museOpen`](#dikciz_muse_open) | [`dikciz_muse_open`](#dikciz_muse_open) |
 | [`museStatus`](#dikciz_muse_status) | [`dikciz_muse_status`](#dikciz_muse_status) |
+| [`nasBackupRun`](#dikciz_nas_backup_run) | [`dikciz_nas_backup_run`](#dikciz_nas_backup_run) |
 | [`nativeDataStatus`](#dikciz_native_data_status) | [`dikciz_native_data_status`](#dikciz_native_data_status) |
 | [`nfcRead`](#dikciz_nfc_read) | [`dikciz_nfc_read`](#dikciz_nfc_read) |
 | [`nfcStatus`](#dikciz_nfc_status) | [`dikciz_nfc_status`](#dikciz_nfc_status) |
@@ -210,6 +218,7 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`openAutomationSetup`](#dikciz_open_automation_setup) | [`dikciz_open_automation_setup`](#dikciz_open_automation_setup) |
 | [`ownShortcutsPublish`](#dikciz_own_shortcuts_publish) | [`dikciz_own_shortcuts_publish`](#dikciz_own_shortcuts_publish) |
 | [`packageInfo`](#dikciz_package_info) | [`dikciz_package_info`](#dikciz_package_info) |
+| [`packagesWatch`](#dikciz_packages_watch) | [`dikciz_packages_watch`](#dikciz_packages_watch) |
 | [`pageManage`](#dikciz_page_manage) | [`dikciz_page_manage`](#dikciz_page_manage) |
 | [`playbookActivate`](#dikciz_playbook_activate) | [`dikciz_playbook_activate`](#dikciz_playbook_activate) |
 | [`playbookDelete`](#dikciz_playbook_delete) | [`dikciz_playbook_delete`](#dikciz_playbook_delete) |
@@ -315,11 +324,13 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`termuxRun`](#dikciz_termux_run) | [`dikciz_termux_run`](#dikciz_termux_run) |
 | [`termuxStatus`](#dikciz_termux_status) | [`dikciz_termux_status`](#dikciz_termux_status) |
 | [`themeApply`](#dikciz_theme_apply) | [`dikciz_theme_apply`](#dikciz_theme_apply) |
+| [`tokenLifecycle`](#dikciz_token_lifecycle) | [`dikciz_token_lifecycle`](#dikciz_token_lifecycle) |
 | [`torchControl`](#dikciz_torch_control) | [`dikciz_torch_control`](#dikciz_torch_control) |
 | [`uiDump`](#dikciz_ui_dump) | [`dikciz_ui_dump`](#dikciz_ui_dump) |
 | [`undoApply`](#dikciz_undo_apply) | [`dikciz_undo_apply`](#dikciz_undo_apply) |
 | [`undoList`](#dikciz_undo_list) | [`dikciz_undo_list`](#dikciz_undo_list) |
 | [`undoPreview`](#dikciz_undo_preview) | [`dikciz_undo_preview`](#dikciz_undo_preview) |
+| [`updateCheck`](#dikciz_update_check) | [`dikciz_update_check`](#dikciz_update_check) |
 | [`usageAnalytics`](#dikciz_usage_analytics) | [`dikciz_usage_analytics`](#dikciz_usage_analytics) |
 | [`usbDevices`](#dikciz_usb_devices) | [`dikciz_usb_devices`](#dikciz_usb_devices) |
 | [`usbRequestAccess`](#dikciz_usb_request_access) | [`dikciz_usb_request_access`](#dikciz_usb_request_access) |
@@ -4991,6 +5002,150 @@ WebView invocation: `await dikciz.command("configSeed", fields)`. Headless JavaS
 }
 ```
 
+## dikciz_config_sync_apply
+
+Apply the remote sync bundle: verify manifest sha256 and staged configuration revision, mandatory CAS on expectedLocalRevision and expectedRemoteRevision, confirm=true, then restore with rollback and undo journal. Destination auth/ports/private state are preserved; synced executable config arrives inactive unless activateAutomation=true from the owner. Diverged local state refuses unless force=true from the owner. Explicit grant only.
+
+Ordinary command: `configSyncApply`. [Token scope definitions](token-permissions.md#configsyncapply). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("configSyncApply", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "configSyncApply"}))`. Lua: set `request.type = "configSyncApply"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `activateAutomation` | No | `boolean` | `Not declared` | See the complete schema below. |
+| `allowWithoutUndo` | No | `boolean` | `Not declared` | See the complete schema below. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `confirm` | Yes | `boolean` | `Not declared` | See the complete schema below. |
+| `expectedLocalRevision` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+| `expectedRemoteRevision` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+| `force` | No | `boolean` | `Not declared` | See the complete schema below. |
+| `passphrase` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 1024} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "confirm": {
+      "type": "boolean"
+    },
+    "expectedLocalRevision": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "activateAutomation": {
+      "type": "boolean"
+    },
+    "allowWithoutUndo": {
+      "type": "boolean"
+    },
+    "expectedRemoteRevision": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "passphrase": {
+      "type": "string",
+      "maxLength": 1024
+    },
+    "force": {
+      "type": "boolean"
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "expectedLocalRevision",
+    "expectedRemoteRevision",
+    "confirm"
+  ]
+}
+```
+
+## dikciz_config_sync_publish
+
+Publish the current configuration as an encrypted sync bundle plus versioned manifest to the owner-configured target. Mandatory CAS: expectedLocalRevision and expectedRemoteRevision ("none" when no remote manifest exists) from configSyncStatus. Diverged remote state refuses unless force=true from the owner. Bundle is written before the manifest; retention prunes older sync bundles only. Explicit grant only.
+
+Ordinary command: `configSyncPublish`. [Token scope definitions](token-permissions.md#configsyncpublish). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("configSyncPublish", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "configSyncPublish"}))`. Lua: set `request.type = "configSyncPublish"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `expectedLocalRevision` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+| `expectedRemoteRevision` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+| `force` | No | `boolean` | `Not declared` | See the complete schema below. |
+| `passphrase` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 1024} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "expectedLocalRevision": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "expectedRemoteRevision": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "passphrase": {
+      "type": "string",
+      "maxLength": 1024
+    },
+    "force": {
+      "type": "boolean"
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "expectedLocalRevision",
+    "expectedRemoteRevision"
+  ]
+}
+```
+
+## dikciz_config_sync_status
+
+Config sync state: local structural revision, base revision (last published/applied), remote manifest revision/device when readable, and relationship (in_sync, ahead, behind, diverged, unknown_base, no_remote). No automatic merge exists; diverged is a conflict to resolve by publishing or applying with force.
+
+Ordinary command: `configSyncStatus`. [Token scope definitions](token-permissions.md#configsyncstatus). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("configSyncStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "configSyncStatus"}))`. Lua: set `request.type = "configSyncStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
+}
+```
+
 ## dikciz_config_validate
 
 Dry-run the strict configuration parse and validation used by configReplace, without saving, rendering or activating anything. Returns valid with page/widget/script counts, or a configuration_invalid error. Works in safe mode and while storage access blocks the saved configuration.
@@ -9590,6 +9745,181 @@ WebView invocation: `await dikciz.command("layoutApply", fields)`. Headless Java
 }
 ```
 
+## dikciz_lifecycle_get
+
+Owner-only lifecycle administration read: update source, backup target/schedule, heartbeat, watch packages, token policy, sync record, dormant epoch and suspended holders, with revision CAS value. Secrets are reported as configured booleans only; no credential, passphrase or wrapped value is returned. Explicit grants are inert.
+
+Ordinary command: `lifecycleGet`. [Token scope definitions](token-permissions.md#lifecycleget). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("lifecycleGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "lifecycleGet"}))`. Lua: set `request.type = "lifecycleGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
+}
+```
+
+## dikciz_lifecycle_status
+
+Lifecycle health: listener state, watchdog last check/restarts/degraded, config/journal state, update-check record, backup schedule last/next run, sync relationship summary and token expiry counts. Scoped callers see configured booleans and states, never target paths, URLs or credentials. Needs lifecycle.read or explicit grant.
+
+Ordinary command: `lifecycleStatus`. [Token scope definitions](token-permissions.md#lifecyclestatus). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("lifecycleStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "lifecycleStatus"}))`. Lua: set `request.type = "lifecycleStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
+}
+```
+
+## dikciz_lifecycle_update
+
+Owner-only lifecycle administration. Phone-only: updateSource, backupTarget (folder under shared storage outside the config tree, or https base URL with optional username/password), backupPassphrase (Keystore-wrapped opt-in for scheduled backups; empty string clears), backupSchedule, heartbeat (https URL + token), reaffirmHolders and reset. Owner token may set watchPackages and tokenPolicy only. Material configuration bumps the dormant epoch: pre-existing scoped/script lifecycle holders suspend until phone reaffirmation. expectedRevision CAS from lifecycleGet. No credential is stored in config; passwords/tokens/passphrases are Keystore-wrapped in private state and never returned.
+
+Ordinary command: `lifecycleUpdate`. [Token scope definitions](token-permissions.md#lifecycleupdate). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("lifecycleUpdate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "lifecycleUpdate"}))`. Lua: set `request.type = "lifecycleUpdate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `backupPassphrase` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 1024} |
+| `backupSchedule` | No | `object` | `Not declared` | {enabled, intervalHours, retention} |
+| `backupTarget` | No | `object` | `Not declared` | {kind: folder\|https\|"", folderPath?, baseUrl?, username?, password?} |
+| `expectedRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+| `heartbeat` | No | `object` | `Not declared` | {enabled, url, token?, intervalMinutes} |
+| `reaffirmHolders` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 256} |
+| `reset` | No | `boolean` | `Not declared` | See the complete schema below. |
+| `tokenPolicy` | No | `object` | `Not declared` | {expiryWarningDays, rotationAgeDays} |
+| `updateSource` | No | `object` | `Not declared` | {kind: github\|manifest\|"", url, checkIntervalHours?} |
+| `watchPackages` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "backupSchedule": {
+      "description": "{enabled, intervalHours, retention}",
+      "type": "object"
+    },
+    "tokenPolicy": {
+      "description": "{expiryWarningDays, rotationAgeDays}",
+      "type": "object"
+    },
+    "backupTarget": {
+      "description": "{kind: folder|https|\"\", folderPath?, baseUrl?, username?, password?}",
+      "type": "object"
+    },
+    "updateSource": {
+      "description": "{kind: github|manifest|\"\", url, checkIntervalHours?}",
+      "type": "object"
+    },
+    "watchPackages": {
+      "maxItems": 64,
+      "uniqueItems": true,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 256
+      }
+    },
+    "heartbeat": {
+      "description": "{enabled, url, token?, intervalMinutes}",
+      "type": "object"
+    },
+    "reaffirmHolders": {
+      "maxItems": 256,
+      "uniqueItems": true,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 160
+      }
+    },
+    "backupPassphrase": {
+      "type": "string",
+      "maxLength": 1024
+    },
+    "reset": {
+      "type": "boolean"
+    },
+    "expectedRevision": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
+}
+```
+
+## dikciz_listener_heal
+
+Manually rebind both control listeners to the configured address/ports (never widening the bind, auth interlock unchanged) and return listener health. The watchdog already heals automatically with bounded backoff and a crash-loop degraded state; this is the explicit retry. Explicit grant only.
+
+Ordinary command: `listenerHeal`. [Token scope definitions](token-permissions.md#listenerheal). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("listenerHeal", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "listenerHeal"}))`. Lua: set `request.type = "listenerHeal"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
+}
+```
+
 ## dikciz_listener_keepalive_get
 
 Read whether the foreground-service keepalive that holds Frecency at foreground importance for the MCP and WebSocket listeners is enabled, whether it is running, and whether the listeners themselves are up. The keepalive only protects the process; the listeners live in the home activity.
@@ -10301,6 +10631,44 @@ WebView invocation: `await dikciz.command("museStatus", fields)`. Headless JavaS
 }
 ```
 
+## dikciz_nas_backup_run
+
+Create an encrypted backup archive and write it to the owner-configured NAS target (synced folder or https PUT/WebDAV), verify by sha256 read-back, and apply retention within the target folder and filename pattern only. Uses the phone-opted-in Keystore-wrapped passphrase, or a caller passphrase for this run. dryRun validates configuration without writing. Explicit grant only; target/credentials are phone-configured.
+
+Ordinary command: `nasBackupRun`. [Token scope definitions](token-permissions.md#nasbackuprun). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("nasBackupRun", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "nasBackupRun"}))`. Lua: set `request.type = "nasBackupRun"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `dryRun` | No | `boolean` | `Not declared` | See the complete schema below. |
+| `passphrase` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 1024} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "dryRun": {
+      "type": "boolean"
+    },
+    "passphrase": {
+      "type": "string",
+      "maxLength": 1024
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
+}
+```
+
 ## dikciz_native_data_status
 
 Discover direct Android data resources, columns, operations and permission state. No UI automation or root.
@@ -10800,6 +11168,35 @@ WebView invocation: `await dikciz.command("packageInfo", fields)`. Headless Java
   "required": [
     "packageName"
   ]
+}
+```
+
+## dikciz_packages_watch
+
+Watched sideloaded packages: installed state, versionName/versionCode, baseline versionCode recorded when the watch was set, and changedSinceBaseline. Play pending updates have no general API and are not scraped; packageChanged journal events fire on actual updates.
+
+Ordinary command: `packagesWatch`. [Token scope definitions](token-permissions.md#packageswatch). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("packagesWatch", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "packagesWatch"}))`. Lua: set `request.type = "packagesWatch"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
 }
 ```
 
@@ -15690,6 +16087,57 @@ WebView invocation: `await dikciz.command("themeApply", fields)`. Headless JavaS
 }
 ```
 
+## dikciz_token_lifecycle
+
+Token lifecycle completion. action=status lists visible tokens (owner: all; scoped: self and descendants) with expiry state, days to expiry, credential age, rotation due, last used, lineage and dormant suspension. action=pruneExpired revokes expired tokens the caller may administer (optional ids subset) and reports orphaned descendants, which become effectively disabled rather than silently deleted. Rotation itself stays remoteTokens rotate (secret shown once); expiry is enforced at authentication. Explicit per-action grants only.
+
+Ordinary command: `tokenLifecycle`. [Token scope definitions](token-permissions.md#tokenlifecycle). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("tokenLifecycle", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "tokenLifecycle"}))`. Lua: set `request.type = "tokenLifecycle"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["status", "pruneExpired"], "maxLength": 16} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `ids` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 512} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "maxLength": 16,
+      "enum": [
+        "status",
+        "pruneExpired"
+      ]
+    },
+    "ids": {
+      "maxItems": 512,
+      "uniqueItems": true,
+      "type": "array",
+      "items": {
+        "pattern": "^[a-f0-9]{16}$",
+        "type": "string",
+        "maxLength": 16
+      }
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
 ## dikciz_torch_control
 
 Observe flash-camera torch state through bounded Android callbacks or submit on/off. Unknown and unavailable are explicit. Submission does not claim physical light verification.
@@ -15918,6 +16366,35 @@ WebView invocation: `await dikciz.command("undoPreview", fields)`. Headless Java
   "required": [
     "undoId"
   ]
+}
+```
+
+## dikciz_update_check
+
+Check the owner-configured release source (GitHub releases API or JSON manifest, https, phone-configured) for a newer Frecency version. Check only: never downloads or installs. Returns current, latest, updateAvailable, releaseUrl and apkSha256 when the source publishes one; verify the digest before installing through the existing apkInstall flow. Explicit grant only (network egress).
+
+Ordinary command: `updateCheck`. [Token scope definitions](token-permissions.md#updatecheck). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("updateCheck", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "updateCheck"}))`. Lua: set `request.type = "updateCheck"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
 }
 ```
 

@@ -134,7 +134,7 @@ internal object DikcizPolicy {
         "appStateMachine", "capabilities", "clipboard", "comms", "config", "contentWrite", "dataSurface",
         "controlKeepalive", "customApps", "dataRead", "deviceControl",
         "inputInjection", "layoutMutation", "navigation", "notificationAct",
-        "playbook", "policy", "privilegedWrite", "searchDocs", "smsSend",
+        "lifecycle", "playbook", "policy", "privilegedWrite", "searchDocs", "smsSend",
         "t4PrivateState", "t4TriggerValues", "tokens", "uiControl",
         "wrapper", "mutation", "readOnly",
     )

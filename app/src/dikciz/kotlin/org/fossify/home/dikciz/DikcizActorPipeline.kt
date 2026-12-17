@@ -223,6 +223,18 @@ internal object DikcizActorPipeline {
         ) {
             throw denied(type, "playbook activation is owner-only")
         }
+        // T10: lifecycle administration is owner-only and cannot
+        // be delegated; explicit grants and the inert
+        // commandLifecycleAdmin script bucket grant nothing. A
+        // token that could set the backup target or reaffirm
+        // itself could authorise its own exfiltration.
+        if (type in DikcizLifecycle.OWNER_ONLY_TYPES &&
+            effective.kind !in setOf(
+                DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken,
+            )
+        ) {
+            throw denied(type, "lifecycle administration is owner-only")
+        }
         if (type == DikcizPolicy.TYPE_CONFIRM &&
             effective.kind != DikcizActorKind.OwnerUi
         ) {

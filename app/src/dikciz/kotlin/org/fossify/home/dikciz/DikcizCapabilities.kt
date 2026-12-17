@@ -256,6 +256,19 @@ internal object DikcizCapabilities {
             ),
             listOf("sharedStorage"),
         ),
+        // T10 lifecycle: self-healing health, update awareness,
+        // NAS backup, config sync, token lifecycle. Scoped callers
+        // see the feature only when they can call one of its tools;
+        // administration stays owner-only and phone-configured.
+        Feature(
+            "lifecycle",
+            listOf(
+                "lifecycleStatus", "updateCheck", "packagesWatch",
+                "nasBackupRun", "configSyncStatus",
+                "configSyncPublish", "configSyncApply",
+                "tokenLifecycle", "listenerHeal",
+            ),
+        ),
         Feature(
             "appStateMachines",
             listOf(
@@ -377,6 +390,20 @@ internal object DikcizCapabilities {
             .put("actor", effective?.label ?: JSONObject.NULL)
             .put("actorKind", effective?.kind?.label ?: JSONObject.NULL)
             .put("owner", owner)
+        // T10 §12.5: nudge, not enforcement — an owner credential
+        // used over the network can do everything, including mint
+        // owner tokens; a scoped token bounds the blast radius.
+        if (owner && effective?.kind == DikcizActorKind.OwnerToken) {
+            caller.put(
+                "hint",
+                "You are using the owner credential over the " +
+                    "network. Consider minting a scoped token " +
+                    "(remoteTokens create with only the grants this " +
+                    "client needs), verifying capabilities as that " +
+                    "token, then stopping remote owner-password use. " +
+                    "See the token-lifecycle guide.",
+            )
+        }
         if (access != null) {
             caller.put("grants", JSONArray(access.permissions.sorted()))
             if (!owner) {
@@ -542,6 +569,40 @@ internal object DikcizCapabilities {
                 .put("unauthenticated", DikcizAudit.unauthenticatedCounters()),
         )
         result.put("policy", DikcizPolicy.capabilitiesJson())
+        // T10 health: watchdog/listener state for the owner;
+        // scoped callers use lifecycleStatus under its grant.
+        DikcizLifecycle.attach(context)
+        result.put(
+            "health",
+            DikcizLifecycleHealth.document(owner = true)
+                .put(
+                    "lifecycleConfigured",
+                    JSONObject()
+                        .put(
+                            "updateSource",
+                            DikcizLifecycle.state()
+                                .updateSource.configured,
+                        )
+                        .put(
+                            "backupTarget",
+                            DikcizLifecycle.state()
+                                .backupTarget.configured,
+                        )
+                        .put(
+                            "backupScheduleEnabled",
+                            DikcizLifecycle.state()
+                                .backupSchedule.enabled,
+                        )
+                        .put(
+                            "heartbeatEnabled",
+                            DikcizLifecycle.state().heartbeat.enabled,
+                        )
+                        .put(
+                            "corrupt",
+                            DikcizLifecycle.isCorrupt(),
+                        ),
+                ),
+        )
         DikcizUndo.recoveryNotice?.let { result.put("undoRecoveryNotice", it) }
         return result
     }

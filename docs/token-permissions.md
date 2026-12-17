@@ -77,6 +77,7 @@ Basic device/control/authentication status, self access information and packaged
 | `files.read.v2` | Read indexed file metadata | Read file-index status and search the metadata-only file index with dikciz_search_query/dikciz_search_read collection=files (name, path, size, modified time; never contents). Roots are owner-enrolled on the phone. Owner search collections, raw file reads and index rebuild are not included; files.read and search.read are unchanged and do not include the index. | [dikciz_file_index_status](command-reference.md#dikciz_file_index_status) |
 | `sensors.read.v2` | Read sensors and sensor triggers | Everything sensors.read permits, plus sensor-trigger definitions, availability and last coarsened state with dikciz_sensor_trigger_status, and authoring visual rules on the sensorTrigger event. Trigger definitions themselves are owner-authored. sensors.read is unchanged. | [dikciz_sensor_readings](command-reference.md#dikciz_sensor_readings), [dikciz_sensor_trigger_status](command-reference.md#dikciz_sensor_trigger_status) |
 | `playbooks.read` | Read playbooks and app state machines | List, read and validate playbook and per-app state machine definitions and read derived machine status. Definitions are executable configuration: reading them does not run, author or activate anything. Running, advancing, rollback, authoring and run records need explicit command.playbook*/command.appStateMachine* grants plus every inner action grant; activation is owner-only. No existing bundle gains playbook access. | [dikciz_app_state_machine_read](command-reference.md#dikciz_app_state_machine_read), [dikciz_app_state_machine_status](command-reference.md#dikciz_app_state_machine_status), [dikciz_app_state_machine_validate](command-reference.md#dikciz_app_state_machine_validate), [dikciz_app_state_machines_list](command-reference.md#dikciz_app_state_machines_list), [dikciz_playbook_read](command-reference.md#dikciz_playbook_read), [dikciz_playbook_validate](command-reference.md#dikciz_playbook_validate), [dikciz_playbooks_list](command-reference.md#dikciz_playbooks_list) |
+| `lifecycle.read` | Read lifecycle health and sync state | Read listener/watchdog health, update-check record, backup schedule state, watched package versions and config sync relationship with dikciz_lifecycle_status, dikciz_packages_watch and dikciz_config_sync_status. Target paths, URLs and credentials are never returned to bundle holders. Update check, NAS backup, sync publish/apply, listener heal and token lifecycle need explicit command grants; lifecycle administration is owner-only. No existing bundle gains lifecycle access. | [dikciz_config_sync_status](command-reference.md#dikciz_config_sync_status), [dikciz_lifecycle_status](command-reference.md#dikciz_lifecycle_status), [dikciz_packages_watch](command-reference.md#dikciz_packages_watch) |
 | `launcher.safeMode` | Restart into safe mode | Restart Frecency into safe mode only (restart with safeMode true). Does not permit a plain restart, leaving safe mode, or any other operation; a plain restart needs the explicit command.restart grant. | [dikciz_restart](command-reference.md#dikciz_restart) |
 
 ## Operation index
@@ -159,6 +160,9 @@ Basic device/control/authentication status, self access information and packaged
 | [configGet](#configget) | [dikciz_config_get](command-reference.md#dikciz_config_get) |
 | [configReplace](#configreplace) | [dikciz_config_replace](command-reference.md#dikciz_config_replace) |
 | [configSeed](#configseed) | [dikciz_config_seed](command-reference.md#dikciz_config_seed) |
+| [configSyncApply](#configsyncapply) | [dikciz_config_sync_apply](command-reference.md#dikciz_config_sync_apply) |
+| [configSyncPublish](#configsyncpublish) | [dikciz_config_sync_publish](command-reference.md#dikciz_config_sync_publish) |
+| [configSyncStatus](#configsyncstatus) | [dikciz_config_sync_status](command-reference.md#dikciz_config_sync_status) |
 | [configValidate](#configvalidate) | [dikciz_config_validate](command-reference.md#dikciz_config_validate) |
 | [contentBatch](#contentbatch) | [dikciz_content_batch](command-reference.md#dikciz_content_batch) |
 | [contentQuery](#contentquery) | [dikciz_content_query](command-reference.md#dikciz_content_query) |
@@ -248,6 +252,10 @@ Basic device/control/authentication status, self access information and packaged
 | [launcherCatalogue](#launchercatalogue) | [dikciz_launcher_catalogue](command-reference.md#dikciz_launcher_catalogue) |
 | [launcherHandoff](#launcherhandoff) | [dikciz_launcher_handoff](command-reference.md#dikciz_launcher_handoff) |
 | [layoutApply](#layoutapply) | [dikciz_layout_apply](command-reference.md#dikciz_layout_apply) |
+| [lifecycleGet](#lifecycleget) | [dikciz_lifecycle_get](command-reference.md#dikciz_lifecycle_get) |
+| [lifecycleStatus](#lifecyclestatus) | [dikciz_lifecycle_status](command-reference.md#dikciz_lifecycle_status) |
+| [lifecycleUpdate](#lifecycleupdate) | [dikciz_lifecycle_update](command-reference.md#dikciz_lifecycle_update) |
+| [listenerHeal](#listenerheal) | [dikciz_listener_heal](command-reference.md#dikciz_listener_heal) |
 | [listenerKeepaliveGet](#listenerkeepaliveget) | [dikciz_listener_keepalive_get](command-reference.md#dikciz_listener_keepalive_get) |
 | [listenerKeepaliveSet](#listenerkeepaliveset) | [dikciz_listener_keepalive_set](command-reference.md#dikciz_listener_keepalive_set) |
 | [locationGet](#locationget) | [dikciz_location_get](command-reference.md#dikciz_location_get) |
@@ -263,6 +271,7 @@ Basic device/control/authentication status, self access information and packaged
 | [microphoneStreamsList](#microphonestreamslist) | [dikciz_microphone_streams_list](command-reference.md#dikciz_microphone_streams_list) |
 | [museOpen](#museopen) | [dikciz_muse_open](command-reference.md#dikciz_muse_open) |
 | [museStatus](#musestatus) | [dikciz_muse_status](command-reference.md#dikciz_muse_status) |
+| [nasBackupRun](#nasbackuprun) | [dikciz_nas_backup_run](command-reference.md#dikciz_nas_backup_run) |
 | [nativeDataStatus](#nativedatastatus) | [dikciz_native_data_status](command-reference.md#dikciz_native_data_status) |
 | [nfcRead](#nfcread) | [dikciz_nfc_read](command-reference.md#dikciz_nfc_read) |
 | [nfcStatus](#nfcstatus) | [dikciz_nfc_status](command-reference.md#dikciz_nfc_status) |
@@ -274,6 +283,7 @@ Basic device/control/authentication status, self access information and packaged
 | [openAutomationSetup](#openautomationsetup) | [dikciz_open_automation_setup](command-reference.md#dikciz_open_automation_setup) |
 | [ownShortcutsPublish](#ownshortcutspublish) | [dikciz_own_shortcuts_publish](command-reference.md#dikciz_own_shortcuts_publish) |
 | [packageInfo](#packageinfo) | [dikciz_package_info](command-reference.md#dikciz_package_info) |
+| [packagesWatch](#packageswatch) | [dikciz_packages_watch](command-reference.md#dikciz_packages_watch) |
 | [pageManage](#pagemanage) | [dikciz_page_manage](command-reference.md#dikciz_page_manage) |
 | [playbookActivate](#playbookactivate) | [dikciz_playbook_activate](command-reference.md#dikciz_playbook_activate) |
 | [playbookDelete](#playbookdelete) | [dikciz_playbook_delete](command-reference.md#dikciz_playbook_delete) |
@@ -380,11 +390,13 @@ Basic device/control/authentication status, self access information and packaged
 | [termuxRun](#termuxrun) | [dikciz_termux_run](command-reference.md#dikciz_termux_run) |
 | [termuxStatus](#termuxstatus) | [dikciz_termux_status](command-reference.md#dikciz_termux_status) |
 | [themeApply](#themeapply) | [dikciz_theme_apply](command-reference.md#dikciz_theme_apply) |
+| [tokenLifecycle](#tokenlifecycle) | [dikciz_token_lifecycle](command-reference.md#dikciz_token_lifecycle) |
 | [torchControl](#torchcontrol) | [dikciz_torch_control](command-reference.md#dikciz_torch_control) |
 | [uiDump](#uidump) | [dikciz_ui_dump](command-reference.md#dikciz_ui_dump) |
 | [undoApply](#undoapply) | [dikciz_undo_apply](command-reference.md#dikciz_undo_apply) |
 | [undoList](#undolist) | [dikciz_undo_list](command-reference.md#dikciz_undo_list) |
 | [undoPreview](#undopreview) | [dikciz_undo_preview](command-reference.md#dikciz_undo_preview) |
+| [updateCheck](#updatecheck) | [dikciz_update_check](command-reference.md#dikciz_update_check) |
 | [usageAnalytics](#usageanalytics) | [dikciz_usage_analytics](command-reference.md#dikciz_usage_analytics) |
 | [usbDevices](#usbdevices) | [dikciz_usb_devices](command-reference.md#dikciz_usb_devices) |
 | [usbRequestAccess](#usbrequestaccess) | [dikciz_usb_request_access](command-reference.md#dikciz_usb_request_access) |
@@ -1239,6 +1251,36 @@ MCP: [`dikciz_config_seed`](command-reference.md#dikciz_config_seed). The linked
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.configSeed` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## configSyncApply
+
+Apply the remote sync bundle: verify manifest sha256 and staged configuration revision, mandatory CAS on expectedLocalRevision and expectedRemoteRevision, confirm=true, then restore with rollback and undo journal. Destination auth/ports/private state are preserved; synced executable config arrives inactive unless activateAutomation=true from the owner. Diverged local state refuses unless force=true from the owner. Explicit grant only.
+
+MCP: [`dikciz_config_sync_apply`](command-reference.md#dikciz_config_sync_apply). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.configSyncApply` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## configSyncPublish
+
+Publish the current configuration as an encrypted sync bundle plus versioned manifest to the owner-configured target. Mandatory CAS: expectedLocalRevision and expectedRemoteRevision ("none" when no remote manifest exists) from configSyncStatus. Diverged remote state refuses unless force=true from the owner. Bundle is written before the manifest; retention prunes older sync bundles only. Explicit grant only.
+
+MCP: [`dikciz_config_sync_publish`](command-reference.md#dikciz_config_sync_publish). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.configSyncPublish` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## configSyncStatus
+
+Config sync state: local structural revision, base revision (last published/applied), remote manifest revision/device when readable, and relationship (in_sync, ahead, behind, diverged, unknown_base, no_remote). No automatic merge exists; diverged is a conflict to resolve by publishing or applying with force.
+
+MCP: [`dikciz_config_sync_status`](command-reference.md#dikciz_config_sync_status). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.configSyncStatus` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## configValidate
 
@@ -2340,6 +2382,46 @@ MCP: [`dikciz_layout_apply`](command-reference.md#dikciz_layout_apply). The link
 | --- | --- | --- |
 | `command.layoutApply` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## lifecycleGet
+
+Owner-only lifecycle administration read: update source, backup target/schedule, heartbeat, watch packages, token policy, sync record, dormant epoch and suspended holders, with revision CAS value. Secrets are reported as configured booleans only; no credential, passphrase or wrapped value is returned. Explicit grants are inert.
+
+MCP: [`dikciz_lifecycle_get`](command-reference.md#dikciz_lifecycle_get). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.lifecycleGet` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## lifecycleStatus
+
+Lifecycle health: listener state, watchdog last check/restarts/degraded, config/journal state, update-check record, backup schedule last/next run, sync relationship summary and token expiry counts. Scoped callers see configured booleans and states, never target paths, URLs or credentials. Needs lifecycle.read or explicit grant.
+
+MCP: [`dikciz_lifecycle_status`](command-reference.md#dikciz_lifecycle_status). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.lifecycleStatus` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## lifecycleUpdate
+
+Owner-only lifecycle administration. Phone-only: updateSource, backupTarget (folder under shared storage outside the config tree, or https base URL with optional username/password), backupPassphrase (Keystore-wrapped opt-in for scheduled backups; empty string clears), backupSchedule, heartbeat (https URL + token), reaffirmHolders and reset. Owner token may set watchPackages and tokenPolicy only. Material configuration bumps the dormant epoch: pre-existing scoped/script lifecycle holders suspend until phone reaffirmation. expectedRevision CAS from lifecycleGet. No credential is stored in config; passwords/tokens/passphrases are Keystore-wrapped in private state and never returned.
+
+MCP: [`dikciz_lifecycle_update`](command-reference.md#dikciz_lifecycle_update). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.lifecycleUpdate` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## listenerHeal
+
+Manually rebind both control listeners to the configured address/ports (never widening the bind, auth interlock unchanged) and return listener health. The watchdog already heals automatically with bounded backoff and a crash-loop degraded state; this is the explicit retry. Explicit grant only.
+
+MCP: [`dikciz_listener_heal`](command-reference.md#dikciz_listener_heal). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.listenerHeal` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## listenerKeepaliveGet
 
 Read whether the foreground-service keepalive that holds Frecency at foreground importance for the MCP and WebSocket listeners is enabled, whether it is running, and whether the listeners themselves are up. The keepalive only protects the process; the listeners live in the home activity.
@@ -2503,6 +2585,16 @@ MCP: [`dikciz_muse_status`](command-reference.md#dikciz_muse_status). The linked
 | --- | --- | --- |
 | `command.museStatus` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## nasBackupRun
+
+Create an encrypted backup archive and write it to the owner-configured NAS target (synced folder or https PUT/WebDAV), verify by sha256 read-back, and apply retention within the target folder and filename pattern only. Uses the phone-opted-in Keystore-wrapped passphrase, or a caller passphrase for this run. dryRun validates configuration without writing. Explicit grant only; target/credentials are phone-configured.
+
+MCP: [`dikciz_nas_backup_run`](command-reference.md#dikciz_nas_backup_run). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.nasBackupRun` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## nativeDataStatus
 
 Discover direct Android data resources, columns, operations and permission state. No UI automation or root.
@@ -2622,6 +2714,16 @@ MCP: [`dikciz_package_info`](command-reference.md#dikciz_package_info). The link
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.packageInfo` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## packagesWatch
+
+Watched sideloaded packages: installed state, versionName/versionCode, baseline versionCode recorded when the watch was set, and changedSinceBaseline. Play pending updates have no general API and are not scraped; packageChanged journal events fire on actual updates.
+
+MCP: [`dikciz_packages_watch`](command-reference.md#dikciz_packages_watch). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.packagesWatch` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## pageManage
 
@@ -3780,6 +3882,18 @@ MCP: [`dikciz_theme_apply`](command-reference.md#dikciz_theme_apply). The linked
 | --- | --- | --- |
 | `command.themeApply` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## tokenLifecycle
+
+Token lifecycle completion. action=status lists visible tokens (owner: all; scoped: self and descendants) with expiry state, days to expiry, credential age, rotation due, last used, lineage and dormant suspension. action=pruneExpired revokes expired tokens the caller may administer (optional ids subset) and reports orphaned descendants, which become effectively disabled rather than silently deleted. Rotation itself stays remoteTokens rotate (secret shown once); expiry is enforced at authentication. Explicit per-action grants only.
+
+MCP: [`dikciz_token_lifecycle`](command-reference.md#dikciz_token_lifecycle). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.tokenLifecycle` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.tokenLifecycle.action.status` | action=status | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.tokenLifecycle.action.pruneExpired` | action=pruneExpired | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## torchControl
 
 Observe flash-camera torch state through bounded Android callbacks or submit on/off. Unknown and unavailable are explicit. Submission does not claim physical light verification.
@@ -3832,6 +3946,16 @@ MCP: [`dikciz_undo_preview`](command-reference.md#dikciz_undo_preview). The link
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.undoPreview` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## updateCheck
+
+Check the owner-configured release source (GitHub releases API or JSON manifest, https, phone-configured) for a newer Frecency version. Check only: never downloads or installs. Returns current, latest, updateAvailable, releaseUrl and apkSha256 when the source publishes one; verify the digest before installing through the existing apkInstall flow. Explicit grant only (network egress).
+
+MCP: [`dikciz_update_check`](command-reference.md#dikciz_update_check). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.updateCheck` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## usageAnalytics
 

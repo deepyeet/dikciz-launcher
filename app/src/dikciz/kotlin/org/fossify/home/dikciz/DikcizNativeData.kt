@@ -113,6 +113,7 @@ internal class DikcizNativeData(
                 in DikcizPrivileged.TYPES -> DikcizPrivilegedCommands.execute(context, command.type, command.request, command.actor)
                 in DikcizDataSurface.TYPES -> DikcizDataSurfaceCommands.execute(context, command.type, command.request, command.actor)
                 in DikcizPlaybooks.TYPES -> DikcizPlaybookCommands.execute(context, command.type, command.request, command.actor)
+                in DikcizLifecycle.TYPES -> DikcizLifecycleCommands.execute(context, command.type, command.request, command.actor)
                 in DikcizSearch.TYPES -> DikcizSearch.get(context, logger).execute(command)
                 in DikcizAndroidSdkCommands.TYPES -> androidSdk.execute(command)
                 DikcizAssistantLibrary.TYPE -> DikcizAssistantLibrary(context).execute(command.request)

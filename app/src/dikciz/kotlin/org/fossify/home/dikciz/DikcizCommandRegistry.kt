@@ -176,6 +176,11 @@ internal object DikcizCommandRegistry {
         "appStateMachineAdvance" to listOf("dryRun"),
         "playbookActivate" to listOf("action"),
         "appStateMachineActivate" to listOf("action"),
+        // T10 lifecycle discriminators: dry-run backup is a
+        // read-only validation cell; token lifecycle splits
+        // status read from expired prune.
+        "nasBackupRun" to listOf("dryRun"),
+        "tokenLifecycle" to listOf("action"),
     )
 
     val CELLS: List<DikcizCommandCell> = listOf(
@@ -961,6 +966,26 @@ internal object DikcizCommandRegistry {
         cell("appStateMachineAdvance", "dryRun=true", "APP_STATE_MACHINE.run", "commandPlaybooks.run", false, false, true, true, "standard", "standard", "appStateMachine"),
         cell("appStateMachineAdvance", "dryRun=false", "APP_STATE_MACHINE.run", "commandPlaybooks.run", false, false, false, false, "standard", "standard", "appStateMachine"),
         cell("appStateMachineAdvance", "dryRun=<absent>", "APP_STATE_MACHINE.run", "commandPlaybooks.run", false, false, false, false, "standard", "standard", "appStateMachine"),
+        // T10 lifecycle (design §12). Administration bucket is
+        // inert (owner-only, material configuration phone-only).
+        // Health/status reads are safe-mode allowed (recovery);
+        // egress, NAS backup, sync and token prune are not.
+        // Widgets/custom apps denied everywhere: no placed content
+        // reaches targets, credentials or credential admin.
+        cell("lifecycleGet", "", "LIFECYCLE.admin", "commandLifecycleAdmin", false, false, true, true, "standard", "standard", "lifecycle"),
+        cell("lifecycleUpdate", "", "LIFECYCLE.admin", "commandLifecycleAdmin", false, false, false, false, "standard", "standard", "lifecycle"),
+        cell("lifecycleStatus", "", "LIFECYCLE.read", "commandLifecycle.read", false, false, true, true, "standard", "standard", "lifecycle"),
+        cell("updateCheck", "", "LIFECYCLE.run", "commandLifecycle.run", false, false, false, false, "standard", "standard", "lifecycle"),
+        cell("packagesWatch", "", "LIFECYCLE.read", "commandLifecycle.read", false, false, false, true, "standard", "standard", "lifecycle"),
+        cell("nasBackupRun", "dryRun=true", "LIFECYCLE.run", "commandLifecycle.run", false, false, false, true, "standard", "standard", "lifecycle"),
+        cell("nasBackupRun", "dryRun=false", "LIFECYCLE.run", "commandLifecycle.run", false, false, false, false, "standard", "standard", "lifecycle"),
+        cell("nasBackupRun", "dryRun=<absent>", "LIFECYCLE.run", "commandLifecycle.run", false, false, false, false, "standard", "standard", "lifecycle"),
+        cell("configSyncStatus", "", "LIFECYCLE.read", "commandLifecycle.read", false, false, true, true, "standard", "standard", "lifecycle"),
+        cell("configSyncPublish", "", "LIFECYCLE.run", "commandLifecycle.run", false, false, false, false, "standard", "standard", "lifecycle"),
+        cell("configSyncApply", "", "LIFECYCLE.run", "commandLifecycle.run", false, false, false, false, "standard", "standard", "lifecycle"),
+        cell("tokenLifecycle", "action=status", "TOKENS.lifecycle", "commandTokenLifecycle", false, false, false, true, "standard", "standard", "tokens"),
+        cell("tokenLifecycle", "action=pruneExpired", "TOKENS.lifecycle", "commandTokenLifecycle", false, false, false, false, "standard", "standard", "tokens"),
+        cell("listenerHeal", "", "LIFECYCLE.run", "commandLifecycle.run", false, false, true, false, "standard", "standard", "lifecycle"),
     )
 
     private val byType: Map<String, List<DikcizCommandCell>> = CELLS.groupBy(DikcizCommandCell::type)

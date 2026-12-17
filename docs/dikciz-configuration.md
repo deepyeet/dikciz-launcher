@@ -598,3 +598,20 @@ The complete ownership path is `/sdcard/Dikciz/pages/<page-id>/widgets/<webview-
 Card state changes deliver `dikciz-item-state`, whose detail is the wrapper's current item-state map. `selfWidget.itemStates` and each instance's `state` getter update without reloading the WebView. Valid external edits to a wrapper or card state file use the same watcher. Malformed state retains the last valid running home. Instance IDs use 1 to 80 ASCII letters, digits, underscores, dots or hyphens, starting with a letter or digit. A wrapper accepts at most 1024 instance states; normal configuration size and state-value limits also apply.
 
 Optional item-state namespaces remain available to document scripts. Removing their HTML marker and state entry removes their owned files on save. Deleting a wrapper removes its descriptor and owned state directory. Moving the same wrapper ID to another page moves its owned files with it. Adding a complete template creates fresh state; saving a library package excludes live state. The `.dikciz-widget` marker identifies wrapper directories owned by Frecency for cleanup. Files outside those owned directories remain untouched.
+
+
+## Lifecycle state
+
+Lifecycle configuration is **not** configuration-document state:
+update source, NAS backup target/schedule/passphrase, heartbeat,
+watch packages, token policy, sync base revision and the dormant
+epoch live in private `filesDir/control/lifecycle.json`, are
+phone-configured (Settings > Automation > Lifecycle), and are
+excluded from backup, sync and undo. No `launcher.lifecycle`
+config namespace exists, so a config writer cannot redirect
+backups, set an egress URL or reaffirm a dormant holder. Sync
+bundles are the ordinary encrypted backup archive plus a
+versioned manifest at the owner-configured target; applying one
+preserves destination auth/ports/private state and leaves synced
+executable config inactive unless the owner activates it. See
+[Lifecycle](lifecycle.md).

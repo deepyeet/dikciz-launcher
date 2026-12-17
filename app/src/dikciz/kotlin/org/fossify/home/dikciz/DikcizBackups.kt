@@ -170,7 +170,68 @@ internal object DikcizBackups {
         return directory
     }
 
-    private fun create(context: Context, request: JSONObject, passphrase: CharArray): JSONObject {
+    /**
+     * T10: encrypted archive bytes for NAS backup / config sync.
+     * Same format and exclusions as backupCreate; the caller owns
+     * transport. Returns bytes to configuration structural revision.
+     */
+    fun createArchiveBytes(
+        context: Context,
+        passphrase: CharArray,
+    ): Pair<ByteArray, String> {
+        DikcizCustomApps.requireBackupCaller()
+        return synchronized(backupLock) {
+            work(context)
+            val config = HomeConfigStore(context)
+            val revision = config.currentDocumentOrNull()?.let {
+                DikcizCanonicalJson.structuralRevision(it)
+            } ?: ""
+            createBytesLocked(context, passphrase) to revision
+        }
+    }
+
+    /** T10: preview archive bytes fetched from a sync/backup target. */
+    fun previewArchiveBytes(
+        context: Context,
+        bytes: ByteArray,
+        passphrase: CharArray,
+    ): JSONObject {
+        DikcizCustomApps.requireBackupCaller()
+        return synchronized(backupLock) {
+            work(context)
+            previewBytes(context, bytes, passphrase)
+        }
+    }
+
+    /** T10: restore a preview staged by [previewArchiveBytes]. */
+    fun restorePreview(
+        context: Context,
+        previewId: String,
+        sha256: String,
+        activateAutomation: Boolean,
+        allowWithoutUndo: Boolean,
+        actor: DikcizActor?,
+    ): JSONObject {
+        DikcizCustomApps.requireBackupCaller()
+        return synchronized(backupLock) {
+            work(context)
+            restore(
+                context,
+                JSONObject()
+                    .put("previewId", previewId)
+                    .put("sha256", sha256)
+                    .put("confirm", true)
+                    .put("activateAutomation", activateAutomation)
+                    .put("allowWithoutUndo", allowWithoutUndo),
+                actor,
+            )
+        }
+    }
+
+    private fun createBytesLocked(
+        context: Context,
+        passphrase: CharArray,
+    ): ByteArray {
         val config = HomeConfigStore(context)
         val snapshot = DikcizCustomApps.withBackupLock { config.withConfigurationLock {
             val files = snapshotFiles(root(context))
@@ -180,7 +241,11 @@ internal object DikcizBackups {
         }
         val plain = snapshot.toString().toByteArray(Charsets.UTF_8)
         if (plain.size > MAXIMUM_ARCHIVE_BYTES - HEADER_ALLOWANCE) DikcizNativeCommands.failure("backup_too_large", "Backup exceeds 64 MiB encoded capacity")
-        val encoded = try { encrypt(plain, passphrase) } finally { plain.fill(0) }
+        return try { encrypt(plain, passphrase) } finally { plain.fill(0) }
+    }
+
+    private fun create(context: Context, request: JSONObject, passphrase: CharArray): JSONObject {
+        val encoded = createBytesLocked(context, passphrase)
         val directory = File(root(context), ARCHIVE_DIRECTORY)
         if (!directory.isDirectory && !directory.mkdirs()) DikcizNativeCommands.failure("backup_storage_failed", "Cannot create backup directory")
         val destination = File(directory, UUID.randomUUID().toString() + ".dikciz-backup")
@@ -218,6 +283,10 @@ internal object DikcizBackups {
         val file = DikcizFileCommands.file(JSONObject().put("path", request.getString("path")))
         if (!file.isFile || file.length() > MAXIMUM_ARCHIVE_BYTES) DikcizNativeCommands.invalid("Invalid or oversized backup")
         val bytes = file.inputStream().use { readBounded(it) }
+        return previewBytes(context, bytes, passphrase)
+    }
+
+    private fun previewBytes(context: Context, bytes: ByteArray, passphrase: CharArray): JSONObject {
         if (bytes.size > MAXIMUM_ARCHIVE_BYTES) DikcizNativeCommands.invalid("Backup exceeds 64 MiB")
         val plain = try { decrypt(bytes, passphrase) } catch (exception: java.security.GeneralSecurityException) {
             DikcizNativeCommands.failure("backup_decryption_failed", "Wrong passphrase or damaged backup")
@@ -292,6 +361,7 @@ internal object DikcizBackups {
                 .put("widgets", configuration.pages.sumOf { it.widgets.size }).put("scripts", configuration.scripts.size)
                 .put("legacyChatIgnored", legacyChatIgnored).put("version", version)
                 .put("customApps", appStore.ids().size).put("assistantFiles", paths.count { it.startsWith("assistant/") })
+                .put("configurationRevision", DikcizCanonicalJson.structuralRevision(snapshot.getJSONObject("configuration")))
             atomicWrite(File(stage, "preview.json"), metadata.toString().toByteArray(Charsets.UTF_8))
             return metadata.put("previewId", id).put("state", "ready_for_confirmation")
                 .put("message", "Restore replaces home, plus apps and assistant files in format 2. Older archives preserve those directories, and any legacy chat section in them is ignored. Remote authentication and listener settings remain. Automation stays disabled unless activateAutomation=true. Imported pending app timers always require review.")
