@@ -516,7 +516,7 @@ compartments as the primary surface.
   older builds ignore the state and do not declare the
   permissions; re-upgrade finds enrolments intact.
 
-## Playbooks and app state machines (T9, 0.49.0; review fixes 0.49.1)
+## Playbooks and app state machines (T9, 0.49.0; review fixes 0.49.1/0.49.2)
 - No new Android permissions, components or exported surfaces
   (merged total stays 27). Definitions on shared storage are
   untrusted executable config: inert until owner activation
@@ -566,7 +566,12 @@ compartments as the primary surface.
   grant-filtered (presence/packageInfo gates); expected state
   resolves before goal on overlap; substituted rollback actions
   validate before dispatch and in pre-check; truncated/filtered
-  sources prove presence, never absence.
+  sources prove presence, never absence or a false not-found
+  Present predicate (0.49.2: Present + not-found over such a
+  source is unverifiable for accessibility, semantic and
+  notification kinds; the post-advance machine marker pins the
+  post-advance derivation's journal in both reset and normal
+  branches).
 - Grants (G1): one new bundle `playbooks.read` (list/read/
   validate/status only). Run/rollback/advance, authoring and
   run history are explicit-grant only; script buckets

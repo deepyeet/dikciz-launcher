@@ -25,7 +25,9 @@ instead of re-executing (rechecked inside the execution lock).
 reverse, resumably, from stored run data only (pinned package
 and from-state detects; the definition file is never re-read);
 steps without a rollback action are reported, never faked.
-Truncated or filtered snapshots prove presence, never absence.
+Truncated or filtered snapshots prove presence, never absence;
+a not-found Present predicate over them is unverifiable, not
+verified false.
 
 Actions are a closed allowlist, each `{"type":…,"request":{…}}`:
 `accessibilityAction` (click/longClick/focus/clearFocus/

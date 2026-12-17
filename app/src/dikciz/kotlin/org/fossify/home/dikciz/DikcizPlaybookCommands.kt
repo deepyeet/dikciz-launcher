@@ -2947,12 +2947,17 @@ internal object DikcizPlaybookCommands {
             detector.refresh()
             val afterMachine = deriveMachine(context, stored, detector)
             val after = afterMachine.derivation
+            // The marker must pin the journal the post-advance
+            // derivation actually read (afterMachine.journal), in
+            // both branches — the pre-execution journal may be a
+            // stale epoch/head by now.
+            val marker = advanceMarker(afterMachine, definition.entry)
             if (afterMachine.resetRequired) {
                 // Omitted/pruned events after the pending sequence:
                 // reset rather than persist a cursor past a gap.
                 persistMarker(
-                    context, stored, journal, definition.entry,
-                    journal.optLong("lastSequence"),
+                    context, stored, marker.journal, marker.state,
+                    marker.lastSequence,
                 )
                 return derivationFields(
                     runSummary(run)
@@ -2963,15 +2968,8 @@ internal object DikcizPlaybookCommands {
                 )
             }
             persistMarker(
-                context, stored, journal, after.state,
-                if (after.pending == null &&
-                    after.guardBlocked == null
-                ) {
-                    journal.optLong("lastSequence")
-                } else {
-                    // Never jump a pending or guard-blocked event.
-                    after.lastSequence
-                },
+                context, stored, marker.journal, marker.state,
+                marker.lastSequence,
             )
             return derivationFields(
                 runSummary(run)
@@ -2985,6 +2983,45 @@ internal object DikcizPlaybookCommands {
             )
         } finally {
             executionLock.unlock()
+        }
+    }
+
+    internal data class AdvanceMarker(
+        val journal: JSONObject,
+        val state: String,
+        val lastSequence: Long,
+    )
+
+    /**
+     * Marker to persist after a successful advance, derived solely
+     * from the post-advance re-derivation: its journal (epoch and
+     * head) is the one pinned, never the pre-execution journal.
+     * Reset pins entry at that journal's head; otherwise the
+     * derived state, at the journal head only when no pending or
+     * guard-blocked event would be jumped.
+     */
+    internal fun advanceMarker(
+        afterMachine: MachineDerivation,
+        entryState: String,
+    ): AdvanceMarker {
+        val after = afterMachine.derivation
+        return if (afterMachine.resetRequired) {
+            AdvanceMarker(
+                afterMachine.journal, entryState,
+                afterMachine.journal.optLong("lastSequence"),
+            )
+        } else {
+            AdvanceMarker(
+                afterMachine.journal, after.state,
+                if (after.pending == null &&
+                    after.guardBlocked == null
+                ) {
+                    afterMachine.journal.optLong("lastSequence")
+                } else {
+                    // Never jump a pending or guard-blocked event.
+                    after.lastSequence
+                },
+            )
         }
     }
 

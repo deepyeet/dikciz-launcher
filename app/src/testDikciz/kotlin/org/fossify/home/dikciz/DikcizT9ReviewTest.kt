@@ -778,6 +778,210 @@ class DikcizT9ReviewTest {
         assertTrue(result.holds && result.verifiable)
     }
 
+    // Residual B8: Present + not-found over a truncated/filtered
+    // source is unverifiable for every kind — an incomplete source
+    // cannot verify a Present predicate false any more than it can
+    // verify an Absent predicate true.
+    @Test
+    fun presentNotFoundTruncatedFilteredIsUnverifiable() {
+        fun sections(notifications: JSONObject) = JSONObject()
+            .put("notifications", notifications)
+        // Accessibility: truncated and filtered, node not found.
+        for (marker in listOf("truncated", "filtered")) {
+            val tree = JSONObject()
+                .put("packageName", "com.example.mail")
+                .put(marker, true)
+                .put("nodes", JSONArray())
+            val result = DikcizPlaybooks.evaluateDetect(
+                JSONObject().put("kind", "accessibilityNodePresent")
+                    .put("text", "Inbox"),
+                JSONObject(), null, tree,
+            ) { null }
+            assertFalse(result.holds)
+            assertFalse("$marker present-not-found", result.verifiable)
+            assertEquals(
+                "accessibility_snapshot_truncated",
+                result.unavailableReason,
+            )
+        }
+        // Complete tree: Present not-found verifies false.
+        var result = DikcizPlaybooks.evaluateDetect(
+            JSONObject().put("kind", "accessibilityNodePresent")
+                .put("text", "Inbox"),
+            JSONObject(), null,
+            JSONObject().put("packageName", "com.example.mail")
+                .put("truncated", false).put("filtered", false)
+                .put("nodes", JSONArray()),
+        ) { null }
+        assertFalse(result.holds)
+        assertTrue(result.verifiable)
+        // Semantic: truncated, filtered and redacted-node snapshots,
+        // node not found.
+        val semanticSources = listOf(
+            JSONObject().put("truncated", true)
+                .put("nodes", JSONArray()),
+            JSONObject().put("filtered", true)
+                .put("nodes", JSONArray()),
+            JSONObject().put(
+                "nodes",
+                JSONArray().put(
+                    JSONObject()
+                        .put(
+                            "semanticId",
+                            "launcher:hiddenApp:redacted",
+                        )
+                        .put("text", JSONObject.NULL),
+                ),
+            ),
+        )
+        for (semantic in semanticSources) {
+            result = DikcizPlaybooks.evaluateDetect(
+                JSONObject().put("kind", "semanticNodePresent")
+                    .put("text", "Bank"),
+                JSONObject(), semantic, null,
+            ) { null }
+            assertFalse(result.holds)
+            assertFalse(result.verifiable)
+            assertEquals(
+                "semantic_snapshot_filtered",
+                result.unavailableReason,
+            )
+        }
+        // Complete semantic snapshot: Present not-found verifies.
+        result = DikcizPlaybooks.evaluateDetect(
+            JSONObject().put("kind", "semanticNodePresent")
+                .put("text", "Bank"),
+            JSONObject(),
+            JSONObject().put("truncated", false)
+                .put("filtered", false)
+                .put("nodes", JSONArray()),
+            null,
+        ) { null }
+        assertFalse(result.holds)
+        assertTrue(result.verifiable)
+        // Notifications: filtered, byPackage-truncated and
+        // count-exceeds-detail, package not found.
+        val notificationSources = listOf(
+            JSONObject().put("available", true).put("count", 1)
+                .put("filtered", true)
+                .put("byPackage", JSONObject().put("com.other", 1)),
+            JSONObject().put("available", true).put("count", 1)
+                .put("byPackageTruncated", true)
+                .put("byPackage", JSONObject().put("com.other", 1)),
+            JSONObject().put("available", true).put("count", 60)
+                .put("byPackage", JSONObject().put("com.other", 50)),
+        )
+        for (notifications in notificationSources) {
+            result = DikcizPlaybooks.evaluateDetect(
+                JSONObject().put("kind", "notificationPresent")
+                    .put("packageName", "com.example.mail"),
+                sections(notifications), null, null,
+            ) { null }
+            assertFalse(result.holds)
+            assertFalse(result.verifiable)
+            assertEquals(
+                "notification_detail_filtered",
+                result.unavailableReason,
+            )
+        }
+        // Complete detail: Present not-found verifies false.
+        result = DikcizPlaybooks.evaluateDetect(
+            JSONObject().put("kind", "notificationPresent")
+                .put("packageName", "com.example.mail"),
+            sections(
+                JSONObject().put("available", true).put("count", 1)
+                    .put("filtered", false)
+                    .put("byPackageTruncated", false)
+                    .put("byPackage", JSONObject().put("com.other", 1)),
+            ),
+            null, null,
+        ) { null }
+        assertFalse(result.holds)
+        assertTrue(result.verifiable)
+    }
+
+    // Residual: the post-advance marker pins afterMachine.journal
+    // (epoch + head) in both the reset and normal branches, never
+    // the pre-execution journal.
+    @Test
+    fun advanceMarkerPinsAfterMachineJournal() {
+        val machine = DikcizPlaybooks.parse(
+            DikcizPlaybooks.KIND_MACHINE, machineJson(),
+        )
+        val freshJournal = JSONObject()
+            .put("journalId", "journal-after")
+            .put("lastSequence", 42L)
+        fun afterMachine(
+            derivation: DikcizPlaybooks.Derivation,
+            resetRequired: Boolean,
+        ) = DikcizPlaybookCommands.MachineDerivation(
+            derivation, freshJournal,
+            historyGap = resetRequired,
+            lostEvents = if (resetRequired) 3L else 0L,
+            resetReason = if (resetRequired) "journal_gap" else null,
+            resetRequired = resetRequired,
+        )
+        // Reset branch: entry at the fresh journal's head.
+        var marker = DikcizPlaybookCommands.advanceMarker(
+            afterMachine(
+                DikcizPlaybooks.Derivation(
+                    "opened", emptyList(), null, null, 11L,
+                ),
+                resetRequired = true,
+            ),
+            machine.entry,
+        )
+        assertTrue(marker.journal === freshJournal)
+        assertEquals("journal-after", marker.journal.optString("journalId"))
+        assertEquals(machine.entry, marker.state)
+        assertEquals(42L, marker.lastSequence)
+        // Normal branch, nothing pending/blocked: derived state at
+        // the fresh journal's head.
+        marker = DikcizPlaybookCommands.advanceMarker(
+            afterMachine(
+                DikcizPlaybooks.Derivation(
+                    "opened", listOf(12L), null, null, 12L,
+                ),
+                resetRequired = false,
+            ),
+            machine.entry,
+        )
+        assertTrue(marker.journal === freshJournal)
+        assertEquals("opened", marker.state)
+        assertEquals(42L, marker.lastSequence)
+        // Normal branch with a pending transition: fresh journal,
+        // but the cursor never jumps the pending event.
+        val pending = machine.transitions.first { it.hasAction }
+        marker = DikcizPlaybookCommands.advanceMarker(
+            afterMachine(
+                DikcizPlaybooks.Derivation(
+                    "notified", emptyList(), pending, 13L, 12L,
+                ),
+                resetRequired = false,
+            ),
+            machine.entry,
+        )
+        assertTrue(marker.journal === freshJournal)
+        assertEquals("notified", marker.state)
+        assertEquals(12L, marker.lastSequence)
+        // Guard-blocked: same, cursor stays before the blocked event.
+        marker = DikcizPlaybookCommands.advanceMarker(
+            afterMachine(
+                DikcizPlaybooks.Derivation(
+                    "idle", emptyList(), null, null, 9L,
+                    guardBlocked = machine.transitions.first(),
+                    guardBlockedSequence = 10L,
+                    guardReason = "guard_unverifiable",
+                ),
+                resetRequired = false,
+            ),
+            machine.entry,
+        )
+        assertTrue(marker.journal === freshJournal)
+        assertEquals("idle", marker.state)
+        assertEquals(9L, marker.lastSequence)
+    }
+
     // Advance composition: derivation + guard + gap, the sequence
     // executeMachineAdvance runs under the lock.
     @Test

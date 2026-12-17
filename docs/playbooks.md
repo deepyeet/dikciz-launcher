@@ -8,7 +8,7 @@ parent: "Remote control"
 
 # Playbooks and app state machines
 
-T9 (0.49.0, review fixes 0.49.1) adds two executable-definition surfaces:
+T9 (0.49.0, review fixes 0.49.1/0.49.2) adds two executable-definition surfaces:
 
 - **Playbooks**: multi-step workflows over named states. Each
   state has a detection predicate; each transition has one
@@ -178,8 +178,9 @@ source is unavailable refuses *before* the action
 a truncated or redaction-filtered accessibility/semantic
 snapshot, and notification detail that is capped (top-50
 `byPackage`) or hidden/policy-filtered, can prove presence but
-never absence — `*Absent` predicates over such sources are
-unverifiable. Overlapping predicates are resolved
+never absence, and a not-found `*Present` predicate over such
+sources is not verified false either — both are unverifiable
+when the target is not found in a truncated/filtered source. Overlapping predicates are resolved
 deterministically: the expected state first — before the goal,
 so a verified step to a non-goal state whose detect overlaps
 the goal's continues the workflow instead of declaring the goal

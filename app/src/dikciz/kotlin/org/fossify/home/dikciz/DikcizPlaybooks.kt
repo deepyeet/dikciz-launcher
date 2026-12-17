@@ -1068,9 +1068,10 @@ internal object DikcizPlaybooks {
                 val text = detect.optString("text")
                 var present = false
                 // B8: a truncated or redaction-filtered snapshot
-                // can prove presence (positive evidence) but never
-                // absence — the matching node may be exactly the
-                // one that was cut or redacted.
+                // can prove presence (positive evidence) but a
+                // not-found result proves neither absence nor a
+                // false Present predicate — the matching node may
+                // be exactly the one that was cut or redacted.
                 var filtered = semantic?.optBoolean("truncated") == true ||
                     semantic?.optBoolean("filtered") == true
                 if (nodes != null) {
@@ -1093,18 +1094,18 @@ internal object DikcizPlaybooks {
                         }
                     }
                 }
-                val absent = kind == "semanticNodeAbsent" && !present
+                val notFound = !present
                 Observation(
                     holds = if (kind == "semanticNodePresent") present
                     else !present,
                     verifiable = semantic != null &&
-                        !(absent && filtered),
+                        !(notFound && filtered),
                     observed = JSONObject().put("present", present)
                         .put("filtered", filtered),
                     unavailableReason = when {
                         semantic == null ->
                             "semantic_snapshot_unavailable"
-                        absent && filtered ->
+                        notFound && filtered ->
                             "semantic_snapshot_filtered"
                         else -> null
                     },
@@ -1123,16 +1124,16 @@ internal object DikcizPlaybooks {
                 val present =
                     findAccessibilityNode(accessibility, detect) != null
                 // B8: node-capped (truncated) or redaction-filtered
-                // trees prove presence, never absence.
+                // trees prove presence; not-found proves neither
+                // absence nor a false Present predicate.
                 val incomplete =
                     accessibility.optBoolean("truncated") ||
                         accessibility.optBoolean("filtered")
-                val absent =
-                    kind == "accessibilityNodeAbsent" && !present
+                val notFound = !present
                 Observation(
                     holds = if (kind == "accessibilityNodePresent") present
                     else !present,
-                    verifiable = !(absent && incomplete),
+                    verifiable = !(notFound && incomplete),
                     observed = JSONObject()
                         .put("available", true)
                         .put("present", present)
@@ -1141,7 +1142,7 @@ internal object DikcizPlaybooks {
                             "packageName",
                             accessibility.optString("packageName"),
                         ),
-                    unavailableReason = if (absent && incomplete) {
+                    unavailableReason = if (notFound && incomplete) {
                         "accessibility_snapshot_truncated"
                     } else {
                         null
@@ -1158,7 +1159,8 @@ internal object DikcizPlaybooks {
                 // B8: byPackage detail is capped (top packages) and
                 // hidden/policy-filtered packages leave the counts.
                 // A package missing from a truncated or filtered
-                // section is not proven absent; a present count is
+                // section is neither proven absent nor a verified
+                // false Present predicate; a present count is
                 // positive evidence and still verifies. The sum
                 // check catches truncation even without the marker.
                 val detailed = byPackage?.keys()?.asSequence()
@@ -1168,7 +1170,7 @@ internal object DikcizPlaybooks {
                     notifications.optBoolean("byPackageTruncated") ||
                         notifications.optBoolean("filtered") ||
                         total > detailed
-                val absent = kind == "notificationAbsent" && count == 0
+                val notFound = count == 0
                 Observation(
                     holds = available && (
                         if (kind == "notificationPresent") {
@@ -1177,7 +1179,7 @@ internal object DikcizPlaybooks {
                             count == 0
                         }
                     ),
-                    verifiable = available && !(absent && incomplete),
+                    verifiable = available && !(notFound && incomplete),
                     observed = JSONObject()
                         .put("available", available)
                         .put("count", count)
@@ -1185,7 +1187,7 @@ internal object DikcizPlaybooks {
                     unavailableReason = when {
                         !available ->
                             "notification_listener_unavailable"
-                        absent && incomplete ->
+                        notFound && incomplete ->
                             "notification_detail_filtered"
                         else -> null
                     },

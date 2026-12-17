@@ -7,6 +7,12 @@ nav_order: 10
 
 # Changelog
 
+## [0.49.2] - 2026-12-18
+
+### Fixed
+
+- T9 residual review blockers. Detection honesty: a `*Present` predicate whose target is not found in a truncated or redaction-filtered accessibility/semantic snapshot, or in capped/hidden/policy-filtered notification detail, is now unverifiable for all three kinds (`accessibilityNodePresent`, `semanticNodePresent`, `notificationPresent`) instead of verified false — an incomplete source proves presence when the target is found, but not-found proves neither absence nor a false Present. Complete sources still verify not-found as false. Advance marker: after a successful `appStateMachineAdvance`, the persisted machine cursor now pins the post-advance re-derivation's journal (`afterMachine.journal`, epoch and head) in both the history-gap reset branch and the normal branch, instead of the stale pre-execution journal. No new commands, grants or Android permissions (325 tools, 27 merged permissions unchanged). See [Playbooks](playbooks.md).
+
 ## [0.49.1] - 2026-12-18
 
 ### Fixed
