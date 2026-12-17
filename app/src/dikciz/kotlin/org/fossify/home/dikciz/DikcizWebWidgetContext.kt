@@ -55,6 +55,45 @@ internal object DikcizWebWidgetContext {
             else -> false
         }
 
+    /**
+     * Title a mutation result may echo for [widget]: null when the
+     * widget names a hidden package and the caller lacks hidden
+     * authority, matching widgetGet/homeGet redaction. A
+     * widgetManage delete addressed only by widgetAddress must
+     * not hand back the (possibly custom) title of a hidden
+     * placed app/provider widget.
+     */
+    fun mutationTitleEcho(
+        widget: HomeWidget,
+        hiddenPackages: Set<String>,
+        maySeeHidden: Boolean,
+    ): String? =
+        if (!maySeeHidden && widgetNamesHidden(widget, hiddenPackages)) {
+            null
+        } else {
+            widget.title
+        }
+
+    /**
+     * Provider component a providerManage result may echo: null
+     * when the provider's package is hidden and the caller lacks
+     * hidden authority. Reconfigure is addressed only by
+     * widgetAddress, so echoing the component would name the
+     * hidden package; add applies the same rule for uniformity.
+     */
+    fun providerComponentEcho(
+        provider: String,
+        hiddenPackages: Set<String>,
+        maySeeHidden: Boolean,
+    ): String? =
+        if (!maySeeHidden &&
+            dikcizPackageOfComponent(provider) in hiddenPackages
+        ) {
+            null
+        } else {
+            provider
+        }
+
     /** Visible group members under a redaction set. */
     fun visibleGroupComponents(
         widget: AppGroupHomeWidget,

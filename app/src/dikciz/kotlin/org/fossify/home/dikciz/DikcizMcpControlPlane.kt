@@ -1893,7 +1893,7 @@ internal class DikcizMcpControlPlane(
                     catalogueOffsetArgument(), catalogueLimitArgument(),
                     ToolArgument(DikcizAutomationControlPlane.KEY_WINDOW_DAYS, "Analytics window in days, 1 to 90. Defaults to the configured frecency window.", SCHEMA_TYPE_INTEGER, false, minimum = 1, maximum = 90),
                     ToolArgument(DikcizAutomationControlPlane.KEY_COMPARE_WINDOW_DAYS, "Previous comparison window in days, 1 to 90. Defaults to windowDays.", SCHEMA_TYPE_INTEGER, false, minimum = 1, maximum = 90),
-                    ToolArgument(DikcizAutomationControlPlane.KEY_UNUSED_SINCE_DAYS, "Keep only apps unused for at least this many days, 1 to 3650.", SCHEMA_TYPE_INTEGER, false, minimum = 1, maximum = 3650),
+                    ToolArgument(DikcizAutomationControlPlane.KEY_UNUSED_SINCE_DAYS, "Keep only apps unused for at least this many days, 1 to 365 (the last-used lookback bound).", SCHEMA_TYPE_INTEGER, false, minimum = 1, maximum = DikcizUsageAnalytics.MAXIMUM_UNUSED_SINCE_DAYS),
                     includeHiddenArgument(),
                 ),
                 true,
@@ -1941,7 +1941,7 @@ internal class DikcizMcpControlPlane(
             ToolDefinition(
                 "dikciz_widget_manage", "Manage Frecency widget",
                 "Widget structure management by widgetAddress from dikciz_home_get or dikciz_widget_get. " +
-                    "action delete: confirm true; provider widgets release their appWidgetId. " +
+                    "action delete: confirm true; provider widgets release their appWidgetId; the echoed title is null for a hidden placed app/provider widget without hidden authority. " +
                     "action patch: at least one of title, enabled, locked, style (object, or null to clear the override), " +
                     "component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), " +
                     "components (appGroup only: 1 to 32 unique components in display order). Title patch also renames provider widgets. " +
@@ -1976,7 +1976,7 @@ internal class DikcizMcpControlPlane(
                 "dikciz_provider_manage", "Manage Android provider widget",
                 "action add: provider component from dikciz_provider_catalogue, optional pageId (default selected) and title. " +
                     "Binding or provider configuration may need the phone owner's approval, so the result state is added, bind_approval_pending or configuration_pending; verify with dikciz_home_get before claiming the widget exists. Only one provider add may be pending. " +
-                    "action reconfigure: widgetAddress of a provider widget with a configuration activity; opens it on the phone and reports configuration_pending. Locked pages/widgets refuse. Blocked in safe mode.",
+                    "action reconfigure: widgetAddress of a provider widget with a configuration activity; opens it on the phone and reports configuration_pending. Locked pages/widgets refuse. The echoed provider component (and default title on add) is null for a hidden provider without hidden authority. Blocked in safe mode.",
                 listOf(
                     manageActionArgument("add or reconfigure"),
                     providerArgument(), pageIDArgument().copy(isRequired = false),

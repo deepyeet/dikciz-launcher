@@ -175,7 +175,9 @@ internal data class DikcizAppUsage(
             val begin = now - windowMilliseconds
             val previousBegin = begin - previousWindowDays.coerceIn(1, 90) * DAY_MILLISECONDS
             val lookbackBegin = now -
-                lookbackDays.coerceIn(1, 365) * DAY_MILLISECONDS
+                lookbackDays.coerceIn(
+                    1, DikcizUsageAnalytics.MAXIMUM_UNUSED_SINCE_DAYS,
+                ) * DAY_MILLISECONDS
             return try {
                 val scanBegin = minOf(
                     if (includePrevious) previousBegin else begin,

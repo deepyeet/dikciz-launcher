@@ -851,6 +851,16 @@ internal object DikcizFrecencySignals {
  * unusedSince filter, the unused lookback, and day coarsening.
  */
 internal object DikcizUsageAnalytics {
+    /**
+     * Largest accepted unusedSinceDays. The last-used lookback
+     * scan is bounded to a year; accepting more (the schema once
+     * allowed 3650) silently truncated the lookback to 365 days
+     * and reported apps used 400 days ago as never-used for
+     * unusedSinceDays above the cap. Validation and the MCP
+     * schema cap at this value instead.
+     */
+    const val MAXIMUM_UNUSED_SINCE_DAYS = 365
+
     /** How far back last-used must be known to answer unusedSince. */
     fun lookbackDays(windowDays: Int, unusedSinceDays: Int?): Int =
         maxOf(windowDays, unusedSinceDays ?: windowDays)

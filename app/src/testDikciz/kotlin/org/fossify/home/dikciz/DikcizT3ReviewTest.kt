@@ -346,7 +346,7 @@ class DikcizT3ReviewTest {
     }
 
     @Test
-    fun stateSnapshotCountsAdjustOnRefilter() {
+    fun stateSnapshotCountsNullOnRefilter() {
         val sections = JSONObject()
             .put("apps", JSONObject()
                 .put("available", true)
@@ -367,9 +367,12 @@ class DikcizT3ReviewTest {
         )
         val apps = filtered.getJSONObject("apps")
         assertEquals(1, apps.getJSONArray("recentlyInstalled").length())
-        assertEquals(9, apps.getInt("launchableCount"))
+        // Stored counts null on re-filter (0.43.2): truncated
+        // per-package detail cannot subtract a hidden package
+        // exactly, so adjusting by listed removals leaked.
+        assertTrue(apps.isNull("launchableCount"))
         val notifications = filtered.getJSONObject("notifications")
-        assertEquals(2, notifications.getInt("count"))
+        assertTrue(notifications.isNull("count"))
         assertFalse(notifications.getJSONObject("byPackage").has("com.hidden"))
     }
 

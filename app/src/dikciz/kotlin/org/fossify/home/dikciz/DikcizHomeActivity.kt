@@ -223,6 +223,20 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private var isWidgetDropPending = false
     private var armedWidgetMoveID: String? = null
     private var activeDialog: AlertDialog? = null
+
+    /**
+     * Package the active dialog acts on, tagged at the app-actions
+     * / destructive / launchable-actions show sites. While that
+     * package is hidden the whole dialog is protected (masked in
+     * every screenshot/stream, semantic tap and gesture gated)
+     * for actors without hidden authority: its buttons carry
+     * generic labels and semantic IDs that per-node hidden
+     * matching cannot see.
+     */
+    private var activeDialogHiddenPackage: String? = null
+
+    /** Cached whole-dialog hidden flag; refreshed on every publish. */
+    private var activeDialogReferencesHidden: Boolean = false
     private var pendingWidgetMove: PendingWidgetMove? = null
     private var pageAutomationViewCapture: MutableMap<String, View>? = null
     private var pageBeingBuilt: HomePage? = null
@@ -5086,6 +5100,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun automationNodes(): JSONArray {
+        // Live whole-dialog flag for node redaction below.
+        refreshActiveDialogReferencesHidden()
         refreshProviderAutomationViews()
         return JSONArray().apply {
             automationViews
@@ -5224,16 +5240,70 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     /**
+     * Whether the showing dialog references a hidden app, whole:
+     * tagged with a now-hidden package at its show site
+     * (app-actions / destructive / launchable-actions), or its
+     * rendered text names a hidden package, label or custom
+     * placed-widget title (hidden-apps list, group/editor
+     * dialogs). Recomputed live so hiding/unhiding while the
+     * dialog is open takes effect without waiting for a render.
+     */
+    private fun computeActiveDialogReferencesHidden(): Boolean {
+        val dialog = activeDialog?.takeIf { it.isShowing } ?: return false
+        val hidden = hiddenPackages()
+        if (hidden.isEmpty()) return false
+        if (activeDialogHiddenPackage in hidden) return true
+        val decor = dialog.window?.decorView ?: return false
+        val needles = hidden.toList() +
+            launchableApps()
+                .filter { it.component.packageName in hidden }
+                .map { it.label } + hiddenPlacedWidgetTitles()
+        val texts = mutableListOf<String>()
+        fun collect(view: View) {
+            view.contentDescription?.toString()?.let(texts::add)
+            (view as? TextView)?.text?.toString()?.let(texts::add)
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) {
+                    collect(view.getChildAt(index))
+                }
+            }
+        }
+        collect(decor)
+        return dikcizTextReferencesHidden(texts, needles)
+    }
+
+    /** Refresh the cached whole-dialog flag; returns it. */
+    private fun refreshActiveDialogReferencesHidden(): Boolean {
+        activeDialogReferencesHidden = computeActiveDialogReferencesHidden()
+        return activeDialogReferencesHidden
+    }
+
+    /**
      * Whether a semantic node names a hidden app, by ID or by the
      * view's own text. Semantic IDs embed components for drawer,
      * group members, chrome app shortcuts and command entries, so
      * a package substring check covers them; text matching covers
      * dialogs and the hidden-apps settings list. Label collisions
-     * over-redact, which is the safe direction.
+     * over-redact, which is the safe direction. Every node inside
+     * a hidden-referencing dialog counts, whatever its own label:
+     * app-action buttons are generic ("Uninstall", "Confirm")
+     * with generic semantic IDs.
      */
     private fun referencesHiddenApp(semanticID: String, view: View?): Boolean {
         val hidden = hiddenPackages()
         if (hidden.isEmpty()) return false
+        if (activeDialogReferencesHidden) {
+            val dialogDecor = activeDialog?.window?.decorView
+            if (dialogDecor != null && view?.rootView === dialogDecor) {
+                return true
+            }
+            if (semanticID.startsWith(SEMANTIC_APP_ACTION_PREFIX) ||
+                semanticID == SEMANTIC_APP_HIDE_TOGGLE ||
+                semanticID == SEMANTIC_DIALOG_CLOSE
+            ) {
+                return true
+            }
+        }
         if (semanticID.startsWith(SEMANTIC_HIDDEN_APP_UNHIDE_PREFIX)) return true
         if (hidden.any { semanticID.contains(it) }) return true
         // Placed widget IDs (widget:<id>[:action...], appearance and
@@ -5267,6 +5337,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun requireHiddenTapAuthority(semanticID: String) {
         if (actorMaySeeHidden()) return
+        // Live whole-dialog flag: an app hidden after its
+        // app-actions dialog opened gates the dialog's generic
+        // buttons even if no render republished since.
+        if (refreshActiveDialogReferencesHidden()) {
+            publishHiddenAppProtection()
+        }
         val view = automationViews[semanticID]
         if (referencesHiddenApp(semanticID, view)) {
             throw DikcizAutomationRequestException(
@@ -6616,7 +6692,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 if (!request.optBoolean(DikcizAutomationControlPlane.KEY_CONFIRM)) {
                     throw launcherFailure("confirmation_required", "widgetManage delete requires confirm true")
                 }
-                var deletedTitle = ""
+                var deletedTitle: String? = ""
                 var deletedType = ""
                 if (!updateConfiguration { current ->
                         val page = current.pages.firstOrNull { it.id == target.pageID }
@@ -6625,7 +6701,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             ?: throw launcherFailure("widget_not_found", "Widget address does not exist")
                         if (page.locked) throw launcherFailure("page_locked", "Page is locked")
                         if (widget.locked) throw launcherFailure("widget_locked", "Widget is locked")
-                        deletedTitle = widget.title
+                        // Mutation echo redaction: deleting by
+                        // address must not return a hidden placed
+                        // widget's (custom) title without hidden
+                        // authority, matching widgetGet.
+                        deletedTitle = DikcizWebWidgetContext.mutationTitleEcho(
+                            widget,
+                            current.frecency.hiddenPackages,
+                            DikcizActorPipeline.maySeeHidden(command.actor),
+                        )
                         deletedType = widget.typeReferenceValue()
                         current.replacePage(page.id) { currentPage ->
                             currentPage.copy(
@@ -6642,7 +6726,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     .put("deletedWidgetAddress", address)
                     .put("deletedWidgetId", target.widgetID)
                     .put(DikcizAutomationControlPlane.KEY_PAGE_ID, target.pageID)
-                    .put(DikcizAutomationControlPlane.KEY_TITLE, deletedTitle)
+                    .put(
+                        DikcizAutomationControlPlane.KEY_TITLE,
+                        deletedTitle ?: JSONObject.NULL,
+                    )
                     .put("type", deletedType)
             }
             DikcizAutomationControlPlane.ACTION_PATCH -> patchAutomationWidget(request, target, action)
@@ -7113,11 +7200,26 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 JSONObject()
                     .put(DikcizAutomationControlPlane.KEY_ACTION, action)
                     .put("state", bindState)
-                    .put(DikcizAutomationControlPlane.KEY_PROVIDER, widget.provider)
+                    // Mutation echo redaction: a hidden provider's
+                    // component (and its default title) does not
+                    // ride the result without hidden authority.
+                    .put(
+                        DikcizAutomationControlPlane.KEY_PROVIDER,
+                        DikcizWebWidgetContext.providerComponentEcho(
+                            widget.provider, hiddenPackages(),
+                            DikcizActorPipeline.maySeeHidden(command.actor),
+                        ) ?: JSONObject.NULL,
+                    )
                     .put(DikcizAutomationControlPlane.KEY_PAGE_ID, page.id)
                     .put("widgetId", widget.id)
                     .put("appWidgetId", widget.appWidgetID)
-                    .put(DikcizAutomationControlPlane.KEY_TITLE, widget.title)
+                    .put(
+                        DikcizAutomationControlPlane.KEY_TITLE,
+                        DikcizWebWidgetContext.mutationTitleEcho(
+                            widget, hiddenPackages(),
+                            DikcizActorPipeline.maySeeHidden(command.actor),
+                        ) ?: JSONObject.NULL,
+                    )
                     .put("configurable", providerInfo.configure != null)
             }
             DikcizAutomationControlPlane.ACTION_RECONFIGURE -> {
@@ -7163,7 +7265,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     .put(DikcizAutomationControlPlane.KEY_ACTION, action)
                     .put("state", "configuration_pending")
                     .put(DikcizAutomationControlPlane.KEY_WIDGET_ADDRESS, address)
-                    .put(DikcizAutomationControlPlane.KEY_PROVIDER, widget.provider)
+                    // Addressed by widgetAddress only: echoing the
+                    // component would name a hidden package.
+                    .put(
+                        DikcizAutomationControlPlane.KEY_PROVIDER,
+                        DikcizWebWidgetContext.providerComponentEcho(
+                            widget.provider, hiddenPackages(),
+                            DikcizActorPipeline.maySeeHidden(command.actor),
+                        ) ?: JSONObject.NULL,
+                    )
             }
             else -> throw automationFailure("unsupported providerManage action")
         }
@@ -7977,6 +8087,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun findAutomationView(command: DikcizAutomationCommand): JSONObject {
         val semanticID = command.request.getString(DikcizAutomationControlPlane.KEY_SEMANTIC_ID)
+        refreshActiveDialogReferencesHidden()
         if (!actorMaySeeHidden() &&
             referencesHiddenApp(semanticID, automationViews[semanticID])
         ) {
@@ -8183,6 +8294,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun setAutomationText(command: DikcizAutomationCommand): JSONObject {
         val semanticID = command.request.getString(DikcizAutomationControlPlane.KEY_SEMANTIC_ID)
+        requireHiddenTapAuthority(semanticID)
         if (DikcizAgentCards.isCardSemanticId(semanticID)) {
             throw DikcizAutomationRequestException(
                 DikcizActorPipeline.ERROR_DENIED,
@@ -8752,9 +8864,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             // The dialog overlay draws AFTER home masking, so a
             // dialog naming a hidden app (app actions, hidden-apps
             // list, group contents, editor) would re-leak it in
-            // pixels. Mask the whole dialog when its rendered text
-            // references a hidden package/label/custom title, and
-            // mask any registered hidden views inside it.
+            // pixels. Mask the whole dialog when the published
+            // active-dialog flag says it references a hidden app
+            // (tagged package, refreshed live) or its rendered
+            // text references a hidden package/label/custom title,
+            // and mask any registered hidden views inside it.
             if (!actorMaySeeHidden() && hiddenPackages().isNotEmpty()) {
                 val needles = hiddenPackages().toList() +
                     launchableApps()
@@ -8774,7 +8888,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 val paint = android.graphics.Paint().apply {
                     color = android.graphics.Color.BLACK
                 }
-                if (dikcizTextReferencesHidden(texts, needles)) {
+                val wholeDialogHidden =
+                    (dialog === activeDialog &&
+                        refreshActiveDialogReferencesHidden()) ||
+                        dikcizTextReferencesHidden(texts, needles)
+                if (wholeDialogHidden) {
                     val rect = dikcizDockMaskRect(
                         overlayLocation[0] - rootLocation[0],
                         overlayLocation[1] - rootLocation[1],
@@ -9110,6 +9228,25 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         homeConfiguration?.let {
             DikcizHiddenApps.remember(it.frecency.hiddenPackages)
         }
+        // Whole-dialog bounds + hidden flag, always published
+        // (null/false clears a dismissed dialog) so display
+        // screenshots/streams mask it and gestures/accessibility
+        // actions inside it gate, for actors without hidden
+        // authority. Bounds are the decor's screen rectangle.
+        val dialogReferencesHidden = refreshActiveDialogReferencesHidden()
+        val dialogBounds = activeDialog?.takeIf { it.isShowing }
+            ?.window?.decorView?.takeIf { it.width > 0 && it.height > 0 }
+            ?.let { decor ->
+                val location = IntArray(2)
+                decor.getLocationOnScreen(location)
+                Rect(
+                    location[0], location[1],
+                    location[0] + decor.width, location[1] + decor.height,
+                )
+            }
+        DikcizAccessibilityAutomation.publishActiveDialog(
+            dialogBounds, dialogReferencesHidden,
+        )
         if (hidden.isEmpty()) {
             DikcizAccessibilityAutomation.publishHiddenApps(
                 emptyList(), emptyList(),
@@ -9925,7 +10062,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             publishAutomationUIRendered()
         }
-        showActiveDialog(dialog) {
+        showActiveDialog(
+            dialog,
+            hiddenPackage = application.component.packageName,
+        ) {
             clearCommandSheetAutomationViews()
             publishAutomationUIRendered()
         }
@@ -10817,6 +10957,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .create()
         showActiveDialog(
             dialog,
+            hiddenPackage = application.component.packageName,
             onShown = {
                 actionButtons.forEach { (action, button) ->
                     registerAutomationView(appActionSemanticID(action), button)
@@ -10953,7 +11094,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             publishAutomationUIRendered()
         }
-        showActiveDialog(dialog) {
+        showActiveDialog(
+            dialog,
+            hiddenPackage = application.component.packageName,
+        ) {
             clearAppActionAutomationViews()
             publishAutomationUIRendered()
         }
@@ -10987,7 +11131,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             publishAutomationUIRendered()
         }
-        showActiveDialog(dialog) {
+        showActiveDialog(
+            dialog,
+            hiddenPackage = application.component.packageName,
+        ) {
             clearAppActionAutomationViews()
             publishAutomationUIRendered()
         }
@@ -13878,11 +14025,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun showActiveDialog(
         dialog: AlertDialog,
+        hiddenPackage: String? = null,
         onShown: () -> Unit = {},
         onDismiss: () -> Unit = {},
     ) {
         activeDialog?.dismiss()
         activeDialog = dialog
+        activeDialogHiddenPackage = hiddenPackage
+        activeDialogReferencesHidden = false
         dialog.setOnDismissListener {
             if (activeDialog === dialog) {
                 automationViews.remove(SEMANTIC_DIALOG_CLOSE)
@@ -13890,12 +14040,26 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             onDismiss()
             if (activeDialog === dialog) {
                 activeDialog = null
+                activeDialogHiddenPackage = null
+                activeDialogReferencesHidden = false
             }
             publishAutomationUIRendered()
         }
         dialog.show()
         DikcizUiStyle.dialog(dialog)
         registerDialogCloseAutomationView(dialog)
+        // Dialog bounds settle after the first layout pass, which
+        // can follow the publish below; republish on layout (and
+        // once posted) so the published whole-dialog rectangle is
+        // the drawn one, never a pre-layout empty/stale rect.
+        dialog.window?.decorView?.let { decor ->
+            decor.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                if (activeDialog === dialog) publishHiddenAppProtection()
+            }
+            decor.post {
+                if (activeDialog === dialog) publishHiddenAppProtection()
+            }
+        }
         onShown()
         publishAutomationUIRendered()
     }

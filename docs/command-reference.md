@@ -12381,7 +12381,7 @@ WebView invocation: `await dikciz.command("usageAnalytics", fields)`. Headless J
 | `includeHidden` | No | `boolean` | `Not declared` | Include hidden apps (flagged hidden). Defaults to false. Requires frecency/hidden authority; plain apps.read/launcher.read holders are denied. |
 | `limit` | No | `integer` | `512` | Maximum entries to return. Defaults to 512. {"minimum": 1, "maximum": 512} |
 | `offset` | No | `integer` | `0` | Entries to skip. Defaults to 0; follow nextOffset while hasMore. {"minimum": 0, "maximum": 100000} |
-| `unusedSinceDays` | No | `integer` | `Not declared` | Keep only apps unused for at least this many days, 1 to 3650. {"minimum": 1, "maximum": 3650} |
+| `unusedSinceDays` | No | `integer` | `Not declared` | Keep only apps unused for at least this many days, 1 to 365 (the last-used lookback bound). {"minimum": 1, "maximum": 365} |
 | `windowDays` | No | `integer` | `Not declared` | Analytics window in days, 1 to 90. Defaults to the configured frecency window. {"minimum": 1, "maximum": 90} |
 
 
@@ -12422,8 +12422,8 @@ WebView invocation: `await dikciz.command("usageAnalytics", fields)`. Headless J
       "minimum": 1
     },
     "unusedSinceDays": {
-      "description": "Keep only apps unused for at least this many days, 1 to 3650.",
-      "maximum": 3650,
+      "description": "Keep only apps unused for at least this many days, 1 to 365 (the last-used lookback bound).",
+      "maximum": 365,
       "type": "integer",
       "minimum": 1
     },

@@ -59,7 +59,9 @@ internal object DikcizStateSnapshot {
             TYPE_DIFF, "dikciz_state_diff",
             "Diff two of your state snapshots (fromId/toId) or two client-supplied documents (from/to, each " +
                 "capped at 256 KiB). Stored snapshots are re-filtered under your current authority before " +
-                "diffing. Output is capped and reports truncated plus per-cap counts. Explicit command.stateDiff grant only.",
+                "diffing; without hidden authority, aggregate apps/notifications counts in stored snapshots " +
+                "null out when a hide list applies (truncated per-package detail cannot subtract a hidden " +
+                "package exactly). Output is capped and reports truncated plus per-cap counts. Explicit command.stateDiff grant only.",
             mapOf(
                 "fromId" to text(36),
                 "toId" to text(36),
@@ -130,11 +132,26 @@ internal object DikcizStateSnapshot {
      * Re-filter a captured sections document under current authority.
      * Sections the caller may no longer read collapse to the same
      * unavailable shape capture would have produced.
+     *
+     * [countsMayIncludeHidden] is true for stored snapshots: their
+     * aggregate counts were captured under an earlier hide list /
+     * authority, and the stored per-package detail is truncated
+     * (recentlyInstalled is the newest 20 packages,
+     * notifications byPackage the top 50), so a hidden package's
+     * contribution cannot be subtracted exactly — a hidden app
+     * with several launchable components, or notifications beyond
+     * the byPackage cut, would leave a count that still includes
+     * it and leaks its presence by difference. Such counts null
+     * out on re-filter whenever a hide list applies. Fresh
+     * capture passes false: its sections were just built under
+     * the same hide list, so their counts already exclude hidden
+     * packages exactly and stay numeric.
      */
     internal fun filterSections(
         sections: JSONObject,
         actor: DikcizActor?,
         hiddenPackages: Set<String> = emptySet(),
+        countsMayIncludeHidden: Boolean = true,
     ): JSONObject {
         val result = JSONObject(sections.toString())
         // An app hidden after capture must leave stored sections on
@@ -144,42 +161,26 @@ internal object DikcizStateSnapshot {
                 val recent = apps.optJSONArray("recentlyInstalled")
                 if (recent != null) {
                     val kept = JSONArray()
-                    var removed = 0
                     for (index in 0 until recent.length()) {
                         val entry = recent.optJSONObject(index) ?: continue
                         if (entry.optString("package") !in hiddenPackages) {
                             kept.put(entry)
-                        } else {
-                            removed += 1
                         }
                     }
                     apps.put("recentlyInstalled", kept)
-                    // Counts adjust with removals: a stale
-                    // launchableCount would leak how many hidden
-                    // apps were in the captured set.
-                    if (removed > 0 && apps.has("launchableCount")) {
-                        apps.put(
-                            "launchableCount",
-                            (apps.optInt("launchableCount") - removed)
-                                .coerceAtLeast(kept.length()),
-                        )
-                    }
+                }
+                if (countsMayIncludeHidden && apps.has("launchableCount")) {
+                    apps.put("launchableCount", JSONObject.NULL)
                 }
             }
             result.optJSONObject("notifications")?.let { notifications ->
                 notifications.optJSONObject("byPackage")?.let { byPackage ->
-                    var removedCount = 0
                     hiddenPackages.forEach { packageName ->
-                        removedCount += byPackage.optInt(packageName)
                         byPackage.remove(packageName)
                     }
-                    if (removedCount > 0 && notifications.has("count")) {
-                        notifications.put(
-                            "count",
-                            (notifications.optInt("count") - removedCount)
-                                .coerceAtLeast(0),
-                        )
-                    }
+                }
+                if (countsMayIncludeHidden && notifications.has("count")) {
+                    notifications.put("count", JSONObject.NULL)
                 }
             }
             result.optJSONObject("foreground")?.let { foreground ->
@@ -238,8 +239,11 @@ internal object DikcizStateSnapshot {
                 },
             )
         }
+        // Fresh capture: sections were just built under this hide
+        // list, so counts already exclude hidden packages.
         val filtered = filterSections(
             sections, actor, DikcizHiddenApps.visibleTo(context, actor),
+            countsMayIncludeHidden = false,
         )
         val id = UUID.randomUUID().toString()
         val at = System.currentTimeMillis()
@@ -499,6 +503,7 @@ internal object DikcizStateSnapshot {
         }
         return filterSections(
             sections, actor, DikcizHiddenApps.visibleTo(context, actor),
+            countsMayIncludeHidden = false,
         )
     }
 

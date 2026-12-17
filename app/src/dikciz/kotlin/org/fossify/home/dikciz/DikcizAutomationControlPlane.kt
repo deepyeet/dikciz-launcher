@@ -1394,7 +1394,10 @@ internal class DikcizAutomationControlPlane(
             )
         }
         if (request.has(KEY_UNUSED_SINCE_DAYS)) {
-            request.requireBoundedInt(KEY_UNUSED_SINCE_DAYS, 1, 3650)
+            request.requireBoundedInt(
+                KEY_UNUSED_SINCE_DAYS, 1,
+                DikcizUsageAnalytics.MAXIMUM_UNUSED_SINCE_DAYS,
+            )
         }
         if (request.has(KEY_INCLUDE_HIDDEN)) {
             request.requireBooleanField(KEY_INCLUDE_HIDDEN)

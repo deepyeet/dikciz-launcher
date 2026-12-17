@@ -7,6 +7,12 @@ nav_order: 10
 
 # Changelog
 
+## [0.43.2] - 2026-12-17
+
+### Fixed
+
+- T3 re-review residual blockers (no new commands or Android permissions; merged total stays 21). Whole-dialog hidden protection: the home activity publishes the active dialog's bounds plus a hidden-referencing flag (tagged at the app-actions/destructive/launchable-actions show sites, or rendered text naming a hidden package/label/custom title), and display screenshots/streams mask the whole dialog, launcher screenshots mask on the flag, and semantic tap/long-press/set-text, accessibility action/snapshot and gestures inside the dialog gate/redact for actors without hidden authority — the dialog's generic Uninstall/Confirm buttons and semantic IDs no longer slip per-node matching. Mutation echoes redact: `widgetManage` delete returns a null title for a hidden placed app/provider widget, and `providerManage` add/reconfigure returns a null provider component (and null default title on add) for a hidden provider, without hidden authority. State-snapshot aggregate counts (`launchableCount`, notifications `count`) null out when a stored snapshot is re-filtered under a hide list, because truncated per-package detail cannot subtract a hidden package exactly; fresh capture counts stay numeric. `usageAnalytics` `unusedSinceDays` is capped at 365 in validation and schema, matching the last-used lookback bound instead of silently truncating larger requests.
+
 ## [0.43.1] - 2026-12-17
 
 ### Fixed

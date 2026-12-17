@@ -230,6 +230,39 @@ internal fun dikcizAccessibilityNodeHiddenRedacted(
     parentHiddenRedacted: Boolean,
 ): Boolean = parentHiddenRedacted || ownTextReferencesHidden
 
+/**
+ * Whether two screen rectangles ([left, top, right, bottom])
+ * overlap with positive area. Malformed or empty rectangles never
+ * intersect. Pure for tests.
+ */
+internal fun dikcizBoundsIntersect(first: IntArray, second: IntArray): Boolean {
+    if (first.size != DOCK_BOUNDS_FIELD_COUNT ||
+        second.size != DOCK_BOUNDS_FIELD_COUNT
+    ) {
+        return false
+    }
+    return first[0] < second[2] && second[0] < first[2] &&
+        first[1] < second[3] && second[1] < first[3] &&
+        first[2] > first[0] && first[3] > first[1] &&
+        second[2] > second[0] && second[3] > second[1]
+}
+
+/**
+ * The active-dialog rectangle to mask/gate whole for an actor:
+ * the published bounds only when the dialog references a hidden
+ * app and the actor lacks hidden authority. An app-actions or
+ * destructive-confirm dialog for a hidden app carries generic
+ * button labels ("Uninstall", "Confirm") and generic semantic
+ * IDs, so per-node/per-view hidden matching misses its buttons;
+ * the whole dialog is the unit of protection. Pure for tests.
+ */
+internal fun dikcizHiddenDialogBounds(
+    dialogBounds: IntArray?,
+    dialogReferencesHidden: Boolean,
+    allowHidden: Boolean,
+): IntArray? =
+    if (dialogReferencesHidden && !allowHidden) dialogBounds else null
+
 private const val DOCK_BOUNDS_FIELD_COUNT = 4
 
 internal class DikcizAccessibilityAutomationService : AccessibilityService() {
@@ -328,6 +361,40 @@ internal object DikcizAccessibilityAutomation {
         hiddenAppTexts = texts
         hiddenAppBoundsInScreen = bounds.map { Rect(it) }
     }
+
+    /**
+     * Active-dialog protection (T3 re-review): the home activity
+     * publishes the showing dialog's screen bounds plus whether it
+     * references a hidden app (tagged at the app-actions /
+     * destructive / hidden-apps show sites, or its rendered text
+     * names a hidden package/label/custom title). Display
+     * screenshots and streams mask the whole rectangle, gestures
+     * and accessibility actions inside it are denied, and
+     * accessibility snapshot nodes inside it redact — all for
+     * actors without hidden authority, and only while a Frecency
+     * window is foreground. Null bounds / false flag when no
+     * dialog is showing.
+     */
+    @Volatile
+    private var activeDialogBoundsInScreen: Rect? = null
+
+    @Volatile
+    private var activeDialogReferencesHidden: Boolean = false
+
+    fun publishActiveDialog(bounds: Rect?, referencesHidden: Boolean) {
+        activeDialogBoundsInScreen = bounds?.let { Rect(it) }
+        activeDialogReferencesHidden = referencesHidden && bounds != null
+    }
+
+    /** Whole-dialog rectangle to mask/gate for this actor, if any. */
+    private fun hiddenDialogBounds(allowHidden: Boolean): Rect? =
+        dikcizHiddenDialogBounds(
+            activeDialogBoundsInScreen?.let { bounds ->
+                intArrayOf(bounds.left, bounds.top, bounds.right, bounds.bottom)
+            },
+            activeDialogReferencesHidden,
+            allowHidden,
+        )?.let { bounds -> Rect(bounds[0], bounds[1], bounds[2], bounds[3]) }
 
     fun connect(service: DikcizAccessibilityAutomationService) {
         this.service = service
@@ -484,6 +551,12 @@ internal object DikcizAccessibilityAutomation {
         val maskRects = listOfNotNull(
             if (maskDock) dockBoundsInScreen else null,
             if (maskAgentCards) agentCardBoundsInScreen else null,
+            // Whole hidden-referencing dialog (app actions /
+            // destructive confirm): its title/message name the
+            // hidden app but no registered view carries those
+            // bounds, so per-view masking leaked them. Streams
+            // share this path.
+            hiddenDialogBounds(allowHidden = !maskHidden),
         ) + if (maskHidden) hiddenAppBoundsInScreen else emptyList()
         return if (maskRects.isEmpty()) {
             bitmap
@@ -678,9 +751,18 @@ internal object DikcizAccessibilityAutomation {
                 gesture = gesture,
                 allowHidden = allowHidden,
                 foregroundIsFrecency = isDikcizPackage(root.packageName?.toString()),
+                // Whole hidden-referencing dialog included: a
+                // press on its generic Confirm/Uninstall button
+                // acts on the hidden app.
                 hiddenBounds = hiddenAppBoundsInScreen.map { bounds ->
                     intArrayOf(bounds.left, bounds.top, bounds.right, bounds.bottom)
-                },
+                } + listOfNotNull(
+                    hiddenDialogBounds(allowHidden)?.let { bounds ->
+                        intArrayOf(
+                            bounds.left, bounds.top, bounds.right, bounds.bottom,
+                        )
+                    },
+                ),
                 pixelsPerMillimetre = dockGatePixelsPerMillimetre(
                     metrics.xdpi,
                     metrics.densityDpi,
@@ -1012,6 +1094,16 @@ internal object DikcizAccessibilityAutomation {
         } else {
             emptyList()
         }
+        // Whole hidden-referencing dialog: every node inside its
+        // bounds redacts, including generic action buttons whose
+        // own text names nothing.
+        val hiddenDialog = if (redactHidden &&
+            isDikcizPackage(root.packageName?.toString())
+        ) {
+            hiddenDialogBounds(allowHidden = false)
+        } else {
+            null
+        }
         val nodes = JSONArray()
         val nodeFingerprints = linkedMapOf<String, String>()
         val queue = ArrayDeque<AccessibilityPendingNode>()
@@ -1037,15 +1129,30 @@ internal object DikcizAccessibilityAutomation {
                     pending.node.viewIdResourceName,
                     pending.agentCardsRedacted,
                 )
-            val hiddenRedacted = dikcizAccessibilityNodeHiddenRedacted(
-                ownTextReferencesHidden = hiddenTexts.isNotEmpty() &&
-                    dikcizTextReferencesHidden(
-                        listOfNotNull(
-                            pending.node.text?.toString(),
-                            pending.node.contentDescription?.toString(),
-                        ),
-                        hiddenTexts,
+            val nodeInHiddenDialog = hiddenDialog != null && run {
+                val nodeBounds = Rect()
+                pending.node.getBoundsInScreen(nodeBounds)
+                dikcizBoundsIntersect(
+                    intArrayOf(
+                        nodeBounds.left, nodeBounds.top,
+                        nodeBounds.right, nodeBounds.bottom,
                     ),
+                    intArrayOf(
+                        hiddenDialog.left, hiddenDialog.top,
+                        hiddenDialog.right, hiddenDialog.bottom,
+                    ),
+                )
+            }
+            val hiddenRedacted = dikcizAccessibilityNodeHiddenRedacted(
+                ownTextReferencesHidden = nodeInHiddenDialog ||
+                    (hiddenTexts.isNotEmpty() &&
+                        dikcizTextReferencesHidden(
+                            listOfNotNull(
+                                pending.node.text?.toString(),
+                                pending.node.contentDescription?.toString(),
+                            ),
+                            hiddenTexts,
+                        )),
                 parentHiddenRedacted = pending.hiddenRedacted,
             )
             nodes.put(
@@ -1240,13 +1347,36 @@ internal object DikcizAccessibilityAutomation {
 
     /**
      * True when this node, an ancestor, or a descendant names a
-     * hidden app (published texts), or its bounds intersect a
-     * published hidden bound. Ancestor/descendant checks cover
-     * container nodes whose label lives on a child.
+     * hidden app (published texts), its bounds intersect a
+     * published hidden bound, or it sits inside the published
+     * hidden-referencing active dialog (whole-dialog gate: the
+     * dialog's generic buttons name nothing themselves).
+     * Ancestor/descendant checks cover container nodes whose
+     * label lives on a child.
      */
     private fun AccessibilityNodeInfo.referencesHiddenApp(): Boolean {
-        if (hiddenAppTexts.isEmpty() && hiddenAppBoundsInScreen.isEmpty()) {
+        val dialogBounds = hiddenDialogBounds(allowHidden = false)
+        if (hiddenAppTexts.isEmpty() && hiddenAppBoundsInScreen.isEmpty() &&
+            dialogBounds == null
+        ) {
             return false
+        }
+        if (dialogBounds != null) {
+            val nodeBounds = Rect()
+            getBoundsInScreen(nodeBounds)
+            if (dikcizBoundsIntersect(
+                    intArrayOf(
+                        nodeBounds.left, nodeBounds.top,
+                        nodeBounds.right, nodeBounds.bottom,
+                    ),
+                    intArrayOf(
+                        dialogBounds.left, dialogBounds.top,
+                        dialogBounds.right, dialogBounds.bottom,
+                    ),
+                )
+            ) {
+                return true
+            }
         }
         var current: AccessibilityNodeInfo? = this
         var depth = 0
