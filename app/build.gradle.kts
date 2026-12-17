@@ -131,6 +131,16 @@ android {
         includeInApk = false
     }
 
+    testOptions {
+        unitTests.all {
+            // Docs discovery dump (DikcizT7Test): only when the
+            // invoking build passes the property explicitly.
+            System.getProperty("dikciz.docsDiscoveryDir")?.let { dir ->
+                systemProperty("dikciz.docsDiscoveryDir", dir)
+            }
+        }
+    }
+
     androidResources {
         @Suppress("UnstableApiUsage")
         generateLocaleConfig = true
