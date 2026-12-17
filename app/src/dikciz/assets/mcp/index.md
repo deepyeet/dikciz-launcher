@@ -1,4 +1,4 @@
-# Dikciz task index
+# Frecency task index
 
 Search with dikciz_search_query; read relevant URIs. [Search](dikciz://docs/guides/search).
 

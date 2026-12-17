@@ -334,6 +334,6 @@ internal class DikcizMicrophoneStream(
         private const val MESSAGE_READ = "Android microphone read failed"
         private const val MESSAGE_ALIGNMENT = "Android returned an incomplete PCM frame"
         private const val MESSAGE_CAPTURE = "Android microphone capture failed"
-        private const val MESSAGE_CLEANUP = "Microphone release was not confirmed; restart Dikciz before another capture"
+        private const val MESSAGE_CLEANUP = "Microphone release was not confirmed; restart Frecency before another capture"
     }
 }

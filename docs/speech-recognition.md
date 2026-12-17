@@ -22,11 +22,11 @@ All ordinary HTTP, WebSocket, MCP, HTML and Lua calls share validation, Android 
 
 ## Availability and privacy
 
-Check `recognitionAvailable` and `onDeviceAvailable` in status before starting. They report the installed Android recognition services, not a built-in Dikciz model. `listening` describes an active Dikciz recognition request. A language model may still be unavailable even when its service exists.
+Check `recognitionAvailable` and `onDeviceAvailable` in status before starting. They report the installed Android recognition services, not a built-in Frecency model. `listening` describes an active Frecency recognition request. A language model may still be unavailable even when its service exists.
 
 `mode` defaults to `onDevice`. This strictly uses Android's on-device recognition service and never falls back to the system network recognizer. It fails with `speech_on_device_unavailable` if unsupported. `mode: system` explicitly selects the installed default recognition service, which may send audio to its provider. Provider availability, connectivity and installed language models determine its behavior.
 
-Open Dikciz before starting. Android microphone permission and foreground eligibility are required. Missing permission uses `native_permission_cameraAndMicrophone` and the common `permissionRequest`; use `autoRequestPermissions: true` for owner review, then explicitly retry. Recognition does not grant access or click Android consent automatically.
+Open Frecency before starting. Android microphone permission and foreground eligibility are required. Missing permission uses `native_permission_cameraAndMicrophone` and the common `permissionRequest`; use `autoRequestPermissions: true` for owner review, then explicitly retry. Recognition does not grant access or click Android consent automatically.
 
 ## Request and result
 
@@ -46,7 +46,7 @@ Recognition is one utterance, not an always-listening assistant. This command do
 
 `speechSpeak` accepts optional `voiceName`, `language`, `ratePercent` and `pitchPercent` alongside text and timeout. Defaults preserve the engine's voice selection with rate and pitch at 100 percent. Rate and pitch accept 25 through 400. An explicit voice takes precedence over language; choose a returned name. Network-required voices may send text to the engine provider. Unsupported language, missing voice and rejected configuration return distinct errors.
 
-`speechStop` / `dikciz_speech_stop` stops active Dikciz output. It returns `cancelled`, or `idle` when no pending utterance exists; the original speak call returns `speech_cancelled`. A cancelled request may still be releasing its engine briefly, so wait for its result before starting another. Output completion is the Android engine callback, not acoustic proof that the speaker was audible.
+`speechStop` / `dikciz_speech_stop` stops active Frecency output. It returns `cancelled`, or `idle` when no pending utterance exists; the original speak call returns `speech_cancelled`. A cancelled request may still be releasing its engine briefly, so wait for its result before starting another. Output completion is the Android engine callback, not acoustic proof that the speaker was audible.
 
 ## Saved speech audio
 
@@ -61,7 +61,7 @@ Recognition is one utterance, not an always-listening assistant. This command do
 | `speech_no_input`, `speech_no_match` | No speech or no recognized match. |
 | `speech_audio_error`, `speech_client_error`, `speech_server_error`, `speech_server_disconnected`, `speech_too_many_requests` | Android recognizer failure. |
 | `speech_network_error`, `speech_network_timeout` | System provider could not complete its network work. |
-| `speech_timeout`, `speech_cancelled` | Dikciz deadline or explicit cancellation. |
+| `speech_timeout`, `speech_cancelled` | Frecency deadline or explicit cancellation. |
 | `speech_service_timeout`, `speech_cleanup_timeout` | Main-thread discovery or cleanup did not finish within five seconds. |
 | `speech_start_failed`, `native_access_denied` | Android rejected startup. |
 | `speech_android_error_<number>` | Additional Android provider error. |

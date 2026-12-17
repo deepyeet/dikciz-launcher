@@ -39,7 +39,7 @@ internal class DikcizBluetoothControl(private val context: Context, private val 
 
     fun scan(request: JSONObject): JSONObject {
         val adapter = adapter(scan = true)
-        if (!scanBusy.compareAndSet(false, true)) DikcizNativeCommands.failure("hardware_busy", "A Dikciz Bluetooth scan is already active")
+        if (!scanBusy.compareAndSet(false, true)) DikcizNativeCommands.failure("hardware_busy", "A Frecency Bluetooth scan is already active")
         val result = LinkedHashMap<String, JSONObject>()
         val maximum = request.optInt(KEY_MAXIMUM_DEVICES, DEFAULT_MAXIMUM_DEVICES)
         val complete = CountDownLatch(1)
@@ -135,7 +135,7 @@ internal class DikcizBluetoothControl(private val context: Context, private val 
 
     fun exchange(request: JSONObject): JSONObject {
         val device = adapter().getRemoteDevice(request.getString(KEY_ADDRESS).uppercase(Locale.ROOT))
-        if (!socketBusy.compareAndSet(false, true)) DikcizNativeCommands.failure("hardware_busy", "A Dikciz Bluetooth socket transaction is active")
+        if (!socketBusy.compareAndSet(false, true)) DikcizNativeCommands.failure("hardware_busy", "A Frecency Bluetooth socket transaction is active")
         val expired = AtomicBoolean()
         var connection: android.bluetooth.BluetoothSocket? = null
         var deadline: java.util.concurrent.ScheduledFuture<*>? = null

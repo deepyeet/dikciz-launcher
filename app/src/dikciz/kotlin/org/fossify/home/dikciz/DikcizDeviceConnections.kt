@@ -326,8 +326,8 @@ internal object DikcizDeviceConnections {
         val adapter = context.getSystemService(NfcManager::class.java)?.defaultAdapter
             ?: DikcizNativeCommands.failure("native_unavailable", "NFC hardware unavailable")
         if (!adapter.isEnabled) DikcizNativeCommands.failure("nfc_disabled", "Enable NFC first")
-        val activity = context as? Activity ?: DikcizNativeCommands.failure("capture_foreground_required", "Open Dikciz for NFC")
-        if (!activity.hasWindowFocus()) DikcizNativeCommands.failure("capture_foreground_required", "Open and unlock Dikciz for NFC")
+        val activity = context as? Activity ?: DikcizNativeCommands.failure("capture_foreground_required", "Open Frecency for NFC")
+        if (!activity.hasWindowFocus()) DikcizNativeCommands.failure("capture_foreground_required", "Open and unlock Frecency for NFC")
         if (!DikcizNfcLease.busy.compareAndSet(false, true)) DikcizNativeCommands.failure("hardware_busy", "NFC reader is already owned")
         val active = AtomicBoolean(true)
         val done = CountDownLatch(1)
@@ -367,7 +367,7 @@ internal object DikcizDeviceConnections {
             return object : DikcizDeviceConnection("nfc") {
                 override fun details() = JSONObject().put("technology", techName)
                 override fun exchange(request: JSONObject): JSONObject {
-                    if (owner.get()?.hasWindowFocus() != true) { close(); DikcizNativeCommands.failure("capture_foreground_required", "Keep Dikciz foreground for NFC") }
+                    if (owner.get()?.hasWindowFocus() != true) { close(); DikcizNativeCommands.failure("capture_foreground_required", "Keep Frecency foreground for NFC") }
                     if (!technology.isConnected) { close(); DikcizNativeCommands.failure("nfc_tag_lost", "Present the tag again with a new connection") }
                     val action = request.optString("action", "transceive")
                     val bytes = if (technology is Ndef) {

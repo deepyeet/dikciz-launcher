@@ -53,7 +53,7 @@ internal class DikcizSpeechRecognition(context: Context) {
         val process = ActivityManager.RunningAppProcessInfo()
         ActivityManager.getMyMemoryState(process)
         if (process.importance > ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) {
-            DikcizNativeCommands.failure("capture_foreground_required", "Open Dikciz before microphone speech recognition")
+            DikcizNativeCommands.failure("capture_foreground_required", "Open Frecency before microphone speech recognition")
         }
     }
 

@@ -37,7 +37,7 @@ Call `speechModelStatus` / `dikciz_speech_model_status` from another connection 
 
 A single support/model request owns the provider slot. A concurrent language query or model request returns hardware_busy. Cleanup releases that slot. The status is process-local and retains only the latest model request. It does not resume observation after a timeout, scheduled callback or process restart. Query speechLanguages again to verify later availability.
 
-Android provides no cancellation guarantee for a provider model download. Closing the recognizer or cancelling a surrounding job ends Dikciz observation; it does not roll back network work. Never retry blindly after an unknown result.
+Android provides no cancellation guarantee for a provider model download. Closing the recognizer or cancelling a surrounding job ends Frecency observation; it does not roll back network work. Never retry blindly after an unknown result.
 
 Errors include speech_support_timeout, speech_model_timeout, speech_support_error_<Android code> and speech_model_error_<Android code>. A provider's insufficient-permissions callback uses the common permission-review flow. Platform version, installed provider and language support still apply.
 

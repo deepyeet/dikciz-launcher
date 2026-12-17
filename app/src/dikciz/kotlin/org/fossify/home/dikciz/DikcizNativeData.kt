@@ -117,7 +117,7 @@ internal class DikcizNativeData(
                 DikcizNativeCommands.TYPE_CALL -> call(command.request)
                 DikcizNativeCommands.TYPE_CLIPBOARD_GET -> clipboard()
                 DikcizNativeCommands.TYPE_CLIPBOARD_SET -> {
-                    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Dikciz", command.request.getString(DikcizNativeCommands.KEY_TEXT)))
+                    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Frecency", command.request.getString(DikcizNativeCommands.KEY_TEXT)))
                     JSONObject().put("state", "written")
                 }
                 in DikcizSensorStreams.TYPES -> DikcizSensorStreams.execute(context, command)

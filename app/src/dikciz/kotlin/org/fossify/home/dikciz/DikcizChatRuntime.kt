@@ -87,7 +87,7 @@ internal class DikcizChatRuntime private constructor(private val context: Applic
         ownerMcp.value?.let { return it }
         return withTimeoutOrNull(HOME_TOOL_RECONNECT_TIMEOUT_MILLISECONDS) {
             ownerMcp.filterNotNull().first()
-        } ?: DikcizNativeCommands.failure("chat_mcp_unavailable", "Open Dikciz Home to reconnect its local MCP tools")
+        } ?: DikcizNativeCommands.failure("chat_mcp_unavailable", "Open Frecency Home to reconnect its local MCP tools")
     }
 
     private data class OwnerMcpEndpoint(
@@ -438,12 +438,12 @@ internal class DikcizChatRuntime private constructor(private val context: Applic
         val call = awaitOwnerMcp().call
         if (!supportsVision) {
             val snapshot = call("tools/call", JSONObject().put("name", "dikciz_accessibility_snapshot").put("arguments", JSONObject()), true)
-            if (snapshot.optBoolean("isError")) DikcizNativeCommands.failure("screen_capture_failed", "Screen capture failed. Enable Dikciz cross-app automation to read the accessibility tree.")
+            if (snapshot.optBoolean("isError")) DikcizNativeCommands.failure("screen_capture_failed", "Screen capture failed. Enable Frecency cross-app automation to read the accessibility tree.")
             return snapshot
         }
         val screenshot = call("tools/call", JSONObject().put("name", "dikciz_display_screenshot").put("arguments", JSONObject()), true)
         if (screenshot.optBoolean("isError")) {
-            DikcizNativeCommands.failure("screen_capture_failed", "Screen capture failed. Enable Dikciz cross-app automation in Android Accessibility settings and retry. Secure windows and Android screenshot limits still apply.")
+            DikcizNativeCommands.failure("screen_capture_failed", "Screen capture failed. Enable Frecency cross-app automation in Android Accessibility settings and retry. Secure windows and Android screenshot limits still apply.")
         }
         val snapshot = call("tools/call", JSONObject().put("name", "dikciz_accessibility_snapshot").put("arguments", JSONObject()), true)
         screenshot.getJSONArray("content").put(JSONObject().put("type", "text").put("text", snapshot.toString()))

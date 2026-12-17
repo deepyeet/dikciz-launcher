@@ -302,7 +302,7 @@ internal object DikcizHealthRecords {
             if (manager.areNotificationsEnabled()) {
                 val action=PendingIntent.getActivity(context,NOTIFICATION,intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                 manager.notify(NOTIFICATION,Notification.Builder(context,"dikciz-health-access").setSmallIcon(android.R.drawable.ic_dialog_info)
-                    .setContentTitle("Review Dikciz health access").setContentText("Tap to review the requested record permissions").setContentIntent(action).setAutoCancel(true).build())
+                    .setContentTitle("Review Frecency health access").setContentText("Tap to review the requested record permissions").setContentIntent(action).setAutoCancel(true).build())
                 posted=true
             }
         }

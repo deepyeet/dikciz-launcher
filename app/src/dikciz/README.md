@@ -1,14 +1,14 @@
-# Dikciz flavour source
+# Frecency flavour source
 
-This source set adds the Dikciz home, public configuration, scripting and local control planes to the Fossify Android base. It ships in debug and release builds. The [project overview](../../../README.md) covers installation and development; the [configuration guide](../../../docs/dikciz-configuration.md) owns saved formats and user-visible behavior.
+This source set adds the Frecency home, public configuration, scripting and local control planes to the Fossify Android base. It ships in debug and release builds. The [project overview](../../../README.md) covers installation and development; the [configuration guide](../../../docs/dikciz-configuration.md) owns saved formats and user-visible behavior.
 
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
 | `proguard-rules.pro` | Preserves LuaJ and Rhino reflection targets and manifest-discovered ML Kit registrar constructors in minified builds. |
-| `AndroidManifest.xml` | Registers the Dikciz Home activity, permissions, services and receivers, and replaces the inherited Main activity declaration. |
-| `kotlin/org/fossify/home/dikciz/` | Dikciz implementation, retaining the Fossify Kotlin namespace. |
+| `AndroidManifest.xml` | Registers the Frecency Home activity, permissions, services and receivers, and replaces the inherited Main activity declaration. |
+| `kotlin/org/fossify/home/dikciz/` | Frecency implementation, retaining the Fossify Kotlin namespace. |
 | `res/` | Native home layout, controls, labels, appearance and Android service metadata. |
 | `assets/` | [Bundled starter, web API, complete widget templates, themes and fonts](assets/README.md). |
 
@@ -20,7 +20,7 @@ DikcizAlertModal owns reusable full-screen dimmed alert presentation, bounded ce
 
 ## Custom-app boundary
 
-DikcizCustomAppStore validates public complete bundles, bounded JSON/state and exact source-only ZIPs, preserves state/data during staged replacement and rejects linked paths. DikcizCustomApps serializes handlers, shares Dikciz Android access and defaults app-local commands to the calling app, reuses Lua/Rhino, feeds native event subscriptions and persists timer claims. Its cached subscriptions prevent per-event filesystem scans. File observers refresh manifests and the active app UI separately. DikcizCustomAppService owns foreground lifetime, native monotonic alarms and generic urgent windows. DikcizCustomAppActivity supplies native management, source editing and the shared HTML bridge host. DikcizCustomAppHostActivity launches each bundle as a separate Android document task, using its app ID as the intent data identity and its title in Recents. DikcizCustomAppCommands registers one shared command contract. DikcizBundledSafety delegates legacy SOS commands to the public app; business rules remain in bundled main.js. The bundled Travel todo reference demonstrates UI/backend state, native geofence events, custom events and geofence cleanup during app shutdown. See [custom-app architecture and contracts](../../../docs/custom-apps.md) and [the source-linked tutorial](../../../docs/todo-app-tutorial.md).
+DikcizCustomAppStore validates public complete bundles, bounded JSON/state and exact source-only ZIPs, preserves state/data during staged replacement and rejects linked paths. DikcizCustomApps serializes handlers, shares Frecency Android access and defaults app-local commands to the calling app, reuses Lua/Rhino, feeds native event subscriptions and persists timer claims. Its cached subscriptions prevent per-event filesystem scans. File observers refresh manifests and the active app UI separately. DikcizCustomAppService owns foreground lifetime, native monotonic alarms and generic urgent windows. DikcizCustomAppActivity supplies native management, source editing and the shared HTML bridge host. DikcizCustomAppHostActivity launches each bundle as a separate Android document task, using its app ID as the intent data identity and its title in Recents. DikcizCustomAppCommands registers one shared command contract. DikcizBundledSafety delegates legacy SOS commands to the public app; business rules remain in bundled main.js. The bundled Travel todo reference demonstrates UI/backend state, native geofence events, custom events and geofence cleanup during app shutdown. See [custom-app architecture and contracts](../../../docs/custom-apps.md) and [the source-linked tutorial](../../../docs/todo-app-tutorial.md).
 
 ## Main classes
 
@@ -82,9 +82,8 @@ Notification, media, clipboard, SMS, Health Connect and Device Administration in
 
 ## Boundaries and invariants
 
-The [complete bundled widget/script catalog](../../../docs/starter-home.md) describes the four starter pages, nineteen complete HTML templates and six disabled Lua examples. Goblin effects use existing native commands; its heat rule consumes weather events emitted by its visible WebView.
 
-Keep product changes in this source set or a Dikciz-specific combined source set. Shared Fossify source sets remain replaceable. [The Gradle integration](../../build.gradle.kts) selects the Dikciz application ID and derives its version from the root `VERSION`; the [Fossify overlays](../../../.fossify/README.md) carry those changes across source refreshes.
+Keep product changes in this source set or a Frecency-specific combined source set. Shared Fossify source sets remain replaceable. [The Gradle integration](../../build.gradle.kts) selects the Frecency application ID and derives its version from the root `VERSION`; the [Fossify overlays](../../../.fossify/README.md) carry those changes across source refreshes.
 
 `HomeConfigStore` validates owned fields and public paths before saving, preserves unrelated root namespaces and sibling objects under `launcher`, and writes documents with `AtomicFile`. Widget IDs are globally unique without regard to case; page positions are unique and selected/home page IDs must resolve. The store replaces an older bundled starter only while the saved starter remains pristine.
 

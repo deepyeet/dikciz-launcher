@@ -113,7 +113,7 @@ internal class DikcizAssistantLibrary(private val context: Context) {
         if (kind == AGENT) {
             for (field in listOf("readOnly")) if (metadata[field] != null && metadata[field] !in setOf("true", "false")) DikcizNativeCommands.invalid("Invalid agent $field")
             for (field in listOf("tools", "disallowedTools")) metadata[field]?.let { list(it).forEach { tool ->
-                if (!TOOL.matches(tool)) DikcizNativeCommands.invalid("Agent tool restrictions require exact Dikciz MCP tool names")
+                if (!TOOL.matches(tool)) DikcizNativeCommands.invalid("Agent tool restrictions require exact Frecency MCP tool names")
             } }
         }
         return Entry(kind, path, name, description, body, metadata)

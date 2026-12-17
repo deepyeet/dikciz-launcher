@@ -132,7 +132,7 @@ internal class DikcizCompanionActivity : Activity() {
     }
     private fun safety() {
         content.addView(label("SOS and check-ins",22))
-        content.addView(label("Safety is an editable Dikciz app. Its UI, background script and state use the same host as custom apps.",15))
+        content.addView(label("Safety is an editable Frecency app. Its UI, background script and state use the same host as custom apps.",15))
         content.addView(button("companion:sos:open","Open SOS app",true) {
             request(DikcizCustomAppCommands.CONTROL,JSONObject().put("action","open").put("appId",DikcizCustomApps.SAFETY_ID)) { }
         })

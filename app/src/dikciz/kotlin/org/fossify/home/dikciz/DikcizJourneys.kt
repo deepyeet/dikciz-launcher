@@ -52,7 +52,7 @@ internal object DikcizJourneys {
         try {
             context.startForegroundService(Intent(context, DikcizJourneyService::class.java))
         } catch (exception: RuntimeException) {
-            DikcizNativeCommands.failure("journey_foreground_required", "Open Dikciz and allow foreground location monitoring before starting")
+            DikcizNativeCommands.failure("journey_foreground_required", "Open Frecency and allow foreground location monitoring before starting")
         }
     }
     @Synchronized
@@ -255,7 +255,7 @@ internal object DikcizJourneys {
         DikcizNativeCommands.Definition(CONTROL, "dikciz_sos_control", "arm starts missed-check-in monitoring; trigger starts the configured cancellation grace; checkIn resets the deadline; cancel stops future sends. arm/trigger require confirm=true, SMS, precise location and notification access. Foreground start required. Android can delay alarms or stop execution. On reboot, an armed run needs owner review. No emergency service is called.",
             mapOf("action" to text(16).put("enum", JSONArray(listOf("arm", "trigger", "checkIn", "cancel"))), "confirm" to bool), setOf("action"), false),
         DikcizNativeCommands.Definition(FENCES, "dikciz_geofences_list", "Read saved geofence states and observed distances, with pagination.", page),
-        DikcizNativeCommands.Definition(FENCE_SAVE, "dikciz_geofence_save", "Create/update one real-location geofence. Disabled by default. Enabled monitoring uses a visible foreground service. Emits geofence.enter, geofence.exit and optional geofence.dwell custom events. Accuracy and hysteresis suppress uncertain crossings. Open Dikciz to enable.",
+        DikcizNativeCommands.Definition(FENCE_SAVE, "dikciz_geofence_save", "Create/update one real-location geofence. Disabled by default. Enabled monitoring uses a visible foreground service. Emits geofence.enter, geofence.exit and optional geofence.dwell custom events. Accuracy and hysteresis suppress uncertain crossings. Open Frecency to enable.",
             mapOf("id" to text(80), "title" to text(120), "latitude" to number(-90.0, 90.0), "longitude" to number(-180.0, 180.0),
                 "radiusMeters" to number(100.0, 1000000.0), "enabled" to bool, "dwellMilliseconds" to integer(0, 3600000, 0)),
             setOf("title", "latitude", "longitude", "radiusMeters"), false),

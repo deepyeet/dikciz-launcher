@@ -1,6 +1,6 @@
 ---
 title: "Developer manual"
-description: "Choose a Dikciz runtime and find the complete JavaScript, Lua, phone command and token permission contracts for widgets, apps and controllers."
+description: "Choose a Frecency runtime and find the complete JavaScript, Lua, phone command and token permission contracts for widgets, apps and controllers."
 permalink: /developer-manual/
 nav_order: 3
 has_children: true
@@ -8,7 +8,7 @@ has_children: true
 
 # Developer manual
 
-Want a button on Home? Write a widget. Want the phone to do something while the screen is off? Start with a background handler. Need both a screen and a handler? Build a Dikciz app. JavaScript, Lua, HTTP, WebSocket and MCP share the same phone commands. What actually runs depends on the hardware and the Android permissions you've granted.
+Want a button on Home? Write a widget. Want the phone to do something while the screen is off? Start with a background handler. Need both a screen and a handler? Build a Frecency app. JavaScript, Lua, HTTP, WebSocket and MCP share the same phone commands. What actually runs depends on the hardware and the Android permissions you've granted.
 
 ## Pick a runtime
 
@@ -68,7 +68,7 @@ Use the operation's focused guide above for its result fields and terminal state
 
 Remote scopes authorize commands and finite action/resource choices. They do not grant Android permissions. Code installation, shell, generic SDK calls, arbitrary intents and credential administration can delegate broad authority; selecting a narrow operation name does not sandbox the code or object it controls. Full definitions are in the token table.
 
-Local HTML, Lua and JavaScript bindings use the owner authority already granted to Dikciz. A custom app is not a separately isolated Android package. Keep secrets out of shared state, screenshots and reusable app source. Use the existing protected provider/authentication storage for credentials. A token's scope cannot undo effects already submitted to Android.
+Local HTML, Lua and JavaScript bindings use the owner authority already granted to Frecency. A custom app is not a separately isolated Android package. Keep secrets out of shared state, screenshots and reusable app source. Use the existing protected provider/authentication storage for credentials. A token's scope cannot undo effects already submitted to Android.
 
 
-Open **Dikciz > Skills, agents & rules** to edit and validate assistant instructions. The bundled guides teach self-authoring through revision-checked tools. Use **Dikciz > Automation debugger** for paged event, handler and command traces, retained payloads and effect-free Lua/JavaScript simulation. Read [instruction management](assistant-library.md#manage-instructions-on-the-phone) and [the debugger guide](automation-debugger.md).
+Open **Frecency > Skills, agents & rules** to edit and validate assistant instructions. The bundled guides teach self-authoring through revision-checked tools. Use **Frecency > Automation debugger** for paged event, handler and command traces, retained payloads and effect-free Lua/JavaScript simulation. Read [instruction management](assistant-library.md#manage-instructions-on-the-phone) and [the debugger guide](automation-debugger.md).

@@ -315,7 +315,7 @@ WebView invocation: `await dikciz.command("accessibilityAction", fields)`. Headl
 
 ## dikciz_accessibility_snapshot
 
-Read a bounded snapshot of the active Android accessibility tree. The owner must first enable Dikciz cross-app automation in Android Accessibility settings.
+Read a bounded snapshot of the active Android accessibility tree. The owner must first enable Frecency cross-app automation in Android Accessibility settings.
 
 Ordinary command: `accessibilitySnapshot`. [Token scope definitions](token-permissions.md#accessibilitysnapshot). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -445,7 +445,7 @@ WebView invocation: `await dikciz.command("addWidget", fields)`. Headless JavaSc
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `components` | No | `array` | `Not declared` | Required for appGroup. Unique Android component strings from dikciz_app_catalogue, in display order. {"minItems": 1, "maxItems": 32} |
-| `pageId` | No | `string` | `Not declared` | Stable Dikciz page ID from dikciz_snapshot. {"maximum": 256} |
+| `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from dikciz_snapshot. {"maximum": 256} |
 | `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
 | `widgetType` | Yes | `string` | `Not declared` | Item type to create: html, appGroup, or scriptDashboard. {"maximum": 256} |
 
@@ -462,7 +462,7 @@ WebView invocation: `await dikciz.command("addWidget", fields)`. Headless JavaSc
     },
     "pageId": {
       "type": "string",
-      "description": "Stable Dikciz page ID from dikciz_snapshot.",
+      "description": "Stable Frecency page ID from dikciz_snapshot.",
       "maximum": 256
     },
     "title": {
@@ -859,7 +859,7 @@ WebView invocation: `await dikciz.command("apkInstall", fields)`. Headless JavaS
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `path` | Yes | `string` | `Not declared` | Absolute filesystem path, using Android permissions granted to Dikciz. |
+| `path` | Yes | `string` | `Not declared` | Absolute filesystem path, using Android permissions granted to Frecency. |
 | `sha256` | No | `string` | `Not declared` | Optional expected SHA-256 of the complete APK, exactly 64 hex digits. |
 
 
@@ -870,7 +870,7 @@ WebView invocation: `await dikciz.command("apkInstall", fields)`. Headless JavaS
   "properties": {
     "path": {
       "type": "string",
-      "description": "Absolute filesystem path, using Android permissions granted to Dikciz."
+      "description": "Absolute filesystem path, using Android permissions granted to Frecency."
     },
     "sha256": {
       "type": "string",
@@ -891,7 +891,7 @@ WebView invocation: `await dikciz.command("apkInstall", fields)`. Headless JavaS
 
 ## dikciz_apk_install_cancel
 
-Abandon a still-cancellable Dikciz-owned APK installation session, including staging and pending confirmation. Returns cancellationAccepted=false when terminal or too late. Poll apkInstallStatus for the actual outcome. Never uninstalls an installed package.
+Abandon a still-cancellable Frecency-owned APK installation session, including staging and pending confirmation. Returns cancellationAccepted=false when terminal or too late. Poll apkInstallStatus for the actual outcome. Never uninstalls an installed package.
 
 Ordinary command: `apkInstallCancel`. [Token scope definitions](token-permissions.md#apkinstallcancel). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -984,7 +984,7 @@ WebView invocation: `await dikciz.command("apkInstallSet", fields)`. Headless Ja
 
 ## dikciz_apk_install_status
 
-Read the actual Android outcome for one installation submitted by Dikciz. Submission or pending confirmation is not successful installation.
+Read the actual Android outcome for one installation submitted by Frecency. Submission or pending confirmation is not successful installation.
 
 Ordinary command: `apkInstallStatus`. [Token scope definitions](token-permissions.md#apkinstallstatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -2504,7 +2504,7 @@ WebView invocation: `await dikciz.command("automationTrigger", fields)`. Headles
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `scriptId` | Yes | `string` | `Not declared` | Stable configured Dikciz script ID with a manual subscription. {"maximum": 256} |
+| `scriptId` | Yes | `string` | `Not declared` | Stable configured Frecency script ID with a manual subscription. {"maximum": 256} |
 
 
 
@@ -2514,7 +2514,7 @@ WebView invocation: `await dikciz.command("automationTrigger", fields)`. Headles
   "properties": {
     "scriptId": {
       "type": "string",
-      "description": "Stable configured Dikciz script ID with a manual subscription.",
+      "description": "Stable configured Frecency script ID with a manual subscription.",
       "maximum": 256
     },
     "autoRequestPermissions": {
@@ -3367,7 +3367,7 @@ WebView invocation: `await dikciz.command("cameraVideoRecord", fields)`. Headles
 
 ## dikciz_chat
 
-Manage the on-device Dikciz assistant. Actions: status, profiles, profileSave, models, create, list, read, rename, settings, configure, delete, send, task, stop, subscribe, show, hide, fullscreen. A send is queued, not proof of completion. Poll read/status. Profile reads never return API keys. Save a connection without a model, discover its models, then configure each conversation with independent model and token settings. settings reads effective values and modelLimits. Selecting a known model fills context defaults and selects a model-aware reply reserve; explicit token fields win. models exposes known context/output/input ceilings and limitsSource, using provider metadata before the bundled catalog. Manual budgets remain editable. configure patches settings and optionally changes profileId. Changing providers retains read-only access and resets other overrides. settings.agent selects an installed named agent from assistantLibrary and reloads its instructions and narrowed tool access each turn. settings.readOnly defaults to false; true hides mutating tools and blocks their execution and permission prompts. subscribe replaces the conversation's event rules; each rule has id, subscription (canonical automation event subscription) and instructions. show/hide/fullscreen control the chat panel independently of the agent. task starts widget creation (task:widget, text required) or a read-only screen explanation (task:explainScreen, optional text), with conversationId and requestKey. Screen tasks read the accessibility tree. Set settings.supportsVision to true to include screenshots. Read the chat MCP guide for fields and examples.
+Manage the on-device Frecency assistant. Actions: status, profiles, profileSave, models, create, list, read, rename, settings, configure, delete, send, task, stop, subscribe, show, hide, fullscreen. A send is queued, not proof of completion. Poll read/status. Profile reads never return API keys. Save a connection without a model, discover its models, then configure each conversation with independent model and token settings. settings reads effective values and modelLimits. Selecting a known model fills context defaults and selects a model-aware reply reserve; explicit token fields win. models exposes known context/output/input ceilings and limitsSource, using provider metadata before the bundled catalog. Manual budgets remain editable. configure patches settings and optionally changes profileId. Changing providers retains read-only access and resets other overrides. settings.agent selects an installed named agent from assistantLibrary and reloads its instructions and narrowed tool access each turn. settings.readOnly defaults to false; true hides mutating tools and blocks their execution and permission prompts. subscribe replaces the conversation's event rules; each rule has id, subscription (canonical automation event subscription) and instructions. show/hide/fullscreen control the chat panel independently of the agent. task starts widget creation (task:widget, text required) or a read-only screen explanation (task:explainScreen, optional text), with conversationId and requestKey. Screen tasks read the accessibility tree. Set settings.supportsVision to true to include screenshots. Read the chat MCP guide for fields and examples.
 
 Ordinary command: `chatControl`. [Token scope definitions](token-permissions.md#chatcontrol). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -3547,7 +3547,7 @@ WebView invocation: `await dikciz.command("clipboardSet", fields)`. Headless Jav
 
 ## dikciz_config_get
 
-Read the complete validated Dikciz configuration document.
+Read the complete validated Frecency configuration document.
 
 Ordinary command: `configGet`. [Token scope definitions](token-permissions.md#configget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -3575,7 +3575,7 @@ WebView invocation: `await dikciz.command("configGet", fields)`. Headless JavaSc
 
 ## dikciz_config_replace
 
-Validate, atomically save, and reload a complete Dikciz configuration document.
+Validate, atomically save, and reload a complete Frecency configuration document.
 
 Ordinary command: `configReplace`. [Token scope definitions](token-permissions.md#configreplace). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -3584,7 +3584,7 @@ WebView invocation: `await dikciz.command("configReplace", fields)`. Headless Ja
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `config` | Yes | `object` | `Not declared` | Complete Dikciz configuration document. |
+| `config` | Yes | `object` | `Not declared` | Complete Frecency configuration document. |
 
 
 
@@ -3594,7 +3594,7 @@ WebView invocation: `await dikciz.command("configReplace", fields)`. Headless Ja
   "properties": {
     "config": {
       "type": "object",
-      "description": "Complete Dikciz configuration document."
+      "description": "Complete Frecency configuration document."
     },
     "autoRequestPermissions": {
       "type": "boolean",
@@ -3611,7 +3611,7 @@ WebView invocation: `await dikciz.command("configReplace", fields)`. Headless Ja
 
 ## dikciz_config_reset
 
-Restore the bundled Dikciz configuration while retaining permitted unknown root namespaces.
+Restore the bundled Frecency configuration while retaining permitted unknown root namespaces.
 
 Ordinary command: `reset`. [Token scope definitions](token-permissions.md#reset). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -3639,7 +3639,7 @@ WebView invocation: `await dikciz.command("reset", fields)`. Headless JavaScript
 
 ## dikciz_config_seed
 
-Validate, atomically save, and reload a complete Dikciz configuration document before scripted launcher use.
+Validate, atomically save, and reload a complete Frecency configuration document before scripted launcher use.
 
 Ordinary command: `configSeed`. [Token scope definitions](token-permissions.md#configseed). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -3648,7 +3648,7 @@ WebView invocation: `await dikciz.command("configSeed", fields)`. Headless JavaS
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `config` | Yes | `object` | `Not declared` | Complete Dikciz configuration document. |
+| `config` | Yes | `object` | `Not declared` | Complete Frecency configuration document. |
 
 
 
@@ -3658,7 +3658,7 @@ WebView invocation: `await dikciz.command("configSeed", fields)`. Headless JavaS
   "properties": {
     "config": {
       "type": "object",
-      "description": "Complete Dikciz configuration document."
+      "description": "Complete Frecency configuration document."
     },
     "autoRequestPermissions": {
       "type": "boolean",
@@ -4028,7 +4028,7 @@ WebView invocation: `await dikciz.command("customAppAlert", fields)`. Headless J
 
 ## dikciz_custom_app_control
 
-open starts an app and opens its UI; enable starts it without permission approval; disable stops it and cancels timers and alerts; remove requires confirm=true and deletes only this app's directory; export writes a bounded .dikciz-app.zip; import requires path and confirm=true and installs a new enabled app. Apps inherit Dikciz Android access. Export excludes state and runtime files. To copy an app, install its source with a different manifest.id for an independent instance.
+open starts an app and opens its UI; enable starts it without permission approval; disable stops it and cancels timers and alerts; remove requires confirm=true and deletes only this app's directory; export writes a bounded .dikciz-app.zip; import requires path and confirm=true and installs a new enabled app. Apps inherit Frecency Android access. Export excludes state and runtime files. To copy an app, install its source with a different manifest.id for an independent instance.
 
 Ordinary command: `customAppControl`. [Token scope definitions](token-permissions.md#customappcontrol). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -4140,7 +4140,7 @@ WebView invocation: `await dikciz.command("customAppEvent", fields)`. Headless J
 
 ## dikciz_custom_app_install
 
-Install or replace a complete app bundle after confirm=true. Supply expectedRevision from customAppRead for edits, or an empty string for create only. manifest has version:1,id,title,description,language (lua/javascript), optional commands (legacy metadata), events (event names), optional locationMonitoring boolean. Sources use html/css/javascript/backgroundSource. New apps start enabled and inherit Dikciz Android access. Replacing requires no pending timers or alert and preserves data and running/stopped state. All entrypoints share validation.
+Install or replace a complete app bundle after confirm=true. Supply expectedRevision from customAppRead for edits, or an empty string for create only. manifest has version:1,id,title,description,language (lua/javascript), optional commands (legacy metadata), events (event names), optional locationMonitoring boolean. Sources use html/css/javascript/backgroundSource. New apps start enabled and inherit Frecency Android access. Replacing requires no pending timers or alert and preserves data and running/stopped state. All entrypoints share validation.
 
 Ordinary command: `customAppInstall`. [Token scope definitions](token-permissions.md#customappinstall). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -4196,7 +4196,7 @@ WebView invocation: `await dikciz.command("customAppInstall", fields)`. Headless
           ]
         },
         "commands": {
-          "description": "Optional legacy metadata; apps inherit Dikciz Android access without command restrictions.",
+          "description": "Optional legacy metadata; apps inherit Frecency Android access without command restrictions.",
           "type": "array",
           "maxItems": 128,
           "uniqueItems": true,
@@ -4472,7 +4472,7 @@ WebView invocation: `await dikciz.command("customAppState", fields)`. Headless J
 
 ## dikciz_custom_apps_list
 
-List installed editable Dikciz apps. Follow hasMore; disabled apps cannot execute background code. Apps are independent of Android APKs.
+List installed editable Frecency apps. Follow hasMore; disabled apps cannot execute background code. Apps are independent of Android APKs.
 
 Ordinary command: `customAppsList`. [Token scope definitions](token-permissions.md#customappslist). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -5404,7 +5404,7 @@ WebView invocation: `await dikciz.command("fileList", fields)`. Headless JavaScr
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `limit` | No | `integer` | `Not declared` | Maximum directory entries (1 to 500) or file bytes (1 to 262144). |
 | `offset` | No | `integer` | `Not declared` | Nonnegative byte offset, or directory entry offset. Defaults to zero. |
-| `path` | Yes | `string` | `Not declared` | Absolute filesystem path, using Android permissions granted to Dikciz. |
+| `path` | Yes | `string` | `Not declared` | Absolute filesystem path, using Android permissions granted to Frecency. |
 
 
 
@@ -5422,7 +5422,7 @@ WebView invocation: `await dikciz.command("fileList", fields)`. Headless JavaScr
     },
     "path": {
       "type": "string",
-      "description": "Absolute filesystem path, using Android permissions granted to Dikciz."
+      "description": "Absolute filesystem path, using Android permissions granted to Frecency."
     },
     "autoRequestPermissions": {
       "type": "boolean",
@@ -5528,7 +5528,7 @@ WebView invocation: `await dikciz.command("fileManage", fields)`. Headless JavaS
 
 ## dikciz_file_mkdir
 
-Create a directory wherever Dikciz can write. Optionally create missing parents.
+Create a directory wherever Frecency can write. Optionally create missing parents.
 
 Ordinary command: `fileMkdir`. [Token scope definitions](token-permissions.md#filemkdir). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -5538,7 +5538,7 @@ WebView invocation: `await dikciz.command("fileMkdir", fields)`. Headless JavaSc
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `parents` | No | `boolean` | `Not declared` | Create missing parent directories. Defaults to false. |
-| `path` | Yes | `string` | `Not declared` | Absolute filesystem path, using Android permissions granted to Dikciz. |
+| `path` | Yes | `string` | `Not declared` | Absolute filesystem path, using Android permissions granted to Frecency. |
 
 
 
@@ -5552,7 +5552,7 @@ WebView invocation: `await dikciz.command("fileMkdir", fields)`. Headless JavaSc
     },
     "path": {
       "type": "string",
-      "description": "Absolute filesystem path, using Android permissions granted to Dikciz."
+      "description": "Absolute filesystem path, using Android permissions granted to Frecency."
     },
     "autoRequestPermissions": {
       "type": "boolean",
@@ -5580,7 +5580,7 @@ WebView invocation: `await dikciz.command("fileRead", fields)`. Headless JavaScr
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `limit` | No | `integer` | `Not declared` | Maximum directory entries (1 to 500) or file bytes (1 to 262144). |
 | `offset` | No | `integer` | `Not declared` | Nonnegative byte offset, or directory entry offset. Defaults to zero. |
-| `path` | Yes | `string` | `Not declared` | Absolute filesystem path, using Android permissions granted to Dikciz. |
+| `path` | Yes | `string` | `Not declared` | Absolute filesystem path, using Android permissions granted to Frecency. |
 
 
 
@@ -5598,7 +5598,7 @@ WebView invocation: `await dikciz.command("fileRead", fields)`. Headless JavaScr
     },
     "path": {
       "type": "string",
-      "description": "Absolute filesystem path, using Android permissions granted to Dikciz."
+      "description": "Absolute filesystem path, using Android permissions granted to Frecency."
     },
     "autoRequestPermissions": {
       "type": "boolean",
@@ -5627,7 +5627,7 @@ WebView invocation: `await dikciz.command("fileWrite", fields)`. Headless JavaSc
 | `dataBase64` | Yes | `string` | `Not declared` | Strict base64 file bytes, at most 262144 decoded bytes per chunk. |
 | `offset` | No | `integer` | `Not declared` | Nonnegative byte offset, or directory entry offset. Defaults to zero. |
 | `overwrite` | No | `boolean` | `Not declared` | Allow replacing an existing file at offset zero. Defaults to false. |
-| `path` | Yes | `string` | `Not declared` | Absolute filesystem path, using Android permissions granted to Dikciz. |
+| `path` | Yes | `string` | `Not declared` | Absolute filesystem path, using Android permissions granted to Frecency. |
 
 
 
@@ -5649,7 +5649,7 @@ WebView invocation: `await dikciz.command("fileWrite", fields)`. Headless JavaSc
     },
     "path": {
       "type": "string",
-      "description": "Absolute filesystem path, using Android permissions granted to Dikciz."
+      "description": "Absolute filesystem path, using Android permissions granted to Frecency."
     },
     "autoRequestPermissions": {
       "type": "boolean",
@@ -5676,7 +5676,7 @@ WebView invocation: `await dikciz.command("find", fields)`. Headless JavaScript:
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `semanticId` | Yes | `string` | `Not declared` | Stable Dikciz semantic ID from dikciz_snapshot. {"maximum": 256} |
+| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maximum": 256} |
 
 
 
@@ -5686,7 +5686,7 @@ WebView invocation: `await dikciz.command("find", fields)`. Headless JavaScript:
   "properties": {
     "semanticId": {
       "type": "string",
-      "description": "Stable Dikciz semantic ID from dikciz_snapshot.",
+      "description": "Stable Frecency semantic ID from dikciz_snapshot.",
       "maximum": 256
     },
     "autoRequestPermissions": {
@@ -5820,7 +5820,7 @@ WebView invocation: `await dikciz.command("geofenceDelete", fields)`. Headless J
 
 ## dikciz_geofence_save
 
-Create/update one real-location geofence. Disabled by default. Enabled monitoring uses a visible foreground service. Emits geofence.enter, geofence.exit and optional geofence.dwell custom events. Accuracy and hysteresis suppress uncertain crossings. Open Dikciz to enable.
+Create/update one real-location geofence. Disabled by default. Enabled monitoring uses a visible foreground service. Emits geofence.enter, geofence.exit and optional geofence.dwell custom events. Accuracy and hysteresis suppress uncertain crossings. Open Frecency to enable.
 
 Ordinary command: `geofenceSave`. [Token scope definitions](token-permissions.md#geofencesave). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -6521,7 +6521,7 @@ WebView invocation: `await dikciz.command("htmlWidgetRendererCrash", fields)`. H
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `widgetAddress` | Yes | `string` | `Not declared` | Stable Dikciz widget address in 1H2V-widget-id form. {"maximum": 256} |
+| `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maximum": 256} |
 
 
 
@@ -6531,7 +6531,7 @@ WebView invocation: `await dikciz.command("htmlWidgetRendererCrash", fields)`. H
   "properties": {
     "widgetAddress": {
       "type": "string",
-      "description": "Stable Dikciz widget address in 1H2V-widget-id form.",
+      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
       "maximum": 256
     },
     "autoRequestPermissions": {
@@ -6980,7 +6980,7 @@ WebView invocation: `await dikciz.command("jobCancel", fields)`. Headless JavaSc
 
 ## dikciz_job_start
 
-Persist and run one ordinary Dikciz command asynchronously. Required idempotencyKey prevents duplicate submissions. Results survive disconnect and process death; interrupted work is never replayed automatically. Poll jobStatus for the original complete response including permission recovery. Jobs cannot start other jobs or change remote authentication.
+Persist and run one ordinary Frecency command asynchronously. Required idempotencyKey prevents duplicate submissions. Results survive disconnect and process death; interrupted work is never replayed automatically. Poll jobStatus for the original complete response including permission recovery. Jobs cannot start other jobs or change remote authentication.
 
 Ordinary command: `jobStart`. [Token scope definitions](token-permissions.md#jobstart). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -7315,7 +7315,7 @@ WebView invocation: `await dikciz.command("launchApp", fields)`. Headless JavaSc
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `semanticId` | Yes | `string` | `Not declared` | Stable Dikciz semantic ID from dikciz_snapshot. {"maximum": 256} |
+| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maximum": 256} |
 
 
 
@@ -7325,7 +7325,7 @@ WebView invocation: `await dikciz.command("launchApp", fields)`. Headless JavaSc
   "properties": {
     "semanticId": {
       "type": "string",
-      "description": "Stable Dikciz semantic ID from dikciz_snapshot.",
+      "description": "Stable Frecency semantic ID from dikciz_snapshot.",
       "maximum": 256
     },
     "autoRequestPermissions": {
@@ -7343,7 +7343,7 @@ WebView invocation: `await dikciz.command("launchApp", fields)`. Headless JavaSc
 
 ## dikciz_launcher_handoff
 
-Acknowledge, release listener ownership and launch an installed Dikciz release/debug package. Same-package requests do nothing. Verify the target after reconnecting; failed startup retries the original listener configuration.
+Acknowledge, release listener ownership and launch an installed Frecency release/debug package. Same-package requests do nothing. Verify the target after reconnecting; failed startup retries the original listener configuration.
 
 Ordinary command: `launcherHandoff`. [Token scope definitions](token-permissions.md#launcherhandoff). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -7432,7 +7432,7 @@ WebView invocation: `await dikciz.command("longPress", fields)`. Headless JavaSc
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `semanticId` | Yes | `string` | `Not declared` | Stable Dikciz semantic ID from dikciz_snapshot. {"maximum": 256} |
+| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maximum": 256} |
 
 
 
@@ -7442,7 +7442,7 @@ WebView invocation: `await dikciz.command("longPress", fields)`. Headless JavaSc
   "properties": {
     "semanticId": {
       "type": "string",
-      "description": "Stable Dikciz semantic ID from dikciz_snapshot.",
+      "description": "Stable Frecency semantic ID from dikciz_snapshot.",
       "maximum": 256
     },
     "autoRequestPermissions": {
@@ -7925,7 +7925,7 @@ WebView invocation: `await dikciz.command("nativeDataStatus", fields)`. Headless
 
 ## dikciz_nfc_read
 
-Wait for a presented NFC tag and read its NDEF bytes and technology inventory. Open and unlock Dikciz. No tag/hardware/timeout are explicit. Reader mode and tag connections are released.
+Wait for a presented NFC tag and read its NDEF bytes and technology inventory. Open and unlock Frecency. No tag/hardware/timeout are explicit. Reader mode and tag connections are released.
 
 Ordinary command: `nfcRead`. [Token scope definitions](token-permissions.md#nfcread). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -8068,7 +8068,7 @@ WebView invocation: `await dikciz.command("nfcTransceive", fields)`. Headless Ja
 
 ## dikciz_nfc_write
 
-Wait for a tag and write a validated NDEF message. format=true explicitly permits formatting an unformatted compatible tag. Read-back verification is reported. Open/unlock Dikciz and present the intended tag; writes may have partial effects.
+Wait for a tag and write a validated NDEF message. format=true explicitly permits formatting an unformatted compatible tag. Read-back verification is reported. Open/unlock Frecency and present the intended tag; writes may have partial effects.
 
 Ordinary command: `nfcWrite`. [Token scope definitions](token-permissions.md#nfcwrite). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -8232,7 +8232,7 @@ WebView invocation: `await dikciz.command("notificationsList", fields)`. Headles
 
 ## dikciz_open_automation_setup
 
-Open the native Dikciz Automation access sheet so the phone owner can grant the Android access a denied action needs.
+Open the native Frecency Automation access sheet so the phone owner can grant the Android access a denied action needs.
 
 Ordinary command: `openAutomationSetup`. [Token scope definitions](token-permissions.md#openautomationsetup). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -8759,7 +8759,7 @@ WebView invocation: `await dikciz.command("scrollTo", fields)`. Headless JavaScr
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `semanticId` | Yes | `string` | `Not declared` | Stable Dikciz semantic ID from dikciz_snapshot. {"maximum": 256} |
+| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maximum": 256} |
 
 
 
@@ -8769,7 +8769,7 @@ WebView invocation: `await dikciz.command("scrollTo", fields)`. Headless JavaScr
   "properties": {
     "semanticId": {
       "type": "string",
-      "description": "Stable Dikciz semantic ID from dikciz_snapshot.",
+      "description": "Stable Frecency semantic ID from dikciz_snapshot.",
       "maximum": 256
     },
     "autoRequestPermissions": {
@@ -9056,7 +9056,7 @@ WebView invocation: `await dikciz.command("selectPage", fields)`. Headless JavaS
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `pageId` | Yes | `string` | `Not declared` | Stable Dikciz page ID from dikciz_snapshot. {"maximum": 256} |
+| `pageId` | Yes | `string` | `Not declared` | Stable Frecency page ID from dikciz_snapshot. {"maximum": 256} |
 
 
 
@@ -9066,7 +9066,7 @@ WebView invocation: `await dikciz.command("selectPage", fields)`. Headless JavaS
   "properties": {
     "pageId": {
       "type": "string",
-      "description": "Stable Dikciz page ID from dikciz_snapshot.",
+      "description": "Stable Frecency page ID from dikciz_snapshot.",
       "maximum": 256
     },
     "autoRequestPermissions": {
@@ -9358,7 +9358,7 @@ WebView invocation: `await dikciz.command("setText", fields)`. Headless JavaScri
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `semanticId` | Yes | `string` | `Not declared` | Stable Dikciz semantic ID from dikciz_snapshot. {"maximum": 256} |
+| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maximum": 256} |
 | `text` | Yes | `string` | `Not declared` | New editable input or text widget value. {"maximum": 8192} |
 
 
@@ -9369,7 +9369,7 @@ WebView invocation: `await dikciz.command("setText", fields)`. Headless JavaScri
   "properties": {
     "semanticId": {
       "type": "string",
-      "description": "Stable Dikciz semantic ID from dikciz_snapshot.",
+      "description": "Stable Frecency semantic ID from dikciz_snapshot.",
       "maximum": 256
     },
     "text": {
@@ -9402,7 +9402,7 @@ WebView invocation: `await dikciz.command("shell", fields)`. Headless JavaScript
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `command` | Yes | `string` | `Not declared` | Command run by Dikciz. Root is requested by default. {"maximum": 8192} |
+| `command` | Yes | `string` | `Not declared` | Command run by Frecency. Root is requested by default. {"maximum": 8192} |
 | `maxOutputBytes` | No | `integer` | `65536` | Maximum combined stdout and stderr bytes. Defaults to 65536; maximum 1048576. {"minimum": 1, "maximum": 1048576} |
 | `root` | No | `boolean` | `Not declared` | Run through su. Defaults to true. False runs as the launcher app user. |
 | `timeoutMilliseconds` | No | `integer` | `30000` | Command timeout in milliseconds. Defaults to 30000. {"minimum": 1, "maximum": 2147483647} |
@@ -9415,7 +9415,7 @@ WebView invocation: `await dikciz.command("shell", fields)`. Headless JavaScript
   "properties": {
     "command": {
       "type": "string",
-      "description": "Command run by Dikciz. Root is requested by default.",
+      "description": "Command run by Frecency. Root is requested by default.",
       "maximum": 8192
     },
     "root": {
@@ -9709,7 +9709,7 @@ WebView invocation: `await dikciz.command("shellStream", fields)`. Headless Java
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `chunkBytes` | No | `integer` | `4096` | Maximum bytes per output chunk. Output is base64 encoded without a total output limit. {"minimum": 1, "maximum": 65536} |
-| `command` | Yes | `string` | `Not declared` | Command run by Dikciz. Root is requested by default. {"maximum": 8192} |
+| `command` | Yes | `string` | `Not declared` | Command run by Frecency. Root is requested by default. {"maximum": 8192} |
 | `root` | No | `boolean` | `Not declared` | Run through su. Defaults to true. False runs as the launcher app user. |
 | `timeoutMilliseconds` | No | `integer` | `0` | Deadline in milliseconds. Zero, the default, keeps streaming until stopped or disconnected. {"minimum": 0, "maximum": 2147483647} |
 
@@ -9721,7 +9721,7 @@ WebView invocation: `await dikciz.command("shellStream", fields)`. Headless Java
   "properties": {
     "command": {
       "type": "string",
-      "description": "Command run by Dikciz. Root is requested by default.",
+      "description": "Command run by Frecency. Root is requested by default.",
       "maximum": 8192
     },
     "root": {
@@ -9894,7 +9894,7 @@ WebView invocation: `await dikciz.command("smsSend", fields)`. Headless JavaScri
 
 ## dikciz_sms_status
 
-Read the persisted state for an SMS submitted by Dikciz, without returning its recipient or body. Delivery remains unknown until a carrier callback arrives.
+Read the persisted state for an SMS submitted by Frecency, without returning its recipient or body. Delivery remains unknown until a carrier callback arrives.
 
 Ordinary command: `smsStatus`. [Token scope definitions](token-permissions.md#smsstatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -10494,7 +10494,7 @@ WebView invocation: `await dikciz.command("speechSpeak", fields)`. Headless Java
 
 ## dikciz_speech_stop
 
-Stop active Dikciz text-to-speech output. The original request returns speech_cancelled. Idle is explicit.
+Stop active Frecency text-to-speech output. The original request returns speech_cancelled. Idle is explicit.
 
 Ordinary command: `speechStop`. [Token scope definitions](token-permissions.md#speechstop). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -10984,7 +10984,7 @@ WebView invocation: `await dikciz.command("tap", fields)`. Headless JavaScript: 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `semanticId` | Yes | `string` | `Not declared` | Stable Dikciz semantic ID from dikciz_snapshot. {"maximum": 256} |
+| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maximum": 256} |
 
 
 
@@ -10994,7 +10994,7 @@ WebView invocation: `await dikciz.command("tap", fields)`. Headless JavaScript: 
   "properties": {
     "semanticId": {
       "type": "string",
-      "description": "Stable Dikciz semantic ID from dikciz_snapshot.",
+      "description": "Stable Frecency semantic ID from dikciz_snapshot.",
       "maximum": 256
     },
     "autoRequestPermissions": {
@@ -11440,7 +11440,7 @@ WebView invocation: `await dikciz.command("waitFor", fields)`. Headless JavaScri
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `semanticId` | Yes | `string` | `Not declared` | Stable Dikciz semantic ID from dikciz_snapshot. {"maximum": 256} |
+| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maximum": 256} |
 | `timeoutMilliseconds` | Yes | `integer` | `Not declared` | Maximum time to wait for the semantic ID, in milliseconds. {"minimum": 1, "maximum": 5000} |
 
 
@@ -11451,7 +11451,7 @@ WebView invocation: `await dikciz.command("waitFor", fields)`. Headless JavaScri
   "properties": {
     "semanticId": {
       "type": "string",
-      "description": "Stable Dikciz semantic ID from dikciz_snapshot.",
+      "description": "Stable Frecency semantic ID from dikciz_snapshot.",
       "maximum": 256
     },
     "timeoutMilliseconds": {
@@ -11485,7 +11485,7 @@ WebView invocation: `await dikciz.command("widgetGet", fields)`. Headless JavaSc
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `widgetAddress` | Yes | `string` | `Not declared` | Stable Dikciz widget address in 1H2V-widget-id form. {"maximum": 256} |
+| `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maximum": 256} |
 
 
 
@@ -11495,7 +11495,7 @@ WebView invocation: `await dikciz.command("widgetGet", fields)`. Headless JavaSc
   "properties": {
     "widgetAddress": {
       "type": "string",
-      "description": "Stable Dikciz widget address in 1H2V-widget-id form.",
+      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
       "maximum": 256
     },
     "autoRequestPermissions": {
@@ -11523,7 +11523,7 @@ WebView invocation: `await dikciz.command("widgetMove", fields)`. Headless JavaS
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `cell` | Yes | `object` | `Not declared` | Grid rectangle with column, row, columnSpan, and rowSpan. |
-| `widgetAddress` | Yes | `string` | `Not declared` | Stable Dikciz widget address in 1H2V-widget-id form. {"maximum": 256} |
+| `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maximum": 256} |
 
 
 
@@ -11533,7 +11533,7 @@ WebView invocation: `await dikciz.command("widgetMove", fields)`. Headless JavaS
   "properties": {
     "widgetAddress": {
       "type": "string",
-      "description": "Stable Dikciz widget address in 1H2V-widget-id form.",
+      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
       "maximum": 256
     },
     "cell": {
@@ -11566,7 +11566,7 @@ WebView invocation: `await dikciz.command("widgetResize", fields)`. Headless Jav
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `cell` | Yes | `object` | `Not declared` | Grid rectangle with column, row, columnSpan, and rowSpan. |
-| `widgetAddress` | Yes | `string` | `Not declared` | Stable Dikciz widget address in 1H2V-widget-id form. {"maximum": 256} |
+| `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maximum": 256} |
 
 
 
@@ -11576,7 +11576,7 @@ WebView invocation: `await dikciz.command("widgetResize", fields)`. Headless Jav
   "properties": {
     "widgetAddress": {
       "type": "string",
-      "description": "Stable Dikciz widget address in 1H2V-widget-id form.",
+      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
       "maximum": 256
     },
     "cell": {
@@ -11599,7 +11599,7 @@ WebView invocation: `await dikciz.command("widgetResize", fields)`. Headless Jav
 
 ## dikciz_wifi_connection_start
 
-Request an owner-approved local-only Wi-Fi connection and retain its callback. Android may reject or time out. Poll wifiConnectionStatus. A returned networkHandle identifies this process-scoped network; the phone's default internet route is not changed. Start with Dikciz foreground.
+Request an owner-approved local-only Wi-Fi connection and retain its callback. Android may reject or time out. Poll wifiConnectionStatus. A returned networkHandle identifies this process-scoped network; the phone's default internet route is not changed. Start with Frecency foreground.
 
 Ordinary command: `wifiConnectionStart`. [Token scope definitions](token-permissions.md#wificonnectionstart). [Result envelope and task guides](developer-manual.md#result-contract).
 

@@ -223,7 +223,7 @@ internal object DikcizAccessibilityAutomation {
         if (!allowDikcizControl && root.packageName?.toString().let {
                 it == activeService.packageName || it == "eu.psyb0t.dikciz.launcher" || it == "eu.psyb0t.dikciz.launcher.debug"
             }) {
-            throw DikcizAutomationRequestException(DikcizRemotePolicy.ERROR_DENIED, "Scoped UI control cannot change Dikciz")
+            throw DikcizAutomationRequestException(DikcizRemotePolicy.ERROR_DENIED, "Scoped UI control cannot change Frecency")
         }
         if (!matchesDescriptor(descriptor, root)) {
             throw DikcizAccessibilityAutomationException(ERROR_SNAPSHOT_STALE, MESSAGE_SNAPSHOT_STALE)
@@ -794,7 +794,7 @@ internal object DikcizAccessibilityAutomation {
     private const val MESSAGE_GESTURE_INVALID = "accessibility gesture is invalid"
     private const val MESSAGE_GLOBAL_ACTION_UNSUPPORTED = "accessibility global action is not supported"
     private const val MESSAGE_NODE_UNAVAILABLE = "accessibility node is unavailable"
-    private const val MESSAGE_NOT_ENABLED = "Dikciz cross-app automation is not enabled in Android Accessibility settings"
+    private const val MESSAGE_NOT_ENABLED = "Frecency cross-app automation is not enabled in Android Accessibility settings"
     private const val MESSAGE_SNAPSHOT_EXPIRED = "accessibility snapshot expired"
     private const val MESSAGE_SNAPSHOT_LIMIT = "accessibility snapshot limit reached"
     private const val MESSAGE_SNAPSHOT_STALE = "accessibility snapshot no longer matches the active window"

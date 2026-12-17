@@ -14,7 +14,7 @@ These Android 10+ flows supplement [scan results](wifi-control.md). They preserv
 
 A suggestion lets Android decide whether to connect. Saving opens a dedicated review screen, then Android's saved-network approval. Read `wifiConnectionStatus` using the returned ID for the observed approval result. Saving does not prove connection. Requests expire after fifteen minutes.
 
-`wifiConnectionStart` requests an owner-approved local network with a NetworkSpecifier while Dikciz is foreground. It returns asynchronous lifecycle status, then networkHandle when Android reports a network. It does not silently replace the process or phone's default route. Use wifiConnectionStatus, wifiConnectionsList and wifiConnectionStop.
+`wifiConnectionStart` requests an owner-approved local network with a NetworkSpecifier while Frecency is foreground. It returns asynchronous lifecycle status, then networkHandle when Android reports a network. It does not silently replace the process or phone's default route. Use wifiConnectionStatus, wifiConnectionsList and wifiConnectionStop.
 
 `wifiHotspotStart` requests an Android local-only hotspot. Android selects its credentials. Read them only for the intended local peer. Use wifiHotspotStatus and wifiHotspotStop. This is not internet tethering. Nearby Wi-Fi/location access and Android hardware support remain necessary.
 

@@ -3,18 +3,14 @@
 HTML_WIDGET_LIBRARY_BACKUP_DIRECTORY = ".resilience-card.backup"
 HTML_WIDGET_LIBRARY_APPENDED_ARTIFACT_NAME = "html-widget-appended.png"
 HTML_WIDGET_LIBRARY_BUNDLED_PACKAGES = {
-    "time-weather": "Time and weather",
-    "agenda": "Agenda",
-    "voice-notes": "Voice notes",
-    "device-status": "Device status",
     "app-launcher": "Android app settings",
     "brightness": "Android display settings",
+    "command-deck": "Clock and search",
+    "home-dashboard": "Home dashboard",
     "lock-screen": "Lock screen",
-    "notifications": "Post a notification",
-    "system-status": "Dikciz diagnostics",
-    "system-dashboard": "System dashboard",
-    "sensors-dashboard": "Live sensors",
-    "markets-news": "BTC and economic news",
+    "most-used-apps": "Most used apps",
+    "quick-apps": "Find an app",
+    "quick-note": "Quick note",
 }
 HTML_WIDGET_LIBRARY_DEVICE_DIRECTORY = "/sdcard/Dikciz/widget-library"
 HTML_WIDGET_LIBRARY_FIRST_HTML = "<main>First package body</main>"
@@ -38,14 +34,7 @@ HTML_WIDGET_LIBRARY_PAGE_CANVAS_SEMANTIC_ID = "page:canvas"
 HTML_WIDGET_LIBRARY_PAGE_MENU_WIDGETS_SEMANTIC_ID = "page:menu:home:widgets"
 HTML_WIDGET_LIBRARY_PICKER_PREFIX = "picker:widget:home:html-package"
 HTML_WIDGET_LIBRARY_PICKER_SEARCH_SEMANTIC_ID = "picker:widget:home:search"
-HTML_WIDGET_LIBRARY_PICKER_SEARCH_TEXT = "Dikciz"
+HTML_WIDGET_LIBRARY_PICKER_SEARCH_TEXT = "Frecency"
 HTML_WIDGET_LIBRARY_PACKAGE_MANIFEST_FILE_NAME = "widget.json"
 HTML_WIDGET_LIBRARY_PACKAGE_SOURCE_FILE_NAME = "index.html"
-HTML_WIDGET_LIBRARY_SYSTEM_STATUS_DIAGNOSTICS_PREFIX = "Dikciz is running."
-HTML_WIDGET_LIBRARY_SYSTEM_STATUS_LOG_EMPTY = "No launcher log records yet."
-HTML_WIDGET_LIBRARY_SYSTEM_STATUS_LOG_PREFIX = "Latest "
-HTML_WIDGET_LIBRARY_SYSTEM_STATUS_LOGS_LABEL = "Latest log"
-HTML_WIDGET_LIBRARY_SYSTEM_STATUS_PACKAGE_ID = "system-status"
-HTML_WIDGET_LIBRARY_SYSTEM_STATUS_WIDGET_ID = "system-status-1"
-HTML_WIDGET_LIBRARY_SYSTEM_STATUS_REFRESH_LABEL = "Refresh diagnostics"
 HTML_WIDGET_LIBRARY_SCROLL_TO_TOP_DELTA = -10_000

@@ -8,7 +8,7 @@ parent: "Remote control"
 
 # MCP documentation resources
 
-Dikciz packages short operating guides and recipes in the APK. MCP clients can discover and read them without downloading the repository or placing its full documentation in a model's context. Search the task with `dikciz_search_query` in collection `docs`, then read the relevant returned URI. `dikciz://docs/index` remains the browsing entry point. The [offline search guide](search.md) covers ranking, tool contracts and custom collections. The [packaged index](https://github.com/psyb0t/dikciz-launcher/blob/main/app/src/dikciz/assets/mcp/index.md) is the content source.
+Frecency packages short operating guides and recipes in the APK. MCP clients can discover and read them without downloading the repository or placing its full documentation in a model's context. Search the task with `dikciz_search_query` in collection `docs`, then read the relevant returned URI. `dikciz://docs/index` remains the browsing entry point. The [offline search guide](search.md) covers ranking, tool contracts and custom collections. The [packaged index](https://github.com/psyb0t/dikciz-launcher/blob/main/app/src/dikciz/assets/mcp/index.md) is the content source.
 
 ## Discover and read
 

@@ -310,7 +310,7 @@ internal class DikcizAndroidSdkBridge private constructor(
             when {
                 method.declaringClass == Any::class.java && method.name == "hashCode" -> System.identityHashCode(instance)
                 method.declaringClass == Any::class.java && method.name == "equals" -> instance === args?.get(0)
-                method.declaringClass == Any::class.java && method.name == "toString" -> "Dikciz SDK callback"
+                method.declaringClass == Any::class.java && method.name == "toString" -> "Frecency SDK callback"
                 else -> {
                     synchronized(state) {
                         if (state.active) {

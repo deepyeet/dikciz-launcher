@@ -92,7 +92,7 @@ internal object DikcizMicrophoneSession {
 
     private fun start(context: Context, request: JSONObject): JSONObject {
         DikcizNativeCommands.requirePermission(context, Manifest.permission.RECORD_AUDIO, "cameraAndMicrophone")
-        if (!foreground()) DikcizNativeCommands.failure("capture_foreground_required", "Open Dikciz before recording")
+        if (!foreground()) DikcizNativeCommands.failure("capture_foreground_required", "Open Frecency before recording")
         val manager = context.getSystemService(AudioManager::class.java)
             ?: DikcizNativeCommands.failure(DikcizNativeCommands.ERROR_UNAVAILABLE, "Android audio service unavailable")
         val input = if (request.has(KEY_INPUT)) {

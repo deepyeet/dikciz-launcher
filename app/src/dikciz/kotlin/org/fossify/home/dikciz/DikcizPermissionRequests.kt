@@ -86,8 +86,8 @@ internal class DikcizPermissionRequests(
             .put(KEY_DEDUPLICATED, duplicate)
             .put(KEY_PROMPT_STATE, if (posted) "notification_posted" else "queued_for_foreground")
             .put(KEY_INSTRUCTIONS, if (posted)
-                "Check your phone. Tap Allow access in the Dikciz permission prompt or notification, review the request and grant access in Android. Then retry the original operation."
-            else "Check your phone and open Dikciz. Review the pending access request and tap Allow access. Notifications are unavailable or blocked. Then retry the original operation.")
+                "Check your phone. Tap Allow access in the Frecency permission prompt or notification, review the request and grant access in Android. Then retry the original operation."
+            else "Check your phone and open Frecency. Review the pending access request and tap Allow access. Notifications are unavailable or blocked. Then retry the original operation.")
     }
 
     fun forFailure(code: String, autoShow: Boolean): JSONObject? {

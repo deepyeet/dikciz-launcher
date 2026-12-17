@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_launcher_name">Dikciz</string>
+    <string name="app_launcher_name">Frecency</string>
     <!-- Fossify translates app_launcher_name to "Launcher" in many locales; this name never changes. -->
-    <string name="dikciz_app_name" translatable="false">Dikciz</string>
-    <string name="dikciz_startup_content_description">Dikciz is starting.</string>
+    <string name="dikciz_app_name" translatable="false">Frecency</string>
+    <string name="dikciz_startup_content_description">Frecency is starting.</string>
     <string name="dikciz_page_menu_widgets">Widgets</string>
     <string name="dikciz_page_menu_html_widgets">HTML widgets</string>
     <string name="dikciz_page_menu_rename">Rename page</string>
@@ -17,7 +17,7 @@
     <string name="dikciz_command_sheet_no_results">Nothing found.</string>
     <string name="dikciz_command_manage_page">Manage %1$s</string>
     <string name="dikciz_command_select_page">Switch to %1$s</string>
-    <string name="dikciz_command_settings">Dikciz settings</string>
+    <string name="dikciz_command_settings">Frecency settings</string>
     <string name="dikciz_app_action_launch">Launch app</string>
     <string name="dikciz_app_action_add_shortcut">Add shortcut</string>
     <string name="dikciz_app_shortcut_rejected">This app cannot be added to the current configuration.</string>
@@ -75,7 +75,7 @@
     <string name="dikciz_dialog_cancel">Cancel</string>
     <string name="dikciz_dialog_close">Close</string>
     <string name="dikciz_dialog_remove">Remove</string>
-    <string name="dikciz_settings_title">Dikciz settings</string>
+    <string name="dikciz_settings_title">Frecency settings</string>
     <string name="dikciz_settings_pages">Pages</string>
     <string name="dikciz_settings_page_name">Page name</string>
     <string name="dikciz_settings_move_left">Move %1$s left</string>
@@ -83,7 +83,7 @@
     <string name="dikciz_settings_move_left_symbol">←</string>
     <string name="dikciz_settings_move_right_symbol">→</string>
     <string name="dikciz_settings_save_pages">Save page changes</string>
-    <string name="dikciz_settings_reset">Reset Dikciz home</string>
+    <string name="dikciz_settings_reset">Reset Frecency home</string>
     <string name="dikciz_settings_safe_mode">Restart in safe mode</string>
     <string name="dikciz_settings_themes">Themes</string>
     <string name="dikciz_settings_themes_button">Theme: %1$s</string>
@@ -108,15 +108,15 @@
     <string name="dikciz_theme_state_clean">clean</string>
     <string name="dikciz_theme_state_missing">missing</string>
     <string name="dikciz_theme_state_modified">modified</string>
-    <string name="dikciz_reset_title">Reset Dikciz home?</string>
-    <string name="dikciz_reset_message">This replaces only Dikciz’s JSON home with the bundled default. It does not change Fossify or another launcher.</string>
+    <string name="dikciz_reset_title">Reset Frecency home?</string>
+    <string name="dikciz_reset_message">This replaces only Frecency’s JSON home with the bundled default. It does not change Fossify or another launcher.</string>
     <string name="dikciz_reset_confirm">Reset home</string>
     <string name="dikciz_safe_mode_message">Safe mode uses the bundled home. Your config stays untouched.</string>
     <string name="dikciz_safe_mode_reset">Reset home</string>
     <string name="dikciz_safe_mode_exit">Restart normally</string>
-    <string name="dikciz_error_title">Dikciz could not load its config</string>
+    <string name="dikciz_error_title">Frecency could not load its config</string>
     <string name="dikciz_error_body">Fix the file and save or push it again.\n\n%1$s</string>
-    <string name="dikciz_last_page">Dikciz keeps one page alive.</string>
+    <string name="dikciz_last_page">Frecency keeps one page alive.</string>
     <string name="dikciz_unavailable_app">App is not installed</string>
     <string name="dikciz_app_group_unavailable">No apps in this group are installed.</string>
     <string name="dikciz_app_group_rejected">Choose at least one app, up to 32 apps.</string>
@@ -185,16 +185,16 @@
     <string name="dikciz_script_source_input">Script source</string>
     <string name="dikciz_script_state_input">State JSON object</string>
     <string name="dikciz_script_state_invalid">State must be a valid JSON object.</string>
-    <string name="dikciz_script_id_unavailable">Dikciz cannot generate another unique script ID with this configuration limit.</string>
+    <string name="dikciz_script_id_unavailable">Frecency cannot generate another unique script ID with this configuration limit.</string>
     <string name="dikciz_script_logs_empty">No script records are available yet.</string>
     <string name="dikciz_script_logs_refresh">Refresh</string>
     <string name="dikciz_script_logs_title">Script logs</string>
     <string name="dikciz_script_logs_truncated">Showing the newest safe script records. Older records or large log tails were omitted.</string>
-    <string name="dikciz_script_error_notification_title">Dikciz script failed</string>
+    <string name="dikciz_script_error_notification_title">Frecency script failed</string>
     <string name="dikciz_script_error_notification_text">%1$s failed: %2$s</string>
-    <string name="dikciz_script_error_notification_channel">Dikciz script errors</string>
-    <string name="dikciz_storage_access_title">Dikciz needs shared storage access</string>
-    <string name="dikciz_storage_access_body">Dikciz keeps its editable files under /sdcard/Dikciz, starting with config.json. Grant file access, then pull, edit, and push any referenced config file with ADB whenever you want.</string>
+    <string name="dikciz_script_error_notification_channel">Frecency script errors</string>
+    <string name="dikciz_storage_access_title">Frecency needs shared storage access</string>
+    <string name="dikciz_storage_access_body">Frecency keeps its editable files under /sdcard/Dikciz, starting with config.json. Grant file access, then pull, edit, and push any referenced config file with ADB whenever you want.</string>
     <string name="dikciz_storage_access_grant">Grant file access</string>
     <string name="dikciz_delete_empty_page">Delete empty page</string>
     <string name="dikciz_new_page">New page</string>
@@ -205,7 +205,7 @@
     <string name="dikciz_widget_picker_search">Filter widgets and apps</string>
     <string name="dikciz_widget_picker_title">Add widget</string>
     <string name="dikciz_widget_picker_apps_category">Apps</string>
-    <string name="dikciz_widget_picker_dikciz_category">Dikciz</string>
+    <string name="dikciz_widget_picker_dikciz_category">Frecency</string>
     <string name="dikciz_widget_picker_application_description">Browse %1$s widgets</string>
     <string name="dikciz_widget_picker_entry_description">Add %1$s widget</string>
     <string name="dikciz_widget_picker_provider_entry_description">Add %1$s widget from %2$s</string>
@@ -220,7 +220,7 @@
     <string name="dikciz_widget_locks_title">Widget locks</string>
     <string name="dikciz_widget_lock_input_description">Lock %1$s</string>
     <string name="dikciz_widget_reference_label">%1$s\n%2$s [%3$s]</string>
-    <string name="dikciz_widget_id_unavailable">Dikciz cannot generate another unique widget ID with this configuration limit.</string>
+    <string name="dikciz_widget_id_unavailable">Frecency cannot generate another unique widget ID with this configuration limit.</string>
     <string name="dikciz_page_lock">Lock page</string>
     <string name="dikciz_page_unlock">Unlock page</string>
     <string name="dikciz_widget_resize_fill_width_symbol">&lt;-&gt;</string>
@@ -279,7 +279,7 @@
     <string name="dikciz_appearance_font_name_required">Enter a font name for the selected source.</string>
     <string name="dikciz_appearance_decimal_required">%1$s must be a number.</string>
     <string name="dikciz_appearance_integer_required">%1$s must be a whole number.</string>
-    <string name="dikciz_appearance_description">Leave fields empty to inherit. Set opacity to 0 for a transparent Dikciz wrapper.</string>
+    <string name="dikciz_appearance_description">Leave fields empty to inherit. Set opacity to 0 for a transparent Frecency wrapper.</string>
     <string name="dikciz_appearance_reset">Reset appearance</string>
     <string name="dikciz_appearance_widget_title">Appearance: %1$s</string>
     <string name="dikciz_appearance_page_title">Page appearance: %1$s</string>
@@ -299,7 +299,7 @@
     <string name="dikciz_font_serif">Serif</string>
     <string name="dikciz_font_monospace">Monospace</string>
     <string name="dikciz_font_cursive">Cursive</string>
-    <string name="dikciz_notification_listener_name">Dikciz automation notifications</string>
+    <string name="dikciz_notification_listener_name">Frecency automation notifications</string>
     <string name="dikciz_settings_automation">Automation</string>
     <string name="dikciz_settings_automation_button">Manage Android automation access</string>
     <string name="dikciz_automation_title">Android automation</string>
@@ -307,7 +307,7 @@
     <string name="dikciz_automation_full_access_setup">Set up full device access</string>
     <string name="dikciz_remote_auth_open">Configure remote bearer authentication</string>
     <string name="dikciz_remote_auth_title">Remote bearer authentication</string>
-    <string name="dikciz_remote_auth_message">This password protects forwarded WebSocket and MCP connections. It is set, replaced, or cleared only on this phone. Dikciz saves a bcrypt verifier, never the password.</string>
+    <string name="dikciz_remote_auth_message">This password protects forwarded WebSocket and MCP connections. It is set, replaced, or cleared only on this phone. Frecency saves a bcrypt verifier, never the password.</string>
     <string name="dikciz_remote_auth_status_unconfigured">No remote password is set. Forwarded local connections are currently open.</string>
     <string name="dikciz_remote_auth_status_enabled">Remote bearer authentication is enabled for WebSocket and MCP.</string>
     <string name="dikciz_remote_auth_status_disabled">A remote password is saved, but bearer authentication is disabled.</string>
@@ -338,7 +338,7 @@
     <string name="dikciz_control_ports_saved">Listener settings saved.</string>
     <string name="dikciz_control_ports_record_error">The control ports record could not be changed.</string>
     <string name="dikciz_device_access_title">Full device access</string>
-    <string name="dikciz_device_access_message">Walk through every Android capability Dikciz can request. Android owns the final grant. Root shell commands are requested when a command runs.</string>
+    <string name="dikciz_device_access_message">Walk through every Android capability Frecency can request. Android owns the final grant. Root shell commands are requested when a command runs.</string>
     <string name="dikciz_device_access_progress">%1$d of %2$d available controls are ready.</string>
     <string name="dikciz_device_access_entry">%1$s: %2$s</string>
     <string name="dikciz_device_access_grant_next">Set up %1$s</string>
@@ -354,7 +354,7 @@
     <string name="dikciz_device_access_state_unavailable">unavailable on this Android version</string>
     <string name="dikciz_device_access_state_on_demand">requested through root shell when used</string>
     <string name="dikciz_device_access_shared_storage">Shared files</string>
-    <string name="dikciz_device_access_location_foreground">Precise location while Dikciz is open</string>
+    <string name="dikciz_device_access_location_foreground">Precise location while Frecency is open</string>
     <string name="dikciz_device_access_location_background">Background precise location</string>
     <string name="dikciz_device_access_camera_and_microphone">Camera and microphone</string>
     <string name="dikciz_device_access_contacts">Read and change contacts</string>
@@ -378,9 +378,9 @@
     <string name="dikciz_device_access_device_administration">Lock device</string>
     <string name="dikciz_device_access_root_shell">Root shell</string>
     <string name="dikciz_device_access_accessibility">Inspect and control the current app</string>
-    <string name="dikciz_accessibility_service_name">Dikciz cross-app automation</string>
-    <string name="dikciz_accessibility_service_description">Lets configured Dikciz scripts and local control planes inspect and act on the visible Android app.</string>
-    <string name="dikciz_automation_clipboard_message">Clipboard automation observes only while Dikciz Home is visible. Grant clipboard content in the policy only when the script needs bounded plain text.</string>
+    <string name="dikciz_accessibility_service_name">Frecency cross-app automation</string>
+    <string name="dikciz_accessibility_service_description">Lets configured Frecency scripts and local control planes inspect and act on the visible Android app.</string>
+    <string name="dikciz_automation_clipboard_message">Clipboard automation observes only while Frecency Home is visible. Grant clipboard content in the policy only when the script needs bounded plain text.</string>
     <string name="dikciz_automation_grant_bluetooth">Grant Bluetooth state access</string>
     <string name="dikciz_automation_grant_calendar">Grant calendar event access</string>
     <string name="dikciz_automation_grant_contacts">Grant contacts change access</string>
@@ -396,20 +396,20 @@
     <string name="dikciz_automation_grant_health_background">Allow background Health Connect access</string>
     <string name="dikciz_automation_health_connect_unavailable">Health Connect is unavailable on this device.</string>
     <string name="dikciz_health_permission_rationale_title">Health permission use</string>
-    <string name="dikciz_health_permission_rationale_message">Dikciz reads only the Health Connect types that you explicitly grant to drive your local automation. Daily steps are limited to the current-day aggregate. Heart-rate sensor events remain local, bounded, and policy-gated. Dikciz does not write Health Connect data, send it to a service, or expose Health Connect records to scripts.</string>
+    <string name="dikciz_health_permission_rationale_message">Frecency reads only the Health Connect types that you explicitly grant to drive your local automation. Daily steps are limited to the current-day aggregate. Heart-rate sensor events remain local, bounded, and policy-gated. Frecency does not write Health Connect data, send it to a service, or expose Health Connect records to scripts.</string>
     <string name="dikciz_automation_grant_device_administration">Allow screen lock automation</string>
     <string name="dikciz_automation_device_administration_unavailable">Screen lock administration is unavailable on this device.</string>
-    <string name="dikciz_automation_grant_notifications">Allow Dikciz notifications</string>
+    <string name="dikciz_automation_grant_notifications">Allow Frecency notifications</string>
     <string name="dikciz_automation_open_listener">Open notification listener access</string>
     <string name="dikciz_automation_open_notification_policy_access">Open Do Not Disturb access</string>
     <string name="dikciz_automation_open_app_settings">Open app permission settings</string>
-    <string name="dikciz_device_admin_name">Dikciz screen lock automation</string>
-    <string name="dikciz_device_admin_description">Allows an approved Dikciz automation policy to lock this device.</string>
-    <string name="dikciz_device_admin_explanation">Dikciz requests only the Android screen lock policy. It cannot wipe, reset, or manage the device.</string>
-    <string name="dikciz_chat_open">Open Dikciz chat</string>
-    <string name="dikciz_chat_open_unread">Open Dikciz chat. %1$d unread</string>
-    <string name="dikciz_launcher_control_open_description">Open Dikciz launcher controls</string>
-    <string name="dikciz_page_search_open_description">Search Dikciz pages</string>
+    <string name="dikciz_device_admin_name">Frecency screen lock automation</string>
+    <string name="dikciz_device_admin_description">Allows an approved Frecency automation policy to lock this device.</string>
+    <string name="dikciz_device_admin_explanation">Frecency requests only the Android screen lock policy. It cannot wipe, reset, or manage the device.</string>
+    <string name="dikciz_chat_open">Open Frecency chat</string>
+    <string name="dikciz_chat_open_unread">Open Frecency chat. %1$d unread</string>
+    <string name="dikciz_launcher_control_open_description">Open Frecency launcher controls</string>
+    <string name="dikciz_page_search_open_description">Search Frecency pages</string>
     <string name="dikciz_page_search_title">Go to page</string>
     <string name="dikciz_page_search_query">Search pages by name or address</string>
     <string name="dikciz_page_search_entry">%1$s (%2$s)</string>
@@ -423,7 +423,7 @@
     <string name="dikciz_script_source_invalid">Invalid script source.</string>
     <string name="dikciz_launcher_control_add_to_page">Add to this page</string>
     <string name="dikciz_launcher_control_manage_page">Manage this page</string>
-    <string name="dikciz_launcher_control_settings">Open Dikciz settings</string>
+    <string name="dikciz_launcher_control_settings">Open Frecency settings</string>
     <string name="dikciz_app_drawer_title">Apps</string>
     <string name="dikciz_app_drawer_close">Close</string>
     <string name="dikciz_app_drawer_search">Search apps by name or package</string>
@@ -475,15 +475,15 @@
     <string name="dikciz_page_menu_move_right_verb">Move right</string>
     <string name="dikciz_page_menu_move_up_verb">Move up</string>
     <string name="dikciz_page_menu_move_down_verb">Move down</string>
-    <string name="dikciz_page_menu_settings_verb">Open Dikciz settings</string>
+    <string name="dikciz_page_menu_settings_verb">Open Frecency settings</string>
     <string name="dikciz_page_lock_verb">Lock this page</string>
     <string name="dikciz_page_unlock_verb">Unlock this page</string>
     <string name="dikciz_update_channel">App updates</string>
-    <string name="dikciz_update_title">Dikciz updated</string>
+    <string name="dikciz_update_title">Frecency updated</string>
     <string name="dikciz_update_open">Tap to reopen the launcher and remote controls.</string>
     <string name="dikciz_startup_version">v%1$s (%2$s)</string>
     <string name="dikciz_permission_channel">Remote access requests</string>
-    <string name="dikciz_permission_title">Dikciz needs your permission</string>
+    <string name="dikciz_permission_title">Frecency needs your permission</string>
     <string name="dikciz_permission_message">A remote operation needs %1$s. Tap Allow access to review the Android permission screen. You choose whether to grant it. The original operation will not run automatically.</string>
     <string name="dikciz_permission_allow">Allow access</string>
     <string name="dikciz_device_access_install_packages">Install unknown apps</string>
@@ -491,7 +491,7 @@
     <string name="dikciz_microphone_stream_channel">Microphone capture</string>
     <string name="dikciz_microphone_stream_active">Microphone audio is streaming. Stop recording when finished.</string>
     <string name="dikciz_microphone_stream_stop">Stop recording</string>
-    <string name="dikciz_launcher_control_apps">Dikciz apps</string>
+    <string name="dikciz_launcher_control_apps">Frecency apps</string>
     <string name="dikciz_launcher_control_debugger">Automation debugger</string>
     <string name="dikciz_launcher_control_library">Skills, agents &amp; rules</string>
 </resources>

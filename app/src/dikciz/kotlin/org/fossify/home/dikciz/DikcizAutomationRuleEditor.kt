@@ -94,7 +94,7 @@ internal class DikcizAutomationRuleEditor(
         val action = picker("action", "What to do", actions).apply {
             setSelection(when (savedCommand?.optString("type")) { "vibrationControl" -> 1; "torchControl" -> 2; else -> 0 })
         }
-        val speechText = input("text", "Text to speak", savedCommand?.optString("text", "Dikciz automation triggered") ?: "Dikciz automation triggered")
+        val speechText = input("text", "Text to speak", savedCommand?.optString("text", "Frecency automation triggered") ?: "Frecency automation triggered")
         if ((initial.optJSONArray("commands")?.length() ?: 0) > 1) {
             heading("Advanced rule", "This rule has several actions. Edit its Lua script or use the API to preserve all actions.")
         }

@@ -16,6 +16,6 @@ nav_order: 10
 4. Inspect a fresh Accessibility snapshot or display screenshot. Confirm the destination package and its visible screen. A launch attempt, scheduled intent or Home remaining visible is not verified success.
 5. To test resumption, navigate Home through a supported global action, inspect the native recent-app strip and resume the reported task. Verify the destination again.
 
-If the app is absent, check `packageInfo` and Android profile visibility. If it appears then disappears, inspect crash or activity logs available to Dikciz. Do not claim every app's crash log is available without privileges. Preserve the exact launch error and access state.
+If the app is absent, check `packageInfo` and Android profile visibility. If it appears then disappears, inspect crash or activity logs available to Frecency. Do not claim every app's crash log is available without privileges. Preserve the exact launch error and access state.
 
 [Apps guide](remote-device-control.md). [UI guide](automation-control.md).

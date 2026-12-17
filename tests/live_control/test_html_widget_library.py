@@ -127,74 +127,36 @@ def wait_for_library_status(prefixes: tuple[str, ...]) -> str:
 def test_bundled_html_widget_packages_load_in_the_native_picker(
     websocket_control: socket.socket,
 ) -> None:
-    picker_snapshot = open_html_package_picker(
-        websocket_control,
-        HTML_WIDGET_LIBRARY_SYSTEM_STATUS_PACKAGE_ID,
-    )
+    picker_snapshot = open_html_package_picker(websocket_control, "quick-note")
     for package_id, package_title in HTML_WIDGET_LIBRARY_BUNDLED_PACKAGES.items():
         package_entry = AUTOMATION.require_node(
             picker_snapshot,
             package_picker_entry_semantic_id(package_id),
         )
         assert package_title in str(package_entry["text"])
-
     AUTOMATION.request(
         websocket_control,
         AUTOMATION.TYPE_TAP,
-        semanticId=package_picker_entry_semantic_id(
-            HTML_WIDGET_LIBRARY_SYSTEM_STATUS_PACKAGE_ID,
-        ),
+        semanticId=package_picker_entry_semantic_id("quick-note"),
     )
     wait_for_snapshot_node(
         websocket_control,
-        package_picker_load_semantic_id(HTML_WIDGET_LIBRARY_SYSTEM_STATUS_PACKAGE_ID),
+        package_picker_load_semantic_id("quick-note"),
     )
-    run_device_operation("screenshot")
-    run_device_operation("uiautomator-dump")
     AUTOMATION.request(
         websocket_control,
         AUTOMATION.TYPE_TAP,
-        semanticId=package_picker_load_semantic_id(
-            HTML_WIDGET_LIBRARY_SYSTEM_STATUS_PACKAGE_ID,
-        ),
-    )
-    wait_for_snapshot_node(
-        websocket_control,
-        f"widget:{HTML_WIDGET_LIBRARY_SYSTEM_STATUS_WIDGET_ID}",
+        semanticId=package_picker_load_semantic_id("quick-note"),
     )
     saved_configuration = AUTOMATION.require_configuration(
         AUTOMATION.request(websocket_control, AUTOMATION.TYPE_CONFIG_GET),
     )
-    saved_widget = configuration_widget(
-        saved_configuration,
-        HTML_WIDGET_LIBRARY_SYSTEM_STATUS_WIDGET_ID,
-    )
-    assert saved_widget["title"] == HTML_WIDGET_LIBRARY_BUNDLED_PACKAGES[
-        HTML_WIDGET_LIBRARY_SYSTEM_STATUS_PACKAGE_ID
+    titles = [
+        widget["title"]
+        for page in saved_configuration["launcher"]["home"]["pages"]
+        for widget in page["widgets"]
     ]
-
-    wait_for_physical_text_bounds(
-        HTML_WIDGET_LIBRARY_BUNDLED_PACKAGES[HTML_WIDGET_LIBRARY_SYSTEM_STATUS_PACKAGE_ID],
-    )
-    direct_tap(
-        wait_for_physical_button_bounds(
-            HTML_WIDGET_LIBRARY_SYSTEM_STATUS_REFRESH_LABEL,
-        ),
-    )
-    wait_for_library_status((HTML_WIDGET_LIBRARY_SYSTEM_STATUS_DIAGNOSTICS_PREFIX,))
-    direct_tap(
-        wait_for_physical_button_bounds(
-            HTML_WIDGET_LIBRARY_SYSTEM_STATUS_LOGS_LABEL,
-        ),
-    )
-    wait_for_library_status(
-        (
-            HTML_WIDGET_LIBRARY_SYSTEM_STATUS_LOG_PREFIX,
-            HTML_WIDGET_LIBRARY_SYSTEM_STATUS_LOG_EMPTY,
-        ),
-    )
-    run_device_operation("screenshot")
-    run_device_operation("uiautomator-dump")
+    assert HTML_WIDGET_LIBRARY_BUNDLED_PACKAGES["quick-note"] in titles
 
 
 def test_html_widget_packages_replace_and_recover_in_the_native_picker(

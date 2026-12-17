@@ -1,4 +1,4 @@
-"""Flat Dikciz package choices through the actual native picker."""
+"""Flat Frecency package choices through the actual native picker."""
 
 from . import *
 from .test_html_widget_library import (
@@ -10,16 +10,16 @@ from .test_html_widget_library import (
 SEARCH = "picker:widget:home:search"
 EMPTY = "picker:widget:home:entry:native:html"
 DEMO_PACKAGES = {
-    "voice-notes": "Voice notes",
-    "agenda": "Agenda",
-    "time-weather": "Time and weather",
-    "device-status": "Device status",
+    "quick-apps": "Find an app",
+    "most-used-apps": "Most used apps",
+    "command-deck": "Clock and search",
+    "quick-note": "Quick note",
 }
 
 
 def direct_picker(
     connection: socket.socket,
-    query: str = "Dikciz",
+    query: str = "Frecency",
 ) -> dict[str, object]:
     config = AUTOMATION.require_configuration(AUTOMATION.request(connection, "configGet"))
     bundled = json.loads(
@@ -52,14 +52,14 @@ def test_direct_widget_picker_has_descriptions_and_searches_them(
         ARTIFACT_DIRECTORY / "screenshot.png",
         ARTIFACT_DIRECTORY / "direct-widget-picker.png",
     )
-    AUTOMATION.request(websocket_control, "setText", semanticId=SEARCH, text="microphone")
-    snapshot = wait_for_snapshot_node(websocket_control, package_picker_entry_semantic_id("voice-notes"))
+    AUTOMATION.request(websocket_control, "setText", semanticId=SEARCH, text="Most used")
+    snapshot = wait_for_snapshot_node(websocket_control, package_picker_entry_semantic_id("most-used-apps"))
     assert not any(
-        node.get("semanticId") == package_picker_entry_semantic_id("agenda")
+        node.get("semanticId") == package_picker_entry_semantic_id("quick-note")
         for node in snapshot["nodes"]
     )
     AUTOMATION.request(websocket_control, "setText", semanticId=SEARCH, text="no-such-widget-zzzz")
-    wait_for_snapshot_node(websocket_control, package_picker_entry_semantic_id("voice-notes"), should_exist=False)
+    wait_for_snapshot_node(websocket_control, package_picker_entry_semantic_id("most-used-apps"), should_exist=False)
 
 
 @pytest.mark.parametrize("package_id", tuple(DEMO_PACKAGES))
@@ -103,13 +103,13 @@ def test_direct_widget_picker_empty_creates_without_a_submenu(
 def test_direct_widget_picker_cancel_preview_leaves_home_unchanged(
     websocket_control: socket.socket,
 ) -> None:
-    direct_picker(websocket_control, "Voice notes")
+    direct_picker(websocket_control, "Most used apps")
     AUTOMATION.request(
         websocket_control,
         "tap",
-        semanticId=package_picker_entry_semantic_id("voice-notes"),
+        semanticId=package_picker_entry_semantic_id("most-used-apps"),
     )
-    load = package_picker_load_semantic_id("voice-notes")
+    load = package_picker_load_semantic_id("most-used-apps")
     wait_for_snapshot_node(websocket_control, load)
     close_active_dialog(websocket_control)
     config = AUTOMATION.require_configuration(

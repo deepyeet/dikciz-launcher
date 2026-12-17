@@ -12,7 +12,7 @@ nav_order: 6
 
 Put **Go to New York** on your list and let the phone cross it off when you get there. That's the bundled arrival rule. For groceries and the rest of the boring stuff, tick the box yourself.
 
-Install the [signed Dikciz APK](https://github.com/psyb0t/dikciz-launcher/releases/latest), complete [first-run setup](user-guide.md#install-dikciz-and-make-it-your-home-screen), then open **Dikciz > Dikciz apps > Travel todo**.
+Install the [signed Frecency APK](https://github.com/psyb0t/dikciz-launcher/releases/latest), complete [first-run setup](user-guide.md#install-dikciz-and-make-it-your-home-screen), then open **Frecency > Frecency apps > Travel todo**.
 
 <img src="images/screens/custom-app-travel-todo.png" alt="Travel todo checklist with a Go to New York task and a location-watch control" width="300" loading="lazy">
 

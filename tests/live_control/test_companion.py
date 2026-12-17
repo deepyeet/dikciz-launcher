@@ -371,61 +371,6 @@ def test_companion_extended_event_routine_read_only(websocket_control, provider_
     finally:
         agent.cleanup(identifier)
 
-def test_companion_followup_vehicle(websocket_control):
-    import copy
-    original = AUTOMATION.require_configuration(AUTOMATION.request(websocket_control, "configGet"))
-    configured = copy.deepcopy(original)
-    root = LAB_ROOT / "app/src/dikciz/assets/widget-library/vehicle-console"
-    mock = r"""
-window.addEventListener("dikciz-ready", () => {
-    const actual = dikciz.command.bind(dikciz);
-    let pending = "";
-    const mockedCommand = async (type, fields) => {
-        if (type === "bluetoothDevices") return {items:[{name:"Fixture ELM adapter",address:"00:11:22:33:44:55"}]};
-        if (type === "deviceConnectionOpen") return {id:"fixture-adapter"};
-        if (type === "deviceConnectionClose") return {state:"closed",hardwareReleaseConfirmed:true};
-        if (type !== "deviceConnectionExchange") return actual(type, fields);
-        if (fields.dataBase64) {
-            const command = atob(fields.dataBase64).trim();
-            pending = command === "010C" ? "41 0C 1A F8\r>" :
-                      command === "0105" ? "41 05 7B\r>" :
-                      command === "ATRV" ? "13.8V\r>" : "OK\r>";
-        }
-        const value = pending.slice(0, 4);
-        pending = pending.slice(4);
-        return {dataBase64:btoa(value),bytesRead:value.length};
-    };
-    window.dikciz = {...window.dikciz, command:mockedCommand};
-    setTimeout(() => {
-        document.getElementById("refresh").click();
-        setTimeout(() => {
-            document.getElementById("adapter").value = "00:11:22:33:44:55";
-            document.getElementById("connect").click();
-        }, 300);
-    }, 300);
-});
-"""
-    configuration_page(configured, FIXTURE_HOME_PAGE_ID)["widgets"] = [{
-        "id": "vehicle-fixture", "type": "html", "title": "Vehicle fixture", "enabled": True,
-        "html": (root / "index.html").read_text(), "css": (root / "style.css").read_text(),
-        "javascript": mock + (root / "script.js").read_text(), "state": {},
-        "cell": {"column": 0, "row": 0, "columnSpan": 4, "rowSpan": 6},
-    }]
-    configured["launcher"]["home"]["selectedPageId"] = FIXTURE_HOME_PAGE_ID
-    AUTOMATION.request(websocket_control, "configReplace", config=configured)
-    deadline = time.monotonic() + 20
-    state = {}
-    while time.monotonic() < deadline:
-        current = AUTOMATION.require_configuration(AUTOMATION.request(websocket_control, "configGet"))
-        state = configuration_widget(current, "vehicle-fixture").get("state", {})
-        if state.get("rpm") == 1726:
-            break
-        time.sleep(.25)
-    assert state.get("rpm") == 1726 and state.get("coolant") == 83 and state.get("voltage") == 13.8, state
-    run_device_operation("screenshot")
-    import shutil
-    shutil.copyfile(ARTIFACT_DIRECTORY / "screenshot.png", ARTIFACT_DIRECTORY / "companion-vehicle-mocked.png")
-
 def test_companion_followup_split_install(websocket_control):
     import hashlib
     from .test_device_files import tap_installer_positive

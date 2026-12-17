@@ -1,6 +1,6 @@
 ---
 title: "JavaScript API"
-description: "Look up every Dikciz WebView bridge, widget helper and headless JavaScript context method, including state, events, results, errors and limits."
+description: "Look up every Frecency WebView bridge, widget helper and headless JavaScript context method, including state, events, results, errors and limits."
 permalink: /javascript-api/
 nav_order: 1
 parent: "Developer manual"
@@ -171,4 +171,4 @@ The background interpreter has no `window`, DOM, browser timers, `fetch`, Node.j
 
 `command()` rejects operation errors with `.code`, `.message`, `.requestId`, `.revision`, `.permissionRequest` and `.response` when supplied by native code. Local bridge errors include `not_ready`, `busy`, `validation_failed`, `timeout` and `page_closed`. Closing the document rejects pending replies; it does not undo submitted native effects. `request()` and backend `context.request()` return canonical operation errors as data. Native malformed commands, absent Android access, unavailable hardware and explicit cancellation remain distinct outcomes.
 
-HTML, Lua and JavaScript are direct local owner bindings. They do not need a bearer token. Remote token scopes govern remote callers; installing or enabling code can confer the Android access Dikciz already has. Returned-action policies do not sandbox `context.request`. Chat read-only mode remains a separate executor restriction. Review the [grant reference](token-permissions.md) before delegating remote execution or source installation.
+HTML, Lua and JavaScript are direct local owner bindings. They do not need a bearer token. Remote token scopes govern remote callers; installing or enabling code can confer the Android access Frecency already has. Returned-action policies do not sandbox `context.request`. Chat read-only mode remains a separate executor restriction. Review the [grant reference](token-permissions.md) before delegating remote execution or source installation.

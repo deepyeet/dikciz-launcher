@@ -1,18 +1,18 @@
 ---
-title: "Dikciz scripting tutorial"
+title: "Frecency scripting tutorial"
 description: "Connect HTML widgets and Lua scripts through custom events, persistent state, automation policies and typed actions in runnable examples."
 permalink: /scripting-tutorial/
 nav_order: 5
 parent: "Developer manual"
 ---
 
-# Dikciz scripting tutorial
+# Frecency scripting tutorial
 
 You're going to push a button on Home, run some Lua, and see the widget change. Keep the [JavaScript API](javascript-api.md), [Lua API](lua-api.md) and [typed action table](typed-actions.md) handy for method names, fields and policies. The [developer manual](developer-manual.md) explains which runtime to use.
 
-For installation, the starter home, AI chat, remote connections and Android hardware, start with the [complete Dikciz tutorial](tutorial.md). This guide is the hands-on HTML and Lua companion. For a smaller complete app with JavaScript UI/backend, start with [the GPS todo tutorial](todo-app-tutorial.md).
+For installation, the starter home, AI chat, remote connections and Android hardware, start with the [complete Frecency tutorial](tutorial.md). This guide is the hands-on HTML and Lua companion. For a smaller complete app with JavaScript UI/backend, start with [the GPS todo tutorial](todo-app-tutorial.md).
 
-Dikciz has two ways to make the home react to the phone. HTML widgets draw and handle visible interaction. Lua and background JavaScript scripts run when an event arrives. Both use the same event bus, page and widget addresses, action executor, Android access state, and logs.
+Frecency has two ways to make the home react to the phone. HTML widgets draw and handle visible interaction. Lua and background JavaScript scripts run when an event arrives. Both use the same event bus, page and widget addresses, action executor, Android access state, and logs.
 
 Here's the whole trip from tap to screen update:
 
@@ -26,9 +26,9 @@ Look up file fields in the [configuration guide](dikciz-configuration.md) and wi
 
 ## Start with the right pieces
 
-For an installable package containing both an interface and background logic, read [custom apps](custom-apps.md) and build the bundled [Travel todo example](todo-app-tutorial.md). An app has its own UI files, Lua/JavaScript backend, state, subscriptions and shared Dikciz command access. The bundled SOS workflow uses this public platform. The standalone script/widget pipeline below remains available.
+For an installable package containing both an interface and background logic, read [custom apps](custom-apps.md) and build the bundled [Travel todo example](todo-app-tutorial.md). An app has its own UI files, Lua/JavaScript backend, state, subscriptions and shared Frecency command access. The bundled SOS workflow uses this public platform. The standalone script/widget pipeline below remains available.
 
-Install Dikciz, make it your Android Home app, and grant shared-storage access. The first run creates `/sdcard/Dikciz/`, which holds every script, policy, subscription, widget, package, state file, and log.
+Install Frecency, make it your Android Home app, and grant shared-storage access. The first run creates `/sdcard/Dikciz/`, which holds every script, policy, subscription, widget, package, state file, and log.
 
 Use the native launcher for the visible parts:
 
@@ -112,7 +112,7 @@ Each Lua subscription, and each HTML widget `eventSubscriptions` entry, has this
 
 `minimumIntervalMilliseconds` is a per-subscription delivery floor. It prevents that one subscriber from receiving the same source too often. `coalescingKey` is optional and helps make repeated work identifiable. It is not a global throttle.
 
-Lua also needs the matching policy capability, and the policy must be enabled. Dikciz does not deliver an event to a script whose policy lacks it, and logs `capability_denied` instead. Where an event has a metadata and a content capability, either one admits the event, but the content fields listed below reach the script only with the content capability. HTML widgets do not use Lua policy files, but Android still requires the relevant permission or special access.
+Lua also needs the matching policy capability, and the policy must be enabled. Frecency does not deliver an event to a script whose policy lacks it, and logs `capability_denied` instead. Where an event has a metadata and a content capability, either one admits the event, but the content fields listed below reach the script only with the content capability. HTML widgets do not use Lua policy files, but Android still requires the relevant permission or special access.
 
 ### Every built-in event
 
@@ -145,9 +145,9 @@ Lua also needs the matching policy capability, and the policy must be enabled. D
 | `notificationRemoved` | `notificationsMetadata` or `notificationsContent` | Optional `packages` filter. `notificationsContent` adds `title` and `text`. |
 | `mediaSession` | `mediaSessionsMetadata` or `mediaSessionsContent` | Optional `packages` filter. `mediaSessionsContent` adds `title`, `artist`, and `album`. |
 | `clipboardChanged` | `clipboardMetadata` or `clipboardContent` | `clipboardContent` adds `text` and `textTruncated`. |
-| `accessibilityWindow` | `accessibility` | Requires the owner to enable Dikciz in Android Accessibility settings. |
+| `accessibilityWindow` | `accessibility` | Requires the owner to enable Frecency in Android Accessibility settings. |
 | `accessibilityServiceState` | `accessibility` | Reports `connected`, `interrupted`, or `disconnected`. |
-| `widgetChanged` | `widgetState` | A Dikciz widget state change. |
+| `widgetChanged` | `widgetState` | A Frecency widget state change. |
 | `deviceAdminState` | `deviceAdministration` | Device Administration state changes. |
 | `manual` | `manualTrigger` | Produced by the script dashboard, an HTML command, WebSocket, or MCP trigger. |
 
@@ -214,7 +214,7 @@ main { display: grid; gap: 12px; padding: 16px; font: 16px system-ui; }
 button { min-height: 48px; }
 ```
 
-Add this `eventSubscriptions` field to the widget's JSON record. It tells Dikciz to send the Lua result event into this rendered widget:
+Add this `eventSubscriptions` field to the widget's JSON record. It tells Frecency to send the Lua result event into this rendered widget:
 
 ```json
 [
@@ -290,7 +290,7 @@ function on_event(event)
 end
 ```
 
-Replace `1H1V-example-widget` with the HTML widget's actual full address. Keep the code's `status` short. Dikciz shows it under the script name and saves it in the run status.
+Replace `1H1V-example-widget` with the HTML widget's actual full address. Keep the code's `status` short. Frecency shows it under the script name and saves it in the run status.
 
 Create the matching public policy at `/sdcard/Dikciz/automation/policies/example-pipeline.json`:
 
@@ -466,14 +466,14 @@ Lua returns one status plus an `actions` array. The matching policy capability m
 | `mediaControl` | Control an allowed media session. |
 | `setMediaVolume` | Set integer `levelPercent` from 0 through 100. The Lua policy action name is `mediaVolume`. |
 | `notificationControl` | Invoke a supported notification action token. |
-| `lockDevice` | Lock the screen after the owner enables Dikciz Device Administration. |
+| `lockDevice` | Lock the screen after the owner enables Frecency Device Administration. |
 | `accessibilityAction` | Act on a fresh bounded Accessibility snapshot node. |
 | `accessibilityGesture` | Send a [screen gesture](automation-control.md#cross-app-android-ui) tied to a fresh Accessibility snapshot. |
 | `accessibilityGlobalAction` | Ask Accessibility to perform back, home, recents, notifications, quick settings, lock screen, or screenshot. |
 
 App and activity launch actions use the [shared foreground verification contract](automation-control.md). `launched` means the target package was observed as the active visible window. Missing Accessibility returns `launch_unverified`; a target that never appears returns `launch_not_observed`. A locked device returns `device_locked`. These outcomes also appear in Lua action logs and script run status. Broadcast intents retain their dispatch outcome.
 
-For cross-app actions, first obtain a fresh `accessibilitySnapshot`. Its `snapshotId` expires after five seconds. Dikciz rechecks the active window and rejects an expired or changed snapshot instead of acting on stale UI.
+For cross-app actions, first obtain a fresh `accessibilitySnapshot`. Its `snapshotId` expires after five seconds. Frecency rechecks the active window and rejects an expired or changed snapshot instead of acting on stale UI.
 
 Enabled Lua scripts can call ordinary launcher commands through `context.request(json)` or `context.requestJson(json)`. Both accept a JSON object encoded as a string or a bounded Lua object table and return the canonical result or error envelope. Table inputs are encoded by the runtime, so names, message bodies and provider filters need no manual JSON escaping. Encoding rejects cyclic tables and permits at most eight nesting levels and 2048 expanded field entries. A conservative one-MiB JSON estimate is checked before allocation, counting up to six bytes per text character. Nested tables with consecutive integer keys become arrays; empty tables become objects, and nil fields are omitted. Use a JSON string when explicit null or an empty array is required. `request` returns a read-only Lua table; `requestJson` preserves the complete JSON representation, including nulls and empty arrays. For example, `context.request([[{"type":"deviceInfo"}]])` returns device information. Failed commands retain `code`, `message`, and any `permissionRequest`. Set `autoRequestPermissions` on the command to request the same on-device access review as a network client.
 
@@ -497,10 +497,10 @@ When a result surprises you, check the script's status and logs first. Common ou
 | Outcome | Meaning and next step |
 | --- | --- |
 | `capability_denied` | Add the event capability or action to the enabled policy. |
-| `rate_limited` | The event arrived inside the subscription's `minimumIntervalMilliseconds` and was dropped. Dikciz records this at `debug` log level. |
+| `rate_limited` | The event arrived inside the subscription's `minimumIntervalMilliseconds` and was dropped. Frecency records this at `debug` log level. |
 | `android_permission_denied` | Open **Settings**, then **Automation**, then grant the Android access. |
-| `device_admin_inactive` | Enable Dikciz Device Administration before `lockDevice`. |
-| `accessibility_not_enabled` | Enable Dikciz cross-app automation in Android Accessibility settings. |
+| `device_admin_inactive` | Enable Frecency Device Administration before `lockDevice`. |
+| `accessibility_not_enabled` | Enable Frecency cross-app automation in Android Accessibility settings. |
 | `root_unavailable` | The device did not grant `su`. Root-only work did not run as the app user. |
 | `target_not_rendered` | `patchDom` targeted a widget that is not currently rendered. Use saved state or select the page first. |
 | `invalid_lua` | Open the script log. Its diagnostic names the source line when LuaJ provides it. |

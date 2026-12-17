@@ -1,6 +1,6 @@
 ---
 title: "Local Voice Notes for Android"
-description: "Record a quick voice memo, save it locally and play it back from the bundled Voice notes app in Dikciz Launcher."
+description: "Record a quick voice memo, save it locally and play it back from the bundled Voice notes app in Frecency Launcher."
 image: /images/screens/custom-app-voice-saved.png
 permalink: /apps/voice-notes/
 parent: "Custom apps"
@@ -12,7 +12,7 @@ nav_order: 3
 
 Got an idea you'll forget by the time you've typed it? Hit record. Voice notes keeps the audio in the app's local files so you can play it back later.
 
-Install the [signed Dikciz APK](https://github.com/psyb0t/dikciz-launcher/releases/latest), complete [first-run setup](user-guide.md#install-dikciz-and-make-it-your-home-screen), then open **Dikciz > Dikciz apps > Voice notes**.
+Install the [signed Frecency APK](https://github.com/psyb0t/dikciz-launcher/releases/latest), complete [first-run setup](user-guide.md#install-dikciz-and-make-it-your-home-screen), then open **Frecency > Frecency apps > Voice notes**.
 
 <img src="images/screens/custom-app-voice-saved.png" alt="Voice notes showing a saved recording and its playback control" width="300" loading="lazy">
 

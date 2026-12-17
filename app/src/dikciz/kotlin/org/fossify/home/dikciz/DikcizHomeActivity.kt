@@ -4352,7 +4352,7 @@ class DikcizHomeActivity : Activity() {
 
     private fun providerAutomationRenderToken(hostView: AppWidgetHostView): Long {
         return (hostView as? DikcizProviderWidgetHostView)?.automationRenderToken
-            ?: throw IllegalStateException("provider automation host view was not created by Dikciz")
+            ?: throw IllegalStateException("provider automation host view was not created by Frecency")
     }
 
     private fun nextProviderAutomationRenderToken(): Long {
@@ -4532,7 +4532,7 @@ class DikcizHomeActivity : Activity() {
     private fun prepareLauncherHandoff(command: DikcizAutomationCommand): JSONObject {
         val targetPackage = DikcizDeviceInspection.validatePackageName(command.request)
         if (targetPackage !in DikcizDeviceInspection.LAUNCHER_PACKAGES) {
-            throw DikcizAutomationRequestException("unsupported_launcher_package", "handoff requires a Dikciz release or debug package")
+            throw DikcizAutomationRequestException("unsupported_launcher_package", "handoff requires a Frecency release or debug package")
         }
         if (packageManager.getLaunchIntentForPackage(targetPackage) == null) {
             throw DikcizAutomationRequestException("package_not_found", "target launcher is not installed or enabled")
@@ -6865,7 +6865,7 @@ class DikcizHomeActivity : Activity() {
                 val version = dialog.getButton(AlertDialog.BUTTON_NEUTRAL).apply {
                     isClickable = false
                     isFocusable = false
-                    contentDescription = "Dikciz version " + BuildConfig.VERSION_NAME
+                    contentDescription = "Frecency version " + BuildConfig.VERSION_NAME
                 }
                 registerAutomationView("launcher:controls:version", version)
                 actionButtons.forEach { (action, button) ->
@@ -7376,7 +7376,7 @@ class DikcizHomeActivity : Activity() {
             homeConfiguration?.selectedPage()?.let { page -> showWidgetPicker(page, page.widgets.size) }
         }
         step(3, "Connect your assistant", "Choose a provider, enter its API key and select a model. Read-only mode lets the assistant inspect without changing your phone.",
-            "Open Dikciz chat") {
+            "Open Frecency chat") {
             activeDialog?.dismiss()
             DikcizChatRuntime.get(this).execute(JSONObject().put("action", "show"))
         }
@@ -7403,7 +7403,7 @@ class DikcizHomeActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
             addView(Button(this@DikcizHomeActivity).apply {
-                text = "Getting started"; contentDescription = "Getting started with Dikciz"
+                text = "Getting started"; contentDescription = "Getting started with Frecency"
                 setOnClickListener { showGettingStarted() }
                 registerAutomationView("settings:getting-started", this)
             })

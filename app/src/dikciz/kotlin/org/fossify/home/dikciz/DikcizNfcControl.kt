@@ -37,7 +37,7 @@ internal class DikcizNfcControl(private val context: Context, private val logger
             ?: DikcizNativeCommands.failure(DikcizNativeCommands.ERROR_UNAVAILABLE, "NFC hardware unavailable")
         if (!adapter.isEnabled) DikcizNativeCommands.failure("nfc_disabled", "Enable NFC in Android settings before presenting a tag")
         val activity = context as? Activity
-            ?: DikcizNativeCommands.failure("capture_foreground_required", "Open Dikciz before NFC operations")
+            ?: DikcizNativeCommands.failure("capture_foreground_required", "Open Frecency before NFC operations")
         val expectedTagId = if (request.has(KEY_TAG_ID)) tagId(request) else null
         if (!busy.compareAndSet(false, true)) DikcizNativeCommands.failure("hardware_busy", "NFC reader is already active")
         val active = AtomicBoolean(true)
@@ -63,7 +63,7 @@ internal class DikcizNfcControl(private val context: Context, private val logger
                 try {
                     if (!active.get()) return@post
                     if (activity.isDestroyed || activity.isFinishing || !activity.hasWindowFocus()) {
-                        DikcizNativeCommands.failure("capture_foreground_required", "Open and unlock Dikciz before presenting an NFC tag")
+                        DikcizNativeCommands.failure("capture_foreground_required", "Open and unlock Frecency before presenting an NFC tag")
                     }
                     adapter.enableReaderMode(activity, callback, READER_FLAGS, null)
                 } catch (exception: Exception) {
@@ -195,8 +195,8 @@ internal class DikcizNfcControl(private val context: Context, private val logger
         private val READER_FIELDS = mapOf(KEY_TIMEOUT to JSONObject().put("type", "integer").put("minimum", 1).put("maximum", 120000).put("default", DEFAULT_TIMEOUT), KEY_TAG_ID to JSONObject().put("type", "string").put("maxLength", 88).put("description", "Optional exact tag ID from nfcRead. Other tags are ignored until the deadline. Tag IDs are not authentication credentials."))
         private val DATA_SCHEMA = JSONObject().put("type", "string").put("maxLength", (MAXIMUM_BYTES + 2) / 3 * 4).put("description", "Base64 bytes, at most 32768 decoded bytes.")
         val DEFINITIONS = listOf(
-            DikcizNativeCommands.Definition(TYPE_READ, "dikciz_nfc_read", "Wait for a presented NFC tag and read its NDEF bytes and technology inventory. Open and unlock Dikciz. No tag/hardware/timeout are explicit. Reader mode and tag connections are released.", READER_FIELDS),
-            DikcizNativeCommands.Definition(TYPE_WRITE, "dikciz_nfc_write", "Wait for a tag and write a validated NDEF message. format=true explicitly permits formatting an unformatted compatible tag. Read-back verification is reported. Open/unlock Dikciz and present the intended tag; writes may have partial effects.", READER_FIELDS + mapOf(KEY_DATA to DATA_SCHEMA, KEY_FORMAT to JSONObject().put("type", "boolean").put("default", false)), setOf(KEY_DATA), readOnly = false),
+            DikcizNativeCommands.Definition(TYPE_READ, "dikciz_nfc_read", "Wait for a presented NFC tag and read its NDEF bytes and technology inventory. Open and unlock Frecency. No tag/hardware/timeout are explicit. Reader mode and tag connections are released.", READER_FIELDS),
+            DikcizNativeCommands.Definition(TYPE_WRITE, "dikciz_nfc_write", "Wait for a tag and write a validated NDEF message. format=true explicitly permits formatting an unformatted compatible tag. Read-back verification is reported. Open/unlock Frecency and present the intended tag; writes may have partial effects.", READER_FIELDS + mapOf(KEY_DATA to DATA_SCHEMA, KEY_FORMAT to JSONObject().put("type", "boolean").put("default", false)), setOf(KEY_DATA), readOnly = false),
             DikcizNativeCommands.Definition(TYPE_TRANSCEIVE, "dikciz_nfc_transceive", "Perform one raw command/response on a presented tag using an explicit supported technology. Device-specific bytes may modify a tag. Android technology restrictions apply. Connections close after this request.", READER_FIELDS + mapOf(
                 KEY_DATA to DATA_SCHEMA, KEY_TECH to JSONObject().put("type", "string").put("enum", JSONArray(TECHNOLOGIES.toList())).put("maxLength", 32),
                 KEY_IO_TIMEOUT to JSONObject().put("type", "integer").put("minimum", 1).put("maximum", 60000).put("default", DEFAULT_IO_TIMEOUT)),

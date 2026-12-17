@@ -48,7 +48,7 @@ internal object DikcizCommandJobs {
 
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(TYPE_START, "dikciz_job_start",
-            "Persist and run one ordinary Dikciz command asynchronously. Required idempotencyKey prevents duplicate submissions. Results survive disconnect and process death; interrupted work is never replayed automatically. Poll jobStatus for the original complete response including permission recovery. Jobs cannot start other jobs or change remote authentication.",
+            "Persist and run one ordinary Frecency command asynchronously. Required idempotencyKey prevents duplicate submissions. Results survive disconnect and process death; interrupted work is never replayed automatically. Poll jobStatus for the original complete response including permission recovery. Jobs cannot start other jobs or change remote authentication.",
             mapOf(KEY_COMMAND to JSONObject().put("type", "object").put("description", "Full ordinary command with type and its fields, optionally autoRequestPermissions."),
                 KEY_REQUEST to text("Unique caller key; changed content with the same key conflicts.", 80),
                 KEY_RETENTION to integer(1, 720, 168)), setOf(KEY_COMMAND, KEY_REQUEST), readOnly = false),

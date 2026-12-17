@@ -3,7 +3,7 @@
     const COMMAND_SCRIPT_LOGS = "scriptLogs";
     const OUTCOME_DEVICE_ADMIN_INACTIVE = "device_admin_inactive";
     const OUTCOME_EXECUTED = "executed";
-    const STATUS_ADMIN_REQUIRED = "Device Administration is required before Dikciz can lock the screen.";
+    const STATUS_ADMIN_REQUIRED = "Device Administration is required before Frecency can lock the screen.";
     const STATUS_LOCKED = "Screen locked.";
     const status = document.getElementById("status");
     const log = document.getElementById("log");

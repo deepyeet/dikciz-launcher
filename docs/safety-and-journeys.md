@@ -8,11 +8,11 @@ parent: "Companion"
 
 # Safety, places and journeys
 
-Open **Settings**, **Safety, journeys and devices** for the SOS app and native Places/Trips screens. SOS is also under **Dikciz > Dikciz apps**. Its complete HTML/CSS/JavaScript interface, JavaScript backend and state live in `/sdcard/Dikciz/apps/sos/`; its decisions use the same [custom-app platform](custom-apps.md) available to owner-created apps. The same operations are available through HTTP, WebSocket, MCP, HTML and Lua. Discover the installed schemas before sending commands.
+Open **Settings**, **Safety, journeys and devices** for the SOS app and native Places/Trips screens. SOS is also under **Frecency > Frecency apps**. Its complete HTML/CSS/JavaScript interface, JavaScript backend and state live in `/sdcard/Dikciz/apps/sos/`; its decisions use the same [custom-app platform](custom-apps.md) available to owner-created apps. The same operations are available through HTTP, WebSocket, MCP, HTML and Lua. Discover the installed schemas before sending commands.
 
 ## On the phone
 
-1. Open **Dikciz > Dikciz apps > SOS and check-ins**. Use **SMS access**, **Location access** and **Notifications** to review required Android access. **Contacts access** is optional when entering exact numbers.
+1. Open **Frecency > Frecency apps > SOS and check-ins**. Use **SMS access**, **Location access** and **Notifications** to review required Android access. **Contacts access** is optional when entering exact numbers.
 2. Enter a **Name** and **Exact phone number**, then tap **Add number**. Alternatively, use **Find a contact** and **Search contacts** to select a result. Review the resulting recipient list.
 3. Edit the message, check-in interval, cancellation grace, update interval and maximum updates. Tap **Save inactive plan**. Saving alone starts no monitoring or messages.
 4. Tap **Preview exact message** and inspect the recipients, location text and timing before starting anything.
@@ -35,7 +35,7 @@ Each recipient/update has a persisted idempotency key and frozen message before 
 
 ## Audible cancellation warning
 
-During cancellation grace, Dikciz shows a large countdown and **Cancel SOS** button over other apps when Draw over other apps access is granted. The alert uses a full-screen dark backdrop and a centered card with a pinned action. Background taps and Back do not dismiss the alert or reach the app underneath; use **Cancel SOS** to stop pending messages. Without that access, it shows a dialog while a Dikciz activity is visible and retains an urgent **SOS message pending** notification with its own **Cancel SOS** action. Tapping the notification opens Safety controls. Android controls whether a heads-up or lock-screen notification appears; an overlay cannot bypass the keyguard or system-protected windows.
+During cancellation grace, Frecency shows a large countdown and **Cancel SOS** button over other apps when Draw over other apps access is granted. The alert uses a full-screen dark backdrop and a centered card with a pinned action. Background taps and Back do not dismiss the alert or reach the app underneath; use **Cancel SOS** to stop pending messages. Without that access, it shows a dialog while a Frecency activity is visible and retains an urgent **SOS message pending** notification with its own **Cancel SOS** action. Tapping the notification opens Safety controls. Android controls whether a heads-up or lock-screen notification appears; an overlay cannot bypass the keyguard or system-protected windows.
 
 The warning pulses an alarm tone and vibration and uses an installed offline English TTS voice to explain that SOS messages are pending and how to cancel. For grace periods longer than ten seconds, it speaks another warning near the final ten seconds. The app does not change volume or Do Not Disturb. An absent speech engine or offline voice leaves the visual and tone warning available. Arming requires the separate SOS countdown notification channel to remain urgent.
 

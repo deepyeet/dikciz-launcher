@@ -1,6 +1,6 @@
 ---
 name: dikciz-write-app
-description: Author and verify an editable Dikciz custom app with web UI, background handlers and isolated state.
+description: Author and verify an editable Frecency custom app with web UI, background handlers and isolated state.
 ---
 
 # Author a custom app

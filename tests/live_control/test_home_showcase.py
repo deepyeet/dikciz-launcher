@@ -105,9 +105,9 @@ def test_home_showcase_usage_access_contract(websocket_control, protocol):
 def test_home_showcase_native_dock_and_pages(websocket_control):
     configured = AUTOMATION.require_configuration(AUTOMATION.request(websocket_control, "reset"))
     pages = configured["launcher"]["home"]["pages"]
-    assert [page["id"] for page in pages] == ["home", "tools", "device", "goblin"]
+    assert [page["id"] for page in pages] == ["home"]
     home = configuration_page(configured, "home")
-    assert [widget["id"] for widget in home["widgets"] if widget["type"] == "html"] == ["time-weather", "most-used-apps"]
+    assert [widget["id"] for widget in home["widgets"] if widget["type"] == "html"] == ["quick-apps", "most-used-apps"]
     dock = [widget for widget in home["widgets"] if widget["type"] == "app"]
     assert len(dock) >= 2
     catalogue = AUTOMATION.request(websocket_control, "appCatalogue")["apps"]
@@ -128,84 +128,12 @@ def test_home_showcase_native_dock_and_pages(websocket_control):
             cells.update(occupied)
 
 
-@pytest.mark.parametrize("package", ("device-status", "system-dashboard"))
-def test_home_showcase_device_renders_real_metrics(websocket_control, package):
-    showcase_document(websocket_control, package)
-    value = showcase_probe(websocket_control, lambda value: value.get("status", "").startswith("Updated ") and value.get("gauge") is not None)
-    assert 0 <= int(value["gauge"]) <= 100
-    assert value["battery"].endswith("%")
-    assert "CPU 0" in value["coreText"]
-    assert value["overflow"] is False
-    run_device_operation("screenshot")
-    shutil.copyfile(ARTIFACT_DIRECTORY / "screenshot.png", ARTIFACT_DIRECTORY / f"showcase-{package}.png")
-
-
-@pytest.mark.parametrize("reason", ("android_restricted", "warming_up"))
-def test_home_showcase_cpu_unknown_is_not_fake_zero(websocket_control, reason):
-    payload = {
-        "batteryLevel":72,"batteryScale":100,"batteryTemperatureTenthsCelsius":286,
-        "batteryVoltageMillivolts":4050,"chargingSource":0,"powerSaveMode":False,
-        "wifi":True,"internetValidated":True,
-        "system":{"sampledAtMilliseconds":int(time.time()*1000),
-            "memory":{"totalBytes":8*1024**3,"usedBytes":3*1024**3,"availableBytes":5*1024**3},
-            "storage":{"totalBytes":128*1024**3,"availableBytes":91*1024**3},
-            "cpu":{"systemAvailable":False,"reason":reason,"logicalProcessors":8,
-                "appSampleAvailable":True,"appPercentOfCapacity":3.5,
-                "cores":[{"id":0,"online":True,"frequencyKilohertz":1500000,"maximumFrequencyKilohertz":2400000,"usageAvailable":False,"usagePercent":None}]},
-            "sensors":{"count":0,"items":[]}},
-    }
-    prefix = 'window.addEventListener("dikciz-ready", () => { window.dikciz={...window.dikciz}; const original=dikciz.command; const fixture=' + json.dumps(payload) + '; dikciz.command=(type, fields, options)=>type==="deviceState" ? Promise.resolve(fixture) : original(type, fields, options); });\n'
-    showcase_document(websocket_control, "device-status", prefix)
-    value = showcase_probe(websocket_control, lambda value: value.get("cpu") == "3.5%")
-    assert value["gauge"] == "72"
-    assert "1.50 GHz" in value["coreText"]
-    assert "0% load" not in value["coreText"]
-    assert ("cannot unlock" in value["note"]) is (reason == "android_restricted")
-
-
-DEMO_PREFIX = """
-window.addEventListener("dikciz-ready", () => {
-    window.dikciz = {...window.dikciz};
-    const original = dikciz.command;
-    window.showcaseCalls = [];
-    dikciz.command = async (type, fields, options) => {
-        if (type === "torchControl" || type === "speechSpeak") {
-            window.showcaseCalls.push({type, ...fields});
-            return {state:"submitted"};
-        }
-        return original(type, fields, options);
-    };
-});
-"""
-
-
-def test_home_showcase_icons_and_manual_demos(websocket_control):
+def test_home_showcase_icons_and_no_manual_demos(websocket_control):
     showcase_document(websocket_control, "most-used-apps", DEMO_PREFIX)
     value = showcase_probe(websocket_control, lambda value: value.get("icons", 0) >= 2)
     assert value["calls"] == []
     assert value["overflow"] is False
-    direct_tap(wait_for_physical_text_bounds("ϟ Flash attack"))
-    value = showcase_probe(websocket_control, lambda value: value.get("demo") == "Torch pulse requests finished.")
-    on = [call for call in value["calls"] if call["type"] == "torchControl" and call["action"] == "on"]
-    assert len(on) == 8 and all(call["durationMilliseconds"] == 250 for call in on)
-    assert value["calls"][-1]["action"] == "off"
-    direct_tap(wait_for_physical_text_bounds("◉ Dikciz time"))
-    value = showcase_probe(websocket_control, lambda value: value.get("demo") == "Dikciz time.")
-    assert value["calls"][-1]["type"] == "speechSpeak"
-    assert value["calls"][-1]["text"] == "It's Dikciz time, bitch!"
-
-
-def test_home_showcase_flash_stops_on_hide(websocket_control):
-    showcase_document(websocket_control, "most-used-apps", DEMO_PREFIX)
-    showcase_probe(websocket_control, lambda value: value.get("icons", 0) >= 2)
-    direct_tap(wait_for_physical_text_bounds("ϟ Flash attack"))
-    showcase_probe(websocket_control, lambda value: any(call.get("action") == "on" for call in value.get("calls", [])))
-    AUTOMATION.request(websocket_control, "selectPage", pageId=FIXTURE_NOTES_PAGE_ID)
-    time.sleep(1)
-    configured = AUTOMATION.require_configuration(AUTOMATION.request(websocket_control, "configGet"))
-    calls = configuration_widget(configured, SHOWCASE_WIDGET)["state"]["probe"]["calls"]
-    assert calls[-1]["action"] == "off"
-    assert len([call for call in calls if call.get("action") == "on"]) < 8
+    assert value["demo"] is None
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)

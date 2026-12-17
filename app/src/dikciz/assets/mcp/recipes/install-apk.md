@@ -6,6 +6,6 @@
 4. Preserve `sessionId` from `preparing`. Poll `apkInstallStatus` through any entrypoint. `pending_user_action` requires Android confirmation. `submitted` is not final success.
 5. Accept only final `succeeded` as Android installation success. Report `cancelled` or `failed` with the provided reason and status. Check the package version with `packageInfo` afterward.
 
-Updating Dikciz itself can close listeners and invalidate sessions. Reconnect to a fresh MCP session and verify the serving package and version with `deviceInfo`. Do not uninstall the only controller to install its replacement. A force-stopped process cannot service its own recovery requests.
+Updating Frecency itself can close listeners and invalidate sessions. Reconnect to a fresh MCP session and verify the serving package and version with `deviceInfo`. Do not uninstall the only controller to install its replacement. A force-stopped process cannot service its own recovery requests.
 
 [Transfer contract](dikciz://docs/guides/files). [Restart and recovery](dikciz://docs/recipes/restart).

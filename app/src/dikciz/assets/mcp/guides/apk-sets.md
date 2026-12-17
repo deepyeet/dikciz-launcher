@@ -4,6 +4,6 @@ Upload files through ordinary protected file APIs. apkInstallSet takes apks [{pa
 
 Poll apkInstallStatus with sessionId. Staged/queued does not mean installed. Inspect actual terminal callback and package state.
 
-apkInstallCancel with a Dikciz-owned sessionId abandons a still-cancellable staging/pending session. cancellationAccepted false means terminal or too late. A raced actual install success remains installed. Cancellation never uninstalls an app.
+apkInstallCancel with a Frecency-owned sessionId abandons a still-cancellable staging/pending session. cancellationAccepted false means terminal or too late. A raced actual install success remains installed. Cancellation never uninstalls an app.
 
 Standalone apkInstall shares the same staging/callback path. No silent approval bypass.

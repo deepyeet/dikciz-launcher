@@ -1,6 +1,6 @@
 # NFC tags
 
-Open and unlock Dikciz and enable NFC. Use nfcStatus first. nfcRead waits for a presented tag and returns tagIdBase64, technologies and NDEF bytes when supported. timeoutMilliseconds defaults to 30000, range 1..120000.
+Open and unlock Frecency and enable NFC. Use nfcStatus first. nfcRead waits for a presented tag and returns tagIdBase64, technologies and NDEF bytes when supported. timeoutMilliseconds defaults to 30000, range 1..120000.
 
 nfcWrite requires dataBase64 containing a complete NDEF message, at most 32768 decoded bytes. format=true explicitly permits formatting an unformatted compatible tag. Inspect state and verified; formatting is not read-back verified.
 

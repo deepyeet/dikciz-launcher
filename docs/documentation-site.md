@@ -1,6 +1,6 @@
 ---
 title: Documentation site
-description: Maintain the Dikciz documentation site, build the same Docusaurus site locally and check navigation, screenshots, search and generated recipes.
+description: Maintain the Frecency documentation site, build the same Docusaurus site locally and check navigation, screenshots, search and generated recipes.
 permalink: /documentation-site/
 nav_order: 2
 parent: Source development
@@ -17,7 +17,7 @@ Keep one top-level heading. Add front matter with a unique title, a specific des
 ```yaml
 ---
 title: Example guide
-description: Explain the concrete Dikciz feature, its setup requirements, accepted inputs and observable results for readers following this guide.
+description: Explain the concrete Frecency feature, its setup requirements, accepted inputs and observable results for readers following this guide.
 permalink: /example-guide/
 parent: Developer manual
 nav_order: 20

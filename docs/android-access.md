@@ -1,6 +1,6 @@
 ---
 title: "Android access and execution boundaries"
-description: "Understand Android runtime permissions, special access, foreground requirements, roles and system privilege before using Dikciz phone commands."
+description: "Understand Android runtime permissions, special access, foreground requirements, roles and system privilege before using Frecency phone commands."
 permalink: /android-access/
 nav_order: 7
 parent: "Tutorial"
@@ -8,7 +8,7 @@ parent: "Tutorial"
 
 # Android access and execution boundaries
 
-Dikciz acts with the Android identity and grants of its installed package. HTTP, WebSocket, MCP, HTML and enabled Lua ordinary commands share validation, Android access checks and outcomes. Root, network reachability, bearer authentication, Android permissions, special access, foreground state and hardware availability are separate checks.
+Frecency acts with the Android identity and grants of its installed package. HTTP, WebSocket, MCP, HTML and enabled Lua ordinary commands share validation, Android access checks and outcomes. Root, network reachability, bearer authentication, Android permissions, special access, foreground state and hardware availability are separate checks.
 
 Read `deviceInfo` for the serving package/version, `controlStatus` or `tools/list` for supported commands, `automationStatus.deviceAccess.requirements` for current setup and `nativeDataStatus` for provider columns and grants. Discover the installed build, not just the latest repository documentation. Release and debug packages have independent Android grants.
 
@@ -27,8 +27,8 @@ This map describes prerequisites, not permission grants. Android version, hardwa
 | Own SIM phone numbers | `READ_PHONE_STATE` lists subscriptions; `READ_PHONE_NUMBERS` reads their numbers. The `phoneNumbers` review requests these read permissions only. Missing number permission preserves SIM metadata with explicit status; Android may supply no number despite a grant. |
 | Calls, call history and USSD | Phone/call-history grants as reported by discovery. Place/USSD need call access; answering/ending depend on Android version, role and policy. USSD is a real carrier operation and may have an unknown outcome after timeout. |
 | Clipboard | Android foreground/default-input-method rules can block reads. A declared grant does not create unrestricted background clipboard access. |
-| Notifications and media sessions | Owner-enabled notification-listener special access for reading/control; Android posting access for Dikciz notifications. Do Not Disturb policy access is separate. Inline replies can send messages through the originating app. |
-| UI across apps | Owner-enabled Dikciz Accessibility service. Node/gesture actions need fresh snapshots; stale windows are refused. Secure windows and Android UI restrictions still apply. |
+| Notifications and media sessions | Owner-enabled notification-listener special access for reading/control; Android posting access for Frecency notifications. Do Not Disturb policy access is separate. Inline replies can send messages through the originating app. |
+| UI across apps | Owner-enabled Frecency Accessibility service. Node/gesture actions need fresh snapshots; stale windows are refused. Secure windows and Android UI restrictions still apply. |
 | Screenshots | Launcher-window screenshot is distinct from actual-display capture. `displayScreenshot` needs Android 11+ and Accessibility; it cannot bypass secure-window restrictions. |
 | Locking | `lockDevice` needs Device Administration; Accessibility global lock uses that separate service and supported Android version. |
 | Sensors and Health Connect | Ordinary sensors may need no runtime grant; restricted sensors can need body-sensor/activity-recognition access. Inspect each sensor's requirement/reason. Health Connect availability and daily-step read consent are separate from generic body-sensor permission. |
@@ -40,9 +40,9 @@ This map describes prerequisites, not permission grants. Android version, hardwa
 | Selected system settings | Owner-granted Modify system settings for writes to the explicit allowlist. Read-back shows stored values, not proof that automatic brightness/rotation or device policy obeyed them. |
 | Bluetooth | Enabled adapter; Android 12+ scan/connect grants as needed, older scan location requirements, and peer pairing/security. No silent radio enablement or persistent connections. |
 | Wi-Fi | Fine location and applicable location/scan services. Android throttling remains. Cached results are separate from a requested scan; neither API changes networks. |
-| NFC | Available/enabled adapter, foreground unlocked Dikciz and a presented compatible tag. NDEF and raw ISO-DEP are different formats. No EMV decoder, persistent tag sessions or card emulation. |
+| NFC | Available/enabled adapter, foreground unlocked Frecency and a presented compatible tag. NDEF and raw ISO-DEP are different formats. No EMV decoder, persistent tag sessions or card emulation. |
 | USB host | Attached peripheral, Android approval for that device and supported endpoint/interface. Per-device access expires on disconnect. This is not ADB or fastboot access to the phone. |
-| APK install/update | Owner-approved installation from Dikciz plus Android installer confirmation when required. Standalone APK support does not imply split-APK support or silent installation. |
+| APK install/update | Owner-approved installation from Frecency plus Android installer confirmation when required. Standalone APK support does not imply split-APK support or silent installation. |
 | Shell, root and other apps' data | `root:false` uses the app UID, not the ADB shell UID. Root defaults true and requires a working approved `su`; denial does not fall back. No Shizuku backend is implemented. |
 
 Use [native data](native-device-control.md), [hardware controls](hardware-controls.md) and the [documentation index](index.md) for each operation's fields, errors and limits.
@@ -75,6 +75,6 @@ File commands deny `/sdcard/Dikciz/control/remote-auth.json`, its atomic `.bak`/
 
 Enabling a Lua script or installing trusted HTML gives its command binding owner authority. Lua returned-action policies control automatic delivery and returned typed actions; they do not sandbox `context.request`. Keep untrusted code out of enabled scripts/widgets. Safe mode blocks ordinary mutations while preserving documented diagnostics and recovery.
 
-Dikciz does not expose every Android SDK method. Ordinary permissions do not grant cellular call-audio capture/injection, silent grants, arbitrary private databases or protected system settings. Camera/microphone privacy controls remain active. A stopped app cannot revive itself over its absent listener; fastboot/bootloader modes run outside the Android process. The [coverage table](capability-coverage.md) lists remaining implementations separately from platform restrictions.
+Frecency does not expose every Android SDK method. Ordinary permissions do not grant cellular call-audio capture/injection, silent grants, arbitrary private databases or protected system settings. Camera/microphone privacy controls remain active. A stopped app cannot revive itself over its absent listener; fastboot/bootloader modes run outside the Android process. The [coverage table](capability-coverage.md) lists remaining implementations separately from platform restrictions.
 
 [Named access tokens](remote-access-tokens.md) restrict remote clients before Android access checks. Grants are separate from Android permissions and from local chat read-only mode. Shell, SDK and scripting authority require owner access because they can bypass narrower data grants.

@@ -8,11 +8,11 @@ has_children: true
 
 # Activity, resources and automation rules
 
-Something's still running and you want to know who started it? Open **Dikciz settings > Activity & resources**. The activity view shows caller identity, command, request ID, duration and status. It records metadata without command arguments, SMS bodies, screenshots, shell text, provider responses or credentials.
+Something's still running and you want to know who started it? Open **Frecency settings > Activity & resources**. The activity view shows caller identity, command, request ID, duration and status. It records metadata without command arguments, SMS bodies, screenshots, shell text, provider responses or credentials.
 
 ## Automation debugger
 
-Open **Dikciz > Automation debugger** for paged event, handler and command traces, payload inspection and simulation. **Dikciz > Skills, agents & rules** opens the instruction manager. The section selector also reaches command activity and resources. Read [the debugger guide](automation-debugger.md) for retention, causal IDs, recorded events and intercepted Lua/JavaScript execution.
+Open **Frecency > Automation debugger** for paged event, handler and command traces, payload inspection and simulation. **Frecency > Skills, agents & rules** opens the instruction manager. The section selector also reaches command activity and resources. Read [the debugger guide](automation-debugger.md) for retention, causal IDs, recorded events and intercepted Lua/JavaScript execution.
 
 ## Activity history
 
@@ -41,7 +41,7 @@ The resource result reads the current saved home and lists its HTML widget subsc
 
 ## Visual automation rules
 
-Open **Dikciz settings**, **Automation rules**, **Create a rule**. Choose a trigger, optional payload condition, cooldown and speech, vibration or bounded torch action. Test a sample payload before enabling live events. Rules default to disabled.
+Open **Frecency settings**, **Automation rules**, **Create a rule**. Choose a trigger, optional payload condition, cooldown and speech, vibration or bounded torch action. Test a sample payload before enabling live events. Rules default to disabled.
 
 The editor generates ordinary Lua and an event subscription. The script remains editable in the Lua script manager. Editing generated Lua manually does not rewrite the visual rule definition; saving that visual definition again replaces its generated source.
 

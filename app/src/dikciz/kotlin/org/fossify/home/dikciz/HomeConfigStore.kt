@@ -85,7 +85,7 @@ internal class HomeConfigStore(
 
     fun loadOrCreate(): HomeConfiguration = withConfigurationLock {
         if (storageRootOverride == null && DikcizBackups.blocksConfiguration(context)) {
-            throw HomeConfigException("Restore recovery is pending. Open Dikciz Home to finish recovery.")
+            throw HomeConfigException("Restore recovery is pending. Open Frecency Home to finish recovery.")
         }
         loadStoredConfiguration()
     }
@@ -3204,7 +3204,7 @@ internal class HomeConfigStore(
 
     companion object {
         private val CONFIGURATION_LOCK = Any()
-        const val CONFIGURATION_DIRECTORY_NAME = "Dikciz"
+        const val CONFIGURATION_DIRECTORY_NAME = "Frecency"
         const val STARTER_IDENTITY_FILE_NAME = ".bundled-starter"
         const val CONFIGURATION_FILE_NAME = "config.json"
         const val LOGS_DIRECTORY_NAME = "logs"

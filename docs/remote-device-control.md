@@ -1,6 +1,6 @@
 ---
 title: "Remote device operations"
-description: "Launch and inspect Android apps, capture screens, restart Dikciz and recover control after updates or a release/debug package handoff."
+description: "Launch and inspect Android apps, capture screens, restart Frecency and recover control after updates or a release/debug package handoff."
 permalink: /remote-device-control/
 nav_order: 13
 parent: "Remote control"
@@ -23,9 +23,9 @@ Release uses `eu.psyb0t.dikciz.launcher`; debug uses `eu.psyb0t.dikciz.launcher.
 
 ## Recover after an APK update
 
-After Obtainium, Android's installer or `adb install -r` replaces the APK, Android stops the old process. The new package receives `MY_PACKAGE_REPLACED` and starts its automation service independently of Home. The service enters foreground before requesting Home startup, then reloads the saved configuration, background event sources, configuration observers and alarm schedules. It stops again if no configured automation needs it. Recovery also requests rebinding for notification access already enabled by the owner; Android restores enabled Accessibility bindings. It requests a fresh launcher activity when Dikciz is the default Home app or has **Draw over other apps** access. Home startup reloads scripts, authentication, configuration watchers, WebSocket and HTTP/MCP listeners. Reconnect WebSocket and HTTP clients and create a fresh MCP session. Verify the new version and instance with `deviceInfo`.
+After Obtainium, Android's installer or `adb install -r` replaces the APK, Android stops the old process. The new package receives `MY_PACKAGE_REPLACED` and starts its automation service independently of Home. The service enters foreground before requesting Home startup, then reloads the saved configuration, background event sources, configuration observers and alarm schedules. It stops again if no configured automation needs it. Recovery also requests rebinding for notification access already enabled by the owner; Android restores enabled Accessibility bindings. It requests a fresh launcher activity when Frecency is the default Home app or has **Draw over other apps** access. Home startup reloads scripts, authentication, configuration watchers, WebSocket and HTTP/MCP listeners. Reconnect WebSocket and HTTP clients and create a fresh MCP session. Verify the new version and instance with `deviceInfo`.
 
-If background startup is unavailable or blocked by the device, tap the **Dikciz updated** notification. Its action opens the updated launcher directly. Opening Dikciz clears this notification. Notification permission must be enabled to see it; otherwise open Dikciz from the app list. This recovery does not change the default Home app or grant permissions. An update to one installed package does not update or select the other package.
+If background startup is unavailable or blocked by the device, tap the **Frecency updated** notification. Its action opens the updated launcher directly. Opening Frecency clears this notification. Notification permission must be enabled to see it; otherwise open Frecency from the app list. This recovery does not change the default Home app or grant permissions. An update to one installed package does not update or select the other package.
 
 The update receiver ships in the new APK, so it also handles the first update from an older version. It only handles package replacement, not a manual force-stop, reboot or crash. Manufacturer background restrictions can still require opening the app manually.
 
@@ -49,13 +49,13 @@ Do not kill the launcher through its own shell to restart it. An in-process sock
 python3 scripts/dikciz-control.py mcp dikciz_launcher_handoff --host phone.example --port 19002 --arguments '{"packageName":"eu.psyb0t.dikciz.launcher"}' --pretty
 ```
 
-`launcherHandoff` accepts only the installed Dikciz release and debug package names. It requires a target version of 0.15.3 or newer and checks that the target has file access before releasing the current listeners. Missing access returns `target_access_required`; an older build returns `unsupported_launcher_version`. Neither refusal disconnects the serving build. Grant file access to each build once through Android setup. A same-package request returns `already_active` and changes nothing.
+`launcherHandoff` accepts only the installed Frecency release and debug package names. It requires a target version of 0.15.3 or newer and checks that the target has file access before releasing the current listeners. Missing access returns `target_access_required`; an older build returns `unsupported_launcher_version`. Neither refusal disconnects the serving build. Grant file access to each build once through Android setup. A same-package request returns `already_active` and changes nothing.
 
 A cross-package request writes its `scheduled` reply, closes the serving listeners, stops the source automation service and launches the target without killing the source process. It probes both target ports, including a real interface for wildcard bindings. Once the ports respond it finishes the source activity. If startup fails or the target does not respond within 30 seconds, the source retries its original listener configuration and resumes its permitted automation service. Reconnect and inspect `deviceInfo` or the actual snapshot package to verify the requested build took control. The acknowledgement alone is not proof. This changes the running build, not the Android default Home role.
 
 ## See and operate other apps
 
-Enable **Dikciz cross-app automation** in Android Accessibility settings. `accessibilitySnapshot` and `accessibilityAction` inspect and act on the current Android window. Gesture and global navigation actions are available through `automationDispatch`. Android keeps permission dialogs, protected windows and other restrictions under its control.
+Enable **Frecency cross-app automation** in Android Accessibility settings. `accessibilitySnapshot` and `accessibilityAction` inspect and act on the current Android window. Gesture and global navigation actions are available through `automationDispatch`. Android keeps permission dialogs, protected windows and other restrictions under its control.
 
 ```bash
 python3 scripts/dikciz-control.py websocket displayScreenshot --host phone.example --port 19001 --png-file ./display.png
@@ -76,11 +76,11 @@ Missing Accessibility returns `accessibility_not_enabled`; older Android returns
 | Switch debug/release controller | `launcherHandoff` | Installed target with file access and shared listener support. |
 | Browse, upload and download files | `fileList`, `fileRead`, `fileWrite`, `fileMkdir` | Read/write access to the path. |
 | Install or update an APK | `apkInstall`, `apkInstallStatus` | Unknown-source access and Android confirmation. |
-| Inspect logs | `scriptLogs`, file APIs | Dikciz logs; other apps and system logs have separate restrictions. |
+| Inspect logs | `scriptLogs`, file APIs | Frecency logs; other apps and system logs have separate restrictions. |
 | Launch apps and Android settings | `appAction`, `intent` | Exported destination and Android access. |
 | UI inspection, input and navigation | Accessibility commands and typed actions | Owner-enabled Accessibility service. |
 | Capture the visible display | `displayScreenshot` | Android 11+ and Accessibility. |
-| Execute ordinary CLI commands | `shell` with `root: false` | Dikciz app permissions. |
+| Execute ordinary CLI commands | `shell` with `root: false` | Frecency app permissions. |
 | Execute privileged commands, force-stop other apps or request reboot modes | `shell` with `root: true` | A working, approved root provider. |
 
-An ordinary app shell has different permissions from `adb shell`. It cannot silently grant protected permissions, read other apps or system logs, force-stop arbitrary packages, or reboot the device. Root is optional and never silently substituted after a denial. Dikciz currently has no Shizuku backend. Use native controls where available and read `automationStatus` for missing Android access. The [files, APKs and shell guide](files-and-apks.md) owns timeout, output and installer contracts. Bootloader and fastboot operation happens outside Android and cannot be served by an Android app socket.
+An ordinary app shell has different permissions from `adb shell`. It cannot silently grant protected permissions, read other apps or system logs, force-stop arbitrary packages, or reboot the device. Root is optional and never silently substituted after a denial. Frecency currently has no Shizuku backend. Use native controls where available and read `automationStatus` for missing Android access. The [files, APKs and shell guide](files-and-apks.md) owns timeout, output and installer contracts. Bootloader and fastboot operation happens outside Android and cannot be served by an Android app socket.

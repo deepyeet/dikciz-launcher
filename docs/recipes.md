@@ -1,6 +1,6 @@
 ---
 title: Recipes
-description: Follow short Dikciz procedures for custom events, Lua and HTML receivers, app launching, screen inspection, installation and continuous logs.
+description: Follow short Frecency procedures for custom events, Lua and HTML receivers, app launching, screen inspection, installation and continuous logs.
 permalink: /recipes/
 nav_order: 8
 has_children: true

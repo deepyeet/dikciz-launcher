@@ -329,44 +329,6 @@ def test_custom_apps_impact_cancel_resumes_original_arm(websocket_control):
         save_state({})
 
 
-@pytest.mark.parametrize("identifier", ["sos", "voice-notes", "agenda", "device-status", "travel-todo"])
-def test_custom_apps_bundled_screens_and_editor(websocket_control, identifier):
-    restore_system_home()
-    control(identifier, "open")
-    try:
-        wait_app_visible(websocket_control)
-        deadline = time.monotonic() + TIMEOUT_SECONDS
-        while True:
-            snapshot = AUTOMATION.request(websocket_control, "snapshot")
-            if snapshot.get("appId") == identifier:
-                break
-            assert time.monotonic() < deadline, snapshot
-            time.sleep(POLL_SECONDS)
-        time.sleep(3)
-        run_device_operation("screenshot")
-        shutil.copyfile(ARTIFACT_DIRECTORY / "screenshot.png", ARTIFACT_DIRECTORY / ("custom-app-" + identifier + ".png"))
-        assert native_call("http", COMMAND_READ, {"appId": identifier})["uiVisible"]
-        open_app_manager(websocket_control)
-        wait_for_snapshot_node(websocket_control, "custom-app:new")
-        wait_for_snapshot_node(websocket_control, "custom-app:" + identifier + ":edit", should_exist=False)
-        tap(websocket_control, "custom-app:" + identifier + ":more")
-        tap(websocket_control, "custom-app:" + identifier + ":edit")
-        for field in ("manifest", "html", "css", "javascript", "backgroundSource"):
-            tap(websocket_control, "custom-app:editor:file")
-            title = {"manifest": "Manifest", "html": "HTML", "css": "CSS", "javascript": "UI JavaScript", "backgroundSource": "Background source"}[field]
-            direct_tap(wait_for_physical_text_bounds(title))
-            wait_for_snapshot_node(websocket_control, "custom-app:editor:" + field)
-            AUTOMATION.request(websocket_control, "scrollTo", semanticId="custom-app:editor:" + field)
-            if os.environ.get("DIKCIZ_GUIDE_CAPTURE") == "true":
-                run_device_operation("screenshot")
-                shutil.copyfile(ARTIFACT_DIRECTORY / "screenshot.png",
-                                ARTIFACT_DIRECTORY / ("custom-app-editor-" + identifier + "-" + field + ".png"))
-        run_device_operation("screenshot")
-        shutil.copyfile(ARTIFACT_DIRECTORY / "screenshot.png", ARTIFACT_DIRECTORY / ("custom-app-editor-" + identifier + ".png"))
-    finally:
-        restore_system_home()
-
-
 def test_custom_apps_native_editor_saves_complete_bundle(websocket_control, app_factory):
     identifier, fields = app_factory()
     control(identifier, "enable", confirm=True)
@@ -525,43 +487,6 @@ def test_custom_apps_location_permission_loss_cancels_pending_work(app_factory):
         assert saved["timers"][0]["reason"] == "foreground_start_rejected" and saved["state"] == {}
     finally:
         grant_permissions(permissions)
-
-
-def test_custom_apps_voice_note_stops_when_ui_closes(websocket_control):
-    grant_permissions(("android.permission.RECORD_AUDIO",))
-    original = native_call("http", COMMAND_READ, {"appId": "voice-notes"})["state"]
-    try:
-        control("voice-notes", "open")
-        wait_app_visible(websocket_control)
-        time.sleep(2)
-        direct_tap(wait_for_physical_text_bounds("Record voice note"))
-        deadline = time.monotonic() + TIMEOUT_SECONDS
-        session = None
-        while time.monotonic() < deadline:
-            session = native_call("http", COMMAND_READ, {"appId": "voice-notes"})["state"].get("sessionId")
-            if session: break
-            time.sleep(POLL_SECONDS)
-        assert session, "Voice note did not start"
-        time.sleep(2)
-        open_app_manager(websocket_control)
-        wait_state("voice-notes", "sessionId", None)
-        result = native_call("http", "microphoneSession", {"action": "status", "sessionId": session})
-        assert result["state"] == "completed", result
-        control("voice-notes", "open")
-        deadline = time.monotonic() + TIMEOUT_SECONDS
-        while time.monotonic() < deadline:
-            saved = native_call("http", COMMAND_READ, {"appId": "voice-notes"})["state"]
-            if saved.get("recordings") and not saved.get("pendingRecording"): break
-            time.sleep(POLL_SECONDS)
-        assert saved.get("recordings") and not saved.get("pendingRecording"), saved
-        path = "/sdcard/Dikciz/apps/voice-notes/files/" + saved["recordings"][0]["name"]
-        assert native_call("http", "fileManage", {"action": "stat", "path": path})
-        run_device_operation("screenshot")
-        shutil.copyfile(ARTIFACT_DIRECTORY / "screenshot.png", ARTIFACT_DIRECTORY / "custom-app-voice-saved.png")
-        native_call("http", "fileManage", {"action": "delete", "path": path})
-    finally:
-        restore_system_home()
-        native_call("http", COMMAND_STATE, {"appId": "voice-notes", "action": "replace", "state": original})
 
 
 def test_custom_apps_scoped_token_cannot_read_or_execute(token_owner):

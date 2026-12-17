@@ -34,7 +34,7 @@ internal object DikcizUssdControl {
         val manager = context.getSystemService(TelephonyManager::class.java)
             ?: DikcizNativeCommands.failure("ussd_unavailable", "Android telephony service is unavailable")
         if (!busy.compareAndSet(false, true)) {
-            DikcizNativeCommands.failure("hardware_busy", "Another Dikciz USSD observation is active")
+            DikcizNativeCommands.failure("hardware_busy", "Another Frecency USSD observation is active")
         }
         val active = AtomicBoolean(true)
         val terminal = AtomicBoolean()

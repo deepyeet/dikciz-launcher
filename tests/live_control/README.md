@@ -31,7 +31,6 @@ These pytest scenarios exercise real Android UI and forwarded WebSocket, MCP and
 | `test_sim_numbers_and_chat_contract.py` | Direct SIM numbers, targeted permission recovery and pagination across transports; live rejected-call schemas and current saved/temporary access context for both providers. |
 | `test_native_data.py` | Native provider CRUD, pagination, rollback, validation, permission recovery, SIM/state access, SMS duplicate protection and Lua/HTML commands. |
 | `test_device_files.py` | Filesystem pagination, binary transfers, HTTP security, CLI results and actual Android APK install/cancel outcomes. |
-| `test_goblin_starter.py` | Real Lua threshold/rearm/cooldown behavior, speech completion, native WebView audio/Stop, packaged picker and bounded outdoor-weather success/failure. |
 | `test_chat_agent.py` | Fake OpenAI/Anthropic HTTP/SSE boundaries with real Android SQLite, shared MCP tool execution, context policies, event turns, cancellation and native streaming Markdown UI. |
 | `test_chat_shortcut.py` | Idle notification entry over another app with overlay access denied, first-run setup and capture of the underlying screen. |
 | `test_chat_presentation.py` | Native half/fullscreen geometry, keyboard draft preservation, idle controls and notification screenshots. |

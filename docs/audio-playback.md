@@ -36,7 +36,7 @@ A stale session ID fails rather than affecting a newer session. Controls other t
 
 ## Audio focus
 
-Playback requests Android media audio focus. Denial becomes audio_focus_denied. Keep Dikciz in front when starting or resuming; Android versions can restrict focus acquisition from the background. Focus loss pauses playback and records pauseReason: audio_focus_lost. It does not automatically resume after another app finishes. Explicit resume requests focus again.
+Playback requests Android media audio focus. Denial becomes audio_focus_denied. Keep Frecency in front when starting or resuming; Android versions can restrict focus acquisition from the background. Focus loss pauses playback and records pauseReason: audio_focus_lost. It does not automatically resume after another app finishes. Explicit resume requests focus again.
 
 The API does not take a screen-on lock, suppress other apps, grant storage access or provide an always-running playback service. A player-reported playing state is not proof that a speaker was audible.
 

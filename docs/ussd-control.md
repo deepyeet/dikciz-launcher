@@ -31,7 +31,7 @@ Success requires an Android response callback and returns `state:responded`, sel
 
 `ussd_network_rejected` means the provider reported network failure. `ussd_service_unavailable` or `ussd_unavailable` means the service/device cannot perform the request. Other Android codes retain a numeric error suffix. These results do not assert that carrier side effects were rolled back.
 
-`ussd_timeout` means the network outcome is unknown. Android provides no cancellation API. Interrupting a job, disconnecting the client or reaching the deadline does not cancel carrier work. Later callbacks are ignored after observation ends. Dikciz serializes active observations, but a subsequent request can overlap carrier work from an earlier timed-out observation.
+`ussd_timeout` means the network outcome is unknown. Android provides no cancellation API. Interrupting a job, disconnecting the client or reaching the deadline does not cancel carrier work. Later callbacks are ignored after observation ends. Frecency serializes active observations, but a subsequent request can overlap carrier work from an earlier timed-out observation.
 
 Use [durable command jobs](command-jobs.md) with a caller idempotency key for reconnectable submission and results. The same job key prevents a retry from creating another request. Job cancellation still cannot cancel carrier work. Never automatically repeat an uncertain request under a new key.
 

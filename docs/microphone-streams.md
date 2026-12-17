@@ -10,7 +10,7 @@ parent: "Phone APIs"
 
 Use microphoneStreamStart, microphoneStreamRead, microphoneStreamStop, microphoneStreamsList and microphoneStreamForget through HTTP, WebSocket, MCP, HTML or Lua. MCP names use dikciz_microphone_stream_start/read/stop/forget and dikciz_microphone_streams_list. Discover the exact schemas first.
 
-Starting requires Android microphone permission and an eligible foreground Dikciz process. Recording then runs under a dedicated microphone foreground service and can continue while another app is open. Android privacy controls, permission revocation or service loss can stop it. The notification has a Stop recording action. When notifications are blocked, Android may show foreground work only in its active-apps UI; inspect notificationPostingEnabled. This records the microphone, not cellular call audio.
+Starting requires Android microphone permission and an eligible foreground Frecency process. Recording then runs under a dedicated microphone foreground service and can continue while another app is open. Android privacy controls, permission revocation or service loss can stop it. The notification has a Stop recording action. When notifications are blocked, Android may show foreground work only in its active-apps UI; inspect notificationPostingEnabled. This records the microphone, not cellular call audio.
 
 Defaults: sampleRateHz=16000, channels=1, chunkMilliseconds=100, maximumDurationMilliseconds=30000, startupTimeoutMilliseconds=30000, bufferBytes=2097152, maximumEvents=1024 and retentionMinutes=60. Optional inputDeviceId prefers an audioDevices input; routedInputDeviceId reports the actual route after samples arrive. Hardware can reject formats advertised by the input schema.
 

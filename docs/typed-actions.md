@@ -24,7 +24,7 @@ Every record has `type`. Fields below are required unless marked optional. Most 
 | `patchDom` | `widgetAddress`, `selector`, `values` | `patchDom` | Change rendered HTML without saving source. Selector is at most 512 characters. |
 | `launchApp` | `component` | `launchApp` | Launch a flattened Android component. Inspect foreground verification separately from acceptance. |
 | `appAction` | `component`, `action` | `appAction` | `launch`, `appInfo`, `uninstall` or `forceStop`; no `addShortcut` in typed actions. Force stop requires approved root. |
-| `postNotification` | `title`, `text` | `postNotification` | Post a Dikciz notification subject to Android posting access. |
+| `postNotification` | `title`, `text` | `postNotification` | Post a Frecency notification subject to Android posting access. |
 | `sendSms` | `recipient`, `body` | `sendSms` | Legacy submission-only SMS. Prefer the ordinary `smsSend` command for SIM choice, idempotency and receipts. |
 | `explicitIntent` | `intentType`, `component`; optional `action` | `explicitIntent` | Explicit `activity` or `broadcast`. For data URIs and ordinary intent fields, use the `intent` command. |
 | `emitEvent` | `event`, `payload` object; optional `coalescingKey` | `emitEvent` | Publish a valid custom event. Publication is not consumer completion. |

@@ -2019,7 +2019,7 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
         const val FIELD_REASON = "reason"
         const val FIELD_SENSOR_TYPE = "sensor_type"
         const val FOREGROUND_CHANNEL_ID = DikcizAutomationForegroundNotification.CHANNEL_ID
-        const val FOREGROUND_CHANNEL_NAME = "Dikciz automation service"
+        const val FOREGROUND_CHANNEL_NAME = "Frecency automation service"
         const val FOREGROUND_NOTIFICATION_ID = DikcizAutomationForegroundNotification.ID
         const val FOREGROUND_NOTIFICATION_TEXT = "Automation sources are active"
         const val INVALID_PHONE_STATE = -1

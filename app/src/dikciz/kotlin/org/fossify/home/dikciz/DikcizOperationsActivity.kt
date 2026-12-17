@@ -66,11 +66,11 @@ internal class DikcizOperationsActivity : Activity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val root = column().apply { setPadding(dp(20), dp(12), dp(20), 0); setBackgroundColor(BACKGROUND) }
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        header.addView(label("Dikciz tools", 24, TEXT, true), LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(label("Frecency tools", 24, TEXT, true), LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(button("Close") { finish() }.also { views["operations:close"] = it })
         root.addView(header)
         sectionButton = button("Choose section") {
-            AlertDialog.Builder(this).setTitle("Dikciz tools")
+            AlertDialog.Builder(this).setTitle("Frecency tools")
                 .setItems(arrayOf("Automation debugger", "Skills, agents & rules", "Command activity", "Resources")) { _, selected ->
                     mode = listOf("history", "library", "activity", "resources")[selected]
                     resourcesTab = mode == "resources"; historyOffset = 0; updateTabs(); refresh(true)
@@ -228,12 +228,12 @@ internal class DikcizOperationsActivity : Activity() {
         status.text = "Resources · updates while this screen is open"
         val process = result.getJSONObject("process")
         val cpu = process.getJSONObject("cpu")
-        card("Dikciz process", if (cpu.optBoolean("appSampleAvailable")) {
+        card("Frecency process", if (cpu.optBoolean("appSampleAvailable")) {
             "%.1f%% CPU capacity".format(cpu.getDouble("appPercentOfCapacity"))
         } else "Measuring CPU. A second sample is needed.")
         val memory = process.getJSONObject("memory")
         card("Device memory", "${memory.getLong("availableBytes") / MEBIBYTE} MiB available of ${memory.getLong("totalBytes") / MEBIBYTE} MiB")
-        card("Dikciz network", "Received ${result.getLong("uidReceivedBytes") / KIBIBYTE} KiB · sent ${result.getLong("uidSentBytes") / KIBIBYTE} KiB since boot")
+        card("Frecency network", "Received ${result.getLong("uidReceivedBytes") / KIBIBYTE} KiB · sent ${result.getLong("uidSentBytes") / KIBIBYTE} KiB since boot")
         val scripts = result.getJSONArray("scripts")
         for (index in 0 until scripts.length()) {
             val script = scripts.getJSONObject(index)
@@ -348,7 +348,7 @@ internal class DikcizOperationsActivity : Activity() {
         value in setOf("owner", "Owner", "local-owner") -> "You"
         value.startsWith("html:") -> "Widget · " + value.substringAfter('-').replace('-', ' ')
         value.startsWith("lua:") -> "Script · " + value.substringAfter(':').replace('-', ' ')
-        value == "chat" || value.startsWith("chat:") -> "Dikciz chat"
+        value == "chat" || value.startsWith("chat:") -> "Frecency chat"
         value == "remote-owner" -> "Remote owner"
         value == "settings:rules" -> "Automation rules"
         value == "settings:backups" -> "Backup settings"

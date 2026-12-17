@@ -1,12 +1,12 @@
 ---
-title: "On-device Dikciz assistant"
+title: "On-device Frecency assistant"
 description: "Configure AI providers and models, context and output budgets, streaming conversations, read-only tools, event rules and background notifications."
 permalink: /embedded-chat/
 nav_order: 4
 parent: "Tutorial"
 ---
 
-# On-device Dikciz assistant
+# On-device Frecency assistant
 
 The cheese on Home is your chat button. Tap it to talk to the assistant. When the cheese shows an unread count, tapping it opens Conversations with unread chats first. Each has a bold title and a count badge. Opening a chat clears its count. With no unread replies, chat starts at half height. Drag the top handle up to expand chat and down to return to half height. Tap the handle to switch heights. Closing the panel leaves a running turn active. Hidden replies and subscribed events add an unread badge; reply notifications reopen the conversation. Android notification access controls whether those notifications appear.
 
@@ -20,11 +20,11 @@ For questions about the current screen or requests to interact with it, the assi
 
 ## Background activity and Stop
 
-Open the notification shade in any app and tap **Open chat** on **Dikciz chat**. This quiet ongoing shortcut opens the normal half-screen conversation over that app, including while the assistant is idle. It does not keep an extra service running and does not require overlay access for a user-initiated tap. Opening it does not send a message. With no configured conversation, it opens the first-run chat instead.
+Open the notification shade in any app and tap **Open chat** on **Frecency chat**. This quiet ongoing shortcut opens the normal half-screen conversation over that app, including while the assistant is idle. It does not keep an extra service running and does not require overlay access for a user-initiated tap. Opening it does not send a message. With no configured conversation, it opens the first-run chat instead.
 
 Open **Chat options** and tap **Explain this screen** to dismiss chat and read the app underneath. Notification permission and the **Chat shortcut** channel must be enabled. Android channel settings can hide the shortcut. Reopening Home refreshes it after permission changes or dismissal. Android force-stop and device restart still follow normal app and notification lifecycle rules.
 
-While a turn runs, the **Dikciz is working** notification shows its current phase: thinking, writing a reply, finding tools, reading the screen or running a phone tool. It updates quietly in place and contains no prompt, tool arguments, screen contents or reply text. Tap it to reopen that exact conversation, including when another conversation was previously selected.
+While a turn runs, the **Frecency is working** notification shows its current phase: thinking, writing a reply, finding tools, reading the screen or running a phone tool. It updates quietly in place and contains no prompt, tool arguments, screen contents or reply text. Tap it to reopen that exact conversation, including when another conversation was previously selected.
 
 The notification's **Stop** action uses the same cancellation path as the chat panel and shared command API. It shows **Stopping** and cancels active and queued work in that conversation. Already completed phone actions remain completed, and a synchronous Android operation may finish before cancellation takes effect. A notification from an earlier turn cannot cancel a newer turn. Stop does not delete history, disable event subscriptions or undo phone changes.
 
@@ -32,7 +32,7 @@ After work ends, the active notification disappears when no event rules remain, 
 
 ## Quick tasks
 
-**Make me a widget** opens a description field. Describe the result, then tap **Create**. The form keeps your description if the queue rejects the request and closes once it is accepted. Dikciz saves the current page identity with the queued request and asks the selected model to build a complete HTML/CSS/JavaScript document with independent widget state through the existing phone tools. It preserves existing content and reports missing, locked or full pages. Widget creation requires writable conversation access. Inspect the generated widget and tool results. The model can fail or leave a partial result.
+**Make me a widget** opens a description field. Describe the result, then tap **Create**. The form keeps your description if the queue rejects the request and closes once it is accepted. Frecency saves the current page identity with the queued request and asks the selected model to build a complete HTML/CSS/JavaScript document with independent widget state through the existing phone tools. It preserves existing content and reports missing, locked or full pages. Widget creation requires writable conversation access. Inspect the generated widget and tool results. The model can fail or leave a partial result.
 
 **Explain this screen** uses an optional question from the composer. It hides chat, waits for dismissal, reads the accessibility tree and, when **Supports vision** is enabled in **Chat options > Tune**, captures the visible Android display before contacting the provider. Vision defaults to off. Text-only models receive the accessibility tree and omit image attachments from earlier turns and tool results. With vision enabled, the screenshot becomes an image attachment in the private chat transcript. This turn exposes and executes only read-only tools even if the conversation normally permits writes. It does not change that conversation's saved access setting. Chat requests reopening when the turn finishes; Android background-activity restrictions still apply. A new screen task is rejected while other assistant work is active, so it cannot silently capture a much later screen. If vision is enabled and Android denies the screenshot, the task reports the capture error before contacting the provider. Secure windows, lock screens and Android capture limits still apply.
 
@@ -77,9 +77,9 @@ The native model settings show the known context/output ceilings. Selecting a mo
 | Maximum rounds | Default `32` rounds in which the model can use tools. A turn also caps tool attempts at 128, with at most 16 in one response. At a limit, one final request without tools reports completed work and remaining steps. |
 | Turn timeout | Default `300000` milliseconds for the complete turn, including tool work and compaction. |
 | Context safety margin | Default `1024` reserved tokens beyond the output allowance. |
-| Additional system instructions | Owner instructions appended to the built-in Dikciz identity and phone-operation rules. |
+| Additional system instructions | Owner instructions appended to the built-in Frecency identity and phone-operation rules. |
 
-When a provider reports an output or context cutoff, the request and response show `incomplete`. Partial text stays visible. Dikciz skips every tool call from that response, even if its arguments look complete. Earlier tool results remain in history. For an output cutoff, adjust Maximum output in **Tune**. For a full context window, shorten the input. Send a follow-up to continue with the saved text and results. Reading history does not rerun earlier calls.
+When a provider reports an output or context cutoff, the request and response show `incomplete`. Partial text stays visible. Frecency skips every tool call from that response, even if its arguments look complete. Earlier tool results remain in history. For an output cutoff, adjust Maximum output in **Tune**. For a full context window, shorten the input. Send a follow-up to continue with the saved text and results. Reading history does not rerun earlier calls.
 
 **Tune** opens model settings for the current conversation and edits its context size, maximum output/reply reserve, reasoning, thinking budget, compaction, summary model/output, timeout, tool-round limit, safety margin and additional instructions. These values do not change another conversation or create another provider. Changes require an idle conversation; stop active work first. Switching to a different provider retains read-only access and resets the other conversation overrides to that provider's defaults so incompatible model/thinking settings do not carry over.
 
@@ -91,9 +91,9 @@ Android SQLite stores shared provider connections, independent conversation sett
 
 Existing profiles keep their model and budget defaults. The database upgrade adds conversation overrides without deleting messages, subscriptions, provider IDs or encrypted credentials. Provider edits retain existing defaults; models and tokens are edited per conversation in the native UI. A running turn uses one connection/settings snapshot.
 
-Before every provider request, Dikciz subtracts maximum output and the safety margin from total context. It estimates input conservatively using UTF-8 bytes, framing and tool-schema allowances, plus an image allowance. This is not the provider's exact tokenizer or billing count. Set a larger margin when a host has extra framing or image costs.
+Before every provider request, Frecency subtracts maximum output and the safety margin from total context. It estimates input conservatively using UTF-8 bytes, framing and tool-schema allowances, plus an image allowance. This is not the provider's exact tokenizer or billing count. Set a larger margin when a host has extra framing or image costs.
 
-`drop-oldest` removes complete old exchanges from the outgoing request until it fits. `summarize` sends a completed old prefix to the summary model, saves its summary and checkpoint, then continues with that summary and recent complete exchanges. The summary request reserves its own output allowance. With Claude Sonnet 5.5, **None** uses low-effort between-tools thinking. Other settings use adaptive thinking. The fixed thinking budget does not apply to this model. For Claude models that bind thinking to the request prefix, changes in history, instructions or tools discard the affected reasoning blocks from the next provider request while preserving messages and tool results. Current user input and current tool results stay together. A tool response whose text exceeds half the input budget is represented to the model by a `tool_result_too_large` receipt with its original outcome. The chat transcript retains the full result. The assistant can then make a narrower read or choose a smaller page. If tool results accumulate beyond the available context, Dikciz shortens older results in the outgoing request and keeps their call IDs and error flags. The saved results remain in chat. The turn fails explicitly if the request and required tool history still cannot fit. If summarization fails, the current request proceeds with the recent history that fits. The transcript and last successful checkpoint stay saved. Switching provider/model omits incompatible saved reasoning on replay. The transcript retains Anthropic thinking signatures, omitted-text blocks and redacted blocks for replay. Opaque thinking stays encrypted. See the provider's [thinking contract](https://platform.claude.com/docs/en/build-with-claude/thinking).
+`drop-oldest` removes complete old exchanges from the outgoing request until it fits. `summarize` sends a completed old prefix to the summary model, saves its summary and checkpoint, then continues with that summary and recent complete exchanges. The summary request reserves its own output allowance. With Claude Sonnet 5.5, **None** uses low-effort between-tools thinking. Other settings use adaptive thinking. The fixed thinking budget does not apply to this model. For Claude models that bind thinking to the request prefix, changes in history, instructions or tools discard the affected reasoning blocks from the next provider request while preserving messages and tool results. Current user input and current tool results stay together. A tool response whose text exceeds half the input budget is represented to the model by a `tool_result_too_large` receipt with its original outcome. The chat transcript retains the full result. The assistant can then make a narrower read or choose a smaller page. If tool results accumulate beyond the available context, Frecency shortens older results in the outgoing request and keeps their call IDs and error flags. The saved results remain in chat. The turn fails explicitly if the request and required tool history still cannot fit. If summarization fails, the current request proceeds with the recent history that fits. The transcript and last successful checkpoint stay saved. Switching provider/model omits incompatible saved reasoning on replay. The transcript retains Anthropic thinking signatures, omitted-text blocks and redacted blocks for replay. Opaque thinking stays encrypted. See the provider's [thinking contract](https://platform.claude.com/docs/en/build-with-claude/thinking).
 
 Failed, cancelled and interrupted requests remain available to later turns under both context policies, together with completed tool results. Replayed tool calls always have a matching result. A call interrupted before its result was saved receives an explicit unknown-outcome result, which is context only and never re-executes the action. Queued future requests stay out of the current turn.
 
@@ -133,7 +133,7 @@ Open **Chat options**, then **Event rules**, or use `subscribe`. Rules replace t
 }
 ```
 
-Native and custom events use the existing event names and filters described in [automation control](automation-control.md). Rules persist across panel closure and launcher restart. They can cause paid provider requests while the panel is hidden. The default interval is 60 seconds, minimum one second; each conversation admits at most one queued event turn while work is active. Dikciz excludes its own notification events to avoid reply loops. Clear rules with `rules: []` to disable automation. In writable mode, the model can configure rules through `dikciz_chat` when the owner's task calls for it.
+Native and custom events use the existing event names and filters described in [automation control](automation-control.md). Rules persist across panel closure and launcher restart. They can cause paid provider requests while the panel is hidden. The default interval is 60 seconds, minimum one second; each conversation admits at most one queued event turn while work is active. Frecency excludes its own notification events to avoid reply loops. Clear rules with `rules: []` to disable automation. In writable mode, the model can configure rules through `dikciz_chat` when the owner's task calls for it.
 
 ## Shared command API
 
@@ -163,7 +163,7 @@ A connection-only profile needs `name`, `protocol`, `baseUrl` and optional `apiK
 {"action":"configure","conversationId":"CONVERSATION_ID","settings":{"model":"MODEL_ID","contextTokens":131072,"maxOutputTokens":8192,"reasoning":"medium"}}
 ```
 
-A new provider with no explicit output budget uses automatic sizing. Supplying `maxOutputTokens` at profile creation sets a fixed provider budget. Older profiles stored 4096 even when the owner omitted the field. Dikciz treats that legacy provider value as automatic. A saved conversation override of 4096 stays fixed.
+A new provider with no explicit output budget uses automatic sizing. Supplying `maxOutputTokens` at profile creation sets a fixed provider budget. Older profiles stored 4096 even when the owner omitted the field. Frecency treats that legacy provider value as automatic. A saved conversation override of 4096 stays fixed.
 
 Partial settings patches preserve the other overrides. Credentials, host and protocol are rejected inside `settings`; use `profileSave` to edit a connection. Invalid budgets leave persisted settings unchanged.
 
@@ -171,7 +171,7 @@ Queue acceptance is not completion. Poll `read` for complete, incomplete, failed
 
 ## Development and tests
 
-[Koog 1.3.0](https://github.com/JetBrains/koog) supplies provider protocol clients and streaming frames; [Markwon 4.6.2](https://github.com/noties/Markwon) renders native Markdown. Both use Apache-2.0. The Ktor adapter uses its OkHttp engine on Android. A small Dikciz adapter preserves Anthropic signature/redacted blocks and places OpenAI screenshot images in user content after the tool results. Dikciz owns SQLite persistence, context policies, the durable queue, event routing and its MCP adapter. The native UI follows [Chatz](https://github.com/psyb0t/chatz)'s chat behavior.
+[Koog 1.3.0](https://github.com/JetBrains/koog) supplies provider protocol clients and streaming frames; [Markwon 4.6.2](https://github.com/noties/Markwon) renders native Markdown. Both use Apache-2.0. The Ktor adapter uses its OkHttp engine on Android. A small Frecency adapter preserves Anthropic signature/redacted blocks and places OpenAI screenshot images in user content after the tool results. Frecency owns SQLite persistence, context policies, the durable queue, event routing and its MCP adapter. The native UI follows [Chatz](https://github.com/psyb0t/chatz)'s chat behavior.
 
 The private Android Lab suite serves fake OpenAI/Anthropic model discovery and SSE responses through a lab-only reverse mapping to Android loopback, so tests work without emulator Wi-Fi. It exercises the real Android database, shared commands, native panel and MCP tools without a paid API key:
 
@@ -186,4 +186,4 @@ See the [source architecture](https://github.com/psyb0t/dikciz-launcher/blob/mai
 [Run a read-only assistant routine](assistant-routines.md).
 
 
-Open **Dikciz > Skills, agents & rules** to edit and validate assistant instructions. The bundled guides teach self-authoring through revision-checked tools. Use **Dikciz > Automation debugger** for paged event, handler and command traces, retained payloads and effect-free Lua/JavaScript simulation. Read [instruction management](assistant-library.md#manage-instructions-on-the-phone) and [the debugger guide](automation-debugger.md).
+Open **Frecency > Skills, agents & rules** to edit and validate assistant instructions. The bundled guides teach self-authoring through revision-checked tools. Use **Frecency > Automation debugger** for paged event, handler and command traces, retained payloads and effect-free Lua/JavaScript simulation. Read [instruction management](assistant-library.md#manage-instructions-on-the-phone) and [the debugger guide](automation-debugger.md).

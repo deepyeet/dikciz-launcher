@@ -18,7 +18,7 @@ Fine location permission and enabled Android location services are required for 
 {"type":"wifiScan","timeoutMilliseconds":30000,"limit":50,"offset":0}
 ```
 
-Timeout defaults to 30000 ms, range 1 through 120000. Limit is 1 through 200, default 50; offset is 0 through 1000000, default 0. A second Dikciz scan request cannot wait concurrently. The receiver is unregistered after success, failure, cancellation or timeout. Android offers no matching cancellation API for the already requested scan.
+Timeout defaults to 30000 ms, range 1 through 120000. Limit is 1 through 200, default 50; offset is 0 through 1000000, default 0. A second Frecency scan request cannot wait concurrently. The receiver is unregistered after success, failure, cancellation or timeout. Android offers no matching cancellation API for the already requested scan.
 
 A completed result reports state: observed and source: scan_completion_cache. Each returned entry adds observedAfterRequest, computed from its Android elapsed timestamp against requestedAtElapsedMicroseconds. Old cache entries can coexist with new ones. Completion broadcasts are global, so the API does not attribute them exclusively to this caller.
 

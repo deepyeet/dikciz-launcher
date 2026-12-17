@@ -107,7 +107,7 @@ internal object DikcizLocalCommands {
     private const val EMPTY_COMMAND_TYPE = ""
     const val MAXIMUM_REQUEST_BYTES = HomeConfigStore.MAXIMUM_CONFIGURATION_DOCUMENT_BYTES
     private const val ERROR_UNAVAILABLE = "control_unavailable"
-    private const val MESSAGE_UNAVAILABLE = "Open Dikciz before sending owner commands."
+    private const val MESSAGE_UNAVAILABLE = "Open Frecency before sending owner commands."
     private const val MESSAGE_INVALID_JSON = "Command must be a JSON object"
     private const val MESSAGE_TOO_LARGE = "Command exceeds the control request size limit"
 }

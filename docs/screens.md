@@ -1,6 +1,6 @@
 ---
 title: "Screens and guided workflows"
-description: "Find illustrated Dikciz menus, editors, dialogs and recovery flows for apps, chat providers, tokens, backups and Android access."
+description: "Find illustrated Frecency menus, editors, dialogs and recovery flows for apps, chat providers, tokens, backups and Android access."
 permalink: /screens/
 nav_order: 2
 parent: "Tutorial"
@@ -43,7 +43,7 @@ The cold-start splash shows the running version and build type at its bottom. Ta
 
 ## Apps and complete bundles
 
-Open the Dikciz mark, then **Dikciz apps**. Tap an app row to open it. Home leaves its task available in Recents. The row overflow contains editing, execution controls, export and removal. Edit one source file at a time and save the bundle together. Import from Android Files or enter a path, then review the destination before installing or replacing. Read [custom apps](custom-apps.md) and the [GPS todo tutorial](todo-app-tutorial.md) for source, state and events.
+Open the Frecency mark, then **Frecency apps**. Tap an app row to open it. Home leaves its task available in Recents. The row overflow contains editing, execution controls, export and removal. Edit one source file at a time and save the bundle together. Import from Android Files or enter a path, then review the destination before installing or replacing. Read [custom apps](custom-apps.md) and the [GPS todo tutorial](todo-app-tutorial.md) for source, state and events.
 
 ### Use a bundled app
 
@@ -303,7 +303,7 @@ In Scan, choose one or more local images through Android's document picker. Read
 
 ## Reset the home
 
-Open Settings and choose Reset Dikciz home. Read the confirmation before continuing. Cancel leaves the current home intact. Reset changes the bundled home configuration; it does not grant Android permissions or erase chat history. Export app source and preserve any data you need separately.
+Open Settings and choose Reset Frecency home. Read the confirmation before continuing. Cancel leaves the current home intact. Reset changes the bundled home configuration; it does not grant Android permissions or erase chat history. Export app source and preserve any data you need separately.
 
 <details>
 <summary>View the screens</summary>
@@ -327,7 +327,7 @@ SOS opens a dimmed modal with the pending action and a large cancellation contro
 
 ## Widget options
 
-Long press an HTML widget and choose Appearance to change its native wrapper. Pick opens the color palette; the font control opens bundled and imported choices. Leave a field empty to inherit it. For page-wide editing locks, open Manage this page, Change widget locks. Locking blocks edits while normal widget actions remain available. In Add to this page, expand Dikciz and choose a template to preview it before Load creates an independent copy. See the [widget editing guide](user-guide.md#edit-an-html-widget).
+Long press an HTML widget and choose Appearance to change its native wrapper. Pick opens the color palette; the font control opens bundled and imported choices. Leave a field empty to inherit it. For page-wide editing locks, open Manage this page, Change widget locks. Locking blocks edits while normal widget actions remain available. In Add to this page, expand Frecency and choose a template to preview it before Load creates an independent copy. See the [widget editing guide](user-guide.md#edit-an-html-widget).
 
 <details>
 <summary>View the screens</summary>
@@ -391,7 +391,7 @@ Open **Settings**, **Manage scripts**. Choose a script language and enter a titl
 
 ## Assistant instructions and automation debugger
 
-Open **Dikciz > Skills, agents & rules** to create or edit instructions. Open **Dikciz > Automation debugger** to browse retained history, inspect a causal trace or simulate a current handler without phone effects. The [instruction walkthrough](assistant-library.md#manage-instructions-on-the-phone) and [debugger walkthrough](automation-debugger.md) explain the screens and access boundaries.
+Open **Frecency > Skills, agents & rules** to create or edit instructions. Open **Frecency > Automation debugger** to browse retained history, inspect a causal trace or simulate a current handler without phone effects. The [instruction walkthrough](assistant-library.md#manage-instructions-on-the-phone) and [debugger walkthrough](automation-debugger.md) explain the screens and access boundaries.
 
 <div class="docs-gallery">
 <figure><img width="280" src="images/automation-workbench/library.png" alt="Skills, agents and rules manager with owner examples and built-in authoring guides"><figcaption>Assistant instruction manager.</figcaption></figure>

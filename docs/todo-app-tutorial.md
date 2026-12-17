@@ -10,7 +10,7 @@ parent: "Developer manual"
 
 Let's give the phone the most literal todo list imaginable. The task says **Go to New York**. Once you enable the watch, an accurate GPS fix inside the destination circle checks it off. You'll write the checklist, save its state and run the JavaScript handler even after you close the UI.
 
-The working reference ships as **Dikciz > Dikciz apps > Travel todo**. Its [five source files](https://github.com/psyb0t/dikciz-launcher/tree/main/app/src/dikciz/assets/apps/travel-todo/) are also in this repository. It starts with location monitoring off. No API key, model, messages or calendar writes are involved.
+The working reference ships as **Frecency > Frecency apps > Travel todo**. Its [five source files](https://github.com/psyb0t/dikciz-launcher/tree/main/app/src/dikciz/assets/apps/travel-todo/) are also in this repository. It starts with location monitoring off. No API key, model, messages or calendar writes are involved.
 
 <p><img src="images/custom-apps/todo-watching.png" alt="Travel todo with the New York location rule enabled and the trip still unchecked" width="280"> <img src="images/custom-apps/todo-arrived.png" alt="The same app reopened after an emulator GPS entry automatically checked Go to New York" width="280"></p>
 
@@ -29,9 +29,9 @@ flowchart LR
 
 ## 1. Open the reference
 
-Open **Dikciz > Dikciz apps > Travel todo**. Check a task manually or scroll down to add your own. The initial list has **Go to New York**, **Pack my bag** and **Charge my phone**. You can use the list with location access denied.
+Open **Frecency > Frecency apps > Travel todo**. Check a task manually or scroll down to add your own. The initial list has **Go to New York**, **Pack my bag** and **Charge my phone**. You can use the list with location access denied.
 
-To inspect the source, return to **Dikciz > Dikciz apps**, open **More actions** beside Travel todo, then choose **Edit bundle**. The file selector exposes the manifest, HTML, CSS, UI JavaScript and backend source. Switching files preserves the other drafts; Save bundle writes them together. See the [editor and recovery screens](screens.md#apps-and-complete-bundles). Stop an active location watch before editing. Saving preserves whether the app is running or stopped. Open it directly, or choose **Start app** to resume a stopped backend.
+To inspect the source, return to **Frecency > Frecency apps**, open **More actions** beside Travel todo, then choose **Edit bundle**. The file selector exposes the manifest, HTML, CSS, UI JavaScript and backend source. Switching files preserves the other drafts; Save bundle writes them together. See the [editor and recovery screens](screens.md#apps-and-complete-bundles). Stop an active location watch before editing. Saving preserves whether the app is running or stopped. Open it directly, or choose **Start app** to resume a stopped backend.
 
 <p><img src="images/custom-apps/custom-apps.png" alt="Native custom-app manager with complete bundles and their controls" width="280"> <img src="images/custom-apps/todo-editor.png" alt="Complete bundle editor showing the travel app manifest" width="280"></p>
 
@@ -47,7 +47,7 @@ To inspect the source, return to **Dikciz > Dikciz apps**, open **More actions**
 | [ui.js](https://github.com/psyb0t/dikciz-launcher/blob/main/app/src/dikciz/assets/apps/travel-todo/ui.js) | DOM listeners, bridge requests and redraws when state changes. |
 | [main.js](https://github.com/psyb0t/dikciz-launcher/blob/main/app/src/dikciz/assets/apps/travel-todo/main.js) | Headless task operations, geofence setup, event matching and cleanup. |
 
-Dikciz installs editable copies at `/sdcard/Dikciz/apps/travel-todo/`. It writes `state.json` there and reserves `files/` for app-owned data. App state is independent of home pages and widgets. Globals reset for each backend call, so keep durable values in state.
+Frecency installs editable copies at `/sdcard/Dikciz/apps/travel-todo/`. It writes `state.json` there and reserves `files/` for app-owned data. App state is independent of home pages and widgets. Globals reset for each backend call, so keep durable values in state.
 
 The manifest subscribes to two inputs:
 
@@ -63,7 +63,7 @@ The manifest subscribes to two inputs:
 }
 ```
 
-The example uses `geofenceSave`, `geofenceDelete` and `requestDeviceAccess`. Its legacy `commands` metadata does not restrict access. All apps share Dikciz's Android grants; the host supplies app-local state/event bindings. Android must grant location to Dikciz before it can monitor a destination.
+The example uses `geofenceSave`, `geofenceDelete` and `requestDeviceAccess`. Its legacy `commands` metadata does not restrict access. All apps share Frecency's Android grants; the host supplies app-local state/event bindings. Android must grant location to Frecency before it can monitor a destination.
 
 ## 3. Send UI actions to the backend
 
@@ -93,7 +93,7 @@ The example accepts up to 20 tasks with titles of 1 to 120 characters. Errors re
 
 ## 4. Set up the GPS rule
 
-Choose **Review location access**, grant precise foreground location in Android and enable the device's location setting. Allow Dikciz notifications in Android so background monitoring has a visible notification. Return to the app and press **Watch New York**. Starting the rule is an explicit action, separate from opening or enabling the app.
+Choose **Review location access**, grant precise foreground location in Android and enable the device's location setting. Allow Frecency notifications in Android so background monitoring has a visible notification. Return to the app and press **Watch New York**. Starting the rule is an explicit action, separate from opening or enabling the app.
 
 The backend calls `geofenceSave` with these values:
 
@@ -110,7 +110,7 @@ The backend calls `geofenceSave` with these values:
 
 The 20 km circle around Lower Manhattan is an example destination, not the legal boundary of New York City. Change the coordinates and radius in `NEW_YORK` inside `main.js` for another destination. The fence ID derives from `context.scriptId`, so independent copies use independent fences.
 
-Android supplies location callbacks to the native geofence host. Dikciz rejects stale or inaccurate fixes and uses crossing hysteresis. A fresh inside fix, including the first accepted fix when you are already inside, produces `geofence.enter` with `payload.id`, `payload.title` and `payload.location`.
+Android supplies location callbacks to the native geofence host. Frecency rejects stale or inaccurate fixes and uses crossing hysteresis. A fresh inside fix, including the first accepted fix when you are already inside, produces `geofence.enter` with `payload.id`, `payload.title` and `payload.location`.
 
 The backend ignores unrelated fence IDs and inactive watches. On a match, it deletes its fence, sets the `new-york` task's `done` value to `true` and saves the list. Other tasks stay unchanged. Repeated events do not rearm the watch. Close the app, arrive, then reopen it to see the persisted result. Android can delay callbacks or stop background work; this is an automation example, not guaranteed arrival detection.
 

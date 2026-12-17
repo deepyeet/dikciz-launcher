@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Frecency mark: frequency bars with a search lens. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -10,23 +11,17 @@
         android:pathData="M22,4H86C96,4 104,12 104,22V86C104,96 96,104 86,104H22C12,104 4,96 4,86V22C4,12 12,4 22,4Z" />
     <path
         android:fillColor="@color/dikciz_brand_wordmark"
-        android:pathData="M14,32H22.5C32.5,32 38.5,39.8 38.5,52C38.5,64.2 32.5,72 22.5,72H14V32ZM21.2,39V65H22.5C27.7,65 30.8,60.3 30.8,52C30.8,43.7 27.7,39 22.5,39H21.2Z" />
+        android:pathData="M24,30H68V38H24Z" />
     <path
         android:fillColor="@color/dikciz_brand_wordmark"
-        android:pathData="M36.5,42H43V72H36.5V42ZM39.75,31A3.75,3.75 0,1 1,39.75,38.5A3.75,3.75 0,0 1,39.75,31Z" />
+        android:pathData="M24,44H56V52H24Z" />
     <path
         android:fillColor="@color/dikciz_brand_wordmark"
-        android:pathData="M48,32H54.5V53.3L63.7,42H72.1L61.7,55.6L73,72H64.6L55.7,58.8L54.5,60.1V72H48V32Z" />
+        android:pathData="M24,58H44V66H24Z" />
     <path
         android:fillColor="@color/dikciz_brand_cheese"
-        android:pathData="M68,44L96,51L75,80Z" />
+        android:pathData="M62,58m-13,0a13,13 0,1 1,26 0a13,13 0,1 1,-26 0M62,58m-7,0a7,7 0,1 0,14 0a7,7 0,1 0,-14 0" />
     <path
-        android:fillColor="@color/dikciz_brand_cheese_hole"
-        android:pathData="M83,54.5A3.5,3.5 0,1 1,83,61.5A3.5,3.5 0,0 1,83,54.5Z" />
-    <path
-        android:fillColor="@color/dikciz_brand_cheese_hole"
-        android:pathData="M77.5,65A2.75,2.75 0,1 1,77.5,70.5A2.75,2.75 0,0 1,77.5,65Z" />
-    <path
-        android:fillColor="@color/dikciz_brand_cheese_hole"
-        android:pathData="M88.5,65.5A2.25,2.25 0,1 1,88.5,70A2.25,2.25 0,0 1,88.5,65.5Z" />
+        android:fillColor="@color/dikciz_brand_cheese"
+        android:pathData="M71,70L86,85L80,91L65,76Z" />
 </vector>

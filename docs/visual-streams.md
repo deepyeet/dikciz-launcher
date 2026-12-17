@@ -12,7 +12,7 @@ Camera/display frames, partial speech and recorded-file transcription use the sa
 
 ## Camera and display frames
 
-Call imageStreamStart with source=camera or source=display. Start while Dikciz is in the foreground. Camera requires Camera permission; display requires the owner-enabled Accessibility service. Notifications must be allowed so a foreground capture notification can show **Stop**.
+Call imageStreamStart with source=camera or source=display. Start while Frecency is in the foreground. Camera requires Camera permission; display requires the owner-enabled Accessibility service. Notifications must be allowed so a foreground capture notification can show **Stop**.
 
 The camera uses one persistent Camera2 session for successive JPEG frames. Display frames capture the visible Android screen, including other apps. Android secure windows and screenshot throttling still apply. Neither source records microphone audio.
 
@@ -34,7 +34,7 @@ Use speechStreamStop to cancel, then inspect active and hardwareReleaseConfirmed
 
 speechTranscribeFile takes path, profileId and model. It uploads that file to the saved OpenAI-compatible provider's audio/transcriptions endpoint using its encrypted API key. It does not activate the microphone. Anthropic chat profiles are not audio transcription endpoints.
 
-Files must be readable by Dikciz, use a supported audio extension and fit within 32 MiB. Optional language is a two-letter code. timeoutMilliseconds defaults to 30 seconds and can be set from 1 to 300 seconds. Redirects and automatic retries are disabled, so a redirect cannot forward the credential or recording to another host. Responses are capped at 256 KiB. Returned text, uploadedBytes and microphoneUsed=false describe the completed request.
+Files must be readable by Frecency, use a supported audio extension and fit within 32 MiB. Optional language is a two-letter code. timeoutMilliseconds defaults to 30 seconds and can be set from 1 to 300 seconds. Redirects and automatic retries are disabled, so a redirect cannot forward the credential or recording to another host. Responses are capped at 256 KiB. Returned text, uploadedBytes and microphoneUsed=false describe the completed request.
 
 Only upload recordings the owner intends to send to that provider. File transcription, stream start, stop and forget are mutating operations and are hidden and blocked in read-only assistant mode. Reading an existing stream or listing sessions starts no capture.
 

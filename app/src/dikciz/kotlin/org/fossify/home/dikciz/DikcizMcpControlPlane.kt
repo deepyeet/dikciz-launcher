@@ -1518,7 +1518,7 @@ internal class DikcizMcpControlPlane(
             TOOL_HTML_WIDGET_RENDERER_CRASH to DikcizAutomationControlPlane.TYPE_HTML_WIDGET_RENDERER_CRASH,
         ) + DikcizFileCommands.TOOLS + DikcizNativeCommands.TOOLS
         private val FILE_FIELD_DESCRIPTIONS = mapOf(
-            DikcizFileCommands.KEY_PATH to "Absolute filesystem path, using Android permissions granted to Dikciz.",
+            DikcizFileCommands.KEY_PATH to "Absolute filesystem path, using Android permissions granted to Frecency.",
             DikcizFileCommands.KEY_OFFSET to "Nonnegative byte offset, or directory entry offset. Defaults to zero.",
             DikcizFileCommands.KEY_LIMIT to "Maximum directory entries (1 to 500) or file bytes (1 to 262144).",
             DikcizFileCommands.KEY_DATA_BASE64 to "Strict base64 file bytes, at most 262144 decoded bytes per chunk.",
@@ -1531,67 +1531,67 @@ internal class DikcizMcpControlPlane(
             DikcizFileCommands.TYPE_FILE_LIST to "List one directory page in filesystem enumeration order. Follow hasMore with offset plus the returned item count; directory changes can alter enumeration order.",
             DikcizFileCommands.TYPE_FILE_READ to "Read a bounded binary file chunk as base64. Follow nextOffset until eof is true.",
             DikcizFileCommands.TYPE_FILE_WRITE to "Create or explicitly overwrite a file at offset zero, or append a chunk only when offset equals its current size. Writing bytes does not directly execute them; changing watched script, app or configuration files can trigger reload and effects.",
-            DikcizFileCommands.TYPE_FILE_MKDIR to "Create a directory wherever Dikciz can write. Optionally create missing parents.",
+            DikcizFileCommands.TYPE_FILE_MKDIR to "Create a directory wherever Frecency can write. Optionally create missing parents.",
             DikcizFileCommands.TYPE_APK_INSTALL to "Submit one readable standalone APK, up to 512 MiB, to Android PackageInstaller. Android may require unknown-source access and confirmation. Poll dikciz_apk_install_status for the actual outcome.",
-            DikcizFileCommands.TYPE_APK_INSTALL_STATUS to "Read the actual Android outcome for one installation submitted by Dikciz. Submission or pending confirmation is not successful installation.",
+            DikcizFileCommands.TYPE_APK_INSTALL_STATUS to "Read the actual Android outcome for one installation submitted by Frecency. Submission or pending confirmation is not successful installation.",
         )
 
         private val TOOL_DEFINITIONS = listOf(
             ToolDefinition(DikcizPermissionRequests.TOOL_REQUEST, "Request Android access", "Ask the phone owner to grant one deviceAccess requirement from automationStatus. Posts a targeted notification and consent prompt. Never grants automatically or retries the blocked operation. Read state and notificationPosted before telling the user to check the phone.", listOf(ToolArgument(DikcizPermissionRequests.KEY_REQUIREMENT, "Exact requirement ID from automationStatus.deviceAccess.requirements.", SCHEMA_TYPE_STRING, true, maximumLength = 64)), false),
-            ToolDefinition("dikciz_launcher_handoff", "Switch Dikciz builds", "Acknowledge, release listener ownership and launch an installed Dikciz release/debug package. Same-package requests do nothing. Verify the target after reconnecting; failed startup retries the original listener configuration.", listOf(packageNameArgument()), false),
+            ToolDefinition("dikciz_launcher_handoff", "Switch Frecency builds", "Acknowledge, release listener ownership and launch an installed Frecency release/debug package. Same-package requests do nothing. Verify the target after reconnecting; failed startup retries the original listener configuration.", listOf(packageNameArgument()), false),
             ToolDefinition("dikciz_display_screenshot", "Capture the Android display", "Capture the visible Android display, including other apps, through owner-enabled Accessibility on Android 11+. Secure windows and system rate limits still apply.", emptyList(), true),
-            ToolDefinition("dikciz_device_info", "Inspect Android and Dikciz", "Read the running package, version, process and launcher instance, plus Android device information.", emptyList(), true),
+            ToolDefinition("dikciz_device_info", "Inspect Android and Frecency", "Read the running package, version, process and launcher instance, plus Android device information.", emptyList(), true),
             ToolDefinition("dikciz_package_info", "Inspect an installed package", "Read installed version and launch component through Android PackageManager without shell privileges.", listOf(packageNameArgument()), true),
-            ToolDefinition("dikciz_restart", "Restart Dikciz", "Acknowledge, then recreate the launcher and listeners without killing the process or changing saved configuration. Reconnect and verify a new instanceId through dikciz_device_info.", emptyList(), false),
-            ToolDefinition("dikciz_accessibility_snapshot", "Read current Android app", "Read a bounded snapshot of the active Android accessibility tree. The owner must first enable Dikciz cross-app automation in Android Accessibility settings.", emptyList(), true),
+            ToolDefinition("dikciz_restart", "Restart Frecency", "Acknowledge, then recreate the launcher and listeners without killing the process or changing saved configuration. Reconnect and verify a new instanceId through dikciz_device_info.", emptyList(), false),
+            ToolDefinition("dikciz_accessibility_snapshot", "Read current Android app", "Read a bounded snapshot of the active Android accessibility tree. The owner must first enable Frecency cross-app automation in Android Accessibility settings.", emptyList(), true),
             ToolDefinition("dikciz_accessibility_action", "Act on current Android app", "Run one supported action on a node from an unexpired accessibility snapshot.", listOf(accessibilitySnapshotIDArgument(), accessibilityNodeIDArgument(), accessibilityActionArgument(), optionalAccessibilityTextArgument()), false),
-            ToolDefinition("dikciz_snapshot", "Dikciz UI snapshot", "Read the current semantic launcher UI tree.", emptyList(), true),
-            ToolDefinition("dikciz_config_get", "Read Dikciz configuration", "Read the complete validated Dikciz configuration document.", emptyList(), true),
-            ToolDefinition("dikciz_config_replace", "Replace Dikciz configuration", "Validate, atomically save, and reload a complete Dikciz configuration document.", listOf(configArgument()), false),
-            ToolDefinition("dikciz_config_seed", "Seed Dikciz configuration", "Validate, atomically save, and reload a complete Dikciz configuration document before scripted launcher use.", listOf(configArgument()), false),
-            ToolDefinition("dikciz_automation_service_sync", "Sync Dikciz automation service", "Re-evaluate the current automation policy and ask the private Android service to reload its public configuration.", emptyList(), false),
-            ToolDefinition("dikciz_automation_status", "Read Dikciz automation status", "Read typed automation capabilities, event requirements, available sensors, and relevant Android access state.", emptyList(), true),
-            ToolDefinition("dikciz_automation_trigger", "Trigger Dikciz automation script", "Queue one fixed manual event for an enabled configured script with a matching policy and subscription.", listOf(scriptIDArgument()), false),
-            ToolDefinition("dikciz_automation_dispatch", "Dispatch Dikciz actions", "Run the same typed action array used by an HTML widget or Lua script. Action fields: dikciz://docs/guides/actions-state; Accessibility actions and humanized gestures: dikciz://docs/guides/actions-ui.", listOf(sourceWidgetAddressArgument(), actionsArgument()), false),
-            ToolDefinition(TOOL_CONTROL_STATUS, "Read Dikciz control status", "Read the complete local command contract, limits, transports, and safe-mode state.", emptyList(), true),
+            ToolDefinition("dikciz_snapshot", "Frecency UI snapshot", "Read the current semantic launcher UI tree.", emptyList(), true),
+            ToolDefinition("dikciz_config_get", "Read Frecency configuration", "Read the complete validated Frecency configuration document.", emptyList(), true),
+            ToolDefinition("dikciz_config_replace", "Replace Frecency configuration", "Validate, atomically save, and reload a complete Frecency configuration document.", listOf(configArgument()), false),
+            ToolDefinition("dikciz_config_seed", "Seed Frecency configuration", "Validate, atomically save, and reload a complete Frecency configuration document before scripted launcher use.", listOf(configArgument()), false),
+            ToolDefinition("dikciz_automation_service_sync", "Sync Frecency automation service", "Re-evaluate the current automation policy and ask the private Android service to reload its public configuration.", emptyList(), false),
+            ToolDefinition("dikciz_automation_status", "Read Frecency automation status", "Read typed automation capabilities, event requirements, available sensors, and relevant Android access state.", emptyList(), true),
+            ToolDefinition("dikciz_automation_trigger", "Trigger Frecency automation script", "Queue one fixed manual event for an enabled configured script with a matching policy and subscription.", listOf(scriptIDArgument()), false),
+            ToolDefinition("dikciz_automation_dispatch", "Dispatch Frecency actions", "Run the same typed action array used by an HTML widget or Lua script. Action fields: dikciz://docs/guides/actions-state; Accessibility actions and humanized gestures: dikciz://docs/guides/actions-ui.", listOf(sourceWidgetAddressArgument(), actionsArgument()), false),
+            ToolDefinition(TOOL_CONTROL_STATUS, "Read Frecency control status", "Read the complete local command contract, limits, transports, and safe-mode state.", emptyList(), true),
             ToolDefinition(TOOL_REMOTE_AUTH_STATUS, "Read remote auth status", "Read remote WebSocket and MCP bearer-auth state without exposing its verifier.", emptyList(), true),
             ToolDefinition(TOOL_REMOTE_AUTH_ENABLE, "Enable remote bearer auth", "Require the existing phone-configured remote bearer credential on both remote control planes.", emptyList(), false),
             ToolDefinition(TOOL_REMOTE_AUTH_DISABLE, "Disable remote bearer auth", "Allow headerless local-tunnel control while retaining the existing phone-configured verifier.", emptyList(), false),
-            ToolDefinition(TOOL_SCRIPT_LOGS, "Read Dikciz script logs", "Read the bounded, sanitized script-log snapshot.", emptyList(), true),
-            ToolDefinition("dikciz_config_reset", "Reset Dikciz configuration", "Restore the bundled Dikciz configuration while retaining permitted unknown root namespaces.", emptyList(), false),
-            ToolDefinition("dikciz_wait_for", "Wait for Dikciz node", "Wait up to a bounded interval for one semantic ID to appear in the launcher snapshot.", listOf(semanticIDArgument(), timeoutArgument()), true),
-            ToolDefinition("dikciz_find", "Find Dikciz node", "Find one node by its stable semantic ID.", listOf(semanticIDArgument()), true),
-            ToolDefinition("dikciz_home_get", "Read Dikciz page map", "Read pages keyed by home alias, stable page ID, and H/V address, with each page's widget map.", emptyList(), true),
-            ToolDefinition("dikciz_tap", "Tap Dikciz node", "Tap one actionable semantic ID.", listOf(semanticIDArgument()), false),
-            ToolDefinition("dikciz_long_press", "Long press Dikciz node", "Long press one semantic ID.", listOf(semanticIDArgument()), false),
-            ToolDefinition("dikciz_select_page", "Select Dikciz page", "Select one page by its stable ID.", listOf(pageIDArgument()), false),
-            ToolDefinition("dikciz_scroll_by", "Scroll Dikciz page", "Scroll the selected page by an exact pixel delta.", listOf(scrollDeltaArgument()), false),
-            ToolDefinition("dikciz_scroll_to", "Scroll Dikciz node into view", "Scroll the selected page to a semantic ID.", listOf(semanticIDArgument()), false),
-            ToolDefinition("dikciz_set_text", "Set Dikciz text input", "Set an editable text input or text widget by semantic ID.", listOf(semanticIDArgument(), textArgument()), false),
-            ToolDefinition("dikciz_launch_app", "Launch Dikciz app widget", "Launch an explicit app widget by semantic ID.", listOf(semanticIDArgument()), false),
-            ToolDefinition(TOOL_OPEN_AUTOMATION_SETUP, "Open Dikciz automation setup", "Open the native Dikciz Automation access sheet so the phone owner can grant the Android access a denied action needs.", emptyList(), false),
+            ToolDefinition(TOOL_SCRIPT_LOGS, "Read Frecency script logs", "Read the bounded, sanitized script-log snapshot.", emptyList(), true),
+            ToolDefinition("dikciz_config_reset", "Reset Frecency configuration", "Restore the bundled Frecency configuration while retaining permitted unknown root namespaces.", emptyList(), false),
+            ToolDefinition("dikciz_wait_for", "Wait for Frecency node", "Wait up to a bounded interval for one semantic ID to appear in the launcher snapshot.", listOf(semanticIDArgument(), timeoutArgument()), true),
+            ToolDefinition("dikciz_find", "Find Frecency node", "Find one node by its stable semantic ID.", listOf(semanticIDArgument()), true),
+            ToolDefinition("dikciz_home_get", "Read Frecency page map", "Read pages keyed by home alias, stable page ID, and H/V address, with each page's widget map.", emptyList(), true),
+            ToolDefinition("dikciz_tap", "Tap Frecency node", "Tap one actionable semantic ID.", listOf(semanticIDArgument()), false),
+            ToolDefinition("dikciz_long_press", "Long press Frecency node", "Long press one semantic ID.", listOf(semanticIDArgument()), false),
+            ToolDefinition("dikciz_select_page", "Select Frecency page", "Select one page by its stable ID.", listOf(pageIDArgument()), false),
+            ToolDefinition("dikciz_scroll_by", "Scroll Frecency page", "Scroll the selected page by an exact pixel delta.", listOf(scrollDeltaArgument()), false),
+            ToolDefinition("dikciz_scroll_to", "Scroll Frecency node into view", "Scroll the selected page to a semantic ID.", listOf(semanticIDArgument()), false),
+            ToolDefinition("dikciz_set_text", "Set Frecency text input", "Set an editable text input or text widget by semantic ID.", listOf(semanticIDArgument(), textArgument()), false),
+            ToolDefinition("dikciz_launch_app", "Launch Frecency app widget", "Launch an explicit app widget by semantic ID.", listOf(semanticIDArgument()), false),
+            ToolDefinition(TOOL_OPEN_AUTOMATION_SETUP, "Open Frecency automation setup", "Open the native Frecency Automation access sheet so the phone owner can grant the Android access a denied action needs.", emptyList(), false),
             ToolDefinition(TOOL_APP_CATALOGUE, "List launchable Android apps", "List the launcher app catalogue with stable semantic IDs, human labels, package names, and components, plus the supported app actions. An optional query filters on label and package name.", listOf(optionalAppQueryArgument()), true),
-            ToolDefinition(TOOL_APP_ACTION, "Run a Dikciz app action", "Run one app action on a launchable component: launch, addShortcut, appInfo, uninstall, or forceStop. Force stop needs root and reports root_unavailable otherwise. Uninstall hands off to Android, which asks for its own confirmation.", listOf(appActionArgument(), appComponentArgument()), false, isDestructive = true),
+            ToolDefinition(TOOL_APP_ACTION, "Run a Frecency app action", "Run one app action on a launchable component: launch, addShortcut, appInfo, uninstall, or forceStop. Force stop needs root and reports root_unavailable otherwise. Uninstall hands off to Android, which asks for its own confirmation.", listOf(appActionArgument(), appComponentArgument()), false, isDestructive = true),
             ToolDefinition(TOOL_SHELL_STREAM, "Stream shell output", "Stream command output through SSE log notifications. Opt in with params._meta io.modelcontextprotocol/logLevel=info. timeoutMilliseconds=0 runs until cancellation. Root defaults to true; set false for app permissions.", listOf(shellCommandArgument(), rootArgument(), streamTimeoutArgument(), streamChunkArgument()), false),
             ToolDefinition(TOOL_SHELL_STREAM_STOP, "Stop shell stream", "Stop a stream owned by the same MCP session.", listOf(ToolArgument(DikcizShellStreams.KEY_STREAM_ID, "Stream UUID from the started notification.", SCHEMA_TYPE_STRING, true, maximumLength = 36)), false),
-            ToolDefinition("dikciz_shell", "Run Dikciz shell command", "Run a command through su by default, or as the launcher app user when root is false.", listOf(shellCommandArgument(), rootArgument(), shellTimeoutArgument(), shellOutputArgument()), false),
-            ToolDefinition("dikciz_intent", "Dispatch Dikciz device intent", "Dispatch an Android activity or broadcast intent using the launcher app's permissions.", listOf(intentTypeArgument(), actionArgument(), intentDataArgument()), false),
-            ToolDefinition("dikciz_screenshot", "Capture Dikciz screenshot", "Capture a bounded PNG of the launcher.", emptyList(), true),
-            ToolDefinition("dikciz_ui_dump", "Dump Dikciz UI", "Read the current semantic launcher UI tree.", emptyList(), true),
-            ToolDefinition("dikciz_diagnostics", "Read Dikciz diagnostics", "Read local control-plane diagnostics.", emptyList(), true),
-            ToolDefinition("dikciz_widget_get", "Read Dikciz widget", "Read one widget by its stable H/V widget address.", listOf(widgetAddressArgument()), true),
-            ToolDefinition(TOOL_GRID_SET, "Set Dikciz page grid", "Replace the page grid used by every page. Reflow widget rectangles to fit, relocate collisions and remove overflow items in saved order. Return the saved grid and evictedWidgets with pageId/id records. Evicting app shortcuts leaves their apps installed.", listOf(gridColumnsArgument(), gridRowsArgument(), gridGapArgument(), gridOuterPaddingArgument()), false),
+            ToolDefinition("dikciz_shell", "Run Frecency shell command", "Run a command through su by default, or as the launcher app user when root is false.", listOf(shellCommandArgument(), rootArgument(), shellTimeoutArgument(), shellOutputArgument()), false),
+            ToolDefinition("dikciz_intent", "Dispatch Frecency device intent", "Dispatch an Android activity or broadcast intent using the launcher app's permissions.", listOf(intentTypeArgument(), actionArgument(), intentDataArgument()), false),
+            ToolDefinition("dikciz_screenshot", "Capture Frecency screenshot", "Capture a bounded PNG of the launcher.", emptyList(), true),
+            ToolDefinition("dikciz_ui_dump", "Dump Frecency UI", "Read the current semantic launcher UI tree.", emptyList(), true),
+            ToolDefinition("dikciz_diagnostics", "Read Frecency diagnostics", "Read local control-plane diagnostics.", emptyList(), true),
+            ToolDefinition("dikciz_widget_get", "Read Frecency widget", "Read one widget by its stable H/V widget address.", listOf(widgetAddressArgument()), true),
+            ToolDefinition(TOOL_GRID_SET, "Set Frecency page grid", "Replace the page grid used by every page. Reflow widget rectangles to fit, relocate collisions and remove overflow items in saved order. Return the saved grid and evictedWidgets with pageId/id records. Evicting app shortcuts leaves their apps installed.", listOf(gridColumnsArgument(), gridRowsArgument(), gridGapArgument(), gridOuterPaddingArgument()), false),
             ToolDefinition(
                 TOOL_ADD_WIDGET,
-                "Add Dikciz widget",
+                "Add Frecency widget",
                 "Place one new item in the first fitting free cells of pageId, or the selected page when omitted. " +
                     "For appGroup, pass components from dikciz_app_catalogue and an optional title. " +
                     "Returns the saved address and cell. Rejects locked or full pages without writing.",
                 listOf(widgetTypeArgument(), pageIDArgument().copy(isRequired = false), groupTitleArgument(), groupComponentsArgument()),
                 false,
             ),
-            ToolDefinition(TOOL_WIDGET_MOVE, "Move Dikciz widget", "Move one widget to an explicit grid rectangle. Rejects with grid_collision or grid_bounds and writes nothing.", listOf(widgetAddressArgument(), cellArgument()), false),
-            ToolDefinition(TOOL_WIDGET_RESIZE, "Resize Dikciz widget", "Resize one widget to an explicit grid rectangle. Rejects with grid_collision or grid_bounds and writes nothing.", listOf(widgetAddressArgument(), cellArgument()), false),
+            ToolDefinition(TOOL_WIDGET_MOVE, "Move Frecency widget", "Move one widget to an explicit grid rectangle. Rejects with grid_collision or grid_bounds and writes nothing.", listOf(widgetAddressArgument(), cellArgument()), false),
+            ToolDefinition(TOOL_WIDGET_RESIZE, "Resize Frecency widget", "Resize one widget to an explicit grid rectangle. Rejects with grid_collision or grid_bounds and writes nothing.", listOf(widgetAddressArgument(), cellArgument()), false),
             ToolDefinition(TOOL_HTML_WIDGET_RENDERER_CRASH, "Test HTML renderer recovery", "Crash one rendered HTML widget through Android's documented WebView test URL, then report the normal renderer-loss recovery through local logs.", listOf(widgetAddressArgument()), false),
         ) + fileToolDefinitions()
 
@@ -1637,7 +1637,7 @@ internal class DikcizMcpControlPlane(
         const val TOOL_SCRIPT_LOGS = "dikciz_script_logs"
 
         val REMOTE_AUTH_CHALLENGE_HEADER = mapOf(
-            HEADER_WWW_AUTHENTICATE to "Bearer realm=\"Dikciz\"",
+            HEADER_WWW_AUTHENTICATE to "Bearer realm=\"Frecency\"",
         )
 
         const val ERROR_READ_ONLY_VIOLATION = "read_only_violation"
@@ -1703,7 +1703,7 @@ internal class DikcizMcpControlPlane(
 
         private fun semanticIDArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_SEMANTIC_ID,
-            "Stable Dikciz semantic ID from dikciz_snapshot.",
+            "Stable Frecency semantic ID from dikciz_snapshot.",
             SCHEMA_TYPE_STRING,
             true,
             maximum = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
@@ -1743,7 +1743,7 @@ internal class DikcizMcpControlPlane(
 
         private fun pageIDArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_PAGE_ID,
-            "Stable Dikciz page ID from dikciz_snapshot.",
+            "Stable Frecency page ID from dikciz_snapshot.",
             SCHEMA_TYPE_STRING,
             true,
             maximum = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
@@ -1751,7 +1751,7 @@ internal class DikcizMcpControlPlane(
 
         private fun scriptIDArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_SCRIPT_ID,
-            "Stable configured Dikciz script ID with a manual subscription.",
+            "Stable configured Frecency script ID with a manual subscription.",
             SCHEMA_TYPE_STRING,
             true,
             maximum = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
@@ -1774,7 +1774,7 @@ internal class DikcizMcpControlPlane(
 
         private fun widgetAddressArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_WIDGET_ADDRESS,
-            "Stable Dikciz widget address in 1H2V-widget-id form.",
+            "Stable Frecency widget address in 1H2V-widget-id form.",
             SCHEMA_TYPE_STRING,
             true,
             maximum = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
@@ -1868,7 +1868,7 @@ internal class DikcizMcpControlPlane(
 
         private fun configArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_CONFIG,
-            "Complete Dikciz configuration document.",
+            "Complete Frecency configuration document.",
             SCHEMA_TYPE_OBJECT,
             true,
         )
@@ -1892,7 +1892,7 @@ internal class DikcizMcpControlPlane(
 
         private fun shellCommandArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_COMMAND,
-            "Command run by Dikciz. Root is requested by default.",
+            "Command run by Frecency. Root is requested by default.",
             SCHEMA_TYPE_STRING,
             true,
             maximum = DikcizAutomationControlPlane.MAXIMUM_SHELL_COMMAND_CHARACTERS,

@@ -70,7 +70,7 @@ internal class DikcizChatService : Service() {
         val working = progress.conversationID != null && progress.turnID != null
         val builder = Notification.Builder(this, CHANNEL_ACTIVE)
             .setSmallIcon(R.drawable.dikciz_brand_mark)
-            .setContentTitle(if (working) "Dikciz is working" else "Dikciz event listener")
+            .setContentTitle(if (working) "Frecency is working" else "Frecency event listener")
             .setContentText(if (working) progress.text else "Waiting for your configured events")
             .setContentIntent(openChat(this, progress.conversationID))
             .setOnlyAlertOnce(true)
@@ -109,7 +109,7 @@ internal class DikcizChatService : Service() {
             context.getSystemService(NotificationManager::class.java).notify(NOTIFICATION_SHORTCUT,
                 Notification.Builder(context, CHANNEL_SHORTCUT)
                     .setSmallIcon(R.drawable.dikciz_brand_mark)
-                    .setContentTitle("Dikciz chat")
+                    .setContentTitle("Frecency chat")
                     .setContentText("Open chat over your current app")
                     .setContentIntent(open)
                     .addAction(Notification.Action.Builder(null, "Open chat", open).build())
@@ -135,9 +135,9 @@ internal class DikcizChatService : Service() {
                 Notification.Builder(context, CHANNEL_REPLIES)
                     .setSmallIcon(R.drawable.dikciz_brand_mark)
                     .setContentTitle(when (outcome) {
-                        "cancelled" -> "Dikciz stopped"
-                        "failed", "interrupted", "incomplete" -> "Dikciz needs attention"
-                        else -> "Dikciz has a reply"
+                        "cancelled" -> "Frecency stopped"
+                        "failed", "interrupted", "incomplete" -> "Frecency needs attention"
+                        else -> "Frecency has a reply"
                     })
                     .setContentText("Open your conversation to read it")
                     .setContentIntent(openChat(context, conversationID))

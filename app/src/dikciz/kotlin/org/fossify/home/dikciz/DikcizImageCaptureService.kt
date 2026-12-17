@@ -75,7 +75,7 @@ internal class DikcizImageCaptureService : Service() {
         )
         val builder = Notification.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.dikciz_app_name))
-            .setContentText("Dikciz is streaming camera or display frames")
+            .setContentText("Frecency is streaming camera or display frames")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setOngoing(true).setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE)

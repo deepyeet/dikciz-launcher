@@ -79,7 +79,7 @@ internal object DikcizImageStreams {
         val foreground = ActivityManager.RunningAppProcessInfo()
         ActivityManager.getMyMemoryState(foreground)
         if (foreground.importance > ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) {
-            DikcizNativeCommands.failure("capture_foreground_required", "Open Dikciz before starting live capture")
+            DikcizNativeCommands.failure("capture_foreground_required", "Open Frecency before starting live capture")
         }
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
             DikcizNativeCommands.requirePermission(context, Manifest.permission.POST_NOTIFICATIONS, "notifications")
@@ -87,11 +87,11 @@ internal object DikcizImageStreams {
         val notifications = context.getSystemService(android.app.NotificationManager::class.java)
         if (!notifications.areNotificationsEnabled() ||
             notifications.getNotificationChannel("dikciz-image-stream")?.importance == android.app.NotificationManager.IMPORTANCE_NONE) {
-            DikcizNativeCommands.failure("capture_notifications_blocked", "Enable Dikciz live capture notifications so the owner Stop action remains available")
+            DikcizNativeCommands.failure("capture_notifications_blocked", "Enable Frecency live capture notifications so the owner Stop action remains available")
         }
         if (source == "camera") DikcizNativeCommands.requirePermission(context, Manifest.permission.CAMERA, "cameraAndMicrophone")
         else if (!DikcizAccessibilityAutomation.isEnabled(context)) {
-            DikcizNativeCommands.failure("accessibility_not_enabled", "Enable Dikciz Accessibility before display streaming")
+            DikcizNativeCommands.failure("accessibility_not_enabled", "Enable Frecency Accessibility before display streaming")
         }
         val session = synchronized(this) {
             prune()
@@ -125,7 +125,7 @@ internal object DikcizImageStreams {
                 session.finishedAt = SystemClock.elapsedRealtime(); session.replay.finish()
             }
             if (exception is DikcizAutomationRequestException) throw exception
-            DikcizNativeCommands.failure("capture_service_failed", "Open Dikciz and check camera/foreground-service access before retrying")
+            DikcizNativeCommands.failure("capture_service_failed", "Open Frecency and check camera/foreground-service access before retrying")
         }
     }
 

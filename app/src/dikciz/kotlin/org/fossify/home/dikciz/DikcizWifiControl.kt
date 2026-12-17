@@ -33,7 +33,7 @@ internal class DikcizWifiControl(
         val locationEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) location?.isLocationEnabled == true
             else location?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true || location?.isProviderEnabled(LocationManager.NETWORK_PROVIDER) == true
         if (!locationEnabled) DikcizNativeCommands.failure("wifi_location_disabled", "Enable Android location services for Wi-Fi scan results")
-        if (!busy.compareAndSet(false, true)) DikcizNativeCommands.failure("hardware_busy", "A Dikciz Wi-Fi scan request is already waiting")
+        if (!busy.compareAndSet(false, true)) DikcizNativeCommands.failure("hardware_busy", "A Frecency Wi-Fi scan request is already waiting")
         val completed = CountDownLatch(1)
         val active = AtomicBoolean(true)
         val updated = AtomicBoolean()

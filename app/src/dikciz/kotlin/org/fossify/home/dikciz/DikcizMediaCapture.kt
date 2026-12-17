@@ -257,7 +257,7 @@ internal class DikcizMediaCapture(context: Context) {
         val state = ActivityManager.RunningAppProcessInfo()
         ActivityManager.getMyMemoryState(state)
         if (state.importance > ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) {
-            DikcizNativeCommands.failure("capture_foreground_required", "Open Dikciz before camera or microphone capture; Android requires foreground eligibility")
+            DikcizNativeCommands.failure("capture_foreground_required", "Open Frecency before camera or microphone capture; Android requires foreground eligibility")
         }
     }
 

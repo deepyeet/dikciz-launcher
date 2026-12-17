@@ -181,7 +181,7 @@ internal class DikcizChatActivity : Activity() {
         val heading = LinearLayout(this@DikcizChatActivity).apply {
             orientation = LinearLayout.VERTICAL
             title = textView().apply {
-                text = "Dikciz"
+                text = "Frecency"
                 textSize = 17f
                 typeface = Typeface.DEFAULT_BOLD
                 setSingleLine()
@@ -203,7 +203,7 @@ internal class DikcizChatActivity : Activity() {
         header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
         optionsButton = iconButton(R.drawable.dikciz_icon_overflow, "Chat options") { openPane(Pane.OPTIONS) }
         header.addView(optionsButton, LinearLayout.LayoutParams(dp(48), dp(48)))
-        header.addView(iconButton(R.drawable.dikciz_icon_close, "Hide Dikciz chat") { finish() },
+        header.addView(iconButton(R.drawable.dikciz_icon_close, "Hide Frecency chat") { finish() },
             LinearLayout.LayoutParams(dp(48), dp(48)))
         addView(header)
         addView(divider(), LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(6) })
@@ -249,7 +249,7 @@ internal class DikcizChatActivity : Activity() {
             visibility = View.GONE
         }
         composer = EditText(this@DikcizChatActivity).apply {
-            hint = "Message Dikciz…"
+            hint = "Message Frecency…"
             textSize = 16f
             minHeight = dp(48)
             contentDescription = "Chat message"
@@ -648,7 +648,7 @@ internal class DikcizChatActivity : Activity() {
                 val model = state.settings?.optString("model").orEmpty()
                 val readOnly = state.settings?.optBoolean(DikcizChatSettings.KEY_READ_ONLY) == true
                 hasModel = model.isNotBlank()
-                title.text = state.conversation?.getString("title") ?: "Dikciz"
+                title.text = state.conversation?.getString("title") ?: "Frecency"
                 modelLabel.text = when {
                     id == null -> ""
                     model.isBlank() -> "Choose a model"
@@ -717,7 +717,7 @@ internal class DikcizChatActivity : Activity() {
             "Add provider" -> "Connect an OpenAI or Anthropic compatible API to start chatting."
             "New chat" -> "A new chat starts with its own history and draft."
             "Choose a model" -> "Pick a model for this conversation. You can draft a message now."
-            else -> "Ask a question or give Dikciz a task."
+            else -> "Ask a question or give Frecency a task."
         }
         emptyAction.visibility = if (action == null) View.GONE else View.VISIBLE
         emptyAction.text = action.orEmpty()
@@ -842,7 +842,7 @@ internal class DikcizChatActivity : Activity() {
     }
 
     private fun showCommandError(message: String) {
-        AlertDialog.Builder(this).setTitle("Dikciz chat").setMessage(message)
+        AlertDialog.Builder(this).setTitle("Frecency chat").setMessage(message)
             .setPositiveButton("Close", null).show().also(DikcizUiStyle::dialog)
     }
 
@@ -1167,7 +1167,7 @@ internal class DikcizChatActivity : Activity() {
             previous = encoded
             val entries = JSONArray(row.getString("blocks"))
             val isOwner = row.getString("role") == "user"
-            val role = if (isOwner && entries.optJSONObject(0)?.optString("source") == "event") "Event" else if (isOwner) "You" else if (row.getString("role") == "tool") "Phone tool" else "Dikciz"
+            val role = if (isOwner && entries.optJSONObject(0)?.optString("source") == "event") "Event" else if (isOwner) "You" else if (row.getString("role") == "tool") "Phone tool" else "Frecency"
             val state = row.getString("state")
             label.text = if (state == "complete") role else "$role · $state"
             if (ownerStyle != isOwner) {

@@ -175,7 +175,7 @@ internal class DikcizCustomAppService : Service() {
         val detail = if (DikcizSensorStreams.usesBackgroundService()) "Background sensor capture is active."
             else "Scheduled background work. Tap to inspect apps."
         return Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_popup_sync)
-            .setContentTitle("Dikciz background work").setContentText(detail)
+            .setContentTitle("Frecency background work").setContentText(detail)
             .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
             .addAction(Notification.Action.Builder(null, "Pause apps", stop).build()).build()
     }

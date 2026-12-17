@@ -122,7 +122,7 @@ internal object DikcizSensorStreams {
             ?: DikcizNativeCommands.failure(DikcizNativeCommands.ERROR_NOT_FOUND, "Sensor ID is not in this device inventory.")
         val background = request.optBoolean("background")
         if (!background && DikcizForegroundActivity.current(application) == null) {
-            DikcizNativeCommands.failure("sensor_foreground_required", "Open Dikciz or explicitly request background capture.")
+            DikcizNativeCommands.failure("sensor_foreground_required", "Open Frecency or explicitly request background capture.")
         }
         val interval = request.optInt("deliveryIntervalMilliseconds", 0)
         val appId = owner.takeIf { it.startsWith(APP_PREFIX) }?.removePrefix(APP_PREFIX)

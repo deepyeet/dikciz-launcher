@@ -1454,7 +1454,7 @@ internal class DikcizAutomationRuntime(
     private companion object {
         val SUCCESSFUL_ACTION_OUTCOMES = setOf(OUTCOME_EXECUTED, DikcizActivityLaunches.LAUNCHED)
         const val AUTOMATION_NOTIFICATION_CHANNEL_ID = "dikciz-automation"
-        const val AUTOMATION_NOTIFICATION_CHANNEL_NAME = "Dikciz automation"
+        const val AUTOMATION_NOTIFICATION_CHANNEL_NAME = "Frecency automation"
         const val EVENT_ACTION_COMPLETED = "automation_action_completed"
         const val EVENT_ACTION_REJECTED = "automation_action_rejected"
         const val EVENT_ACCESSIBILITY_SNAPSHOT_UNAVAILABLE = "accessibility_snapshot_unavailable"

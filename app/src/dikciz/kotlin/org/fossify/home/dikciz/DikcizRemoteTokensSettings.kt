@@ -279,7 +279,7 @@ internal class DikcizRemoteTokensSettings(
         })
         val copy = button("Copy token") {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clip = ClipData.newPlainText("Dikciz access token", secret)
+            val clip = ClipData.newPlainText("Frecency access token", secret)
             clip.description.extras = PersistableBundle().apply {
                 putBoolean("android.content.extra.IS_SENSITIVE", true)
             }

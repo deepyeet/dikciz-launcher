@@ -8,7 +8,7 @@ parent: "Remote control"
 
 # MCP protocol compatibility
 
-The phone serves Streamable HTTP at `/mcp`. Authentication and browser-Origin checks apply before either protocol mode. POST uses JSON content and accepts both application/json and text/event-stream. GET returns 405 because Dikciz does not provide a general server event stream there; WebSocket carries persistent launcher events. Shell streaming is a per-tool SSE response.
+The phone serves Streamable HTTP at `/mcp`. Authentication and browser-Origin checks apply before either protocol mode. POST uses JSON content and accepts both application/json and text/event-stream. GET returns 405 because Frecency does not provide a general server event stream there; WebSocket carries persistent launcher events. Shell streaming is a per-tool SSE response.
 
 ## Modern requests
 
@@ -32,7 +32,7 @@ Initialize supports 2025-11-25, 2025-06-18 and 2025-03-26. Keep the returned Mcp
 
 Legacy sessions expire after ten idle minutes, with at most eight sessions. DELETE with the session ID closes one session and its owned streams. Reinitialize after a process restart or session expiry. Legacy ping returns an ordinary result.
 
-Earlier Dikciz custom clients used an initialized session with version 2026-07-28. That compatibility path remains accepted, including its request metadata. New clients should use the standard stateless modern flow or a negotiated legacy version. The supplied Python client manages its connection automatically.
+Earlier Frecency custom clients used an initialized session with version 2026-07-28. That compatibility path remains accepted, including its request metadata. New clients should use the standard stateless modern flow or a negotiated legacy version. The supplied Python client manages its connection automatically.
 
 ## Results and operation access
 

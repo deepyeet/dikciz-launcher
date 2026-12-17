@@ -1,42 +1,42 @@
 ---
-title: "Dikciz user guide"
-description: "Navigate the Dikciz home, edit pages and widgets, manage shortcuts and scripts, and recover from common setup problems with illustrated steps."
+title: "Frecency user guide"
+description: "Navigate the Frecency home, edit pages and widgets, manage shortcuts and scripts, and recover from common setup problems with illustrated steps."
 permalink: /user-guide/
 nav_order: 1
 parent: "Tutorial"
 ---
 
-# Dikciz user guide
+# Frecency user guide
 
-Once Dikciz is installed, your home screen is yours to mess with. Start here to move an icon, crack open an HTML widget or put a page back together when an edit goes sideways.
+Once Frecency is installed, your home screen is yours to mess with. Start here to move an icon, crack open an HTML widget or put a page back together when an edit goes sideways.
 
-For a complete editable app, follow [Travel todo](todo-app-tutorial.md). For events, HTML widgets, Lua/JavaScript scripts, and typed actions, start with the [scripting tutorial](scripting-tutorial.md). Read [Dikciz configuration](dikciz-configuration.md) for the editable-file layout and [automation control](automation-control.md) for WebSocket, MCP, and remote-control commands.
+For a complete editable app, follow [Travel todo](todo-app-tutorial.md). For events, HTML widgets, Lua/JavaScript scripts, and typed actions, start with the [scripting tutorial](scripting-tutorial.md). Read [Frecency configuration](dikciz-configuration.md) for the editable-file layout and [automation control](automation-control.md) for WebSocket, MCP, and remote-control commands.
 
 Tap the cheese beside the launcher controls to open the [on-device assistant](embedded-chat.md). **Chats** opens saved conversations and **New chat**. Use **Chat options** for provider profiles, models and quick tasks. Expand the panel or hide it while the agent works.
 
 Use [Screens and guided workflows](screens.md) for complete app management, assistant controls, providers, tokens, backups, permission reviews and device forms.
 
-## Install Dikciz and make it your home screen
+## Install Frecency and make it your home screen
 
-1. Open the Dikciz APK from your browser, file manager, or Downloads app.
+1. Open the Frecency APK from your browser, file manager, or Downloads app.
 2. If Android asks, allow that app to install unknown apps, then accept Android's installation screen.
-3. Open Dikciz. If Android asks which Home app to use, choose **Dikciz** and make it the default. If it does not ask, press the Home button and choose Dikciz there.
-4. On a cold start, Dikciz shows its mark and five joke lines for five seconds. The bottom of this screen shows the running version and build type, such as release or debug. Tap anywhere to skip it.
-5. The first Dikciz screen asks for shared-storage access. Tap **Grant file access**, enable access for Dikciz in the Android panel, then return to Dikciz.
+3. Open Frecency. If Android asks which Home app to use, choose **Frecency** and make it the default. If it does not ask, press the Home button and choose Frecency there.
+4. On a cold start, Frecency shows its mark and five joke lines for five seconds. The bottom of this screen shows the running version and build type, such as release or debug. Tap anywhere to skip it.
+5. The first Frecency screen asks for shared-storage access. Tap **Grant file access**, enable access for Frecency in the Android panel, then return to Frecency.
 
-That access lets Dikciz create and watch `/sdcard/Dikciz/`. It contains your pages, widgets, themes, scripts, packages, and logs. Dikciz cannot load or save your home until Android grants it.
+That access lets Frecency create and watch `/sdcard/Dikciz/`. It contains your pages, widgets, themes, scripts, packages, and logs. Frecency cannot load or save your home until Android grants it.
 
-The bundled home opens on `Home (1H1V)`. Its bottom and right rails show the current horizontal and vertical page coordinates. Focus a rail and use its arrow keys or accessibility actions to move between pages. Use **Search Dikciz pages** to jump to a named page. Each page is a fixed grid. A full page rejects extra widgets.
+The bundled home opens on `Home (1H1V)`. Its bottom and right rails show the current horizontal and vertical page coordinates. Focus a rail and use its arrow keys or accessibility actions to move between pages. Use **Search Frecency pages** to jump to a named page. Each page is a fixed grid. A full page rejects extra widgets.
 
 ![Bundled home](images/user-guide/01-first-launch.png)
 
-If release and debug builds are installed together, Android lists them as **Dikciz** and **Dikciz (debug)**. Choose **Dikciz** as Home when using Obtainium releases. Updates replace only the matching package; updating release does not replace or restart the debug app.
+If release and debug builds are installed together, Android lists them as **Frecency** and **Frecency (debug)**. Choose **Frecency** as Home when using Obtainium releases. Updates replace only the matching package; updating release does not replace or restart the debug app.
 
-After an APK update, Dikciz reopens automatically when it is the default Home app or has overlay access. If it stays closed, tap **Dikciz updated** in notifications or open the app. [Update recovery](remote-device-control.md#recover-after-an-apk-update) explains the required access and reconnecting remote clients.
+After an APK update, Frecency reopens automatically when it is the default Home app or has overlay access. If it stays closed, tap **Frecency updated** in notifications or open the app. [Update recovery](remote-device-control.md#recover-after-an-apk-update) explains the required access and reconnecting remote clients.
 
 ## Move around the home
 
-Apps opened from the drawer or a native shortcut run in their own Android task. Press Home to return to Dikciz, then use Android Recent apps to resume the app.
+Apps opened from the drawer or a native shortcut run in their own Android task. Press Home to return to Frecency, then use Android Recent apps to resume the app.
 
 ### Switch pages or search by name
 
@@ -47,11 +47,11 @@ Swipe across a page or tap a rail dot to move one page. Tap the magnifier beside
 
 ### Create, name, reorder, or lock a page
 
-Long press a rail beyond its last dot to create a page at that edge. Long press before its first dot to create one on the other edge. Dikciz selects and saves the new page immediately.
+Long press a rail beyond its last dot to create a page at that edge. Long press before its first dot to create one on the other edge. Frecency selects and saves the new page immediately.
 
 ![New page selected and saved](images/user-guide/05-create-page.png)
 
-Tap the Dikciz mark beside the horizontal rail, choose **Manage this page**, then choose **Rename this page**. Use a name that tells you what belongs on the page. Scripts and configuration use the stable address, such as `2H3V`.
+Tap the Frecency mark beside the horizontal rail, choose **Manage this page**, then choose **Rename this page**. Use a name that tells you what belongs on the page. Scripts and configuration use the stable address, such as `2H3V`.
 
 ![Page rename](images/user-guide/20-page-rename.png)
 
@@ -61,7 +61,7 @@ Open page search, type the name, then tap the matching row to return to it.
 
 **Manage this page** also lets you do the following:
 
-- **Make this the home page** chooses the page Dikciz opens when Android returns Home.
+- **Make this the home page** chooses the page Frecency opens when Android returns Home.
 - **Lock this page** prevents accidental layout edits until you unlock it. Widget buttons and normal page navigation still work.
 - **Move left**, **Move right**, **Move up**, and **Move down** exchange the page with its neighbour. A direction with no neighbour is disabled.
 - **Delete this page** removes the current page after confirmation. Create pages from the rail edges.
@@ -70,13 +70,13 @@ Open page search, type the name, then tap the matching row to return to it.
 
 ### Set the grid to fit your layout
 
-New and reset homes start with 8 columns and 6 rows. Open **Settings**, then change grid columns, rows, gap, or outer padding. Dikciz shrinks widget rectangles to fit and relocates collisions into free cells. Full-width HTML follows the column count. Items that cannot fit are removed from their pages in saved order, and Settings reports the number removed. Removing a shortcut leaves its app installed. Removing a widget also removes its scoped state. The right and bottom pager rails provide their own outer spacing, so grid padding is not added twice beside them. Widget appearance margins still apply.
+New and reset homes start with 8 columns and 6 rows. Open **Settings**, then change grid columns, rows, gap, or outer padding. Frecency shrinks widget rectangles to fit and relocates collisions into free cells. Full-width HTML follows the column count. Items that cannot fit are removed from their pages in saved order, and Settings reports the number removed. Removing a shortcut leaves its app installed. Removing a widget also removes its scoped state. The right and bottom pager rails provide their own outer spacing, so grid padding is not added twice beside them. Widget appearance margins still apply.
 
 ![Grid settings](images/user-guide/28-grid-settings.png)
 
-## Open and edit complete Dikciz apps
+## Open and edit complete Frecency apps
 
-Open **Dikciz > Dikciz apps** for [Impact response](app-impact-response.md), [SOS and check-ins](app-sos-check-ins.md), [Voice notes](app-voice-notes.md), [Agenda and alarms](app-agenda.md), [Device status](app-device-status.md), and [Travel todo](app-travel-todo.md). These have their own UI, backend and state, independent of page widgets. Each opens in its own Android task without a permanent Apps/Close toolbar. Use Home or Back to leave, Recents to switch, and Dikciz > Dikciz apps for management. Open **More actions** beside an app title for **Edit bundle**, execution controls, export and removal. The file selector exposes complete HTML, CSS, UI JavaScript, backend and manifest drafts. Stop active work before changing source; saving preserves its running or stopped state. **Export reusable bundle** shares source, without private state or recordings. **Remove app and its state** deletes that instance's public data.
+Open **Frecency > Frecency apps** for [Impact response](app-impact-response.md), [SOS and check-ins](app-sos-check-ins.md), [Voice notes](app-voice-notes.md), [Agenda and alarms](app-agenda.md), [Device status](app-device-status.md), and [Travel todo](app-travel-todo.md). These have their own UI, backend and state, independent of page widgets. Each opens in its own Android task without a permanent Apps/Close toolbar. Use Home or Back to leave, Recents to switch, and Frecency > Frecency apps for management. Open **More actions** beside an app title for **Edit bundle**, execution controls, export and removal. The file selector exposes complete HTML, CSS, UI JavaScript, backend and manifest drafts. Stop active work before changing source; saving preserves its running or stopped state. **Export reusable bundle** shares source, without private state or recordings. **Remove app and its state** deletes that instance's public data.
 
 Impact Response opens disarmed. Save an exact contact, review Android access, and preview the message before arming. [Impact Response setup](app-impact-response.md#set-up-and-arm) covers the countdown, cancellation and optional actions.
 
@@ -88,7 +88,7 @@ Travel todo is a working reference. Use the checklist normally, or grant locatio
 
 ### Find, launch, or manage an installed app
 
-Tap the grid icon labelled **All Android apps** in the Home controls. You can also swipe up from the bottom 140 dp of the home screen, including the lower part of the page. Swipe down on the drawer header to close it, or use Close or Back. The Dikciz mark opens utilities, including **Dikciz apps** for editable bundles.
+Tap the grid icon labelled **All Android apps** in the Home controls. You can also swipe up from the bottom 140 dp of the home screen, including the lower part of the page. Swipe down on the drawer header to close it, or use Close or Back. The Frecency mark opens utilities, including **Frecency apps** for editable bundles.
 
 ![App drawer](images/user-guide/07-app-drawer.png)
 
@@ -96,27 +96,27 @@ Search by app label or package name. For example, `Settings` and `com.android.se
 
 ![Drawer search](images/user-guide/08-app-drawer-search.png)
 
-Tap an app to open it. Successful launches do not show a popup; their action, target package and outcome remain in the logs. Launch failures still show feedback. Use its overflow button, or long press its row, for **Add shortcut**, Android **App info**, **Uninstall**, or **Force stop**. Android owns the app-info screen and uninstall confirmation. Force stop needs root. Without root, Dikciz reports `root_unavailable` and does not pretend it worked.
+Tap an app to open it. Successful launches do not show a popup; their action, target package and outcome remain in the logs. Launch failures still show feedback. Use its overflow button, or long press its row, for **Add shortcut**, Android **App info**, **Uninstall**, or **Force stop**. Android owns the app-info screen and uninstall confirmation. Force stop needs root. Without root, Frecency reports `root_unavailable` and does not pretend it worked.
 
 ![App actions](images/user-guide/09-app-actions.png)
 
-### Add an app shortcut, Dikciz widget, or provider widget
+### Add an app shortcut, Frecency widget, or provider widget
 
-Tap the Dikciz mark and choose **Add to this page**. New items use the next free grid rectangle, from left to right and then top to bottom. Move the item after it appears if you want another position. New app shortcuts appear without a selection outline. Long press one to open its editing controls.
+Tap the Frecency mark and choose **Add to this page**. New items use the next free grid rectangle, from left to right and then top to bottom. Move the item after it appears if you want another position. New app shortcuts appear without a selection outline. Long press one to open its editing controls.
 
 ![Launcher controls](images/user-guide/06-launcher-controls.png)
 
 ![Add-to-page picker](images/user-guide/21-widget-picker.png)
 
-The **Dikciz** category lists complete HTML templates directly, with a description below each title. Search matches titles and descriptions. Tap a template to preview it, then tap **Load** to create an independent widget. **Empty HTML widget** inserts a blank document immediately. The native **Script dashboard** is in the same list. Saved custom templates appear alongside the bundled choices. Choosing a template never adds HTML into an existing widget.
+The **Frecency** category lists complete HTML templates directly, with a description below each title. Search matches titles and descriptions. Tap a template to preview it, then tap **Load** to create an independent widget. **Empty HTML widget** inserts a blank document immediately. The native **Script dashboard** is in the same list. Saved custom templates appear alongside the bundled choices. Choosing a template never adds HTML into an existing widget.
 
-![Dikciz widget packages](images/user-guide/22-html-package-library.png)
+![Frecency widget packages](images/user-guide/22-html-package-library.png)
 
-Apps that publish Android widgets have their own category. Dikciz hosts their real Android widget. It does not redraw it or put it inside a WebView.
+Apps that publish Android widgets have their own category. Frecency hosts their real Android widget. It does not redraw it or put it inside a WebView.
 
 ![Third-party provider widgets](images/user-guide/23-provider-widgets.png)
 
-If the page has no free grid rectangle, Dikciz shows a refusal. It does not place a widget off-screen, on top of another widget, or outside the page.
+If the page has no free grid rectangle, Frecency shows a refusal. It does not place a widget off-screen, on top of another widget, or outside the page.
 
 ![Full-page refusal](images/user-guide/24-page-full.png)
 
@@ -124,7 +124,7 @@ If the page has no free grid rectangle, Dikciz shows a refusal. It does not plac
 
 Newly added items return to normal interaction without an editing outline. Choose Move or Resize from their edit actions when you want to change their placement.
 
-Touch a native app shortcut or app group to see it highlight. Hold still until it lifts, then drag to move it. Dikciz follows Android's **Touch & hold delay**. A quick swipe keeps its normal navigation behavior. Hold and release to open edit actions. Long press a native widget, or the top move handle of an HTML widget, for **Move**, **Resize**, **Edit**, **Appearance**, **Fit content**, **Lock**, and **Delete**. The available actions depend on the item type. HTML widgets keep the top 24Dp for moving, while their content keeps normal taps and scrolling. Long press anywhere in the HTML content or background for the same whole-widget controls.
+Touch a native app shortcut or app group to see it highlight. Hold still until it lifts, then drag to move it. Frecency follows Android's **Touch & hold delay**. A quick swipe keeps its normal navigation behavior. Hold and release to open edit actions. Long press a native widget, or the top move handle of an HTML widget, for **Move**, **Resize**, **Edit**, **Appearance**, **Fit content**, **Lock**, and **Delete**. The available actions depend on the item type. HTML widgets keep the top 24Dp for moving, while their content keeps normal taps and scrolling. Long press anywhere in the HTML content or background for the same whole-widget controls.
 
 ![Widget action sheet](images/user-guide/11-widget-actions.png)
 
@@ -142,7 +142,7 @@ Prefer to let chat sort the apps? In a writable conversation, ask it to put your
 
 ![App group](images/user-guide/10-app-group.png)
 
-**Delete** removes the widget and its Dikciz-owned public file. Use it only when you want to remove that widget.
+**Delete** removes the widget and its Frecency-owned public file. Use it only when you want to remove that widget.
 
 ![Widget removed from the page](images/user-guide/15-widget-delete.png)
 
@@ -156,7 +156,7 @@ An HTML widget is one programmable document. Long press anywhere in its content 
 
 ![HTML editor](images/user-guide/16-widget-editor.png)
 
-Save the change. Dikciz validates it and updates the running widget in place.
+Save the change. Frecency validates it and updates the running widget in place.
 
 ![Saved HTML rendered in the widget](images/user-guide/33-html-saved.png)
 
@@ -166,7 +166,7 @@ Use **Appearance** to set its background, border, corner radius, spacing, and fo
 
 ### Reuse a complete WebView template
 
-Open the page's widget picker, expand **Dikciz** and choose a complete template directly. The starter templates are **Time and weather**, **Most used apps**, **Agenda**, **Voice notes** and **Device status**. **Home dashboard** remains an optional combined clock, app search and note document. **System dashboard** displays local RAM, storage, battery, CPU samples and sensor inventory. **Live sensors** displays actual hardware samples and explicit unavailable states. **BTC and economic news** fetches price and headlines when you tap Refresh. Each template supplies the entire HTML, CSS and JavaScript document; the placed widget owns its state.
+Open the page's widget picker, expand **Frecency** and choose a complete template directly. The starter templates are **Time and weather**, **Most used apps**, **Agenda**, **Voice notes** and **Device status**. **Home dashboard** remains an optional combined clock, app search and note document. **System dashboard** displays local RAM, storage, battery, CPU samples and sensor inventory. **Live sensors** displays actual hardware samples and explicit unavailable states. **BTC and economic news** fetches price and headlines when you tap Refresh. Each template supplies the entire HTML, CSS and JavaScript document; the placed widget owns its state.
 
 To reuse your own document, open **Edit**, enter a package ID, and use **Save to library**. Adding that package creates another independent WebView. Edit the new widget's complete source to customize it. Live state is not copied into the library.
 
@@ -180,7 +180,7 @@ Lua and headless JavaScript scripts run in the background without keeping a widg
 
 ![Script manager](images/user-guide/25-script-manager.png)
 
-Open the bundled `low-battery` script to view its source, policy, state, and enable control. A policy blocks an action that is missing from its capability list. Dikciz records `capability_denied` in the script log rather than silently ignoring it.
+Open the bundled `low-battery` script to view its source, policy, state, and enable control. A policy blocks an action that is missing from its capability list. Frecency records `capability_denied` in the script log rather than silently ignoring it.
 
 ![Bundled battery reminder](images/user-guide/26-script-editor.png)
 
@@ -208,7 +208,7 @@ The bundled battery reminders are event driven and start disabled. They listen t
 
 Settings contains the grid controls, themes, remote-control settings, diagnostics, script tools, reset, and safe mode.
 
-![Dikciz settings](images/user-guide/27-settings.png)
+![Frecency settings](images/user-guide/27-settings.png)
 
 Choose a theme to apply its saved colors, fonts, and style defaults. Applying a theme clears the launcher background override, appearance defaults, and every widget style override. Edit individual widget appearance afterwards to customize it.
 
@@ -216,11 +216,11 @@ Choose a theme to apply its saved colors, fonts, and style defaults. Applying a 
 
 ### Recover from a broken configuration
 
-**Reset Dikciz home** replaces the current Dikciz home with the bundled home, scripts, and policies. **Safe mode** starts the bundled home without overwriting your files. Use safe mode when a broken configuration stops the normal home from opening, then repair or replace the files below `/sdcard/Dikciz/`.
+**Reset Frecency home** replaces the current Frecency home with the bundled home, scripts, and policies. **Safe mode** starts the bundled home without overwriting your files. Use safe mode when a broken configuration stops the normal home from opening, then repair or replace the files below `/sdcard/Dikciz/`.
 
 ![Reset and safe mode](images/user-guide/30-safe-mode.png)
 
-### Connect Dikciz to a computer
+### Connect Frecency to a computer
 
 Open **Settings**, then **Automation**, to configure the WebSocket and MCP listen address and ports and set, replace, clear, enable, or disable their optional bearer password. The password protects remote connections only. Changing or clearing it on the phone does not require knowing the old password.
 
@@ -234,13 +234,13 @@ Saving a changed endpoint closes existing connections, so reconnect with the new
 
 ### Transfer files, install APKs and run commands
 
-A connected client can browse and transfer files anywhere Android lets Dikciz access. MCP tools and WebSocket or HTTP commands can upload a standalone APK, request Android installation and read the final result. Grant installation from Dikciz and approve the installer prompt on the phone when Android asks. Shell commands return output and exit status; set `root: false` for ordinary app access. The [files, APKs and shell guide](files-and-apks.md) provides examples. Plain HTTP shares the MCP port.
+A connected client can browse and transfer files anywhere Android lets Frecency access. MCP tools and WebSocket or HTTP commands can upload a standalone APK, request Android installation and read the final result. Grant installation from Frecency and approve the installer prompt on the phone when Android asks. Shell commands return output and exit status; set `root: false` for ordinary app access. The [files, APKs and shell guide](files-and-apks.md) provides examples. Plain HTTP shares the MCP port.
 
 ### Choose log detail and retention
 
 Open **Settings**, **Configure logging**. Choose **DEBUG**, **INFO**, **WARN** or **ERROR**, set retention from 1 to 90 days, then save. Changes apply immediately. Defaults are INFO and seven days. DEBUG includes all four levels; each other setting includes its own level and more severe levels. Cancel leaves the saved settings unchanged.
 
-Dikciz appends structured records to `/sdcard/Dikciz/logs/YYYY-MM-DD.log`, using UTC dates and full timestamps within each file. **View logs** shows recent records, including app-action targets and outcomes. WebSocket `scriptLogs` and MCP `dikciz_script_logs` return the same bounded records. Credentials remain redacted at every level.
+Frecency appends structured records to `/sdcard/Dikciz/logs/YYYY-MM-DD.log`, using UTC dates and full timestamps within each file. **View logs** shows recent records, including app-action targets and outcomes. WebSocket `scriptLogs` and MCP `dikciz_script_logs` return the same bounded records. Credentials remain redacted at every level.
 
 ## Edit the public files directly
 
@@ -250,7 +250,7 @@ Use a file manager on the phone, an ADB connection, or a remote-control client t
 
 ## Review remote permission requests
 
-A controller can ask for one Android permission or special access. Dikciz names it in a notification and an in-app dialog. Tap **Allow access** to open the relevant Android permission screen. Grant only access you want the controller to have. If notifications are disabled, open Dikciz to see the pending request. Closing the dialog grants nothing. Granting access never runs the original operation automatically; the controller checks access and retries it.
+A controller can ask for one Android permission or special access. Frecency names it in a notification and an in-app dialog. Tap **Allow access** to open the relevant Android permission screen. Grant only access you want the controller to have. If notifications are disabled, open Frecency to see the pending request. Closing the dialog grants nothing. Granting access never runs the original operation automatically; the controller checks access and retries it.
 
 ## Activity, rules and backups
 

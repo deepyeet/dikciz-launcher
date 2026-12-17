@@ -1,13 +1,12 @@
 (() => {
-    const MAX_APPS = 8, ICON_SIZE = 64, REFRESH_MS = 60000, PULSE_MS = 250, PULSE_COUNT = 8;
+    const MAX_APPS = 8, ICON_SIZE = 64, REFRESH_MS = 60000;
     const PACKAGE_EVENT = "packageChanged";
     const PACKAGE_REMOVED = "removed";
     const removedPackages = new Set();
     let packageRevision = 0, refreshQueued = false;
     const byId = id => document.getElementById(id);
-    let ready = false, busy = false, lastLoaded = 0, flashing = false, torchOwned = false, generation = 0;
+    let ready = false, busy = false, lastLoaded = 0;
     const visible = () => ready && selfWidget.visible && !document.hidden;
-    const status = message => { byId("demo-status").textContent = message; };
     const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
     async function refresh() {
         if (!visible() || busy || Date.now() - lastLoaded < REFRESH_MS) return;
@@ -84,50 +83,6 @@
             if (button.dataset.packageName === packageName) button.remove();
         }
     }
-    async function stopFlash() {
-        flashing = false; generation++;
-        byId("flash").textContent = "ϟ Flash attack";
-        if (!torchOwned) return;
-        await dikciz.command("torchControl", {action:"off"});
-        torchOwned = false;
-    }
-    byId("flash").addEventListener("click", async () => {
-        if (flashing) {
-            try { await stopFlash(); status("Torch off requested."); }
-            catch (error) { status("Could not switch torch off: " + error.message); }
-            return;
-        }
-        flashing = true;
-        const token = ++generation;
-        byId("flash").textContent = "Stop flashing";
-        status("Requesting torch pulses. Tap again to stop.");
-        try {
-            for (let pulse = 0; pulse < PULSE_COUNT && flashing && generation === token && visible(); pulse++) {
-                await dikciz.command("torchControl", {action:"on", durationMilliseconds:PULSE_MS, autoRequestPermissions:true});
-                torchOwned = true;
-                await delay(PULSE_MS);
-                await dikciz.command("torchControl", {action:"off"});
-                torchOwned = false;
-                await delay(PULSE_MS);
-            }
-            if (generation === token) status("Torch pulse requests finished.");
-        } catch (error) { status("Flash stopped: " + error.message); }
-        finally {
-            if (generation === token) {
-                try { await stopFlash(); }
-                catch (error) { status("Torch cleanup failed: " + error.message); }
-            }
-        }
-    });
-    byId("speak").addEventListener("click", async () => {
-        byId("speak").disabled = true;
-        try {
-            status("Speaking through your phone speaker.");
-            await dikciz.command("speechSpeak", {text:"It's Dikciz time, bitch!", timeoutMilliseconds:15000});
-            status("Dikciz time.");
-        } catch (error) { status("Speech failed: " + error.message); }
-        finally { byId("speak").disabled = false; }
-    });
     byId("access").addEventListener("click", async () => {
         try {
             await dikciz.command("requestDeviceAccess", {requirementId:"usageAccess"});
@@ -142,7 +97,6 @@
             else refresh();
             return;
         }
-        stopFlash().catch(error => { status("Torch cleanup failed: " + error.message); });
     }
     window.addEventListener("dikciz-ready", async () => {
         dikciz.onEvent(onPackageChanged);

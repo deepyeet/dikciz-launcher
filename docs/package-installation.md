@@ -12,7 +12,7 @@ parent: "Remote control"
 
 The installer checks readable APK containers and public package/signing metadata where Android can parse it. Android authoritatively validates split identities, versions, signatures and compatibility at commit. Unknown-source access and owner installation confirmation remain necessary. A queued or staged result is not installation success. Poll `apkInstallStatus` and inspect terminal callbacks.
 
-`apkInstallCancel` requires a Dikciz-owned sessionId. It abandons a still-cancellable staging/pending session. cancellationAccepted false means the operation was terminal or too late. It never uninstalls an installed app. A raced actual success is recorded as installed; do not claim it was undone.
+`apkInstallCancel` requires a Frecency-owned sessionId. It abandons a still-cancellable staging/pending session. cancellationAccepted false means the operation was terminal or too late. It never uninstalls an installed app. A raced actual success is recorded as installed; do not claim it was undone.
 
 The existing `apkInstall` remains the standalone convenience entrypoint and shares the staging/callback machinery. See [files and APKs](files-and-apks.md) for upload, status and handoff.
 

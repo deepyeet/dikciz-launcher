@@ -1,15 +1,15 @@
 ---
 title: "Documentation"
-description: "Build an editable Android home, write JavaScript and Lua apps, connect an AI, and control phone data through the Dikciz guides and API manuals."
+description: "Build an editable Android home, write JavaScript and Lua apps, connect an AI, and control phone data through the Frecency guides and API manuals."
 nav_order: 1
 permalink: /
 seo:
   type: WebSite
 ---
 
-# Dikciz Launcher documentation
+# Frecency Launcher documentation
 
-Dikciz (say it out loud: *dick cheese*) is an Android launcher you can program. Want a [todo list that checks itself off when you reach a city](todo-app-tutorial.md)? You can build one on the phone. Want the torch and speaker to make a scene? Open the Goblin page on the [starter home](starter-home.md).
+Frecency (say it out loud: *dick cheese*) is an Android launcher you can program. Want a [todo list that checks itself off when you reach a city](todo-app-tutorial.md)? You can build one on the phone. Want the torch and speaker to make a scene? Open the Goblin page on the [starter home](starter-home.md).
 
 Teach the assistant your own tricks with [skills, named agents and rules](assistant-library.md). [Encrypted backups](backups.md) keep those files along with your apps and their state.
 
@@ -22,7 +22,7 @@ When a script does something weird, open the [automation debugger](automation-de
 </div>
 
 <div class="docs-gallery">
-<a href="user-guide.md"><img src="images/user-guide/01-first-launch.png" alt="Dikciz starter home with weather, app icons and native dock" loading="lazy" width="190"></a>
+<a href="user-guide.md"><img src="images/user-guide/01-first-launch.png" alt="Frecency starter home with weather, app icons and native dock" loading="lazy" width="190"></a>
 <a href="custom-apps.md"><img src="images/custom-apps/todo-watching.png" alt="Travel todo custom app with a GPS arrival task" loading="lazy" width="190"></a>
 </div>
 
@@ -35,7 +35,7 @@ Use the [tutorial](tutorial.md) for installation and first steps, or choose a ta
 | Follow short procedures using exact shared commands | [Recipes](recipes.md) |
 | Build apps, scripts and controllers from documented APIs | [Developer manual](developer-manual.md), [JavaScript](javascript-api.md), [Lua](lua-api.md) |
 | Look up every token grant and exact operation/action/resource scope | [Token permission reference](token-permissions.md) |
-| Follow the illustrated setup, chat, scripting and Android-control walkthrough | [Dikciz tutorial](tutorial.md) |
+| Follow the illustrated setup, chat, scripting and Android-control walkthrough | [Frecency tutorial](tutorial.md) |
 | Find a screen, dialog, menu or recovery step | [Screens and guided workflows](screens.md) |
 | Discover and invoke public SDK overloads, handles and callbacks | [Android SDK bridge](android-sdk.md) |
 | Install, choose Home, navigate, edit pages/widgets, manage apps and scripts | [Illustrated user guide](user-guide.md) |

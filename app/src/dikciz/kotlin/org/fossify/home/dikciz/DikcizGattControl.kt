@@ -30,7 +30,7 @@ internal class DikcizGattControl(
 ) {
     fun execute(request: JSONObject): JSONObject {
         val device = adapter().getRemoteDevice(request.getString(KEY_ADDRESS).uppercase(java.util.Locale.ROOT))
-        if (!busy.compareAndSet(false, true)) DikcizNativeCommands.failure("hardware_busy", "A Dikciz GATT transaction is already active")
+        if (!busy.compareAndSet(false, true)) DikcizNativeCommands.failure("hardware_busy", "A Frecency GATT transaction is already active")
         val session = Session(request)
         var connection: BluetoothGatt? = null
         try {

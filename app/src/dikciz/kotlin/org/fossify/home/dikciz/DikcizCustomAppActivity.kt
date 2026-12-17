@@ -201,7 +201,7 @@ internal open class DikcizCustomAppActivity : androidx.activity.ComponentActivit
         editorOriginal = null
         if (selected == null) {
             val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-            header.addView(label("Dikciz apps", 22f).also { views["custom-app:title"] = it }, LinearLayout.LayoutParams(0, -2, 1f))
+            header.addView(label("Frecency apps", 22f).also { views["custom-app:title"] = it }, LinearLayout.LayoutParams(0, -2, 1f))
             header.addView(button("custom-app:close", "Close") { finish() })
             root.addView(header)
         }
@@ -259,7 +259,7 @@ internal open class DikcizCustomAppActivity : androidx.activity.ComponentActivit
 
     private fun manager(result: JSONObject) {
         managerLoaded = true
-        status.text = "Apps share the Android access granted to Dikciz. Open, edit or stop an app here."
+        status.text = "Apps share the Android access granted to Frecency. Open, edit or stop an app here."
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll = ScrollView(this).apply { addView(list); isFillViewport = true }
         content.addView(scroll, LinearLayout.LayoutParams(-1, -1))
@@ -564,7 +564,7 @@ internal open class DikcizCustomAppActivity : androidx.activity.ComponentActivit
         }
         val builder = AlertDialog.Builder(this).setTitle("Import ${incoming.title}?")
         if (existing == null) {
-            builder.setMessage("This installs a new app with ID ${incoming.id}. Apps share the Android access granted to Dikciz.")
+            builder.setMessage("This installs a new app with ID ${incoming.id}. Apps share the Android access granted to Frecency.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Install") { _, _ -> install(incoming.id, "") }
         } else {

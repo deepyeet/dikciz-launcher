@@ -1,12 +1,12 @@
 ---
 title: "Tutorial"
-description: "Install Dikciz and follow illustrated exercises for home editing, AI chat, remote commands, event scripts, hardware and Android SDK discovery."
+description: "Install Frecency and follow illustrated exercises for home editing, AI chat, remote commands, event scripts, hardware and Android SDK discovery."
 permalink: /tutorial/
 nav_order: 2
 has_children: true
 ---
 
-# Dikciz tutorial
+# Frecency tutorial
 
 Start with the APK and a home screen you can take apart. You'll edit a widget, wire a phone event to a script, and give the assistant a turn at the controls. Already got the thing running? Jump straight to whatever you want to build.
 
@@ -32,15 +32,15 @@ For menus, forms and recovery dialogs, use [Screens and guided workflows](screen
 
 ## 1. Install and grant access
 
-Download the signed APK from [GitHub Releases](https://github.com/psyb0t/dikciz-launcher/releases/latest). For ongoing updates, add `https://github.com/psyb0t/dikciz-launcher` to [Obtainium](https://github.com/ImranR98/Obtainium). Open Dikciz, choose it as the Android Home app, tap **Grant file access**, allow the requested shared-storage access and return.
+Download the signed APK from [GitHub Releases](https://github.com/psyb0t/dikciz-launcher/releases/latest). For ongoing updates, add `https://github.com/psyb0t/dikciz-launcher` to [Obtainium](https://github.com/ImranR98/Obtainium). Open Frecency, choose it as the Android Home app, tap **Grant file access**, allow the requested shared-storage access and return.
 
-Dikciz creates `/sdcard/Dikciz/`. The public home is editable files: root configuration, pages, widget documents and state, scripts, automation policies, libraries, themes and logs. Chat history and provider keys live separately in private app storage.
+Frecency creates `/sdcard/Dikciz/`. The public home is editable files: root configuration, pages, widget documents and state, scripts, automation policies, libraries, themes and logs. Chat history and provider keys live separately in private app storage.
 
-Open **Settings**, **Automation**, **Set up full device access**. This is a screen you can return to after Android opens another settings screen. Grant the capabilities you intend to use. For cross-app reading and control, enable **Dikciz cross-app automation** in Android Accessibility settings. For most-used app ranking, allow usage access. Location, contacts, notifications, camera and microphone have their own grants.
+Open **Settings**, **Automation**, **Set up full device access**. This is a screen you can return to after Android opens another settings screen. Grant the capabilities you intend to use. For cross-app reading and control, enable **Frecency cross-app automation** in Android Accessibility settings. For most-used app ranking, allow usage access. Location, contacts, notifications, camera and microphone have their own grants.
 
-A permission is not the same as a role, special access or hardware support. Dikciz does not need to become your default SMS app. The [Android access guide](android-access.md) maps each feature to its actual requirements.
+A permission is not the same as a role, special access or hardware support. Frecency does not need to become your default SMS app. The [Android access guide](android-access.md) maps each feature to its actual requirements.
 
-**Check:** press Home. Dikciz opens and the starter pages render. Return from an Android permission screen and continue setup without starting the sequence again.
+**Check:** press Home. Frecency opens and the starter pages render. Return from an Android permission screen and continue setup without starting the sequence again.
 
 <p><a href="images/user-guide/38-device-access-screen.png"><img src="images/user-guide/38-device-access-screen.png" alt="Full device-access setup, with progress and individual Android access steps." width="280"></a><br>Full device-access setup, with progress and individual Android access steps.</p>
 
@@ -57,13 +57,11 @@ The bundled home has four pages. Some data needs a grant or an explicit refresh;
 | Home | Read the clock/weather, open an app icon and try a quick action | Time and weather, usage-ranked app icons and a native dock for Phone, Camera, Settings and an installed app store when available |
 | Tools | Inspect the agenda and deliberately record a short voice note | Calendar access and a saved recording with its own widget state |
 | Device | Read the battery ring, RAM/storage meters and CPU history | Live Android measurements with explicit limits for protected system counters |
-| Goblin | Tap speech, alien sound or finite torch pulses, then stop them | JavaScript driving native tools and local audio from an editable document |
 
 Weather can use permitted phone location when no city is set. Check the age and error state of fetched data. Whole-phone CPU counters may be protected even when ordinary permissions are granted; CPU frequency is not CPU utilization.
 
 The library includes nineteen complete HTML templates, including Live sensors, BTC and economic news, app search, notes and combined dashboards. Six Lua examples start disabled: low-battery and charging reminders, lock-on-demand, and the London, heat and speed rules. The [starter catalog](starter-home.md) describes every template, trigger, data source and cleanup behavior.
 
-**Check:** visit all four pages. Try one manual Goblin effect and stop it. Do not enable background rules until you have reviewed their source and triggers.
 
 <p><a href="images/user-guide/01-first-launch.png"><img src="images/user-guide/01-first-launch.png" alt="Home with populated weather, app icons and the native dock." width="280"></a><br>Home with populated weather, app icons and the native dock.</p>
 
@@ -71,13 +69,12 @@ The library includes nineteen complete HTML templates, including Live sensors, B
 
 <p><a href="images/user-guide/04-device-page.png"><img src="images/user-guide/04-device-page.png" alt="Device with actual battery, memory, storage and CPU measurements." width="280"></a><br>Device with actual battery, memory, storage and CPU measurements.</p>
 
-<p><a href="images/user-guide/05-goblin-page.png"><img src="images/user-guide/05-goblin-page.png" alt="Goblin controls for manual speech, finite light effects and alien sounds." width="280"></a><br>Goblin controls for manual speech, finite light effects and alien sounds.</p>
 
 ## 3. Build and customize a page
 
-Tap the Dikciz mark beside the page rail to reach page controls, the app drawer, widgets and Settings. Pages occupy a two-axis map and have stable IDs as well as readable addresses such as `1H1V`. Use the page search control to find one by name or address.
+Tap the Frecency mark beside the page rail to reach page controls, the app drawer, widgets and Settings. Pages occupy a two-axis map and have stable IDs as well as readable addresses such as `1H1V`. Use the page search control to find one by name or address.
 
-Create a spare page for experiments. Open **Add to this page**. The **Dikciz** category lists complete HTML templates with descriptions. Add **Quick note**, edit it, then add a second copy. Change each note independently.
+Create a spare page for experiments. Open **Add to this page**. The **Frecency** category lists complete HTML templates with descriptions. Add **Quick note**, edit it, then add a second copy. Change each note independently.
 
 A template copies the whole HTML, CSS and JavaScript document. Each placed copy keeps independent state. **Save to library** makes the customized source reusable; it does not copy live widget state, and later library changes do not silently overwrite placed copies. An **Empty HTML widget** starts a document from scratch.
 
@@ -116,7 +113,7 @@ Add native app shortcuts or Android provider widgets through the same page contr
 
 <p><a href="images/user-guide/10-app-group.png"><img src="images/user-guide/10-app-group.png" alt="A real app group after holding an icon before dragging it onto another." width="280"></a><br>Drop one shortcut onto another to make a folder. Tap the folder to open it at its tile. Tap outside or press Back to close it.</p>
 
-<p><a href="images/user-guide/21-widget-picker.png"><img src="images/user-guide/21-widget-picker.png" alt="Choose the Dikciz library or an Android app widget provider." width="280"></a><br>Choose the Dikciz library or an Android app widget provider.</p>
+<p><a href="images/user-guide/21-widget-picker.png"><img src="images/user-guide/21-widget-picker.png" alt="Choose the Frecency library or an Android app widget provider." width="280"></a><br>Choose the Frecency library or an Android app widget provider.</p>
 
 <p><a href="images/user-guide/22-html-package-library.png"><img src="images/user-guide/22-html-package-library.png" alt="The HTML library lists complete documents with descriptions." width="280"></a><br>The HTML library lists complete documents with descriptions.</p>
 
@@ -142,12 +139,11 @@ Add native app shortcuts or Android provider widgets through the same page contr
 
 ## 4. Connect the on-device assistant
 
-Tap the cheese beside the launcher controls. The chat opens as a half-screen panel; expand it when you need more room.
+Tap the assistant button beside the launcher controls to open the Muse app if it is installed.
 
 1. Tap **Add provider**, or find it under **Chat options** and **Provider profiles**.
 2. Choose **OpenAI**, **Anthropic** or **Custom**. The first two fill the standard host and protocol. Custom accepts your own compatible base URL.
 3. Enter the API key and save. Keys are stored separately with Android Keystore encryption and omitted from reads.
-4. Create a conversation using that provider. Open **Chat options** and choose **Chat model** from the API-backed list. If discovery cannot list a private model, enter its exact ID under **Tune**. Tap **Chats** to search and resume older conversations. When the cheese on Home shows a count, tap it to see unread chats first. Opening a transcript clears its count.
 5. Review the context size, maximum output, reasoning and access setting for this conversation. Several conversations can share one provider connection while using different models and budgets.
 
 The current OpenAI-compatible protocol is streaming Chat Completions; Anthropic-compatible uses streaming Messages. A provider template does not make every model or API feature compatible. Read [provider settings](embedded-chat.md#connect-a-provider) before choosing an endpoint that only supports another protocol.
@@ -244,7 +240,7 @@ A writable call can opt into owner review with `autoRequestPermissions: true`. F
 
 ## 6. Build an event pipeline
 
-Start with [Build a todo app that reacts to GPS](todo-app-tutorial.md) for the shortest complete app example. **Dikciz > Dikciz apps > Travel todo** contains all five editable source files. Its explicit **Watch New York** action creates a native geofence, and its background JavaScript checks off the destination after the matching event. The same list accepts a custom event for another task. The walkthrough covers permissions, source editing, independent copies and stopping monitoring.
+Start with [Build a todo app that reacts to GPS](todo-app-tutorial.md) for the shortest complete app example. **Frecency > Frecency apps > Travel todo** contains all five editable source files. Its explicit **Watch New York** action creates a native geofence, and its background JavaScript checks off the destination after the matching event. The same list accepts a custom event for another task. The walkthrough covers permissions, source editing, independent copies and stopping monitoring.
 
 <img src="images/custom-apps/todo-watching.png" alt="Travel todo with an opt-in New York rule" width="280"> <img src="images/custom-apps/todo-arrived.png" alt="Persisted task completion after a real emulator GPS event" width="280">
 
@@ -402,7 +398,7 @@ Daily UTC JSON Lines logs live under `/sdcard/Dikciz/logs/`. **Settings**, **Con
 
 Valid home/configuration and asset edits reload automatically. Invalid input reports an error rather than making a working configuration proof of a valid new edit. If a widget breaks, edit that document or restore its saved source before resetting the home. APK updates preserve placed custom documents; a new bundled template does not overwrite an old placed copy automatically.
 
-When updating, Dikciz reopens if it is default Home or has overlay access. If Android prevents it, tap **Dikciz updated** or open the app. Recheck device identity and listeners afterward. A home reset and chat-history deletion are separate operations; back up wanted public files and exports before any reset.
+When updating, Frecency reopens if it is default Home or has overlay access. If Android prevents it, tap **Frecency updated** or open the app. Recheck device identity and listeners afterward. A home reset and chat-history deletion are separate operations; back up wanted public files and exports before any reset.
 
 Finish an experiment by disabling its scripts and chat event rules, stopping recordings/streams/jobs/effects, unregistering SDK callbacks and restoring settings you changed. Closing a chat panel or leaving a page is not a universal undo.
 
@@ -436,7 +432,6 @@ These captures show the bundled documents as separate WebViews. The starter abov
 
 <p><a href="images/tutorial/template-device-status.png"><img src="images/tutorial/template-device-status.png" alt="Device status" width="280"></a><br>Device status</p>
 
-<p><a href="images/user-guide/05-goblin-page.png"><img src="images/user-guide/05-goblin-page.png" alt="Goblin control" width="280"></a><br>Goblin control</p>
 
 <p><a href="images/tutorial/template-home-dashboard.png"><img src="images/tutorial/template-home-dashboard.png" alt="Home dashboard" width="280"></a><br>Home dashboard</p>
 
@@ -456,7 +451,7 @@ These captures show the bundled documents as separate WebViews. The starter abov
 
 <p><a href="images/tutorial/template-system-dashboard.png"><img src="images/tutorial/template-system-dashboard.png" alt="System dashboard" width="280"></a><br>System dashboard</p>
 
-<p><a href="images/tutorial/template-system-status.png"><img src="images/tutorial/template-system-status.png" alt="Dikciz diagnostics" width="280"></a><br>Dikciz diagnostics</p>
+<p><a href="images/tutorial/template-system-status.png"><img src="images/tutorial/template-system-status.png" alt="Frecency diagnostics" width="280"></a><br>Frecency diagnostics</p>
 
 <p><a href="images/tutorial/template-time-weather.png"><img src="images/tutorial/template-time-weather.png" alt="Time and weather" width="280"></a><br>Time and weather</p>
 
@@ -475,4 +470,4 @@ Use Settings, Activity & resources to inspect callers, failures and resource mea
 For safety, geofences, routes, peripherals, health and Wi-Fi, see [what access each feature needs and how to check the result](companion.md). SOS is an editable custom app. [Custom apps](custom-apps.md) explains complete UI/backend bundles, durable timers, dimmed urgent modals and source-only exports. [Travel todo](todo-app-tutorial.md) is the small working reference for that platform.
 
 
-Open **Dikciz > Skills, agents & rules** to edit and validate assistant instructions. The bundled guides teach self-authoring through revision-checked tools. Use **Dikciz > Automation debugger** for paged event, handler and command traces, retained payloads and effect-free Lua/JavaScript simulation. Read [instruction management](assistant-library.md#manage-instructions-on-the-phone) and [the debugger guide](automation-debugger.md).
+Open **Frecency > Skills, agents & rules** to edit and validate assistant instructions. The bundled guides teach self-authoring through revision-checked tools. Use **Frecency > Automation debugger** for paged event, handler and command traces, retained payloads and effect-free Lua/JavaScript simulation. Read [instruction management](assistant-library.md#manage-instructions-on-the-phone) and [the debugger guide](automation-debugger.md).

@@ -51,7 +51,7 @@ internal object DikcizWifiNetworks {
         DikcizNativeCommands.requirePermission(context,Manifest.permission.ACCESS_FINE_LOCATION,"locationForeground")
     }
     private fun foreground(context: Context) {
-        if (context !is Activity || !context.hasWindowFocus()) DikcizNativeCommands.failure("capture_foreground_required","Open and unlock Dikciz before requesting Wi-Fi connections")
+        if (context !is Activity || !context.hasWindowFocus()) DikcizNativeCommands.failure("capture_foreground_required","Open and unlock Frecency before requesting Wi-Fi connections")
     }
     private fun security(request: JSONObject): String {
         val value=request.optString("security","open")
@@ -230,7 +230,7 @@ internal object DikcizWifiNetworks {
     val DEFINITIONS=listOf(
         DikcizNativeCommands.Definition(CONFIGURE,"dikciz_wifi_networks_configure","Suggest a Wi-Fi network, remove this app's suggestions by SSID, or ask Android to save a network. Suggestions are not saved networks and never prove a connection. save requires owner approval and exposes its result through wifiConnectionStatus. Credentials are not logged or stored in public configuration.",
             network+mapOf("action" to text(32).put("enum",JSONArray(listOf("suggest","removeSuggestion","save")))),setOf("action","ssid"),false),
-        DikcizNativeCommands.Definition(START,"dikciz_wifi_connection_start","Request an owner-approved local-only Wi-Fi connection and retain its callback. Android may reject or time out. Poll wifiConnectionStatus. A returned networkHandle identifies this process-scoped network; the phone's default internet route is not changed. Start with Dikciz foreground.",
+        DikcizNativeCommands.Definition(START,"dikciz_wifi_connection_start","Request an owner-approved local-only Wi-Fi connection and retain its callback. Android may reject or time out. Poll wifiConnectionStatus. A returned networkHandle identifies this process-scoped network; the phone's default internet route is not changed. Start with Frecency foreground.",
             network+lifetime,setOf("ssid"),false),
         DikcizNativeCommands.Definition(STATUS,"dikciz_wifi_connection_status","Read actual callback state for a network request or Android save approval; does not connect.",identity,setOf("id")),
         DikcizNativeCommands.Definition(STOP,"dikciz_wifi_connection_stop","Release the exact local network request; does not remove saved Wi-Fi networks.",identity,setOf("id"),false),

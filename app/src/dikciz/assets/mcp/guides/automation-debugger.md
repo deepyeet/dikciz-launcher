@@ -1,6 +1,6 @@
 # Automation debugger
 
-Open Dikciz > Automation debugger for retained events, handlers and shared commands. Filter by kind, page through history and tap a record to inspect its causal trace. Event records offer retained payload inspection and simulation against a current script or custom app. Skills, agents & rules is another direct Dikciz menu route.
+Open Frecency > Automation debugger for retained events, handlers and shared commands. Filter by kind, page through history and tap a record to inspect its causal trace. Event records offer retained payload inspection and simulation against a current script or custom app. Skills, agents & rules is another direct Frecency menu route.
 
 automationHistory (MCP dikciz_automation_history) supports exact kind/name/outcome/traceId/recordId filters, limit 1..200 and offset 0..1000000. Results are newest first with total and hasMore. Records carry id, traceId, parentId, kind, name, sourceRevision, startedAt, finishedAt, trigger, outcome and code. A trace links the dispatched event to synchronous script/app handlers and their commands, plus queued assistant turns. Separate commands outside such a scope start their own traces. Metadata excludes arguments, results and event payloads. Asynchronous WebView callbacks start separate command traces; use command activity for their widget identity.
 

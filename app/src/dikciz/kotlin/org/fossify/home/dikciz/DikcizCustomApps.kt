@@ -573,7 +573,7 @@ internal object DikcizCustomApps {
         try { DikcizCustomAppService.start(context) }
         catch (exception: RuntimeException) {
             database(context).use { it.put(TIMER_KIND, key, timer.put("state", "needs_review").put("reason", "foreground_start_rejected")) }
-            DikcizNativeCommands.failure("custom_app_foreground_required", "Open Dikciz before starting background app work")
+            DikcizNativeCommands.failure("custom_app_foreground_required", "Open Frecency before starting background app work")
         }
         return timer
     }

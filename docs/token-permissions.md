@@ -16,7 +16,7 @@ Every current remote grant is listed below. Grant IDs are exact and case-sensiti
 
 Grants are additive alternatives. A broad grant is not narrowed by adding a narrower one. owner must be selected alone. command.<type> allows every accepted argument of that command. Suffixes such as .action.stat and .resource.sms require those exact explicit selector values. Combined resource/action suffixes require both. Other required parameters and validation still apply. Invalid direct calls fail before Android permission prompts or effects.
 
-Operation scopes apply across the device, not to a particular file path, package, app ID, session or SDK member unless that operation explicitly enforces such ownership. Explicit launcher UI-action grants can reach Dikciz settings; ui.control remains restricted to other apps. File writes/moves/copies into watched source or configuration can reload executable code. Code/source installation, script/app invocation, generic SDK, shell, intents, configuration changes and credential administration can confer broad owner-equivalent authority. A camera-start grant does not imply image-stream-read or file-read access. Select related result/stop commands separately. Jobs additionally require the nested command's grants and enforce caller ownership of records.
+Operation scopes apply across the device, not to a particular file path, package, app ID, session or SDK member unless that operation explicitly enforces such ownership. Explicit launcher UI-action grants can reach Frecency settings; ui.control remains restricted to other apps. File writes/moves/copies into watched source or configuration can reload executable code. Code/source installation, script/app invocation, generic SDK, shell, intents, configuration changes and credential administration can confer broad owner-equivalent authority. A camera-start grant does not imply image-stream-read or file-read access. Select related result/stop commands separately. Jobs additionally require the nested command's grants and enforce caller ownership of records.
 
 Basic device/control/authentication status, self access information and packaged documentation/tool search remain available to valid authenticated clients. These baseline tools do not grant phone mutations or owner search collections. Local owner bindings do not use a bearer token. Read-only chat independently rejects mutations. Existing events.read receives the shared event feed; granting a journal command does not enable live WebSocket broadcasts.
 
@@ -37,7 +37,7 @@ Basic device/control/authentication status, self access information and packaged
 | `sensors.read` | Read sensors | Read sensor inventory and bounded live samples. | [dikciz_sensor_readings](command-reference.md#dikciz_sensor_readings) |
 | `screen.capture` | Capture screenshots | Read screenshots of the launcher and other visible apps. | [dikciz_display_screenshot](command-reference.md#dikciz_display_screenshot), [dikciz_screenshot](command-reference.md#dikciz_screenshot) |
 | `ui.read` | Read UI components | Read visible launcher and Accessibility structures, text and semantic IDs. | [dikciz_accessibility_snapshot](command-reference.md#dikciz_accessibility_snapshot), [dikciz_find](command-reference.md#dikciz_find), [dikciz_snapshot](command-reference.md#dikciz_snapshot), [dikciz_ui_dump](command-reference.md#dikciz_ui_dump), [dikciz_wait_for](command-reference.md#dikciz_wait_for) |
-| `ui.control` | Read and control other apps | Broad UI authority, including actions such as messaging inside other apps. Does not permit changing Dikciz itself. | [dikciz_accessibility_action](command-reference.md#dikciz_accessibility_action), [dikciz_accessibility_snapshot](command-reference.md#dikciz_accessibility_snapshot), [dikciz_find](command-reference.md#dikciz_find), [dikciz_snapshot](command-reference.md#dikciz_snapshot), [dikciz_ui_dump](command-reference.md#dikciz_ui_dump), [dikciz_wait_for](command-reference.md#dikciz_wait_for) |
+| `ui.control` | Read and control other apps | Broad UI authority, including actions such as messaging inside other apps. Does not permit changing Frecency itself. | [dikciz_accessibility_action](command-reference.md#dikciz_accessibility_action), [dikciz_accessibility_snapshot](command-reference.md#dikciz_accessibility_snapshot), [dikciz_find](command-reference.md#dikciz_find), [dikciz_snapshot](command-reference.md#dikciz_snapshot), [dikciz_ui_dump](command-reference.md#dikciz_ui_dump), [dikciz_wait_for](command-reference.md#dikciz_wait_for) |
 | `apps.read` | Read installed apps | Read launchable apps, icons and package metadata. | [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_app_icon](command-reference.md#dikciz_app_icon), [dikciz_package_info](command-reference.md#dikciz_package_info) |
 | `apps.launch` | Open apps | Read app metadata, open apps and show their Android app-info screen. | [dikciz_app_action](command-reference.md#dikciz_app_action), [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_app_icon](command-reference.md#dikciz_app_icon), [dikciz_launch_app](command-reference.md#dikciz_launch_app), [dikciz_package_info](command-reference.md#dikciz_package_info) |
 | `device.read` | Read device measurements | Read battery, memory/storage, audio and camera inventories and device state. | [dikciz_audio_devices](command-reference.md#dikciz_audio_devices), [dikciz_camera_capabilities](command-reference.md#dikciz_camera_capabilities), [dikciz_camera_list](command-reference.md#dikciz_camera_list), [dikciz_device_state](command-reference.md#dikciz_device_state) |
@@ -46,7 +46,7 @@ Basic device/control/authentication status, self access information and packaged
 | `notifications.read` | Read notifications | Read notification contents and action metadata. | [dikciz_notifications_list](command-reference.md#dikciz_notifications_list) |
 | `notifications.control` | Act on notifications | Read notifications, dismiss, snooze and send inline replies, which can send messages. | [dikciz_notification_manage](command-reference.md#dikciz_notification_manage), [dikciz_notifications_list](command-reference.md#dikciz_notifications_list) |
 | `media.read` | Read media | Read media provider metadata and active media sessions. | [dikciz_content_query](command-reference.md#dikciz_content_query), [dikciz_media_sessions_list](command-reference.md#dikciz_media_sessions_list) |
-| `files.read` | Read files | Read and search all files Dikciz can access, excluding protected credentials. | [dikciz_file_list](command-reference.md#dikciz_file_list), [dikciz_file_manage](command-reference.md#dikciz_file_manage), [dikciz_file_read](command-reference.md#dikciz_file_read) |
+| `files.read` | Read files | Read and search all files Frecency can access, excluding protected credentials. | [dikciz_file_list](command-reference.md#dikciz_file_list), [dikciz_file_manage](command-reference.md#dikciz_file_manage), [dikciz_file_read](command-reference.md#dikciz_file_read) |
 | `logs.read` | Read script logs | Read the sanitized script-log snapshot, which may contain script data. | [dikciz_script_logs](command-reference.md#dikciz_script_logs) |
 | `events.read` | Read all automation events | Read dispatched event history and live launcher broadcasts, including payloads from every permitted Android source. | [dikciz_event_journal_read](command-reference.md#dikciz_event_journal_read), [dikciz_event_journal_status](command-reference.md#dikciz_event_journal_status) |
 | `search.read` | Read owner search collections | Read explicitly indexed owner text in every custom search collection. | [dikciz_search_query](command-reference.md#dikciz_search_query), [dikciz_search_read](command-reference.md#dikciz_search_read) |
@@ -309,7 +309,7 @@ MCP: [`dikciz_accessibility_action`](command-reference.md#dikciz_accessibility_a
 
 ## accessibilitySnapshot
 
-Read a bounded snapshot of the active Android accessibility tree. The owner must first enable Dikciz cross-app automation in Android Accessibility settings.
+Read a bounded snapshot of the active Android accessibility tree. The owner must first enable Frecency cross-app automation in Android Accessibility settings.
 
 MCP: [`dikciz_accessibility_snapshot`](command-reference.md#dikciz_accessibility_snapshot). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -419,7 +419,7 @@ MCP: [`dikciz_apk_install`](command-reference.md#dikciz_apk_install). The linked
 
 ## apkInstallCancel
 
-Abandon a still-cancellable Dikciz-owned APK installation session, including staging and pending confirmation. Returns cancellationAccepted=false when terminal or too late. Poll apkInstallStatus for the actual outcome. Never uninstalls an installed package.
+Abandon a still-cancellable Frecency-owned APK installation session, including staging and pending confirmation. Returns cancellationAccepted=false when terminal or too late. Poll apkInstallStatus for the actual outcome. Never uninstalls an installed package.
 
 MCP: [`dikciz_apk_install_cancel`](command-reference.md#dikciz_apk_install_cancel). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -439,7 +439,7 @@ MCP: [`dikciz_apk_install_set`](command-reference.md#dikciz_apk_install_set). Th
 
 ## apkInstallStatus
 
-Read the actual Android outcome for one installation submitted by Dikciz. Submission or pending confirmation is not successful installation.
+Read the actual Android outcome for one installation submitted by Frecency. Submission or pending confirmation is not successful installation.
 
 MCP: [`dikciz_apk_install_status`](command-reference.md#dikciz_apk_install_status). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -865,7 +865,7 @@ MCP: [`dikciz_camera_video_record`](command-reference.md#dikciz_camera_video_rec
 
 ## chatControl
 
-Manage the on-device Dikciz assistant. Actions: status, profiles, profileSave, models, create, list, read, rename, settings, configure, delete, send, task, stop, subscribe, show, hide, fullscreen. A send is queued, not proof of completion. Poll read/status. Profile reads never return API keys. Save a connection without a model, discover its models, then configure each conversation with independent model and token settings. settings reads effective values and modelLimits. Selecting a known model fills context defaults and selects a model-aware reply reserve; explicit token fields win. models exposes known context/output/input ceilings and limitsSource, using provider metadata before the bundled catalog. Manual budgets remain editable. configure patches settings and optionally changes profileId. Changing providers retains read-only access and resets other overrides. settings.agent selects an installed named agent from assistantLibrary and reloads its instructions and narrowed tool access each turn. settings.readOnly defaults to false; true hides mutating tools and blocks their execution and permission prompts. subscribe replaces the conversation's event rules; each rule has id, subscription (canonical automation event subscription) and instructions. show/hide/fullscreen control the chat panel independently of the agent. task starts widget creation (task:widget, text required) or a read-only screen explanation (task:explainScreen, optional text), with conversationId and requestKey. Screen tasks read the accessibility tree. Set settings.supportsVision to true to include screenshots. Read the chat MCP guide for fields and examples.
+Manage the on-device Frecency assistant. Actions: status, profiles, profileSave, models, create, list, read, rename, settings, configure, delete, send, task, stop, subscribe, show, hide, fullscreen. A send is queued, not proof of completion. Poll read/status. Profile reads never return API keys. Save a connection without a model, discover its models, then configure each conversation with independent model and token settings. settings reads effective values and modelLimits. Selecting a known model fills context defaults and selects a model-aware reply reserve; explicit token fields win. models exposes known context/output/input ceilings and limitsSource, using provider metadata before the bundled catalog. Manual budgets remain editable. configure patches settings and optionally changes profileId. Changing providers retains read-only access and resets other overrides. settings.agent selects an installed named agent from assistantLibrary and reloads its instructions and narrowed tool access each turn. settings.readOnly defaults to false; true hides mutating tools and blocks their execution and permission prompts. subscribe replaces the conversation's event rules; each rule has id, subscription (canonical automation event subscription) and instructions. show/hide/fullscreen control the chat panel independently of the agent. task starts widget creation (task:widget, text required) or a read-only screen explanation (task:explainScreen, optional text), with conversationId and requestKey. Screen tasks read the accessibility tree. Set settings.supportsVision to true to include screenshots. Read the chat MCP guide for fields and examples.
 
 MCP: [`dikciz_chat`](command-reference.md#dikciz_chat). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -913,7 +913,7 @@ MCP: [`dikciz_clipboard_set`](command-reference.md#dikciz_clipboard_set). The li
 
 ## configGet
 
-Read the complete validated Dikciz configuration document.
+Read the complete validated Frecency configuration document.
 
 MCP: [`dikciz_config_get`](command-reference.md#dikciz_config_get). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -923,7 +923,7 @@ MCP: [`dikciz_config_get`](command-reference.md#dikciz_config_get). The linked r
 
 ## configReplace
 
-Validate, atomically save, and reload a complete Dikciz configuration document.
+Validate, atomically save, and reload a complete Frecency configuration document.
 
 MCP: [`dikciz_config_replace`](command-reference.md#dikciz_config_replace). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -933,7 +933,7 @@ MCP: [`dikciz_config_replace`](command-reference.md#dikciz_config_replace). The 
 
 ## configSeed
 
-Validate, atomically save, and reload a complete Dikciz configuration document before scripted launcher use.
+Validate, atomically save, and reload a complete Frecency configuration document before scripted launcher use.
 
 MCP: [`dikciz_config_seed`](command-reference.md#dikciz_config_seed). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1047,7 +1047,7 @@ MCP: [`dikciz_custom_app_alert`](command-reference.md#dikciz_custom_app_alert). 
 
 ## customAppControl
 
-open starts an app and opens its UI; enable starts it without permission approval; disable stops it and cancels timers and alerts; remove requires confirm=true and deletes only this app's directory; export writes a bounded .dikciz-app.zip; import requires path and confirm=true and installs a new enabled app. Apps inherit Dikciz Android access. Export excludes state and runtime files. To copy an app, install its source with a different manifest.id for an independent instance.
+open starts an app and opens its UI; enable starts it without permission approval; disable stops it and cancels timers and alerts; remove requires confirm=true and deletes only this app's directory; export writes a bounded .dikciz-app.zip; import requires path and confirm=true and installs a new enabled app. Apps inherit Frecency Android access. Export excludes state and runtime files. To copy an app, install its source with a different manifest.id for an independent instance.
 
 MCP: [`dikciz_custom_app_control`](command-reference.md#dikciz_custom_app_control). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1073,7 +1073,7 @@ MCP: [`dikciz_custom_app_event`](command-reference.md#dikciz_custom_app_event). 
 
 ## customAppInstall
 
-Install or replace a complete app bundle after confirm=true. Supply expectedRevision from customAppRead for edits, or an empty string for create only. manifest has version:1,id,title,description,language (lua/javascript), optional commands (legacy metadata), events (event names), optional locationMonitoring boolean. Sources use html/css/javascript/backgroundSource. New apps start enabled and inherit Dikciz Android access. Replacing requires no pending timers or alert and preserves data and running/stopped state. All entrypoints share validation.
+Install or replace a complete app bundle after confirm=true. Supply expectedRevision from customAppRead for edits, or an empty string for create only. manifest has version:1,id,title,description,language (lua/javascript), optional commands (legacy metadata), events (event names), optional locationMonitoring boolean. Sources use html/css/javascript/backgroundSource. New apps start enabled and inherit Frecency Android access. Replacing requires no pending timers or alert and preserves data and running/stopped state. All entrypoints share validation.
 
 MCP: [`dikciz_custom_app_install`](command-reference.md#dikciz_custom_app_install). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1128,7 +1128,7 @@ MCP: [`dikciz_custom_app_state`](command-reference.md#dikciz_custom_app_state). 
 
 ## customAppsList
 
-List installed editable Dikciz apps. Follow hasMore; disabled apps cannot execute background code. Apps are independent of Android APKs.
+List installed editable Frecency apps. Follow hasMore; disabled apps cannot execute background code. Apps are independent of Android APKs.
 
 MCP: [`dikciz_custom_apps_list`](command-reference.md#dikciz_custom_apps_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1389,7 +1389,7 @@ MCP: [`dikciz_file_manage`](command-reference.md#dikciz_file_manage). The linked
 
 ## fileMkdir
 
-Create a directory wherever Dikciz can write. Optionally create missing parents.
+Create a directory wherever Frecency can write. Optionally create missing parents.
 
 MCP: [`dikciz_file_mkdir`](command-reference.md#dikciz_file_mkdir). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1451,7 +1451,7 @@ MCP: [`dikciz_geofence_delete`](command-reference.md#dikciz_geofence_delete). Th
 
 ## geofenceSave
 
-Create/update one real-location geofence. Disabled by default. Enabled monitoring uses a visible foreground service. Emits geofence.enter, geofence.exit and optional geofence.dwell custom events. Accuracy and hysteresis suppress uncertain crossings. Open Dikciz to enable.
+Create/update one real-location geofence. Disabled by default. Enabled monitoring uses a visible foreground service. Emits geofence.enter, geofence.exit and optional geofence.dwell custom events. Accuracy and hysteresis suppress uncertain crossings. Open Frecency to enable.
 
 MCP: [`dikciz_geofence_save`](command-reference.md#dikciz_geofence_save). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1723,7 +1723,7 @@ MCP: [`dikciz_job_cancel`](command-reference.md#dikciz_job_cancel). The linked r
 
 ## jobStart
 
-Persist and run one ordinary Dikciz command asynchronously. Required idempotencyKey prevents duplicate submissions. Results survive disconnect and process death; interrupted work is never replayed automatically. Poll jobStatus for the original complete response including permission recovery. Jobs cannot start other jobs or change remote authentication.
+Persist and run one ordinary Frecency command asynchronously. Required idempotencyKey prevents duplicate submissions. Results survive disconnect and process death; interrupted work is never replayed automatically. Poll jobStatus for the original complete response including permission recovery. Jobs cannot start other jobs or change remote authentication.
 
 MCP: [`dikciz_job_start`](command-reference.md#dikciz_job_start). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1805,7 +1805,7 @@ MCP: [`dikciz_launch_app`](command-reference.md#dikciz_launch_app). The linked r
 
 ## launcherHandoff
 
-Acknowledge, release listener ownership and launch an installed Dikciz release/debug package. Same-package requests do nothing. Verify the target after reconnecting; failed startup retries the original listener configuration.
+Acknowledge, release listener ownership and launch an installed Frecency release/debug package. Same-package requests do nothing. Verify the target after reconnecting; failed startup retries the original listener configuration.
 
 MCP: [`dikciz_launcher_handoff`](command-reference.md#dikciz_launcher_handoff). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1929,7 +1929,7 @@ MCP: [`dikciz_native_data_status`](command-reference.md#dikciz_native_data_statu
 
 ## nfcRead
 
-Wait for a presented NFC tag and read its NDEF bytes and technology inventory. Open and unlock Dikciz. No tag/hardware/timeout are explicit. Reader mode and tag connections are released.
+Wait for a presented NFC tag and read its NDEF bytes and technology inventory. Open and unlock Frecency. No tag/hardware/timeout are explicit. Reader mode and tag connections are released.
 
 MCP: [`dikciz_nfc_read`](command-reference.md#dikciz_nfc_read). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1966,7 +1966,7 @@ MCP: [`dikciz_nfc_transceive`](command-reference.md#dikciz_nfc_transceive). The 
 
 ## nfcWrite
 
-Wait for a tag and write a validated NDEF message. format=true explicitly permits formatting an unformatted compatible tag. Read-back verification is reported. Open/unlock Dikciz and present the intended tag; writes may have partial effects.
+Wait for a tag and write a validated NDEF message. format=true explicitly permits formatting an unformatted compatible tag. Read-back verification is reported. Open/unlock Frecency and present the intended tag; writes may have partial effects.
 
 MCP: [`dikciz_nfc_write`](command-reference.md#dikciz_nfc_write). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1999,7 +1999,7 @@ MCP: [`dikciz_notifications_list`](command-reference.md#dikciz_notifications_lis
 
 ## openAutomationSetup
 
-Open the native Dikciz Automation access sheet so the phone owner can grant the Android access a denied action needs.
+Open the native Frecency Automation access sheet so the phone owner can grant the Android access a denied action needs.
 
 MCP: [`dikciz_open_automation_setup`](command-reference.md#dikciz_open_automation_setup). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2085,7 +2085,7 @@ MCP: [`dikciz_request_device_access`](command-reference.md#dikciz_request_device
 
 ## reset
 
-Restore the bundled Dikciz configuration while retaining permitted unknown root namespaces.
+Restore the bundled Frecency configuration while retaining permitted unknown root namespaces.
 
 MCP: [`dikciz_config_reset`](command-reference.md#dikciz_config_reset). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2383,7 +2383,7 @@ MCP: [`dikciz_sms_send`](command-reference.md#dikciz_sms_send). The linked refer
 
 ## smsStatus
 
-Read the persisted state for an SMS submitted by Dikciz, without returning its recipient or body. Delivery remains unknown until a carrier callback arrives.
+Read the persisted state for an SMS submitted by Frecency, without returning its recipient or body. Delivery remains unknown until a carrier callback arrives.
 
 MCP: [`dikciz_sms_status`](command-reference.md#dikciz_sms_status). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2523,7 +2523,7 @@ MCP: [`dikciz_speech_speak`](command-reference.md#dikciz_speech_speak). The link
 
 ## speechStop
 
-Stop active Dikciz text-to-speech output. The original request returns speech_cancelled. Idle is explicit.
+Stop active Frecency text-to-speech output. The original request returns speech_cancelled. Idle is explicit.
 
 MCP: [`dikciz_speech_stop`](command-reference.md#dikciz_speech_stop). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2772,7 +2772,7 @@ MCP: [`dikciz_widget_resize`](command-reference.md#dikciz_widget_resize). The li
 
 ## wifiConnectionStart
 
-Request an owner-approved local-only Wi-Fi connection and retain its callback. Android may reject or time out. Poll wifiConnectionStatus. A returned networkHandle identifies this process-scoped network; the phone's default internet route is not changed. Start with Dikciz foreground.
+Request an owner-approved local-only Wi-Fi connection and retain its callback. Android may reject or time out. Poll wifiConnectionStatus. A returned networkHandle identifies this process-scoped network; the phone's default internet route is not changed. Start with Frecency foreground.
 
 MCP: [`dikciz_wifi_connection_start`](command-reference.md#dikciz_wifi_connection_start). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 

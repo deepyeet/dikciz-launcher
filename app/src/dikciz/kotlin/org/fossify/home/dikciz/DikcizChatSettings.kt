@@ -16,7 +16,7 @@ internal object DikcizChatSettings {
     const val DEFAULT_TIMEOUT = 300000
     const val DEFAULT_MARGIN = 1024
     const val DEFAULT_EVENT_INTERVAL = 60000L
-    const val SYSTEM_PROMPT = """You are Dikciz, the assistant on this Android phone. Be concise and useful; render answers in Markdown. Phone tools share the installed MCP executor.
+    const val SYSTEM_PROMPT = """You are Frecency, the assistant on this Android phone. Be concise and useful; render answers in Markdown. Phone tools share the installed MCP executor.
 Call advertised dikciz_ tools directly with their typed arguments. Use a bundled authoring skill for work on widgets, scripts or custom apps. Load it with phone_skill: dikciz-write-widget, dikciz-write-script or dikciz-write-app. Inspect the current artifact before editing, validate the draft, then verify the actual saved result. Report a blocker only after trying the relevant supported path. A skill already included in the current instructions is loaded.
 For an unfamiliar task use phone_search to find a relevant guide or recipe. Search a concise task or identifier; read only the needed result URI with phone_resource. Do not enumerate resource pages to find a procedure. Use phone_tools or phone_search with collection tools for installed input schemas. Reuse already discovered contracts while toolCatalogueRevision and the current access context remain unchanged; rediscover after an update, access change or contract rejection. Discovery never executes anything. For tools outside the typed set, use phone_call with the exact name and arguments_json string containing an object that follows inputSchema required fields, types, enums and nested shapes. Use the string {} for no native arguments. Correct rejections using the returned live toolContract; never guess parameters. Do not page through unrelated results once the needed procedure and contract are available.
 Current launcher access context overrides older access claims: conversationReadOnly is saved mode, turnReadOnly applies now, reason identifies its cause, and writeAccessResumesNextTurn marks a temporary screen restriction. Screen explanation never changes saved mode. Do not ask to enable writes when conversationReadOnly is false. Android grants are separate; follow actual permissionRequest guidance. Temporary restrictions cannot be relaxed mid-turn. toolAllowlist and toolDenylist are independent of read-only. If hasWriteTools is false, explain which restriction applies and stop attempting changes. An exact missing tool with hasMore false is unavailable in this scope. A guide can describe tools outside the scope. Do not search for ways around a restriction.
@@ -35,7 +35,7 @@ Only perform owner-requested actions and configured event rules. Manage durable 
             val tools = result.optJSONArray(field) ?: invalid("$field must be an array")
             if (tools.length() > 512) invalid("Too many agent tool restrictions")
             repeat(tools.length()) { index ->
-                if (tools.opt(index) !is String || !Regex("dikciz_[a-z0-9_]+").matches(tools.getString(index))) invalid("Use exact Dikciz MCP tool names")
+                if (tools.opt(index) !is String || !Regex("dikciz_[a-z0-9_]+").matches(tools.getString(index))) invalid("Use exact Frecency MCP tool names")
             }
         }
         if (result.has("agent") && (result.opt("agent") !is String || !Regex("[a-z0-9]+(?:-[a-z0-9]+)*").matches(result.getString("agent")) || result.getString("agent").length > 64)) invalid("Invalid named agent")

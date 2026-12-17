@@ -24,7 +24,7 @@ The optional **Vehicle console** HTML template uses retained RFCOMM to query an 
 
 `kind: usb` requires an attached `deviceId`, optional `interfaceIndex` and owner access. Missing access returns a targeted `usbRequestAccess` recovery. Exchanges support `control`, `bulk` and `interrupt`. Control requires requestType/request/value/index. Bulk and interrupt identify an endpoint on the claimed interface. Supply `readBytes` for input or `dataBase64` for output.
 
-`kind: nfc` requires a foreground unlocked Dikciz activity and a physically presented tag. Choose `technology`, default IsoDep. Supported technologies include NfcA/B/F/V, Ndef and supported Mifare technologies. Exchange supports raw `transceive`, `readNdef` and `writeNdef`. Shared NFC ownership prevents simultaneous one-shot and retained readers. Tag removal is an explicit I/O failure. This does not implement payment decoding or card emulation.
+`kind: nfc` requires a foreground unlocked Frecency activity and a physically presented tag. Choose `technology`, default IsoDep. Supported technologies include NfcA/B/F/V, Ndef and supported Mifare technologies. Exchange supports raw `transceive`, `readNdef` and `writeNdef`. Shared NFC ownership prevents simultaneous one-shot and retained readers. Tag removal is an explicit I/O failure. This does not implement payment decoding or card emulation.
 
 A connected-device foreground notification exposes **Stop all**. Actual profiles, USB endpoints and tag technologies depend on physical hardware. An emulator does not establish real peripheral compatibility.
 

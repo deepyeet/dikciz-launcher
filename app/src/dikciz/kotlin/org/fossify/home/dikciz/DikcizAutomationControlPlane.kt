@@ -1166,7 +1166,7 @@ internal class DikcizAutomationControlPlane(
             const val HEADER_WEBSOCKET_ACCEPT = "Sec-WebSocket-Accept"
             const val HEADER_WEBSOCKET_KEY = "sec-websocket-key"
             const val HEADER_WEBSOCKET_VERSION = "sec-websocket-version"
-            const val HEADER_WWW_AUTHENTICATE_RESPONSE = "WWW-Authenticate: Bearer realm=\"Dikciz\""
+            const val HEADER_WWW_AUTHENTICATE_RESPONSE = "WWW-Authenticate: Bearer realm=\"Frecency\""
             const val HTTP_HEADER_ENDING = "\r\n\r\n"
             const val HTTP_HEADER_ENDING_BYTES = 4
             const val HTTP_LINE_SEPARATOR = "\r\n"

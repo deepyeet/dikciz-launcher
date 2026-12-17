@@ -32,14 +32,14 @@ internal class DikcizEventReplayAccess(
                 val state = ActivityManager.RunningAppProcessInfo()
                 ActivityManager.getMyMemoryState(state)
                 if (state.importance > ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) {
-                    DikcizNativeCommands.failure("event_journal_foreground_required", "Open Dikciz before reading retained clipboard events")
+                    DikcizNativeCommands.failure("event_journal_foreground_required", "Open Frecency before reading retained clipboard events")
                 }
             }
             Event.HealthDailySteps -> {
                 if (stepsAllowed == null) stepsAllowed = healthStepsAccess()
                 if (stepsAllowed != true) DikcizNativeCommands.failure(
                     "health_connect_permission_required",
-                    "Grant Health Connect step reading in Dikciz automation settings before reading retained health events",
+                    "Grant Health Connect step reading in Frecency automation settings before reading retained health events",
                 )
             }
             else -> {

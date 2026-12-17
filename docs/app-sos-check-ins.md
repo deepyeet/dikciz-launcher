@@ -1,6 +1,6 @@
 ---
 title: "SOS and Safety Check-ins for Android"
-description: "Set up safety check-ins with exact emergency contacts, an audible cancellation countdown, tracked SMS, and optional location updates in Dikciz."
+description: "Set up safety check-ins with exact emergency contacts, an audible cancellation countdown, tracked SMS, and optional location updates in Frecency."
 image: /images/screens/custom-app-sos.png
 permalink: /apps/sos-check-ins/
 parent: "Custom apps"
@@ -12,7 +12,7 @@ nav_order: 2
 
 Pick who gets a text if you trigger SOS or miss a check-in. Save the plan, then arm it when you want it active. If a countdown starts by mistake, cancel it before the text goes out.
 
-Install the [signed Dikciz APK](https://github.com/psyb0t/dikciz-launcher/releases/latest), complete [first-run setup](user-guide.md#install-dikciz-and-make-it-your-home-screen), then open **Dikciz > Dikciz apps > SOS and check-ins**.
+Install the [signed Frecency APK](https://github.com/psyb0t/dikciz-launcher/releases/latest), complete [first-run setup](user-guide.md#install-dikciz-and-make-it-your-home-screen), then open **Frecency > Frecency apps > SOS and check-ins**.
 
 <img src="images/screens/custom-app-sos.png" alt="SOS and check-ins app with contact and plan controls" width="300" loading="lazy">
 

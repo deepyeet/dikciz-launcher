@@ -36,7 +36,7 @@ internal class DikcizConnectionsService : Service() {
         this.startId=startId
         val stop=PendingIntent.getService(this,ID,Intent(this,javaClass).setAction(STOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val open=PendingIntent.getActivity(this,ID,Intent(this,DikcizHomeActivity::class.java),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val notification=Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_menu_share).setContentTitle("Dikciz device connections")
+        val notification=Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_menu_share).setContentTitle("Frecency device connections")
             .setContentText("Owner-started connections are active").setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
             .addAction(Notification.Action.Builder(null,"Stop all",stop).build()).build()
         try {
@@ -66,7 +66,7 @@ internal class DikcizConnectionsService : Service() {
         private const val STOP="org.fossify.home.dikciz.CONNECTIONS_STOP"
         fun start(context: Context) {
             try { context.startForegroundService(Intent(context,DikcizConnectionsService::class.java)) }
-            catch (exception: RuntimeException) { DikcizNativeCommands.failure("connection_foreground_required","Open Dikciz before retaining device connections") }
+            catch (exception: RuntimeException) { DikcizNativeCommands.failure("connection_foreground_required","Open Frecency before retaining device connections") }
         }
     }
 }

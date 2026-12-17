@@ -181,7 +181,7 @@ internal object DikcizAudioPlayback {
             }, handler).build()
         if (audio.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
             audio.abandonAudioFocusRequest(request)
-            DikcizNativeCommands.failure("audio_focus_denied", "Android denied audio focus; open Dikciz or resolve competing playback")
+            DikcizNativeCommands.failure("audio_focus_denied", "Android denied audio focus; open Frecency or resolve competing playback")
         }
         focus = request
     }

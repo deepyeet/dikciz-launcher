@@ -33,7 +33,7 @@ Status reports retained count/encoded bytes, eviction count, first/last sequence
 
 ## Access and delivery
 
-The journal rechecks current Android source access before returning retained payloads. Revoked contacts/calendar/SMS/phone/location/Bluetooth/sensor, notification-listener or Accessibility access fails the read through the shared error path. `autoRequestPermissions:true` uses the existing owner-review flow for supported requirements; grant access and explicitly retry. Retained clipboard content requires Dikciz in the foreground. Health Connect step history checks current provider grants and returns `health_connect_permission_required` when missing; grant step reading through the existing automation settings screen.
+The journal rechecks current Android source access before returning retained payloads. Revoked contacts/calendar/SMS/phone/location/Bluetooth/sensor, notification-listener or Accessibility access fails the read through the shared error path. `autoRequestPermissions:true` uses the existing owner-review flow for supported requirements; grant access and explicitly retry. Retained clipboard content requires Frecency in the foreground. Health Connect step history checks current provider grants and returns `health_connect_permission_required` when missing; grant step reading through the existing automation settings screen.
 
 These are owner commands with the same authority as other direct native commands. Installing and enabling a script or widget grants its command binding that authority. Lua event-subscription policies still govern automatic delivery; a native owner command is a separate explicit read.
 

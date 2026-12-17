@@ -6,7 +6,7 @@ App launch results distinguish an attempted launch from verified foreground stat
 
 The native recent-app strip tracks resumable tasks. Pressing Home should leave a task available to resume, but Android task history, app flags and manufacturer restrictions still determine which tasks exist. Resume the reported task rather than inventing a component. Inspect current controls and the resulting foreground app.
 
-An ordinary Dikciz process cannot silently force-stop every app or inspect another app's private data. Optional root shell execution has a separate access boundary. A reachable socket is not evidence that Accessibility, overlay or usage access is enabled.
+An ordinary Frecency process cannot silently force-stop every app or inspect another app's private data. Optional root shell execution has a separate access boundary. A reachable socket is not evidence that Accessibility, overlay or usage access is enabled.
 
 [Launch recipe](dikciz://docs/recipes/launch-app). [Permission review](dikciz://docs/guides/permissions).
 

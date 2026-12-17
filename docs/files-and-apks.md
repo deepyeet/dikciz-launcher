@@ -8,7 +8,7 @@ parent: "Remote control"
 
 # Files, APK installation and shell commands
 
-Dikciz exposes filesystem commands through WebSocket, MCP and plain HTTP. They use Android permissions granted to Dikciz and accept absolute filesystem paths, including shared storage and the app sandbox. They cover paths outside `/sdcard/Dikciz/`. Android still controls access to protected locations.
+Frecency exposes filesystem commands through WebSocket, MCP and plain HTTP. They use Android permissions granted to Frecency and accept absolute filesystem paths, including shared storage and the app sandbox. They cover paths outside `/sdcard/Dikciz/`. Android still controls access to protected locations.
 
 Use the [connection guide](automation-control.md#connect-without-usb) to configure a reachable listen address and bearer authentication. HTTP commands share the MCP listener and its configured port, normally `19002`. `controlStatus.transports.http` reports the endpoint in use.
 
@@ -63,9 +63,9 @@ python3 scripts/dikciz-control.py mcp dikciz_apk_install --host phone.example --
 
 The `sha256` argument is optional. Supply the checksum returned by the upload when the installer must verify the exact uploaded bytes. Android verifies the APK and its signing/update rules during installation. The maximum APK size is 512 MiB. APK bundles and split-package sets need their own packaging workflow.
 
-If Android has not granted installation from Dikciz, the result is `permission_required` with `permissionRequest` for `installPackages`. Pass `autoRequestPermissions: true` to queue owner review with a targeted **Allow access** notification, or explicitly request `installPackages` through `requestDeviceAccess`. Without opt-in, no permission UI opens. Grant the access on the phone, return to Dikciz and retry `apkInstall` against the same uploaded path.
+If Android has not granted installation from Frecency, the result is `permission_required` with `permissionRequest` for `installPackages`. Pass `autoRequestPermissions: true` to queue owner review with a targeted **Allow access** notification, or explicitly request `installPackages` through `requestDeviceAccess`. Without opt-in, no permission UI opens. Grant the access on the phone, return to Frecency and retry `apkInstall` against the same uploaded path.
 
-Revoking APK-install access can make Android restart Dikciz and invalidate existing MCP sessions. Reconnect after that permission change.
+Revoking APK-install access can make Android restart Frecency and invalidate existing MCP sessions. Reconnect after that permission change.
 
 An accepted request returns `preparing` with a `sessionId`. Staging and checksum verification run in the background. Poll that ID through any transport:
 
@@ -75,9 +75,9 @@ python3 scripts/dikciz-control.py http apkInstallStatus --host phone.example --p
 
 | State | Meaning |
 | --- | --- |
-| `preparing` | Dikciz is staging and checking the APK. |
+| `preparing` | Frecency is staging and checking the APK. |
 | `submitted` | The completed session was submitted to Android. |
-| `pending_user_action` | Android requires confirmation and Dikciz requests its installer screen. |
+| `pending_user_action` | Android requires confirmation and Frecency requests its installer screen. |
 | `succeeded` | Android reported successful installation. |
 | `cancelled` | Android reported an aborted installation, including cancellation. |
 | `failed` | Staging or Android installation failed. Read `reason`, `statusCode` or `message` when present. |
@@ -99,7 +99,7 @@ python3 scripts/dikciz-control.py mcp dikciz_shell --host phone.example --port 1
 
 The same arguments work with WebSocket and HTTP `shell`. MCP tool schemas advertise the defaults and ranges; `controlStatus.limits` reports them too. The supplied client extends its response wait to the requested command timeout plus cleanup and transport time. Other clients must allow that time themselves.
 
-The result includes `executionScope`, `exitCode`, `output` and `outputTruncated`. A nonzero process exit is still a completed command result. `outputTruncated: true` means the combined output exceeded the requested byte budget; Dikciz returns its initial bytes and discards the rest. A command exceeding its timeout returns error code `timeout`. Commands use `/system/bin/sh`; available programs depend on the binaries installed on Android. Root requests require a working, approved `su` and return `root_unavailable` when it is missing or denied. The existing shell behavior requests root when `root` is omitted, so pass `root: false` for normal app-permission commands.
+The result includes `executionScope`, `exitCode`, `output` and `outputTruncated`. A nonzero process exit is still a completed command result. `outputTruncated: true` means the combined output exceeded the requested byte budget; Frecency returns its initial bytes and discards the rest. A command exceeding its timeout returns error code `timeout`. Commands use `/system/bin/sh`; available programs depend on the binaries installed on Android. Root requests require a working, approved `su` and return `root_unavailable` when it is missing or denied. The existing shell behavior requests root when `root` is omitted, so pass `root: false` for normal app-permission commands.
 
 ## Stream logs and long-running commands
 

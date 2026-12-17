@@ -38,7 +38,7 @@ Use `query` for partial name or number search. Resolve multiple matches before c
 
 `contentWrite` and MCP `dikciz_content_write` accept `resource`, `operation`, optional `id` and `values`. Operations are `create`, `update` and `delete`. Create omits `id`; update and delete require one positive row ID. Updates preserve unspecified columns. Delete accepts no values. No delete-all or raw selection argument exists.
 
-Writable resources are raw contacts, contact data, calendar events and reminders. Other resources are read-only. Dikciz never requests the default SMS role to edit message history.
+Writable resources are raw contacts, contact data, calendar events and reminders. Other resources are read-only. Frecency never requests the default SMS role to edit message history.
 
 `contentBatch` and MCP `dikciz_content_batch` accept up to 32 write records in `operations`. Every operation must use the same provider. A failed operation rolls back the entire batch. Batch records may add `backReferences`, mapping an allowlisted foreign-key column to an earlier create-operation index.
 
@@ -64,7 +64,7 @@ Calendar values use native fields including `calendar_id`, `title`, `dtstart`, `
 {"type":"smsSend","idempotencyKey":"example-message-1","recipient":"4085550100","body":"Example message"}
 ~~~
 
-Use the same key for retries. Dikciz reserves it durably before the modem call. Identical retries return the same receipt with `duplicate: true`. Different content or an explicitly different SIM returns `sms_idempotency_conflict`. A changed system default never turns an identical retry into another send.
+Use the same key for retries. Frecency reserves it durably before the modem call. Identical retries return the same receipt with `duplicate: true`. Different content or an explicitly different SIM returns `sms_idempotency_conflict`. A changed system default never turns an identical retry into another send.
 
 Poll `smsStatus` or MCP `dikciz_sms_status` with that key. Receipts return message ID, selected subscription, segment counts, per-part callback codes and state, without recipient or body:
 
@@ -115,7 +115,7 @@ All commands below share the same schemas, execution and permission recovery in 
 
 Sensor discovery includes static and connected dynamic sensors. Records include ID, type, name, vendor, dynamic status, reporting mode, range, resolution and power. Actual samples contain `values`, Android accuracy, monotonic `timestampNanoseconds` and sample age. Unavailable samples contain a reason. All-sensor pages report permission failures per sensor, so one restricted sensor does not hide others. Targeting a restricted sensor by ID uses the shared permission error and optional owner-review flow. Trigger-only sensors can remain `waiting_for_trigger`. IDs address the current device inventory; rediscover after hardware changes. Every request releases its listeners. Poll only while data is needed; background Lua subscriptions remain available for event-driven use.
 
-Camera and microphone require their Android grants and foreground eligibility. Open Dikciz before capture. Concurrent requests for the same capture resource return `hardware_busy`. Successful capture returns `state: saved`, `path`, `mimeType` and byte count. Paths are generated under app-specific external `captures` storage. Read or download them through the existing file APIs. Incomplete files are removed. Android microphone silencing returns an explicit failure when reported by the recorder.
+Camera and microphone require their Android grants and foreground eligibility. Open Frecency before capture. Concurrent requests for the same capture resource return `hardware_busy`. Successful capture returns `state: saved`, `path`, `mimeType` and byte count. Paths are generated under app-specific external `captures` storage. Read or download them through the existing file APIs. Incomplete files are removed. Android microphone silencing returns an explicit failure when reported by the recorder.
 
 Camera and speech accept `timeoutMilliseconds`, default 30000, range 1 through 120000. The supplied client adjusts HTTP, WebSocket and MCP response waits to cover requested hardware durations. Other clients must allow the same time. Timeouts and interruption release capture resources. Speech uses the configured Android engine and fails explicitly if unavailable. Device speaker output is not cellular audio injection. Stock Android reserves call-stream capture for privileged components; granting microphone permission does not grant call-stream access.
 
@@ -158,12 +158,12 @@ Use `sensorReadings` to choose a sensor ID. IDs index the current inventory. Res
 | `historyMilliseconds` | 2,000, from 1 through 60,000. |
 | `capacity` | 400 readings, from 1 through 4,096. Readings are retained while inside both bounds. |
 | `durationMilliseconds` | 60,000, from 1,000 through 7,200,000 per session. |
-| `background` | False. Foreground capture ends when Dikciz loses the foreground. True requests a visible foreground service and holds a bounded CPU wake lease when the selected sensor needs it. Android can reject background starts or restrict available signals. |
+| `background` | False. Foreground capture ends when Frecency loses the foreground. True requests a visible foreground service and holds a bounded CPU wake lease when the selected sensor needs it. Android can reject background starts or restrict available signals. |
 | `deliveryIntervalMilliseconds` | Omit for cursor reads. Specify 50 through 5,000 to request app or owner-scoped WebSocket batches. |
 
 Read with `afterSequence: 0` to start, then pass the returned `nextSequence` on the next read. `limit` accepts 1 through 128 and defaults to 64. `hasMore` means there are more readings already buffered. Each sample has a sequence, accuracy, Android values in the sensor's units, and an elapsed-realtime nanosecond timestamp encoded as a decimal string to preserve its precision. The cursor belongs to the reader. Other readers can read the same sample with their own cursor.
 
-`lostSamples` counts accepted readings evicted before the requested cursor could read them. `discardedSamples` counts readings the host could not retain, such as a sample larger than the session's per-sample budget. These counts describe loss visible to Dikciz. Android may deliver at a different rate than requested. Status includes the requested period, observed frequency, reading age, retained and evicted counts, and terminal state such as `expired`, `sensor_feed_stalled`, `foreground_lost` or `sensor_removed`. Silence is valid on change-driven and trigger sensors. A one-shot session ends with `triggered` after its first reading.
+`lostSamples` counts accepted readings evicted before the requested cursor could read them. `discardedSamples` counts readings the host could not retain, such as a sample larger than the session's per-sample budget. These counts describe loss visible to Frecency. Android may deliver at a different rate than requested. Status includes the requested period, observed frequency, reading age, retained and evicted counts, and terminal state such as `expired`, `sensor_feed_stalled`, `foreground_lost` or `sensor_removed`. Silence is valid on change-driven and trigger sensors. A one-shot session ends with `triggered` after its first reading.
 
 HTTP, WebSocket, MCP, HTML, Lua and JavaScript use the same cursor contract. Remote delivery requires the same credential that owns the session and that credential's `sensorStreamRead` grant. With delivery enabled, WebSocket clients with the owning access identity receive `sensorStreamSamples` and `sensorStreamStopped` events with the same page shape under `fields`. Reconnect and resume by cursor if an event was missed. Custom apps receive their own `app.sensor.samples` and `app.sensor.stopped` events. A session ends on stop, expiry, access loss or process exit. A short-lived terminal record lets callers inspect the outcome after capture ends.
 

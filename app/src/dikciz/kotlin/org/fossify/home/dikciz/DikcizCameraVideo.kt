@@ -266,7 +266,7 @@ internal class DikcizCameraVideo(
         val state = ActivityManager.RunningAppProcessInfo()
         ActivityManager.getMyMemoryState(state)
         if (state.importance > ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) {
-            DikcizNativeCommands.failure("capture_foreground_required", "Open Dikciz before camera video recording")
+            DikcizNativeCommands.failure("capture_foreground_required", "Open Frecency before camera video recording")
         }
     }
 

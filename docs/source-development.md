@@ -1,6 +1,6 @@
 ---
 title: Source development
-description: Build and test Dikciz with Docker, Make and Android Lab, understand source ownership, regenerate references and contribute verified changes.
+description: Build and test Frecency with Docker, Make and Android Lab, understand source ownership, regenerate references and contribute verified changes.
 permalink: /source-development/
 nav_order: 9
 has_children: true
@@ -19,7 +19,7 @@ ANDROID_LAB_ACCEPT_ANDROID_LICENSES=yes make build
 make dikciz-run
 ```
 
-Open `http://127.0.0.1:61326/vnc.html?autoconnect=true&resize=scale` for the private emulator. `make dikciz-run` installs the debug package, grants shared-storage access and selects it as Home. It preserves existing configuration. `make dikciz-reset` clears Dikciz and its public files on that emulator. Keep `.android-lab/` for emulator disks, Gradle cache, signing identity and artifacts.
+Open `http://127.0.0.1:61326/vnc.html?autoconnect=true&resize=scale` for the private emulator. `make dikciz-run` installs the debug package, grants shared-storage access and selects it as Home. It preserves existing configuration. `make dikciz-reset` clears Frecency and its public files on that emulator. Keep `.android-lab/` for emulator disks, Gradle cache, signing identity and artifacts.
 
 `make help` lists every operation. `make status` inspects the stack. `make stop` stops the private lab and preserves its disk. Tool containers use up to ten CPUs; set `ANDROID_LAB_TOOL_CPU_LIMIT` and `ANDROID_LAB_GRADLE_MAX_WORKERS` for a smaller budget.
 
@@ -55,7 +55,7 @@ Build the debug APK first when using `dikciz-test-existing-apk`. The first selec
 
 ## Source boundaries
 
-The [product source map](https://github.com/psyb0t/dikciz-launcher/blob/main/app/src/dikciz/README.md) describes configuration, rendering, scripts, custom apps, Android data and the shared control executor. Dikciz source stays in its additive source sets. The [Fossify integration map](https://github.com/psyb0t/dikciz-launcher/blob/main/.fossify/README.md) describes the replaceable upstream base and checked overlays.
+The [product source map](https://github.com/psyb0t/dikciz-launcher/blob/main/app/src/dikciz/README.md) describes configuration, rendering, scripts, custom apps, Android data and the shared control executor. Frecency source stays in its additive source sets. The [Fossify integration map](https://github.com/psyb0t/dikciz-launcher/blob/main/.fossify/README.md) describes the replaceable upstream base and checked overlays.
 
 The [script map](https://github.com/psyb0t/dikciz-launcher/blob/main/scripts/README.md) documents build tooling and the Python control client. The [test guide](https://github.com/psyb0t/dikciz-launcher/blob/main/tests/README.md) lists focused live scenarios, fixtures and physical-device boundaries. [Contributing](https://github.com/psyb0t/dikciz-launcher/blob/main/CONTRIBUTING.md) defines change and verification requirements.
 

@@ -1,6 +1,6 @@
 # Files and APKs
 
-Use `fileList`, `fileRead`, `fileWrite` and `fileMkdir` through their discovered MCP tools or the same HTTP/WebSocket commands. Paths are absolute and access is limited by Android permissions granted to Dikciz. File operations can reach shared storage and the app sandbox where permitted.
+Use `fileList`, `fileRead`, `fileWrite` and `fileMkdir` through their discovered MCP tools or the same HTTP/WebSocket commands. Paths are absolute and access is limited by Android permissions granted to Frecency. File operations can reach shared storage and the app sandbox where permitted.
 
 `fileList` uses `offset`, `limit` and `hasMore`; default 100 entries, maximum 500. Continue by the number returned. Directory mutation can change enumeration order.
 

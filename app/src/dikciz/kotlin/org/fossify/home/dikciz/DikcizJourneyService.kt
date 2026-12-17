@@ -121,7 +121,7 @@ internal class DikcizJourneyService : Service(), LocationListener {
         val stop = PendingIntent.getService(this, NOTIFICATION_ID, Intent(this, javaClass).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle("Dikciz safety and journeys").setContentText(text).setContentIntent(pendingOpen)
+            .setContentTitle("Frecency safety and journeys").setContentText(text).setContentIntent(pendingOpen)
             .setOngoing(true).setOnlyAlertOnce(true).addAction(Notification.Action.Builder(null, "Stop all", stop).build()).build()
     }
     companion object {

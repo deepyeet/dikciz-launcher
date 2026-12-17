@@ -8,7 +8,7 @@ parent: "Phone APIs"
 
 # NFC tags
 
-NFC commands share schemas, permissions and the native executor across HTTP, WebSocket, MCP, HTML and Lua. Open and unlock Dikciz, enable NFC in Android settings, then present a tag. An absent adapter, disabled radio, foreground restriction or deadline is an explicit failure. Each request owns reader mode and closes its tag connection afterward.
+NFC commands share schemas, permissions and the native executor across HTTP, WebSocket, MCP, HTML and Lua. Open and unlock Frecency, enable NFC in Android settings, then present a tag. An absent adapter, disabled radio, foreground restriction or deadline is an explicit failure. Each request owns reader mode and closes its tag connection afterward.
 
 ## Read and select a tag
 
@@ -32,7 +32,7 @@ Successful writes report `state: written` and `verified`. An ordinary NDEF write
 
 A payment card can advertise `IsoDep` and `NfcA` without supporting NDEF. `ndefSupported: false` means there is no NDEF message through this API; it does not mean the phone cannot communicate with the card. The returned tag ID is not an account number.
 
-Contactless payment terminals implement EMV application selection and APDU exchanges over ISO-DEP. Dikciz exposes raw `nfcTransceive` transport, not an EMV decoder, wallet provisioning or a payment terminal. JavaScript or Lua can encode commands and decode responses through that transport, subject to the card's own access rules.
+Contactless payment terminals implement EMV application selection and APDU exchanges over ISO-DEP. Frecency exposes raw `nfcTransceive` transport, not an EMV decoder, wallet provisioning or a payment terminal. JavaScript or Lua can encode commands and decode responses through that transport, subject to the card's own access rules.
 
 Each `nfcTransceive` request opens one tag connection, sends one command and closes it. There is no persistent session or multi-command batch. Card application selection or authentication state may be lost between requests, so a stateful EMV conversation is not guaranteed by chaining independent calls. A higher-level protocol needing a continuous connection requires additional native session support. No secret card keys, PIN or payment authority are implied by a successful raw exchange.
 

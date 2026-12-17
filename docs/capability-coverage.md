@@ -1,6 +1,6 @@
 ---
 title: "Capability coverage"
-description: "Check which Android and Dikciz capabilities are implemented, partial or platform restricted, with the corresponding guides and boundaries."
+description: "Check which Android and Frecency capabilities are implemented, partial or platform restricted, with the corresponding guides and boundaries."
 permalink: /capability-coverage/
 nav_order: 9
 parent: "Developer manual"
@@ -8,12 +8,12 @@ parent: "Developer manual"
 
 # Capability coverage
 
-This table describes dedicated Dikciz operations. Generic intents, shell and Accessibility can cover additional tasks, but do not turn them into a typed API. The installed build's discovery is authoritative. New commands in this working version are not present in older APKs.
+This table describes dedicated Frecency operations. Generic intents, shell and Accessibility can cover additional tasks, but do not turn them into a typed API. The installed build's discovery is authoritative. New commands in this working version are not present in older APKs.
 
 | Area | Implemented | Remaining |
 | --- | --- | --- |
 | Launcher | Pages, grid, widgets, shortcuts/groups, themes, editing and full configuration | Continued platform compatibility and focused UI improvements. |
-| Custom apps | Complete editable HTML/CSS/JS and Lua/JS bundles, independent state/files, shared Dikciz command access, native/custom subscriptions, persistent timers, urgent modals and source-only archives; bundled SOS, Voice notes, Agenda, Device status and the GPS Travel todo reference | Separate APK identities are not implemented. Encrypted backups include app source, state, data and runtime metadata; imported pending timers require review. See [custom apps](custom-apps.md). |
+| Custom apps | Complete editable HTML/CSS/JS and Lua/JS bundles, independent state/files, shared Frecency command access, native/custom subscriptions, persistent timers, urgent modals and source-only archives; bundled SOS, Voice notes, Agenda, Device status and the GPS Travel todo reference | Separate APK identities are not implemented. Encrypted backups include app source, state, data and runtime metadata; imported pending timers require review. See [custom apps](custom-apps.md). |
 | On-device assistant | OpenAI/Anthropic-compatible streaming providers, native Markdown chat, SQLite conversations, encrypted keys, context trimming/summarization, shared MCP tools/event rules, SD-card skills/rules, isolated named agents with inherited restrictions and five enforced read-only routines | Additional provider wire protocols and exact per-model tokenizers. |
 | Offline search | Persistent SQLite collections, weighted ranking, prefixes, reviewed aliases, typo correction, full-text reads, live schemas and trusted read-only filtering across every ordinary binding | Semantic embeddings, automatic translation and automatic private-data crawling are not implemented. |
 | Recovery and operations | Persistent metadata timeline, scoped resource measurements and pause controls, visual Lua rule testing, encrypted home/chat/app/assistant backup with preview and coordinated rollback recovery | Per-widget battery attribution is unavailable from ordinary Android APIs. |

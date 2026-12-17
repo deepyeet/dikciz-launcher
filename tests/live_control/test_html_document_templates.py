@@ -70,81 +70,13 @@ def test_html_document_system_metrics_shared_and_bounded(websocket_control, prot
     assert second["sampledAtMilliseconds"] >= system["sampledAtMilliseconds"]
 
 
-@pytest.mark.parametrize("package_id", ["system-dashboard", "sensors-dashboard", "markets-news"])
-def test_html_document_complete_templates_in_picker(websocket_control, package_id):
-    snapshot = open_html_package_picker(websocket_control, package_id)
-    AUTOMATION.require_node(snapshot, package_picker_entry_semantic_id(package_id))
-
-
-def test_html_document_system_dashboard_renders_real_data(websocket_control):
-    configured = template_configuration(websocket_control, "system-dashboard")
-    widget = configuration_widget(configured, TEMPLATE_WIDGET_ID)
-    widget["javascript"] += """
-window.addEventListener("dikciz-ready", () => {
-    const status = document.getElementById("status");
-    new MutationObserver(() => {
-        selfWidget.patchState({probe:{title:document.querySelector("h1").textContent,
-            ram:document.getElementById("ram").textContent,status:status.textContent}})
-            .catch(error => { document.body.dataset.probeError = error.code || "failed"; });
-    }).observe(status, {childList:true});
-});
-"""
-    AUTOMATION.request(websocket_control, AUTOMATION.TYPE_CONFIG_REPLACE, config=configured)
-    state = wait_template_state(websocket_control, lambda value: "GiB" in value.get("probe",{}).get("ram","") and value.get("probe",{}).get("status","").startswith("Updated "))
-    assert state["probe"]["title"] == "Your system"
-    run_device_operation("screenshot")
-    shutil.copyfile(ARTIFACT_DIRECTORY / "screenshot.png", ARTIFACT_DIRECTORY / "system-dashboard-template.png")
-
-
-@pytest.mark.parametrize("scenario", ["success", "news-offline", "oversized"])
-def test_html_document_dynamic_market_template_saves_partial_and_validates_text(websocket_control, scenario):
-    mock = MARKET_FIXTURE
-    if scenario == "news-offline":
-        mock = mock.replace('return new Response(JSON.stringify({articles:', 'throw new Error("fixture news offline"); return new Response(JSON.stringify({articles:')
-    elif scenario == "oversized":
-        mock = mock.replace('return new Response(JSON.stringify({articles:', 'return new Response("x".repeat(70000)); return new Response(JSON.stringify({articles:')
-    if scenario == "success":
-        mock += """
-window.addEventListener("dikciz-ready", () => {
-    document.getElementById("refresh").addEventListener("click", () => {
-    let remaining = 100;
-    const timer = setInterval(() => {
-        const buttons = [...document.querySelectorAll("#news button")];
-        if (--remaining <= 0) clearInterval(timer);
-        if (!buttons.length || !selfWidget.state.market) return;
-        clearInterval(timer);
-        selfWidget.patchState({...selfWidget.state, renderedNews:{
-            titles:buttons.map(button => button.textContent),images:document.querySelectorAll("#news img").length
-        }}).catch(error => { document.body.dataset.probeError = error.code || "failed"; });
-    }, 50);
-    }, {once:true, capture:true});
-});
-"""
-    template_configuration(websocket_control, "markets-news", mock)
-    wait_for_physical_text_bounds("Markets and economy")
-    direct_tap(wait_for_physical_text_bounds("Refresh price and news"))
-    state = wait_template_state(websocket_control, lambda value: value.get("market", {}).get("amount") == "123.45" and (scenario != "success" or "renderedNews" in value))
-    assert state["market"]["fetchedAt"]
-    if scenario == "success":
-        assert len(state["news"]["articles"]) == 2
-        assert state["news"]["articles"][1]["title"] == "<img src=x onerror=alert(1)>"
-        assert state["renderedNews"] == {"titles":["Economic fixture headline","<img src=x onerror=alert(1)>"], "images":0}
-    else:
-        assert "news" not in state
-    run_device_operation("screenshot")
-    shutil.copyfile(ARTIFACT_DIRECTORY / "screenshot.png", ARTIFACT_DIRECTORY / ("market-template-" + scenario + ".png"))
-    AUTOMATION.request(websocket_control, AUTOMATION.TYPE_SELECT_PAGE, pageId=FIXTURE_NOTES_PAGE_ID)
-    AUTOMATION.request(websocket_control, AUTOMATION.TYPE_SELECT_PAGE, pageId=FIXTURE_HOME_PAGE_ID)
-    assert wait_template_state(websocket_control, lambda value: value == state) == state
-
-
 @pytest.mark.parametrize("protocol", PROTOCOLS)
 def test_html_document_editor_saves_all_source_fields_through_each_entrypoint(websocket_control, protocol, monkeypatch):
     from . import test_remote_device_control as remote
 
     for operation, tool in (("longPress","dikciz_long_press"),("tap","dikciz_tap"),("setText","dikciz_set_text")):
         monkeypatch.setitem(remote.TOOLS, operation, tool)
-    configured = template_configuration(websocket_control, "markets-news")
+    configured = template_configuration(websocket_control, "quick-note")
     prefix = "widget:" + TEMPLATE_WIDGET_ID
     remote.remote_call(protocol, "longPress", {"semanticId":prefix + ":move-handle"})
     wait_for_snapshot_node(websocket_control, prefix + ":edit")

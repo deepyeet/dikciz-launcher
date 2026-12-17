@@ -2,7 +2,7 @@
   "version": 2,
   "id": "lock-screen",
   "title": "Lock screen",
-  "description": "Calls Dikciz's direct native device-lock action.",
+  "description": "Calls Frecency's direct native device-lock action.",
   "span": {
     "columnSpan": 4,
     "rowSpan": 2
