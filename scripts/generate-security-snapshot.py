@@ -254,7 +254,11 @@ def merged_manifest_surface(dump_text):
             else:
                 current = None
             continue
-        attribute = re.match(r'\s*A: android:(\w+)="?([^"\s(]+)', line)
+        # aapt2 <=35: A: android:name="..." ; aapt2 36:
+        # A: http://schemas.android.com/apk/res/android:name(0x01010003)="..."
+        attribute = re.match(
+            r'\s*A: (?:android:|http://schemas\.android\.com/apk/res/android:)'
+            r'(\w+)(?:\(0x[0-9a-fA-F]+\))?="?([^"\s(]+)', line)
         if attribute and current is not None:
             key, value = attribute.group(1), attribute.group(2)
             if key in current:
