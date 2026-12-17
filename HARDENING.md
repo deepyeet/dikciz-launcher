@@ -20,7 +20,8 @@ compartments as the primary surface.
 - Removed: SMS, contacts, calendar, call log, phone, location (incl.
   background), camera, microphone, bluetooth, NFC, health connect, media,
   body sensors, activity recognition, write-settings, install-packages.
-  Dependent features report `permission_required`.
+  Dependent features report `permission_required` or, for device-access
+  requirements, `unavailable`/`not_declared_in_build`.
 - Accessibility, notification-listener, device-admin and SMS-receiver
   components are not declared.
 - `allowBackup=false`. Cleartext traffic only to localhost/127.0.0.1 via
@@ -33,6 +34,37 @@ compartments as the primary surface.
   `context.request` are denied without the matching grant.
 - HTML widgets and custom apps have no grant mechanism; those command types
   are denied outright on their bridges.
+- Launcher structure is in the same sensitive class: `pageManage`,
+  `widgetManage`, `themeApply`, `providerManage` and `restart` require the
+  `commandLauncher` policy grant from scripts and are denied outright on
+  the HTML-widget and custom-app bridges. Placed content cannot delete
+  pages/widgets, apply themes, bind provider widgets or restart the
+  launcher (including into safe mode) with owner authority. The older
+  placement commands (`addWidget`, `gridSet`, `widgetMove`, `widgetResize`,
+  `selectPage`) keep their existing bridge behaviour.
+- Token grant bundles `launcher.read` / `launcher.edit` cover launcher
+  discovery and structure edits only. They deliberately exclude
+  configReplace/configSeed/reset, tap/UI injection, shell, app
+  actions/uninstall and restart. Entering safe mode needs the explicit
+  `launcher.safeMode` grant; leaving it (plain restart) needs explicit
+  `command.restart`. Neither is implied by `launcher.edit`.
+- Safe-mode recovery: `configReplace`/`configSeed` in safe mode are
+  save-only. The document is strictly validated (`configValidate` is the
+  dry-run form) and atomically written, but nothing from it is rendered,
+  synced or executed while safe mode is active; it takes effect on the
+  next normal restart. Page/widget/theme/provider management stays
+  blocked in safe mode.
+- Device-access reporting is honest about the stripped manifest:
+  requirements whose permission or component is not declared in this
+  build report `unavailable` with reason `not_declared_in_build` instead
+  of `needsSetup`, and no setup prompt is offered for them. Only
+  `needsSetup` requirements can be requested.
+- Phone-only by design, no MCP/remote command: setting, replacing or
+  clearing the owner password, and writing control-port configuration
+  (listen address/ports). Remote clients can read auth/port status and
+  enable/disable authentication with an owner credential, but the
+  password itself and the listener endpoints change only on the phone
+  (Settings > Automation). Do not add remote write paths for either.
 - Shell `root` defaults to false everywhere.
 - HTML widgets: restrictive CSP (`connect-src 'none'`, no remote
   subresources) plus `shouldInterceptRequest` blocking non-local http(s).

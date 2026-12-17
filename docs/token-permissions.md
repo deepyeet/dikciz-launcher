@@ -8,7 +8,7 @@ parent: "Remote control"
 
 # Token permission reference
 
-<!-- Regenerate with make dikciz-permission-docs from installed discovery. -->
+<!-- Regenerate with make dikciz-permission-docs from installed discovery. The launcher.read/launcher.edit/launcher.safeMode bundles and launcher-management command sections were hand-edited in generator format ahead of the next device capture. -->
 
 Every current remote grant is listed below. Grant IDs are exact and case-sensitive. Existing named grants remain compatible; command grants add explicit operation/action/resource access. HTTP, WebSocket and MCP share discovery and enforcement. Android permissions are separate. See [token setup](remote-access-tokens.md) and the [developer manual](developer-manual.md).
 
@@ -56,6 +56,9 @@ Basic device/control/authentication status, self access information and packaged
 | `wifi.read` | Read Wi-Fi networks | Read cached Wi-Fi networks and request a bounded fresh scan. | [dikciz_wifi_scan](command-reference.md#dikciz_wifi_scan), [dikciz_wifi_scan_results](command-reference.md#dikciz_wifi_scan_results) |
 | `usb.read` | Read USB inventory | Read attached USB device and interface metadata. | [dikciz_usb_devices](command-reference.md#dikciz_usb_devices) |
 | `nfc.read` | Read NFC tags | Read NFC status and bounded presented-tag data. No writes or raw transactions. | [dikciz_nfc_read](command-reference.md#dikciz_nfc_read), [dikciz_nfc_status](command-reference.md#dikciz_nfc_status) |
+| `launcher.read` | Read launcher structure | Read the page map, individual widgets, the launcher catalogue (widget packages, themes, fonts, wallpapers), the Android provider-widget catalogue and the app catalogue, and dry-run validate a configuration document. Does not read the full configuration document, screenshots or the semantic UI tree. | [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_config_validate](command-reference.md#dikciz_config_validate), [dikciz_home_get](command-reference.md#dikciz_home_get), [dikciz_launcher_catalogue](command-reference.md#dikciz_launcher_catalogue), [dikciz_provider_catalogue](command-reference.md#dikciz_provider_catalogue), [dikciz_widget_get](command-reference.md#dikciz_widget_get) |
+| `launcher.edit` | Edit launcher structure | Everything launcher.read permits, plus page management (create, delete, rename, move, lock, set home), widget management (delete, patch, save HTML widgets to the library), adding/moving/resizing widgets, grid changes, page selection, theme application and provider-widget add/reconfigure. Provider add may ask the phone owner to approve binding or configuration. Does not permit configuration replace/seed/reset, tap or other UI injection, shell, app uninstall or other app actions, restart or safe-mode entry; those need their own explicit grants. | [dikciz_add_widget](command-reference.md#dikciz_add_widget), [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_config_validate](command-reference.md#dikciz_config_validate), [dikciz_grid_set](command-reference.md#dikciz_grid_set), [dikciz_home_get](command-reference.md#dikciz_home_get), [dikciz_launcher_catalogue](command-reference.md#dikciz_launcher_catalogue), [dikciz_page_manage](command-reference.md#dikciz_page_manage), [dikciz_provider_catalogue](command-reference.md#dikciz_provider_catalogue), [dikciz_provider_manage](command-reference.md#dikciz_provider_manage), [dikciz_select_page](command-reference.md#dikciz_select_page), [dikciz_theme_apply](command-reference.md#dikciz_theme_apply), [dikciz_widget_get](command-reference.md#dikciz_widget_get), [dikciz_widget_manage](command-reference.md#dikciz_widget_manage), [dikciz_widget_move](command-reference.md#dikciz_widget_move), [dikciz_widget_resize](command-reference.md#dikciz_widget_resize) |
+| `launcher.safeMode` | Restart into safe mode | Restart Frecency into safe mode only (restart with safeMode true). Does not permit a plain restart, leaving safe mode, or any other operation; a plain restart needs the explicit command.restart grant. | [dikciz_restart](command-reference.md#dikciz_restart) |
 
 ## Operation index
 
@@ -115,6 +118,7 @@ Basic device/control/authentication status, self access information and packaged
 | [configGet](#configget) | [dikciz_config_get](command-reference.md#dikciz_config_get) |
 | [configReplace](#configreplace) | [dikciz_config_replace](command-reference.md#dikciz_config_replace) |
 | [configSeed](#configseed) | [dikciz_config_seed](command-reference.md#dikciz_config_seed) |
+| [configValidate](#configvalidate) | [dikciz_config_validate](command-reference.md#dikciz_config_validate) |
 | [contentBatch](#contentbatch) | [dikciz_content_batch](command-reference.md#dikciz_content_batch) |
 | [contentQuery](#contentquery) | [dikciz_content_query](command-reference.md#dikciz_content_query) |
 | [contentWrite](#contentwrite) | [dikciz_content_write](command-reference.md#dikciz_content_write) |
@@ -181,6 +185,7 @@ Basic device/control/authentication status, self access information and packaged
 | [journeyRead](#journeyread) | [dikciz_journey_read](command-reference.md#dikciz_journey_read) |
 | [journeysList](#journeyslist) | [dikciz_journeys_list](command-reference.md#dikciz_journeys_list) |
 | [launchApp](#launchapp) | [dikciz_launch_app](command-reference.md#dikciz_launch_app) |
+| [launcherCatalogue](#launchercatalogue) | [dikciz_launcher_catalogue](command-reference.md#dikciz_launcher_catalogue) |
 | [launcherHandoff](#launcherhandoff) | [dikciz_launcher_handoff](command-reference.md#dikciz_launcher_handoff) |
 | [locationGet](#locationget) | [dikciz_location_get](command-reference.md#dikciz_location_get) |
 | [longPress](#longpress) | [dikciz_long_press](command-reference.md#dikciz_long_press) |
@@ -201,6 +206,9 @@ Basic device/control/authentication status, self access information and packaged
 | [notificationsList](#notificationslist) | [dikciz_notifications_list](command-reference.md#dikciz_notifications_list) |
 | [openAutomationSetup](#openautomationsetup) | [dikciz_open_automation_setup](command-reference.md#dikciz_open_automation_setup) |
 | [packageInfo](#packageinfo) | [dikciz_package_info](command-reference.md#dikciz_package_info) |
+| [pageManage](#pagemanage) | [dikciz_page_manage](command-reference.md#dikciz_page_manage) |
+| [providerCatalogue](#providercatalogue) | [dikciz_provider_catalogue](command-reference.md#dikciz_provider_catalogue) |
+| [providerManage](#providermanage) | [dikciz_provider_manage](command-reference.md#dikciz_provider_manage) |
 | [remoteAccessInfo](#remoteaccessinfo) | [dikciz_remote_access_info](command-reference.md#dikciz_remote_access_info) |
 | [remoteAuthDisable](#remoteauthdisable) | [dikciz_remote_auth_disable](command-reference.md#dikciz_remote_auth_disable) |
 | [remoteAuthEnable](#remoteauthenable) | [dikciz_remote_auth_enable](command-reference.md#dikciz_remote_auth_enable) |
@@ -259,6 +267,7 @@ Basic device/control/authentication status, self access information and packaged
 | [speechVoices](#speechvoices) | [dikciz_speech_voices](command-reference.md#dikciz_speech_voices) |
 | [systemSetting](#systemsetting) | [dikciz_system_setting](command-reference.md#dikciz_system_setting) |
 | [tap](#tap) | [dikciz_tap](command-reference.md#dikciz_tap) |
+| [themeApply](#themeapply) | [dikciz_theme_apply](command-reference.md#dikciz_theme_apply) |
 | [torchControl](#torchcontrol) | [dikciz_torch_control](command-reference.md#dikciz_torch_control) |
 | [uiDump](#uidump) | [dikciz_ui_dump](command-reference.md#dikciz_ui_dump) |
 | [usbDevices](#usbdevices) | [dikciz_usb_devices](command-reference.md#dikciz_usb_devices) |
@@ -268,6 +277,7 @@ Basic device/control/authentication status, self access information and packaged
 | [vibrationControl](#vibrationcontrol) | [dikciz_vibration_control](command-reference.md#dikciz_vibration_control) |
 | [waitFor](#waitfor) | [dikciz_wait_for](command-reference.md#dikciz_wait_for) |
 | [widgetGet](#widgetget) | [dikciz_widget_get](command-reference.md#dikciz_widget_get) |
+| [widgetManage](#widgetmanage) | [dikciz_widget_manage](command-reference.md#dikciz_widget_manage) |
 | [widgetMove](#widgetmove) | [dikciz_widget_move](command-reference.md#dikciz_widget_move) |
 | [widgetResize](#widgetresize) | [dikciz_widget_resize](command-reference.md#dikciz_widget_resize) |
 | [wifiConnectionStart](#wificonnectionstart) | [dikciz_wifi_connection_start](command-reference.md#dikciz_wifi_connection_start) |
@@ -333,13 +343,16 @@ MCP: [`dikciz_activity_read`](command-reference.md#dikciz_activity_read). The li
 
 ## addWidget
 
-Place one new item in the first fitting free cells of pageId, or the selected page when omitted. For appGroup, pass components from dikciz_app_catalogue and an optional title. Returns the saved address and cell. Rejects locked or full pages without writing.
+Place one new item in the first fitting free cells of pageId, or the selected page when omitted. For appGroup, pass components from dikciz_app_catalogue and an optional title. For html, packageId optionally instantiates a widget-library template from dikciz_launcher_catalogue. Returns the saved address and cell. Rejects locked or full pages without writing. Also covered by launcher.edit.
 
 MCP: [`dikciz_add_widget`](command-reference.md#dikciz_add_widget). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.addWidget` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.addWidget.widgetType.html` | widgetType=html | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.addWidget.widgetType.appGroup` | widgetType=appGroup | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.addWidget.widgetType.scriptDashboard` | widgetType=scriptDashboard | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## androidApiCallback
 
@@ -458,13 +471,15 @@ MCP: [`dikciz_app_action`](command-reference.md#dikciz_app_action). The linked r
 
 ## appCatalogue
 
-List the launcher app catalogue with stable semantic IDs, human labels, package names, and components, plus the supported app actions. An optional query filters on label and package name.
+List the launcher app catalogue with stable semantic IDs, human labels, package names, and components, plus the supported app actions. Optional query filters on label and package name; offset/limit page the result and sort/windowDays control foreground-usage ranking. Also covered by launcher.read and launcher.edit.
 
 MCP: [`dikciz_app_catalogue`](command-reference.md#dikciz_app_catalogue). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.appCatalogue` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.appCatalogue.sort.label` | sort=label | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.appCatalogue.sort.foreground` | sort=foreground | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## appIcon
 
@@ -866,6 +881,16 @@ MCP: [`dikciz_config_seed`](command-reference.md#dikciz_config_seed). The linked
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.configSeed` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## configValidate
+
+Dry-run the strict configuration parse and validation used by configReplace, without saving, rendering or activating anything. Returns valid with page/widget/script counts, or a configuration_invalid error. Works in safe mode and while storage access blocks the saved configuration. Also covered by launcher.read and launcher.edit.
+
+MCP: [`dikciz_config_validate`](command-reference.md#dikciz_config_validate). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.configValidate` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## contentBatch
 
@@ -1729,6 +1754,16 @@ MCP: [`dikciz_launch_app`](command-reference.md#dikciz_launch_app). The linked r
 | --- | --- | --- |
 | `command.launchApp` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## launcherCatalogue
+
+Read widget-library template packages (packageId, title, description, defaultSpan, heightMode), addable widget types, themes with the selected theme and its clean/modified/missing state, bundled/system/local font IDs and files, wallpaper files, and page/widget/title limits. Template source is not included; instantiate with dikciz_add_widget packageId. Also covered by launcher.read and launcher.edit.
+
+MCP: [`dikciz_launcher_catalogue`](command-reference.md#dikciz_launcher_catalogue). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.launcherCatalogue` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## launcherHandoff
 
 Acknowledge, release listener ownership and launch an installed Frecency release/debug package. Same-package requests do nothing. Verify the target after reconnecting; failed startup retries the original listener configuration.
@@ -1943,6 +1978,44 @@ MCP: [`dikciz_package_info`](command-reference.md#dikciz_package_info). The link
 | --- | --- | --- |
 | `command.packageInfo` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## pageManage
+
+Page structure management: create, delete (confirm true), rename, move, lock and setHome, with page locks and safe mode enforced. Also covered by launcher.edit. Sensitive on script/widget bridges: scripts need the commandLauncher policy grant; HTML widgets and custom apps are denied.
+
+MCP: [`dikciz_page_manage`](command-reference.md#dikciz_page_manage). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.pageManage` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.pageManage.action.create` | action=create | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.pageManage.action.delete` | action=delete | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.pageManage.action.rename` | action=rename | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.pageManage.action.move` | action=move | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.pageManage.action.lock` | action=lock | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.pageManage.action.setHome` | action=setHome | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## providerCatalogue
+
+List installed Android app-widget providers with provider component, package, label, description, minimum and target-cell sizes, and configurable/reconfigurable flags, paged with offset/limit. Also covered by launcher.read and launcher.edit.
+
+MCP: [`dikciz_provider_catalogue`](command-reference.md#dikciz_provider_catalogue). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.providerCatalogue` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## providerManage
+
+Add an Android provider widget through the native bind/configure flow (result state added, bind_approval_pending or configuration_pending) or reconfigure an existing provider widget. Also covered by launcher.edit. Sensitive on script/widget bridges: scripts need the commandLauncher policy grant; HTML widgets and custom apps are denied.
+
+MCP: [`dikciz_provider_manage`](command-reference.md#dikciz_provider_manage). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.providerManage` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.providerManage.action.add` | action=add | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.providerManage.action.reconfigure` | action=reconfigure | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## remoteAccessInfo
 
 Read the verified caller identity, effective grants, expiresAt, requestsPerMinute and exact smsAddresses restrictions. Restricted SMS reads require filter.address. Local owner bindings need no bearer token. Does not return credentials or verifiers.
@@ -2046,7 +2119,7 @@ MCP: [`dikciz_resource_usage`](command-reference.md#dikciz_resource_usage). The 
 
 ## restart
 
-Acknowledge, then recreate the launcher and listeners without killing the process or changing saved configuration. Reconnect and verify a new instanceId through dikciz_device_info.
+Acknowledge, then recreate the launcher and listeners without killing the process or changing saved configuration. Reconnect and verify a new instanceId through dikciz_device_info. safeMode true enters safe mode and requires the explicit launcher.safeMode grant instead of command.restart; a plain restart (including leaving safe mode) requires command.restart. Neither is part of launcher.edit. Sensitive on script/widget bridges: scripts need the commandLauncher policy grant; HTML widgets and custom apps are denied.
 
 MCP: [`dikciz_restart`](command-reference.md#dikciz_restart). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2566,6 +2639,16 @@ MCP: [`dikciz_tap`](command-reference.md#dikciz_tap). The linked reference conta
 | --- | --- | --- |
 | `command.tap` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## themeApply
+
+Apply a catalogue theme like the native theme picker, preserving style overrides on locked pages and locked widgets. Also covered by launcher.edit. Sensitive on script/widget bridges: scripts need the commandLauncher policy grant; HTML widgets and custom apps are denied.
+
+MCP: [`dikciz_theme_apply`](command-reference.md#dikciz_theme_apply). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.themeApply` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## torchControl
 
 Observe flash-camera torch state through bounded Android callbacks or submit on/off. Unknown and unavailable are explicit. Submission does not claim physical light verification.
@@ -2665,6 +2748,19 @@ MCP: [`dikciz_widget_get`](command-reference.md#dikciz_widget_get). The linked r
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.widgetGet` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## widgetManage
+
+Widget structure management: delete (confirm true), patch validated per widget type, and saveToLibrary for HTML widgets, with page/widget locks and safe mode enforced. Also covered by launcher.edit. Sensitive on script/widget bridges: scripts need the commandLauncher policy grant; HTML widgets and custom apps are denied.
+
+MCP: [`dikciz_widget_manage`](command-reference.md#dikciz_widget_manage). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.widgetManage` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.widgetManage.action.delete` | action=delete | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.widgetManage.action.patch` | action=patch | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.widgetManage.action.saveToLibrary` | action=saveToLibrary | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## widgetMove
 

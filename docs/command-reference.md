@@ -8,9 +8,9 @@ parent: "Remote control"
 
 # Command reference
 
-<!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. -->
+<!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. The launcher-management sections (page/widget/theme/provider/config-validate) and the addWidget/appCatalogue/restart updates were hand-edited in generator format ahead of the next device capture; discovery from the installed build remains authoritative. -->
 
-This reference contains 225 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 232 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -71,6 +71,11 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`clipboardSet`](#dikciz_clipboard_set) | [`dikciz_clipboard_set`](#dikciz_clipboard_set) |
 | [`configGet`](#dikciz_config_get) | [`dikciz_config_get`](#dikciz_config_get) |
 | [`configReplace`](#dikciz_config_replace) | [`dikciz_config_replace`](#dikciz_config_replace) |
+| [`configValidate`](#dikciz_config_validate) | [`dikciz_config_validate`](#dikciz_config_validate) |
+| [`launcherCatalogue`](#dikciz_launcher_catalogue) | [`dikciz_launcher_catalogue`](#dikciz_launcher_catalogue) |
+| [`pageManage`](#dikciz_page_manage) | [`dikciz_page_manage`](#dikciz_page_manage) |
+| [`providerCatalogue`](#dikciz_provider_catalogue) | [`dikciz_provider_catalogue`](#dikciz_provider_catalogue) |
+| [`providerManage`](#dikciz_provider_manage) | [`dikciz_provider_manage`](#dikciz_provider_manage) |
 | [`reset`](#dikciz_config_reset) | [`dikciz_config_reset`](#dikciz_config_reset) |
 | [`configSeed`](#dikciz_config_seed) | [`dikciz_config_seed`](#dikciz_config_seed) |
 | [`contentBatch`](#dikciz_content_batch) | [`dikciz_content_batch`](#dikciz_content_batch) |
@@ -216,6 +221,7 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`speechVoices`](#dikciz_speech_voices) | [`dikciz_speech_voices`](#dikciz_speech_voices) |
 | [`systemSetting`](#dikciz_system_setting) | [`dikciz_system_setting`](#dikciz_system_setting) |
 | [`tap`](#dikciz_tap) | [`dikciz_tap`](#dikciz_tap) |
+| [`themeApply`](#dikciz_theme_apply) | [`dikciz_theme_apply`](#dikciz_theme_apply) |
 | [`torchControl`](#dikciz_torch_control) | [`dikciz_torch_control`](#dikciz_torch_control) |
 | [`uiDump`](#dikciz_ui_dump) | [`dikciz_ui_dump`](#dikciz_ui_dump) |
 | [`usbDevices`](#dikciz_usb_devices) | [`dikciz_usb_devices`](#dikciz_usb_devices) |
@@ -225,6 +231,7 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`vibrationControl`](#dikciz_vibration_control) | [`dikciz_vibration_control`](#dikciz_vibration_control) |
 | [`waitFor`](#dikciz_wait_for) | [`dikciz_wait_for`](#dikciz_wait_for) |
 | [`widgetGet`](#dikciz_widget_get) | [`dikciz_widget_get`](#dikciz_widget_get) |
+| [`widgetManage`](#dikciz_widget_manage) | [`dikciz_widget_manage`](#dikciz_widget_manage) |
 | [`widgetMove`](#dikciz_widget_move) | [`dikciz_widget_move`](#dikciz_widget_move) |
 | [`widgetResize`](#dikciz_widget_resize) | [`dikciz_widget_resize`](#dikciz_widget_resize) |
 | [`wifiConnectionStart`](#dikciz_wifi_connection_start) | [`dikciz_wifi_connection_start`](#dikciz_wifi_connection_start) |
@@ -429,7 +436,7 @@ WebView invocation: `await dikciz.command("activityRead", fields)`. Headless Jav
 
 ## dikciz_add_widget
 
-Place one new item in the first fitting free cells of pageId, or the selected page when omitted. For appGroup, pass components from dikciz_app_catalogue and an optional title. Returns the saved address and cell. Rejects locked or full pages without writing.
+Place one new item in the first fitting free cells of pageId, or the selected page when omitted. For appGroup, pass components from dikciz_app_catalogue and an optional title. For html, packageId optionally instantiates a widget-library template from dikciz_launcher_catalogue (source, height mode and default span come from the template; title overrides its title). Returns the saved address and cell. Rejects locked or full pages without writing.
 
 Ordinary command: `addWidget`. [Token scope definitions](token-permissions.md#addwidget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -438,10 +445,11 @@ WebView invocation: `await dikciz.command("addWidget", fields)`. Headless JavaSc
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `components` | No | `array` | `Not declared` | Required for appGroup. Unique Android component strings from dikciz_app_catalogue, in display order. {"minItems": 1, "maxItems": 32} |
+| `components` | No | `array` | `Not declared` | Required for appGroup. Unique Android component strings from dikciz_app_catalogue, in display order. {"items": {"type": "string", "maxLength": 512}, "minItems": 1, "maxItems": 32} |
+| `packageId` | No | `string` | `Not declared` | Widget-library template package ID from dikciz_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package. {"maxLength": 80} |
 | `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from dikciz_snapshot. {"maximum": 256} |
 | `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
-| `widgetType` | Yes | `string` | `Not declared` | Item type to create: html, appGroup, or scriptDashboard. {"maximum": 256} |
+| `widgetType` | Yes | `string` | `Not declared` | Item type to create: html, appGroup, or scriptDashboard. {"enum": ["html", "appGroup", "scriptDashboard"], "maximum": 256} |
 
 
 
@@ -452,6 +460,11 @@ WebView invocation: `await dikciz.command("addWidget", fields)`. Headless JavaSc
     "widgetType": {
       "type": "string",
       "description": "Item type to create: html, appGroup, or scriptDashboard.",
+      "enum": [
+        "html",
+        "appGroup",
+        "scriptDashboard"
+      ],
       "maximum": 256
     },
     "pageId": {
@@ -473,6 +486,11 @@ WebView invocation: `await dikciz.command("addWidget", fields)`. Headless JavaSc
       },
       "minItems": 1,
       "maxItems": 32
+    },
+    "packageId": {
+      "type": "string",
+      "description": "Widget-library template package ID from dikciz_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package.",
+      "maxLength": 80
     },
     "autoRequestPermissions": {
       "type": "boolean",
@@ -1065,7 +1083,7 @@ WebView invocation: `await dikciz.command("appAction", fields)`. Headless JavaSc
 
 ## dikciz_app_catalogue
 
-List the launcher app catalogue with stable semantic IDs, human labels, package names, and components, plus the supported app actions. An optional query filters on label and package name.
+List the launcher app catalogue with stable semantic IDs, human labels, package names, and components, plus the supported app actions. Optional query filters on label and package name. offset/limit page the result (follow nextOffset while hasMore); entryCount is the full match count. sort is label (default) or foreground (descending foregroundMilliseconds over windowDays, default 7; falls back to label order with null values when usage access is missing).
 
 Ordinary command: `appCatalogue`. [Token scope definitions](token-permissions.md#appcatalogue). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -1074,7 +1092,11 @@ WebView invocation: `await dikciz.command("appCatalogue", fields)`. Headless Jav
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `limit` | No | `integer` | `512` | Maximum entries to return. Defaults to 512. {"minimum": 1, "maximum": 512, "default": 512} |
+| `offset` | No | `integer` | `0` | Entries to skip. Defaults to 0; follow nextOffset while hasMore. {"minimum": 0, "maximum": 100000, "default": 0} |
 | `query` | No | `string` | `Not declared` | Case-insensitive filter matched against the app label and its package name. {"maximum": 256} |
+| `sort` | No | `string` | `Not declared` | Sort order: label (default) or foreground (descending foregroundMilliseconds). {"enum": ["label", "foreground"], "maximum": 32} |
+| `windowDays` | No | `integer` | `7` | Foreground-usage window in days. Defaults to 7. {"minimum": 1, "maximum": 90, "default": 7} |
 
 
 
@@ -1086,6 +1108,36 @@ WebView invocation: `await dikciz.command("appCatalogue", fields)`. Headless Jav
       "type": "string",
       "description": "Case-insensitive filter matched against the app label and its package name.",
       "maximum": 256
+    },
+    "offset": {
+      "type": "integer",
+      "description": "Entries to skip. Defaults to 0; follow nextOffset while hasMore.",
+      "minimum": 0,
+      "maximum": 100000,
+      "default": 0
+    },
+    "limit": {
+      "type": "integer",
+      "description": "Maximum entries to return. Defaults to 512.",
+      "minimum": 1,
+      "maximum": 512,
+      "default": 512
+    },
+    "sort": {
+      "type": "string",
+      "description": "Sort order: label (default) or foreground (descending foregroundMilliseconds).",
+      "enum": [
+        "label",
+        "foreground"
+      ],
+      "maximum": 32
+    },
+    "windowDays": {
+      "type": "integer",
+      "description": "Foreground-usage window in days. Defaults to 7.",
+      "minimum": 1,
+      "maximum": 90,
+      "default": 7
     },
     "autoRequestPermissions": {
       "type": "boolean",
@@ -3346,6 +3398,42 @@ Validate, atomically save, and reload a complete Frecency configuration document
 Ordinary command: `configSeed`. [Token scope definitions](token-permissions.md#configseed). [Result envelope and task guides](developer-manual.md#result-contract).
 
 WebView invocation: `await dikciz.command("configSeed", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "configSeed"}))`. Lua: set `request.type = "configSeed"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `config` | Yes | `object` | `Not declared` | Complete Frecency configuration document. |
+
+
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "config": {
+      "type": "object",
+      "description": "Complete Frecency configuration document."
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "default": false
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "config"
+  ]
+}
+```
+
+## dikciz_config_validate
+
+Dry-run the strict configuration parse and validation used by configReplace, without saving, rendering or activating anything. Returns valid with page/widget/script counts, or a configuration_invalid error. Works in safe mode and while storage access blocks the saved configuration.
+
+Ordinary command: `configValidate`. [Token scope definitions](token-permissions.md#configvalidate). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("configValidate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "configValidate"}))`. Lua: set `request.type = "configValidate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -7080,6 +7168,34 @@ WebView invocation: `await dikciz.command("launcherHandoff", fields)`. Headless 
 }
 ```
 
+## dikciz_launcher_catalogue
+
+Read widget-library template packages (packageId, title, description, defaultSpan, heightMode), addable widget types, themes with the selected theme and its clean/modified/missing state, bundled/system/local font IDs and files, wallpaper files, and page/widget/title limits. Template source is not included; instantiate with dikciz_add_widget packageId.
+
+Ordinary command: `launcherCatalogue`. [Token scope definitions](token-permissions.md#launchercatalogue). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("launcherCatalogue", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "launcherCatalogue"}))`. Lua: set `request.type = "launcherCatalogue"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+
+
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "default": false
+    }
+  },
+  "additionalProperties": false
+}
+```
+
 ## dikciz_location_get
 
 Read a recent permitted location or wait for a bounded new fix. Returns age, accuracy and source. timeoutMilliseconds=0 reads cache only; unavailable is explicit.
@@ -7997,6 +8113,206 @@ WebView invocation: `await dikciz.command("packageInfo", fields)`. Headless Java
 }
 ```
 
+## dikciz_page_manage
+
+Page structure management. action create: optional pageId reference page (default selected), title, axis horizontal|vertical (default horizontal) and side before|after (default after); the new empty page is selected. delete: pageId and confirm true; refuses the last page, a locked page, or a page containing a locked widget; widgets on the page are deleted with it. rename: pageId and title. move: pageId and direction left|right|up|down, swapping with the neighbouring page. lock: pageId and locked. setHome: pageId. Locked pages refuse rename, move and delete. Blocked in safe mode. Returns the page record with address, position, lock, home/selected state and counts. Page moves change widget addresses; rediscover them with dikciz_home_get.
+
+Ordinary command: `pageManage`. [Token scope definitions](token-permissions.md#pagemanage). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("pageManage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "pageManage"}))`. Lua: set `request.type = "pageManage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `action` | Yes | `string` | `Not declared` | One of create, delete, rename, move, lock, or setHome. {"enum": ["create", "delete", "rename", "move", "lock", "setHome"], "maximum": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `axis` | No | `string` | `Not declared` | pageManage create axis: horizontal or vertical. Defaults to horizontal. {"maximum": 32} |
+| `confirm` | No | `boolean` | `Not declared` | Must be true for destructive actions (page/widget delete, replacing a library package). |
+| `direction` | No | `string` | `Not declared` | pageManage move direction: left, right, up, or down. {"maximum": 32} |
+| `locked` | No | `boolean` | `Not declared` | New lock state. Required for pageManage lock; optional patch field for widgetManage. |
+| `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from dikciz_snapshot. {"maximum": 256} |
+| `side` | No | `string` | `Not declared` | pageManage create side: before or after the rail extremity. Defaults to after. {"maximum": 32} |
+| `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
+
+
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "One of create, delete, rename, move, lock, or setHome.",
+      "enum": [
+        "create",
+        "delete",
+        "rename",
+        "move",
+        "lock",
+        "setHome"
+      ],
+      "maximum": 32
+    },
+    "pageId": {
+      "type": "string",
+      "description": "Stable Frecency page ID from dikciz_snapshot.",
+      "maximum": 256
+    },
+    "title": {
+      "type": "string",
+      "description": "Optional appGroup label. Omit it to use the default label.",
+      "maxLength": 8192
+    },
+    "axis": {
+      "type": "string",
+      "description": "pageManage create axis: horizontal or vertical. Defaults to horizontal.",
+      "maximum": 32
+    },
+    "side": {
+      "type": "string",
+      "description": "pageManage create side: before or after the rail extremity. Defaults to after.",
+      "maximum": 32
+    },
+    "direction": {
+      "type": "string",
+      "description": "pageManage move direction: left, right, up, or down.",
+      "maximum": 32
+    },
+    "locked": {
+      "type": "boolean",
+      "description": "New lock state. Required for pageManage lock; optional patch field for widgetManage."
+    },
+    "confirm": {
+      "type": "boolean",
+      "description": "Must be true for destructive actions (page/widget delete, replacing a library package)."
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "default": false
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "action"
+  ]
+}
+```
+
+## dikciz_provider_catalogue
+
+List installed Android app-widget providers with provider component, package, label, description, minimum and target-cell sizes, and configurable/reconfigurable flags. Optional query filters on label and package; offset/limit page the result (follow nextOffset while hasMore).
+
+Ordinary command: `providerCatalogue`. [Token scope definitions](token-permissions.md#providercatalogue). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("providerCatalogue", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "providerCatalogue"}))`. Lua: set `request.type = "providerCatalogue"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `limit` | No | `integer` | `512` | Maximum entries to return. Defaults to 512. {"minimum": 1, "maximum": 512, "default": 512} |
+| `offset` | No | `integer` | `0` | Entries to skip. Defaults to 0; follow nextOffset while hasMore. {"minimum": 0, "maximum": 100000, "default": 0} |
+| `query` | No | `string` | `Not declared` | Case-insensitive filter matched against the app label and its package name. {"maximum": 256} |
+
+
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "query": {
+      "type": "string",
+      "description": "Case-insensitive filter matched against the app label and its package name.",
+      "maximum": 256
+    },
+    "offset": {
+      "type": "integer",
+      "description": "Entries to skip. Defaults to 0; follow nextOffset while hasMore.",
+      "minimum": 0,
+      "maximum": 100000,
+      "default": 0
+    },
+    "limit": {
+      "type": "integer",
+      "description": "Maximum entries to return. Defaults to 512.",
+      "minimum": 1,
+      "maximum": 512,
+      "default": 512
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "default": false
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+## dikciz_provider_manage
+
+action add: provider component from dikciz_provider_catalogue, optional pageId (default selected) and title. Binding or provider configuration may need the phone owner's approval, so the result state is added, bind_approval_pending or configuration_pending; verify with dikciz_home_get before claiming the widget exists. Only one provider add may be pending. action reconfigure: widgetAddress of a provider widget with a configuration activity; opens it on the phone and reports configuration_pending. Locked pages/widgets refuse. Blocked in safe mode.
+
+Ordinary command: `providerManage`. [Token scope definitions](token-permissions.md#providermanage). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("providerManage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "providerManage"}))`. Lua: set `request.type = "providerManage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `action` | Yes | `string` | `Not declared` | One of add or reconfigure. {"enum": ["add", "reconfigure"], "maximum": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from dikciz_snapshot. {"maximum": 256} |
+| `provider` | No | `string` | `Not declared` | Provider component from dikciz_provider_catalogue, such as com.example/com.example.WidgetProvider. {"maximum": 512} |
+| `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
+| `widgetAddress` | No | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maximum": 256} |
+
+
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "One of add or reconfigure.",
+      "enum": [
+        "add",
+        "reconfigure"
+      ],
+      "maximum": 32
+    },
+    "provider": {
+      "type": "string",
+      "description": "Provider component from dikciz_provider_catalogue, such as com.example/com.example.WidgetProvider.",
+      "maximum": 512
+    },
+    "pageId": {
+      "type": "string",
+      "description": "Stable Frecency page ID from dikciz_snapshot.",
+      "maximum": 256
+    },
+    "title": {
+      "type": "string",
+      "description": "Optional appGroup label. Omit it to use the default label.",
+      "maxLength": 8192
+    },
+    "widgetAddress": {
+      "type": "string",
+      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
+      "maximum": 256
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "default": false
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "action"
+  ]
+}
+```
+
 ## dikciz_remote_access_info
 
 Read the verified caller identity, effective grants, expiresAt, requestsPerMinute and exact smsAddresses restrictions. Restricted SMS reads require filter.address. Local owner bindings need no bearer token. Does not return credentials or verifiers.
@@ -8330,7 +8646,7 @@ WebView invocation: `await dikciz.command("resourceUsage", fields)`. Headless Ja
 
 ## dikciz_restart
 
-Acknowledge, then recreate the launcher and listeners without killing the process or changing saved configuration. Reconnect and verify a new instanceId through dikciz_device_info.
+Acknowledge, then recreate the launcher and listeners without killing the process or changing saved configuration. Reconnect and verify a new instanceId through dikciz_device_info. safeMode true restarts into safe mode (bundled home page only, mutations blocked except recovery) and needs the explicit launcher.safeMode grant; a plain restart, including leaving safe mode with safeMode false, needs the explicit command.restart grant. Neither is part of launcher.edit.
 
 Ordinary command: `restart`. [Token scope definitions](token-permissions.md#restart). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -8339,6 +8655,7 @@ WebView invocation: `await dikciz.command("restart", fields)`. Headless JavaScri
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `safeMode` | No | `boolean` | `Not declared` | Restart into safe mode. Defaults to false. Entering safe mode needs the launcher.safeMode grant; leaving it needs command.restart. |
 
 
 
@@ -8346,6 +8663,10 @@ WebView invocation: `await dikciz.command("restart", fields)`. Headless JavaScri
 {
   "type": "object",
   "properties": {
+    "safeMode": {
+      "type": "boolean",
+      "description": "Restart into safe mode. Defaults to false. Entering safe mode needs the launcher.safeMode grant; leaving it needs command.restart."
+    },
     "autoRequestPermissions": {
       "type": "boolean",
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -10652,6 +10973,43 @@ WebView invocation: `await dikciz.command("tap", fields)`. Headless JavaScript: 
 }
 ```
 
+## dikciz_theme_apply
+
+Apply a themeId from dikciz_launcher_catalogue. Like the native theme picker this clears the launcher background, widget style defaults and per-widget style overrides, except overrides on locked pages and locked widgets are preserved and counted in preservedStyleOverrides. Blocked in safe mode.
+
+Ordinary command: `themeApply`. [Token scope definitions](token-permissions.md#themeapply). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("themeApply", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "themeApply"}))`. Lua: set `request.type = "themeApply"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `themeId` | Yes | `string` | `Not declared` | Theme ID from dikciz_launcher_catalogue. {"maximum": 256} |
+
+
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "themeId": {
+      "type": "string",
+      "description": "Theme ID from dikciz_launcher_catalogue.",
+      "maximum": 256
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "default": false
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "themeId"
+  ]
+}
+```
+
 ## dikciz_torch_control
 
 Observe flash-camera torch state through bounded Android callbacks or submit on/off. Unknown and unavailable are explicit. Submission does not claim physical light verification.
@@ -11148,6 +11506,110 @@ WebView invocation: `await dikciz.command("widgetGet", fields)`. Headless JavaSc
   },
   "additionalProperties": false,
   "required": [
+    "widgetAddress"
+  ]
+}
+```
+
+## dikciz_widget_manage
+
+Widget structure management by widgetAddress from dikciz_home_get or dikciz_widget_get. action delete: confirm true; provider widgets release their appWidgetId. action patch: at least one of title, enabled, locked, style (object, or null to clear the override), component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), components (appGroup only: 1 to 32 unique components in display order). Title patch also renames provider widgets. Fields invalid for the widget type are rejected. action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. A locked page or widget refuses delete and patch, except a patch whose only field is locked false. Blocked in safe mode.
+
+Ordinary command: `widgetManage`. [Token scope definitions](token-permissions.md#widgetmanage). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("widgetManage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "widgetManage"}))`. Lua: set `request.type = "widgetManage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `action` | Yes | `string` | `Not declared` | One of delete, patch, or saveToLibrary. {"enum": ["delete", "patch", "saveToLibrary"], "maximum": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `component` | No | `string` | `Not declared` | Flattened Android component from dikciz_app_catalogue, such as com.example/com.example.MainActivity. {"maximum": 512} |
+| `components` | No | `array` | `Not declared` | Required for appGroup. Unique Android component strings from dikciz_app_catalogue, in display order. {"items": {"type": "string", "maxLength": 512}, "minItems": 1, "maxItems": 32} |
+| `confirm` | No | `boolean` | `Not declared` | Must be true for destructive actions (page/widget delete, replacing a library package). |
+| `displayStyle` | No | `string` | `Not declared` | App widget display style: iconLabel, button, or buttonIconLabel. {"maximum": 32} |
+| `enabled` | No | `boolean` | `Not declared` | New enabled state for widgetManage patch. |
+| `locked` | No | `boolean` | `Not declared` | New lock state. Required for pageManage lock; optional patch field for widgetManage. |
+| `packageId` | No | `string` | `Not declared` | Widget-library template package ID from dikciz_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package. {"maxLength": 80} |
+| `style` | No | `object` | `Not declared` | Widget style override object in configuration style shape, or null to clear it. See dikciz_widget_get style output. |
+| `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
+| `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maximum": 256} |
+
+
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "One of delete, patch, or saveToLibrary.",
+      "enum": [
+        "delete",
+        "patch",
+        "saveToLibrary"
+      ],
+      "maximum": 32
+    },
+    "widgetAddress": {
+      "type": "string",
+      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
+      "maximum": 256
+    },
+    "confirm": {
+      "type": "boolean",
+      "description": "Must be true for destructive actions (page/widget delete, replacing a library package)."
+    },
+    "title": {
+      "type": "string",
+      "description": "Optional appGroup label. Omit it to use the default label.",
+      "maxLength": 8192
+    },
+    "enabled": {
+      "type": "boolean",
+      "description": "New enabled state for widgetManage patch."
+    },
+    "locked": {
+      "type": "boolean",
+      "description": "New lock state. Required for pageManage lock; optional patch field for widgetManage."
+    },
+    "style": {
+      "type": "object",
+      "description": "Widget style override object in configuration style shape, or null to clear it. See dikciz_widget_get style output."
+    },
+    "component": {
+      "type": "string",
+      "description": "Flattened Android component from dikciz_app_catalogue, such as com.example/com.example.MainActivity.",
+      "maximum": 512
+    },
+    "displayStyle": {
+      "type": "string",
+      "description": "App widget display style: iconLabel, button, or buttonIconLabel.",
+      "maximum": 32
+    },
+    "components": {
+      "type": "array",
+      "description": "Required for appGroup. Unique Android component strings from dikciz_app_catalogue, in display order.",
+      "items": {
+        "type": "string",
+        "maxLength": 512
+      },
+      "minItems": 1,
+      "maxItems": 32
+    },
+    "packageId": {
+      "type": "string",
+      "description": "Widget-library template package ID from dikciz_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package.",
+      "maxLength": 80
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "default": false
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "action",
     "widgetAddress"
   ]
 }
