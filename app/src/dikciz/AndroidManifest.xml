@@ -179,6 +179,19 @@
             android:exported="false"
             android:foregroundServiceType="specialUse" />
 
+        <!-- Keepalive for the MCP/WebSocket control listeners, which live in
+             the home activity: without a foreground service the cached
+             launcher process is killed while other apps are foreground and
+             both listeners die with it. specialUse reuses the existing
+             FOREGROUND_SERVICE_SPECIAL_USE permission; no new permission. -->
+        <service
+            android:name=".dikciz.DikcizControlPlaneService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Owner-enabled local MCP and WebSocket control listeners for the launcher, kept reachable while other apps are foreground" />
+        </service>
+
         <service
             android:name=".dikciz.DikcizAutomationService"
             android:exported="false"
@@ -197,7 +210,7 @@
             android:excludeFromRecents="true"
             android:exported="true"
             android:launchMode="singleTask"
-            android:theme="@style/LauncherTheme">
+            android:theme="@style/DikcizHomeTheme">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 

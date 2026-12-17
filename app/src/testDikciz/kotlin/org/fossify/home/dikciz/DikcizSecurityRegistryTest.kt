@@ -11,14 +11,30 @@ import org.junit.Test
  */
 class DikcizSecurityRegistryTest {
     @Test
-    fun registryCovers226CommandTypesPlusLocalCells() {
+    fun registryCovers228CommandTypesPlusLocalCells() {
         val types = DikcizCommandRegistry.CELLS.map { it.type }.toSet()
-        assertEquals(228, types.size)
+        assertEquals(230, types.size)
         assertEquals(
             setOf("customAppMotion", "customAppLog"),
             types.intersect(DikcizCommandRegistry.LOCAL_TYPES),
         )
         assertTrue(DikcizCommandRegistry.CELLS.size >= 550)
+    }
+
+    @Test
+    fun chromeCellsAreLauncherBucketAndDeniedToPlacedContent() {
+        val get = DikcizCommandRegistry.CELLS.single { it.type == "chromeGet" }
+        val set = DikcizCommandRegistry.CELLS.single { it.type == "chromeSet" }
+        for (cell in listOf(get, set)) {
+            assertEquals("LAUNCHER", cell.bucket)
+            assertEquals("commandLauncher", cell.scriptGrant)
+            assertFalse(cell.widgetAllowed)
+            assertFalse(cell.customAppAllowed)
+        }
+        assertTrue(get.safeModeAllowed)
+        assertTrue(get.readOnly)
+        assertFalse(set.safeModeAllowed)
+        assertFalse(set.readOnly)
     }
 
     @Test

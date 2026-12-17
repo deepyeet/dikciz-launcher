@@ -68,6 +68,8 @@ internal object DikcizRemotePolicy {
     const val PERMISSION_LAUNCHER_READ = "launcher.read"
     const val PERMISSION_LAUNCHER_EDIT = "launcher.edit"
     const val PERMISSION_LAUNCHER_SAFE_MODE = "launcher.safeMode"
+    const val PERMISSION_LAUNCHER_READ_V2 = "launcher.read.v2"
+    const val PERMISSION_LAUNCHER_EDIT_V2 = "launcher.edit.v2"
     const val ACTION_CATALOG = "catalog"
     const val ACTION_LIST = "list"
     const val ACTION_CREATE = "create"
@@ -135,6 +137,13 @@ internal object DikcizRemotePolicy {
             "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue", "dikciz_app_catalogue", "dikciz_config_validate",
             "dikciz_page_manage", "dikciz_widget_manage", "dikciz_theme_apply", "dikciz_provider_manage",
             "dikciz_add_widget", "dikciz_grid_set", "dikciz_widget_move", "dikciz_widget_resize", "dikciz_select_page"),
+        grant(PERMISSION_LAUNCHER_READ_V2, "Read launcher structure and chrome", "Everything launcher.read permits, plus reading the native chrome configuration (dock mode and count, page-indicator mode, chrome shortcuts) with dikciz_chrome_get. The chrome read returns configuration only, never the dock app list or usage data. launcher.read itself is unchanged and does not include the chrome read.",
+            "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue", "dikciz_app_catalogue", "dikciz_config_validate", "dikciz_chrome_get"),
+        grant(PERMISSION_LAUNCHER_EDIT_V2, "Edit launcher structure and chrome", "Everything launcher.edit permits, plus reading and setting the native chrome configuration (dock mode and count, page-indicator mode, chrome shortcuts) with dikciz_chrome_get and dikciz_chrome_set. launcher.edit itself is unchanged and does not include chrome access; those need this bundle or the explicit command.chromeGet and command.chromeSet grants.",
+            "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue", "dikciz_app_catalogue", "dikciz_config_validate",
+            "dikciz_page_manage", "dikciz_widget_manage", "dikciz_theme_apply", "dikciz_provider_manage",
+            "dikciz_add_widget", "dikciz_grid_set", "dikciz_widget_move", "dikciz_widget_resize", "dikciz_select_page",
+            "dikciz_chrome_get", "dikciz_chrome_set"),
         grant(PERMISSION_LAUNCHER_SAFE_MODE, "Restart into safe mode", "Restart Frecency into safe mode only (restart with safeMode true). Does not permit a plain restart, leaving safe mode, or any other operation; a plain restart needs the explicit command.restart grant.",
             "dikciz_restart"),
     )

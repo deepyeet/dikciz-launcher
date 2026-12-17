@@ -24,4 +24,18 @@
         <item name="android:textStyle">bold</item>
     </style>
 
+    <!--
+        The inherited LauncherTheme is transparent with the system wallpaper
+        showing through, so returning home could flash black or the raw
+        wallpaper before the first Dikciz frame drew. The home activity
+        paints its own opaque background; naming it as the window background
+        makes the starting and return window match the theme instead. The
+        activity also recolours the window background to the selected
+        theme colour at runtime.
+    -->
+    <style name="DikcizHomeTheme" parent="@style/LauncherTheme">
+        <item name="android:windowBackground">@color/dikciz_background</item>
+        <item name="android:windowShowWallpaper">false</item>
+    </style>
+
 </resources>

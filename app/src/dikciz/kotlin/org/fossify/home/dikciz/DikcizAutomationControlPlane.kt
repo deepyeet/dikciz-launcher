@@ -86,6 +86,24 @@ internal class DikcizAutomationControlPlane(
     private val revision = AtomicLong()
     private val isRunning = AtomicBoolean()
 
+    /**
+     * Invoked when the accept loop gives up after repeated failures, so the
+     * owner can rebind both listeners instead of leaving a bound socket
+     * nobody accepts on.
+     */
+    @Volatile
+    var onAcceptFailure: (() -> Unit)? = null
+
+    @Volatile
+    private var acceptThread: Thread? = null
+
+    /** True only while the socket is bound and the accept loop is alive. */
+    fun isListening(): Boolean =
+        isRunning.get() &&
+            serverSocket?.isBound == true &&
+            serverSocket?.isClosed == false &&
+            acceptThread?.isAlive == true
+
     @Volatile
     private var serverSocket: ServerSocket? = null
 
@@ -185,18 +203,38 @@ internal class DikcizAutomationControlPlane(
     }
 
     private fun acceptClients() {
+        acceptThread = Thread.currentThread()
+        var consecutiveFailures = 0
         while (isRunning.get()) {
             val socket = try {
                 serverSocket?.accept() ?: return
             } catch (exception: Exception) {
-                if (isRunning.get()) {
-                    logger.warn(
-                        EVENT_ACCEPT_FAILED,
-                        mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
-                    )
+                if (!isRunning.get() || serverSocket?.isClosed != false) {
+                    return
                 }
-                return
+                // A transient accept failure (file-descriptor pressure is
+                // the usual cause) must not end the loop: the socket stays
+                // bound, connects queue unanswered, and the backend reads
+                // as a sustained 502. Back off and keep accepting; only a
+                // persistent failure escalates to a full rebind.
+                consecutiveFailures += 1
+                logger.warn(
+                    EVENT_ACCEPT_FAILED,
+                    mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+                )
+                if (consecutiveFailures >= MAXIMUM_ACCEPT_FAILURES) {
+                    onAcceptFailure?.invoke()
+                    return
+                }
+                try {
+                    Thread.sleep(acceptBackoffMilliseconds(consecutiveFailures))
+                } catch (interrupted: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return
+                }
+                continue
             }
+            consecutiveFailures = 0
             if (clients.size >= MAXIMUM_CLIENT_COUNT) {
                 socket.close()
                 logger.warn(EVENT_CLIENT_REJECTED, mapOf(FIELD_REASON to REASON_CLIENT_LIMIT))
@@ -205,6 +243,12 @@ internal class DikcizAutomationControlPlane(
             workerPool?.execute { handleClient(socket) } ?: socket.close()
         }
     }
+
+    private fun acceptBackoffMilliseconds(failures: Int): Long =
+        minOf(
+            ACCEPT_BACKOFF_BASE_MILLISECONDS shl failures.coerceAtMost(ACCEPT_BACKOFF_MAX_SHIFT),
+            ACCEPT_BACKOFF_MAX_MILLISECONDS,
+        )
 
     private fun handleClient(socket: Socket) {
         val client = ClientConnection(socket, remoteAccessAuth)
@@ -941,6 +985,8 @@ internal class DikcizAutomationControlPlane(
                 request.requireBoundedString(KEY_COMPONENT, MAXIMUM_COMPONENT_CHARACTERS)
             }
             TYPE_HOME_GET -> Unit
+            TYPE_CHROME_GET -> Unit
+            TYPE_CHROME_SET -> validateChromeSet(request)
             TYPE_WIDGET_GET -> request.requireBoundedString(
                 KEY_WIDGET_ADDRESS,
                 MAXIMUM_SEMANTIC_ID_CHARACTERS,
@@ -961,6 +1007,62 @@ internal class DikcizAutomationControlPlane(
                 if (intentType !in SUPPORTED_INTENT_TYPES) {
                     throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, MESSAGE_INVALID_INTENT_TYPE)
                 }
+            }
+        }
+    }
+
+    /**
+     * Chrome settings are convenience configuration, but the boundary is
+     * still strict: at least one field, known enum values only, bounded
+     * dock count, and shortcuts parsed by the same codec that guards the
+     * configuration file.
+     */
+    private fun validateChromeSet(request: JSONObject) {
+        val fields = listOf(KEY_DOCK_MODE, KEY_DOCK_COUNT, KEY_PAGE_INDICATOR_MODE, KEY_CHROME_SHORTCUTS)
+        if (fields.none { request.has(it) }) {
+            throw DikcizAutomationRequestException(
+                ERROR_VALIDATION_FAILED,
+                "chromeSet requires at least one of dockMode, dockCount, " +
+                    "pageIndicatorMode, chromeShortcuts",
+            )
+        }
+        if (request.has(KEY_DOCK_MODE)) {
+            val value = request.requireBoundedString(KEY_DOCK_MODE, MAXIMUM_CHROME_VALUE_CHARACTERS)
+            if (DikcizDockMode.fromPersistedValue(value) == null) {
+                throw DikcizAutomationRequestException(
+                    ERROR_VALIDATION_FAILED,
+                    "field dockMode must be static, recents or frecency",
+                )
+            }
+        }
+        if (request.has(KEY_DOCK_COUNT)) {
+            request.requireBoundedInt(
+                KEY_DOCK_COUNT,
+                DikcizChromeConfiguration.MINIMUM_DOCK_COUNT,
+                DikcizChromeConfiguration.MAXIMUM_DOCK_COUNT,
+            )
+        }
+        if (request.has(KEY_PAGE_INDICATOR_MODE)) {
+            val value = request.requireBoundedString(
+                KEY_PAGE_INDICATOR_MODE,
+                MAXIMUM_CHROME_VALUE_CHARACTERS,
+            )
+            if (DikcizPageIndicatorMode.fromPersistedValue(value) == null) {
+                throw DikcizAutomationRequestException(
+                    ERROR_VALIDATION_FAILED,
+                    "field pageIndicatorMode must be auto, compact, overlay, autoHide or hidden",
+                )
+            }
+        }
+        if (request.has(KEY_CHROME_SHORTCUTS)) {
+            val shortcuts = request.requireArray(KEY_CHROME_SHORTCUTS)
+            try {
+                DikcizChromeCodec.parseShortcuts(shortcuts, KEY_CHROME_SHORTCUTS)
+            } catch (exception: HomeConfigException) {
+                throw DikcizAutomationRequestException(
+                    ERROR_VALIDATION_FAILED,
+                    exception.message ?: "chromeShortcuts is invalid",
+                )
             }
         }
     }
@@ -1546,6 +1648,10 @@ internal class DikcizAutomationControlPlane(
         const val KEY_DIRECTION = "direction"
         const val KEY_PACKAGE_ID = "packageId"
         const val KEY_THEME_ID = "themeId"
+        const val KEY_DOCK_MODE = DikcizChromeCodec.DOCK_MODE_KEY
+        const val KEY_DOCK_COUNT = DikcizChromeCodec.DOCK_COUNT_KEY
+        const val KEY_PAGE_INDICATOR_MODE = DikcizChromeCodec.PAGE_INDICATOR_MODE_KEY
+        const val KEY_CHROME_SHORTCUTS = DikcizChromeCodec.CHROME_SHORTCUTS_KEY
         const val KEY_PROVIDER = "provider"
         const val KEY_STYLE = "style"
         const val KEY_DISPLAY_STYLE = "displayStyle"
@@ -1627,6 +1733,13 @@ internal class DikcizAutomationControlPlane(
         const val TYPE_ACCESSIBILITY_ACTION = "accessibilityAction"
         const val TYPE_ADD_WIDGET = "addWidget"
         const val TYPE_GRID_SET = "gridSet"
+        const val TYPE_CHROME_GET = "chromeGet"
+        const val TYPE_CHROME_SET = "chromeSet"
+        const val MAXIMUM_CHROME_VALUE_CHARACTERS = 32
+        const val MAXIMUM_ACCEPT_FAILURES = 8
+        const val ACCEPT_BACKOFF_BASE_MILLISECONDS = 125L
+        const val ACCEPT_BACKOFF_MAX_MILLISECONDS = 5_000L
+        const val ACCEPT_BACKOFF_MAX_SHIFT = 5
         const val TYPE_APP_ACTION = "appAction"
         const val TYPE_APP_CATALOGUE = "appCatalogue"
         const val TYPE_OPEN_AUTOMATION_SETUP = "openAutomationSetup"
@@ -1780,6 +1893,15 @@ internal class DikcizAutomationControlPlane(
                 KEY_ROWS,
                 KEY_GAP_DP,
                 KEY_OUTER_PADDING_DP,
+            ),
+            TYPE_CHROME_GET to setOf(KEY_REQUEST_ID, KEY_TYPE),
+            TYPE_CHROME_SET to setOf(
+                KEY_REQUEST_ID,
+                KEY_TYPE,
+                KEY_DOCK_MODE,
+                KEY_DOCK_COUNT,
+                KEY_PAGE_INDICATOR_MODE,
+                KEY_CHROME_SHORTCUTS,
             ),
             TYPE_WIDGET_MOVE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_WIDGET_ADDRESS, KEY_CELL),
             TYPE_WIDGET_RESIZE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_WIDGET_ADDRESS, KEY_CELL),

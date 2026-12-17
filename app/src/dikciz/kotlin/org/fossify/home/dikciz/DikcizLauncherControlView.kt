@@ -1,13 +1,15 @@
 package org.fossify.home.dikciz
 
 import android.content.Context
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.View
-import android.widget.Button
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import org.fossify.home.R
 
@@ -67,125 +69,113 @@ internal enum class DikcizLauncherControlAction(
     ;
 }
 
+/**
+ * The bottom chrome row: an ordered list of mini-shortcuts (built-in
+ * launcher actions or apps) from `launcher.chrome.chromeShortcuts`. The
+ * activity resolves labels, icons and callbacks; this view only renders.
+ *
+ * Each button is an [ImageButton] with scaleType CENTER over an exact-size
+ * rasterized glyph. The previous Button with a compound drawable and empty
+ * text laid the glyph out as icon-plus-empty-text, which sat left of centre
+ * in the pill; CENTER over a bitmap whose intrinsic size is the glyph size
+ * centres it exactly, including the 108dp-intrinsic brand mark.
+ */
 internal class DikcizLauncherControlView @JvmOverloads constructor(
     context: Context,
     attributes: AttributeSet? = null,
     defaultStyleAttribute: Int = 0,
 ) : LinearLayout(context, attributes, defaultStyleAttribute) {
-    var onControlsRequested: (() -> Unit)? = null
-    var onPageSearchRequested: (() -> Unit)? = null
-    var onAppDrawerRequested: (() -> Unit)? = null
+    internal data class Entry(
+        val label: String,
+        val icon: Drawable?,
+        val semanticID: String,
+        val onSelected: () -> Unit,
+    )
 
-    val pageSearchButton: Button
-    val appDrawerButton: Button
-    val controlButton: Button
-    val assistantButton: Button
-    var onAssistantRequested: (() -> Unit)? = null
+    private var entries: List<Entry> = emptyList()
+    private var areControlsVisible = true
+
+    /** Buttons parallel to the last [setEntries] call, for semantic registration. */
+    var buttons: List<ImageButton> = emptyList()
+        private set
 
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        pageSearchButton = createPillButton(
-            iconResourceID = R.drawable.dikciz_icon_search,
-            descriptionResourceID = R.string.dikciz_page_search_open_description,
-            // The shared glyph ships muted for the app drawer's search field, which
-            // reads as disabled against the chrome pill.
-            iconTintColorResourceID = R.color.dikciz_foreground,
-        ) { onPageSearchRequested?.invoke() }
-        controlButton = createPillButton(
-            iconResourceID = R.drawable.dikciz_brand_mark,
-            descriptionResourceID = R.string.dikciz_launcher_control_open_description,
-        ) { onControlsRequested?.invoke() }
-        appDrawerButton = createPillButton(
-            iconResourceID = R.drawable.dikciz_icon_route_app_drawer,
-            descriptionResourceID = R.string.dikciz_launcher_control_app_drawer,
-        ) { onAppDrawerRequested?.invoke() }
-        // Opens the Muse app (com.facebook.aura); the home activity owns
-        // the launch intent and the not-installed fallback.
-        assistantButton = createPillButton(
-            iconResourceID = R.drawable.dikciz_icon_assistant,
-            descriptionResourceID = R.string.dikciz_assistant_open,
-            iconSizeDp = ASSISTANT_ICON_DP,
-        ) { onAssistantRequested?.invoke() }
-        addView(appDrawerButton, pillLayoutParameters())
-        addView(pageSearchButton, pillLayoutParameters())
-        addView(assistantButton, pillLayoutParameters())
-        addView(controlButton, pillLayoutParameters())
+    }
+
+    fun setEntries(newEntries: List<Entry>) {
+        entries = newEntries
+        removeAllViews()
+        buttons = newEntries.map { entry ->
+            createPillButton(entry).also { button ->
+                addView(button, pillLayoutParameters())
+            }
+        }
+        updateVisibility()
     }
 
     fun setControlsVisible(areControlsVisible: Boolean) {
-        visibility = if (areControlsVisible) View.VISIBLE else View.GONE
+        this.areControlsVisible = areControlsVisible
+        updateVisibility()
     }
 
-    private fun createPillButton(
-        iconResourceID: Int,
-        descriptionResourceID: Int,
-        iconTintColorResourceID: Int = NO_TINT,
-        iconSizeDp: Int = CONTROL_ICON_SIZE_DP,
-        onSelected: () -> Unit,
-    ): Button {
-        return Button(context).apply {
-            backgroundTintList = null
-            val surface = requireNotNull(context.getDrawable(R.drawable.dikciz_control_pill))
-            val feedback = requireNotNull(context.getDrawable(R.drawable.dikciz_drawer_row))
-            background = InsetDrawable(LayerDrawable(arrayOf(surface, feedback)), densityPixels(CONTROL_INSET_DP))
-            gravity = Gravity.CENTER
-            minHeight = densityPixels(CONTROL_SIZE_DP)
-            minimumHeight = densityPixels(CONTROL_SIZE_DP)
-            minWidth = densityPixels(CONTROL_SIZE_DP)
-            minimumWidth = densityPixels(CONTROL_SIZE_DP)
-            setPadding(
-                densityPixels(HORIZONTAL_PADDING_DP),
-                NO_SIZE,
-                densityPixels(HORIZONTAL_PADDING_DP),
-                NO_SIZE,
-            )
-            contentDescription = context.getString(descriptionResourceID)
-            setCompoundDrawablesRelative(
-                pillIcon(iconResourceID, iconTintColorResourceID, iconSizeDp),
-                null,
-                null,
-                null,
-            )
-            // The pill carries no text, so an icon-to-text gap would only pad one side and
-            // push the mark off centre.
-            compoundDrawablePadding = NO_SIZE
-            setOnClickListener { onSelected() }
+    private fun updateVisibility() {
+        visibility = if (areControlsVisible && entries.isNotEmpty()) {
+            View.VISIBLE
+        } else {
+            View.GONE
         }
     }
 
-    /**
-     * Returns a pill-sized copy of a shared vector, recoloured when the caller names a
-     * tint. The originals declare their own intrinsic size, the brand mark at 108dp, so
-     * the copy is mutated before resizing to keep every other user of the same vector
-     * unchanged. A multi-colour mark such as the brand mark passes no tint, because a
-     * tint would flatten it to one solid shape.
-     */
-    private fun pillIcon(iconResourceID: Int, tintColorResourceID: Int, iconSizeDp: Int): Drawable? {
-        return context.getDrawable(iconResourceID)?.mutate()?.apply {
-            val iconSizePixels = densityPixels(iconSizeDp)
-            setBounds(NO_SIZE, NO_SIZE, iconSizePixels, iconSizePixels)
-            if (tintColorResourceID != NO_TINT) {
-                setTint(context.getColor(tintColorResourceID))
-            }
+    private fun createPillButton(entry: Entry): ImageButton {
+        return ImageButton(context).apply {
+            backgroundTintList = null
+            val surface = requireNotNull(context.getDrawable(R.drawable.dikciz_control_pill))
+            val feedback = requireNotNull(context.getDrawable(R.drawable.dikciz_drawer_row))
+            background = InsetDrawable(
+                LayerDrawable(arrayOf(surface, feedback)),
+                densityPixels(CONTROL_INSET_DP),
+            )
+            scaleType = ImageView.ScaleType.CENTER
+            setPadding(NO_SIZE, NO_SIZE, NO_SIZE, NO_SIZE)
+            contentDescription = entry.label
+            entry.icon?.let { icon -> setImageDrawable(icon) }
+            setOnClickListener { entry.onSelected() }
         }
     }
 
     private fun pillLayoutParameters(): LayoutParams {
-        return LayoutParams(LayoutParams.WRAP_CONTENT, densityPixels(CONTROL_SIZE_DP))
+        val size = densityPixels(CONTROL_SIZE_DP)
+        return LayoutParams(size, size)
     }
 
     private fun densityPixels(valueDP: Int): Int {
         return (valueDP * resources.displayMetrics.density).toInt()
     }
 
-    private companion object {
-        const val ASSISTANT_ICON_DP = 20
+    internal companion object {
         const val CONTROL_SIZE_DP = 48
-        const val CONTROL_INSET_DP = 8
-        const val CONTROL_ICON_SIZE_DP = 16
-        const val HORIZONTAL_PADDING_DP = 8
-        const val NO_SIZE = 0
-        const val NO_TINT = 0
+        private const val CONTROL_INSET_DP = 8
+        private const val NO_SIZE = 0
     }
+}
+
+/**
+ * Rasterizes a chrome glyph resource to an exact-size bitmap drawable so an
+ * ImageButton with scaleType CENTER centres it. A multi-colour mark such as
+ * the brand mark passes no tint, because a tint would flatten it.
+ */
+internal fun chromeGlyphDrawable(
+    context: Context,
+    iconResourceID: Int,
+    sizePixels: Int,
+    tintColorResourceID: Int = 0,
+): Drawable? {
+    val drawable = context.getDrawable(iconResourceID) ?: return null
+    val tint = if (tintColorResourceID != 0) context.getColor(tintColorResourceID) else null
+    return BitmapDrawable(
+        context.resources,
+        rasterizeDrawable(drawable, sizePixels, tint),
+    )
 }

@@ -61,6 +61,25 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
             requestLayout()
             invalidate()
     }
+    /**
+     * Compact rails (the compact, overlay and auto-hide chrome modes) draw
+     * smaller dots on a thinner rail so the dots stop taking a full 48dp
+     * band of the home screen. The full-size rail keeps 48dp targets.
+     */
+    var isCompact: Boolean = false
+        set(value) {
+            if (field == value) {
+                return
+            }
+            field = value
+            val minimum = densityPixels(
+                if (value) COMPACT_MINIMUM_TOUCH_SIZE_DP else MINIMUM_TOUCH_SIZE_DP,
+            )
+            minimumHeight = minimum
+            minimumWidth = minimum
+            requestLayout()
+            invalidate()
+        }
     var onPageSelectionRequested: ((Int) -> Unit)? = null
     var onPageEdgeLongPressed: ((PageInsertionSide) -> Unit)? = null
     var onInteraction: ((PageIndicatorInteraction) -> Unit)? = null
@@ -420,11 +439,14 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
         return (selectedPageIndex - count / 2).coerceIn(0, pageTitles.size - count)
     }
 
-    private fun dotGap(): Float = densityPixels(DOT_GAP_DP).toFloat()
+    private fun dotGap(): Float =
+        densityPixels(if (isCompact) COMPACT_DOT_GAP_DP else DOT_GAP_DP.toFloat())
 
-    private fun activeDotRadius(): Float = densityPixels(ACTIVE_DOT_RADIUS_DP).toFloat()
+    private fun activeDotRadius(): Float =
+        densityPixels(if (isCompact) COMPACT_ACTIVE_DOT_RADIUS_DP else ACTIVE_DOT_RADIUS_DP.toFloat())
 
-    private fun inactiveDotRadius(): Float = densityPixels(INACTIVE_DOT_RADIUS_DP).toFloat()
+    private fun inactiveDotRadius(): Float =
+        densityPixels(if (isCompact) COMPACT_INACTIVE_DOT_RADIUS_DP else INACTIVE_DOT_RADIUS_DP.toFloat())
 
     private fun pageSwitchThreshold(): Float {
         return max(densityPixels(PAGE_SWITCH_THRESHOLD_DP), touchSlop * TOUCH_SLOP_MULTIPLIER).toFloat()
@@ -459,8 +481,16 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
         return (dp * resources.displayMetrics.density).toInt()
     }
 
+    private fun densityPixels(dp: Float): Float {
+        return dp * resources.displayMetrics.density
+    }
+
     private companion object {
         const val ACTIVE_DOT_RADIUS_DP = 5
+        const val COMPACT_ACTIVE_DOT_RADIUS_DP = 3.5F
+        const val COMPACT_DOT_GAP_DP = 10F
+        const val COMPACT_INACTIVE_DOT_RADIUS_DP = 2F
+        const val COMPACT_MINIMUM_TOUCH_SIZE_DP = 24
         const val DOT_GAP_DP = 14
         const val FIRST_PAGE_POSITION = 1
         const val INACTIVE_DOT_RADIUS_DP = 3

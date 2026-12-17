@@ -1,0 +1,179 @@
+package org.fossify.home.dikciz
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+class DikcizChromeTest {
+    @Test
+    fun absentChromeNamespaceUsesDefaults() {
+        val configuration = DikcizChromeCodec.parseOptional(JSONObject(), "launcher")
+        assertEquals(DikcizDockMode.Recents, configuration.dockMode)
+        assertEquals(DikcizChromeConfiguration.DEFAULT_DOCK_COUNT, configuration.dockCount)
+        assertEquals(DikcizPageIndicatorMode.Compact, configuration.pageIndicatorMode)
+        assertEquals(
+            listOf(
+                DikcizChromeAction.AppDrawer,
+                DikcizChromeAction.PageSearch,
+                DikcizChromeAction.Assistant,
+                DikcizChromeAction.LauncherControl,
+            ),
+            configuration.chromeShortcuts.map { it.action },
+        )
+    }
+
+    @Test
+    fun chromeRoundTripsThroughJson() {
+        val configuration = DikcizChromeConfiguration(
+            dockMode = DikcizDockMode.Frecency,
+            dockCount = 4,
+            pageIndicatorMode = DikcizPageIndicatorMode.Overlay,
+            chromeShortcuts = listOf(
+                DikcizChromeShortcut.app("com.example.app/.MainActivity", "Example"),
+                DikcizChromeShortcut.action(DikcizChromeAction.LauncherControl),
+            ),
+        )
+        val launcher = JSONObject().put(
+            DikcizChromeCodec.CHROME_KEY,
+            with(DikcizChromeCodec) { configuration.toJson() },
+        )
+        assertEquals(configuration, DikcizChromeCodec.parseOptional(launcher, "launcher"))
+    }
+
+    @Test
+    fun strictCodecRejectsUnknownKeysValuesAndBounds() {
+        assertChromeRejected("""{"chrome":{"dockMode":"sometimes"}}""")
+        assertChromeRejected("""{"chrome":{"pageIndicatorMode":"tiny"}}""")
+        assertChromeRejected("""{"chrome":{"dockCount":0}}""")
+        assertChromeRejected("""{"chrome":{"dockCount":9}}""")
+        assertChromeRejected("""{"chrome":{"dockCount":2.5}}""")
+        assertChromeRejected("""{"chrome":{"surprise":true}}""")
+        assertChromeRejected("""{"chrome":{"chromeShortcuts":[{"kind":"app"}]}}""")
+        assertChromeRejected(
+            """{"chrome":{"chromeShortcuts":[{"kind":"app","component":"not a component"}]}}""",
+        )
+        assertChromeRejected(
+            """{"chrome":{"chromeShortcuts":[{"kind":"action","action":"explode"}]}}""",
+        )
+        assertChromeRejected(
+            """{"chrome":{"chromeShortcuts":[{"kind":"action","action":"assistant","component":"a.b/.C"}]}}""",
+        )
+        val tooMany = JSONArray()
+        repeat(DikcizChromeConfiguration.MAXIMUM_CHROME_SHORTCUTS + 1) {
+            tooMany.put(JSONObject().put("kind", "action").put("action", "assistant"))
+        }
+        assertChromeRejected(
+            JSONObject().put("chrome", JSONObject().put("chromeShortcuts", tooMany)).toString(),
+        )
+    }
+
+    @Test
+    fun emptyShortcutsAreAllowed() {
+        val launcher = JSONObject("""{"chrome":{"chromeShortcuts":[]}}""")
+        assertTrue(
+            DikcizChromeCodec.parseOptional(launcher, "launcher").chromeShortcuts.isEmpty(),
+        )
+    }
+
+    @Test
+    fun recentsRankingIsLastForegroundFirstAndExcludesLauncher() {
+        val now = 1_000_000L
+        val samples = listOf(
+            sample("com.example.old", now - 60_000, resumeCount = 50),
+            sample("com.example.new", now - 1_000, resumeCount = 1),
+            sample("eu.psyb0t.dikciz.launcher", now, resumeCount = 99),
+            sample("com.example.future", now + 1_000, resumeCount = 1),
+        )
+        val ranked = DikcizDockRanking.rank(
+            samples,
+            DikcizDockMode.Recents,
+            count = 6,
+            nowMilliseconds = now,
+            excludedPackages = setOf("eu.psyb0t.dikciz.launcher"),
+        )
+        assertEquals(
+            listOf("com.example.new", "com.example.old"),
+            ranked.map { it.packageName },
+        )
+    }
+
+    @Test
+    fun frecencyPrefersFrequentRecentOverOneOffAndDecays() {
+        val now = 100L * 24 * 60 * 60 * 1000
+        val hour = 60L * 60 * 1000
+        val daily = sample(
+            "com.example.daily",
+            now - 2 * hour,
+            resumeCount = 40,
+            foregroundMilliseconds = 300 * 60_000L,
+        )
+        val oneOff = sample("com.example.oneoff", now - hour, resumeCount = 1)
+        val staleFrequent = sample(
+            "com.example.stale",
+            now - 14 * 24 * hour,
+            resumeCount = 40,
+            foregroundMilliseconds = 300 * 60_000L,
+        )
+        val ranked = DikcizDockRanking.rank(
+            listOf(oneOff, staleFrequent, daily),
+            DikcizDockMode.Frecency,
+            count = 6,
+            nowMilliseconds = now,
+            excludedPackages = emptySet(),
+        )
+        assertEquals("com.example.daily", ranked.first().packageName)
+        assertTrue(
+            DikcizDockRanking.frecencyScore(daily, now) >
+                DikcizDockRanking.frecencyScore(staleFrequent, now),
+        )
+        assertEquals(
+            emptyList<DikcizDockUsageSample>(),
+            DikcizDockRanking.rank(
+                listOf(daily),
+                DikcizDockMode.Static,
+                count = 6,
+                nowMilliseconds = now,
+                excludedPackages = emptySet(),
+            ),
+        )
+    }
+
+    @Test
+    fun widgetOriginsAreStableIsolatedAndUnresolvable() {
+        val widget = DikcizWidgetOrigin.host(DikcizWidgetOriginKind.Widget, "clock")
+        assertEquals(widget, DikcizWidgetOrigin.host(DikcizWidgetOriginKind.Widget, "clock"))
+        assertNotEquals(widget, DikcizWidgetOrigin.host(DikcizWidgetOriginKind.Widget, "weather"))
+        assertNotEquals(widget, DikcizWidgetOrigin.host(DikcizWidgetOriginKind.CustomApp, "clock"))
+        assertNotEquals(widget, DikcizWidgetOrigin.host(DikcizWidgetOriginKind.Preview, "clock"))
+        assertTrue(widget.endsWith(".invalid"))
+        assertTrue(
+            DikcizWidgetOrigin.origin(DikcizWidgetOriginKind.Widget, "clock")
+                .startsWith("https://"),
+        )
+    }
+
+    private fun sample(
+        packageName: String,
+        lastResumed: Long,
+        resumeCount: Int,
+        foregroundMilliseconds: Long = 0,
+    ): DikcizDockUsageSample = DikcizDockUsageSample(
+        packageName = packageName,
+        lastResumedMilliseconds = lastResumed,
+        resumeCount = resumeCount,
+        foregroundMilliseconds = foregroundMilliseconds,
+    )
+
+    private fun assertChromeRejected(launcherJson: String) {
+        try {
+            DikcizChromeCodec.parseOptional(JSONObject(launcherJson), "launcher")
+            fail("expected rejection: $launcherJson")
+        } catch (expected: HomeConfigException) {
+            // Strict boundary held.
+        }
+    }
+}

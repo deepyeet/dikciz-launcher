@@ -1,6 +1,8 @@
 package org.fossify.home.dikciz
 
+import android.content.ComponentName
 import android.content.Context
+import android.graphics.drawable.Drawable
 import android.graphics.Typeface
 import android.text.Editable
 import android.text.InputType
@@ -39,6 +41,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     var onCloseRequested: (() -> Unit)? = null
     var onRowBound: ((DikcizLaunchableApp, View, View) -> Unit)? = null
     var onResultsRendered: ((Int) -> Unit)? = null
+
+    /** Resolves a row icon at the requested pixel size; backed by the icon cache. */
+    var iconProvider: ((ComponentName, Int) -> Drawable?)? = null
 
     val searchInput: EditText
     val closeButton: ImageButton
@@ -366,7 +371,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             val overflow = row.getChildAt(ROW_OVERFLOW_INDEX) as ImageButton
             val label = labels.getChildAt(LABEL_TITLE_INDEX) as TextView
             val packageLabel = labels.getChildAt(LABEL_PACKAGE_INDEX) as TextView
-            icon.setImageDrawable(application.icon)
+            icon.setImageDrawable(
+                iconProvider?.invoke(application.component, densityPixels(ROW_ICON_SIZE_DP)),
+            )
             label.text = application.label
             packageLabel.text = application.component.packageName
             row.contentDescription = context.getString(

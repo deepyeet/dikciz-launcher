@@ -1,0 +1,100 @@
+package org.fossify.home.dikciz
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.util.LruCache
+
+/**
+ * Bounded raster cache for app icons. Before this, every catalogue load ran
+ * `loadIcon` for every launcher activity and every tile render decoded its
+ * icon again, so opening the drawer or returning home re-decoded the same
+ * drawables. Icons are rasterized once per component and display size and
+ * shared as bitmaps; package add/remove/replace evicts that package.
+ *
+ * A missing component is cached as a miss too, so an unavailable dock or
+ * shortcut slot does not pay a PackageManager exception on every render.
+ */
+internal class DikcizAppIconCache(context: Context) {
+    private val appContext = context.applicationContext
+
+    private data class Entry(val bitmap: Bitmap?)
+
+    private val cache = object : LruCache<String, Entry>(MAXIMUM_CACHE_BYTES) {
+        override fun sizeOf(key: String, value: Entry): Int =
+            value.bitmap?.byteCount ?: MISS_ENTRY_BYTES
+    }
+
+    /** Icon for one activity component at exactly [sizePixels], or null. */
+    fun icon(component: ComponentName, sizePixels: Int): Drawable? {
+        val bitmap = bitmap(component.flattenToString(), sizePixels) {
+            appContext.packageManager.getActivityIcon(component)
+        } ?: return null
+        return BitmapDrawable(appContext.resources, bitmap)
+    }
+
+    /** Application icon for a package, used when no activity is known. */
+    fun packageIcon(packageName: String, sizePixels: Int): Drawable? {
+        val bitmap = bitmap("package:$packageName", sizePixels) {
+            appContext.packageManager.getApplicationIcon(packageName)
+        } ?: return null
+        return BitmapDrawable(appContext.resources, bitmap)
+    }
+
+    fun evictPackage(packageName: String) {
+        val prefix = "$packageName/"
+        val packageKey = "package:$packageName"
+        cache.snapshot().keys
+            .filter { key -> key.startsWith(prefix) || key == packageKey || key.startsWith("$packageKey@") }
+            .forEach(cache::remove)
+    }
+
+    fun clear() {
+        cache.evictAll()
+    }
+
+    private fun bitmap(key: String, sizePixels: Int, load: () -> Drawable): Bitmap? {
+        val sizedKey = "$key@$sizePixels"
+        cache.get(sizedKey)?.let { return it.bitmap }
+        val bitmap = try {
+            rasterizeDrawable(load(), sizePixels)
+        } catch (exception: PackageManager.NameNotFoundException) {
+            null
+        } catch (exception: SecurityException) {
+            null
+        }
+        cache.put(sizedKey, Entry(bitmap))
+        return bitmap
+    }
+
+    private companion object {
+        const val MAXIMUM_CACHE_BYTES = 8 * 1024 * 1024
+        const val MISS_ENTRY_BYTES = 64
+    }
+}
+
+/**
+ * Rasterizes [drawable] into a square bitmap of [sizePixels]. Used for app
+ * icons and for chrome glyphs, where an exact-size bitmap lets an
+ * ImageButton with scaleType CENTER centre the glyph precisely instead of
+ * the old compound-drawable-with-empty-text layout that sat left of centre.
+ */
+internal fun rasterizeDrawable(
+    drawable: Drawable,
+    sizePixels: Int,
+    tintColor: Int? = null,
+): Bitmap {
+    val size = sizePixels.coerceAtLeast(1)
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val copy = drawable.constantState?.newDrawable()?.mutate() ?: drawable.mutate()
+    if (tintColor != null) {
+        copy.setTint(tintColor)
+    }
+    copy.setBounds(0, 0, size, size)
+    copy.draw(Canvas(bitmap))
+    return bitmap
+}

@@ -1,0 +1,459 @@
+package org.fossify.home.dikciz
+
+import kotlin.math.exp
+import kotlin.math.ln
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Convenience configuration for the native chrome around the page grid: the
+ * dynamic dock row, the page-indicator rails and the bottom mini-shortcut
+ * row. It lives in the public configuration under `launcher.chrome`, a
+ * sibling of the strict `launcher.home` object, so older builds preserve it
+ * verbatim as an unknown launcher namespace and simply render their fixed
+ * chrome. Nothing here is security policy: a shortcut only launches an app
+ * or a built-in launcher action when the owner taps it, exactly like an
+ * app widget already could.
+ */
+internal enum class DikcizDockMode(val persistedValue: String) {
+    /** No native dock row; any dock is ordinary page widgets, as before. */
+    Static("static"),
+
+    /** Most recently foregrounded apps first, from usage-access events. */
+    Recents("recents"),
+
+    /** Frequency-plus-recency score over the same usage window. */
+    Frecency("frecency"),
+    ;
+
+    companion object {
+        fun fromPersistedValue(value: String): DikcizDockMode? =
+            entries.firstOrNull { it.persistedValue == value }
+    }
+}
+
+internal enum class DikcizPageIndicatorMode(val persistedValue: String) {
+    /** Full-thickness rails, collapsed when an axis has fewer than two pages. */
+    Auto("auto"),
+
+    /** Thin rails with smaller dots; still collapsed below two pages. */
+    Compact("compact"),
+
+    /** Thin rails drawn over the page canvas, taking no layout space. */
+    Overlay("overlay"),
+
+    /** Thin rails that fade out shortly after each page change. */
+    AutoHide("autoHide"),
+
+    /** No rails at all; page creation stays in the launcher control sheet. */
+    Hidden("hidden"),
+    ;
+
+    companion object {
+        fun fromPersistedValue(value: String): DikcizPageIndicatorMode? =
+            entries.firstOrNull { it.persistedValue == value }
+    }
+}
+
+internal enum class DikcizChromeAction(val persistedValue: String) {
+    AppDrawer("appDrawer"),
+    PageSearch("pageSearch"),
+    Assistant("assistant"),
+    LauncherControl("launcherControl"),
+    ;
+
+    companion object {
+        fun fromPersistedValue(value: String): DikcizChromeAction? =
+            entries.firstOrNull { it.persistedValue == value }
+    }
+}
+
+internal enum class DikcizChromeShortcutKind(val persistedValue: String) {
+    App("app"),
+    Action("action"),
+    ;
+
+    companion object {
+        fun fromPersistedValue(value: String): DikcizChromeShortcutKind? =
+            entries.firstOrNull { it.persistedValue == value }
+    }
+}
+
+internal data class DikcizChromeShortcut(
+    val kind: DikcizChromeShortcutKind,
+    val component: String? = null,
+    val action: DikcizChromeAction? = null,
+    val label: String? = null,
+) {
+    companion object {
+        fun app(component: String, label: String? = null): DikcizChromeShortcut =
+            DikcizChromeShortcut(DikcizChromeShortcutKind.App, component = component, label = label)
+
+        fun action(action: DikcizChromeAction, label: String? = null): DikcizChromeShortcut =
+            DikcizChromeShortcut(DikcizChromeShortcutKind.Action, action = action, label = label)
+    }
+}
+
+internal data class DikcizChromeConfiguration(
+    val dockMode: DikcizDockMode = DikcizDockMode.Recents,
+    val dockCount: Int = DEFAULT_DOCK_COUNT,
+    val pageIndicatorMode: DikcizPageIndicatorMode = DikcizPageIndicatorMode.Compact,
+    val chromeShortcuts: List<DikcizChromeShortcut> = DEFAULT_SHORTCUTS,
+) {
+    companion object {
+        const val DEFAULT_DOCK_COUNT = 6
+        const val MINIMUM_DOCK_COUNT = 1
+        const val MAXIMUM_DOCK_COUNT = 8
+        const val MAXIMUM_CHROME_SHORTCUTS = 8
+
+        /** The four fixed buttons the chrome row shipped with, in order. */
+        val DEFAULT_SHORTCUTS: List<DikcizChromeShortcut> = listOf(
+            DikcizChromeShortcut.action(DikcizChromeAction.AppDrawer),
+            DikcizChromeShortcut.action(DikcizChromeAction.PageSearch),
+            DikcizChromeShortcut.action(DikcizChromeAction.Assistant),
+            DikcizChromeShortcut.action(DikcizChromeAction.LauncherControl),
+        )
+    }
+}
+
+/**
+ * Strict JSON boundary for `launcher.chrome`, mirroring
+ * [DikcizLauncherBackgroundCodec]: unknown keys, unknown enum values and
+ * out-of-range numbers reject the whole configuration document instead of
+ * being silently dropped, so a typo cannot quietly reset the owner's chrome.
+ */
+internal object DikcizChromeCodec {
+    const val CHROME_KEY = "chrome"
+    const val DOCK_MODE_KEY = "dockMode"
+    const val DOCK_COUNT_KEY = "dockCount"
+    const val PAGE_INDICATOR_MODE_KEY = "pageIndicatorMode"
+    const val CHROME_SHORTCUTS_KEY = "chromeShortcuts"
+
+    private const val KIND_KEY = "kind"
+    private const val COMPONENT_KEY = "component"
+    private const val ACTION_KEY = "action"
+    private const val LABEL_KEY = "label"
+    private const val MAXIMUM_LABEL_CHARACTERS = 64
+    private const val MAXIMUM_COMPONENT_CHARACTERS = 512
+    private const val MAXIMUM_ENUM_CHARACTERS = 32
+
+    private val CHROME_KEYS = setOf(
+        DOCK_MODE_KEY,
+        DOCK_COUNT_KEY,
+        PAGE_INDICATOR_MODE_KEY,
+        CHROME_SHORTCUTS_KEY,
+    )
+    private val SHORTCUT_KEYS = setOf(KIND_KEY, COMPONENT_KEY, ACTION_KEY, LABEL_KEY)
+
+    fun parseOptional(launcher: JSONObject, context: String): DikcizChromeConfiguration {
+        if (!launcher.has(CHROME_KEY)) {
+            return DikcizChromeConfiguration()
+        }
+        val chromeContext = "$context.$CHROME_KEY"
+        val document = launcher.opt(CHROME_KEY) as? JSONObject
+            ?: throw HomeConfigException("$chromeContext must be an object")
+        document.requireOnlyChromeKeys(CHROME_KEYS, chromeContext)
+        val defaults = DikcizChromeConfiguration()
+        val configuration = DikcizChromeConfiguration(
+            dockMode = document.optionalEnum(DOCK_MODE_KEY, chromeContext, defaults.dockMode) {
+                DikcizDockMode.fromPersistedValue(it)
+            },
+            dockCount = document.optionalDockCount(chromeContext, defaults.dockCount),
+            pageIndicatorMode = document.optionalEnum(
+                PAGE_INDICATOR_MODE_KEY,
+                chromeContext,
+                defaults.pageIndicatorMode,
+            ) { DikcizPageIndicatorMode.fromPersistedValue(it) },
+            chromeShortcuts = if (document.has(CHROME_SHORTCUTS_KEY)) {
+                parseShortcuts(
+                    document.opt(CHROME_SHORTCUTS_KEY) as? JSONArray
+                        ?: throw HomeConfigException(
+                            "$chromeContext.$CHROME_SHORTCUTS_KEY must be an array",
+                        ),
+                    "$chromeContext.$CHROME_SHORTCUTS_KEY",
+                )
+            } else {
+                defaults.chromeShortcuts
+            },
+        )
+        validate(configuration, chromeContext)
+        return configuration
+    }
+
+    fun parseShortcuts(array: JSONArray, context: String): List<DikcizChromeShortcut> {
+        if (array.length() > DikcizChromeConfiguration.MAXIMUM_CHROME_SHORTCUTS) {
+            throw HomeConfigException(
+                "$context must contain at most " +
+                    "${DikcizChromeConfiguration.MAXIMUM_CHROME_SHORTCUTS} shortcuts",
+            )
+        }
+        return List(array.length()) { index ->
+            parseShortcut(array.opt(index), "$context[$index]")
+        }
+    }
+
+    fun validate(configuration: DikcizChromeConfiguration, context: String) {
+        if (configuration.dockCount !in
+            DikcizChromeConfiguration.MINIMUM_DOCK_COUNT..
+            DikcizChromeConfiguration.MAXIMUM_DOCK_COUNT
+        ) {
+            throw HomeConfigException(
+                "$context.$DOCK_COUNT_KEY must be between " +
+                    "${DikcizChromeConfiguration.MINIMUM_DOCK_COUNT} and " +
+                    "${DikcizChromeConfiguration.MAXIMUM_DOCK_COUNT}",
+            )
+        }
+        if (configuration.chromeShortcuts.size >
+            DikcizChromeConfiguration.MAXIMUM_CHROME_SHORTCUTS
+        ) {
+            throw HomeConfigException(
+                "$context.$CHROME_SHORTCUTS_KEY must contain at most " +
+                    "${DikcizChromeConfiguration.MAXIMUM_CHROME_SHORTCUTS} shortcuts",
+            )
+        }
+        configuration.chromeShortcuts.forEachIndexed { index, shortcut ->
+            validateShortcut(shortcut, "$context.$CHROME_SHORTCUTS_KEY[$index]")
+        }
+    }
+
+    fun DikcizChromeConfiguration.toJson(): JSONObject = JSONObject()
+        .put(DOCK_MODE_KEY, dockMode.persistedValue)
+        .put(DOCK_COUNT_KEY, dockCount)
+        .put(PAGE_INDICATOR_MODE_KEY, pageIndicatorMode.persistedValue)
+        .put(CHROME_SHORTCUTS_KEY, JSONArray().apply {
+            chromeShortcuts.forEach { shortcut -> put(shortcut.toJson()) }
+        })
+
+    /** Flat result document shared by the chromeGet and chromeSet commands. */
+    fun DikcizChromeConfiguration.toResultJson(usageAccessAvailable: Boolean): JSONObject =
+        toJson().put("usageAccessAvailable", usageAccessAvailable)
+
+    private fun DikcizChromeShortcut.toJson(): JSONObject = JSONObject()
+        .put(KIND_KEY, kind.persistedValue)
+        .apply {
+            component?.let { put(COMPONENT_KEY, it) }
+            action?.let { put(ACTION_KEY, it.persistedValue) }
+            label?.let { put(LABEL_KEY, it) }
+        }
+
+    private fun parseShortcut(value: Any?, context: String): DikcizChromeShortcut {
+        val document = value as? JSONObject
+            ?: throw HomeConfigException("$context must be an object")
+        document.requireOnlyChromeKeys(SHORTCUT_KEYS, context)
+        val kindValue = document.requireBoundedString(KIND_KEY, context)
+        val kind = DikcizChromeShortcutKind.fromPersistedValue(kindValue)
+            ?: throw HomeConfigException("$context.$KIND_KEY has an unknown kind")
+        val shortcut = when (kind) {
+            DikcizChromeShortcutKind.App -> {
+                if (document.has(ACTION_KEY)) {
+                    throw HomeConfigException("$context.$ACTION_KEY is only valid for action shortcuts")
+                }
+                DikcizChromeShortcut.app(
+                    component = document.requireBoundedString(
+                        COMPONENT_KEY,
+                        context,
+                        MAXIMUM_COMPONENT_CHARACTERS,
+                    ),
+                    label = document.optionalLabel(context),
+                )
+            }
+            DikcizChromeShortcutKind.Action -> {
+                if (document.has(COMPONENT_KEY)) {
+                    throw HomeConfigException(
+                        "$context.$COMPONENT_KEY is only valid for app shortcuts",
+                    )
+                }
+                val actionValue = document.requireBoundedString(ACTION_KEY, context)
+                val action = DikcizChromeAction.fromPersistedValue(actionValue)
+                    ?: throw HomeConfigException("$context.$ACTION_KEY has an unknown action")
+                DikcizChromeShortcut.action(action, document.optionalLabel(context))
+            }
+        }
+        validateShortcut(shortcut, context)
+        return shortcut
+    }
+
+    private fun validateShortcut(shortcut: DikcizChromeShortcut, context: String) {
+        when (shortcut.kind) {
+            DikcizChromeShortcutKind.App -> {
+                val component = shortcut.component
+                    ?: throw HomeConfigException("$context.$COMPONENT_KEY is required")
+                if (shortcut.action != null) {
+                    throw HomeConfigException("$context.$ACTION_KEY is only valid for action shortcuts")
+                }
+                if (component.length > MAXIMUM_COMPONENT_CHARACTERS ||
+                    !isValidComponentString(component)
+                ) {
+                    throw HomeConfigException("$context.$COMPONENT_KEY must be an Android component")
+                }
+            }
+            DikcizChromeShortcutKind.Action -> {
+                if (shortcut.action == null) {
+                    throw HomeConfigException("$context.$ACTION_KEY is required")
+                }
+                if (shortcut.component != null) {
+                    throw HomeConfigException(
+                        "$context.$COMPONENT_KEY is only valid for app shortcuts",
+                    )
+                }
+            }
+        }
+        shortcut.label?.let { label ->
+            if (label.isBlank() || label.length > MAXIMUM_LABEL_CHARACTERS ||
+                label.any { it.isISOControl() }
+            ) {
+                throw HomeConfigException(
+                    "$context.$LABEL_KEY must contain 1 to $MAXIMUM_LABEL_CHARACTERS " +
+                        "printable characters",
+                )
+            }
+        }
+    }
+
+    /**
+     * Flattened component shape (`package/class` or `package/.Class`)
+     * without depending on Android classes, so the codec stays unit
+     * testable on the JVM. Anything accepted here also unflattens.
+     */
+    private fun isValidComponentString(component: String): Boolean {
+        val separator = component.indexOf('/')
+        if (separator <= 0 || separator == component.lastIndex) {
+            return false
+        }
+        val packageName = component.substring(0, separator)
+        val className = component.substring(separator + 1)
+        if (className.contains('/')) {
+            return false
+        }
+        val packageValid = packageName.all { it.isLetterOrDigit() || it == '_' || it == '.' } &&
+            !packageName.startsWith('.') && !packageName.endsWith('.') &&
+            !packageName.contains("..")
+        val classValid = className.all {
+            it.isLetterOrDigit() || it == '_' || it == '.' || it == '$'
+        } && className.any { it.isLetter() || it == '_' }
+        return packageValid && classValid
+    }
+
+    private fun <T> JSONObject.optionalEnum(
+        key: String,
+        context: String,
+        defaultValue: T,
+        parse: (String) -> T?,
+    ): T {
+        if (!has(key)) {
+            return defaultValue
+        }
+        val value = requireBoundedString(key, context)
+        return parse(value)
+            ?: throw HomeConfigException("$context.$key has an unknown value")
+    }
+
+    private fun JSONObject.optionalDockCount(context: String, defaultValue: Int): Int {
+        if (!has(DOCK_COUNT_KEY)) {
+            return defaultValue
+        }
+        val value = opt(DOCK_COUNT_KEY)
+        if (value !is Number || value.toDouble() != value.toInt().toDouble()) {
+            throw HomeConfigException("$context.$DOCK_COUNT_KEY must be an integer")
+        }
+        return value.toInt()
+    }
+
+    private fun JSONObject.optionalLabel(context: String): String? {
+        if (!has(LABEL_KEY)) {
+            return null
+        }
+        return requireBoundedString(LABEL_KEY, context, MAXIMUM_LABEL_CHARACTERS)
+    }
+
+    private fun JSONObject.requireBoundedString(
+        key: String,
+        context: String,
+        maximumLength: Int = MAXIMUM_ENUM_CHARACTERS,
+    ): String {
+        val value = opt(key)
+        if (value !is String || value.isBlank() || value.length > maximumLength ||
+            value.any { it.isISOControl() }
+        ) {
+            throw HomeConfigException("$context.$key must be a bounded string")
+        }
+        return value
+    }
+
+    private fun JSONObject.requireOnlyChromeKeys(allowed: Set<String>, context: String) {
+        val iterator = keys()
+        while (iterator.hasNext()) {
+            val key = iterator.next()
+            if (key !in allowed) {
+                throw HomeConfigException("$context has an unknown key: $key")
+            }
+        }
+    }
+}
+
+/** One package's usage summary over the dock window, before ranking. */
+internal data class DikcizDockUsageSample(
+    val packageName: String,
+    val lastResumedMilliseconds: Long,
+    val resumeCount: Int,
+    val foregroundMilliseconds: Long,
+)
+
+/**
+ * Pure dock ranking so the ordering rules are unit-testable without Android
+ * usage access. The native dock is first-party UI: usage samples never reach
+ * HTML widgets or custom apps, which T1a denies `DATA_READ.usage`.
+ */
+internal object DikcizDockRanking {
+    private const val RECENCY_HALF_LIFE_HOURS = 72.0
+    private const val MILLISECONDS_PER_HOUR = 3_600_000.0
+    private const val MILLISECONDS_PER_MINUTE = 60_000.0
+    private const val FOREGROUND_WEIGHT = 0.5
+
+    fun rank(
+        samples: List<DikcizDockUsageSample>,
+        mode: DikcizDockMode,
+        count: Int,
+        nowMilliseconds: Long,
+        excludedPackages: Set<String>,
+    ): List<DikcizDockUsageSample> {
+        if (mode == DikcizDockMode.Static || count <= 0) {
+            return emptyList()
+        }
+        val eligible = samples.filter { sample ->
+            sample.packageName !in excludedPackages &&
+                sample.lastResumedMilliseconds > 0 &&
+                sample.lastResumedMilliseconds <= nowMilliseconds
+        }
+        val ordered = when (mode) {
+            DikcizDockMode.Recents -> eligible.sortedWith(
+                compareByDescending<DikcizDockUsageSample> { it.lastResumedMilliseconds }
+                    .thenBy { it.packageName },
+            )
+            DikcizDockMode.Frecency -> eligible.sortedWith(
+                compareByDescending<DikcizDockUsageSample> {
+                    frecencyScore(it, nowMilliseconds)
+                }.thenByDescending { it.lastResumedMilliseconds }
+                    .thenBy { it.packageName },
+            )
+            DikcizDockMode.Static -> emptyList()
+        }
+        return ordered.take(count)
+    }
+
+    /**
+     * Simple frecency: log-scaled frequency (resumes plus foreground
+     * minutes) decayed with a 72-hour half-life from the last resume. A
+     * daily app therefore outranks a one-off opened an hour ago, and an app
+     * untouched for a week needs roughly four times the frequency to tie.
+     * Weight tuning is a later tranche; this only needs to be sane.
+     */
+    fun frecencyScore(sample: DikcizDockUsageSample, nowMilliseconds: Long): Double {
+        val frequency = ln(1.0 + sample.resumeCount.coerceAtLeast(0)) +
+            FOREGROUND_WEIGHT *
+            ln(1.0 + sample.foregroundMilliseconds.coerceAtLeast(0) / MILLISECONDS_PER_MINUTE)
+        val ageHours = (nowMilliseconds - sample.lastResumedMilliseconds)
+            .coerceAtLeast(0) / MILLISECONDS_PER_HOUR
+        return frequency * exp(-ageHours / RECENCY_HALF_LIFE_HOURS * ln(2.0))
+    }
+}

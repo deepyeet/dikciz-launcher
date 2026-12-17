@@ -22,6 +22,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -94,7 +95,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-class DikcizHomeActivity : Activity() {
+class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private data class ScriptDashboardRunStatusTextTag(
         val scriptID: String,
         val field: ScriptDashboardRunStatusField,
@@ -115,6 +116,14 @@ class DikcizHomeActivity : Activity() {
         override fun onReceive(context: Context, intent: Intent) {
             val packageName = intent.data?.schemeSpecificPart ?: return
             if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false) && intent.action != Intent.ACTION_PACKAGE_REPLACED) return
+            // A package change can rename, re-icon or remove any app the
+            // catalogue, group previews, chrome shortcuts and dock show.
+            appIconCache.evictPackage(packageName)
+            synchronized(appCatalogueLock) {
+                cachedLaunchableApps = null
+                cachedAppGroupMembers.clear()
+            }
+            refreshDock()
             cachedPageAutomationViews.values.forEach { views ->
                 views.values.filterIsInstance<AppGroupTile>().forEach { tile ->
                     if (tile.widget.components.any { ComponentName.unflattenFromString(it)?.packageName == packageName }) {
@@ -126,8 +135,12 @@ class DikcizHomeActivity : Activity() {
     }
 
     private lateinit var appDrawer: DikcizAppDrawerView
+    private lateinit var bottomChromeRow: LinearLayout
+    private lateinit var dockView: DikcizDockView
     private lateinit var horizontalPageIndicator: DikcizPageIndicatorView
     private lateinit var launcherContent: LinearLayout
+    private lateinit var pageArea: FrameLayout
+    private lateinit var pageAreaRow: LinearLayout
     private var drawerPreviousFocus: View? = null
     private var homeAccessibilityBeforeDrawer = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
     private var homeFocusBeforeDrawer = ViewGroup.FOCUS_BEFORE_DESCENDANTS
@@ -201,6 +214,8 @@ class DikcizHomeActivity : Activity() {
     private var visiblePermissionRequirement: DikcizDeviceAccessRequirement? = null
     private lateinit var permissionRequests: DikcizPermissionRequests
     private var controlPlanesStarted = false
+    private var controlPlanesStartedAtElapsed = 0L
+    private var lastControlPlaneHealAtElapsed = 0L
     private var isActivityStarted = false
     private var isActivityResumed = false
     private var controlPlaneStartAttemptsRemaining = CONTROL_PLANE_START_ATTEMPTS
@@ -225,6 +240,23 @@ class DikcizHomeActivity : Activity() {
     // it cannot reach startForeground within five seconds of a foreground start.
     private val configurationPollExecutor: ExecutorService =
         Executors.newSingleThreadExecutor()
+    // Usage-event scans for the dock never run on the main thread and never
+    // queue behind configuration loads.
+    private val dockExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val appIconCache by lazy { DikcizAppIconCache(this) }
+    private val appCatalogueLock = Any()
+    private var cachedLaunchableApps: List<DikcizLaunchableApp>? = null
+    private val cachedAppGroupMembers = mutableMapOf<String, List<DikcizLaunchableApp>>()
+    private var cachedWallpaperKey: String? = null
+    private var cachedWallpaperBitmap: Bitmap? = null
+    private var lastLoadedConfigurationFingerprints: Map<String, String>? = null
+    private var dockRefreshGeneration = 0
+    private var renderedChromeShortcuts: List<DikcizChromeShortcut>? = null
+    private val registeredChromeSemanticIDs = mutableSetOf<String>()
+    private val registeredDockSemanticIDs = mutableSetOf<String>()
+    private var horizontalIndicatorEligible = false
+    private var verticalIndicatorEligible = false
+    private val hidePageIndicatorsRunnable = Runnable { hidePageIndicators() }
     private val retryControlPlaneStartRunnable = Runnable {
         isControlPlaneStartRetryScheduled = false
         startControlPlanesIfNeeded()
@@ -386,6 +418,12 @@ class DikcizHomeActivity : Activity() {
             { request, authorization, readOnly, remote -> automationControlPlane.executeLocalCommand(request, authorization, readOnly, remote) },
             DikcizMcpResources(assets, dikcizLogger),
         )
+        val healOnAcceptFailure: () -> Unit = {
+            mainHandler.post { healControlPlanes(REASON_ACCEPT_FAILURE) }
+        }
+        automationControlPlane.onAcceptFailure = healOnAcceptFailure
+        mcpControlPlane.onAcceptFailure = healOnAcceptFailure
+        DikcizControlPlaneService.attachHost(this)
         DikcizAutomationEventBus.setHtmlDomPatchListener(applicationContext, ::patchRenderedHtmlDom)
         DikcizDeviceAccessActivity.attachHost(automationInstanceID, ::publishAutomationUIRendered)
         ContextCompat.registerReceiver(
@@ -426,7 +464,8 @@ class DikcizHomeActivity : Activity() {
         if (homeConfiguration == null && isLauncherHomeIntent()) {
             hasPendingDefaultHomePageSelection = true
         }
-        reloadConfiguration(true)
+        reloadConfiguration(true, isLifecycleReload = true)
+        refreshDock()
         startLauncherServicesIfReady()
         if (!isSafeMode) {
             try { DikcizCustomApps.resumeAsync(applicationContext); DikcizJourneys.resume(applicationContext) }
@@ -463,7 +502,8 @@ class DikcizHomeActivity : Activity() {
             openRequestedDeviceAccessSetup()
             return
         }
-        reloadConfiguration(true)
+        reloadConfiguration(true, isLifecycleReload = true)
+        refreshDock()
         startLauncherServicesIfReady()
         openRequestedDeviceAccessSetup()
     }
@@ -504,6 +544,8 @@ class DikcizHomeActivity : Activity() {
         mainHandler.removeCallbacks(restartControlPlanesRunnable)
         // A queued drop must finish its atomic write after activity destruction.
         configurationPollExecutor.shutdown()
+        dockExecutor.shutdown()
+        mainHandler.removeCallbacks(hidePageIndicatorsRunnable)
         mainHandler.removeCallbacks(retryControlPlaneStartRunnable)
         DikcizClipboardMonitor.stop()
         DikcizAutomationEventBus.setHtmlDomPatchListener(applicationContext, null)
@@ -511,6 +553,10 @@ class DikcizHomeActivity : Activity() {
         mcpControlPlane.stop()
         automationControlPlane.stop()
         controlPlanesStarted = false
+        // The keepalive service stays up across activity recreation (the
+        // restart command recreates this activity); the next instance
+        // rebinds the listeners and reattaches as host.
+        DikcizControlPlaneService.detachHost(this)
         super.onDestroy()
     }
 
@@ -617,9 +663,13 @@ class DikcizHomeActivity : Activity() {
     }
 
     private fun bindViews() {
+        bottomChromeRow = findViewById(R.id.dikciz_bottom_chrome_row)
+        dockView = findViewById(R.id.dikciz_dock)
         horizontalPageIndicator = findViewById(R.id.dikciz_horizontal_page_indicator)
         launcherContent = findViewById(R.id.dikciz_launcher_content)
         launcherWallpaper = findViewById(R.id.dikciz_launcher_wallpaper)
+        pageArea = findViewById(R.id.dikciz_page_area)
+        pageAreaRow = findViewById(R.id.dikciz_page_area_row)
         pageCanvasHost = findViewById(R.id.dikciz_page_canvas_host)
         pageScrollView = findViewById(R.id.dikciz_page_scroll)
         safeModeControls = findViewById(R.id.dikciz_safe_mode_controls)
@@ -638,10 +688,9 @@ class DikcizHomeActivity : Activity() {
         verticalPageIndicator = findViewById(R.id.dikciz_vertical_page_indicator)
         appDrawer = findViewById(R.id.dikciz_app_drawer)
         launcherControl = findViewById(R.id.dikciz_launcher_control)
-        launcherControl.onControlsRequested = ::showLauncherControlSheet
-        launcherControl.onPageSearchRequested = ::showPageSearchSheet
-        launcherControl.onAppDrawerRequested = { openAppDrawer(DRAWER_SOURCE_CONTROL) }
-        launcherControl.onAssistantRequested = { openAssistantApp() }
+        appDrawer.iconProvider = { component, sizePixels ->
+            appIconCache.icon(component, sizePixels)
+        }
         bindAppDrawer()
         pageScrollView.setOnTouchListener { view, event ->
             if (isSafeMode) {
@@ -751,9 +800,11 @@ class DikcizHomeActivity : Activity() {
         configuration: HomeConfiguration,
         selectedPage: HomePage,
     ) {
+        val mode = configuration.chrome.pageIndicatorMode
         configurePageIndicator(
             indicator = horizontalPageIndicator,
             axis = PageNavigationAxis.Horizontal,
+            mode = mode,
             pageTitles = configuration.pagesByColumn().map { pages -> pages.first().title },
             selectedIndex = configuration.columnIndex(selectedPage),
             semanticID = SEMANTIC_ID_HORIZONTAL_PAGE_INDICATOR,
@@ -765,6 +816,7 @@ class DikcizHomeActivity : Activity() {
         configurePageIndicator(
             indicator = verticalPageIndicator,
             axis = PageNavigationAxis.Vertical,
+            mode = mode,
             pageTitles = configuration.pagesInColumn(selectedPage.position.column).map(HomePage::title),
             selectedIndex = configuration.rowIndex(selectedPage),
             semanticID = SEMANTIC_ID_VERTICAL_PAGE_INDICATOR,
@@ -772,47 +824,64 @@ class DikcizHomeActivity : Activity() {
             configuration.pagesInColumn(selectedPage.position.column).getOrNull(rowIndex)
                 ?.let { page -> selectPage(page.id) }
         }
+        if (mode == DikcizPageIndicatorMode.AutoHide) {
+            showPageIndicatorsTemporarily()
+        } else {
+            mainHandler.removeCallbacks(hidePageIndicatorsRunnable)
+        }
+        updateBottomChromeRowVisibility()
     }
 
     private fun configurePageIndicator(
         indicator: DikcizPageIndicatorView,
         axis: PageNavigationAxis,
+        mode: DikcizPageIndicatorMode,
         pageTitles: List<String>,
         selectedIndex: Int,
         semanticID: String,
         onPageSelectionRequested: (Int) -> Unit,
     ) {
         indicator.axis = axis.indicatorAxis
+        indicator.isCompact = mode != DikcizPageIndicatorMode.Auto
         // Collapse the rail when its axis has fewer than two pages: no dot is
         // drawn and the space returns to the grid. Page creation stays
         // reachable through the launcher control sheet (Add page actions),
         // and automation long-press on the registered rail view still works
         // because the view remains in the hierarchy.
-        indicator.visibility = if (pageTitles.size >= MINIMUM_PAGES_FOR_RAIL) {
-            View.VISIBLE
-        } else {
-            View.GONE
+        val eligible = pageTitles.size >= MINIMUM_PAGES_FOR_RAIL &&
+            mode != DikcizPageIndicatorMode.Hidden
+        when (axis) {
+            PageNavigationAxis.Horizontal -> horizontalIndicatorEligible = eligible
+            PageNavigationAxis.Vertical -> verticalIndicatorEligible = eligible
         }
-        val railVisible = indicator.visibility == View.VISIBLE
+        placePageIndicator(indicator, axis, mode)
+        indicator.animate().cancel()
+        indicator.alpha = ENABLED_WIDGET_ALPHA
+        indicator.visibility = if (eligible) View.VISIBLE else View.GONE
+        // Only an in-layout rail earns the grid's outer-padding credit.
+        // Overlay rails float over the canvas and hidden rails are gone, so
+        // the grid keeps the full area in both modes.
+        val railInLayout = eligible && mode != DikcizPageIndicatorMode.Overlay
         (cachedPageCanvases.values + widgetContainer).forEach { canvas ->
             when (axis) {
-                PageNavigationAxis.Horizontal -> canvas.isHorizontalRailVisible = railVisible
-                PageNavigationAxis.Vertical -> canvas.isVerticalRailVisible = railVisible
+                PageNavigationAxis.Horizontal -> canvas.isHorizontalRailVisible = railInLayout
+                PageNavigationAxis.Vertical -> canvas.isVerticalRailVisible = railInLayout
             }
         }
         if (axis == PageNavigationAxis.Horizontal) {
-            // The control pill shares the bottom row with the horizontal
-            // rail. When the rail collapses, stretch the control across the
-            // row and keep its buttons at the end instead of jumping left.
+            // The chrome shortcuts share the bottom row with the horizontal
+            // rail. When the rail leaves the row, stretch the shortcuts
+            // across it and keep their buttons at the end instead of
+            // jumping left.
             val parameters = launcherControl.layoutParams as LinearLayout.LayoutParams
-            parameters.width = if (railVisible) {
+            parameters.width = if (railInLayout) {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             } else {
                 NO_SIZE
             }
-            parameters.weight = if (railVisible) NO_WEIGHT else FULL_WEIGHT
+            parameters.weight = if (railInLayout) NO_WEIGHT else FULL_WEIGHT
             launcherControl.layoutParams = parameters
-            launcherControl.gravity = if (railVisible) {
+            launcherControl.gravity = if (railInLayout) {
                 Gravity.CENTER_VERTICAL
             } else {
                 Gravity.CENTER_VERTICAL or Gravity.END
@@ -832,10 +901,128 @@ class DikcizHomeActivity : Activity() {
                     FIELD_TO_PAGE_INDEX to interaction.toPageIndex,
                 ),
             )
+            if (mode == DikcizPageIndicatorMode.AutoHide) {
+                showPageIndicatorsTemporarily()
+            }
         }
         registerAutomationView(semanticID, indicator)
         PageInsertionSide.entries.forEach { side ->
             registerAutomationView(pageIndicatorEdgeSemanticID(axis, side), indicator)
+        }
+    }
+
+    /**
+     * Parents a rail for [mode]: overlay rails float over the page canvas
+     * (horizontal along its bottom edge, vertical along its end edge) and
+     * take no layout space; every other mode restores the rail to its
+     * original in-layout slot at the mode's thickness.
+     */
+    private fun placePageIndicator(
+        indicator: DikcizPageIndicatorView,
+        axis: PageNavigationAxis,
+        mode: DikcizPageIndicatorMode,
+    ) {
+        val thickness = densityPixels(
+            if (mode == DikcizPageIndicatorMode.Auto) {
+                PAGE_INDICATOR_THICKNESS_DP
+            } else {
+                COMPACT_PAGE_INDICATOR_THICKNESS_DP
+            },
+        )
+        if (mode == DikcizPageIndicatorMode.Overlay) {
+            if (indicator.parent !== pageArea) {
+                (indicator.parent as? ViewGroup)?.removeView(indicator)
+                pageArea.addView(indicator)
+            }
+            indicator.layoutParams = when (axis) {
+                PageNavigationAxis.Horizontal -> FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    thickness,
+                    Gravity.BOTTOM,
+                )
+                PageNavigationAxis.Vertical -> FrameLayout.LayoutParams(
+                    thickness,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    Gravity.END,
+                )
+            }
+            return
+        }
+        val homeParent: ViewGroup = when (axis) {
+            PageNavigationAxis.Horizontal -> bottomChromeRow
+            PageNavigationAxis.Vertical -> pageAreaRow
+        }
+        if (indicator.parent !== homeParent) {
+            (indicator.parent as? ViewGroup)?.removeView(indicator)
+            // Horizontal rail sits before the chrome shortcuts; vertical
+            // rail sits after the page area.
+            val index = when (axis) {
+                PageNavigationAxis.Horizontal -> 0
+                PageNavigationAxis.Vertical -> homeParent.childCount
+            }
+            homeParent.addView(indicator, index)
+        }
+        indicator.layoutParams = when (axis) {
+            PageNavigationAxis.Horizontal -> LinearLayout.LayoutParams(
+                NO_SIZE,
+                thickness,
+                FULL_WEIGHT,
+            )
+            PageNavigationAxis.Vertical -> LinearLayout.LayoutParams(
+                thickness,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+        }
+    }
+
+    private fun showPageIndicatorsTemporarily() {
+        mainHandler.removeCallbacks(hidePageIndicatorsRunnable)
+        listOf(
+            horizontalPageIndicator to horizontalIndicatorEligible,
+            verticalPageIndicator to verticalIndicatorEligible,
+        ).forEach { (indicator, eligible) ->
+            if (eligible) {
+                indicator.animate().cancel()
+                indicator.alpha = ENABLED_WIDGET_ALPHA
+                indicator.visibility = View.VISIBLE
+            }
+        }
+        mainHandler.postDelayed(
+            hidePageIndicatorsRunnable,
+            PAGE_INDICATOR_AUTO_HIDE_DELAY_MILLISECONDS,
+        )
+    }
+
+    private fun hidePageIndicators() {
+        if (homeConfiguration?.chrome?.pageIndicatorMode != DikcizPageIndicatorMode.AutoHide) {
+            return
+        }
+        // Fade to INVISIBLE, not GONE: the compact rail keeps its layout
+        // space so the grid does not jump when the dots disappear.
+        listOf(horizontalPageIndicator, verticalPageIndicator).forEach { indicator ->
+            if (indicator.visibility == View.VISIBLE) {
+                indicator.animate()
+                    .alpha(TRANSPARENT_OPACITY)
+                    .setDuration(PAGE_INDICATOR_FADE_MILLISECONDS)
+                    .withEndAction {
+                        if (homeConfiguration?.chrome?.pageIndicatorMode ==
+                            DikcizPageIndicatorMode.AutoHide
+                        ) {
+                            indicator.visibility = View.INVISIBLE
+                        }
+                    }
+                    .start()
+            }
+        }
+    }
+
+    private fun updateBottomChromeRowVisibility() {
+        val railInRow = horizontalPageIndicator.parent === bottomChromeRow &&
+            horizontalPageIndicator.visibility != View.GONE
+        bottomChromeRow.visibility = if (railInRow || launcherControl.visibility != View.GONE) {
+            View.VISIBLE
+        } else {
+            View.GONE
         }
     }
 
@@ -854,9 +1041,65 @@ class DikcizHomeActivity : Activity() {
         )
     }
 
+    override fun onControlPlaneServiceStarted() {
+        mainHandler.post {
+            if (!isDestroyed && !isFinishing) {
+                startControlPlanesIfNeeded()
+            }
+        }
+    }
+
+    /**
+     * Self-healing rebind: a listener whose accept loop died or whose
+     * socket closed while the activity believes it is started is restarted
+     * instead of leaving the MCP backend answering 502 until Home is
+     * reopened. Rate-limited so a persistently unbindable port cannot churn.
+     */
+    private fun healControlPlanes(reason: String) {
+        if (isDestroyed || isFinishing || isRemoteRestartScheduled) {
+            return
+        }
+        if (!controlPlanesStarted) {
+            startControlPlanesIfNeeded()
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastControlPlaneHealAtElapsed < CONTROL_PLANE_HEAL_MINIMUM_INTERVAL_MILLISECONDS) {
+            return
+        }
+        lastControlPlaneHealAtElapsed = now
+        dikcizLogger.warn(
+            EVENT_CONTROL_PLANE_REBIND,
+            mapOf(FIELD_REASON to reason),
+        )
+        restartControlPlanes()
+    }
+
+    private fun controlPlanesHealthy(): Boolean {
+        if (!controlPlanesStarted) {
+            return false
+        }
+        // The accept threads start asynchronously after bind; only judge
+        // health once they have had time to come up.
+        if (SystemClock.elapsedRealtime() - controlPlanesStartedAtElapsed <
+            CONTROL_PLANE_HEALTH_GRACE_MILLISECONDS
+        ) {
+            return true
+        }
+        return automationControlPlane.isListening() && mcpControlPlane.isListening()
+    }
+
     private fun startControlPlanesIfNeeded() {
         startControlConfigurationObserver()
-        if (isRemoteRestartScheduled || controlPlanesStarted || isControlPlaneStartRetryScheduled || isFinishing || isDestroyed) {
+        if (isRemoteRestartScheduled || isControlPlaneStartRetryScheduled || isFinishing || isDestroyed) {
+            return
+        }
+        if (controlPlanesStarted) {
+            if (!controlPlanesHealthy()) {
+                healControlPlanes(REASON_LISTENER_UNHEALTHY)
+            } else if (!DikcizControlPlaneService.isRunning) {
+                DikcizControlPlaneService.ensureStarted(this)
+            }
             return
         }
         val configured = controlPorts.status()
@@ -888,7 +1131,14 @@ class DikcizHomeActivity : Activity() {
             ::publishAutomationEvent,
         )
         controlPlanesStarted = true
+        controlPlanesStartedAtElapsed = SystemClock.elapsedRealtime()
         controlPlaneStartAttemptsRemaining = CONTROL_PLANE_START_ATTEMPTS
+        // Keep the process at foreground importance while the listeners
+        // are up; a cached launcher process is killed while other apps
+        // are foreground and both listeners die with it.
+        if (!DikcizControlPlaneService.ensureStarted(this)) {
+            dikcizLogger.warn(EVENT_CONTROL_PLANE_SERVICE_START_FAILED)
+        }
     }
 
     private fun startControlConfigurationObserver() {
@@ -936,6 +1186,14 @@ class DikcizHomeActivity : Activity() {
             val fingerprint = directoryFingerprint(directory, emptySet())
             mainHandler.post {
                 if (isDestroyed || isFinishing) return@post
+                // Watchdog: this poll keeps running while Home is
+                // backgrounded, so a dead listener or a stopped keepalive
+                // service heals without the owner reopening Home.
+                if (controlPlanesStarted && !controlPlanesHealthy()) {
+                    healControlPlanes(REASON_LISTENER_UNHEALTHY)
+                } else if (controlPlanesStarted && !DikcizControlPlaneService.isRunning) {
+                    DikcizControlPlaneService.ensureStarted(this@DikcizHomeActivity)
+                }
                 if (fingerprint != controlConfigFingerprint) {
                     controlConfigFingerprint = fingerprint
                     replaceControlConfigurationObservers()
@@ -1128,6 +1386,9 @@ class DikcizHomeActivity : Activity() {
 
     private fun scheduleConfigurationReload(isRenderingAssetChange: Boolean = false) {
         mainHandler.post {
+            // An observed change must never be skipped by the lifecycle
+            // fingerprint check, even if this reload is deferred past a stop.
+            lastLoadedConfigurationFingerprints = null
             hasPendingRenderingAssetChange = hasPendingRenderingAssetChange || isRenderingAssetChange
             dikcizLogger.debug(EVENT_CONFIGURATION_FILE_CHANGED)
             mainHandler.removeCallbacks(reloadConfigurationRunnable)
@@ -1135,7 +1396,20 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
-    private fun reloadConfiguration(showFatalError: Boolean) {
+    /**
+     * Reloads the configuration tree. Lifecycle reloads (home return) may
+     * skip the full load when the watched-tree fingerprints still match the
+     * last successful load: re-reading, re-parsing and re-serializing the
+     * whole tree on every app-to-home return was the main lag. Observer and
+     * poll reloads never skip, so an external edit is always applied.
+     * Fingerprints are name:length:mtime per directory, so a same-length
+     * edit with a preserved mtime made while home was stopped could be
+     * missed until the next observed change; that is the accepted residual.
+     */
+    private fun reloadConfiguration(
+        showFatalError: Boolean,
+        isLifecycleReload: Boolean = false,
+    ) {
         if (isDestroyed || isFinishing) return
         if (isWidgetDropPending || pendingPageSelectionSaves > 0 || activeWidgetMove != null) {
             mainHandler.removeCallbacks(reloadConfigurationRunnable)
@@ -1154,27 +1428,40 @@ class DikcizHomeActivity : Activity() {
         dikcizLogger.debug(EVENT_CONFIGURATION_RELOAD_STARTED, mapOf(FIELD_FATAL_ON_FAILURE to showFatalError))
         if (previous == null) {
             try {
+                val configuration = configurationForCurrentMode(selectHome)
                 applyReloadedConfiguration(
-                    configuration = configurationForCurrentMode(selectHome),
+                    configuration = configuration,
                     previousConfiguration = null,
                     shouldRefreshRenderingAssets = refreshAssets,
                     hasSameConfiguration = false,
                     hasSameStaticConfiguration = false,
                 )
+                refreshLoadedConfigurationFingerprints(configuration)
             } catch (exception: HomeConfigException) {
                 rejectConfigurationReload(exception, showFatalError)
             }
             return
         }
+        val canSkipUnchangedLoad = isLifecycleReload && !isSafeMode && !refreshAssets &&
+            renderedHomeConfiguration != null &&
+            lastLoadedConfigurationFingerprints != null &&
+            (!selectHome || previous.selectedPageID == previous.homePageID)
+        val loadedFingerprints = lastLoadedConfigurationFingerprints
         isConfigurationReloadPending = true
         configurationPollExecutor.execute {
             val result = runCatching {
-                val configuration = configurationForCurrentMode(selectHome)
-                Triple(
-                    configuration,
-                    homeConfigStore.hasSameSerializedConfiguration(configuration, previous),
-                    homeConfigStore.hasSameStaticConfiguration(configuration, previous),
-                )
+                if (canSkipUnchangedLoad &&
+                    currentConfigurationFingerprints(previous) == loadedFingerprints
+                ) {
+                    Triple(previous, true, true)
+                } else {
+                    val configuration = configurationForCurrentMode(selectHome)
+                    Triple(
+                        configuration,
+                        homeConfigStore.hasSameSerializedConfiguration(configuration, previous),
+                        homeConfigStore.hasSameStaticConfiguration(configuration, previous),
+                    )
+                }
             }
             mainHandler.post {
                 isConfigurationReloadPending = false
@@ -1197,6 +1484,7 @@ class DikcizHomeActivity : Activity() {
                                 hasSameConfiguration = same,
                                 hasSameStaticConfiguration = sameStatic,
                             )
+                            refreshLoadedConfigurationFingerprints(configuration)
                         } catch (exception: HomeConfigException) {
                             rejectConfigurationReload(exception, showFatalError)
                         }
@@ -1210,6 +1498,26 @@ class DikcizHomeActivity : Activity() {
                     scheduleConfigurationReload()
                 }
                 if (isActivityStarted) startLauncherServicesIfReady()
+            }
+        }
+    }
+
+    /**
+     * Records the watched-tree fingerprints for [configuration] after a
+     * successful load or own save, so the next lifecycle reload can skip
+     * when nothing changed. The scan runs on the poll executor; the result
+     * only lands while [configuration] is still the live one.
+     */
+    private fun refreshLoadedConfigurationFingerprints(configuration: HomeConfiguration) {
+        if (isSafeMode) {
+            return
+        }
+        configurationPollExecutor.execute {
+            val fingerprints = currentConfigurationFingerprints(configuration)
+            mainHandler.post {
+                if (homeConfiguration === configuration) {
+                    lastLoadedConfigurationFingerprints = fingerprints
+                }
             }
         }
     }
@@ -1397,6 +1705,7 @@ class DikcizHomeActivity : Activity() {
         registerAutomationView(SEMANTIC_ID_PAGE_SCROLL, pageScrollView)
         registerStartupDismissIfVisible()
         showCachedPage(configuration, selectedPage)
+        refreshDock()
         scheduleNeighborPageCache()
     }
 
@@ -1679,6 +1988,11 @@ class DikcizHomeActivity : Activity() {
 
     private fun applyLauncherBackground(background: DikcizLauncherBackground) {
         configurePageCanvas(widgetContainer)
+        // The window background is what shows before the first frame and
+        // while returning from another app. Matching it to the theme
+        // colour removes the black flash the inherited transparent
+        // LauncherTheme produced.
+        window.setBackgroundDrawable(ColorDrawable(Color.parseColor(background.color)))
         launcherContent.setBackgroundColor(Color.parseColor(background.color))
         val wallpaper = background.wallpaper ?: run {
             launcherWallpaper.setImageDrawable(null)
@@ -1720,6 +2034,20 @@ class DikcizHomeActivity : Activity() {
         if (!file.isFile) {
             return null
         }
+        // Decoding the wallpaper on the main thread on every background
+        // application was part of the home-return lag; reuse the decoded
+        // bitmap until the file itself changes.
+        val cacheKey = "${file.absolutePath}:${file.length()}:${file.lastModified()}"
+        if (cacheKey == cachedWallpaperKey) {
+            return cachedWallpaperBitmap
+        }
+        val bitmap = decodeLauncherWallpaper(file)
+        cachedWallpaperKey = cacheKey
+        cachedWallpaperBitmap = bitmap
+        return bitmap
+    }
+
+    private fun decodeLauncherWallpaper(file: File): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.absolutePath, bounds)
         if (
@@ -3556,7 +3884,14 @@ class DikcizHomeActivity : Activity() {
     }
 
     private fun resolveAppGroupMembers(components: List<String>): List<DikcizLaunchableApp> {
-        return try {
+        // Group tiles re-render on every configuration change; resolving
+        // members through PackageManager each time was part of the lag.
+        // The cache clears on any package change.
+        val cacheKey = components.joinToString(GROUP_MEMBER_CACHE_SEPARATOR)
+        synchronized(appCatalogueLock) {
+            cachedAppGroupMembers[cacheKey]?.let { return it }
+        }
+        val members = try {
             DikcizAppCatalogue.groupMembers(packageManager, packageName, components)
         } catch (exception: SecurityException) {
             dikcizLogger.warn(
@@ -3565,6 +3900,10 @@ class DikcizHomeActivity : Activity() {
             )
             emptyList()
         }
+        synchronized(appCatalogueLock) {
+            cachedAppGroupMembers[cacheKey] = members
+        }
+        return members
     }
 
     private fun createAppGroupPreview(applications: List<DikcizLaunchableApp>): LinearLayout {
@@ -3591,16 +3930,18 @@ class DikcizHomeActivity : Activity() {
                                     R.string.dikciz_app_widget_icon_content_description,
                                     application.label,
                                 )
-                                setImageDrawable(copyAppGroupIcon(application.icon))
+                                setImageDrawable(
+                                    appIconCache.icon(
+                                        application.component,
+                                        densityPixels(APP_GROUP_ICON_SIZE_DP),
+                                    ),
+                                )
                             })
                         }
                     })
                 }
         }
     }
-
-    private fun copyAppGroupIcon(icon: Drawable): Drawable =
-        icon.constantState?.newDrawable(resources)?.mutate() ?: icon
 
     private fun showAppGroupContents(widget: AppGroupHomeWidget) {
         val configuration = homeConfiguration ?: return
@@ -3708,7 +4049,13 @@ class DikcizHomeActivity : Activity() {
         onSelected: () -> Unit,
     ): View {
         val component = application.component.flattenToShortString()
-        val icon = copyAppGroupIcon(application.icon)
+        val icon = appIconCache.icon(
+            application.component,
+            densityPixels(APP_SHORTCUT_ICON_MAXIMUM_DP),
+        ) ?: appIconCache.packageIcon(
+            application.component.packageName,
+            densityPixels(APP_SHORTCUT_ICON_MAXIMUM_DP),
+        ) ?: checkNotNull(getDrawable(android.R.drawable.sym_def_app_icon))
         return DikcizAppShortcutTileView(
             this,
             densityPixels(APP_SHORTCUT_ICON_LABEL_GAP_DP),
@@ -3965,18 +4312,17 @@ class DikcizHomeActivity : Activity() {
         if (component == null) {
             return null
         }
-        return try {
-            packageManager.getActivityIcon(component)
-        } catch (exception: android.content.pm.PackageManager.NameNotFoundException) {
+        val icon = appIconCache.icon(
+            component,
+            densityPixels(APP_SHORTCUT_ICON_MAXIMUM_DP),
+        )
+        if (icon == null) {
             dikcizLogger.warn(
                 EVENT_APP_SHORTCUT_ICON_UNAVAILABLE,
-                mapOf(
-                    FIELD_ERROR_CLASS to exception::class.java.simpleName,
-                    FIELD_WIDGET_ID to widgetID,
-                ),
+                mapOf(FIELD_WIDGET_ID to widgetID),
             )
-            null
         }
+        return icon
     }
 
     private fun appShortcutContentDescription(widget: AppHomeWidget): String {
@@ -4591,6 +4937,8 @@ class DikcizHomeActivity : Activity() {
             DikcizAutomationControlPlane.TYPE_WIDGET_GET -> automationWidget(command)
             DikcizAutomationControlPlane.TYPE_ADD_WIDGET -> addAutomationWidget(command)
             DikcizAutomationControlPlane.TYPE_GRID_SET -> setAutomationGrid(command)
+            DikcizAutomationControlPlane.TYPE_CHROME_GET -> chromeGetAutomation()
+            DikcizAutomationControlPlane.TYPE_CHROME_SET -> chromeSetAutomation(command)
             DikcizAutomationControlPlane.TYPE_WIDGET_MOVE -> moveAutomationWidget(command)
             DikcizAutomationControlPlane.TYPE_WIDGET_RESIZE -> resizeAutomationWidget(command)
             DikcizAutomationControlPlane.TYPE_PAGE_MANAGE -> pageManageAutomation(command)
@@ -5761,6 +6109,91 @@ class DikcizHomeActivity : Activity() {
         return automationGrid(grid).put(
             KEY_EVICTED_WIDGETS,
             evictedGridWidgets(configuration, resized),
+        )
+    }
+
+    private fun chromeGetAutomation(): JSONObject {
+        val configuration = homeConfiguration
+            ?: throw automationFailure(MESSAGE_CONFIGURATION_UNAVAILABLE)
+        val usageAccessAvailable = DikcizDeviceAccess.state(
+            applicationContext,
+            DikcizDeviceAccessRequirement.UsageAccess,
+        ) == DikcizDeviceAccessState.Granted
+        return with(DikcizChromeCodec) {
+            configuration.chrome.toResultJson(usageAccessAvailable)
+        }
+    }
+
+    private fun chromeSetAutomation(command: DikcizAutomationCommand): JSONObject {
+        val request = command.request
+        var savedChrome: DikcizChromeConfiguration? = null
+        val updated = updateConfiguration { configuration ->
+            val current = configuration.chrome
+            val merged = try {
+                current.copy(
+                    dockMode = if (request.has(DikcizAutomationControlPlane.KEY_DOCK_MODE)) {
+                        checkNotNull(
+                            DikcizDockMode.fromPersistedValue(
+                                request.getString(DikcizAutomationControlPlane.KEY_DOCK_MODE),
+                            ),
+                        )
+                    } else {
+                        current.dockMode
+                    },
+                    dockCount = if (request.has(DikcizAutomationControlPlane.KEY_DOCK_COUNT)) {
+                        request.getInt(DikcizAutomationControlPlane.KEY_DOCK_COUNT)
+                    } else {
+                        current.dockCount
+                    },
+                    pageIndicatorMode = if (
+                        request.has(DikcizAutomationControlPlane.KEY_PAGE_INDICATOR_MODE)
+                    ) {
+                        checkNotNull(
+                            DikcizPageIndicatorMode.fromPersistedValue(
+                                request.getString(
+                                    DikcizAutomationControlPlane.KEY_PAGE_INDICATOR_MODE,
+                                ),
+                            ),
+                        )
+                    } else {
+                        current.pageIndicatorMode
+                    },
+                    chromeShortcuts = if (
+                        request.has(DikcizAutomationControlPlane.KEY_CHROME_SHORTCUTS)
+                    ) {
+                        DikcizChromeCodec.parseShortcuts(
+                            request.getJSONArray(
+                                DikcizAutomationControlPlane.KEY_CHROME_SHORTCUTS,
+                            ),
+                            DikcizAutomationControlPlane.KEY_CHROME_SHORTCUTS,
+                        )
+                    } else {
+                        current.chromeShortcuts
+                    },
+                )
+            } catch (exception: HomeConfigException) {
+                throw automationFailure(exception.message ?: MESSAGE_CONFIGURATION_SAVE_FAILED)
+            }
+            savedChrome = merged
+            configuration.copy(chrome = merged)
+        }
+        if (!updated) {
+            throw automationFailure(MESSAGE_CONFIGURATION_SAVE_FAILED)
+        }
+        val chrome = checkNotNull(savedChrome)
+        dikcizLogger.info(
+            EVENT_CHROME_SAVED,
+            mapOf(
+                FIELD_DOCK_MODE to chrome.dockMode.persistedValue,
+                FIELD_PAGE_INDICATOR_MODE to chrome.pageIndicatorMode.persistedValue,
+                FIELD_ENTRY_COUNT to chrome.chromeShortcuts.size,
+            ),
+        )
+        return chromeGetAutomation().put(
+            KEY_DOWNGRADE_WARNING,
+            "launcher.chrome (dockMode ${chrome.dockMode.persistedValue}, " +
+                "pageIndicatorMode ${chrome.pageIndicatorMode.persistedValue}) is preserved " +
+                "but ignored by builds before 0.40.0, which render their fixed chrome",
         )
     }
 
@@ -7099,7 +7532,10 @@ class DikcizHomeActivity : Activity() {
                 pendingPageSelectionSaves--
                 if (isDestroyed || isFinishing) return@post
                 result.fold(
-                    onSuccess = { dikcizLogger.debug(EVENT_CONFIGURATION_SAVE_COMPLETED) },
+                    onSuccess = {
+                        dikcizLogger.debug(EVENT_CONFIGURATION_SAVE_COMPLETED)
+                        refreshLoadedConfigurationFingerprints(updatedConfiguration)
+                    },
                     onFailure = { exception ->
                         dikcizLogger.error(EVENT_CONFIGURATION_SAVE_FAILED, mapOf(
                             FIELD_ERROR_CLASS to exception::class.java.simpleName,
@@ -7548,17 +7984,33 @@ class DikcizHomeActivity : Activity() {
 
     private fun commandSheetEntries(page: HomePage): List<CommandSheetEntry> {
         val configuration = homeConfiguration ?: return emptyList()
-        val appEntries = launchableApps().map(::LaunchableAppCommand)
+        val appEntries = launchableApps().map { application ->
+            LaunchableAppCommand(
+                application,
+                appIconCache.icon(
+                    application.component,
+                    densityPixels(COMMAND_SHEET_APP_ICON_SIZE_DP),
+                ),
+            )
+        }
         val pageEntries = configuration.pages.map(::SelectPageCommand)
         return listOf(SettingsCommand, ManagePageCommand(page)) + pageEntries + appEntries
     }
 
+    /**
+     * The launchable catalogue, cached until a package change. Every drawer
+     * open, command sheet and catalogue command used to re-query and
+     * re-label every launcher activity.
+     */
     private fun launchableApps(): List<DikcizLaunchableApp> {
-        return try {
-            DikcizAppCatalogue.load(packageManager, packageName).also { applications ->
+        synchronized(appCatalogueLock) {
+            cachedLaunchableApps?.let { return it }
+        }
+        val applications = try {
+            DikcizAppCatalogue.load(packageManager, packageName).also { loaded ->
                 dikcizLogger.debug(
                     EVENT_APP_CATALOGUE_LOADED,
-                    mapOf(FIELD_ENTRY_COUNT to applications.size),
+                    mapOf(FIELD_ENTRY_COUNT to loaded.size),
                 )
             }
         } catch (exception: SecurityException) {
@@ -7566,8 +8018,12 @@ class DikcizHomeActivity : Activity() {
                 EVENT_APP_CATALOGUE_LOAD_REJECTED,
                 mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
             )
-            emptyList()
+            return emptyList()
         }
+        synchronized(appCatalogueLock) {
+            cachedLaunchableApps = applications
+        }
+        return applications
     }
 
     private fun showLaunchableAppActions(
@@ -7706,15 +8162,252 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
+    /**
+     * Renders the configured chrome shortcuts and re-registers chrome and
+     * dock semantic views. Entries rebuild only when the shortcut list
+     * itself changes, so page selection does not re-rasterize glyphs.
+     */
     private fun configureLauncherControl() {
+        val configuration = homeConfiguration
+        if (configuration == null) {
+            launcherControl.setControlsVisible(false)
+            updateBottomChromeRowVisibility()
+            return
+        }
+        val shortcuts = configuration.chrome.chromeShortcuts
+        if (shortcuts != renderedChromeShortcuts ||
+            launcherControl.buttons.size != shortcuts.size
+        ) {
+            renderedChromeShortcuts = shortcuts
+            launcherControl.setEntries(
+                shortcuts.mapIndexed { index, shortcut -> chromeShortcutEntry(index, shortcut) },
+            )
+        }
         launcherControl.setControlsVisible(!isSafeMode)
-        registerAutomationView(SEMANTIC_LAUNCHER_CONTROL, launcherControl.controlButton)
-        registerAutomationView(SEMANTIC_PAGE_SEARCH, launcherControl.pageSearchButton)
-        registerAutomationView("launcher:android-apps", launcherControl.appDrawerButton)
-        registerAutomationView("launcher:assistant", launcherControl.assistantButton)
+        registerChromeAutomationViews()
+        registerDockAutomationViews()
+        updateBottomChromeRowVisibility()
         if (appDrawer.isOpen) {
             registerAppDrawerAutomationViews()
         }
+    }
+
+    private fun chromeShortcutEntry(
+        index: Int,
+        shortcut: DikcizChromeShortcut,
+    ): DikcizLauncherControlView.Entry {
+        return when (shortcut.kind) {
+            DikcizChromeShortcutKind.Action -> {
+                val action = checkNotNull(shortcut.action)
+                val (labelResourceID, iconResourceID, iconSizeDP, tintResourceID, semanticID) =
+                    when (action) {
+                        DikcizChromeAction.AppDrawer -> ChromeActionPresentation(
+                            R.string.dikciz_launcher_control_app_drawer,
+                            R.drawable.dikciz_icon_route_app_drawer,
+                            CHROME_GLYPH_SIZE_DP,
+                            NO_DRAWABLE,
+                            SEMANTIC_ANDROID_APPS,
+                        )
+                        DikcizChromeAction.PageSearch -> ChromeActionPresentation(
+                            R.string.dikciz_page_search_open_description,
+                            R.drawable.dikciz_icon_search,
+                            CHROME_GLYPH_SIZE_DP,
+                            R.color.dikciz_foreground,
+                            SEMANTIC_PAGE_SEARCH,
+                        )
+                        DikcizChromeAction.Assistant -> ChromeActionPresentation(
+                            R.string.dikciz_assistant_open,
+                            R.drawable.dikciz_icon_assistant,
+                            CHROME_ASSISTANT_GLYPH_SIZE_DP,
+                            NO_DRAWABLE,
+                            SEMANTIC_ASSISTANT,
+                        )
+                        DikcizChromeAction.LauncherControl -> ChromeActionPresentation(
+                            R.string.dikciz_launcher_control_open_description,
+                            R.drawable.dikciz_brand_mark,
+                            CHROME_GLYPH_SIZE_DP,
+                            NO_DRAWABLE,
+                            SEMANTIC_LAUNCHER_CONTROL,
+                        )
+                    }
+                DikcizLauncherControlView.Entry(
+                    label = shortcut.label ?: getString(labelResourceID),
+                    icon = chromeGlyphDrawable(
+                        this,
+                        iconResourceID,
+                        densityPixels(iconSizeDP),
+                        tintResourceID,
+                    ),
+                    semanticID = semanticID,
+                ) {
+                    when (action) {
+                        DikcizChromeAction.AppDrawer -> openAppDrawer(DRAWER_SOURCE_CONTROL)
+                        DikcizChromeAction.PageSearch -> showPageSearchSheet()
+                        DikcizChromeAction.Assistant -> openAssistantApp()
+                        DikcizChromeAction.LauncherControl -> showLauncherControlSheet()
+                    }
+                }
+            }
+            DikcizChromeShortcutKind.App -> {
+                val component = checkNotNull(
+                    ComponentName.unflattenFromString(checkNotNull(shortcut.component)),
+                )
+                DikcizLauncherControlView.Entry(
+                    label = shortcut.label
+                        ?: activityLabel(component)
+                        ?: component.packageName,
+                    icon = appIconCache.icon(component, densityPixels(CHROME_APP_ICON_SIZE_DP))
+                        ?: appIconCache.packageIcon(
+                            component.packageName,
+                            densityPixels(CHROME_APP_ICON_SIZE_DP),
+                        ),
+                    semanticID = "$SEMANTIC_CHROME_APP_PREFIX$index:${component.flattenToShortString()}",
+                ) {
+                    launchExplicitComponent(component)
+                }
+            }
+        }
+    }
+
+    private data class ChromeActionPresentation(
+        val labelResourceID: Int,
+        val iconResourceID: Int,
+        val iconSizeDP: Int,
+        val tintResourceID: Int,
+        val semanticID: String,
+    )
+
+    private fun activityLabel(component: ComponentName): String? {
+        return try {
+            packageManager.getActivityInfo(component, NO_PACKAGE_FLAGS)
+                .loadLabel(packageManager)
+                .toString()
+                .trim()
+                .ifEmpty { null }
+        } catch (exception: android.content.pm.PackageManager.NameNotFoundException) {
+            null
+        }
+    }
+
+    private fun registerChromeAutomationViews() {
+        registeredChromeSemanticIDs.forEach(automationViews::remove)
+        registeredChromeSemanticIDs.clear()
+        val configuration = homeConfiguration ?: return
+        configuration.chrome.chromeShortcuts.forEachIndexed { index, shortcut ->
+            val button = launcherControl.buttons.getOrNull(index) ?: return@forEachIndexed
+            val semanticID = when (shortcut.kind) {
+                DikcizChromeShortcutKind.Action -> when (shortcut.action) {
+                    DikcizChromeAction.AppDrawer -> SEMANTIC_ANDROID_APPS
+                    DikcizChromeAction.PageSearch -> SEMANTIC_PAGE_SEARCH
+                    DikcizChromeAction.Assistant -> SEMANTIC_ASSISTANT
+                    DikcizChromeAction.LauncherControl -> SEMANTIC_LAUNCHER_CONTROL
+                    null -> return@forEachIndexed
+                }
+                DikcizChromeShortcutKind.App -> {
+                    val component = shortcut.component
+                        ?.let(ComponentName::unflattenFromString)
+                        ?: return@forEachIndexed
+                    "$SEMANTIC_CHROME_APP_PREFIX$index:${component.flattenToShortString()}"
+                }
+            }
+            // A repeated built-in action keeps the first button's semantic
+            // ID; later duplicates stay reachable by touch and accessibility.
+            if (semanticID !in registeredChromeSemanticIDs) {
+                registerAutomationView(semanticID, button)
+                registeredChromeSemanticIDs += semanticID
+            }
+        }
+    }
+
+    private fun registerDockAutomationViews() {
+        registeredDockSemanticIDs.forEach(automationViews::remove)
+        registeredDockSemanticIDs.clear()
+        if (dockView.entries.isEmpty()) {
+            return
+        }
+        registerAutomationView(SEMANTIC_DOCK, dockView)
+        registeredDockSemanticIDs += SEMANTIC_DOCK
+        dockView.entries.forEachIndexed { index, entry ->
+            val button = dockView.buttons.getOrNull(index) ?: return@forEachIndexed
+            registerAutomationView(entry.semanticID, button)
+            registeredDockSemanticIDs += entry.semanticID
+        }
+    }
+
+    /**
+     * Refreshes the native dock row from usage access on a worker thread.
+     * Static mode and safe mode hide the row; missing usage access hides it
+     * too rather than leaving an empty band. Usage samples stay in this
+     * first-party path and are never exposed to placed widgets.
+     */
+    private fun refreshDock() {
+        val configuration = homeConfiguration ?: return
+        val chrome = configuration.chrome
+        if (isSafeMode || chrome.dockMode == DikcizDockMode.Static) {
+            dockRefreshGeneration += 1
+            if (dockView.entries.isNotEmpty()) {
+                dockView.setEntries(emptyList())
+                registerDockAutomationViews()
+            }
+            return
+        }
+        val generation = ++dockRefreshGeneration
+        dockExecutor.execute {
+            val usage = DikcizAppUsage.dockSamples(applicationContext)
+            val ranked = if (usage.available) {
+                DikcizDockRanking.rank(
+                    samples = usage.samples,
+                    mode = chrome.dockMode,
+                    count = chrome.dockCount,
+                    nowMilliseconds = System.currentTimeMillis(),
+                    excludedPackages = setOf(packageName),
+                )
+            } else {
+                emptyList()
+            }
+            val entries = ranked.mapNotNull { sample -> dockEntry(sample.packageName) }
+            mainHandler.post {
+                if (isDestroyed || isFinishing || generation != dockRefreshGeneration) {
+                    return@post
+                }
+                dockView.setEntries(entries)
+                registerDockAutomationViews()
+                dikcizLogger.debug(
+                    EVENT_DOCK_REFRESHED,
+                    mapOf(
+                        FIELD_ENTRY_COUNT to entries.size,
+                        FIELD_USAGE_AVAILABLE to usage.available,
+                    ),
+                )
+                publishAutomationUIRendered()
+            }
+        }
+    }
+
+    private fun dockEntry(packageName: String): DikcizDockView.Entry? {
+        val launchIntent = packageManager.getLaunchIntentForPackage(packageName) ?: return null
+        val component = launchIntent.component ?: return null
+        val label = activityLabel(component) ?: try {
+            packageManager.getApplicationLabel(
+                packageManager.getApplicationInfo(packageName, NO_PACKAGE_FLAGS),
+            ).toString().trim().ifEmpty { null }
+        } catch (exception: android.content.pm.PackageManager.NameNotFoundException) {
+            null
+        } ?: return null
+        val application = DikcizLaunchableApp(label = label, component = component)
+        return DikcizDockView.Entry(
+            label = label,
+            icon = appIconCache.icon(
+                component,
+                densityPixels(DikcizDockView.DOCK_ICON_SIZE_DP),
+            ) ?: appIconCache.packageIcon(
+                packageName,
+                densityPixels(DikcizDockView.DOCK_ICON_SIZE_DP),
+            ),
+            semanticID = "$SEMANTIC_DOCK_APP_PREFIX$packageName",
+            onSelected = { launchExplicitComponent(component) },
+            onLongPressed = { showAppDrawerActions(application) },
+        )
     }
 
     private fun homeGestureActivationBounds(): Rect? {
@@ -8042,7 +8735,8 @@ class DikcizHomeActivity : Activity() {
         appDrawer.close()
         launcherContent.importantForAccessibility = homeAccessibilityBeforeDrawer
         launcherContent.descendantFocusability = homeFocusBeforeDrawer
-        (drawerPreviousFocus ?: launcherControl.appDrawerButton).requestFocus()
+        (drawerPreviousFocus ?: launcherControl.buttons.firstOrNull() ?: launcherControl)
+            .requestFocus()
         drawerPreviousFocus = null
         refreshSystemBackCallback()
         clearAppDrawerAutomationViews()
@@ -11316,7 +12010,8 @@ class DikcizHomeActivity : Activity() {
         val preview = WebView(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
             settings.javaScriptEnabled = true
-            settings.domStorageEnabled = false // shared origin: no cross-widget localStorage
+            settings.domStorageEnabled = false
+            android.webkit.CookieManager.getInstance().setAcceptCookie(false)
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.blockNetworkLoads = true
@@ -11326,7 +12021,8 @@ class DikcizHomeActivity : Activity() {
                 }
             }
             loadDataWithBaseURL(
-                "$HTML_WIDGET_PREVIEW_ORIGIN/${packageValue.id}/$HTML_WIDGET_PREVIEW_DOCUMENT",
+                "${DikcizWidgetOrigin.origin(DikcizWidgetOriginKind.Preview, packageValue.id)}" +
+                "/${packageValue.id}/$HTML_WIDGET_PREVIEW_DOCUMENT",
                 htmlWidgetPreviewDocument(packageValue),
                 HTML_WIDGET_PREVIEW_MIME,
                 HTML_WIDGET_PREVIEW_CHARSET,
@@ -12698,6 +13394,7 @@ class DikcizHomeActivity : Activity() {
         if (shouldRender) {
             renderConfiguration()
         }
+        refreshLoadedConfigurationFingerprints(updatedConfiguration)
         return true
     }
 
@@ -13180,9 +13877,8 @@ class DikcizHomeActivity : Activity() {
 
     private data class LaunchableAppCommand(
         val application: DikcizLaunchableApp,
+        override val icon: Drawable?,
     ) : CommandSheetEntry {
-        override val icon: Drawable
-            get() = application.icon
 
         override fun label(activity: Activity): String = application.label
 
@@ -13219,7 +13915,10 @@ class DikcizHomeActivity : Activity() {
             FileObserver.DELETE or
             FileObserver.MOVED_TO
         const val CONFIGURATION_RELOAD_DEBOUNCE_MS = 150L
-        const val CONFIGURATION_POLL_INTERVAL_MS = 2_000L
+        // FileObservers carry the instant reload path; this poll only backs
+        // them up for writes the FUSE view misses, so 5s keeps the stat
+        // scan off the home-return path without losing edits.
+        const val CONFIGURATION_POLL_INTERVAL_MS = 5_000L
         const val CONTROL_BACKGROUND_POLL_INTERVAL_MS = 10_000L
         const val FINGERPRINT_ENTRY_SEPARATOR = "|"
         const val EVENT_ACTIVITY_CREATED = "activity_created"
@@ -13408,6 +14107,7 @@ class DikcizHomeActivity : Activity() {
         const val FIELD_DEVICE_ACCESS_REQUIREMENT_COUNT = "device_access_requirement_count"
         const val FIELD_DISPLAY_STYLE = "display_style"
         const val FIELD_ENTRY_COUNT = "entry_count"
+        const val FIELD_USAGE_AVAILABLE = "usage_available"
         const val FIELD_ERROR_CLASS = "error_class"
         const val FIELD_ERROR_SUMMARY = "error_summary"
         const val FIELD_DELTA_Y = "delta_y"
@@ -13511,7 +14211,6 @@ class DikcizHomeActivity : Activity() {
         const val WIDGET_FEEDBACK_DURATION_MILLISECONDS = 120L
         const val PAGE_TRANSITION_DURATION_MILLISECONDS = 220L
         const val NO_WIDGET_LOCK_CHANGES = 0
-        const val HTML_WIDGET_PREVIEW_ORIGIN = "https://appassets.androidplatform.net"
         const val HTML_WIDGET_PREVIEW_DOCUMENT = "preview.html"
         const val HTML_WIDGET_PREVIEW_MIME = "text/html"
         const val HTML_WIDGET_PREVIEW_CHARSET = "UTF-8"
@@ -13561,6 +14260,17 @@ class DikcizHomeActivity : Activity() {
         const val EVENT_LAUNCHER_CONTROL_ACTION = "launcher_control_action"
         const val EVENT_LAUNCHER_CONTROL_OPENED = "launcher_control_opened"
         const val EVENT_PAGE_SEARCH_OPENED = "page_search_opened"
+        const val EVENT_DOCK_REFRESHED = "dock_refreshed"
+        const val EVENT_CONTROL_PLANE_REBIND = "control_plane_rebind"
+        const val EVENT_CONTROL_PLANE_SERVICE_START_FAILED = "control_plane_service_start_failed"
+        const val REASON_ACCEPT_FAILURE = "accept_failure"
+        const val REASON_LISTENER_UNHEALTHY = "listener_unhealthy"
+        const val CONTROL_PLANE_HEALTH_GRACE_MILLISECONDS = 5_000L
+        const val CONTROL_PLANE_HEAL_MINIMUM_INTERVAL_MILLISECONDS = 30_000L
+        const val EVENT_CHROME_SAVED = "chrome_saved"
+        const val FIELD_DOCK_MODE = "dock_mode"
+        const val FIELD_PAGE_INDICATOR_MODE = "page_indicator_mode"
+        const val KEY_DOWNGRADE_WARNING = "downgradeWarning"
         const val EVENT_STARTUP_BRAND_DISMISSED = "startup_brand_dismissed"
         const val EVENT_WIDGET_MOVE_ARMED = "widget_move_armed"
         const val MESSAGE_UNSUPPORTED_APP_ACTION = "app action is unsupported"
@@ -13578,6 +14288,16 @@ class DikcizHomeActivity : Activity() {
         const val SEMANTIC_LAUNCHER_CONTROL = "launcher:controls"
         const val SEMANTIC_LAUNCHER_CONTROL_PREFIX = "launcher:controls:"
         const val SEMANTIC_PAGE_SEARCH = "launcher:page-search"
+        const val SEMANTIC_ANDROID_APPS = "launcher:android-apps"
+        const val SEMANTIC_ASSISTANT = "launcher:assistant"
+        const val SEMANTIC_CHROME_APP_PREFIX = "launcher:chrome:app:"
+        const val SEMANTIC_DOCK = "launcher:dock"
+        const val SEMANTIC_DOCK_APP_PREFIX = "launcher:dock:app:"
+        const val CHROME_GLYPH_SIZE_DP = 16
+        const val CHROME_ASSISTANT_GLYPH_SIZE_DP = 20
+        const val CHROME_APP_ICON_SIZE_DP = 28
+        const val NO_PACKAGE_FLAGS = 0
+        const val GROUP_MEMBER_CACHE_SEPARATOR = "\u0000"
         const val SEMANTIC_PAGE_SEARCH_PREFIX = "launcher:page-search:"
         const val SEMANTIC_PAGE_SEARCH_QUERY = "launcher:page-search:query"
         const val SEMANTIC_PAGE_SEARCH_EMPTY = "launcher:page-search:empty"
@@ -13589,6 +14309,10 @@ class DikcizHomeActivity : Activity() {
         const val APP_SHORTCUT_ICON_LABEL_GAP_DP = 4
         const val APP_SHORTCUT_ICON_MAXIMUM_DP = 48
         const val MINIMUM_PAGES_FOR_RAIL = 2
+        const val PAGE_INDICATOR_THICKNESS_DP = 48
+        const val COMPACT_PAGE_INDICATOR_THICKNESS_DP = 24
+        const val PAGE_INDICATOR_AUTO_HIDE_DELAY_MILLISECONDS = 1_800L
+        const val PAGE_INDICATOR_FADE_MILLISECONDS = 250L
         const val NO_WEIGHT = 0f
         const val FULL_WEIGHT = 1f
         const val NO_SIZE = 0

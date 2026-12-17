@@ -41,7 +41,7 @@ internal object DikcizCommandRegistry {
     const val OWNER_COLLECTION = "<owner>"
     const val RESERVED_COLLECTION = "<reserved>"
 
-    /** Local-only command types registered alongside the 226 ordinary types. */
+    /** Local-only command types registered alongside the 228 ordinary types. */
     val LOCAL_TYPES = setOf("customAppMotion", "customAppLog")
 
     /** Types whose custom-app verdict is bound to the caller's own appId. */
@@ -238,6 +238,8 @@ internal object DikcizCommandRegistry {
         cell("cameraVideoRecord", "", "DEVICE_CONTROL", "commandDeviceControl", false, false, false, false, "standard", "standard", "device_control"),
         cell("clipboardGet", "", "CLIPBOARD", "commandClipboard", false, false, false, true, "standard", "standard", "clipboard"),
         cell("clipboardSet", "", "CLIPBOARD", "commandClipboard", false, false, false, false, "standard", "standard", "clipboard"),
+        cell("chromeGet", "", "LAUNCHER", "commandLauncher", false, false, true, true, "standard", "standard", "layoutMutation"),
+        cell("chromeSet", "", "LAUNCHER", "commandLauncher", false, false, false, false, "standard", "standard", "layoutMutation"),
         cell("configGet", "", "CONFIG", "commandConfig", false, false, true, true, "standard", "standard", "config"),
         cell("configReplace", "", "CONFIG", "commandConfig", false, false, true, false, "standard", "standard", "config"),
         cell("configSeed", "", "CONFIG", "commandConfig", false, false, true, false, "standard", "standard", "config"),

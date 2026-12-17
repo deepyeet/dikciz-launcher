@@ -3,14 +3,17 @@ package org.fossify.home.dikciz
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.drawable.Drawable
 
 private const val MATCHING_LABEL_ORDER = 0
 
+/**
+ * One launchable activity. Icons are deliberately not loaded here: decoding
+ * every app's icon on each catalogue load was a home-return cost. Display
+ * sites resolve icons through [DikcizAppIconCache] at their own size.
+ */
 internal data class DikcizLaunchableApp(
     val label: String,
     val component: ComponentName,
-    val icon: Drawable,
 )
 
 internal object DikcizAppCatalogue {
@@ -56,11 +59,7 @@ internal object DikcizAppCatalogue {
                 if (label.isEmpty()) {
                     return@mapNotNull null
                 }
-                DikcizLaunchableApp(
-                    label = label,
-                    component = component,
-                    icon = resolveInfo.loadIcon(packageManager),
-                )
+                DikcizLaunchableApp(label = label, component = component)
             }
             .distinctBy { it.component.flattenToString() }
             .sortedWith(

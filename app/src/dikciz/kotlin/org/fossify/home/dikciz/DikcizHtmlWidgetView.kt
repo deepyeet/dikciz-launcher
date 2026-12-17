@@ -9,6 +9,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
+import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebMessage
 import android.webkit.WebMessagePort
@@ -35,6 +36,19 @@ internal class DikcizHtmlWidgetView(
     private val onRendererGone: () -> Unit,
 ) : FrameLayout(context) {
     private val webView = WebView(context)
+
+    // One origin per placed instance, so IndexedDB, Cache Storage and
+    // BroadcastChannel cannot cross between widgets or custom apps. The
+    // kind prefix keeps a custom app ID from colliding with a widget ID.
+    private val originHost: String = run {
+        val appID = widgetContext.opt("appId") as? String
+        if (appID != null) {
+            DikcizWidgetOrigin.host(DikcizWidgetOriginKind.CustomApp, appID)
+        } else {
+            DikcizWidgetOrigin.host(DikcizWidgetOriginKind.Widget, widget.id)
+        }
+    }
+    private val origin: String = "https://$originHost"
     private var commandBridge: DikcizWebCommandBridge? = null
     private var currentState = JSONObject(widget.state.toString())
     private var deliveredState = widget.serializedState
@@ -112,7 +126,13 @@ internal class DikcizHtmlWidgetView(
         webView.apply {
             setBackgroundColor(Color.TRANSPARENT)
             settings.javaScriptEnabled = true
-            settings.domStorageEnabled = false // shared origin: no cross-widget localStorage
+            // DOM storage stays off: documented state is config state and
+            // instance files, not origin storage.
+            settings.domStorageEnabled = false
+            // Cookies are app-wide in WebView and a Domain attribute could
+            // otherwise cross per-widget subdomains. Nothing in the
+            // launcher needs cookies, so refuse them outright.
+            CookieManager.getInstance().setAcceptCookie(false)
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             isVerticalScrollBarEnabled = false
@@ -137,7 +157,7 @@ internal class DikcizHtmlWidgetView(
                 }
 
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                    return request.isForMainFrame && request.url.host != LOCAL_HOST
+                    return request.isForMainFrame && request.url.host != originHost
                 }
 
                 override fun shouldInterceptRequest(
@@ -148,7 +168,7 @@ internal class DikcizHtmlWidgetView(
                     // http(s) subresource except the local widget origin;
                     // CSP above is the second layer.
                     val scheme = request.url.scheme
-                    if ((scheme == "http" || scheme == HTTPS) && request.url.host != LOCAL_HOST) {
+                    if ((scheme == "http" || scheme == HTTPS) && request.url.host != originHost) {
                         return android.webkit.WebResourceResponse(
                             "text/plain",
                             "utf-8",
@@ -162,7 +182,7 @@ internal class DikcizHtmlWidgetView(
                     val uri = Uri.parse(url)
                     if (
                         uri.scheme != HTTPS ||
-                        uri.host != LOCAL_HOST ||
+                        uri.host != originHost ||
                         uri.getQueryParameter(GENERATION_QUERY) != generation.toString()
                     ) {
                         return
@@ -220,7 +240,7 @@ internal class DikcizHtmlWidgetView(
         val document = DikcizHtmlWidgetDocument.create(widget, widgetContext, currentState)
         loadedDocumentBytes = document.toByteArray(StandardCharsets.UTF_8).size
         webView.loadDataWithBaseURL(
-            "$ORIGIN/$WIDGET_PATH_SEGMENT/${Uri.encode(widget.id)}?$GENERATION_QUERY=$generation",
+            "$origin/$WIDGET_PATH_SEGMENT/${Uri.encode(widget.id)}?$GENERATION_QUERY=$generation",
             document,
             HTML_MIME,
             CHARSET,
@@ -258,7 +278,7 @@ internal class DikcizHtmlWidgetView(
                 isBridgeReady = true
                 deliverState(currentState)
                 widgetContext.optJSONObject(DikcizHtmlWidgetStateStore.ITEM_STATES_FIELD)?.let(::deliverItemStates)
-                view.postWebMessage(WebMessage(BRIDGE_MESSAGE, arrayOf(channel[1])), Uri.parse(ORIGIN))
+                view.postWebMessage(WebMessage(BRIDGE_MESSAGE, arrayOf(channel[1])), Uri.parse(origin))
                 publishedVisibility = null
                 publishVisibility()
             }
@@ -465,9 +485,7 @@ internal class DikcizHtmlWidgetView(
         const val HTML_MIME = "text/html"
         const val HTTPS = "https"
         const val INITIAL_GENERATION = 0L
-        const val LOCAL_HOST = "appassets.androidplatform.net"
         const val MINIMUM_CONTENT_HEIGHT_CSS_PIXELS = 0.0
-        const val ORIGIN = "https://appassets.androidplatform.net"
         const val OUTCOME_KEY = "outcome"
         const val REASON_RENDERER_GONE = "renderer_gone"
         const val RENDERER_CRASH_TEST_URL = "chrome://crash"

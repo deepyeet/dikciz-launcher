@@ -44,6 +44,24 @@ internal class DikcizMcpControlPlane(
     private val shellStreams = DikcizShellStreams(logger)
     private val streamingSockets = ConcurrentHashMap.newKeySet<Socket>()
     private val isRunning = AtomicBoolean()
+
+    /**
+     * Invoked when the accept loop gives up after repeated failures, so the
+     * owner can rebind both listeners instead of leaving a bound socket
+     * nobody accepts on.
+     */
+    @Volatile
+    var onAcceptFailure: (() -> Unit)? = null
+
+    @Volatile
+    private var acceptThread: Thread? = null
+
+    /** True only while the socket is bound and the accept loop is alive. */
+    fun isListening(): Boolean =
+        isRunning.get() &&
+            serverSocket?.isBound == true &&
+            serverSocket?.isClosed == false &&
+            acceptThread?.isAlive == true
     private val sessions = ConcurrentHashMap<String, McpSession>()
 
     @Volatile
@@ -101,21 +119,47 @@ internal class DikcizMcpControlPlane(
     }
 
     private fun acceptConnections() {
+        acceptThread = Thread.currentThread()
+        var consecutiveFailures = 0
         while (isRunning.get()) {
             val socket = try {
                 serverSocket?.accept() ?: return
             } catch (exception: Exception) {
-                if (isRunning.get()) {
-                    logger.warn(
-                        EVENT_MCP_ACCEPT_FAILED,
-                        mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
-                    )
+                if (!isRunning.get() || serverSocket?.isClosed != false) {
+                    return
                 }
-                return
+                // A transient accept failure (file-descriptor pressure is
+                // the usual cause) must not end the loop: the socket stays
+                // bound, connects queue unanswered, and the MCP backend
+                // reads as a sustained 502. Back off and keep accepting;
+                // only a persistent failure escalates to a full rebind.
+                consecutiveFailures += 1
+                logger.warn(
+                    EVENT_MCP_ACCEPT_FAILED,
+                    mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+                )
+                if (consecutiveFailures >= MAXIMUM_ACCEPT_FAILURES) {
+                    onAcceptFailure?.invoke()
+                    return
+                }
+                try {
+                    Thread.sleep(acceptBackoffMilliseconds(consecutiveFailures))
+                } catch (interrupted: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return
+                }
+                continue
             }
+            consecutiveFailures = 0
             workerPool?.execute { handleConnection(socket) } ?: socket.close()
         }
     }
+
+    private fun acceptBackoffMilliseconds(failures: Int): Long =
+        minOf(
+            ACCEPT_BACKOFF_BASE_MILLISECONDS shl failures.coerceAtMost(ACCEPT_BACKOFF_MAX_SHIFT),
+            ACCEPT_BACKOFF_MAX_MILLISECONDS,
+        )
 
     private fun handleConnection(socket: Socket) {
         socket.use { connection ->
@@ -1116,6 +1160,10 @@ internal class DikcizMcpControlPlane(
         const val CONTENT_TYPE_TEXT = "text"
         const val CONTROL_PORT = DikcizControlPorts.DEFAULT_MCP_PORT
         const val EVENT_MCP_ACCEPT_FAILED = "mcp_accept_failed"
+        const val MAXIMUM_ACCEPT_FAILURES = 8
+        const val ACCEPT_BACKOFF_BASE_MILLISECONDS = 125L
+        const val ACCEPT_BACKOFF_MAX_MILLISECONDS = 5_000L
+        const val ACCEPT_BACKOFF_MAX_SHIFT = 5
         const val EVENT_MCP_CONTROL_PLANE_STARTED = "mcp_control_plane_started"
         const val EVENT_MCP_CONTROL_PLANE_START_FAILED = "mcp_control_plane_start_failed"
         const val EVENT_MCP_CONTROL_PLANE_STOPPED = "mcp_control_plane_stopped"
@@ -1482,6 +1530,13 @@ internal class DikcizMcpControlPlane(
                 DikcizAutomationControlPlane.KEY_GAP_DP,
                 DikcizAutomationControlPlane.KEY_OUTER_PADDING_DP,
             ),
+            DikcizAutomationControlPlane.TYPE_CHROME_GET to emptySet(),
+            DikcizAutomationControlPlane.TYPE_CHROME_SET to setOf(
+                DikcizAutomationControlPlane.KEY_DOCK_MODE,
+                DikcizAutomationControlPlane.KEY_DOCK_COUNT,
+                DikcizAutomationControlPlane.KEY_PAGE_INDICATOR_MODE,
+                DikcizAutomationControlPlane.KEY_CHROME_SHORTCUTS,
+            ),
             DikcizAutomationControlPlane.TYPE_WIDGET_MOVE to setOf(
                 DikcizAutomationControlPlane.KEY_WIDGET_ADDRESS,
                 DikcizAutomationControlPlane.KEY_CELL,
@@ -1540,6 +1595,8 @@ internal class DikcizMcpControlPlane(
             "dikciz_widget_get" to DikcizAutomationControlPlane.TYPE_WIDGET_GET,
             TOOL_ADD_WIDGET to DikcizAutomationControlPlane.TYPE_ADD_WIDGET,
             TOOL_GRID_SET to DikcizAutomationControlPlane.TYPE_GRID_SET,
+            "dikciz_chrome_get" to DikcizAutomationControlPlane.TYPE_CHROME_GET,
+            "dikciz_chrome_set" to DikcizAutomationControlPlane.TYPE_CHROME_SET,
             TOOL_WIDGET_MOVE to DikcizAutomationControlPlane.TYPE_WIDGET_MOVE,
             TOOL_WIDGET_RESIZE to DikcizAutomationControlPlane.TYPE_WIDGET_RESIZE,
             TOOL_HTML_WIDGET_RENDERER_CRASH to DikcizAutomationControlPlane.TYPE_HTML_WIDGET_RENDERER_CRASH,
@@ -1625,6 +1682,50 @@ internal class DikcizMcpControlPlane(
                     "(source, height mode and default span come from the template; title overrides its title). " +
                     "Returns the saved address and cell. Rejects locked or full pages without writing.",
                 listOf(widgetTypeArgument(), pageIDArgument().copy(isRequired = false), groupTitleArgument(), groupComponentsArgument(), packageIDArgument()),
+                false,
+            ),
+            ToolDefinition(
+                "dikciz_chrome_get", "Read Frecency chrome settings",
+                "Read the native chrome configuration: dockMode (static, recents or frecency), dockCount, " +
+                    "pageIndicatorMode (auto, compact, overlay, autoHide or hidden), the ordered chromeShortcuts " +
+                    "mini-shortcut row, and usageAccessAvailable for the recents/frecency dock. " +
+                    "Returns configuration only, never the dock app list or usage data.",
+                emptyList(), true,
+            ),
+            ToolDefinition(
+                "dikciz_chrome_set", "Set Frecency chrome settings",
+                "Partially update the native chrome configuration; at least one field is required and omitted fields keep their values. " +
+                    "dockMode static hides the native dock row (page dock widgets only), recents shows most recently foregrounded apps, " +
+                    "frecency ranks by frequency plus recency; both need Android usage access and exclude Frecency itself. " +
+                    "dockCount is 1 to 8. pageIndicatorMode auto is the full rail, compact shrinks it, overlay floats it over the page, " +
+                    "autoHide fades it after page changes, hidden removes it. chromeShortcuts replaces the whole bottom mini-shortcut row " +
+                    "(0 to 8 entries; empty hides the row): each entry is {kind:app, component, label?} with a component from " +
+                    "dikciz_app_catalogue, or {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}. " +
+                    "Saved under launcher.chrome; builds before 0.40.0 preserve but ignore it. Blocked in safe mode.",
+                listOf(
+                    ToolArgument(DikcizAutomationControlPlane.KEY_DOCK_MODE, "Dock row mode: static, recents or frecency.", SCHEMA_TYPE_STRING, false, maximumLength = 32),
+                    ToolArgument(DikcizAutomationControlPlane.KEY_DOCK_COUNT, "Dock entries to show, 1 to 8.", SCHEMA_TYPE_INTEGER, false, minimum = DikcizChromeConfiguration.MINIMUM_DOCK_COUNT, maximum = DikcizChromeConfiguration.MAXIMUM_DOCK_COUNT),
+                    ToolArgument(DikcizAutomationControlPlane.KEY_PAGE_INDICATOR_MODE, "Page indicator mode: auto, compact, overlay, autoHide or hidden.", SCHEMA_TYPE_STRING, false, maximumLength = 32),
+                    ToolArgument(
+                        DikcizAutomationControlPlane.KEY_CHROME_SHORTCUTS,
+                        "Ordered mini-shortcuts replacing the bottom chrome row. Each item is an object: " +
+                            "{kind:app, component, label?} or {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}.",
+                        SCHEMA_TYPE_ARRAY, false,
+                        items = JSONObject()
+                            .put(KEY_TYPE, SCHEMA_TYPE_OBJECT)
+                            .put(KEY_ADDITIONAL_PROPERTIES, false)
+                            .put(
+                                KEY_PROPERTIES,
+                                JSONObject()
+                                    .put("kind", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "app or action."))
+                                    .put("component", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Launchable component for kind app, from dikciz_app_catalogue."))
+                                    .put("action", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Built-in action for kind action: appDrawer, pageSearch, assistant or launcherControl."))
+                                    .put("label", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Optional accessible label override.")),
+                            )
+                            .put(KEY_REQUIRED, org.json.JSONArray().put("kind")),
+                        itemCount = 0..DikcizChromeConfiguration.MAXIMUM_CHROME_SHORTCUTS,
+                    ),
+                ),
                 false,
             ),
             ToolDefinition(TOOL_WIDGET_MOVE, "Move Frecency widget", "Move one widget to an explicit grid rectangle. Rejects with grid_collision or grid_bounds and writes nothing.", listOf(widgetAddressArgument(), cellArgument()), false),
