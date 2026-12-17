@@ -105,6 +105,16 @@ internal object DikcizCapabilities {
         ),
         Feature("apps.intentCatalogue", listOf("intentCatalogue")),
         Feature(
+            "apps.frecency",
+            listOf("frecencyGet", "frecencyUpdate", "frecencyExplain", "appCatalogue"),
+            listOf("usageAccess"),
+        ),
+        Feature(
+            "apps.usageAnalytics",
+            listOf("usageAnalytics"),
+            listOf("usageAccess"),
+        ),
+        Feature(
             "changeFeed",
             listOf(
                 "eventJournalStatus", "eventJournalRead",

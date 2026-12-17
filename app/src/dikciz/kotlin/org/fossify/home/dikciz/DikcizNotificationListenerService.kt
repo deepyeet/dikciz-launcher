@@ -43,6 +43,10 @@ internal class DikcizNotificationListenerService : NotificationListenerService()
             if (isOwnForegroundServiceNotification(notification)) {
                 return
             }
+            // Frecency notification signal: package + day count only.
+            DikcizFrecencySignals.recordNotification(
+                applicationContext, notification.packageName,
+            )
             dispatch(
                 DikcizAutomationEventType.NotificationPosted,
                 notification,

@@ -8,9 +8,9 @@ parent: "Remote control"
 
 # Command reference
 
-<!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. The launcher-management sections (page/widget/theme/provider/config-validate) and the addWidget/appCatalogue/restart and T1b foundations and T2/agent-card updates were hand-edited in generator format ahead of the next device capture; discovery from the installed build remains authoritative. -->
+<!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. The launcher-management sections (page/widget/theme/provider/config-validate) and the addWidget/appCatalogue/restart and T1b foundations T2/agent-card and T3 frecency updates were hand-edited in generator format ahead of the next device capture; discovery from the installed build remains authoritative. -->
 
-This reference contains 249 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 253 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -126,6 +126,9 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`fileRead`](#dikciz_file_read) | [`dikciz_file_read`](#dikciz_file_read) |
 | [`fileWrite`](#dikciz_file_write) | [`dikciz_file_write`](#dikciz_file_write) |
 | [`find`](#dikciz_find) | [`dikciz_find`](#dikciz_find) |
+| [`frecencyExplain`](#dikciz_frecency_explain) | [`dikciz_frecency_explain`](#dikciz_frecency_explain) |
+| [`frecencyGet`](#dikciz_frecency_get) | [`dikciz_frecency_get`](#dikciz_frecency_get) |
+| [`frecencyUpdate`](#dikciz_frecency_update) | [`dikciz_frecency_update`](#dikciz_frecency_update) |
 | [`geocode`](#dikciz_geocode) | [`dikciz_geocode`](#dikciz_geocode) |
 | [`geofenceDelete`](#dikciz_geofence_delete) | [`dikciz_geofence_delete`](#dikciz_geofence_delete) |
 | [`geofenceSave`](#dikciz_geofence_save) | [`dikciz_geofence_save`](#dikciz_geofence_save) |
@@ -245,6 +248,7 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`undoApply`](#dikciz_undo_apply) | [`dikciz_undo_apply`](#dikciz_undo_apply) |
 | [`undoList`](#dikciz_undo_list) | [`dikciz_undo_list`](#dikciz_undo_list) |
 | [`undoPreview`](#dikciz_undo_preview) | [`dikciz_undo_preview`](#dikciz_undo_preview) |
+| [`usageAnalytics`](#dikciz_usage_analytics) | [`dikciz_usage_analytics`](#dikciz_usage_analytics) |
 | [`usbDevices`](#dikciz_usb_devices) | [`dikciz_usb_devices`](#dikciz_usb_devices) |
 | [`usbRequestAccess`](#dikciz_usb_request_access) | [`dikciz_usb_request_access`](#dikciz_usb_request_access) |
 | [`usbTransfer`](#dikciz_usb_transfer) | [`dikciz_usb_transfer`](#dikciz_usb_transfer) |
@@ -1462,7 +1466,7 @@ WebView invocation: `await dikciz.command("appAction", fields)`. Headless JavaSc
 
 ## dikciz_app_catalogue
 
-List the launcher app catalogue with stable semantic IDs, human labels, package names, and components, plus the supported app actions. Optional query filters on label and package name. offset/limit page the result (follow nextOffset while hasMore); entryCount is the full match count. sort is label (default) or foreground (descending foregroundMilliseconds over windowDays, default 7; falls back to label order with null values when usage access is missing).
+List the launcher app catalogue with stable semantic IDs, human labels, package names, and components, plus the supported app actions. Optional query filters on label and package name; with usage authority, query matches rank by text-match quality then frecency. offset/limit page the result (follow nextOffset while hasMore); entryCount is the full match count. sort is label (default), foreground (descending foregroundMilliseconds over windowDays, default 7; falls back to label order with null values when usage access is missing) or frecency (model score with frecencyScore per entry; needs explicit command.appCatalogue.sort.frecency, command.appCatalogue, or apps.read.v3). Hidden apps are excluded unless includeHidden is true, which needs frecency/hidden authority (apps.read.v3, launcher.read.v3, launcher.edit.v4, command.frecencyGet or command.appCatalogue); entries then carry hidden flags. Hide is presentation, not access control.
 
 Ordinary command: `appCatalogue`. [Token scope definitions](token-permissions.md#appcatalogue). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -1471,60 +1475,66 @@ WebView invocation: `await dikciz.command("appCatalogue", fields)`. Headless Jav
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `limit` | No | `integer` | `512` | Maximum entries to return. Defaults to 512. {"minimum": 1, "maximum": 512, "default": 512} |
-| `offset` | No | `integer` | `0` | Entries to skip. Defaults to 0; follow nextOffset while hasMore. {"minimum": 0, "maximum": 100000, "default": 0} |
-| `query` | No | `string` | `Not declared` | Case-insensitive filter matched against the app label and its package name. {"maximum": 256} |
-| `sort` | No | `string` | `Not declared` | Sort order: label (default) or foreground (descending foregroundMilliseconds). {"enum": ["label", "foreground"], "maximum": 32} |
-| `windowDays` | No | `integer` | `7` | Foreground-usage window in days. Defaults to 7. {"minimum": 1, "maximum": 90, "default": 7} |
+| `includeHidden` | No | `boolean` | `Not declared` | Include hidden apps (flagged hidden). Defaults to false. Requires frecency/hidden authority; plain apps.read/launcher.read holders are denied. |
+| `limit` | No | `integer` | `512` | Maximum entries to return. Defaults to 512. {"minimum": 1, "maximum": 512} |
+| `offset` | No | `integer` | `0` | Entries to skip. Defaults to 0; follow nextOffset while hasMore. {"minimum": 0, "maximum": 100000} |
+| `query` | No | `string` | `Not declared` | Case-insensitive filter matched against the app label and its package name. {"maxLength": 256} |
+| `sort` | No | `string` | `Not declared` | Sort order: label (default), foreground (descending foregroundMilliseconds) or frecency (model score; T3 grant required). {"enum": ["label", "foreground", "frecency"], "maxLength": 32} |
+| `windowDays` | No | `integer` | `7` | Foreground-usage window in days. Defaults to 7. {"minimum": 1, "maximum": 90} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "query": {
-      "type": "string",
-      "description": "Case-insensitive filter matched against the app label and its package name.",
-      "maximum": 256
-    },
     "offset": {
-      "type": "integer",
+      "default": 0,
       "description": "Entries to skip. Defaults to 0; follow nextOffset while hasMore.",
-      "minimum": 0,
       "maximum": 100000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
+    },
+    "includeHidden": {
+      "description": "Include hidden apps (flagged hidden). Defaults to false. Requires frecency/hidden authority; plain apps.read/launcher.read holders are denied.",
+      "type": "boolean"
+    },
+    "query": {
+      "description": "Case-insensitive filter matched against the app label and its package name.",
+      "type": "string",
+      "maxLength": 256
     },
     "limit": {
-      "type": "integer",
+      "default": 512,
       "description": "Maximum entries to return. Defaults to 512.",
-      "minimum": 1,
       "maximum": 512,
-      "default": 512
+      "type": "integer",
+      "minimum": 1
     },
     "sort": {
+      "description": "Sort order: label (default), foreground (descending foregroundMilliseconds) or frecency (model score; T3 grant required).",
       "type": "string",
-      "description": "Sort order: label (default) or foreground (descending foregroundMilliseconds).",
+      "maxLength": 32,
       "enum": [
         "label",
-        "foreground"
-      ],
-      "maximum": 32
+        "foreground",
+        "frecency"
+      ]
     },
     "windowDays": {
-      "type": "integer",
+      "default": 7,
       "description": "Foreground-usage window in days. Defaults to 7.",
-      "minimum": 1,
       "maximum": 90,
-      "default": 7
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -6092,6 +6102,125 @@ WebView invocation: `await dikciz.command("find", fields)`. Headless JavaScript:
   "additionalProperties": false,
   "required": [
     "semanticId"
+  ]
+}
+```
+
+## dikciz_frecency_explain
+
+Ranked launchable apps with the per-app score breakdown: score, rank, and components (launches, decayedLaunches, daysSinceLastUsed, foregroundMinutes, searchSelections, notifications, freqScore, recencyScore, fgScore, searchScore, notificationScore, boost, pinned, excluded, hidden). Launch counts derive from activity-resumed usage events over the configured window; without usage access scores fall back to pins/boosts/label with usageAvailable false. Optional query filters label/package. Hidden apps are excluded unless includeHidden is true with frecency/hidden authority. Needs explicit command.frecencyExplain or apps.read.v3.
+
+Ordinary command: `frecencyExplain`. [Token scope definitions](token-permissions.md#frecencyexplain). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("frecencyExplain", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "frecencyExplain"}))`. Lua: set `request.type = "frecencyExplain"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `includeHidden` | No | `boolean` | `Not declared` | Include hidden apps (flagged hidden). Defaults to false. Requires frecency/hidden authority; plain apps.read/launcher.read holders are denied. |
+| `limit` | No | `integer` | `512` | Maximum entries to return. Defaults to 512. {"minimum": 1, "maximum": 512} |
+| `offset` | No | `integer` | `0` | Entries to skip. Defaults to 0; follow nextOffset while hasMore. {"minimum": 0, "maximum": 100000} |
+| `query` | No | `string` | `Not declared` | Case-insensitive filter matched against the app label and its package name. {"maxLength": 256} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "offset": {
+      "default": 0,
+      "description": "Entries to skip. Defaults to 0; follow nextOffset while hasMore.",
+      "maximum": 100000,
+      "type": "integer",
+      "minimum": 0
+    },
+    "includeHidden": {
+      "description": "Include hidden apps (flagged hidden). Defaults to false. Requires frecency/hidden authority; plain apps.read/launcher.read holders are denied.",
+      "type": "boolean"
+    },
+    "query": {
+      "description": "Case-insensitive filter matched against the app label and its package name.",
+      "type": "string",
+      "maxLength": 256
+    },
+    "limit": {
+      "default": 512,
+      "description": "Maximum entries to return. Defaults to 512.",
+      "maximum": 512,
+      "type": "integer",
+      "minimum": 1
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  }
+}
+```
+
+## dikciz_frecency_get
+
+Read the effective frecency configuration with defaults merged: weights (frequency, recency, foreground, search, notification), halfLifeDays, windowDays, pins (components, always first), boosts (package multipliers), exclusions (never on the frequent surface) and hidden (packages hidden from drawer, search, dock, group previews and catalogue), plus usageAvailable and signal availability. Pins/hidden are sensitive: needs explicit command.frecencyGet, launcher.read.v3 or launcher.edit.v4; launcher.read/v2 do not include it.
+
+Ordinary command: `frecencyGet`. [Token scope definitions](token-permissions.md#frecencyget). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("frecencyGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "frecencyGet"}))`. Lua: set `request.type = "frecencyGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  }
+}
+```
+
+## dikciz_frecency_update
+
+Validated partial update of the frecency configuration; patch fields replace, absent fields keep, weights merge per-key. Bounds: weights 0..10, halfLifeDays 0.25..90, windowDays 1..90, pins at most 64 components/packages, boosts at most 256 packages at 0..10, exclusions/hidden at most 512 packages. Unknown packages are allowed and flagged in unknownPackages (apps get installed later). Journaled for undo. Hide is presentation, not access control: hidden apps stay launchable by explicit component. Needs explicit command.frecencyUpdate or launcher.edit.v4. Blocked in safe mode.
+
+Ordinary command: `frecencyUpdate`. [Token scope definitions](token-permissions.md#frecencyupdate). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("frecencyUpdate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "frecencyUpdate"}))`. Lua: set `request.type = "frecencyUpdate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `patch` | Yes | `object` | `Not declared` | Patch object: {weights?{frequency,recency,foreground,search,notification}, halfLifeDays?, windowDays?, pins?, boosts?, exclusions?, hidden?}. At least one field. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "patch": {
+      "description": "Patch object: {weights?{frequency,recency,foreground,search,notification}, halfLifeDays?, windowDays?, pins?, boosts?, exclusions?, hidden?}. At least one field.",
+      "type": "object"
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "patch"
   ]
 }
 ```
@@ -12234,6 +12363,76 @@ WebView invocation: `await dikciz.command("undoPreview", fields)`. Headless Java
   "required": [
     "undoId"
   ]
+}
+```
+
+## dikciz_usage_analytics
+
+Aggregate per-package usage over windowDays (default: configured frecency window): launches (derived from activity-resumed events), foregroundMinutes, lastUsedAt, activeDays, firstInstallTime, and trend versus the previous equal window (compareWindowDays defaults to windowDays). Totals cover only apps visible to the caller. Aggregates only: no raw usage events, and scoped callers get day-coarsened lastUsedAt. unusedSinceDays keeps only apps not used for at least that many days (never-used included). Hidden apps are excluded unless includeHidden is true with frecency/hidden authority. Needs explicit command.usageAnalytics or apps.read.v3.
+
+Ordinary command: `usageAnalytics`. [Token scope definitions](token-permissions.md#usageanalytics). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("usageAnalytics", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "usageAnalytics"}))`. Lua: set `request.type = "usageAnalytics"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `compareWindowDays` | No | `integer` | `Not declared` | Previous comparison window in days, 1 to 90. Defaults to windowDays. {"minimum": 1, "maximum": 90} |
+| `includeHidden` | No | `boolean` | `Not declared` | Include hidden apps (flagged hidden). Defaults to false. Requires frecency/hidden authority; plain apps.read/launcher.read holders are denied. |
+| `limit` | No | `integer` | `512` | Maximum entries to return. Defaults to 512. {"minimum": 1, "maximum": 512} |
+| `offset` | No | `integer` | `0` | Entries to skip. Defaults to 0; follow nextOffset while hasMore. {"minimum": 0, "maximum": 100000} |
+| `unusedSinceDays` | No | `integer` | `Not declared` | Keep only apps unused for at least this many days, 1 to 3650. {"minimum": 1, "maximum": 3650} |
+| `windowDays` | No | `integer` | `Not declared` | Analytics window in days, 1 to 90. Defaults to the configured frecency window. {"minimum": 1, "maximum": 90} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "compareWindowDays": {
+      "description": "Previous comparison window in days, 1 to 90. Defaults to windowDays.",
+      "maximum": 90,
+      "type": "integer",
+      "minimum": 1
+    },
+    "offset": {
+      "default": 0,
+      "description": "Entries to skip. Defaults to 0; follow nextOffset while hasMore.",
+      "maximum": 100000,
+      "type": "integer",
+      "minimum": 0
+    },
+    "includeHidden": {
+      "description": "Include hidden apps (flagged hidden). Defaults to false. Requires frecency/hidden authority; plain apps.read/launcher.read holders are denied.",
+      "type": "boolean"
+    },
+    "limit": {
+      "default": 512,
+      "description": "Maximum entries to return. Defaults to 512.",
+      "maximum": 512,
+      "type": "integer",
+      "minimum": 1
+    },
+    "windowDays": {
+      "description": "Analytics window in days, 1 to 90. Defaults to the configured frecency window.",
+      "maximum": 90,
+      "type": "integer",
+      "minimum": 1
+    },
+    "unusedSinceDays": {
+      "description": "Keep only apps unused for at least this many days, 1 to 3650.",
+      "maximum": 3650,
+      "type": "integer",
+      "minimum": 1
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  }
 }
 ```
 

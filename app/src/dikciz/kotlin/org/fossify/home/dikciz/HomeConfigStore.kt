@@ -318,6 +318,7 @@ internal class HomeConfigStore(
             styleDefaults = bundledConfiguration.styleDefaults,
             nativeGrid = bundledConfiguration.nativeGrid,
             chrome = bundledConfiguration.chrome,
+            frecency = bundledConfiguration.frecency,
             pages = bundledConfiguration.pages,
             scripts = resetScripts(
                 currentScripts = currentConfiguration.scripts,
@@ -1545,10 +1546,11 @@ internal class HomeConfigStore(
                 CONFIGURATION_FILE_NAME,
             ),
             launcherNamespaces = launcher.copyNamespacesExcept(
-                setOf(HOME_NAMESPACE_KEY, DikcizChromeCodec.CHROME_KEY),
+                setOf(HOME_NAMESPACE_KEY, DikcizChromeCodec.CHROME_KEY, DikcizFrecencyCodec.FRECENCY_KEY),
                 LAUNCHER_NAMESPACE_KEY,
             ),
             chrome = DikcizChromeCodec.parseOptional(launcher, LAUNCHER_NAMESPACE_KEY),
+            frecency = DikcizFrecencyCodec.parseOptional(launcher, LAUNCHER_NAMESPACE_KEY),
             launcherBackground = DikcizLauncherBackgroundCodec.parseOptional(
                 home,
                 "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY",
@@ -2525,6 +2527,10 @@ internal class HomeConfigStore(
             configuration.chrome,
             "$LAUNCHER_NAMESPACE_KEY.${DikcizChromeCodec.CHROME_KEY}",
         )
+        DikcizFrecencyCodec.validate(
+            configuration.frecency,
+            "$LAUNCHER_NAMESPACE_KEY.${DikcizFrecencyCodec.FRECENCY_KEY}",
+        )
         validateNamespaces(configuration.rootNamespaces, CONFIGURATION_FILE_NAME)
         validateNamespaces(configuration.launcherNamespaces, LAUNCHER_NAMESPACE_KEY)
         if (configuration.pages.size !in MINIMUM_PAGE_COUNT..configuration.limits.maxPages) {
@@ -3008,6 +3014,10 @@ internal class HomeConfigStore(
                         DikcizChromeCodec.CHROME_KEY,
                         with(DikcizChromeCodec) { configuration.chrome.toJson() },
                     )
+                    put(
+                        DikcizFrecencyCodec.FRECENCY_KEY,
+                        with(DikcizFrecencyCodec) { configuration.frecency.toJson() },
+                    )
                 },
             )
         }
@@ -3045,6 +3055,10 @@ internal class HomeConfigStore(
                     put(
                         DikcizChromeCodec.CHROME_KEY,
                         with(DikcizChromeCodec) { configuration.chrome.toJson() },
+                    )
+                    put(
+                        DikcizFrecencyCodec.FRECENCY_KEY,
+                        with(DikcizFrecencyCodec) { configuration.frecency.toJson() },
                     )
                 },
             )

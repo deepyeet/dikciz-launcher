@@ -8,7 +8,7 @@ parent: "Remote control"
 
 # Token permission reference
 
-<!-- Regenerate with make dikciz-permission-docs from installed discovery. The launcher.read/launcher.edit/launcher.safeMode bundles and launcher-management/T1b foundations/T2 command sections were hand-edited in generator format ahead of the next device capture. -->
+<!-- Regenerate with make dikciz-permission-docs from installed discovery. The launcher.read/launcher.edit/launcher.safeMode bundles and launcher-management/T1b foundations/T2/T3 command sections were hand-edited in generator format ahead of the next device capture. -->
 
 Every current remote grant is listed below. Grant IDs are exact and case-sensitive. Existing named grants remain compatible; command grants add explicit operation/action/resource access. HTTP, WebSocket and MCP share discovery and enforcement. Android permissions are separate. See [token setup](remote-access-tokens.md) and the [developer manual](developer-manual.md).
 
@@ -65,6 +65,9 @@ Basic device/control/authentication status, self access information and packaged
 | `apps.read.v2` | Read installed apps and intent catalogue | Everything apps.read permits, plus the read-only intent catalogue of exported activities, deep links and shortcuts with dikciz_intent_catalogue. The catalogue is discovery data only; launching arbitrary exported activities is not granted. apps.read itself is unchanged. | [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_app_icon](command-reference.md#dikciz_app_icon), [dikciz_intent_catalogue](command-reference.md#dikciz_intent_catalogue), [dikciz_package_info](command-reference.md#dikciz_package_info) |
 | `events.read.v2` | Read the change feed | Read the durable change feed through named consumers: journal status, journal read, consumer read, ack, list and forget, restricted to journal-always metadata event types (configChanged, packageChanged, appLaunched, agentCardPosted, agentCardAction). Payloads carry revisions, counts, package names and card ids only, never config or card content. events.read is the legacy epoch and never receives the new feed types; holding both epochs reads the full journal. Consumers are actor-namespaced. | [dikciz_event_consumer_ack](command-reference.md#dikciz_event_consumer_ack), [dikciz_event_consumer_forget](command-reference.md#dikciz_event_consumer_forget), [dikciz_event_consumer_read](command-reference.md#dikciz_event_consumer_read), [dikciz_event_consumers_list](command-reference.md#dikciz_event_consumers_list), [dikciz_event_journal_read](command-reference.md#dikciz_event_journal_read), [dikciz_event_journal_status](command-reference.md#dikciz_event_journal_status) |
 | `agentCards.post` | Post proactive agent cards | Post, list and manage your own structured home cards with dikciz_agent_card_post, dikciz_agent_cards_list and dikciz_agent_card_manage. Cards are bounded plain-text data with allowlisted actions, subject to owner quiet-hours, priority, expiry and anti-spam policy. Other actors cards and the card policy are not included. | [dikciz_agent_card_manage](command-reference.md#dikciz_agent_card_manage), [dikciz_agent_card_post](command-reference.md#dikciz_agent_card_post), [dikciz_agent_cards_list](command-reference.md#dikciz_agent_cards_list) |
+| `launcher.read.v3` | Read launcher structure, chrome and frecency config | Everything launcher.read.v2 permits, plus reading the frecency configuration (weights, half-life, window, pins, boosts, exclusions and the hidden-app list) with dikciz_frecency_get. Hidden-app existence is sensitive: launcher.read and launcher.read.v2 do not include it. | [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_chrome_get](command-reference.md#dikciz_chrome_get), [dikciz_config_validate](command-reference.md#dikciz_config_validate), [dikciz_frecency_get](command-reference.md#dikciz_frecency_get), [dikciz_home_get](command-reference.md#dikciz_home_get), [dikciz_launcher_catalogue](command-reference.md#dikciz_launcher_catalogue), [dikciz_provider_catalogue](command-reference.md#dikciz_provider_catalogue), [dikciz_widget_get](command-reference.md#dikciz_widget_get) |
+| `launcher.edit.v4` | Edit launcher structure, chrome, layout batches and frecency | Everything launcher.edit.v3 permits, plus reading and updating the frecency configuration (weights, half-life, window, pins, boosts, exclusions and the hidden-app list) with dikciz_frecency_get and dikciz_frecency_update. launcher.edit, launcher.edit.v2 and launcher.edit.v3 are unchanged and do not include frecency access. | [dikciz_add_widget](command-reference.md#dikciz_add_widget), [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_chrome_get](command-reference.md#dikciz_chrome_get), [dikciz_chrome_set](command-reference.md#dikciz_chrome_set), [dikciz_config_validate](command-reference.md#dikciz_config_validate), [dikciz_frecency_get](command-reference.md#dikciz_frecency_get), [dikciz_frecency_update](command-reference.md#dikciz_frecency_update), [dikciz_grid_set](command-reference.md#dikciz_grid_set), [dikciz_home_get](command-reference.md#dikciz_home_get), [dikciz_launcher_catalogue](command-reference.md#dikciz_launcher_catalogue), [dikciz_layout_apply](command-reference.md#dikciz_layout_apply), [dikciz_page_manage](command-reference.md#dikciz_page_manage), [dikciz_provider_catalogue](command-reference.md#dikciz_provider_catalogue), [dikciz_provider_manage](command-reference.md#dikciz_provider_manage), [dikciz_select_page](command-reference.md#dikciz_select_page), [dikciz_theme_apply](command-reference.md#dikciz_theme_apply), [dikciz_widget_get](command-reference.md#dikciz_widget_get), [dikciz_widget_manage](command-reference.md#dikciz_widget_manage), [dikciz_widget_move](command-reference.md#dikciz_widget_move), [dikciz_widget_resize](command-reference.md#dikciz_widget_resize) |
+| `apps.read.v3` | Read installed apps, intent catalogue, frecency explain and usage analytics | Everything apps.read.v2 permits, plus per-app frecency score breakdowns with dikciz_frecency_explain, aggregate usage analytics with dikciz_usage_analytics, app catalogue sort=frecency, and catalogue/explain/analytics includeHidden. Usage-derived behaviour data and hidden-app existence are sensitive: apps.read and apps.read.v2 do not include them. Analytics are aggregates only; no raw usage events are returned. | [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_app_icon](command-reference.md#dikciz_app_icon), [dikciz_frecency_explain](command-reference.md#dikciz_frecency_explain), [dikciz_intent_catalogue](command-reference.md#dikciz_intent_catalogue), [dikciz_package_info](command-reference.md#dikciz_package_info), [dikciz_usage_analytics](command-reference.md#dikciz_usage_analytics) |
 
 ## Operation index
 
@@ -170,6 +173,9 @@ Basic device/control/authentication status, self access information and packaged
 | [fileRead](#fileread) | [dikciz_file_read](command-reference.md#dikciz_file_read) |
 | [fileWrite](#filewrite) | [dikciz_file_write](command-reference.md#dikciz_file_write) |
 | [find](#find) | [dikciz_find](command-reference.md#dikciz_find) |
+| [frecencyExplain](#frecencyexplain) | [dikciz_frecency_explain](command-reference.md#dikciz_frecency_explain) |
+| [frecencyGet](#frecencyget) | [dikciz_frecency_get](command-reference.md#dikciz_frecency_get) |
+| [frecencyUpdate](#frecencyupdate) | [dikciz_frecency_update](command-reference.md#dikciz_frecency_update) |
 | [geocode](#geocode) | [dikciz_geocode](command-reference.md#dikciz_geocode) |
 | [geofenceDelete](#geofencedelete) | [dikciz_geofence_delete](command-reference.md#dikciz_geofence_delete) |
 | [geofenceSave](#geofencesave) | [dikciz_geofence_save](command-reference.md#dikciz_geofence_save) |
@@ -297,6 +303,7 @@ Basic device/control/authentication status, self access information and packaged
 | [undoApply](#undoapply) | [dikciz_undo_apply](command-reference.md#dikciz_undo_apply) |
 | [undoList](#undolist) | [dikciz_undo_list](command-reference.md#dikciz_undo_list) |
 | [undoPreview](#undopreview) | [dikciz_undo_preview](command-reference.md#dikciz_undo_preview) |
+| [usageAnalytics](#usageanalytics) | [dikciz_usage_analytics](command-reference.md#dikciz_usage_analytics) |
 | [usbDevices](#usbdevices) | [dikciz_usb_devices](command-reference.md#dikciz_usb_devices) |
 | [usbRequestAccess](#usbrequestaccess) | [dikciz_usb_request_access](command-reference.md#dikciz_usb_request_access) |
 | [usbTransfer](#usbtransfer) | [dikciz_usb_transfer](command-reference.md#dikciz_usb_transfer) |
@@ -554,7 +561,7 @@ MCP: [`dikciz_app_action`](command-reference.md#dikciz_app_action). The linked r
 
 ## appCatalogue
 
-List the launcher app catalogue with stable semantic IDs, human labels, package names, and components, plus the supported app actions. Optional query filters on label and package name; offset/limit page the result and sort/windowDays control foreground-usage ranking. Also covered by launcher.read and launcher.edit.
+List the launcher app catalogue with stable semantic IDs, human labels, package names, and components, plus the supported app actions. Optional query filters on label and package name; with usage authority, query matches rank by text-match quality then frecency. offset/limit page the result (follow nextOffset while hasMore); entryCount is the full match count. sort is label (default), foreground (descending foregroundMilliseconds over windowDays, default 7; falls back to label order with null values when usage access is missing) or frecency (model score with frecencyScore per entry; needs explicit command.appCatalogue.sort.frecency, command.appCatalogue, or apps.read.v3). Hidden apps are excluded unless includeHidden is true, which needs frecency/hidden authority (apps.read.v3, launcher.read.v3, launcher.edit.v4, command.frecencyGet or command.appCatalogue); entries then carry hidden flags. Hide is presentation, not access control.
 
 MCP: [`dikciz_app_catalogue`](command-reference.md#dikciz_app_catalogue). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -563,6 +570,7 @@ MCP: [`dikciz_app_catalogue`](command-reference.md#dikciz_app_catalogue). The li
 | `command.appCatalogue` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.appCatalogue.sort.label` | sort=label | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.appCatalogue.sort.foreground` | sort=foreground | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.appCatalogue.sort.frecency` | sort=frecency | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## appIcon
 
@@ -1504,6 +1512,36 @@ MCP: [`dikciz_find`](command-reference.md#dikciz_find). The linked reference con
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.find` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## frecencyExplain
+
+Ranked launchable apps with the per-app score breakdown: score, rank, and components (launches, decayedLaunches, daysSinceLastUsed, foregroundMinutes, searchSelections, notifications, freqScore, recencyScore, fgScore, searchScore, notificationScore, boost, pinned, excluded, hidden). Launch counts derive from activity-resumed usage events over the configured window; without usage access scores fall back to pins/boosts/label with usageAvailable false. Optional query filters label/package. Hidden apps are excluded unless includeHidden is true with frecency/hidden authority. Needs explicit command.frecencyExplain or apps.read.v3.
+
+MCP: [`dikciz_frecency_explain`](command-reference.md#dikciz_frecency_explain). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.frecencyExplain` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## frecencyGet
+
+Read the effective frecency configuration with defaults merged: weights (frequency, recency, foreground, search, notification), halfLifeDays, windowDays, pins (components, always first), boosts (package multipliers), exclusions (never on the frequent surface) and hidden (packages hidden from drawer, search, dock, group previews and catalogue), plus usageAvailable and signal availability. Pins/hidden are sensitive: needs explicit command.frecencyGet, launcher.read.v3 or launcher.edit.v4; launcher.read/v2 do not include it.
+
+MCP: [`dikciz_frecency_get`](command-reference.md#dikciz_frecency_get). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.frecencyGet` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## frecencyUpdate
+
+Validated partial update of the frecency configuration; patch fields replace, absent fields keep, weights merge per-key. Bounds: weights 0..10, halfLifeDays 0.25..90, windowDays 1..90, pins at most 64 components/packages, boosts at most 256 packages at 0..10, exclusions/hidden at most 512 packages. Unknown packages are allowed and flagged in unknownPackages (apps get installed later). Journaled for undo. Hide is presentation, not access control: hidden apps stay launchable by explicit component. Needs explicit command.frecencyUpdate or launcher.edit.v4. Blocked in safe mode.
+
+MCP: [`dikciz_frecency_update`](command-reference.md#dikciz_frecency_update). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.frecencyUpdate` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## geocode
 
@@ -2922,6 +2960,16 @@ MCP: [`dikciz_undo_preview`](command-reference.md#dikciz_undo_preview). The link
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.undoPreview` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## usageAnalytics
+
+Aggregate per-package usage over windowDays (default: configured frecency window): launches (derived from activity-resumed events), foregroundMinutes, lastUsedAt, activeDays, firstInstallTime, and trend versus the previous equal window (compareWindowDays defaults to windowDays). Totals cover only apps visible to the caller. Aggregates only: no raw usage events, and scoped callers get day-coarsened lastUsedAt. unusedSinceDays keeps only apps not used for at least that many days (never-used included). Hidden apps are excluded unless includeHidden is true with frecency/hidden authority. Needs explicit command.usageAnalytics or apps.read.v3.
+
+MCP: [`dikciz_usage_analytics`](command-reference.md#dikciz_usage_analytics). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.usageAnalytics` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## usbDevices
 

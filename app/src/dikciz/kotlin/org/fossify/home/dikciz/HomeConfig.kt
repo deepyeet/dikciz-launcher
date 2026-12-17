@@ -18,6 +18,7 @@ internal data class HomeConfiguration(
     val scripts: List<DikcizLuaScript> = emptyList(),
     val automation: DikcizAutomationConfiguration = DikcizAutomationConfiguration(),
     val chrome: DikcizChromeConfiguration = DikcizChromeConfiguration(),
+    val frecency: DikcizFrecencyConfiguration = DikcizFrecencyConfiguration(),
 ) {
     fun requiresBackgroundAutomationService(): Boolean {
         return automation.scripts.any { automationScript ->

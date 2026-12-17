@@ -1116,7 +1116,7 @@ internal class DikcizAutomationControlPlane(
         if (allowSort && request.has(KEY_SORT) &&
             request.requireBoundedString(KEY_SORT, MAXIMUM_ACTION_CHARACTERS) !in APP_CATALOGUE_SORTS
         ) {
-            throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "sort must be label or foreground")
+            throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "sort must be label, foreground or frecency")
         }
     }
 
@@ -1256,6 +1256,9 @@ internal class DikcizAutomationControlPlane(
                 if (request.has(KEY_WINDOW_DAYS)) {
                     request.requireBoundedInt(KEY_WINDOW_DAYS, MINIMUM_USAGE_WINDOW_DAYS, MAXIMUM_USAGE_WINDOW_DAYS)
                 }
+                if (request.has(KEY_INCLUDE_HIDDEN)) {
+                    request.requireBooleanField(KEY_INCLUDE_HIDDEN)
+                }
             }
             TYPE_APP_ACTION -> {
                 val appAction = request.requireBoundedString(KEY_ACTION, MAXIMUM_APP_ACTION_CHARACTERS)
@@ -1267,6 +1270,10 @@ internal class DikcizAutomationControlPlane(
             TYPE_HOME_GET -> Unit
             TYPE_CHROME_GET -> Unit
             TYPE_CHROME_SET -> validateChromeSet(request)
+            TYPE_FRECENCY_GET -> Unit
+            TYPE_FRECENCY_UPDATE -> validateFrecencyUpdate(request)
+            TYPE_FRECENCY_EXPLAIN -> validateFrecencyExplain(request)
+            TYPE_USAGE_ANALYTICS -> validateUsageAnalytics(request)
             TYPE_LISTENER_KEEPALIVE_GET -> Unit
             TYPE_LISTENER_KEEPALIVE_SET -> request.requireBooleanField(KEY_ENABLED)
             TYPE_WIDGET_GET -> request.requireBoundedString(
@@ -1346,6 +1353,49 @@ internal class DikcizAutomationControlPlane(
                     exception.message ?: "chromeShortcuts is invalid",
                 )
             }
+        }
+    }
+
+    private fun validateFrecencyUpdate(request: JSONObject) {
+        val patch = request.requireObject(KEY_PATCH)
+        // Shape/bounds are the codec's contract; validate against
+        // defaults here so a malformed patch fails before dispatch.
+        // The handler re-validates against the live configuration.
+        try {
+            DikcizFrecencyCodec.applyPatch(
+                DikcizFrecencyConfiguration(), patch, KEY_PATCH,
+            )
+        } catch (exception: HomeConfigException) {
+            throw DikcizAutomationRequestException(
+                ERROR_VALIDATION_FAILED,
+                exception.message ?: "patch is invalid",
+            )
+        }
+    }
+
+    private fun validateFrecencyExplain(request: JSONObject) {
+        validateCataloguePaging(request, allowSort = false)
+        if (request.has(KEY_INCLUDE_HIDDEN)) {
+            request.requireBooleanField(KEY_INCLUDE_HIDDEN)
+        }
+    }
+
+    private fun validateUsageAnalytics(request: JSONObject) {
+        if (request.has(KEY_OFFSET)) request.requireBoundedInt(KEY_OFFSET, 0, MAXIMUM_CATALOGUE_OFFSET)
+        if (request.has(KEY_LIMIT)) request.requireBoundedInt(KEY_LIMIT, 1, MAXIMUM_CATALOGUE_LIMIT)
+        if (request.has(KEY_WINDOW_DAYS)) {
+            request.requireBoundedInt(KEY_WINDOW_DAYS, MINIMUM_USAGE_WINDOW_DAYS, MAXIMUM_USAGE_WINDOW_DAYS)
+        }
+        if (request.has(KEY_COMPARE_WINDOW_DAYS)) {
+            request.requireBoundedInt(
+                KEY_COMPARE_WINDOW_DAYS, MINIMUM_USAGE_WINDOW_DAYS, MAXIMUM_USAGE_WINDOW_DAYS,
+            )
+        }
+        if (request.has(KEY_UNUSED_SINCE_DAYS)) {
+            request.requireBoundedInt(KEY_UNUSED_SINCE_DAYS, 1, 3650)
+        }
+        if (request.has(KEY_INCLUDE_HIDDEN)) {
+            request.requireBooleanField(KEY_INCLUDE_HIDDEN)
         }
     }
 
@@ -1947,6 +1997,10 @@ internal class DikcizAutomationControlPlane(
         const val KEY_LIMIT = "limit"
         const val KEY_SORT = "sort"
         const val KEY_WINDOW_DAYS = "windowDays"
+        const val KEY_INCLUDE_HIDDEN = "includeHidden"
+        const val KEY_PATCH = "patch"
+        const val KEY_COMPARE_WINDOW_DAYS = "compareWindowDays"
+        const val KEY_UNUSED_SINCE_DAYS = "unusedSinceDays"
         const val KEY_SAFE_MODE = "safeMode"
         const val ACTION_CREATE = "create"
         const val ACTION_DELETE = "delete"
@@ -1971,7 +2025,7 @@ internal class DikcizAutomationControlPlane(
         val PAGE_SIDES = setOf("before", "after")
         val PAGE_DIRECTIONS = setOf("left", "right", "up", "down")
         val APP_DISPLAY_STYLES = setOf("iconLabel", "button", "buttonIconLabel")
-        val APP_CATALOGUE_SORTS = setOf("label", "foreground")
+        val APP_CATALOGUE_SORTS = setOf("label", "foreground", "frecency")
         const val WIDGET_TYPE_APP_GROUP = "appGroup"
         const val KEY_NODES = "nodes"
         const val KEY_FOUND = "found"
@@ -2023,6 +2077,10 @@ internal class DikcizAutomationControlPlane(
         const val TYPE_GRID_SET = "gridSet"
         const val TYPE_CHROME_GET = "chromeGet"
         const val TYPE_CHROME_SET = "chromeSet"
+        const val TYPE_FRECENCY_GET = "frecencyGet"
+        const val TYPE_FRECENCY_UPDATE = "frecencyUpdate"
+        const val TYPE_FRECENCY_EXPLAIN = "frecencyExplain"
+        const val TYPE_USAGE_ANALYTICS = "usageAnalytics"
         const val TYPE_LISTENER_KEEPALIVE_GET = "listenerKeepaliveGet"
         const val TYPE_LISTENER_KEEPALIVE_SET = "listenerKeepaliveSet"
         const val MAXIMUM_CHROME_VALUE_CHARACTERS = 32
@@ -2113,6 +2171,7 @@ internal class DikcizAutomationControlPlane(
                 KEY_REQUEST_ID, KEY_TYPE, "operations",
                 "expectedConfigRevision",
             ),
+            TYPE_FRECENCY_UPDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH),
         ) + (DikcizFileCommands.REQUIRED_FIELDS + DikcizNativeCommands.REQUIRED_FIELDS).mapValues { (_, fields) -> fields + setOf(KEY_REQUEST_ID, KEY_TYPE) }
         val COMMAND_KEYS = mapOf(
             DikcizPermissionRequests.TYPE_REQUEST to setOf(KEY_REQUEST_ID, KEY_TYPE, DikcizPermissionRequests.KEY_REQUIREMENT),
@@ -2122,7 +2181,7 @@ internal class DikcizAutomationControlPlane(
             DikcizDeviceInspection.TYPE_RESTART to DikcizRestartCommandKeys.ALLOWED,
             DikcizDeviceInspection.TYPE_LAUNCHER_HANDOFF to setOf(KEY_REQUEST_ID, KEY_TYPE, DikcizDeviceInspection.KEY_PACKAGE_NAME),
             TYPE_ACCESSIBILITY_SNAPSHOT to setOf(KEY_REQUEST_ID, KEY_TYPE),
-            TYPE_APP_CATALOGUE to APP_CATALOGUE_REQUIRED_KEYS + setOf(KEY_QUERY, KEY_OFFSET, KEY_LIMIT, KEY_SORT, KEY_WINDOW_DAYS),
+            TYPE_APP_CATALOGUE to APP_CATALOGUE_REQUIRED_KEYS + setOf(KEY_QUERY, KEY_OFFSET, KEY_LIMIT, KEY_SORT, KEY_WINDOW_DAYS, KEY_INCLUDE_HIDDEN),
             TYPE_APP_ACTION to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION, KEY_COMPONENT),
             TYPE_ACCESSIBILITY_ACTION to ACCESSIBILITY_ACTION_REQUIRED_KEYS + KEY_TEXT,
             TYPE_SNAPSHOT to setOf(KEY_REQUEST_ID, KEY_TYPE),
@@ -2200,6 +2259,17 @@ internal class DikcizAutomationControlPlane(
                 KEY_DOCK_COUNT,
                 KEY_PAGE_INDICATOR_MODE,
                 KEY_CHROME_SHORTCUTS,
+            ),
+            TYPE_FRECENCY_GET to setOf(KEY_REQUEST_ID, KEY_TYPE),
+            TYPE_FRECENCY_UPDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH),
+            TYPE_FRECENCY_EXPLAIN to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, KEY_QUERY, KEY_OFFSET, KEY_LIMIT,
+                KEY_INCLUDE_HIDDEN,
+            ),
+            TYPE_USAGE_ANALYTICS to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, KEY_OFFSET, KEY_LIMIT,
+                KEY_WINDOW_DAYS, KEY_COMPARE_WINDOW_DAYS,
+                KEY_UNUSED_SINCE_DAYS, KEY_INCLUDE_HIDDEN,
             ),
             TYPE_LISTENER_KEEPALIVE_GET to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_LISTENER_KEEPALIVE_SET to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_ENABLED),

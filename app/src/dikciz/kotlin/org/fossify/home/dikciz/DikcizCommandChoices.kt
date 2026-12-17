@@ -31,7 +31,7 @@ internal object DikcizCommandChoices {
         "pageManage" to mapOf("action" to listOf("create", "delete", "rename", "move", "lock", "setHome")),
         "widgetManage" to mapOf("action" to listOf("delete", "patch", "saveToLibrary")),
         "providerManage" to mapOf("action" to listOf("add", "reconfigure")),
-        "appCatalogue" to mapOf("sort" to listOf("label", "foreground")),
+        "appCatalogue" to mapOf("sort" to listOf("label", "foreground", "frecency")),
         "addWidget" to mapOf("widgetType" to listOf("html", "appGroup", "scriptDashboard")),
     )
 

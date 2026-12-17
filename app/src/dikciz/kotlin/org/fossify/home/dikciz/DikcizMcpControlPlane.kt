@@ -1703,6 +1703,10 @@ internal class DikcizMcpControlPlane(
             TOOL_GRID_SET to DikcizAutomationControlPlane.TYPE_GRID_SET,
             "dikciz_chrome_get" to DikcizAutomationControlPlane.TYPE_CHROME_GET,
             "dikciz_chrome_set" to DikcizAutomationControlPlane.TYPE_CHROME_SET,
+            "dikciz_frecency_get" to DikcizAutomationControlPlane.TYPE_FRECENCY_GET,
+            "dikciz_frecency_update" to DikcizAutomationControlPlane.TYPE_FRECENCY_UPDATE,
+            "dikciz_frecency_explain" to DikcizAutomationControlPlane.TYPE_FRECENCY_EXPLAIN,
+            "dikciz_usage_analytics" to DikcizAutomationControlPlane.TYPE_USAGE_ANALYTICS,
             "dikciz_listener_keepalive_get" to DikcizAutomationControlPlane.TYPE_LISTENER_KEEPALIVE_GET,
             "dikciz_listener_keepalive_set" to DikcizAutomationControlPlane.TYPE_LISTENER_KEEPALIVE_SET,
             TOOL_WIDGET_MOVE to DikcizAutomationControlPlane.TYPE_WIDGET_MOVE,
@@ -1793,7 +1797,7 @@ internal class DikcizMcpControlPlane(
             ToolDefinition("dikciz_set_text", "Set Frecency text input", "Set an editable text input or text widget by semantic ID.", listOf(semanticIDArgument(), textArgument()), false),
             ToolDefinition("dikciz_launch_app", "Launch Frecency app widget", "Launch an explicit app widget by semantic ID.", listOf(semanticIDArgument()), false),
             ToolDefinition(TOOL_OPEN_AUTOMATION_SETUP, "Open Frecency automation setup", "Open the native Frecency Automation access sheet so the phone owner can grant the Android access a denied action needs.", emptyList(), false),
-            ToolDefinition(TOOL_APP_CATALOGUE, "List launchable Android apps", "List the launcher app catalogue with stable semantic IDs, human labels, package names, and components, plus the supported app actions. Optional query filters on label and package name. offset/limit page the result (follow nextOffset while hasMore); entryCount is the full match count. sort is label (default) or foreground (descending foregroundMilliseconds over windowDays, default 7; falls back to label order with null values when usage access is missing).", listOf(optionalAppQueryArgument(), catalogueOffsetArgument(), catalogueLimitArgument(), appCatalogueSortArgument(), usageWindowDaysArgument()), true),
+            ToolDefinition(TOOL_APP_CATALOGUE, "List launchable Android apps", "List the launcher app catalogue with stable semantic IDs, human labels, package names, and components, plus the supported app actions. Optional query filters on label and package name; with usage authority, query matches rank by text-match quality then frecency. offset/limit page the result (follow nextOffset while hasMore); entryCount is the full match count. sort is label (default), foreground (descending foregroundMilliseconds over windowDays, default 7; falls back to label order with null values when usage access is missing) or frecency (model score with frecencyScore per entry; needs explicit command.appCatalogue.sort.frecency, command.appCatalogue, or apps.read.v3). Hidden apps are excluded unless includeHidden is true, which needs frecency/hidden authority (apps.read.v3, launcher.read.v3, launcher.edit.v4, command.frecencyGet or command.appCatalogue); entries then carry hidden flags. Hide is presentation, not access control.", listOf(optionalAppQueryArgument(), catalogueOffsetArgument(), catalogueLimitArgument(), appCatalogueSortArgument(), usageWindowDaysArgument(), includeHiddenArgument()), true),
             ToolDefinition(TOOL_APP_ACTION, "Run a Frecency app action", "Run one app action on a launchable component: launch, addShortcut, appInfo, uninstall, or forceStop. Force stop needs root and reports root_unavailable otherwise. Uninstall hands off to Android, which asks for its own confirmation.", listOf(appActionArgument(), appComponentArgument()), false, isDestructive = true),
             ToolDefinition(TOOL_SHELL_STREAM, "Stream shell output", "Stream command output through SSE log notifications. Opt in with params._meta io.modelcontextprotocol/logLevel=info. timeoutMilliseconds=0 runs until cancellation. Root defaults to true; set false for app permissions.", listOf(shellCommandArgument(), rootArgument(), streamTimeoutArgument(), streamChunkArgument()), false),
             ToolDefinition(TOOL_SHELL_STREAM_STOP, "Stop shell stream", "Stop a stream owned by the same MCP session.", listOf(ToolArgument(DikcizShellStreams.KEY_STREAM_ID, "Stream UUID from the started notification.", SCHEMA_TYPE_STRING, true, maximumLength = 36)), false),
@@ -1858,6 +1862,41 @@ internal class DikcizMcpControlPlane(
                     ),
                 ),
                 false,
+            ),
+            ToolDefinition(
+                "dikciz_frecency_get", "Read Frecency frecency configuration",
+                "Read the effective frecency configuration with defaults merged: weights (frequency, recency, foreground, search, notification), halfLifeDays, windowDays, pins (components, always first), boosts (package multipliers), exclusions (never on the frequent surface) and hidden (packages hidden from drawer, search, dock, group previews and catalogue), plus usageAvailable and signal availability. Pins/hidden are sensitive: needs explicit command.frecencyGet, launcher.read.v3 or launcher.edit.v4; launcher.read/v2 do not include it.",
+                emptyList(), true,
+            ),
+            ToolDefinition(
+                "dikciz_frecency_update", "Update Frecency frecency configuration",
+                "Validated partial update of the frecency configuration; patch fields replace, absent fields keep, weights merge per-key. Bounds: weights 0..10, halfLifeDays 0.25..90, windowDays 1..90, pins at most 64 components/packages, boosts at most 256 packages at 0..10, exclusions/hidden at most 512 packages. Unknown packages are allowed and flagged in unknownPackages (apps get installed later). Journaled for undo. Hide is presentation, not access control: hidden apps stay launchable by explicit component. Needs explicit command.frecencyUpdate or launcher.edit.v4. Blocked in safe mode.",
+                listOf(
+                    ToolArgument(
+                        DikcizAutomationControlPlane.KEY_PATCH,
+                        "Patch object: {weights?{frequency,recency,foreground,search,notification}, halfLifeDays?, windowDays?, pins?, boosts?, exclusions?, hidden?}. At least one field.",
+                        SCHEMA_TYPE_OBJECT, true,
+                    ),
+                ),
+                false,
+            ),
+            ToolDefinition(
+                "dikciz_frecency_explain", "Explain Frecency frecency ranking",
+                "Ranked launchable apps with the per-app score breakdown: score, rank, and components (launches, decayedLaunches, daysSinceLastUsed, foregroundMinutes, searchSelections, notifications, freqScore, recencyScore, fgScore, searchScore, notificationScore, boost, pinned, excluded, hidden). Launch counts derive from activity-resumed usage events over the configured window; without usage access scores fall back to pins/boosts/label with usageAvailable false. Optional query filters label/package. Hidden apps are excluded unless includeHidden is true with frecency/hidden authority. Needs explicit command.frecencyExplain or apps.read.v3.",
+                listOf(optionalAppQueryArgument(), catalogueOffsetArgument(), catalogueLimitArgument(), includeHiddenArgument()),
+                true,
+            ),
+            ToolDefinition(
+                "dikciz_usage_analytics", "Read aggregate app usage analytics",
+                "Aggregate per-package usage over windowDays (default: configured frecency window): launches (derived from activity-resumed events), foregroundMinutes, lastUsedAt, activeDays, firstInstallTime, and trend versus the previous equal window (compareWindowDays defaults to windowDays). Totals cover only apps visible to the caller. Aggregates only: no raw usage events, and scoped callers get day-coarsened lastUsedAt. unusedSinceDays keeps only apps not used for at least that many days (never-used included). Hidden apps are excluded unless includeHidden is true with frecency/hidden authority. Needs explicit command.usageAnalytics or apps.read.v3.",
+                listOf(
+                    catalogueOffsetArgument(), catalogueLimitArgument(),
+                    ToolArgument(DikcizAutomationControlPlane.KEY_WINDOW_DAYS, "Analytics window in days, 1 to 90. Defaults to the configured frecency window.", SCHEMA_TYPE_INTEGER, false, minimum = 1, maximum = 90),
+                    ToolArgument(DikcizAutomationControlPlane.KEY_COMPARE_WINDOW_DAYS, "Previous comparison window in days, 1 to 90. Defaults to windowDays.", SCHEMA_TYPE_INTEGER, false, minimum = 1, maximum = 90),
+                    ToolArgument(DikcizAutomationControlPlane.KEY_UNUSED_SINCE_DAYS, "Keep only apps unused for at least this many days, 1 to 3650.", SCHEMA_TYPE_INTEGER, false, minimum = 1, maximum = 3650),
+                    includeHiddenArgument(),
+                ),
+                true,
             ),
             ToolDefinition(
                 "dikciz_listener_keepalive_get", "Read listener keepalive state",
@@ -2130,10 +2169,17 @@ internal class DikcizMcpControlPlane(
 
         private fun appCatalogueSortArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_SORT,
-            "Sort order: label (default) or foreground (descending foregroundMilliseconds).",
+            "Sort order: label (default), foreground (descending foregroundMilliseconds) or frecency (model score; T3 grant required).",
             SCHEMA_TYPE_STRING,
             false,
             maximumLength = DikcizAutomationControlPlane.MAXIMUM_ACTION_CHARACTERS,
+        )
+
+        private fun includeHiddenArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_INCLUDE_HIDDEN,
+            "Include hidden apps (flagged hidden). Defaults to false. Requires frecency/hidden authority; plain apps.read/launcher.read holders are denied.",
+            SCHEMA_TYPE_BOOLEAN,
+            false,
         )
 
         private fun usageWindowDaysArgument(): ToolArgument = ToolArgument(

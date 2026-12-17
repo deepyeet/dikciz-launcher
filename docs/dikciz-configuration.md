@@ -250,13 +250,34 @@ The native drawer and the `appCatalogue` and `appAction` commands share the same
 }
 ```
 
-`dockMode` controls the native dock row above the bottom chrome. `static` hides it, leaving any dock as ordinary page widgets. `recents` (default) shows the most recently foregrounded apps first and `frecency` ranks by a frequency-plus-recency score (log-scaled resumes and foreground minutes, 72-hour half-life) over a 14-day usage window. Both need Android Usage access, exclude Frecency itself, hide the row when usage access is missing or nothing has resumed, and are native first-party UI: usage data is never exposed to HTML widgets or custom apps. The default is `recents` by owner choice, so recent apps are visible to anyone who can see the Home screen. Automation surfaces do not repeat that exposure: dock entries use opaque slot IDs (`launcher:dock:<slot>`), semantic and accessibility snapshot labels are redacted, screenshot dock pixels are masked, and dock long-press — including any long-dwell gesture over the row, whatever its kind — is denied unless the actor also holds usage authority (see [automation control](automation-control.md)). Tap a dock entry to resume the app; long-press opens its app actions. `dockCount` is 1 to 8. Existing static dock widgets are not removed automatically; delete them or set `dockMode` to `static` to avoid two dock rows.
+`dockMode` controls the native dock row above the bottom chrome. `static` hides it, leaving any dock as ordinary page widgets. `recents` (default) shows the most recently foregrounded apps first and `frecency` ranks by the configurable frecency model below (pins first, then decayed launch/search/notification counts, recency and foreground minutes over the configured window). Hidden and excluded apps never reach the dock in either dynamic mode. Both need Android Usage access, exclude Frecency itself, hide the row when usage access is missing or nothing has resumed, and are native first-party UI: usage data is never exposed to HTML widgets or custom apps. The default is `recents` by owner choice, so recent apps are visible to anyone who can see the Home screen. Automation surfaces do not repeat that exposure: dock entries use opaque slot IDs (`launcher:dock:<slot>`), semantic and accessibility snapshot labels are redacted, screenshot dock pixels are masked, and dock long-press — including any long-dwell gesture over the row, whatever its kind — is denied unless the actor also holds usage authority (see [automation control](automation-control.md)). Tap a dock entry to resume the app; long-press opens its app actions. `dockCount` is 1 to 8. Existing static dock widgets are not removed automatically; delete them or set `dockMode` to `static` to avoid two dock rows.
 
 `pageIndicatorMode` controls both page rails identically; a rail is present only when its axis has at least two pages, so a vertical-only home shows only the vertical rail and adding a horizontal page brings the horizontal rail back. `auto` is the full 48dp in-layout rail, `compact` is a 24dp in-layout rail with smaller dots, `overlay` floats the compact rails over the page canvas taking no layout space, `autoHide` (default) floats them the same way and fades them out shortly after each page change, and `hidden` removes them. Page creation stays reachable from the launcher control sheet in every mode.
 
 `chromeShortcuts` replaces the bottom mini-shortcut row with 0 to 8 ordered entries. Each entry is `{ "kind": "app", "component": "package/.Activity", "label": "optional" }` or `{ "kind": "action", "action": "appDrawer|pageSearch|assistant|launcherControl", "label": "optional" }`. An empty list hides the row; restore it through `chromeSet` or by editing this file. The row is hidden in safe mode regardless. One exception: empty `chromeShortcuts` together with `pageIndicatorMode: "hidden"` would leave no touch path to the drawer, page creation or settings, so that combination renders a single launcher-control pill anyway. The file is not rewritten; add a shortcut or unhide the indicators to render exactly as configured. The drawer swipe-up gesture works regardless of chrome visibility.
 
 Edit it here or through the `chromeGet`/`chromeSet` commands (MCP `dikciz_chrome_get`/`dikciz_chrome_set`); see [automation control](automation-control.md). `chromeGet` returns configuration plus `usageAccessAvailable`, never the dock app list.
+
+## Frecency model and hide list
+
+`launcher.frecency` is an optional namespace beside `launcher.chrome`, with the same strictness: absent fields take defaults, unknown keys and out-of-range values reject the document, and builds before 0.43.0 preserve the object verbatim while ignoring it (hidden apps reappear in their drawer on downgrade).
+
+```json
+"frecency": {
+  "version": 1,
+  "weights": { "frequency": 1.0, "recency": 1.0, "foreground": 0.5, "search": 0.5, "notification": 0.0 },
+  "halfLifeDays": 7.0,
+  "windowDays": 28,
+  "pins": ["com.example.pinned/.MainActivity"],
+  "boosts": { "com.example.boosted": 2.0 },
+  "exclusions": ["com.example.neverindock"],
+  "hidden": ["com.example.secret"]
+}
+```
+
+Weights are 0 to 10, `halfLifeDays` 0.25 to 90, `windowDays` 1 to 90, boosts 0 to 10 per package, pins at most 64 (flattened components or bare packages, always first in list order), exclusions and hidden at most 512 packages each; duplicates reject. The score is `(frequency*log1p(decayedLaunches) + recency*0.5^(daysSinceLastUsed/halfLife) + foreground*log1p(foregroundMinutes) + search*log1p(decayedSearchSelections) + notification*log1p(decayedNotifications)) * boost`, where per-day counts decay with the half-life. Launch counts derive from activity-resumed usage events, foreground and last-used from aggregate usage stats (both need Usage access; without it the order is pins, boosts, then label). Search selections (drawer search launches) and notification posts accumulate as private per-day counters — package and day only, never query text or notification content; the notification signal stays empty in builds that declare no notification listener.
+
+`exclusions` never appear on the frequent surface (dock). `hidden` apps leave the drawer, drawer search, command sheet, dock, chrome mini-shortcut row, group previews, the app/intent catalogues and state snapshots. Hide is presentation, not access control: an explicit component launch still works and already-placed widgets remain. Unhide from Settings > Hidden apps, or edit here / through `frecencyUpdate` (MCP `dikciz_frecency_update`); `frecencyGet` returns the effective model plus signal availability, and `frecencyExplain` breaks every score down per app. Drawer and catalogue search rank text-match quality (exact, prefix, substring, package) before frecency, so a frequent substring match never buries an exact name.
 
 ## HTML widgets
 

@@ -27,7 +27,7 @@ for cell in CELLS:
 def test_registry_covers_every_documented_command_type():
     docs = (ROOT / "docs/command-reference.md").read_text()
     documented = set(re.findall(r"Ordinary command: `(\w+)`", docs))
-    assert len(documented) == 249
+    assert len(documented) == 253
     assert documented <= set(BY_TYPE)
     assert set(BY_TYPE) - documented == {"customAppMotion", "customAppLog"}
 

@@ -58,6 +58,13 @@ internal object DikcizIntentCatalogue {
             "shortcuts" -> shortcuts(context, packageName)
             else -> activities(context, packageName, deepLinksOnly = kind == "deepLinks")
         }.filter { entry ->
+            // Hidden apps leave discovery too: exported activities,
+            // deep links and shortcuts would name the package.
+            entry.optString("packageName") !in
+                DikcizHiddenApps.visibleTo(
+                    context, DikcizActorContext.current(),
+                )
+        }.filter { entry ->
             query.isEmpty() || entry.toString().lowercase().contains(query)
         }
         val page = DikcizNativeCommands.page(entries, request)

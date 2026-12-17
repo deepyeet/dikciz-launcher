@@ -131,8 +131,41 @@ internal object DikcizStateSnapshot {
      * Sections the caller may no longer read collapse to the same
      * unavailable shape capture would have produced.
      */
-    internal fun filterSections(sections: JSONObject, actor: DikcizActor?): JSONObject {
+    internal fun filterSections(
+        sections: JSONObject,
+        actor: DikcizActor?,
+        hiddenPackages: Set<String> = emptySet(),
+    ): JSONObject {
         val result = JSONObject(sections.toString())
+        // An app hidden after capture must leave stored sections on
+        // read for actors without hidden authority.
+        if (hiddenPackages.isNotEmpty()) {
+            result.optJSONObject("apps")?.let { apps ->
+                val recent = apps.optJSONArray("recentlyInstalled")
+                if (recent != null) {
+                    val kept = JSONArray()
+                    for (index in 0 until recent.length()) {
+                        val entry = recent.optJSONObject(index) ?: continue
+                        if (entry.optString("package") !in hiddenPackages) {
+                            kept.put(entry)
+                        }
+                    }
+                    apps.put("recentlyInstalled", kept)
+                }
+            }
+            result.optJSONObject("notifications")?.let { notifications ->
+                notifications.optJSONObject("byPackage")?.let { byPackage ->
+                    hiddenPackages.forEach { byPackage.remove(it) }
+                }
+            }
+            result.optJSONObject("foreground")?.let { foreground ->
+                if (foreground.optString("package") in hiddenPackages) {
+                    foreground.put("package", JSONObject.NULL)
+                        .put("source", "unknown")
+                        .put("confidence", "unknown")
+                }
+            }
+        }
         if (result.has("notifications") && !mayReadNotifications(actor)) {
             result.put(
                 "notifications",
@@ -181,7 +214,9 @@ internal object DikcizStateSnapshot {
                 },
             )
         }
-        val filtered = filterSections(sections, actor)
+        val filtered = filterSections(
+            sections, actor, DikcizHiddenApps.visibleTo(context, actor),
+        )
         val id = UUID.randomUUID().toString()
         val at = System.currentTimeMillis()
         val record = JSONObject()
@@ -201,7 +236,10 @@ internal object DikcizStateSnapshot {
             result.put(
                 "diffFromBaseline",
                 DikcizJsonDiff.diff(
-                    filterSections(baseline.getJSONObject("sections"), actor),
+                    filterSections(
+                        baseline.getJSONObject("sections"), actor,
+                        DikcizHiddenApps.visibleTo(context, actor),
+                    ),
                     filtered,
                 ),
             )
@@ -300,6 +338,16 @@ internal object DikcizStateSnapshot {
     }
 
     internal fun foregroundSection(context: Context, actor: DikcizActor?): JSONObject {
+        val section = foregroundSectionRaw(context, actor)
+        val hidden = DikcizHiddenApps.visibleTo(context, actor)
+        if (section.optString("package") in hidden) {
+            return JSONObject().put("package", JSONObject.NULL)
+                .put("source", "unknown").put("confidence", "unknown")
+        }
+        return section
+    }
+
+    private fun foregroundSectionRaw(context: Context, actor: DikcizActor?): JSONObject {
         if (!mayReadForeground(actor)) {
             return JSONObject().put("package", JSONObject.NULL).put("source", "unknown")
                 .put("confidence", "unknown").put("reason", "grant_required")
@@ -365,10 +413,12 @@ internal object DikcizStateSnapshot {
         val current = DikcizNotificationListenerService.currentNotifications()
             ?: return JSONObject().put("available", false)
                 .put("reason", "notification_listener_unavailable")
-        val byPackage = current.groupingBy { it.packageName }.eachCount()
+        val hidden = DikcizHiddenApps.visibleTo(context, actor)
+        val visible = current.filter { it.packageName !in hidden }
+        val byPackage = visible.groupingBy { it.packageName }.eachCount()
         return JSONObject()
             .put("available", true)
-            .put("count", current.size)
+            .put("count", visible.size)
             .put(
                 "byPackage",
                 JSONObject().apply {
@@ -382,7 +432,9 @@ internal object DikcizStateSnapshot {
         if (!mayReadApps(actor)) {
             return JSONObject().put("available", false).put("reason", "grant_required")
         }
+        val hidden = DikcizHiddenApps.visibleTo(context, actor)
         val launchable = DikcizAppCatalogue.load(context.packageManager, context.packageName)
+            .filter { it.component.packageName !in hidden }
         val packages = launchable.map { it.component.packageName }.distinct()
         val recent = packages.take(MAXIMUM_PACKAGE_SCAN).mapNotNull { packageName ->
             runCatching {
@@ -421,7 +473,9 @@ internal object DikcizStateSnapshot {
                 },
             )
         }
-        return filterSections(sections, actor)
+        return filterSections(
+            sections, actor, DikcizHiddenApps.visibleTo(context, actor),
+        )
     }
 
     // ---- storage ---------------------------------------------------
@@ -542,8 +596,9 @@ internal object DikcizStateSnapshot {
                 ?: DikcizNativeCommands.failure(
                     DikcizNativeCommands.ERROR_NOT_FOUND, "Snapshot not found",
                 )
-            from = filterSections(fromRecord.getJSONObject("sections"), actor)
-            to = filterSections(toRecord.getJSONObject("sections"), actor)
+            val hidden = DikcizHiddenApps.visibleTo(context, actor)
+            from = filterSections(fromRecord.getJSONObject("sections"), actor, hidden)
+            to = filterSections(toRecord.getJSONObject("sections"), actor, hidden)
         } else {
             from = clientDocument(request.getJSONObject("from"))
             to = clientDocument(request.getJSONObject("to"))

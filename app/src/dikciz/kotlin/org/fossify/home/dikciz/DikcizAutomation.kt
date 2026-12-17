@@ -325,6 +325,10 @@ internal enum class DikcizAutomationActionCapability(
     CommandDataReadIntentCatalogue("commandDataRead.intentCatalogue"),
     CommandAgentCards("commandAgentCards"),
     CommandAgentCardsPolicy("commandAgentCardsPolicy"),
+    // T3: frecency config (weights/pins/boosts/exclusions/hidden) is
+    // its own bucket; riding commandLauncher/commandLauncherChrome
+    // would silently widen existing scripts to the hide list.
+    CommandFrecency("commandFrecency"),
     ;
 
     companion object {

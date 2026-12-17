@@ -57,6 +57,11 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     private var applications: List<DikcizLaunchableApp> = emptyList()
     private var visibleApplications: List<DikcizLaunchableApp> = emptyList()
 
+    /** Frecency scores by package for search ranking; empty = label order. */
+    var frecencyScores: Map<String, Double> = emptyMap()
+
+    val currentQuery: String get() = searchInput.text?.toString().orEmpty()
+
     val isOpen: Boolean
         get() = visibility == View.VISIBLE
 
@@ -318,12 +323,19 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     fun visibleApplication(index: Int): DikcizLaunchableApp? = visibleApplications.getOrNull(index)
 
     private fun applyQuery(query: String) {
-        visibleApplications = applications.filter { application ->
+        val matching = applications.filter { application ->
             DikcizAppCatalogue.matchesQuery(
                 query,
                 application.label,
                 application.component.packageName,
             )
+        }
+        // Search ranking: text-match quality first, frecency within a
+        // tier. Empty query keeps the alphabetical drawer.
+        visibleApplications = if (query.isBlank() || frecencyScores.isEmpty()) {
+            matching
+        } else {
+            DikcizFrecencyScoring.rankSearch(matching, query, frecencyScores)
         }
         val resultCount = visibleApplications.size
         countView.text = resources.getQuantityString(

@@ -23,6 +23,14 @@
    "dikciz_intent_catalogue",
    "dikciz_package_info"
   ],
+  "PERMISSION_APPS_READ_V3": [
+   "dikciz_app_catalogue",
+   "dikciz_app_icon",
+   "dikciz_frecency_explain",
+   "dikciz_intent_catalogue",
+   "dikciz_package_info",
+   "dikciz_usage_analytics"
+  ],
   "PERMISSION_BLUETOOTH_READ": [
    "dikciz_bluetooth_devices",
    "dikciz_bluetooth_scan"
@@ -116,6 +124,28 @@
    "dikciz_widget_move",
    "dikciz_widget_resize"
   ],
+  "PERMISSION_LAUNCHER_EDIT_V4": [
+   "dikciz_add_widget",
+   "dikciz_app_catalogue",
+   "dikciz_chrome_get",
+   "dikciz_chrome_set",
+   "dikciz_config_validate",
+   "dikciz_frecency_get",
+   "dikciz_frecency_update",
+   "dikciz_grid_set",
+   "dikciz_home_get",
+   "dikciz_launcher_catalogue",
+   "dikciz_layout_apply",
+   "dikciz_page_manage",
+   "dikciz_provider_catalogue",
+   "dikciz_provider_manage",
+   "dikciz_select_page",
+   "dikciz_theme_apply",
+   "dikciz_widget_get",
+   "dikciz_widget_manage",
+   "dikciz_widget_move",
+   "dikciz_widget_resize"
+  ],
   "PERMISSION_LAUNCHER_READ": [
    "dikciz_app_catalogue",
    "dikciz_config_validate",
@@ -133,9 +163,20 @@
    "dikciz_provider_catalogue",
    "dikciz_widget_get"
   ],
+  "PERMISSION_LAUNCHER_READ_V3": [
+   "dikciz_app_catalogue",
+   "dikciz_chrome_get",
+   "dikciz_config_validate",
+   "dikciz_frecency_get",
+   "dikciz_home_get",
+   "dikciz_launcher_catalogue",
+   "dikciz_provider_catalogue",
+   "dikciz_widget_get"
+  ],
   "PERMISSION_LAUNCHER_SAFE_MODE": [
    "dikciz_accessibility_action",
    "dikciz_app_action",
+   "dikciz_app_catalogue",
    "dikciz_call_control",
    "dikciz_content_batch",
    "dikciz_content_query",
@@ -143,6 +184,7 @@
    "dikciz_control_status",
    "dikciz_device_info",
    "dikciz_file_manage",
+   "dikciz_frecency_explain",
    "dikciz_native_data_status",
    "dikciz_remote_access_info",
    "dikciz_remote_auth_status",
@@ -151,7 +193,8 @@
    "dikciz_search_collections",
    "dikciz_search_query",
    "dikciz_search_read",
-   "dikciz_sim_list"
+   "dikciz_sim_list",
+   "dikciz_usage_analytics"
   ],
   "PERMISSION_LOCATION_READ": [
    "dikciz_geocode",
@@ -742,7 +785,7 @@
    "bucket": "DATA_READ.appInventory",
    "customAppAllowed": true,
    "policyFamily": "dataRead",
-   "predicate": "sort=label",
+   "predicate": "sort=label|includeHidden=false",
    "readOnly": true,
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
@@ -752,10 +795,36 @@
    "widgetAllowed": true
   },
   {
+   "bucket": "DATA_READ.appInventory",
+   "customAppAllowed": true,
+   "policyFamily": "dataRead",
+   "predicate": "sort=label|includeHidden=<absent>",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.appInventory",
+   "type": "appCatalogue",
+   "widgetAllowed": true
+  },
+  {
+   "bucket": "LAUNCHER.frecency",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "sort=label|includeHidden=true",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandFrecency",
+   "type": "appCatalogue",
+   "widgetAllowed": false
+  },
+  {
    "bucket": "DATA_READ.usage",
    "customAppAllowed": false,
    "policyFamily": "dataRead",
-   "predicate": "sort=foreground",
+   "predicate": "sort=foreground|includeHidden=false",
    "readOnly": true,
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
@@ -765,10 +834,75 @@
    "widgetAllowed": false
   },
   {
+   "bucket": "DATA_READ.usage",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "sort=foreground|includeHidden=<absent>",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.usage",
+   "type": "appCatalogue",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.frecency",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "sort=foreground|includeHidden=true",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandFrecency",
+   "type": "appCatalogue",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_READ.usage",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "sort=frecency|includeHidden=false",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.usage",
+   "type": "appCatalogue",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_READ.usage",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "sort=frecency|includeHidden=<absent>",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.usage",
+   "type": "appCatalogue",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.frecency",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "sort=frecency|includeHidden=true",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandFrecency",
+   "type": "appCatalogue",
+   "widgetAllowed": false
+  },
+  {
    "bucket": "DATA_READ.appInventory",
    "customAppAllowed": true,
    "policyFamily": "dataRead",
-   "predicate": "sort=<absent>",
+   "predicate": "sort=<absent>|includeHidden=false",
    "readOnly": true,
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
@@ -776,6 +910,32 @@
    "scriptGrant": "commandDataRead.appInventory",
    "type": "appCatalogue",
    "widgetAllowed": true
+  },
+  {
+   "bucket": "DATA_READ.appInventory",
+   "customAppAllowed": true,
+   "policyFamily": "dataRead",
+   "predicate": "sort=<absent>|includeHidden=<absent>",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.appInventory",
+   "type": "appCatalogue",
+   "widgetAllowed": true
+  },
+  {
+   "bucket": "LAUNCHER.frecency",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "sort=<absent>|includeHidden=true",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandFrecency",
+   "type": "appCatalogue",
+   "widgetAllowed": false
   },
   {
    "bucket": "DATA_READ.appInventory",
@@ -1607,6 +1767,71 @@
    "schemaFilterClass": "standard",
    "scriptGrant": "commandLauncherChrome",
    "type": "chromeSet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.frecency",
+   "customAppAllowed": false,
+   "policyFamily": "layoutMutation",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandFrecency",
+   "type": "frecencyGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.frecency",
+   "customAppAllowed": false,
+   "policyFamily": "layoutMutation",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandFrecency",
+   "type": "frecencyUpdate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_READ.usage",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "includeHidden=false",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.usage",
+   "type": "frecencyExplain",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_READ.usage",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "includeHidden=<absent>",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.usage",
+   "type": "frecencyExplain",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.frecency",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "includeHidden=true",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandFrecency",
+   "type": "frecencyExplain",
    "widgetAllowed": false
   },
   {
@@ -7382,6 +7607,45 @@
    "widgetAllowed": false
   },
   {
+   "bucket": "DATA_READ.usage",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "includeHidden=false",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.usage",
+   "type": "usageAnalytics",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_READ.usage",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "includeHidden=<absent>",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.usage",
+   "type": "usageAnalytics",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.frecency",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "includeHidden=true",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandFrecency",
+   "type": "usageAnalytics",
+   "widgetAllowed": false
+  },
+  {
    "bucket": "DEVICE_CONTROL.wake",
    "customAppAllowed": false,
    "policyFamily": "device_control",
@@ -8054,6 +8318,7 @@
   "appCatalogue": [
    "command.appCatalogue",
    "command.appCatalogue.sort.foreground",
+   "command.appCatalogue.sort.frecency",
    "command.appCatalogue.sort.label"
   ],
   "appIcon": [
@@ -8446,6 +8711,15 @@
   ],
   "find": [
    "command.find"
+  ],
+  "frecencyExplain": [
+   "command.frecencyExplain"
+  ],
+  "frecencyGet": [
+   "command.frecencyGet"
+  ],
+  "frecencyUpdate": [
+   "command.frecencyUpdate"
   ],
   "geocode": [
    "command.geocode",
@@ -8971,6 +9245,9 @@
   ],
   "undoPreview": [
    "command.undoPreview"
+  ],
+  "usageAnalytics": [
+   "command.usageAnalytics"
   ],
   "usbDevices": [
    "command.usbDevices"
@@ -10041,7 +10318,8 @@
   "dikciz_app_catalogue": {
    "sort": [
     "label",
-    "foreground"
+    "foreground",
+    "frecency"
    ]
   },
   "dikciz_assistant_library": {
@@ -11263,6 +11541,10 @@
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
      "type": "boolean"
     },
+    "includeHidden": {
+     "description": "Include hidden apps (flagged hidden). Defaults to false. Requires frecency/hidden authority; plain apps.read/launcher.read holders are denied.",
+     "type": "boolean"
+    },
     "limit": {
      "default": 512,
      "description": "Maximum entries to return. Defaults to 512.",
@@ -11279,16 +11561,17 @@
     },
     "query": {
      "description": "Case-insensitive filter matched against the app label and its package name.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     },
     "sort": {
-     "description": "Sort order: label (default) or foreground (descending foregroundMilliseconds).",
+     "description": "Sort order: label (default), foreground (descending foregroundMilliseconds) or frecency (model score; T3 grant required).",
      "enum": [
       "label",
-      "foreground"
+      "foreground",
+      "frecency"
      ],
-     "maximum": 32,
+     "maxLength": 32,
      "type": "string"
     },
     "windowDays": {
@@ -14285,6 +14568,69 @@
    },
    "required": [
     "semanticId"
+   ],
+   "type": "object"
+  },
+  "dikciz_frecency_explain": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "includeHidden": {
+     "description": "Include hidden apps (flagged hidden). Defaults to false. Requires frecency/hidden authority; plain apps.read/launcher.read holders are denied.",
+     "type": "boolean"
+    },
+    "limit": {
+     "default": 512,
+     "description": "Maximum entries to return. Defaults to 512.",
+     "maximum": 512,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "offset": {
+     "default": 0,
+     "description": "Entries to skip. Defaults to 0; follow nextOffset while hasMore.",
+     "maximum": 100000,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "query": {
+     "description": "Case-insensitive filter matched against the app label and its package name.",
+     "maxLength": 256,
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "dikciz_frecency_get": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  },
+  "dikciz_frecency_update": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "patch": {
+     "description": "Patch object: {weights?{frequency,recency,foreground,search,notification}, halfLifeDays?, windowDays?, pins?, boosts?, exclusions?, hidden?}. At least one field.",
+     "type": "object"
+    }
+   },
+   "required": [
+    "patch"
    ],
    "type": "object"
   },
@@ -17967,6 +18313,53 @@
    "required": [
     "undoId"
    ],
+   "type": "object"
+  },
+  "dikciz_usage_analytics": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "compareWindowDays": {
+     "description": "Previous comparison window in days, 1 to 90. Defaults to windowDays.",
+     "maximum": 90,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "includeHidden": {
+     "description": "Include hidden apps (flagged hidden). Defaults to false. Requires frecency/hidden authority; plain apps.read/launcher.read holders are denied.",
+     "type": "boolean"
+    },
+    "limit": {
+     "default": 512,
+     "description": "Maximum entries to return. Defaults to 512.",
+     "maximum": 512,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "offset": {
+     "default": 0,
+     "description": "Entries to skip. Defaults to 0; follow nextOffset while hasMore.",
+     "maximum": 100000,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "unusedSinceDays": {
+     "description": "Keep only apps unused for at least this many days, 1 to 3650.",
+     "maximum": 3650,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "windowDays": {
+     "description": "Analytics window in days, 1 to 90. Defaults to the configured frecency window.",
+     "maximum": 90,
+     "minimum": 1,
+     "type": "integer"
+    }
+   },
    "type": "object"
   },
   "dikciz_usb_devices": {

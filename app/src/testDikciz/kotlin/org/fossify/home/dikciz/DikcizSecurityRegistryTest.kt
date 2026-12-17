@@ -11,9 +11,9 @@ import org.junit.Test
  */
 class DikcizSecurityRegistryTest {
     @Test
-    fun registryCovers249CommandTypesPlusLocalCells() {
+    fun registryCovers253CommandTypesPlusLocalCells() {
         val types = DikcizCommandRegistry.CELLS.map { it.type }.toSet()
-        assertEquals(251, types.size)
+        assertEquals(255, types.size)
         assertEquals(
             setOf("customAppMotion", "customAppLog"),
             types.intersect(DikcizCommandRegistry.LOCAL_TYPES),
@@ -182,10 +182,21 @@ class DikcizSecurityRegistryTest {
             assertTrue(type, type in safeTypes)
         }
         // Foreground usage is a content read, not safe-mode recovery.
-        val foreground = DikcizCommandRegistry.CELLS.single {
+        val foreground = DikcizCommandRegistry.CELLS.filter {
             it.type == "appCatalogue" && it.predicate["sort"] == "foreground"
         }
-        assertFalse(foreground.safeModeAllowed)
+        assertTrue(foreground.isNotEmpty())
+        assertTrue(foreground.none { it.safeModeAllowed })
+        // T3: frecency/hidden catalogue variants and usage reads are
+        // content reads too; only the label catalogue stays.
+        val frecencyCells = DikcizCommandRegistry.CELLS.filter {
+            it.type in setOf("frecencyExplain", "usageAnalytics", "frecencyUpdate") ||
+                (it.type == "appCatalogue" &&
+                    (it.predicate["sort"] == "frecency" ||
+                        it.predicate["includeHidden"] == "true"))
+        }
+        assertTrue(frecencyCells.isNotEmpty())
+        assertTrue(frecencyCells.none { it.safeModeAllowed })
         // autoRequestPermissions: placed content/scripts never prompt owner.
         val widget = DikcizActor.htmlWidget("1H1V-w")
         assertFalse(DikcizActorPipeline.allowsCommand(

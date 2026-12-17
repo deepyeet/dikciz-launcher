@@ -140,10 +140,136 @@ internal data class DikcizAppUsage(
         const val DOCK_WINDOW_DAYS = 14
         private const val MAXIMUM_DOCK_EVENTS = 200_000
         private const val MINIMUM_DOCK_WINDOW_MILLISECONDS = DAY_MILLISECONDS
+
+        /**
+         * Detailed per-package aggregates for the frecency model and
+         * usage analytics (T3): launch counts bucketed by epoch day
+         * (derived from ACTIVITY_RESUMED events — Android has no launch
+         * count API), foreground milliseconds and last-used, for the
+         * current window and the equal previous window (trend). Only
+         * aggregates leave this function; raw event times never do.
+         * The event scan is bounded like the dock scan: if the cap is
+         * hit the window shrinks and rescans, and [truncated] reports
+         * that launch counts cover a shorter span than requested
+         * (foreground aggregates still cover the full window).
+         */
+        fun detailed(
+            context: Context,
+            windowDays: Int,
+            includePrevious: Boolean,
+            previousWindowDays: Int = windowDays,
+        ): DikcizDetailedUsage {
+            if (DikcizDeviceAccess.state(context, DikcizDeviceAccessRequirement.UsageAccess) !=
+                DikcizDeviceAccessState.Granted
+            ) {
+                return DikcizDetailedUsage(false, "usage_access_required", emptyMap(), emptyMap(), false)
+            }
+            val manager = context.getSystemService(UsageStatsManager::class.java)
+                ?: return DikcizDetailedUsage(false, "usage_service_unavailable", emptyMap(), emptyMap(), false)
+            val now = System.currentTimeMillis()
+            val windowMilliseconds = windowDays.coerceIn(1, 90) * DAY_MILLISECONDS
+            val begin = now - windowMilliseconds
+            val previousBegin = begin - previousWindowDays.coerceIn(1, 90) * DAY_MILLISECONDS
+            return try {
+                val scanBegin = if (includePrevious) previousBegin else begin
+                var effectiveBegin = scanBegin
+                var launchesByDay: Map<String, Map<Long, Int>> = emptyMap()
+                var lastResumed: Map<String, Long> = emptyMap()
+                var truncated = false
+                while (true) {
+                    val byDay = mutableMapOf<String, MutableMap<Long, Int>>()
+                    val resumed = mutableMapOf<String, Long>()
+                    val events = manager.queryEvents(effectiveBegin, now)
+                    val event = UsageEvents.Event()
+                    var processed = 0
+                    var capped = false
+                    while (events.hasNextEvent()) {
+                        if (processed >= MAXIMUM_DETAILED_EVENTS) {
+                            capped = true
+                            break
+                        }
+                        events.getNextEvent(event)
+                        processed += 1
+                        if (event.eventType != UsageEvents.Event.ACTIVITY_RESUMED) continue
+                        val packageName = event.packageName ?: continue
+                        val day = event.timeStamp / DAY_MILLISECONDS
+                        val days = byDay.getOrPut(packageName) { mutableMapOf() }
+                        days[day] = (days[day] ?: 0) + 1
+                        if (event.timeStamp > (resumed[packageName] ?: 0L)) {
+                            resumed[packageName] = event.timeStamp
+                        }
+                    }
+                    launchesByDay = byDay
+                    lastResumed = resumed
+                    truncated = capped
+                    if (!capped || now - effectiveBegin <= DAY_MILLISECONDS) break
+                    // Shrink toward now so the newest launches survive
+                    // the cap; the previous window loses coverage first.
+                    effectiveBegin = now - maxOf((now - effectiveBegin) / 2, DAY_MILLISECONDS)
+                }
+                val currentAggregate = manager.queryAndAggregateUsageStats(begin, now)
+                val previousAggregate = if (includePrevious) {
+                    manager.queryAndAggregateUsageStats(previousBegin, begin)
+                } else {
+                    emptyMap()
+                }
+                fun signals(
+                    aggregate: Map<String, android.app.usage.UsageStats>,
+                    from: Long,
+                    until: Long,
+                ): Map<String, DikcizAppSignals> {
+                    val packages = aggregate.keys + launchesByDay.keys
+                    return packages.associateWith { packageName ->
+                        val days = launchesByDay[packageName].orEmpty().filterKeys { day ->
+                            day * DAY_MILLISECONDS in from until until
+                        }
+                        val stats = aggregate[packageName]
+                        DikcizAppSignals(
+                            packageName = packageName,
+                            launchesByDay = days,
+                            foregroundMilliseconds =
+                                stats?.totalTimeInForeground?.coerceAtLeast(0) ?: 0L,
+                            lastUsedMilliseconds = maxOf(
+                                lastResumed[packageName]?.takeIf { it in from until until } ?: 0L,
+                                stats?.lastTimeUsed?.takeIf { it in from until until } ?: 0L,
+                            ),
+                        )
+                    }
+                }
+                DikcizDetailedUsage(
+                    available = true,
+                    reason = null,
+                    current = signals(currentAggregate, begin, now + 1),
+                    previous = if (includePrevious) {
+                        signals(previousAggregate, previousBegin, begin)
+                    } else {
+                        emptyMap()
+                    },
+                    truncated = truncated,
+                )
+            } catch (_: SecurityException) {
+                DikcizDetailedUsage(false, "usage_access_required", emptyMap(), emptyMap(), false)
+            } catch (_: RuntimeException) {
+                DikcizDetailedUsage(false, "usage_query_failed", emptyMap(), emptyMap(), false)
+            } catch (_: OutOfMemoryError) {
+                DikcizDetailedUsage(false, "usage_query_failed", emptyMap(), emptyMap(), false)
+            }
+        }
+
+        private const val MAXIMUM_DETAILED_EVENTS = 400_000
     }
 }
 
 internal data class DikcizDockUsage(
     val available: Boolean,
     val samples: List<DikcizDockUsageSample>,
+)
+
+internal data class DikcizDetailedUsage(
+    val available: Boolean,
+    val reason: String?,
+    val current: Map<String, DikcizAppSignals>,
+    val previous: Map<String, DikcizAppSignals>,
+    /** Launch counts cover a shorter span than requested (event cap). */
+    val truncated: Boolean,
 )

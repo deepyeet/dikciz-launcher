@@ -271,6 +271,25 @@ internal object DikcizAccessibilityAutomation {
         agentCardBoundsInScreen = bounds?.let { Rect(it) }
     }
 
+    /**
+     * Hidden-app protection (T3): labels/packages whose text must
+     * redact in accessibility snapshots, and screen bounds whose
+     * pixels must mask in display screenshots, for actors without
+     * hidden authority. Published by the home activity on render;
+     * only applied while a Frecency window is foreground, like the
+     * dock. Empty when nothing is hidden.
+     */
+    @Volatile
+    private var hiddenAppTexts: List<String> = emptyList()
+
+    @Volatile
+    private var hiddenAppBoundsInScreen: List<Rect> = emptyList()
+
+    fun publishHiddenApps(texts: List<String>, bounds: List<Rect>) {
+        hiddenAppTexts = texts
+        hiddenAppBoundsInScreen = bounds.map { Rect(it) }
+    }
+
     fun connect(service: DikcizAccessibilityAutomationService) {
         this.service = service
         snapshots.clear()
@@ -328,6 +347,8 @@ internal object DikcizAccessibilityAutomation {
             !DikcizActorPipeline.mayReadAgentCardsOnScreen(
                 DikcizActorContext.current(),
             ),
+        redactHidden: Boolean =
+            !DikcizActorPipeline.maySeeHidden(DikcizActorContext.current()),
     ): JSONObject {
         val activeService = requireService()
         val root = activeService.rootInActiveWindow
@@ -342,7 +363,7 @@ internal object DikcizAccessibilityAutomation {
                 MESSAGE_SNAPSHOT_LIMIT,
             )
         }
-        return captureSnapshot(root, redactDock, redactAgentCards)
+        return captureSnapshot(root, redactDock, redactAgentCards, redactHidden)
     }
 
     /**
@@ -359,6 +380,8 @@ internal object DikcizAccessibilityAutomation {
             !DikcizActorPipeline.mayReadAgentCardsOnScreen(
                 DikcizActorContext.current(),
             ),
+        maskHidden: Boolean =
+            !DikcizActorPipeline.maySeeHidden(DikcizActorContext.current()),
     ): Bitmap {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             throw DikcizAccessibilityAutomationException(
@@ -422,7 +445,7 @@ internal object DikcizAccessibilityAutomation {
         val maskRects = listOfNotNull(
             if (maskDock) dockBoundsInScreen else null,
             if (maskAgentCards) agentCardBoundsInScreen else null,
-        )
+        ) + if (maskHidden) hiddenAppBoundsInScreen else emptyList()
         return if (maskRects.isEmpty()) {
             bitmap
         } else {
@@ -909,7 +932,15 @@ internal object DikcizAccessibilityAutomation {
         root: AccessibilityNodeInfo,
         redactDock: Boolean,
         redactAgentCards: Boolean,
+        redactHidden: Boolean,
     ): JSONObject {
+        val hiddenTexts = if (redactHidden &&
+            isDikcizPackage(root.packageName?.toString())
+        ) {
+            hiddenAppTexts
+        } else {
+            emptyList()
+        }
         val nodes = JSONArray()
         val nodeFingerprints = linkedMapOf<String, String>()
         val queue = ArrayDeque<AccessibilityPendingNode>()
@@ -935,9 +966,19 @@ internal object DikcizAccessibilityAutomation {
                     pending.node.viewIdResourceName,
                     pending.agentCardsRedacted,
                 )
+            val hiddenRedacted = hiddenTexts.isNotEmpty() &&
+                listOfNotNull(
+                    pending.node.text?.toString(),
+                    pending.node.contentDescription?.toString(),
+                ).any { text ->
+                    hiddenTexts.any { needle ->
+                        needle.isNotBlank() && text.contains(needle)
+                    }
+                }
             nodes.put(
                 pending.node.toDocument(
-                    pending.id, dockRedacted || agentCardsRedacted,
+                    pending.id,
+                    dockRedacted || agentCardsRedacted || hiddenRedacted,
                 ),
             )
             nodeFingerprints[pending.id] = pending.node.fingerprint()

@@ -306,6 +306,22 @@ internal object DikcizActorPipeline {
     }
 
     /**
+     * Whether [actor] may learn which apps are hidden (T3): exactly
+     * the frecencyGet cell (owner, launcher.read.v3/edit.v4,
+     * explicit command.frecencyGet, or script commandFrecency).
+     * Hidden-app existence is what the owner hid, so catalogue
+     * includeHidden, explain/analytics includeHidden, intent
+     * catalogue, state-snapshot apps and snapshot labels for hidden
+     * apps all gate on this, never on apps.read/launcher.read/ui.read.
+     * A null actor fails closed.
+     */
+    fun maySeeHidden(actor: DikcizActor?): Boolean {
+        if (actor == null) return false
+        if (actor.effective.isOwner) return true
+        return allowsCommand(actor, "frecencyGet", JSONObject())
+    }
+
+    /**
      * Audit `authorizedBy` capture (§3.3): remote actors name the
      * grant that authorised the call; local actors name their kind
      * and, for scripts/rules, the bucket grant. Only the traced
