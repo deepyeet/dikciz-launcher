@@ -11,10 +11,13 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         // Hardened fork: no mavenLocal (unpinned local artifacts). Jitpack is
-        // restricted to com.github.* groups so it cannot shadow other deps.
+        // restricted to org.fossify (commons) + com.github.* so it cannot shadow other deps.
         maven {
             setUrl("https://www.jitpack.io")
-            content { includeGroupByRegex("com\\.github\\..*") }
+            content {
+                includeGroup("org.fossify")
+                includeGroupByRegex("com\\.github\\..*")
+            }
         }
     }
 }
