@@ -1,0 +1,155 @@
+---
+title: "Data surface"
+description: "Read-only content projections with owner enrolment and per-widget consent, a metadata-only file index over bounded roots, and hysteresis sensor triggers."
+permalink: /data-surface/
+nav_order: 16
+parent: "Remote control"
+---
+
+# Data surface
+
+T8 (0.48.0) restores a narrow, read-first data surface. Every
+part is **off by default** and administered in Settings >
+Automation > Data surface. State is private
+(`filesDir/control/data-surface.json`, index in
+`filesDir/control/file-index.json`), excluded from backup, sync,
+undo and public config; corrupt state fails closed to all-off
+until a phone-only reset.
+
+## Content providers: enrolment is the second gate
+
+Only `READ_CALENDAR` and `READ_CONTACTS` are re-declared. No
+write, SMS, call-log or media permission returns, so provider
+writes stay impossible at the Android layer in this build.
+
+Android permission alone enables nothing. Each domain
+(`calendar`, `contacts`, `sms`, `callLog`, `media`) also needs
+owner enrolment on the phone, separately for reads and writes,
+default off. `contentQuery`/`contentWrite`/`contentBatch` check
+enrolment before Android permission (`data_not_enrolled`), so an
+unenrolled caller cannot probe permission state, and read
+enrolment never implies write enrolment. Calendar/contacts
+automation observers and contacts search require enrolment plus
+permission. `nativeDataStatus` reports `readEnrolled`/
+`writeEnrolled` per resource, filtered for scoped callers.
+
+## Data projections and per-widget consent
+
+`dataProjection` serves six narrow, field-allowlisted kinds;
+each kind is its own registry cell, script bucket
+(`commandDataRead.projection<Kind>`) and explicit remote grant
+(`command.dataProjection.kind.<kind>`). There is no projection
+bundle.
+
+| Kind | Fields | Gate |
+| --- | --- | --- |
+| `agenda` | title, begin, end, allDay, location (capped) | calendar enrolment + `READ_CALENDAR` |
+| `contacts` | displayName, starred, hasPhone (never numbers/emails) | contacts enrolment + `READ_CONTACTS` |
+| `frecency` | ranked label/component/package (no counts/scores; hidden excluded) | — |
+| `notifications` | policy-filtered important notifications, no action tokens | notification gate/policy |
+| `device` | battery, charging, storage, network, power-save | — |
+| `clock` | now, time zone, next alarm | — |
+
+Agenda/contacts degrade honestly: `state:"unavailable"` with
+reason `enrolment_required` or `permission_required` instead of
+an error or an empty lie.
+
+Placed HTML widgets get a projection only under **per-widget
+consent**: the owner consents one exact widget address for one
+kind on the phone, and the consent is bound to the widget's
+source hash (HTML/CSS/JS) and the projection fields version.
+Editing the source suspends consent until re-consented; copying
+or moving the widget creates a new address with no consent.
+Bundled widgets (`agenda`, `contacts-quick`, `frecency-apps`,
+`device-status`, `clock-alarm`, plus the existing
+`notifications-important`) render only an enrolment hint until
+consented, and render through `textContent` only. Custom apps
+hold no consent and are denied every projection.
+
+## File index: bounded roots, metadata only
+
+The file index is off until enabled with explicit roots on the
+phone. Roots are bounded subtrees (max 16): whole-storage roots
+(`/`, `/sdcard`, `/storage/emulated/0`, …), the Frecency config
+tree (`/sdcard/Dikciz` in either spelling), protected and
+credential paths are refused at enrolment and again at walk
+time. The walk is breadth-first with sorted children (depth
+≤ 12, visited ≤ 100,000, 30 s budget, `maximumFiles` default
+5,000, hard max 20,000); hidden entries, symlinks and
+protected/credential children are skipped and counted, and a
+canonical child must remain inside its canonical root
+(symlink/TOCTOU escapes are pruned). Truncation is reported per
+root; if every root fails, the previous index is kept with
+updated root reports instead of being replaced by an empty one.
+
+Only metadata is stored — name, relative/absolute path, size,
+modified time, extension. File contents are never opened.
+Disabling the index deletes the stored index.
+
+Search rides the existing commands as `collection:"files"` on
+`searchQuery`/`searchRead` (literal token-AND substring over
+name/relative path; exact name, then prefix, then name
+substring, then path substring, then newest). The collection is
+its own registry cell: it requires the new `files.read.v2`
+bundle (or the `commandDataRead.filesIndex` script bucket).
+`search.read`, `files.read` and explicit
+`command.searchQuery`/`command.searchRead` grants do **not**
+include it, `files.read.v2` does not include owner collections,
+and `searchIndex` refuses `files` as reserved — rebuild with
+`fileIndexRebuild` (explicit grant only; no bundle).
+`fileIndexStatus` reports roots, per-root state/counts/skips,
+truncation, entry count, build time and staleness.
+
+## Sensor triggers: hysteresis, coarsened, battery-bounded
+
+Triggers (`light`, `proximity`, `motion`, `step`) are
+owner-authored definitions with enter/exit thresholds forming a
+hysteresis band (`above`: enter at ≥ enter, exit at ≤ exit with
+exit < enter; `below` mirrored; motion/step above-only), a
+cooldown (`minimumIntervalMilliseconds`, default 60 s), and
+bounded ranges. The first reading establishes the baseline
+without an event; transitions inside the cooldown update state
+but emit nothing.
+
+Events are `sensorTrigger` with payload
+`{triggerId, kind, state, valueBand}` only — the value band is
+coarsened (`dark/dim/indoor/bright`, `near/far`,
+`still/moving/vigorous`, `steps`); raw readings never leave the
+engine, and a trigger-only registration never dispatches or
+journals raw `sensor` events. Motion is accelerometer magnitude
+deviation from gravity. Light/proximity/motion are
+permission-free; step needs `ACTIVITY_RECOGNITION`, which is not
+declared, so a step trigger can be defined but honestly never
+arms (`activity_recognition_not_declared`).
+
+Battery: trigger sensors register only while at least one
+enabled script/rule subscribes to `sensorTrigger` (new
+`sensorTriggers` automation capability, so existing `sensors`
+policies gain nothing), at slow sampling with batching latency.
+No subscriber means no sensor registration and no wakeups;
+`sensorTriggerStatus` (new `sensors.read.v2` bundle, a superset
+of `sensors.read`) reports present/permission-free/armed,
+unavailable reason, state and last band per trigger. Authoring
+a visual rule on `sensorTrigger` remotely additionally requires
+`sensors.read.v2`.
+
+## Administration and grants (G1)
+
+`dataSurfaceGet`/`dataSurfaceUpdate` are owner-only and
+non-delegable; explicit grants and the inert
+`commandDataSurfaceAdmin` script bucket grant nothing.
+Enrolments, widget consents, file-index enable/roots and reset
+are phone-only owner-UI acts — the owner token is refused. The
+owner token may author only sensor-trigger definitions and
+file-index `maximumFiles`/`extensions`. Patches support
+`expectedRevision` compare-and-swap; consent source hashes are
+captured server-side from the current widget, never supplied by
+the caller.
+
+New bundles are new IDs only: `files.read.v2` and
+`sensors.read.v2`. Projections and `fileIndexRebuild` are
+explicit-grant only. Existing bundles, script buckets and
+`BASE_TOOLS` gain nothing. Tool count 302 → 308; merged
+permissions 25 → 27 (`READ_CALENDAR`, `READ_CONTACTS`).
+Downgrade: older builds ignore the private state and do not
+declare the permissions; re-upgrade finds enrolments intact.

@@ -11,8 +11,9 @@ TOOLS = AUTOMATION.CONTROL_STATUS_MCP_TOOLS
 PREFIX = "Dikciz native fixture "
 NAME_MIME = "vnd.android.cursor.item/name"
 PHONE_MIME = "vnd.android.cursor.item/phone_v2"
-CONTACT_PERMISSIONS = ("android.permission.READ_CONTACTS", "android.permission.WRITE_CONTACTS")
-CALENDAR_PERMISSIONS = ("android.permission.READ_CALENDAR", "android.permission.WRITE_CALENDAR")
+# T8: read-only restoration; no WRITE_CONTACTS is declared.
+CONTACT_PERMISSIONS = ("android.permission.READ_CONTACTS",)
+CALENDAR_PERMISSIONS = ("android.permission.READ_CALENDAR",)
 CLIENT = load_script("dikciz_native_client", "scripts/dikciz-control.py")
 PHONE = "4085550100"
 

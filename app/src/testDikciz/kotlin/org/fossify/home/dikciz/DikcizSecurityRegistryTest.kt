@@ -19,9 +19,9 @@ class DikcizSecurityRegistryTest {
     }
 
     @Test
-    fun registryCovers302CommandTypesPlusLocalCells() {
+    fun registryCovers308CommandTypesPlusLocalCells() {
         val types = DikcizCommandRegistry.CELLS.map { it.type }.toSet()
-        assertEquals(304, types.size) // 302 documented + 2 local
+        assertEquals(310, types.size) // 308 documented + 2 local
         assertEquals(
             setOf("customAppMotion", "customAppLog"),
             types.intersect(DikcizCommandRegistry.LOCAL_TYPES),
@@ -593,6 +593,16 @@ class DikcizSecurityRegistryTest {
             // handler requires owner-enrolled widget address +
             // notification gate/policy. Custom apps stay denied.
             "DATA_READ.notificationsImportant",
+            // T8: placed-widget data projections; handler requires
+            // per-widget consent (address + source hash) plus
+            // enrolment/permission for agenda/contacts. Custom
+            // apps hold no consent and stay denied.
+            "DATA_READ.projectionAgenda",
+            "DATA_READ.projectionContacts",
+            "DATA_READ.projectionFrecency",
+            "DATA_READ.projectionNotifications",
+            "DATA_READ.projectionDevice",
+            "DATA_READ.projectionClock",
         )
         const val INTENT_VIEW_CELL =
             "intent[action=android.intent.action.VIEW,intentType=activity]"

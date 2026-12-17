@@ -479,14 +479,16 @@ internal object DikcizDeviceAccess {
                 Manifest.permission.RECORD_AUDIO,
             )
 
+            // T8: read-only restoration. The contacts/calendar
+            // requirements now mean the read permission only; no
+            // write permission is declared in this build, and
+            // enrolment (private, phone-only) is the second gate.
             DikcizDeviceAccessRequirement.Contacts -> listOf(
                 Manifest.permission.READ_CONTACTS,
-                Manifest.permission.WRITE_CONTACTS,
             )
 
             DikcizDeviceAccessRequirement.Calendar -> listOf(
                 Manifest.permission.READ_CALENDAR,
-                Manifest.permission.WRITE_CALENDAR,
             )
 
             DikcizDeviceAccessRequirement.PhoneNumbers -> listOf(

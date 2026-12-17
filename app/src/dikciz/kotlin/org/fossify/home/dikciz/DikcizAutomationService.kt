@@ -97,6 +97,11 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
     private var telephonyManager: TelephonyManager? = null
     private lateinit var healthConnectDailyStepsSource: DikcizHealthConnectDailyStepsSource
     private val registeredSensorTypes = mutableSetOf<Int>()
+    // T8: raw sensor subscriptions vs sensor-trigger registrations
+    // are tracked separately so a trigger-only registration never
+    // dispatches (or journals) raw sensor values.
+    private val rawSensorTypes = mutableSetOf<Int>()
+    private val triggerSensorTypes = mutableSetOf<Int>()
     private var registeredLocationProvider: String? = null
     private val calendarEventSignatures = mutableMapOf<Long, String>()
     private val configurationHandler = Handler(Looper.getMainLooper())
@@ -309,6 +314,36 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
     }
 
     private fun onSensorChangedLocked(event: SensorEvent) {
+        // T8 sensor triggers: hysteresis transitions only, with a
+        // coarsened value band. Evaluated whether or not a raw
+        // sensor subscription also exists.
+        if (event.sensor.type in triggerSensorTypes) {
+            val fired = DikcizSensorTriggerEngine.onSensorValues(
+                event.sensor.type, event.values,
+                System.currentTimeMillis(),
+            )
+            for ((trigger, transition) in fired) {
+                DikcizAutomationEventBus.enqueue(
+                    applicationContext,
+                    automationEvent(
+                        type = DikcizAutomationEventType.SensorTrigger,
+                        source = "sensorTrigger:" + trigger.id,
+                        coalescingKey = "sensorTrigger:" + trigger.id,
+                        payload = JSONObject()
+                            .put("triggerId", trigger.id)
+                            .put("kind", trigger.kind)
+                            .put("state", transition)
+                            .put(
+                                "valueBand",
+                                DikcizSensorTriggerEngine
+                                    .bandOf(trigger.id)
+                                    ?: JSONObject.NULL,
+                            ),
+                    ),
+                )
+            }
+        }
+        if (event.sensor.type !in rawSensorTypes) return
         val values = JSONArray()
         event.values.take(MAXIMUM_SENSOR_VALUES).forEach { value -> values.put(value.toDouble()) }
         DikcizAutomationEventBus.enqueue(
@@ -686,6 +721,17 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
         if (!hasCalendarEventSubscription(configuration)) {
             return
         }
+        // T8 second gate: calendar events need phone enrolment as
+        // well as the Android permission; neither alone enables
+        // the observer.
+        DikcizDataSurface.attach(applicationContext)
+        if (!DikcizDataSurface.enrolled("calendar", write = false) ||
+            checkSelfPermission(
+                android.Manifest.permission.READ_CALENDAR,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
         calendarEventObservations()?.let(::replaceCalendarEventSignatures)
         try {
             contentResolver.registerContentObserver(
@@ -710,6 +756,14 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
             contactsObserverRegistered = false
         }
         if (!hasContactsChangedSubscription(configuration)) {
+            return
+        }
+        DikcizDataSurface.attach(applicationContext)
+        if (!DikcizDataSurface.enrolled("contacts", write = false) ||
+            checkSelfPermission(
+                android.Manifest.permission.READ_CONTACTS,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
             return
         }
         try {
@@ -769,6 +823,8 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
         val manager = sensorManager ?: return
         manager.unregisterListener(this)
         registeredSensorTypes.clear()
+        rawSensorTypes.clear()
+        triggerSensorTypes.clear()
         val subscriptions = registeredSubscriptions(configuration, DikcizAutomationEventType.Sensor)
         subscriptions.forEach { subscription ->
             val samplingPeriod = subscription.samplingPeriodMicroseconds ?: return@forEach
@@ -788,7 +844,9 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
                 }
                 manager.getDefaultSensor(sensorType)?.let { sensor ->
                     try {
-                        manager.registerListener(this, sensor, samplingPeriod)
+                        if (manager.registerListener(this, sensor, samplingPeriod)) {
+                            rawSensorTypes.add(sensorType)
+                        }
                     } catch (exception: SecurityException) {
                         logger.warn(
                             EVENT_SENSOR_REGISTRATION_REJECTED,
@@ -801,6 +859,69 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
                 }
             }
         }
+        registerSensorTriggers(configuration, manager)
+    }
+
+    /**
+     * T8: register trigger sensors only while a script/rule
+     * subscribes to sensorTrigger (battery: no subscriber, no
+     * sensor, no wakeups). Slow sampling with batching latency;
+     * step triggers never arm (ACTIVITY_RECOGNITION undeclared).
+     * A type already registered for raw subscriptions keeps the
+     * raw registration and simply also feeds the trigger engine.
+     */
+    private fun registerSensorTriggers(
+        configuration: HomeConfiguration,
+        manager: SensorManager,
+    ) {
+        DikcizDataSurface.attach(applicationContext)
+        val subscribed = registeredSubscriptions(
+            configuration, DikcizAutomationEventType.SensorTrigger,
+        ).isNotEmpty()
+        if (!subscribed) {
+            DikcizSensorTriggerEngine.setArmed(emptySet(), emptySet())
+            return
+        }
+        val armed = mutableSetOf<String>()
+        for (trigger in DikcizSensorTriggerEngine.armableTriggers()) {
+            val sensorType = DikcizSensorTriggerEngine
+                .sensorType(trigger.kind) ?: continue
+            val sensor = manager.getDefaultSensor(sensorType)
+                ?: continue
+            if (sensorType in rawSensorTypes) {
+                triggerSensorTypes.add(sensorType)
+                armed.add(trigger.id)
+                continue
+            }
+            try {
+                val registered = manager.registerListener(
+                    this, sensor,
+                    DikcizSensorTriggerEngine
+                        .samplingPeriodMicroseconds(trigger.kind),
+                    DikcizSensorTriggerEngine
+                        .maximumReportLatencyMicroseconds(
+                            trigger.kind,
+                        ),
+                )
+                if (registered) {
+                    triggerSensorTypes.add(sensorType)
+                    registeredSensorTypes.add(sensorType)
+                    armed.add(trigger.id)
+                }
+            } catch (exception: SecurityException) {
+                logger.warn(
+                    EVENT_SENSOR_REGISTRATION_REJECTED,
+                    mapOf(
+                        FIELD_ERROR_CLASS to
+                            exception.javaClass.simpleName,
+                        FIELD_SENSOR_TYPE to sensorType,
+                    ),
+                )
+            }
+        }
+        DikcizSensorTriggerEngine.setArmed(
+            armed, triggerSensorTypes.toSet(),
+        )
     }
 
     private fun registerLocation(configuration: HomeConfiguration) {

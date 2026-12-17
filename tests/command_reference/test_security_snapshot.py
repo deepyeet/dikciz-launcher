@@ -25,6 +25,16 @@ WIDGET_DATA_CARVE_OUT = {"DATA_READ.appInventory", "DATA_READ.deviceTelemetry"}
 # it. Custom apps stay denied (asserted below via bucket_denied path
 # for customAppAllowed only when bucket_denied; see explicit check).
 WIDGET_ONLY_CARVE_OUT = {"DATA_READ.notificationsImportant"}
+# T8 carve-out: dataProjection kinds are placed-widget projections;
+# the handler additionally requires per-widget consent (exact address
+# + source hash + fields version) captured by the owner on the phone,
+# plus domain enrolment and Android permission for agenda/contacts.
+# Custom apps hold no consent and stay denied.
+WIDGET_ONLY_CARVE_OUT |= {
+    "DATA_READ.projectionAgenda", "DATA_READ.projectionContacts",
+    "DATA_READ.projectionFrecency", "DATA_READ.projectionNotifications",
+    "DATA_READ.projectionDevice", "DATA_READ.projectionClock",
+}
 BY_TYPE = {}
 for cell in CELLS:
     BY_TYPE.setdefault(cell["type"], []).append(cell)
@@ -33,7 +43,7 @@ for cell in CELLS:
 def test_registry_covers_every_documented_command_type():
     docs = (ROOT / "docs/command-reference.md").read_text()
     documented = set(re.findall(r"Ordinary command: `(\w+)`", docs))
-    assert len(documented) == 302  # 289 at 0.46.5 + 13 T7 privileged
+    assert len(documented) == 308  # 302 at 0.47.1 + 6 T8 data surface
     assert documented <= set(BY_TYPE)
     assert set(BY_TYPE) - documented == {"customAppMotion", "customAppLog"}
 

@@ -1620,6 +1620,357 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         showActiveDialog(dialog, policyDialog = true)
     }
 
+
+    /**
+     * Data surface settings (T8): phone-only enrolment for
+     * content domains, per-widget projection consent, file-index
+     * roots and sensor triggers. Buttons reuse the policy
+     * dialog's real-touch arming and `policy:` semantic IDs.
+     * Every mutation goes through dataSurfaceUpdate as the
+     * owner-UI actor; the handler refuses enrolment, consent and
+     * root changes from every other actor, including the owner
+     * token.
+     */
+    private fun dataSurfaceUpdateFromUi(patch: JSONObject): JSONObject? =
+        runCatching {
+            DikcizDataSurfaceCommands.execute(
+                applicationContext,
+                DikcizDataSurface.TYPE_UPDATE,
+                JSONObject().put("patch", patch),
+                DikcizActor.ownerUi("dataSurface"),
+            )
+        }.onFailure { exception ->
+            Toast.makeText(
+                this,
+                exception.message ?: "Data surface update failed",
+                Toast.LENGTH_LONG,
+            ).show()
+        }.getOrNull()
+
+    private fun showDataSurfaceSettings() {
+        DikcizDataSurface.attach(applicationContext)
+        deregisterPolicySemanticViews()
+        val state = runCatching {
+            DikcizDataSurfaceCommands.execute(
+                applicationContext,
+                DikcizDataSurface.TYPE_GET,
+                JSONObject(),
+                DikcizActor.ownerUi("dataSurface"),
+            )
+        }.getOrNull() ?: JSONObject()
+        val enrolments = state.optJSONArray("enrolments") ?: JSONArray()
+        val consents = state.optJSONArray("widgetConsents") ?: JSONArray()
+        val fileIndex = state.optJSONObject("fileIndex") ?: JSONObject()
+        val triggers = state.optJSONArray("sensorTriggers") ?: JSONArray()
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
+            fun label(textValue: String) {
+                addView(TextView(this@DikcizHomeActivity).apply {
+                    text = textValue
+                    contentDescription = textValue
+                })
+            }
+            fun field(hint: String, semanticID: String): EditText {
+                val edit = EditText(this@DikcizHomeActivity).apply {
+                    this.hint = hint
+                    contentDescription = hint
+                    setSingleLine(true)
+                }
+                registerAutomationView(semanticID, edit)
+                addView(edit)
+                return edit
+            }
+            label(buildString {
+                if (state.optBoolean("corrupt")) {
+                    append("Data surface state is CORRUPT and fails ")
+                    append("closed. Reset below to recover.\n")
+                }
+                append("Content domains are off until enrolled here ")
+                append("AND the Android permission is granted. Only ")
+                append("READ_CALENDAR and READ_CONTACTS are declared; ")
+                append("provider writes stay impossible in this ")
+                append("build even if write enrolment is on.\n\n")
+                for (index in 0 until enrolments.length()) {
+                    val row = enrolments.optJSONObject(index) ?: continue
+                    append(row.optString("domain"))
+                    append(": read ")
+                    append(if (row.optBoolean("readEnrolled")) "enrolled" else "off")
+                    append(", write ")
+                    append(if (row.optBoolean("writeEnrolled")) "enrolled" else "off")
+                    append(", Android read permission ")
+                    append(
+                        when {
+                            !row.optBoolean("readPermissionDeclared") ->
+                                "not declared"
+                            row.optBoolean("readPermissionGranted") ->
+                                "granted"
+                            else -> "not granted"
+                        },
+                    )
+                    append("\n")
+                }
+                append("\nWidget consents: ").append(consents.length())
+                append("\nFile index: ")
+                append(if (fileIndex.optBoolean("enabled")) "on" else "off")
+                append(", roots ")
+                append(fileIndex.optJSONArray("roots")?.length() ?: 0)
+                append(", entries ")
+                append(fileIndex.optInt("indexedEntries"))
+                append(", stale ")
+                append(fileIndex.optBoolean("stale"))
+                append("\nSensor triggers: ").append(triggers.length())
+            })
+            // Enrolment toggles.
+            for (index in 0 until enrolments.length()) {
+                val row = enrolments.optJSONObject(index) ?: continue
+                val domain = row.optString("domain")
+                for (write in listOf(false, true)) {
+                    val enrolled = row.optBoolean(
+                        if (write) "writeEnrolled" else "readEnrolled",
+                    )
+                    val verb = if (write) "write" else "read"
+                    addView(policyDialogButton(
+                        (if (enrolled) "Disable " else "Enable ") +
+                            "$domain $verb enrolment",
+                        "policy:dataSurface:enrol:$domain:$verb",
+                    ) {
+                        val entry = JSONObject()
+                            .put("domain", domain)
+                            .put("read", row.optBoolean("readEnrolled"))
+                            .put("write", row.optBoolean("writeEnrolled"))
+                        entry.put(verb, !enrolled)
+                        dataSurfaceUpdateFromUi(
+                            JSONObject().put(
+                                "enrolments", JSONArray().put(entry),
+                            ),
+                        )
+                        showDataSurfaceSettings()
+                    })
+                }
+            }
+            // Per-widget consent authoring.
+            label(
+                "Widget consents (address + kind + source hash):\n" +
+                    consents.toString(),
+            )
+            val consentAddress = field(
+                "Widget address (page-0/widget-0)",
+                "policy:dataSurface:consent:address",
+            )
+            val consentKind = field(
+                "Kind: agenda, contacts, frecency, notifications, device, clock",
+                "policy:dataSurface:consent:kind",
+            )
+            fun consentPatch(enabled: Boolean) {
+                dataSurfaceUpdateFromUi(
+                    JSONObject().put(
+                        "widgetConsents",
+                        JSONArray().put(
+                            JSONObject()
+                                .put(
+                                    "widgetAddress",
+                                    consentAddress.text.toString().trim(),
+                                )
+                                .put(
+                                    "kind",
+                                    consentKind.text.toString().trim(),
+                                )
+                                .put("enabled", enabled),
+                        ),
+                    ),
+                )
+                showDataSurfaceSettings()
+            }
+            addView(policyDialogButton(
+                "Consent widget", "policy:dataSurface:consent:add",
+            ) { consentPatch(true) })
+            addView(policyDialogButton(
+                "Revoke widget consent",
+                "policy:dataSurface:consent:remove",
+            ) { consentPatch(false) })
+            // File index authoring.
+            label(
+                "File index roots (metadata only, never contents):\n" +
+                    (fileIndex.optJSONArray("roots")?.toString() ?: "[]"),
+            )
+            val rootField = field(
+                "Absolute root path (bounded subtree)",
+                "policy:dataSurface:fileIndex:root",
+            )
+            fun rootsPatch(add: Boolean) {
+                val root = rootField.text.toString().trim()
+                val roots = mutableListOf<String>()
+                val existing = fileIndex.optJSONArray("roots")
+                if (existing != null) {
+                    for (i in 0 until existing.length()) {
+                        val value = existing.optString(i)
+                        if (value != root) roots.add(value)
+                    }
+                }
+                if (add && root.isNotEmpty()) roots.add(root)
+                dataSurfaceUpdateFromUi(
+                    JSONObject().put(
+                        "fileIndex",
+                        JSONObject().put("roots", JSONArray(roots)),
+                    ),
+                )
+                showDataSurfaceSettings()
+            }
+            addView(policyDialogButton(
+                "Add file root", "policy:dataSurface:fileIndex:addRoot",
+            ) { rootsPatch(true) })
+            addView(policyDialogButton(
+                "Remove file root",
+                "policy:dataSurface:fileIndex:removeRoot",
+            ) { rootsPatch(false) })
+            val indexEnabled = fileIndex.optBoolean("enabled")
+            addView(policyDialogButton(
+                if (indexEnabled) {
+                    "Disable file index (deletes stored index)"
+                } else {
+                    "Enable file index"
+                },
+                "policy:dataSurface:fileIndex:toggle",
+            ) {
+                dataSurfaceUpdateFromUi(
+                    JSONObject().put(
+                        "fileIndex",
+                        JSONObject().put("enabled", !indexEnabled),
+                    ),
+                )
+                showDataSurfaceSettings()
+            })
+            addView(policyDialogButton(
+                "Rebuild file index",
+                "policy:dataSurface:fileIndex:rebuild",
+            ) {
+                runCatching {
+                    DikcizDataSurfaceCommands.execute(
+                        applicationContext,
+                        DikcizDataSurface.TYPE_FILE_INDEX_REBUILD,
+                        JSONObject(),
+                        DikcizActor.ownerUi("dataSurface"),
+                    )
+                }.onFailure { exception ->
+                    Toast.makeText(
+                        this@DikcizHomeActivity,
+                        exception.message ?: "Rebuild failed",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+                showDataSurfaceSettings()
+            })
+            // Sensor trigger authoring.
+            label(
+                "Sensor triggers (hysteresis, coarsened bands; " +
+                    "step never arms without activity " +
+                    "recognition):\n" + triggers.toString(),
+            )
+            val triggerId = field(
+                "Trigger id", "policy:dataSurface:trigger:id",
+            )
+            val triggerKind = field(
+                "Kind: light, proximity, motion, step",
+                "policy:dataSurface:trigger:kind",
+            )
+            val triggerMode = field(
+                "Mode: above or below",
+                "policy:dataSurface:trigger:mode",
+            )
+            val triggerEnter = field(
+                "Enter threshold",
+                "policy:dataSurface:trigger:enter",
+            )
+            val triggerExit = field(
+                "Exit threshold (hysteresis)",
+                "policy:dataSurface:trigger:exit",
+            )
+            fun triggersPatch(add: Boolean) {
+                val id = triggerId.text.toString().trim()
+                val next = JSONArray()
+                for (index in 0 until triggers.length()) {
+                    val existing = triggers.optJSONObject(index)
+                        ?: continue
+                    if (existing.optString("id") != id) {
+                        next.put(
+                            JSONObject(existing.toString())
+                                .apply {
+                                    remove("present")
+                                    remove("permissionFree")
+                                    remove("armed")
+                                    remove("unavailableReason")
+                                    remove("state")
+                                    remove("valueBand")
+                                },
+                        )
+                    }
+                }
+                if (add) {
+                    val enter = triggerEnter.text.toString()
+                        .trim().toDoubleOrNull()
+                    val exit = triggerExit.text.toString()
+                        .trim().toDoubleOrNull()
+                    if (enter == null || exit == null) {
+                        Toast.makeText(
+                            this@DikcizHomeActivity,
+                            "Thresholds must be numbers",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                        return
+                    }
+                    next.put(
+                        JSONObject()
+                            .put("id", id)
+                            .put(
+                                "kind",
+                                triggerKind.text.toString().trim(),
+                            )
+                            .put(
+                                "mode",
+                                triggerMode.text.toString().trim(),
+                            )
+                            .put("enterThreshold", enter)
+                            .put("exitThreshold", exit)
+                            .put("enabled", true),
+                    )
+                }
+                dataSurfaceUpdateFromUi(
+                    JSONObject().put("sensorTriggers", next),
+                )
+                showDataSurfaceSettings()
+            }
+            addView(policyDialogButton(
+                "Add/replace sensor trigger",
+                "policy:dataSurface:trigger:add",
+            ) { triggersPatch(true) })
+            addView(policyDialogButton(
+                "Remove sensor trigger",
+                "policy:dataSurface:trigger:remove",
+            ) { triggersPatch(false) })
+            if (state.optBoolean("corrupt")) {
+                addView(policyDialogButton(
+                    "Reset data surface state",
+                    "policy:dataSurface:reset",
+                ) {
+                    dataSurfaceUpdateFromUi(
+                        JSONObject().put("reset", true),
+                    )
+                    showDataSurfaceSettings()
+                })
+            }
+        }
+        val scroll = android.widget.ScrollView(this).apply {
+            addView(form)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Data surface")
+            .setView(scroll)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        showActiveDialog(dialog, policyDialog = true)
+    }
+
     private fun openRequestedDeviceAccessSetup() {
         if (!intent.getBooleanExtra(DikcizDeviceAccessActivity.EXTRA_OPEN_SETUP, false)) return
         val token = intent.getStringExtra(DikcizInternalHandoff.EXTRA_TOKEN)
@@ -14191,6 +14542,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 setOnClickListener { showPrivilegedSettings() }
                 registerAutomationView(SEMANTIC_SETTINGS_PRIVILEGED, this)
             })
+            addView(Button(this@DikcizHomeActivity).apply {
+                text = "Data surface"
+                contentDescription = text
+                setOnClickListener { showDataSurfaceSettings() }
+                registerAutomationView(
+                    SEMANTIC_SETTINGS_DATA_SURFACE, this,
+                )
+            })
             if (
                 DikcizAutomationCapability.ClipboardMetadata in capabilities ||
                 DikcizAutomationCapability.ClipboardContent in capabilities
@@ -19718,6 +20077,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val SEMANTIC_SETTINGS_POLICY = "settings:policy"
         const val SEMANTIC_SETTINGS_BRIDGES = "settings:bridges"
         const val SEMANTIC_SETTINGS_PRIVILEGED = "settings:privileged"
+        const val SEMANTIC_SETTINGS_DATA_SURFACE = "settings:dataSurface"
         const val SEMANTIC_POLICY_EMERGENCY_TOGGLE = "policy:emergency-toggle"
         const val SEMANTIC_POLICY_CONFIRM_PREFIX = "policy:confirm:"
         const val SEMANTIC_CONTROL_PORTS_PREFIX = "control-ports:"

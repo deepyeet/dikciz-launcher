@@ -59,7 +59,6 @@ def test_permission_request_owner_click_opens_only_requested_android_access(webs
     if any(node.get("semanticId") == "permission:dismiss" for node in snapshot["nodes"]):
         AUTOMATION.request(websocket_control, AUTOMATION.TYPE_TAP, semanticId="permission:dismiss")
     device_command("pm revoke " + DIKCIZ_DEBUG_PACKAGE + " android.permission.READ_CONTACTS")
-    device_command("pm revoke " + DIKCIZ_DEBUG_PACKAGE + " android.permission.WRITE_CONTACTS")
     result = REMOTE.remote_call("http", REQUEST, {"requirementId": "contacts"})
     assert result["state"] == "user_action_required"
     snapshot = wait_for_snapshot_node(websocket_control, "permission:allow")

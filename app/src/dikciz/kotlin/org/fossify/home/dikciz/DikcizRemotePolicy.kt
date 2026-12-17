@@ -109,6 +109,15 @@ internal object DikcizRemotePolicy {
     // ui.control / notifications.* / media.read are unchanged and
     // do not include the new tools.
     const val PERMISSION_PRIVILEGED_READ = "privileged.read"
+    // T8 bundles are new IDs (G1): existing holders gain nothing.
+    // files.read.v2 is the indexed-file metadata surface (status +
+    // search collection=files only); files.read and search.read do
+    // not include it, and it does not include owner collections.
+    // sensors.read.v2 adds sensor-trigger status to sensors.read.
+    // Data projections and file-index rebuild are explicit-grant
+    // only; data-surface administration is owner-only.
+    const val PERMISSION_FILES_READ_V2 = "files.read.v2"
+    const val PERMISSION_SENSORS_READ_V2 = "sensors.read.v2"
     const val ACTION_CATALOG = "catalog"
     const val ACTION_LIST = "list"
     const val ACTION_CREATE = "create"
@@ -234,6 +243,8 @@ internal object DikcizRemotePolicy {
             "dikciz_shortcut_launch"),
         grant(PERMISSION_PRIVILEGED_READ, "Read privileged bridge status and enrolled state", "Read Shizuku bridge status (including server uid/mode) and enrolled-target state (package enabled state, permission grants, app-op modes, role holders, allowlisted setting values) through the allowlisted Shizuku facade. Reads are enrolment-gated per target and the bridge must be owner-enabled on the phone. No privileged write is included; writes need explicit per-operation command.privileged* selector grants, target enrolment, caps and, for destructive operations, per-call phone confirmation.",
             "dikciz_shizuku_status", "dikciz_privileged_state"),
+        grant(PERMISSION_FILES_READ_V2, "Read indexed file metadata", "Read file-index status and search the metadata-only file index with dikciz_search_query/dikciz_search_read collection=files (name, path, size, modified time; never contents). Roots are owner-enrolled on the phone. Owner search collections, raw file reads and index rebuild are not included; files.read and search.read are unchanged and do not include the index.", "dikciz_file_index_status", "dikciz_search_query", "dikciz_search_read"),
+        grant(PERMISSION_SENSORS_READ_V2, "Read sensors and sensor triggers", "Everything sensors.read permits, plus sensor-trigger definitions, availability and last coarsened state with dikciz_sensor_trigger_status, and authoring visual rules on the sensorTrigger event. Trigger definitions themselves are owner-authored. sensors.read is unchanged.", "dikciz_sensor_readings", "dikciz_sensor_trigger_status"),
         grant(PERMISSION_LAUNCHER_SAFE_MODE, "Restart into safe mode", "Restart Frecency into safe mode only (restart with safeMode true). Does not permit a plain restart, leaving safe mode, or any other operation; a plain restart needs the explicit command.restart grant.",
             "dikciz_restart"),
     )
@@ -345,6 +356,20 @@ internal object DikcizRemotePolicy {
         // tokens: a token that could enrol targets, raise caps or
         // approve confirmations could authorise itself.
         if (type in DikcizPrivileged.OWNER_ONLY_TYPES) return false
+        // T8: data-surface administration is owner-only. Explicit
+        // command.dataSurface* grants are inert for scoped tokens:
+        // a token that could enrol domains, consent widgets or
+        // enrol file roots could authorise its own data access.
+        if (type in DikcizDataSurface.OWNER_ONLY_TYPES) return false
+        // T8: the files search collection is files.read.v2 only.
+        // search.read, files.read and the all-operations explicit
+        // command.searchQuery/searchRead grants do not include
+        // indexed-file metadata (G1).
+        if (type in setOf("searchQuery", "searchRead") &&
+            request?.optString("collection") == "files"
+        ) {
+            return PERMISSION_FILES_READ_V2 in access.permissions
+        }
         val tool = DikcizMcpControlPlane.toolNameForCommand(type) ?: return false
         if (tool == "dikciz_restart") {
             // Safe-mode entry is its own explicit grant, separate from a
@@ -457,6 +482,20 @@ internal object DikcizRemotePolicy {
                 }
             }
         }
+        // T8 rule vocabulary (G1): an existing explicit
+        // automationRuleSave/Preview holder does not silently gain
+        // sensor-trigger rules; they additionally need
+        // sensors.read.v2.
+        if (type in setOf(
+                DikcizAutomationRules.TYPE_SAVE,
+                DikcizAutomationRules.TYPE_PREVIEW,
+            ) && request != null &&
+            request.optJSONObject("rule")?.optString("event") ==
+            "sensorTrigger" &&
+            PERMISSION_SENSORS_READ_V2 !in access.permissions
+        ) {
+            return false
+        }
         if (tool in setOf("dikciz_frecency_explain", "dikciz_usage_analytics") &&
             request?.optBoolean("includeHidden") == true &&
             !maySeeHiddenRemote(access)
@@ -549,11 +588,16 @@ internal object DikcizRemotePolicy {
             "dikciz_file_manage" ->
                 if (PERMISSION_FILES_READ in access.permissions) PERMISSION_FILES_READ else null
             "dikciz_search_query", "dikciz_search_read" ->
-                if (request != null &&
-                    request.optString("collection", DOCS_COLLECTION) !in
-                    setOf(DOCS_COLLECTION, TOOLS_COLLECTION) &&
-                    SEARCH_READ in access.permissions
-                ) SEARCH_READ else null
+                when {
+                    request?.optString("collection") == "files" &&
+                        PERMISSION_FILES_READ_V2 in access.permissions ->
+                        PERMISSION_FILES_READ_V2
+                    request != null &&
+                        request.optString("collection", DOCS_COLLECTION) !in
+                        setOf(DOCS_COLLECTION, TOOLS_COLLECTION) &&
+                        SEARCH_READ in access.permissions -> SEARCH_READ
+                    else -> null
+                }
             else -> null
         }
         if (special != null) return special
@@ -681,9 +725,9 @@ internal object DikcizRemotePolicy {
                     it.getString("resource") in readable || it.getString("resource") in writable
                 }.map {
                     if (it.getString("resource") !in writable) {
-                        it.put("writableColumns", JSONArray()).put("requiredCreateFields", JSONArray()).put("writeGranted", false)
+                        it.put("writableColumns", JSONArray()).put("requiredCreateFields", JSONArray()).put("writeGranted", false).put("writeEnrolled", false)
                     }
-                    if (it.getString("resource") !in readable) it.put("readGranted", false)
+                    if (it.getString("resource") !in readable) it.put("readGranted", false).put("readEnrolled", false)
                     it
                 }))
             }

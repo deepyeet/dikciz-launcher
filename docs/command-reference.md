@@ -10,7 +10,7 @@ parent: "Remote control"
 
 <!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. -->
 
-This reference contains 302 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 308 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -104,6 +104,9 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`customAppSchedule`](#dikciz_custom_app_schedule) | [`dikciz_custom_app_schedule`](#dikciz_custom_app_schedule) |
 | [`customAppState`](#dikciz_custom_app_state) | [`dikciz_custom_app_state`](#dikciz_custom_app_state) |
 | [`customAppsList`](#dikciz_custom_apps_list) | [`dikciz_custom_apps_list`](#dikciz_custom_apps_list) |
+| [`dataProjection`](#dikciz_data_projection) | [`dikciz_data_projection`](#dikciz_data_projection) |
+| [`dataSurfaceGet`](#dikciz_data_surface_get) | [`dikciz_data_surface_get`](#dikciz_data_surface_get) |
+| [`dataSurfaceUpdate`](#dikciz_data_surface_update) | [`dikciz_data_surface_update`](#dikciz_data_surface_update) |
 | [`deviceConnectionClose`](#dikciz_device_connection_close) | [`dikciz_device_connection_close`](#dikciz_device_connection_close) |
 | [`deviceConnectionExchange`](#dikciz_device_connection_exchange) | [`dikciz_device_connection_exchange`](#dikciz_device_connection_exchange) |
 | [`deviceConnectionOpen`](#dikciz_device_connection_open) | [`dikciz_device_connection_open`](#dikciz_device_connection_open) |
@@ -123,6 +126,8 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`eventJournalConfigure`](#dikciz_event_journal_configure) | [`dikciz_event_journal_configure`](#dikciz_event_journal_configure) |
 | [`eventJournalRead`](#dikciz_event_journal_read) | [`dikciz_event_journal_read`](#dikciz_event_journal_read) |
 | [`eventJournalStatus`](#dikciz_event_journal_status) | [`dikciz_event_journal_status`](#dikciz_event_journal_status) |
+| [`fileIndexRebuild`](#dikciz_file_index_rebuild) | [`dikciz_file_index_rebuild`](#dikciz_file_index_rebuild) |
+| [`fileIndexStatus`](#dikciz_file_index_status) | [`dikciz_file_index_status`](#dikciz_file_index_status) |
 | [`fileList`](#dikciz_file_list) | [`dikciz_file_list`](#dikciz_file_list) |
 | [`fileManage`](#dikciz_file_manage) | [`dikciz_file_manage`](#dikciz_file_manage) |
 | [`fileMkdir`](#dikciz_file_mkdir) | [`dikciz_file_mkdir`](#dikciz_file_mkdir) |
@@ -246,6 +251,7 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`sensorStreamStart`](#dikciz_sensor_stream_start) | [`dikciz_sensor_stream_start`](#dikciz_sensor_stream_start) |
 | [`sensorStreamStatus`](#dikciz_sensor_stream_status) | [`dikciz_sensor_stream_status`](#dikciz_sensor_stream_status) |
 | [`sensorStreamStop`](#dikciz_sensor_stream_stop) | [`dikciz_sensor_stream_stop`](#dikciz_sensor_stream_stop) |
+| [`sensorTriggerStatus`](#dikciz_sensor_trigger_status) | [`dikciz_sensor_trigger_status`](#dikciz_sensor_trigger_status) |
 | [`setText`](#dikciz_set_text) | [`dikciz_set_text`](#dikciz_set_text) |
 | [`shareInboxList`](#dikciz_share_inbox_list) | [`dikciz_share_inbox_list`](#dikciz_share_inbox_list) |
 | [`shareInboxManage`](#dikciz_share_inbox_manage) | [`dikciz_share_inbox_manage`](#dikciz_share_inbox_manage) |
@@ -5613,6 +5619,131 @@ WebView invocation: `await dikciz.command("customAppsList", fields)`. Headless J
 }
 ```
 
+## dikciz_data_projection
+
+Read one narrow data projection: agenda (calendar instances in the next hours, title/begin/end/allDay/location only), contacts (display name, starred, hasPhone only; never numbers or emails), frecency (ranked labels and components, hidden apps excluded, no counts or scores), notifications (the policy-filtered important projection, no action tokens), device (battery/charging/storage/network) or clock (time, timezone, next alarm). Agenda/contacts need the Android read permission plus phone enrolment and degrade to state=unavailable with a reason. Placed widgets need a per-widget consent for this exact kind and source; other actors need the explicit command.dataProjection.kind.<kind> grant. No bundle includes projections.
+
+Ordinary command: `dataProjection`. [Token scope definitions](token-permissions.md#dataprojection). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("dataProjection", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "dataProjection"}))`. Lua: set `request.type = "dataProjection"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `hours` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 1, "maximum": 168} |
+| `kind` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["agenda", "contacts", "frecency", "notifications", "device", "clock"], "maxLength": 64} |
+| `limit` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 1, "maximum": 50} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "hours": {
+      "maximum": 168,
+      "type": "integer",
+      "minimum": 1
+    },
+    "kind": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "agenda",
+        "contacts",
+        "frecency",
+        "notifications",
+        "device",
+        "clock"
+      ]
+    },
+    "limit": {
+      "maximum": 50,
+      "type": "integer",
+      "minimum": 1
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "kind"
+  ]
+}
+```
+
+## dikciz_data_surface_get
+
+Read data-surface state: per-domain content enrolments (calendar/contacts/sms/callLog/media, read and write, with Android permission declared/granted state), per-widget projection consents, file-index configuration and index summary, and sensor-trigger definitions. Owner-only and non-delegable: explicit command.dataSurfaceGet grants are inert. Works in safe mode.
+
+Ordinary command: `dataSurfaceGet`. [Token scope definitions](token-permissions.md#datasurfaceget). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("dataSurfaceGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "dataSurfaceGet"}))`. Lua: set `request.type = "dataSurfaceGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
+}
+```
+
+## dikciz_data_surface_update
+
+Update data-surface state. Owner-only. Enrolments, widget consents, file-index enablement/roots and reset are phone-only (owner UI) and refused for owner tokens; sensor-trigger definitions and file-index maximumFiles/extensions may be owner-token authored. patch fields: reset, enrolments[{domain,read,write}], widgetConsents[{widgetAddress,kind,enabled}] (the source hash is captured on the phone from the current widget, never supplied), fileIndex{enabled,roots,maximumFiles,extensions}, sensorTriggers[{id,kind,enabled,mode,enterThreshold,exitThreshold,minimumIntervalMilliseconds}] (full replacement list). Optional expectedRevision CAS from dataSurfaceGet. Disabling the file index destroys the stored index.
+
+Ordinary command: `dataSurfaceUpdate`. [Token scope definitions](token-permissions.md#datasurfaceupdate). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("dataSurfaceUpdate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "dataSurfaceUpdate"}))`. Lua: set `request.type = "dataSurfaceUpdate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `expectedRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
+| `patch` | Yes | `object` | `Not declared` | See the complete schema below. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "patch": {
+      "type": "object"
+    },
+    "expectedRevision": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "patch"
+  ]
+}
+```
+
 ## dikciz_device_connection_close
 
 Close a retained device connection and release claimed hardware. Completed effects remain.
@@ -6536,6 +6667,64 @@ Read durable automation-event replay epoch, cursors, retention and memory limits
 Ordinary command: `eventJournalStatus`. [Token scope definitions](token-permissions.md#eventjournalstatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
 WebView invocation: `await dikciz.command("eventJournalStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "eventJournalStatus"}))`. Lua: set `request.type = "eventJournalStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
+}
+```
+
+## dikciz_file_index_rebuild
+
+Rebuild the metadata-only file index from the enrolled roots: bounded walk (maximumFiles, depth 12, visited and time caps, truncation reported), symlinks never followed, hidden entries skipped, the Frecency config tree and protected private roots pruned on canonical paths. Explicit command.fileIndexRebuild grant only; no bundle includes rebuild. Search the result with dikciz_search_query collection=files (files.read.v2).
+
+Ordinary command: `fileIndexRebuild`. [Token scope definitions](token-permissions.md#fileindexrebuild). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("fileIndexRebuild", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "fileIndexRebuild"}))`. Lua: set `request.type = "fileIndexRebuild"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
+}
+```
+
+## dikciz_file_index_status
+
+Read file-index status: enabled, enrolled roots with per-root state/counts, indexed entry count, build time, staleness and truncation. Metadata only; the index never stores file contents. Needs files.read.v2 or the explicit command.fileIndexStatus grant. Works in safe mode.
+
+Ordinary command: `fileIndexStatus`. [Token scope definitions](token-permissions.md#fileindexstatus). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("fileIndexStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "fileIndexStatus"}))`. Lua: set `request.type = "fileIndexStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8030,7 +8219,7 @@ WebView invocation: `await dikciz.command("imageStreamForget", fields)`. Headles
 
 ## dikciz_image_stream_read
 
-Read complete bounded JPEG frames by exclusive cursor, with replay loss and actual terminal/hardware-cleanup state. No capture is started. Frames stay in process memory for five minutes after completion. Requires the matching explicit operation grant for scoped remote clients.
+Read complete bounded JPEG frames by exclusive cursor, with replay loss and actual terminal/hardware-cleanup state. No capture is started. Frames stay in process memory for five minutes after completion. Actor-bound (starter or owner only); retained display frames recheck the accessibility second gate. Requires the matching explicit operation grant for scoped remote clients.
 
 Ordinary command: `imageStreamRead`. [Token scope definitions](token-permissions.md#imagestreamread). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -8085,7 +8274,7 @@ WebView invocation: `await dikciz.command("imageStreamRead", fields)`. Headless 
 
 ## dikciz_image_stream_start
 
-Start bounded camera JPEG preview or Accessibility display frames with an owner Stop notification. Requires source camera/display and foreground startup. A persistent camera session is reused; display follows Android screenshot limits and secure-window restrictions. Poll imageStreamRead for actual frames/errors. Requires the matching explicit operation grant for scoped remote clients.
+Start bounded camera JPEG preview or Accessibility display frames with an owner Stop notification. Requires source camera/display and foreground startup. A persistent camera session is reused; display follows Android screenshot limits and secure-window restrictions, and needs the phone-only accessibility second gate. Streams are actor-bound: only the starter or owner may read/stop/forget them. Poll imageStreamRead for actual frames/errors. Requires the matching explicit operation grant for scoped remote clients.
 
 Ordinary command: `imageStreamStart`. [Token scope definitions](token-permissions.md#imagestreamstart). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -8208,7 +8397,7 @@ WebView invocation: `await dikciz.command("imageStreamStop", fields)`. Headless 
 
 ## dikciz_image_streams_list
 
-List retained visual stream metadata without frame payloads.
+List your retained visual stream metadata without frame payloads (owner sees all).
 
 Ordinary command: `imageStreamsList`. [Token scope definitions](token-permissions.md#imagestreamslist). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -12114,7 +12303,7 @@ WebView invocation: `await dikciz.command("searchProvidersUpdate", fields)`. Hea
 
 ## dikciz_search_query
 
-Search offline collections with weighted BM25, exact identifier boosts, prefixes, authored aliases and bounded typo correction. No model or network. collection defaults to docs; tools returns current input schemas permitted by trusted turn access. Results include excerpts and IDs for searchRead. Plain text only, no SQL or FTS operators. Follow total/hasMore with limit and offset.
+Search offline collections with weighted BM25, exact identifier boosts, prefixes, authored aliases and bounded typo correction. No model or network. collection defaults to docs; tools returns current input schemas permitted by trusted turn access; files searches the metadata-only file index (files.read.v2, name/path/size/mtime, never contents). Results include excerpts and IDs for searchRead. Plain text only, no SQL or FTS operators. Follow total/hasMore with limit and offset.
 
 Ordinary command: `searchQuery`. [Token scope definitions](token-permissions.md#searchquery). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -12522,6 +12711,35 @@ WebView invocation: `await dikciz.command("sensorStreamStop", fields)`. Headless
   "required": [
     "sessionId"
   ]
+}
+```
+
+## dikciz_sensor_trigger_status
+
+Read sensor-trigger definitions with per-trigger availability (sensor present, permission-free, armed by a subscriber) and last coarsened state. Light, proximity and motion are permission-free; step needs ACTIVITY_RECOGNITION, which this build does not declare, so step triggers never arm. Needs sensors.read.v2 or the explicit command.sensorTriggerStatus grant. Works in safe mode.
+
+Ordinary command: `sensorTriggerStatus`. [Token scope definitions](token-permissions.md#sensortriggerstatus). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("sensorTriggerStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "sensorTriggerStatus"}))`. Lua: set `request.type = "sensorTriggerStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
 }
 ```
 
@@ -14787,7 +15005,7 @@ WebView invocation: `await dikciz.command("uiDump", fields)`. Headless JavaScrip
 
 ## dikciz_undo_apply
 
-Apply one undo entry. Requires confirm=true and expectedCurrentRevision (mandatory CAS: the structural revision you previewed against). The undo is itself journaled, so it can be undone. Restoring scripts/automation/unknown namespaces requires owner or config authority. Restored units stay inactive unless already pinned. Explicit command.undoApply grant only.
+Apply one undo entry. Requires confirm=true and expectedCurrentRevision (mandatory CAS: the structural revision you previewed against). The undo is itself journaled, so it can be undone. Restoring scripts/automation/unknown namespaces requires owner or config authority. Restored units stay inactive unless already pinned. Privileged-domain entries restore through the forward operation's gate, enrolment, selector, policy, confirmation and cap checks and are refused in safe mode. Explicit command.undoApply grant only.
 
 Ordinary command: `undoApply`. [Token scope definitions](token-permissions.md#undoapply). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -14886,7 +15104,7 @@ WebView invocation: `await dikciz.command("undoList", fields)`. Headless JavaScr
 
 ## dikciz_undo_preview
 
-Preview restoring one undo entry: structural config diff from current to the pre-image, appliesCleanly/diverged, and the partial-scope notes (runtime state, provider bindings, assets and activations are not restored). Explicit command.undoPreview grant only.
+Preview restoring one undo entry: structural config diff from current to the pre-image, appliesCleanly/diverged, and the partial-scope notes (runtime state, provider bindings, assets and activations are not restored). Privileged-domain entries preview through the Shizuku gate and enrolment checks and report mayApply. Explicit command.undoPreview grant only.
 
 Ordinary command: `undoPreview`. [Token scope definitions](token-permissions.md#undopreview). [Result envelope and task guides](developer-manual.md#result-contract).
 

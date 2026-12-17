@@ -57,6 +57,17 @@
          the declaration the bridge could never function. See
          HARDENING.md. -->
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+    <!-- T8 data surface (design §9.1, staged option A): only
+         READ_CALENDAR and READ_CONTACTS are re-declared, for the
+         agenda/contacts projections and enrolled content reads.
+         Both are runtime permissions, default ungranted, revocable
+         in Android Settings, and useless until the owner also
+         enrols the domain on the phone (private second gate,
+         default off). No write, SMS, call-log or media permission
+         returns; provider writes stay impossible at the Android
+         layer. See HARDENING.md. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" tools:node="remove" />

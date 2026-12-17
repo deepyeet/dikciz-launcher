@@ -26,7 +26,8 @@ ENTRY_PREFIX = "settings:device-access:setup:"
 PROGRESS = "settings:device-access:progress"
 SKIP_ACCESS = "settings:device-access:skip"
 WAIT_SECONDS = 60
-CONTACT_PERMISSIONS = ("android.permission.READ_CONTACTS", "android.permission.WRITE_CONTACTS")
+# T8: read-only restoration; no WRITE_CONTACTS is declared.
+CONTACT_PERMISSIONS = ("android.permission.READ_CONTACTS",)
 BATTERY_ACCESS = "ignoreBatteryOptimizations"
 
 

@@ -670,3 +670,23 @@ confirmations, notification policy and grants are specified in
 [Privileged bridges](privileged-bridges.md). Notification
 events are metadata-only; the command reference lists the
 schemas.
+
+## Data surface (0.48.0)
+
+Six commands cover read-only content projections
+(`dataProjection` kinds agenda/contacts/frecency/notifications/
+device/clock, each its own cell, script bucket and explicit
+grant; placed widgets only under per-widget consent bound to
+address + source hash), a metadata-only file index over
+owner-enrolled bounded roots (`fileIndexStatus`,
+`fileIndexRebuild`, search `collection:"files"` under the new
+`files.read.v2` bundle only), and hysteresis sensor triggers
+(`sensorTriggerStatus`, `sensorTrigger` events with coarsened
+value bands, new `sensors.read.v2` bundle and `sensorTriggers`
+automation capability). Administration
+(`dataSurfaceGet`/`dataSurfaceUpdate`) is owner-only;
+enrolment, consent, roots and reset are phone-only. Only
+`READ_CALENDAR`/`READ_CONTACTS` are re-declared and enrolment
+is a second gate before Android permission. Specified in
+[Data surface](data-surface.md); the command reference lists
+the schemas.

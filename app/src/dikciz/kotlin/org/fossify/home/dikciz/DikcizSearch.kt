@@ -8,6 +8,7 @@ import org.json.JSONObject
 
 /** Adapts the generic local index to shared command contracts and installed documentation. */
 internal class DikcizSearch private constructor(context: Context, private val logger: DikcizLogger) {
+    private val appContext = context.applicationContext
     private val assets = context.applicationContext.assets
     private val index = LocalSearchIndex(context)
     private var builtInsReady = false
@@ -25,6 +26,45 @@ internal class DikcizSearch private constructor(context: Context, private val lo
             )
         }
             ?: access?.requireCommand(command.type, request)
+        // T8: collection=files is the metadata-only file index,
+        // not an owner text collection. Authority was already
+        // checked above (registry cell / files.read.v2); results
+        // carry metadata only, never contents or excerpts.
+        if (collection == COLLECTION_FILES &&
+            command.type in setOf(TYPE_QUERY, TYPE_READ)
+        ) {
+            DikcizDataSurface.attach(appContext)
+            if (!DikcizDataSurface.state().fileIndex.enabled) {
+                DikcizNativeCommands.failure(
+                    DikcizDataSurface.ERROR_DISABLED,
+                    "The file index is disabled",
+                )
+            }
+            return if (command.type == TYPE_QUERY) {
+                val limit = request.optInt(KEY_LIMIT, DEFAULT_LIMIT)
+                val offset = request.optInt(KEY_OFFSET, 0)
+                val (entries, total) = DikcizDataSurface.searchIndex(
+                    request.getString(KEY_QUERY), limit, offset,
+                )
+                JSONObject().put(
+                    KEY_ITEMS,
+                    JSONArray(entries.map { fileEntryJson(it) }),
+                ).put(KEY_LIMIT, limit).put(KEY_OFFSET, offset)
+                    .put("total", total)
+                    .put("hasMore", offset.toLong() + limit < total)
+                    .put(KEY_COLLECTION, collection)
+                    .put("corrections", JSONObject())
+                    .put("engine", "file-index-metadata")
+            } else {
+                val entry = DikcizDataSurface.indexEntry(
+                    request.getString(KEY_ID),
+                ) ?: DikcizNativeCommands.failure(
+                    ERROR_NOT_FOUND, "Search document not found",
+                )
+                fileEntryJson(entry)
+                    .put(KEY_COLLECTION, collection)
+            }
+        }
         val effectiveCollection = if (access != null && collection == COLLECTION_TOOLS) {
             ensureScopedTools(access)
             DikcizRemotePolicy.SCOPED_TOOLS_COLLECTION
@@ -59,10 +99,27 @@ internal class DikcizSearch private constructor(context: Context, private val lo
                     command.access?.isOwner == true ||
                     (access != null && "search.read" in access.permissions) ||
                     command.actor?.effective?.scriptGrants?.contains("commandDataRead.searchOwner") == true
-                val all = index.collections().filter {
+                DikcizDataSurface.attach(appContext)
+                val filesVisible = ownerVisible ||
+                    (access != null &&
+                        DikcizRemotePolicy.PERMISSION_FILES_READ_V2 in
+                        access.permissions) ||
+                    command.actor?.effective?.scriptGrants
+                        ?.contains("commandDataRead.filesIndex") == true
+                val all = (index.collections().filter {
                     it.first != DikcizRemotePolicy.SCOPED_TOOLS_COLLECTION &&
+                        it.first != COLLECTION_FILES &&
                         (ownerVisible || it.first in BUILT_INS)
-                }.map {
+                } + if (filesVisible &&
+                    DikcizDataSurface.state().fileIndex.enabled
+                ) {
+                    listOf(
+                        COLLECTION_FILES to
+                            DikcizDataSurface.index().entries.size,
+                    )
+                } else {
+                    emptyList()
+                }).map {
                     if (access != null && it.first == COLLECTION_TOOLS) {
                         it.first to DikcizRemotePolicy.filterCatalogue(DikcizMcpControlPlane.toolCatalogue(command.readOnly), access)
                             .getJSONArray("tools").length()
@@ -72,7 +129,11 @@ internal class DikcizSearch private constructor(context: Context, private val lo
                 val offset = request.optInt(KEY_OFFSET, 0)
                 JSONObject().put(KEY_ITEMS, JSONArray(all.drop(offset).take(limit).map {
                     JSONObject().put(KEY_COLLECTION, it.first).put("documents", it.second)
-                        .put("protected", it.first in BUILT_INS)
+                        .put(
+                            "protected",
+                            it.first in BUILT_INS ||
+                                it.first == COLLECTION_FILES,
+                        )
                 })).put(KEY_LIMIT, limit).put(KEY_OFFSET, offset).put("total", all.size)
                     .put("hasMore", offset.toLong() + limit < all.size).put("engine", ENGINE)
             }
@@ -122,6 +183,14 @@ internal class DikcizSearch private constructor(context: Context, private val lo
             .put(KEY_COLLECTION, COLLECTION_TOOLS).put("corrections", JSONObject(page.corrections))
             .put("engine", ENGINE)
     }
+
+    private fun fileEntryJson(
+        entry: DikcizDataSurface.IndexEntry,
+    ): JSONObject = entry.toJson()
+        .put("title", entry.name)
+        .put("uri", "dikciz://files/" + entry.id)
+        .put("score", 0)
+        .put("excerpt", entry.relativePath)
 
     private fun ensureScopedTools(access: DikcizRemoteAccess) {
         val tools = DikcizRemotePolicy.filterCatalogue(DikcizMcpControlPlane.toolCatalogue(false), access).getJSONArray("tools")
@@ -182,6 +251,7 @@ internal class DikcizSearch private constructor(context: Context, private val lo
         const val TYPE_INDEX = "searchIndex"
         const val TYPE_COLLECTIONS = "searchCollections"
         const val COLLECTION_DOCS = "docs"
+        const val COLLECTION_FILES = "files"
         const val COLLECTION_TOOLS = "tools"
         const val CORPUS_ASSET = "search/documentation.json"
         const val KEY_COLLECTION = "collection"
@@ -217,7 +287,7 @@ internal class DikcizSearch private constructor(context: Context, private val lo
         val DEFINITIONS = listOf(
             DikcizNativeCommands.Definition(
                 TYPE_QUERY, "dikciz_search_query",
-                "Search offline collections with weighted BM25, exact identifier boosts, prefixes, authored aliases and bounded typo correction. No model or network. collection defaults to docs; tools returns current input schemas permitted by trusted turn access. Results include excerpts and IDs for searchRead. Plain text only, no SQL or FTS operators. Follow total/hasMore with limit and offset.",
+                "Search offline collections with weighted BM25, exact identifier boosts, prefixes, authored aliases and bounded typo correction. No model or network. collection defaults to docs; tools returns current input schemas permitted by trusted turn access; files searches the metadata-only file index (files.read.v2, name/path/size/mtime, never contents). Results include excerpts and IDs for searchRead. Plain text only, no SQL or FTS operators. Follow total/hasMore with limit and offset.",
                 PAGE_FIELDS + mapOf(
                     KEY_COLLECTION to collection().put("default", COLLECTION_DOCS),
                     KEY_QUERY to text(MAXIMUM_QUERY).put("minLength", 1).put("description", "Plain text task, identifier or keywords, up to 16 normalized terms."),
@@ -271,7 +341,17 @@ internal class DikcizSearch private constructor(context: Context, private val lo
                 }
             }
             if (type != TYPE_INDEX) return
-            if (request.getString(KEY_COLLECTION) in BUILT_INS) DikcizNativeCommands.invalid("Built-in search collections are protected")
+            if (request.getString(KEY_COLLECTION) in BUILT_INS ||
+                request.getString(KEY_COLLECTION) == COLLECTION_FILES ||
+                request.getString(KEY_COLLECTION) ==
+                DikcizRemotePolicy.SCOPED_TOOLS_COLLECTION
+            ) {
+                DikcizNativeCommands.invalid(
+                    "Built-in search collections are protected; " +
+                        "the files index is rebuilt with " +
+                        "fileIndexRebuild",
+                )
+            }
             when (request.getString("action")) {
                 "upsert" -> {
                     if (!request.has("documents") || request.has("ids")) DikcizNativeCommands.invalid("upsert requires documents only")

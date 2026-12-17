@@ -203,6 +203,16 @@ internal object DikcizActorPipeline {
         ) {
             throw denied(type, "privileged administration is owner-only")
         }
+        // T8: data-surface administration is owner-only and
+        // cannot be delegated; explicit grants and the inert
+        // commandDataSurfaceAdmin script bucket grant nothing.
+        if (type in DikcizDataSurface.OWNER_ONLY_TYPES &&
+            effective.kind !in setOf(
+                DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken,
+            )
+        ) {
+            throw denied(type, "data surface administration is owner-only")
+        }
         if (type == DikcizPolicy.TYPE_CONFIRM &&
             effective.kind != DikcizActorKind.OwnerUi
         ) {

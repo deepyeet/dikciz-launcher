@@ -49,6 +49,10 @@ internal object DikcizActivationPins {
         "app-launcher", "home-dashboard", "most-used-apps", "command-deck",
         "quick-apps", "quick-note", "brightness", "lock-screen",
         "notifications-important",
+        // T8 consented data widgets (grandfathered as bundled;
+        // data access still needs per-widget consent).
+        "agenda", "contacts-quick", "frecency-apps",
+        "device-status", "clock-alarm",
     )
     private const val VERSION = 2
     private const val LEGACY_VERSION = 1

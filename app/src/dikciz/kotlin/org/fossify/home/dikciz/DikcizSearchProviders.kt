@@ -550,9 +550,15 @@ internal object DikcizSearchProviders {
         )
     }
 
-    fun contactsPermissionGranted(context: Context): Boolean =
-        context.checkSelfPermission(Manifest.permission.READ_CONTACTS) ==
-            PackageManager.PERMISSION_GRANTED
+    // T8 second gate: contacts search needs the Android
+    // permission AND phone enrolment; neither alone enables it.
+    fun contactsPermissionGranted(context: Context): Boolean {
+        DikcizDataSurface.attach(context)
+        return context.checkSelfPermission(
+            Manifest.permission.READ_CONTACTS,
+        ) == PackageManager.PERMISSION_GRANTED &&
+            DikcizDataSurface.enrolled("contacts", write = false)
+    }
 
     private fun contactResults(
         context: Context,

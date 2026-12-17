@@ -100,6 +100,11 @@
    "dikciz_file_list",
    "dikciz_file_read"
   ],
+  "PERMISSION_FILES_READ_V2": [
+   "dikciz_file_index_status",
+   "dikciz_search_query",
+   "dikciz_search_read"
+  ],
   "PERMISSION_LAUNCHER_EDIT": [
    "dikciz_add_widget",
    "dikciz_app_catalogue",
@@ -310,6 +315,10 @@
   "PERMISSION_SENSORS_READ": [
    "dikciz_sensor_readings"
   ],
+  "PERMISSION_SENSORS_READ_V2": [
+   "dikciz_sensor_readings",
+   "dikciz_sensor_trigger_status"
+  ],
   "PERMISSION_SIM_READ": [
    "dikciz_sim_list"
   ],
@@ -359,9 +368,14 @@
   "dikciz_search_read"
  ],
  "bundledWidgetPackages": [
+  "agenda",
   "app-launcher",
   "brightness",
+  "clock-alarm",
   "command-deck",
+  "contacts-quick",
+  "device-status",
+  "frecency-apps",
   "home-dashboard",
   "lock-screen",
   "most-used-apps",
@@ -6819,6 +6833,32 @@
    "widgetAllowed": false
   },
   {
+   "bucket": "DATA_READ.filesIndex",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "collection=files",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "searchCollection",
+   "scriptGrant": "commandDataRead.filesIndex",
+   "type": "searchQuery",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_READ.filesIndex",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "collection=files",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "searchCollection",
+   "scriptGrant": "commandDataRead.filesIndex",
+   "type": "searchRead",
+   "widgetAllowed": false
+  },
+  {
    "bucket": "NAVIGATION",
    "customAppAllowed": true,
    "policyFamily": "navigation",
@@ -9521,6 +9561,149 @@
    "scriptGrant": "commandDataWrite.media",
    "type": "mediaControl",
    "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_SURFACE.admin",
+   "customAppAllowed": false,
+   "policyFamily": "dataSurface",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataSurfaceAdmin",
+   "type": "dataSurfaceGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_SURFACE.admin",
+   "customAppAllowed": false,
+   "policyFamily": "dataSurface",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataSurfaceAdmin",
+   "type": "dataSurfaceUpdate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_READ.projectionAgenda",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "kind=agenda",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.projectionAgenda",
+   "type": "dataProjection",
+   "widgetAllowed": true
+  },
+  {
+   "bucket": "DATA_READ.projectionContacts",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "kind=contacts",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.projectionContacts",
+   "type": "dataProjection",
+   "widgetAllowed": true
+  },
+  {
+   "bucket": "DATA_READ.projectionFrecency",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "kind=frecency",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.projectionFrecency",
+   "type": "dataProjection",
+   "widgetAllowed": true
+  },
+  {
+   "bucket": "DATA_READ.projectionNotifications",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "kind=notifications",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.projectionNotifications",
+   "type": "dataProjection",
+   "widgetAllowed": true
+  },
+  {
+   "bucket": "DATA_READ.projectionDevice",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "kind=device",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.projectionDevice",
+   "type": "dataProjection",
+   "widgetAllowed": true
+  },
+  {
+   "bucket": "DATA_READ.projectionClock",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "kind=clock",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.projectionClock",
+   "type": "dataProjection",
+   "widgetAllowed": true
+  },
+  {
+   "bucket": "DATA_READ.filesIndex",
+   "customAppAllowed": false,
+   "policyFamily": "dataSurface",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.filesIndex",
+   "type": "fileIndexStatus",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_WRITE.filesIndex",
+   "customAppAllowed": false,
+   "policyFamily": "dataSurface",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataWrite.filesIndex",
+   "type": "fileIndexRebuild",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_READ.sensorTriggers",
+   "customAppAllowed": false,
+   "policyFamily": "dataSurface",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.sensorTriggers",
+   "type": "sensorTriggerStatus",
+   "widgetAllowed": false
   }
  ],
  "events": {
@@ -9541,14 +9724,6 @@
     "strippedWithoutConsent": [
      "text",
      "textTruncated"
-    ]
-   },
-   "MediaSession": {
-    "capability": "MediaSessionsContent",
-    "strippedWithoutConsent": [
-     "album",
-     "artist",
-     "title"
     ]
    },
    "NotificationPosted": {
@@ -9606,6 +9781,7 @@
    "ringerMode": "RingerModeState",
    "screen": "Screen",
    "sensor": "Sensors",
+   "sensorTrigger": "SensorTriggers",
    "smsReceived": "SmsMetadata",
    "thermalStatus": "ThermalState",
    "time": "Time",
@@ -10002,6 +10178,21 @@
   "customAppsList": [
    "command.customAppsList"
   ],
+  "dataProjection": [
+   "command.dataProjection",
+   "command.dataProjection.kind.agenda",
+   "command.dataProjection.kind.clock",
+   "command.dataProjection.kind.contacts",
+   "command.dataProjection.kind.device",
+   "command.dataProjection.kind.frecency",
+   "command.dataProjection.kind.notifications"
+  ],
+  "dataSurfaceGet": [
+   "command.dataSurfaceGet"
+  ],
+  "dataSurfaceUpdate": [
+   "command.dataSurfaceUpdate"
+  ],
   "deviceConnectionClose": [
    "command.deviceConnectionClose"
   ],
@@ -10114,6 +10305,12 @@
   ],
   "eventJournalStatus": [
    "command.eventJournalStatus"
+  ],
+  "fileIndexRebuild": [
+   "command.fileIndexRebuild"
+  ],
+  "fileIndexStatus": [
+   "command.fileIndexStatus"
   ],
   "fileList": [
    "command.fileList"
@@ -10650,6 +10847,9 @@
   ],
   "sensorStreamStop": [
    "command.sensorStreamStop"
+  ],
+  "sensorTriggerStatus": [
+   "command.sensorTriggerStatus"
   ],
   "setText": [
    "command.setText"
@@ -11434,6 +11634,8 @@
     "android.permission.PACKAGE_USAGE_STATS",
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.QUERY_ALL_PACKAGES",
+    "android.permission.READ_CALENDAR",
+    "android.permission.READ_CONTACTS",
     "android.permission.READ_EXTERNAL_STORAGE",
     "android.permission.REQUEST_DELETE_PACKAGES",
     "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
@@ -12208,6 +12410,16 @@
    "action": [
     "read",
     "replace"
+   ]
+  },
+  "dikciz_data_projection": {
+   "kind": [
+    "agenda",
+    "contacts",
+    "frecency",
+    "notifications",
+    "device",
+    "clock"
    ]
   },
   "dikciz_device_connection_exchange": {
@@ -16195,6 +16407,75 @@
    "required": [],
    "type": "object"
   },
+  "dikciz_data_projection": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "hours": {
+     "maximum": 168,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "kind": {
+     "enum": [
+      "agenda",
+      "contacts",
+      "frecency",
+      "notifications",
+      "device",
+      "clock"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    },
+    "limit": {
+     "maximum": 50,
+     "minimum": 1,
+     "type": "integer"
+    }
+   },
+   "required": [
+    "kind"
+   ],
+   "type": "object"
+  },
+  "dikciz_data_surface_get": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_data_surface_update": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "maxLength": 80,
+     "type": "string"
+    },
+    "patch": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "patch"
+   ],
+   "type": "object"
+  },
   "dikciz_device_connection_close": {
    "additionalProperties": false,
    "properties": {
@@ -16757,6 +17038,30 @@
    "type": "object"
   },
   "dikciz_event_journal_status": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_file_index_rebuild": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_file_index_status": {
    "additionalProperties": false,
    "properties": {
     "autoRequestPermissions": {
@@ -20338,6 +20643,18 @@
    "required": [
     "sessionId"
    ],
+   "type": "object"
+  },
+  "dikciz_sensor_trigger_status": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
    "type": "object"
   },
   "dikciz_set_text": {

@@ -233,6 +233,9 @@ internal enum class DikcizAutomationCapability(
     // existing policy silently gains profile/mode events (G1).
     ProfileMetadata("profileMetadata"),
     ContextModeMetadata("contextModeMetadata"),
+    // T8: sensor-trigger events are a new capability so existing
+    // sensors policies do not silently gain trigger transitions.
+    SensorTriggers("sensorTriggers"),
     ;
 
     companion object {
@@ -401,6 +404,21 @@ internal enum class DikcizAutomationActionCapability(
     CommandAccessibilityGlobal("commandAccessibilityGlobal"),
     CommandNotificationsImportant("commandDataRead.notificationsImportant"),
     CommandDataWriteMedia("commandDataWrite.media"),
+    // T8 data-surface buckets (design §9). commandDataSurfaceAdmin
+    // is deliberately inert: enrolment/consent/roots are owner-only
+    // and non-delegable. Each projection kind, the file index and
+    // sensor triggers get dedicated buckets so no existing data
+    // grant widens to them (G1).
+    CommandDataSurfaceAdmin("commandDataSurfaceAdmin"),
+    CommandDataReadProjectionAgenda("commandDataRead.projectionAgenda"),
+    CommandDataReadProjectionContacts("commandDataRead.projectionContacts"),
+    CommandDataReadProjectionFrecency("commandDataRead.projectionFrecency"),
+    CommandDataReadProjectionNotifications("commandDataRead.projectionNotifications"),
+    CommandDataReadProjectionDevice("commandDataRead.projectionDevice"),
+    CommandDataReadProjectionClock("commandDataRead.projectionClock"),
+    CommandDataReadFilesIndex("commandDataRead.filesIndex"),
+    CommandDataWriteFilesIndex("commandDataWrite.filesIndex"),
+    CommandDataReadSensorTriggers("commandDataRead.sensorTriggers"),
     // T4 automation actions (script-returned / dispatch).
     SwitchProfile("switchProfile"),
     ActivateMode("activateMode"),
@@ -463,6 +481,10 @@ internal enum class DikcizAutomationEventType(
     ContextModeChanged(
         "contextModeChanged", DikcizAutomationCapability.ContextModeMetadata,
     ),
+    // T8 sensor triggers: hysteresis transitions only, payload is
+    // trigger id/kind/state plus a coarsened value band. Raw
+    // readings stay on the legacy sensor event.
+    SensorTrigger("sensorTrigger", DikcizAutomationCapability.SensorTriggers),
     ;
 
     companion object {

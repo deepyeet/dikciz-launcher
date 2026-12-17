@@ -378,7 +378,15 @@ State changes do not reload the WebView. The document receives `dikciz-state`, a
 
 The native editor is a source editor, not an HTML preview. Its labeled `HTML`, `CSS`, and `JavaScript` fields use code text and a boxed editor frame. They show literal source, including tags, comments, and entities. For example, a divider is shown as `<hr class="dikciz-block dikciz-block-divider" />`, not as a rendered rule. Opening **Edit HTML widget** always reads the current saved widget record, including source changed after the long-press menu opened.
 
-HTML packages are reusable starters under `widget-library/<package-id>/`. A package has strict metadata in `widget.json`, `index.html`, and optional `style.css` and `script.js`. `widget.json` is at version 2 and declares a `span` with `columnSpan` and `rowSpan` instead of a pixel `size`. The Frecency category lists packages directly with searchable titles and descriptions. Selecting one opens its preview; Load copies its source into a new sibling widget placed on the grid. Empty HTML widget inserts a blank document without a library submenu. Choosing a package never edits an existing widget's source. Later package changes do not silently modify placed widgets. Save an edited widget to make or replace a package. Frecency stages and validates a complete replacement before it publishes it. If a save is interrupted, the next library read either completes a valid retained stage or restores the last valid package. The picker never shows a partial package.
+HTML packages are reusable starters under `widget-library/<package-id>/`. A package has strict metadata in `widget.json`, `index.html`, and optional `style.css` and `script.js`. `widget.json` is at version 2 and declares a `span` with `columnSpan` and `rowSpan` instead of a pixel `size`. The Frecency category lists packages directly with searchable titles and descriptions. Selecting one opens its preview; Load copies its source into a new sibling widget placed on the grid. Empty HTML widget inserts a blank document without a library submenu. The bundled data widgets (`agenda`, `contacts-quick`,
+`frecency-apps`, `device-status`, `clock-alarm`, and
+`notifications-important`) are ordinary packages: placing one
+grants it no data access. Each renders only an enrolment hint
+until the owner consents that exact placed address (bound to
+its source hash) for the projection kind in Settings >
+Automation > Data surface; editing the source suspends the
+consent and a copied widget inherits none. See
+[Data surface](data-surface.md). Choosing a package never edits an existing widget's source. Later package changes do not silently modify placed widgets. Save an edited widget to make or replace a package. Frecency stages and validates a complete replacement before it publishes it. If a save is interrupted, the next library read either completes a valid retained stage or restores the last valid package. The picker never shows a partial package.
 
 ### Complete WebView templates
 

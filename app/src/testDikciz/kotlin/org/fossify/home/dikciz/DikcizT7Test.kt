@@ -669,10 +669,10 @@ class DikcizT7Test {
     }
 
     @Test
-    fun toolCatalogueHas302ToolsAndDumpsDiscoveryOnRequest() {
+    fun toolCatalogueHas308ToolsAndDumpsDiscoveryOnRequest() {
         val catalogue = DikcizMcpControlPlane.toolCatalogue()
         val tools = catalogue.getJSONArray("tools")
-        assertEquals(302, tools.length())
+        assertEquals(308, tools.length())
         val names = (0 until tools.length())
             .map { tools.getJSONObject(it).getString("name") }.toSet()
         for (tool in listOf(

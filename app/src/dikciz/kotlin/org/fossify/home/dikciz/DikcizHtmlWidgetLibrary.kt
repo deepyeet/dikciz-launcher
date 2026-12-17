@@ -506,6 +506,14 @@ internal class DikcizHtmlWidgetLibrary(
             "brightness",
             "lock-screen",
             "notifications-important",
+            // T8 consented data widgets: each renders nothing but
+            // an enrolment hint until the owner consents its exact
+            // address + source hash for the projection kind.
+            "agenda",
+            "contacts-quick",
+            "frecency-apps",
+            "device-status",
+            "clock-alarm",
         )
         val MANIFEST_KEYS = setOf(
             KEY_VERSION,

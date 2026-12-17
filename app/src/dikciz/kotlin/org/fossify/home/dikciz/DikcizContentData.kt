@@ -18,8 +18,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal class DikcizContentData(private val context: Context) {
-    fun status(): JSONObject = JSONObject().put("resources", JSONArray(RESOURCES.map { (name, resource) ->
+    fun status(): JSONObject {
+        DikcizDataSurface.attach(context)
+        return JSONObject().put("resources", JSONArray(RESOURCES.map { (name, resource) ->
+        val domain = DikcizDataSurface.domainForRequirement(resource.requirement)
         JSONObject().put("resource", name).put("columns", JSONArray(resource.columns.toList()))
+            .put("readEnrolled", domain != null && DikcizDataSurface.enrolled(domain, false))
+            .put("writeEnrolled", domain != null && DikcizDataSurface.enrolled(domain, true))
             .put("writableColumns", JSONArray(resource.writable.toList())).put("requiredCreateFields", JSONArray(resource.requiredCreate.toList()))
             .put("foreignKeys", JSONObject(resource.references)).put("searchColumns", JSONArray(resource.search.toList()))
             .put("requirementId", resource.requirement)
@@ -27,9 +32,17 @@ internal class DikcizContentData(private val context: Context) {
             .put("writeGranted", resource.writePermission != null && context.checkSelfPermission(resource.writePermission) == android.content.pm.PackageManager.PERMISSION_GRANTED)
     })).put("maximumPageSize", DikcizNativeCommands.MAXIMUM_LIMIT).put("maximumBatchSize", DikcizNativeCommands.MAXIMUM_BATCH)
         .put("maximumFieldCharacters", DikcizNativeCommands.MAXIMUM_TEXT).put("maximumPageBytes", DikcizNativeCommands.MAXIMUM_RESPONSE_BYTES)
+    }
 
     fun query(request: JSONObject): JSONObject {
         val resource = resource(request)
+        // T8 second gate: owner enrolment before Android
+        // permission, so permission alone never enables a domain
+        // and unenrolled callers cannot probe permission state.
+        DikcizDataSurface.attach(context)
+        DikcizDataSurface.domainForRequirement(resource.requirement)?.let {
+            DikcizDataSurface.requireEnrolled(it, write = false)
+        }
         DikcizNativeCommands.requirePermission(context, resource.permission, resource.requirement)
         val columns = request.optJSONArray(DikcizNativeCommands.KEY_COLUMNS)?.let { array ->
             (0 until array.length()).map(array::getString)
@@ -112,6 +125,13 @@ internal class DikcizContentData(private val context: Context) {
         for (index in 0 until inputs.length()) {
             val input = inputs.getJSONObject(index)
             val resource = resource(input)
+            // T8: no write without owner enrolment for the domain,
+            // checked for every batch operation before any write
+            // is built, so a batch cannot partially enrol itself.
+            DikcizDataSurface.attach(context)
+            DikcizDataSurface.domainForRequirement(resource.requirement)?.let {
+                DikcizDataSurface.requireEnrolled(it, write = true)
+            }
             val permission = resource.writePermission ?: DikcizNativeCommands.failure(DikcizNativeCommands.ERROR_READ_ONLY, "Resource is read-only")
             DikcizNativeCommands.requirePermission(context, permission, resource.requirement)
             authority = resource.uri.authority

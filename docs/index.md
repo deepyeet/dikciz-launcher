@@ -71,6 +71,7 @@ Use the [tutorial](tutorial.md) for installation and first steps, or choose a ta
 | Connect Claude Code, Codex and other agents | [Agent integrations](agent-integrations.md) |
 | Run Termux/Tasker bridges, open Muse, manage roles/shortcuts and share routing | [Bridges](bridges.md) |
 | Shizuku facade, accessibility second gate, notification triage | [Privileged bridges](privileged-bridges.md) |
+| Consented data projections, metadata file index, sensor triggers | [Data surface](data-surface.md) |
 | Search offline documentation, recipes, tool schemas and owner collections | [Offline search](search.md) |
 | Fetch short guides and recipes through MCP | [MCP resources](mcp-resources.md) |
 | Use safety plans, journeys, connections, vision, health and Wi-Fi | [Phone companion](companion.md) |

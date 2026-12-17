@@ -226,6 +226,24 @@ internal object DikcizCapabilities {
             "bridge.intentTyped",
             listOf("intentTyped"),
         ),
+        // T8 data surface: scoped callers see a feature only when
+        // they can call one of its tools; state reflects private
+        // enrolment without naming roots or consents.
+        Feature(
+            "data.projections",
+            listOf("dataProjection"),
+            bridge = "dataProjections",
+        ),
+        Feature(
+            "data.fileIndex",
+            listOf("fileIndexStatus", "fileIndexRebuild", "searchQuery", "searchRead"),
+            bridge = "dataFileIndex",
+        ),
+        Feature(
+            "data.sensorTriggers",
+            listOf("sensorTriggerStatus"),
+            bridge = "dataSensorTriggers",
+        ),
     )
 
     val DEFINITION = DikcizNativeCommands.Definition(
@@ -277,6 +295,23 @@ internal object DikcizCapabilities {
                         feature.bridge == "shizukuGate" &&
                             DikcizShizukuClient.status(context).state !=
                             DikcizShizukuClient.STATE_READY -> "blocked"
+                        else -> "available"
+                    }
+                }
+                feature.bridge in setOf(
+                    "dataProjections", "dataFileIndex",
+                    "dataSensorTriggers",
+                ) -> {
+                    DikcizDataSurface.attach(context)
+                    when {
+                        DikcizDataSurface.isCorrupt() -> "blocked"
+                        feature.bridge == "dataFileIndex" &&
+                            !DikcizDataSurface.state()
+                                .fileIndex.enabled -> "disabled"
+                        feature.bridge == "dataSensorTriggers" &&
+                            DikcizDataSurface.state()
+                                .sensorTriggers.none { it.enabled } ->
+                            "disabled"
                         else -> "available"
                     }
                 }

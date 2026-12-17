@@ -447,6 +447,60 @@ compartments as the primary surface.
   notification mode trumps media-allowed, and track duration is
   media content, never metadata.
 
+## Data surface (T8, 0.48.0)
+- Two new declared permissions (merged total 25 -> 27):
+  `READ_CALENDAR` and `READ_CONTACTS`, runtime permissions,
+  default ungranted. Justification: agenda/contacts projections
+  and enrolled content reads have no other Android mechanism.
+  No write/SMS/call-log/media/location/activity-recognition
+  permission returns; provider writes stay impossible at the
+  Android layer. Permission alone enables nothing: each domain
+  needs phone-only owner enrolment (read/write separate,
+  default off) checked before Android permission in
+  contentQuery/write/batch, calendar/contacts observers and
+  contacts search.
+- Projections are field-allowlisted per kind (agenda title/time/
+  location capped; contacts name/starred/hasPhone, never
+  numbers/emails; frecency labels only, hidden excluded;
+  notifications policy-filtered without action tokens). Placed
+  widgets need per-widget consent bound to address + source
+  hash + fields version; source edits suspend, copies inherit
+  nothing; custom apps denied. Administration is owner-only
+  and non-delegable (explicit grants and the
+  `commandDataSurfaceAdmin` script bucket are inert);
+  enrolment/consent/roots/reset are phone-only, owner token
+  refused.
+- File index: explicit bounded roots only (whole-storage,
+  `/sdcard/Dikciz` either spelling, protected/credential paths
+  refused at enrolment and walk), metadata only (contents
+  never opened), hidden/symlink/protected children pruned with
+  counts, canonical containment rechecked per child, depth/
+  visited/time/file caps with per-root truncation reporting,
+  all-roots-fail keeps the previous index, disable deletes the
+  stored index. Search `collection:"files"` is its own cell
+  under new `files.read.v2` only; `search.read`/`files.read`/
+  explicit search grants do not gain it and it gains no owner
+  collections; `searchIndex` refuses it as reserved.
+- Sensor triggers: hysteresis enter/exit thresholds, cooldown,
+  baseline without event, coarsened value bands only (raw
+  readings never dispatched/journaled for trigger-only
+  registrations), permission-free light/proximity/motion, step
+  definable but never arms (ACTIVITY_RECOGNITION undeclared).
+  Sensors register only while a `sensorTrigger` subscriber
+  exists (new `sensorTriggers` capability; existing `sensors`
+  policies gain nothing), slow sampling with batching latency.
+  Remote rule authoring on `sensorTrigger` requires new
+  `sensors.read.v2`. The event is treated as legacy
+  sensor-family for journal epoch purposes because its payload
+  is narrower than the raw sensor events legacy `events.read`
+  holders already receive; script delivery is gated by the new
+  capability.
+- State is private `filesDir/control/data-surface.json` (+
+  `file-index.json`), excluded from backup/sync/undo/public
+  config; corrupt state fails closed to all-off. Downgrade:
+  older builds ignore the state and do not declare the
+  permissions; re-upgrade finds enrolments intact.
+
 ## Bundled defaults
 - Starter home: one page, quick-apps search + most-used-apps.
 - Bundled widget packages reduced to search/frequent oriented set; no

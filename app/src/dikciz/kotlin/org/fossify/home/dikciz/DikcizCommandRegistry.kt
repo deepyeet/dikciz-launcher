@@ -166,6 +166,8 @@ internal object DikcizCommandRegistry {
         "accessibilityGesture" to listOf("gesture"),
         "accessibilityGlobalAction" to listOf("action"),
         "mediaControl" to listOf("command"),
+        // T8 data-surface discriminator.
+        "dataProjection" to listOf("kind"),
     )
 
     val CELLS: List<DikcizCommandCell> = listOf(
@@ -675,6 +677,10 @@ internal object DikcizCommandRegistry {
         cell("searchRead", "collection=tools", "AUDIT", "commandAudit", false, false, false, true, "standard", "searchCollection", "audit"),
         cell("searchRead", "collection=<owner>", "DATA_READ.searchOwner", "commandDataRead.searchOwner", false, false, false, true, "standard", "searchCollection", "dataRead"),
         cell("searchRead", "collection=<absent>", "DATA_READ.searchOwner", "commandDataRead.searchOwner", false, false, false, true, "standard", "searchCollection", "dataRead"),
+        // T8: the files collection is its own domain; searchOwner
+        // holders do not gain indexed-file metadata (G1).
+        cell("searchQuery", "collection=files", "DATA_READ.filesIndex", "commandDataRead.filesIndex", false, false, false, true, "standard", "searchCollection", "dataRead"),
+        cell("searchRead", "collection=files", "DATA_READ.filesIndex", "commandDataRead.filesIndex", false, false, false, true, "standard", "searchCollection", "dataRead"),
         cell("selectPage", "", "NAVIGATION", null, true, true, false, false, "standard", "standard", "navigation"),
         cell("sensorReadings", "", "DATA_READ.deviceTelemetry", "commandDataRead.deviceTelemetry", false, false, false, true, "standard", "standard", "dataRead"),
         cell("sensorStreamRead", "", "DATA_READ.deviceTelemetry", "commandDataRead.deviceTelemetry", false, true, false, true, "standard", "standard", "dataRead"),
@@ -897,6 +903,23 @@ internal object DikcizCommandRegistry {
         cell("mediaControl", "command=skipNext", "DATA_WRITE.media", "commandDataWrite.media", false, false, false, false, "standard", "standard", "notificationAct"),
         cell("mediaControl", "command=skipPrevious", "DATA_WRITE.media", "commandDataWrite.media", false, false, false, false, "standard", "standard", "notificationAct"),
         cell("mediaControl", "command=seekTo", "DATA_WRITE.media", "commandDataWrite.media", false, false, false, false, "standard", "standard", "notificationAct"),
+        // T8 data surface (design §9). Administration is owner-only
+        // with an inert script bucket. Each projection kind is its
+        // own bucket; widget verdict true means only under the
+        // per-widget consent the handler enforces (kind + exact
+        // source hash), never raw provider access. Custom apps
+        // hold no consent and stay denied.
+        cell("dataSurfaceGet", "", "DATA_SURFACE.admin", "commandDataSurfaceAdmin", false, false, true, true, "standard", "standard", "dataSurface"),
+        cell("dataSurfaceUpdate", "", "DATA_SURFACE.admin", "commandDataSurfaceAdmin", false, false, false, false, "standard", "standard", "dataSurface"),
+        cell("dataProjection", "kind=agenda", "DATA_READ.projectionAgenda", "commandDataRead.projectionAgenda", true, false, false, true, "standard", "standard", "dataRead"),
+        cell("dataProjection", "kind=contacts", "DATA_READ.projectionContacts", "commandDataRead.projectionContacts", true, false, false, true, "standard", "standard", "dataRead"),
+        cell("dataProjection", "kind=frecency", "DATA_READ.projectionFrecency", "commandDataRead.projectionFrecency", true, false, false, true, "standard", "standard", "dataRead"),
+        cell("dataProjection", "kind=notifications", "DATA_READ.projectionNotifications", "commandDataRead.projectionNotifications", true, false, false, true, "standard", "standard", "dataRead"),
+        cell("dataProjection", "kind=device", "DATA_READ.projectionDevice", "commandDataRead.projectionDevice", true, false, true, true, "standard", "standard", "dataRead"),
+        cell("dataProjection", "kind=clock", "DATA_READ.projectionClock", "commandDataRead.projectionClock", true, false, true, true, "standard", "standard", "dataRead"),
+        cell("fileIndexStatus", "", "DATA_READ.filesIndex", "commandDataRead.filesIndex", false, false, true, true, "standard", "standard", "dataSurface"),
+        cell("fileIndexRebuild", "", "DATA_WRITE.filesIndex", "commandDataWrite.filesIndex", false, false, false, false, "standard", "standard", "dataSurface"),
+        cell("sensorTriggerStatus", "", "DATA_READ.sensorTriggers", "commandDataRead.sensorTriggers", false, false, true, true, "standard", "standard", "dataSurface"),
     )
 
     private val byType: Map<String, List<DikcizCommandCell>> = CELLS.groupBy(DikcizCommandCell::type)
@@ -942,7 +965,7 @@ internal object DikcizCommandRegistry {
 
     private fun collectionPredicate(type: String, collection: String): String = when (type) {
         "searchIndex" -> if (collection in RESERVED_COLLECTIONS) RESERVED_COLLECTION else OWNER_COLLECTION
-        else -> if (collection in setOf("docs", "tools")) collection else OWNER_COLLECTION
+        else -> if (collection in setOf("docs", "tools", "files")) collection else OWNER_COLLECTION
     }
 
     private val RESERVED_COLLECTIONS = setOf("docs", "tools", "tools@scoped", "files")

@@ -131,7 +131,7 @@ internal object DikcizPolicy {
      */
     val FAMILIES = setOf(
         "agentCards", "apps", "audit", "automation", "backup", "bridgeRun",
-        "capabilities", "clipboard", "comms", "config", "contentWrite",
+        "capabilities", "clipboard", "comms", "config", "contentWrite", "dataSurface",
         "controlKeepalive", "customApps", "dataRead", "deviceControl",
         "inputInjection", "layoutMutation", "navigation", "notificationAct",
         "policy", "privilegedWrite", "searchDocs", "smsSend",

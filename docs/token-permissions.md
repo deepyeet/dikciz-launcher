@@ -74,6 +74,8 @@ Basic device/control/authentication status, self access information and packaged
 | `apps.read.v4` | Read installed apps, intent catalogue, frecency, roles and app shortcuts | Everything apps.read.v3 permits, plus role holder state with dikciz_roles_list and the launcher shortcut catalogue with dikciz_app_shortcuts (shortcut-host permission required; hidden apps excluded without hidden authority). Shortcut labels are app-supplied text. Launching or pinning shortcuts is not included. apps.read through apps.read.v3 are unchanged. | [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_app_icon](command-reference.md#dikciz_app_icon), [dikciz_app_shortcuts](command-reference.md#dikciz_app_shortcuts), [dikciz_frecency_explain](command-reference.md#dikciz_frecency_explain), [dikciz_intent_catalogue](command-reference.md#dikciz_intent_catalogue), [dikciz_package_info](command-reference.md#dikciz_package_info), [dikciz_roles_list](command-reference.md#dikciz_roles_list), [dikciz_usage_analytics](command-reference.md#dikciz_usage_analytics) |
 | `apps.launch.v2` | Open apps and launch app shortcuts | Everything apps.launch permits, plus launching one app shortcut with dikciz_shortcut_launch (shortcut-host permission required, hidden authority re-checked). Pinning shortcuts and requesting roles are not included. apps.launch itself is unchanged. | [dikciz_app_action](command-reference.md#dikciz_app_action), [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_app_icon](command-reference.md#dikciz_app_icon), [dikciz_launch_app](command-reference.md#dikciz_launch_app), [dikciz_package_info](command-reference.md#dikciz_package_info), [dikciz_shortcut_launch](command-reference.md#dikciz_shortcut_launch) |
 | `privileged.read` | Read privileged bridge status and enrolled state | Read Shizuku bridge status (including server uid/mode) and enrolled-target state (package enabled state, permission grants, app-op modes, role holders, allowlisted setting values) through the allowlisted Shizuku facade. Reads are enrolment-gated per target and the bridge must be owner-enabled on the phone. No privileged write is included; writes need explicit per-operation command.privileged* selector grants, target enrolment, caps and, for destructive operations, per-call phone confirmation. | [dikciz_privileged_state](command-reference.md#dikciz_privileged_state), [dikciz_shizuku_status](command-reference.md#dikciz_shizuku_status) |
+| `files.read.v2` | Read indexed file metadata | Read file-index status and search the metadata-only file index with dikciz_search_query/dikciz_search_read collection=files (name, path, size, modified time; never contents). Roots are owner-enrolled on the phone. Owner search collections, raw file reads and index rebuild are not included; files.read and search.read are unchanged and do not include the index. | [dikciz_file_index_status](command-reference.md#dikciz_file_index_status) |
+| `sensors.read.v2` | Read sensors and sensor triggers | Everything sensors.read permits, plus sensor-trigger definitions, availability and last coarsened state with dikciz_sensor_trigger_status, and authoring visual rules on the sensorTrigger event. Trigger definitions themselves are owner-authored. sensors.read is unchanged. | [dikciz_sensor_readings](command-reference.md#dikciz_sensor_readings), [dikciz_sensor_trigger_status](command-reference.md#dikciz_sensor_trigger_status) |
 | `launcher.safeMode` | Restart into safe mode | Restart Frecency into safe mode only (restart with safeMode true). Does not permit a plain restart, leaving safe mode, or any other operation; a plain restart needs the explicit command.restart grant. | [dikciz_restart](command-reference.md#dikciz_restart) |
 
 ## Operation index
@@ -165,6 +167,9 @@ Basic device/control/authentication status, self access information and packaged
 | [customAppSchedule](#customappschedule) | [dikciz_custom_app_schedule](command-reference.md#dikciz_custom_app_schedule) |
 | [customAppState](#customappstate) | [dikciz_custom_app_state](command-reference.md#dikciz_custom_app_state) |
 | [customAppsList](#customappslist) | [dikciz_custom_apps_list](command-reference.md#dikciz_custom_apps_list) |
+| [dataProjection](#dataprojection) | [dikciz_data_projection](command-reference.md#dikciz_data_projection) |
+| [dataSurfaceGet](#datasurfaceget) | [dikciz_data_surface_get](command-reference.md#dikciz_data_surface_get) |
+| [dataSurfaceUpdate](#datasurfaceupdate) | [dikciz_data_surface_update](command-reference.md#dikciz_data_surface_update) |
 | [deviceConnectionClose](#deviceconnectionclose) | [dikciz_device_connection_close](command-reference.md#dikciz_device_connection_close) |
 | [deviceConnectionExchange](#deviceconnectionexchange) | [dikciz_device_connection_exchange](command-reference.md#dikciz_device_connection_exchange) |
 | [deviceConnectionOpen](#deviceconnectionopen) | [dikciz_device_connection_open](command-reference.md#dikciz_device_connection_open) |
@@ -184,6 +189,8 @@ Basic device/control/authentication status, self access information and packaged
 | [eventJournalConfigure](#eventjournalconfigure) | [dikciz_event_journal_configure](command-reference.md#dikciz_event_journal_configure) |
 | [eventJournalRead](#eventjournalread) | [dikciz_event_journal_read](command-reference.md#dikciz_event_journal_read) |
 | [eventJournalStatus](#eventjournalstatus) | [dikciz_event_journal_status](command-reference.md#dikciz_event_journal_status) |
+| [fileIndexRebuild](#fileindexrebuild) | [dikciz_file_index_rebuild](command-reference.md#dikciz_file_index_rebuild) |
+| [fileIndexStatus](#fileindexstatus) | [dikciz_file_index_status](command-reference.md#dikciz_file_index_status) |
 | [fileList](#filelist) | [dikciz_file_list](command-reference.md#dikciz_file_list) |
 | [fileManage](#filemanage) | [dikciz_file_manage](command-reference.md#dikciz_file_manage) |
 | [fileMkdir](#filemkdir) | [dikciz_file_mkdir](command-reference.md#dikciz_file_mkdir) |
@@ -308,6 +315,7 @@ Basic device/control/authentication status, self access information and packaged
 | [sensorStreamStart](#sensorstreamstart) | [dikciz_sensor_stream_start](command-reference.md#dikciz_sensor_stream_start) |
 | [sensorStreamStatus](#sensorstreamstatus) | [dikciz_sensor_stream_status](command-reference.md#dikciz_sensor_stream_status) |
 | [sensorStreamStop](#sensorstreamstop) | [dikciz_sensor_stream_stop](command-reference.md#dikciz_sensor_stream_stop) |
+| [sensorTriggerStatus](#sensortriggerstatus) | [dikciz_sensor_trigger_status](command-reference.md#dikciz_sensor_trigger_status) |
 | [setText](#settext) | [dikciz_set_text](command-reference.md#dikciz_set_text) |
 | [shareInboxList](#shareinboxlist) | [dikciz_share_inbox_list](command-reference.md#dikciz_share_inbox_list) |
 | [shareInboxManage](#shareinboxmanage) | [dikciz_share_inbox_manage](command-reference.md#dikciz_share_inbox_manage) |
@@ -1366,6 +1374,42 @@ MCP: [`dikciz_custom_apps_list`](command-reference.md#dikciz_custom_apps_list). 
 | --- | --- | --- |
 | `command.customAppsList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## dataProjection
+
+Read one narrow data projection: agenda (calendar instances in the next hours, title/begin/end/allDay/location only), contacts (display name, starred, hasPhone only; never numbers or emails), frecency (ranked labels and components, hidden apps excluded, no counts or scores), notifications (the policy-filtered important projection, no action tokens), device (battery/charging/storage/network) or clock (time, timezone, next alarm). Agenda/contacts need the Android read permission plus phone enrolment and degrade to state=unavailable with a reason. Placed widgets need a per-widget consent for this exact kind and source; other actors need the explicit command.dataProjection.kind.<kind> grant. No bundle includes projections.
+
+MCP: [`dikciz_data_projection`](command-reference.md#dikciz_data_projection). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.dataProjection` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.dataProjection.kind.agenda` | kind=agenda | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.dataProjection.kind.contacts` | kind=contacts | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.dataProjection.kind.frecency` | kind=frecency | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.dataProjection.kind.notifications` | kind=notifications | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.dataProjection.kind.device` | kind=device | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.dataProjection.kind.clock` | kind=clock | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## dataSurfaceGet
+
+Read data-surface state: per-domain content enrolments (calendar/contacts/sms/callLog/media, read and write, with Android permission declared/granted state), per-widget projection consents, file-index configuration and index summary, and sensor-trigger definitions. Owner-only and non-delegable: explicit command.dataSurfaceGet grants are inert. Works in safe mode.
+
+MCP: [`dikciz_data_surface_get`](command-reference.md#dikciz_data_surface_get). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.dataSurfaceGet` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## dataSurfaceUpdate
+
+Update data-surface state. Owner-only. Enrolments, widget consents, file-index enablement/roots and reset are phone-only (owner UI) and refused for owner tokens; sensor-trigger definitions and file-index maximumFiles/extensions may be owner-token authored. patch fields: reset, enrolments[{domain,read,write}], widgetConsents[{widgetAddress,kind,enabled}] (the source hash is captured on the phone from the current widget, never supplied), fileIndex{enabled,roots,maximumFiles,extensions}, sensorTriggers[{id,kind,enabled,mode,enterThreshold,exitThreshold,minimumIntervalMilliseconds}] (full replacement list). Optional expectedRevision CAS from dataSurfaceGet. Disabling the file index destroys the stored index.
+
+MCP: [`dikciz_data_surface_update`](command-reference.md#dikciz_data_surface_update). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.dataSurfaceUpdate` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## deviceConnectionClose
 
 Close a retained device connection and release claimed hardware. Completed effects remain.
@@ -1611,6 +1655,26 @@ MCP: [`dikciz_event_journal_status`](command-reference.md#dikciz_event_journal_s
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.eventJournalStatus` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## fileIndexRebuild
+
+Rebuild the metadata-only file index from the enrolled roots: bounded walk (maximumFiles, depth 12, visited and time caps, truncation reported), symlinks never followed, hidden entries skipped, the Frecency config tree and protected private roots pruned on canonical paths. Explicit command.fileIndexRebuild grant only; no bundle includes rebuild. Search the result with dikciz_search_query collection=files (files.read.v2).
+
+MCP: [`dikciz_file_index_rebuild`](command-reference.md#dikciz_file_index_rebuild). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.fileIndexRebuild` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## fileIndexStatus
+
+Read file-index status: enabled, enrolled roots with per-root state/counts, indexed entry count, build time, staleness and truncation. Metadata only; the index never stores file contents. Needs files.read.v2 or the explicit command.fileIndexStatus grant. Works in safe mode.
+
+MCP: [`dikciz_file_index_status`](command-reference.md#dikciz_file_index_status). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.fileIndexStatus` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## fileList
 
@@ -1961,7 +2025,7 @@ MCP: [`dikciz_image_stream_forget`](command-reference.md#dikciz_image_stream_for
 
 ## imageStreamRead
 
-Read complete bounded JPEG frames by exclusive cursor, with replay loss and actual terminal/hardware-cleanup state. No capture is started. Frames stay in process memory for five minutes after completion. Requires the matching explicit operation grant for scoped remote clients.
+Read complete bounded JPEG frames by exclusive cursor, with replay loss and actual terminal/hardware-cleanup state. No capture is started. Frames stay in process memory for five minutes after completion. Actor-bound (starter or owner only); retained display frames recheck the accessibility second gate. Requires the matching explicit operation grant for scoped remote clients.
 
 MCP: [`dikciz_image_stream_read`](command-reference.md#dikciz_image_stream_read). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1971,7 +2035,7 @@ MCP: [`dikciz_image_stream_read`](command-reference.md#dikciz_image_stream_read)
 
 ## imageStreamStart
 
-Start bounded camera JPEG preview or Accessibility display frames with an owner Stop notification. Requires source camera/display and foreground startup. A persistent camera session is reused; display follows Android screenshot limits and secure-window restrictions. Poll imageStreamRead for actual frames/errors. Requires the matching explicit operation grant for scoped remote clients.
+Start bounded camera JPEG preview or Accessibility display frames with an owner Stop notification. Requires source camera/display and foreground startup. A persistent camera session is reused; display follows Android screenshot limits and secure-window restrictions, and needs the phone-only accessibility second gate. Streams are actor-bound: only the starter or owner may read/stop/forget them. Poll imageStreamRead for actual frames/errors. Requires the matching explicit operation grant for scoped remote clients.
 
 MCP: [`dikciz_image_stream_start`](command-reference.md#dikciz_image_stream_start). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1993,7 +2057,7 @@ MCP: [`dikciz_image_stream_stop`](command-reference.md#dikciz_image_stream_stop)
 
 ## imageStreamsList
 
-List retained visual stream metadata without frame payloads.
+List your retained visual stream metadata without frame payloads (owner sees all).
 
 MCP: [`dikciz_image_streams_list`](command-reference.md#dikciz_image_streams_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2938,7 +3002,7 @@ MCP: [`dikciz_search_providers_update`](command-reference.md#dikciz_search_provi
 
 ## searchQuery
 
-Search offline collections with weighted BM25, exact identifier boosts, prefixes, authored aliases and bounded typo correction. No model or network. collection defaults to docs; tools returns current input schemas permitted by trusted turn access. Results include excerpts and IDs for searchRead. Plain text only, no SQL or FTS operators. Follow total/hasMore with limit and offset.
+Search offline collections with weighted BM25, exact identifier boosts, prefixes, authored aliases and bounded typo correction. No model or network. collection defaults to docs; tools returns current input schemas permitted by trusted turn access; files searches the metadata-only file index (files.read.v2, name/path/size/mtime, never contents). Results include excerpts and IDs for searchRead. Plain text only, no SQL or FTS operators. Follow total/hasMore with limit and offset.
 
 MCP: [`dikciz_search_query`](command-reference.md#dikciz_search_query). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -3015,6 +3079,16 @@ MCP: [`dikciz_sensor_stream_stop`](command-reference.md#dikciz_sensor_stream_sto
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.sensorStreamStop` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## sensorTriggerStatus
+
+Read sensor-trigger definitions with per-trigger availability (sensor present, permission-free, armed by a subscriber) and last coarsened state. Light, proximity and motion are permission-free; step needs ACTIVITY_RECOGNITION, which this build does not declare, so step triggers never arm. Needs sensors.read.v2 or the explicit command.sensorTriggerStatus grant. Works in safe mode.
+
+MCP: [`dikciz_sensor_trigger_status`](command-reference.md#dikciz_sensor_trigger_status). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.sensorTriggerStatus` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## setText
 
@@ -3537,7 +3611,7 @@ MCP: [`dikciz_ui_dump`](command-reference.md#dikciz_ui_dump). The linked referen
 
 ## undoApply
 
-Apply one undo entry. Requires confirm=true and expectedCurrentRevision (mandatory CAS: the structural revision you previewed against). The undo is itself journaled, so it can be undone. Restoring scripts/automation/unknown namespaces requires owner or config authority. Restored units stay inactive unless already pinned. Explicit command.undoApply grant only.
+Apply one undo entry. Requires confirm=true and expectedCurrentRevision (mandatory CAS: the structural revision you previewed against). The undo is itself journaled, so it can be undone. Restoring scripts/automation/unknown namespaces requires owner or config authority. Restored units stay inactive unless already pinned. Privileged-domain entries restore through the forward operation's gate, enrolment, selector, policy, confirmation and cap checks and are refused in safe mode. Explicit command.undoApply grant only.
 
 MCP: [`dikciz_undo_apply`](command-reference.md#dikciz_undo_apply). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -3557,7 +3631,7 @@ MCP: [`dikciz_undo_list`](command-reference.md#dikciz_undo_list). The linked ref
 
 ## undoPreview
 
-Preview restoring one undo entry: structural config diff from current to the pre-image, appliesCleanly/diverged, and the partial-scope notes (runtime state, provider bindings, assets and activations are not restored). Explicit command.undoPreview grant only.
+Preview restoring one undo entry: structural config diff from current to the pre-image, appliesCleanly/diverged, and the partial-scope notes (runtime state, provider bindings, assets and activations are not restored). Privileged-domain entries preview through the Shizuku gate and enrolment checks and report mayApply. Explicit command.undoPreview grant only.
 
 MCP: [`dikciz_undo_preview`](command-reference.md#dikciz_undo_preview). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 

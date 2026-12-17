@@ -30,6 +30,9 @@ internal object DikcizAutomationRules {
     /** Events/commands added in T7; saving a rule that uses them
      *  requires T7 authority (G1 guard in DikcizRemotePolicy). */
     val T7_EVENTS = setOf("notificationPosted", "notificationRemoved")
+    /** Events added in T8; saving a rule that uses them requires
+     *  sensors.read.v2 (G1 guard in DikcizRemotePolicy). */
+    val T8_EVENTS = setOf("sensorTrigger")
     val T7_COMMANDS = setOf("notificationManage")
     /** Events/commands added in T4; saving a rule that uses them
      *  requires T4 authority (G1 guard in DikcizRemotePolicy). */
