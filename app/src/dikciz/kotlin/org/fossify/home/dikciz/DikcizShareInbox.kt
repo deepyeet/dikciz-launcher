@@ -51,6 +51,10 @@ internal object DikcizShareInbox {
     internal const val INDEX_RELATIVE_PATH = "control/$INDEX_NAME"
     private const val LEGACY_INDEX_NAME = "index.json"
     private val lock = Any()
+    /** Guards outbox sweep/cap/reservation as one atomic step. */
+    private val outboxLock = Any()
+    /** Bytes reserved by in-flight outbox copies (quota). */
+    private var outboxReservedBytes = 0L
 
     data class StreamItem(
         val fileName: String,
@@ -122,19 +126,83 @@ internal object DikcizShareInbox {
 
     /**
      * Remaining outbox quota after sweeping expired copies, capped
-     * per stream. Pure quota arithmetic for unit tests.
+     * per stream and net of bytes already reserved by in-flight
+     * copies. Pure quota arithmetic for unit tests.
      */
-    internal fun outboxCopyCap(retainedBytes: Long): Long =
-        minOf(
-            MAXIMUM_ITEM_BYTES,
-            (MAXIMUM_OUTBOX_BYTES - retainedBytes).coerceAtLeast(0),
+    internal fun outboxCopyCap(
+        retainedBytes: Long,
+        reservedBytes: Long = 0,
+        maximumBytes: Long = MAXIMUM_ITEM_BYTES,
+    ): Long = minOf(
+        maximumBytes,
+        (MAXIMUM_OUTBOX_BYTES - retainedBytes - reservedBytes)
+            .coerceAtLeast(0),
+    )
+
+    /**
+     * One in-flight outbox copy's quota reservation. The cap is
+     * reserved before copying starts and released afterwards
+     * (the finished file then counts as retained), so concurrent
+     * copies cannot each spend the same remaining quota.
+     */
+    internal class OutboxReservation internal constructor(
+        val target: File,
+        val cap: Long,
+        internal val reservedBytes: Long,
+    )
+
+    /**
+     * Atomically sweep expired copies, compute the cap net of
+     * retained + reserved bytes, and reserve it. Returns null
+     * when no quota remains. Callers must [releaseOutbox] in a
+     * finally block and delete [OutboxReservation.target] on any
+     * failure so no partial copy is retained.
+     */
+    fun reserveOutbox(
+        context: Context,
+        maximumBytes: Long = MAXIMUM_ITEM_BYTES,
+        now: Long = System.currentTimeMillis(),
+    ): OutboxReservation? = synchronized(outboxLock) {
+        val retained = sweepOutboxLocked(context, now)
+        // A zero-byte stream still needs a (1-byte) reservation
+        // slot so it is not mistaken for exhausted quota.
+        val cap = outboxCopyCap(
+            retained, outboxReservedBytes,
+            maximumBytes.coerceAtLeast(1),
         )
+        if (cap <= 0) {
+            null
+        } else {
+            outboxReservedBytes += cap
+            OutboxReservation(
+                File(outboxDirectory(context), DikcizBridges.newId("out-")),
+                cap,
+                cap,
+            )
+        }
+    }
+
+    fun releaseOutbox(reservation: OutboxReservation) {
+        synchronized(outboxLock) {
+            outboxReservedBytes =
+                (outboxReservedBytes - reservation.reservedBytes)
+                    .coerceAtLeast(0)
+        }
+    }
+
+    /** Reserved in-flight bytes; for tests/diagnostics. */
+    internal fun outboxReservedBytes(): Long =
+        synchronized(outboxLock) { outboxReservedBytes }
 
     /** Sweep expired outbox copies; returns retained bytes. */
     fun sweepOutbox(
         context: Context,
         now: Long = System.currentTimeMillis(),
-    ): Long {
+    ): Long = synchronized(outboxLock) {
+        sweepOutboxLocked(context, now)
+    }
+
+    private fun sweepOutboxLocked(context: Context, now: Long): Long {
         var retained = 0L
         outboxDirectory(context).listFiles()?.forEach { file ->
             if (now - file.lastModified() > TTL_MILLISECONDS) {
@@ -237,18 +305,25 @@ internal object DikcizShareInbox {
     ): Long? {
         var total = 0L
         val buffer = ByteArray(64 * 1024)
-        target.outputStream().use { output ->
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) break
-                total += read
-                if (total > maximumBytes) {
-                    output.close()
-                    target.delete()
-                    return null
+        try {
+            target.outputStream().use { output ->
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    total += read
+                    if (total > maximumBytes) {
+                        output.close()
+                        target.delete()
+                        return null
+                    }
+                    output.write(buffer, 0, read)
                 }
-                output.write(buffer, 0, read)
             }
+        } catch (exception: Exception) {
+            // Partial cleanup: a failed copy (unreadable stream,
+            // disk error) retains nothing and spends no quota.
+            target.delete()
+            throw exception
         }
         return total
     }
@@ -280,6 +355,19 @@ internal object DikcizShareInbox {
             throw DikcizAutomationRequestException(
                 "share_text_too_large",
                 "Shared text exceeds $MAXIMUM_TEXT_BYTES bytes",
+            )
+        }
+        // B1: never receive Frecency's own provider content back
+        // into the inbox (inbox/outbox exfil loop), whatever
+        // sender presented it.
+        if (streams.any { (uri, _) ->
+                uri.scheme.equals("content", ignoreCase = true) &&
+                    DikcizBridges.isOwnAuthority(uri.authority)
+            }
+        ) {
+            throw DikcizAutomationRequestException(
+                "validation_failed",
+                "content URIs from Frecency's own providers are refused",
             )
         }
         if (streams.isEmpty() && text.isNullOrEmpty()) {
@@ -325,12 +413,13 @@ internal object DikcizShareInbox {
                             "Share inbox quota exceeded",
                         )
                     }
-                    val bytes = context.contentResolver.openInputStream(uri)
-                        ?.use { input -> copyBounded(input, target, cap) }
+                    val input = context.contentResolver
+                        .openInputStream(uri)
                         ?: throw DikcizAutomationRequestException(
                             "share_stream_unreadable",
                             "Shared stream could not be read",
                         )
+                    val bytes = input.use { copyBounded(it, target, cap) }
                     if (bytes == null) {
                         throw DikcizAutomationRequestException(
                             "share_stream_too_large",
@@ -353,7 +442,14 @@ internal object DikcizShareInbox {
                 text = text,
                 streams = stored,
             )
-            saveLocked(context, existing + item)
+            try {
+                saveLocked(context, existing + item)
+            } catch (exception: Exception) {
+                stored.forEach {
+                    File(directory(context), it.fileName).delete()
+                }
+                throw exception
+            }
             return item
         }
     }

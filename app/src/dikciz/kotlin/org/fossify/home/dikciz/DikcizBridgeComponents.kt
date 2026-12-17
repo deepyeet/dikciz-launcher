@@ -124,8 +124,12 @@ internal class DikcizTaskerInboundReceiver : BroadcastReceiver() {
         val state = DikcizBridges.state()
         // Enabled/corrupt first: disabled bridges do no work and
         // persist nothing for unauthenticated traffic.
-        if (!state.tasker.enabled || !state.taskerInboundEnabled) return false
-        if (DikcizBridges.isCorrupt()) return false
+        if (!DikcizBridges.taskerInboundAllowed(
+                state, DikcizBridges.isCorrupt(),
+            )
+        ) {
+            return false
+        }
         if (!DikcizBridgeRateLimits.taskerPreAuth.allow()) return false
         // Bound-check every field before any parsing work.
         val eventName = intent.getStringExtra(EXTRA_EVENT) ?: return false
@@ -164,42 +168,68 @@ internal class DikcizTaskerInboundReceiver : BroadcastReceiver() {
         val canonical = DikcizBridges.taskerCanonicalPayload(
             nonce, timestamp, eventName, variables,
         )
-        val secrets = listOfNotNull(
-            state.taskerSecret,
-            state.taskerPreviousSecret?.takeIf {
-                now < state.taskerPreviousSecretUntil
-            },
-        )
-        if (secrets.isEmpty()) return false
-        val verified = secrets.any { secret ->
-            DikcizBridges.constantTimeEquals(
-                DikcizBridges.hmacHex(secret, canonical),
-                signature.lowercase(),
+        fun verifiedAgainst(candidate: DikcizBridges.State): Boolean {
+            val secrets = listOfNotNull(
+                candidate.taskerSecret,
+                candidate.taskerPreviousSecret?.takeIf {
+                    now < candidate.taskerPreviousSecretUntil
+                },
             )
+            return secrets.any { secret ->
+                DikcizBridges.constantTimeEquals(
+                    DikcizBridges.hmacHex(secret, canonical),
+                    signature.lowercase(),
+                )
+            }
         }
-        if (!verified) return false
+        if (!verifiedAgainst(state)) return false
         // Authenticated: only now spend the accepted budget and
         // persist the replay nonce.
         if (!DikcizBridgeRateLimits.taskerAccepted.allow()) return false
         // Replay: nonce must be fresh; cache persisted in private
         // state so process death does not reopen the window.
-        var replay = false
-        DikcizBridges.update { current ->
-            val cutoff = now -
-                DikcizBridges.TASKER_TIMESTAMP_WINDOW_MILLISECONDS * 2
-            val fresh = current.replayNonces.filter { it.second > cutoff }
-            if (fresh.any { it.first == nonce }) {
-                replay = true
-                current.copy(replayNonces = fresh)
-            } else {
-                current.copy(
-                    replayNonces = (fresh + (nonce to now))
-                        .sortedByDescending { it.second }
-                        .take(DikcizBridges.MAXIMUM_REPLAY_NONCES),
-                )
+        // B3 recheck inside the update, against the state actually
+        // being mutated: a bridge disabled (or secret rotated
+        // away) since the first check persists no nonce and
+        // enqueues nothing. Throwing aborts the update before
+        // any write; a replay returns the state unchanged, which
+        // the update treats as a no-op write.
+        var nonceAccepted = false
+        val updated = runCatching {
+            DikcizBridges.update { current ->
+                if (!DikcizBridges.taskerInboundAllowed(
+                        current, DikcizBridges.isCorrupt(),
+                    ) || !verifiedAgainst(current)
+                ) {
+                    throw IllegalStateException(
+                        "tasker inbound no longer allowed",
+                    )
+                }
+                val cutoff = now -
+                    DikcizBridges.TASKER_TIMESTAMP_WINDOW_MILLISECONDS * 2
+                val fresh = current.replayNonces
+                    .filter { it.second > cutoff }
+                if (fresh.any { it.first == nonce }) {
+                    current
+                } else {
+                    nonceAccepted = true
+                    current.copy(
+                        replayNonces = (fresh + (nonce to now))
+                            .sortedByDescending { it.second }
+                            .take(DikcizBridges.MAXIMUM_REPLAY_NONCES),
+                    )
+                }
             }
+        }.isSuccess
+        if (!updated || !nonceAccepted) return false
+        // B3 recheck at enqueue: disabled/corrupt since the nonce
+        // was persisted means the event does not enter.
+        if (!DikcizBridges.taskerInboundAllowed(
+                DikcizBridges.state(), DikcizBridges.isCorrupt(),
+            )
+        ) {
+            return false
         }
-        if (replay) return false
         DikcizAutomationEventBus.enqueueCustomEvent(
             context,
             eventName,
@@ -351,7 +381,8 @@ internal class DikcizTaskerPluginEditActivity : Activity() {
                 val next = runCatching {
                     DikcizBridges.update { current ->
                         val error = DikcizBridges.pluginEnrolmentError(
-                            current, corrupt = false,
+                            current,
+                            corrupt = DikcizBridges.isCorrupt(),
                         )
                         if (error != null) {
                             throw IllegalStateException(error)
@@ -441,8 +472,9 @@ internal class DikcizTaskerPluginFireReceiver : BroadcastReceiver() {
         DikcizBridges.attach(context)
         val state = DikcizBridges.state()
         val accepted = runCatching {
-            if (!state.tasker.enabled || !state.taskerInboundEnabled ||
-                DikcizBridges.isCorrupt()
+            if (!DikcizBridges.taskerInboundAllowed(
+                    state, DikcizBridges.isCorrupt(),
+                )
             ) {
                 return@runCatching false
             }
@@ -473,6 +505,16 @@ internal class DikcizTaskerPluginFireReceiver : BroadcastReceiver() {
             }
             // Authenticated: only now spend the accepted budget.
             if (!DikcizBridgeRateLimits.pluginAccepted.allow()) {
+                return@runCatching false
+            }
+            // B3 recheck at enqueue: a mapping revoked (or the
+            // bridge disabled/corrupted) since authentication
+            // enqueues nothing.
+            if (!DikcizBridges.pluginFireAllowed(
+                    DikcizBridges.state(), DikcizBridges.isCorrupt(),
+                    mapping.id, mapping.secretDigest,
+                )
+            ) {
                 return@runCatching false
             }
             DikcizAutomationEventBus.enqueueCustomEvent(
@@ -512,7 +554,10 @@ internal class DikcizShareActivity : Activity() {
             Intent.EXTRA_PROCESS_TEXT_READONLY, true,
         )
         val state = DikcizBridges.state()
-        if (!state.share.enabled || DikcizBridges.isCorrupt()) {
+        if (!DikcizBridges.shareReceiveAllowed(
+                state, DikcizBridges.isCorrupt(),
+            )
+        ) {
             finishWithToast(
                 "Share bridge is disabled; nothing was stored. " +
                     "Enable it in Settings > Automation > Bridges.",
@@ -617,6 +662,30 @@ internal class DikcizShareActivity : Activity() {
         }
         if (streamUris.size > DikcizShareInbox.MAXIMUM_STREAMS) return null
         if (text.isNullOrEmpty() && streamUris.isEmpty()) return null
+        // B1: refuse Frecency's own content authorities outright
+        // (userinfo/%40 spellings included); receiving our own
+        // inbox/outbox copy back would launder it into a fresh
+        // share. ClipData URIs are checked too, fail-closed,
+        // even though only EXTRA_STREAM is read.
+        val clipUris = intent.clipData?.let { clip ->
+            (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
+        }.orEmpty()
+        if ((streamUris + clipUris).any { uri ->
+                uri.scheme.equals("content", ignoreCase = true) &&
+                    DikcizBridges.isOwnAuthority(uri.authority)
+            }
+        ) {
+            return null
+        }
+        // B3 recheck before storing: the copy runs on a worker
+        // thread, so a bridge disabled since onCreate stores
+        // nothing.
+        if (!DikcizBridges.shareReceiveAllowed(
+                DikcizBridges.state(), DikcizBridges.isCorrupt(),
+            )
+        ) {
+            return null
+        }
         // Sender grant is used exactly once, inside receive();
         // takePersistableUriPermission is never called and the
         // grant is never forwarded.

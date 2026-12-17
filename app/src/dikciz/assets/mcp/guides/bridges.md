@@ -3,7 +3,9 @@
 Bridges are disabled by default. The owner enables each bridge on
 the phone (Settings > Automation > Bridges); enabling suspends
 pre-existing scoped/script/rule grant holders until the owner
-reaffirms them by exact holder id (dormant grants; suspension
+reaffirms them by exact runtime holder id (rules run as
+scripts, so a rule holder is `script:<id>`; dormant grants;
+suspension
 checks the whole delegation lineage, including agent-card
 authors). Bridge administration (bridgesGet/
 bridgesUpdate), own-shortcut publishing and the share inbox are
@@ -59,7 +61,8 @@ ownShortcutsPublish publishes closed-kind dynamic shortcuts
 shareSend routes text/files to allowlisted destinations or the
 chooser; explicit targets are owner-only, so scoped grants
 cannot exfiltrate to arbitrary apps. Frecency's own content
-authorities are refused. Files are copied off-main to the
+authorities are refused (including userinfo/`%40` spellings,
+and on the receiving share activity). Files are copied off-main to the
 quota-bounded outbox and re-shared under its FileProvider with
 ClipData grants, retained 24 h; private paths are refused and
 sender grants never forwarded. Received shares land in a

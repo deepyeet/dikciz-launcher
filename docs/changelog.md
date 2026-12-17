@@ -7,6 +7,12 @@ nav_order: 10
 
 # Changelog
 
+## [0.46.2] - 2026-12-17
+
+### Fixed
+
+- T6 re-review blockers (no new commands or Android permissions; merged total stays 24). Own-authority refusal now takes the host after the last `@` and percent-decodes first, so `content://0@<own>.sharefiles/...` and `%40` spellings are refused by `shareSend`, at copy time, and by the exported share activity/inbox receive path. Rule holders are enumerated and gated by their runtime `script:<id>` holder id (rules compile to scripts), with legacy `rule:<id>` reaffirmations still honoured. Residuals: internal handoff tokens burn only on a hash match and the burn commits synchronously (a wrong-token attempt cannot destroy a legitimate token); exported Tasker/plugin/share entry points recheck enabled/corrupt/mapping state inside the state update and again before enqueue/store, and no-op bridge updates persist nothing; outbox copies reserve quota atomically under a lock (retained + in-flight reserved bytes) and partial or unsubmitted copies are deleted on any failure.
+
 ## [0.46.1] - 2026-12-17
 
 ### Fixed

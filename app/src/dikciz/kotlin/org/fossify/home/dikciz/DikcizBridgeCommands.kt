@@ -445,13 +445,10 @@ internal object DikcizBridgeCommands {
                 }
                 // B1: never read Frecency's own providers back
                 // through shareSend (share inbox/outbox exfil).
-                val decoded = runCatching {
-                    java.net.URLDecoder.decode(authority, "UTF-8")
-                }.getOrDefault(authority)
-                if (OWN_PACKAGES.any {
-                        DikcizBridges.isOwnAuthority(decoded, it)
-                    }
-                ) {
+                // isOwnAuthority takes the host after the last
+                // '@' and percent-decodes first, so userinfo or
+                // %40 spellings cannot hide our provider.
+                if (DikcizBridges.isOwnAuthority(authority)) {
                     DikcizNativeCommands.invalid(
                         "content URIs from Frecency's own providers are refused",
                     )
@@ -640,14 +637,11 @@ internal object DikcizBridgeCommands {
         // B5: enumerate exact script/rule holders from the
         // parsed configuration (automation script -> policy
         // actions), so the phone reaffirm path names real holder
-        // ids instead of an advisory wildcard. Rules are the
-        // automationRules namespace entries; everything else is a
-        // script holder.
+        // ids instead of an advisory wildcard. Rules compile to
+        // scripts and run as script:<id>, so enumeration names
+        // that runtime id for rule holders too.
         runCatching {
             val configuration = HomeConfigStore(context).loadOrCreate()
-            val ruleIds = configuration.rootNamespaces
-                .optJSONObject("automationRules")
-                ?.keys()?.asSequence()?.toSet().orEmpty()
             for (automationScript in configuration.automation.scripts) {
                 if (!automationScript.enabled) continue
                 val script = configuration.scripts.firstOrNull {
@@ -660,9 +654,15 @@ internal object DikcizBridgeCommands {
                 val grants = policy.actions
                     .map { it.persistedValue }.toSet()
                 val holder = enumeratedHolder(
-                    script.id, script.id in ruleIds, grants, buckets,
+                    script.id, grants, buckets,
                 ) ?: continue
-                if (holder !in bridgeState.reaffirmedHolders) {
+                // Legacy rule:<id> reaffirmations (0.46.1
+                // spelling) name the same unit; do not list it
+                // as suspended again.
+                val legacy = "rule:" + holder.removePrefix("script:")
+                if (holder !in bridgeState.reaffirmedHolders &&
+                    legacy !in bridgeState.reaffirmedHolders
+                ) {
                     suspended += holder
                 }
             }
@@ -672,17 +672,18 @@ internal object DikcizBridgeCommands {
 
     /**
      * Exact holder id for one automation script/rule whose policy
-     * carries a bridge bucket, or null. Pure for unit tests.
+     * carries a bridge bucket, or null. Rules compile to scripts
+     * and execute under a script actor, so the runtime holder id
+     * is script:<id> even for a rule; enumerating rule:<id>
+     * would name a holder reaffirmation can never match. Pure
+     * for unit tests.
      */
     internal fun enumeratedHolder(
         scriptId: String,
-        isRule: Boolean,
         grants: Set<String>,
         buckets: Set<String>,
     ): String? = if (buckets.none { it in grants }) {
         null
-    } else if (isRule) {
-        "rule:$scriptId"
     } else {
         "script:$scriptId"
     }
@@ -2028,30 +2029,16 @@ internal object DikcizBridgeCommands {
     internal fun copyToOutbox(
         context: Context,
         uriText: String,
-    ): Pair<Uri, String> {
-        val outbox = DikcizShareInbox.outboxDirectory(context)
-        val target = File(outbox, DikcizBridges.newId("out-"))
-        // Quota: retained forwarded copies (24 h TTL) plus this
-        // copy stay inside the outbox budget; expired copies are
-        // swept first.
-        val retained = DikcizShareInbox.sweepOutbox(context)
-        val cap = DikcizShareInbox.outboxCopyCap(retained)
-        if (cap <= 0) {
-            throw DikcizAutomationRequestException(
-                "share_outbox_quota",
-                "Share outbox quota exceeded; retained copies expire in 24 h",
-            )
-        }
-        val bytes: Long?
+    ): Triple<Uri, String, File> {
+        // Resolve and validate the source before reserving quota.
         val mimeType: String
+        val openInput: () -> java.io.InputStream?
         if (uriText.startsWith("content://", ignoreCase = true)) {
             val uri = Uri.parse(uriText)
-            // B1: recheck against the live package name with
-            // Android's decoded authority, whatever validation saw.
-            if (DikcizBridges.isOwnAuthority(
-                    uri.authority, context.packageName,
-                )
-            ) {
+            // B1: recheck both own packages against Android's
+            // authority (userinfo/%40 spellings included),
+            // whatever validation saw.
+            if (DikcizBridges.isOwnAuthority(uri.authority)) {
                 throw DikcizAutomationRequestException(
                     "validation_failed",
                     "content URIs from Frecency's own providers are refused",
@@ -2060,18 +2047,7 @@ internal object DikcizBridgeCommands {
             mimeType = context.contentResolver.getType(uri)
                 ?.lowercase()?.substringBefore(';')?.trim()
                 ?: "application/octet-stream"
-            if (!DikcizShareInbox.mimeAllowed(mimeType)) {
-                throw DikcizAutomationRequestException(
-                    "share_mime_not_allowed",
-                    "Shared stream type $mimeType is not allowlisted",
-                )
-            }
-            bytes = context.contentResolver.openInputStream(uri)?.use { input ->
-                DikcizShareInbox.copyBounded(input, target, cap)
-            } ?: throw DikcizAutomationRequestException(
-                "share_stream_unreadable",
-                "Content URI could not be read by Frecency",
-            )
+            openInput = { context.contentResolver.openInputStream(uri) }
         } else {
             val file = File(uriText)
             val canonical = runCatching { file.canonicalFile }.getOrNull()
@@ -2094,28 +2070,52 @@ internal object DikcizBridgeCommands {
             ) ?: android.webkit.MimeTypeMap.getSingleton()
                 .getMimeTypeFromExtension(canonical.extension.lowercase())
                 ?: "application/octet-stream"
-            if (!DikcizShareInbox.mimeAllowed(mimeType)) {
-                throw DikcizAutomationRequestException(
-                    "share_mime_not_allowed",
-                    "Shared stream type $mimeType is not allowlisted",
-                )
-            }
-            bytes = canonical.inputStream().use { input ->
-                DikcizShareInbox.copyBounded(input, target, cap)
-            }
+            openInput = { canonical.inputStream() }
         }
-        if (bytes == null) {
+        if (!DikcizShareInbox.mimeAllowed(mimeType)) {
             throw DikcizAutomationRequestException(
-                "share_stream_too_large",
-                "Shared stream exceeds the size cap",
+                "share_mime_not_allowed",
+                "Shared stream type $mimeType is not allowlisted",
             )
         }
-        val providerUri = FileProvider.getUriForFile(
-            context,
-            context.packageName + ".sharefiles",
-            target,
-        )
-        return providerUri to mimeType
+        // Quota: sweep + cap + reservation are one atomic step
+        // under the outbox lock, so concurrent copies cannot
+        // spend the same remaining quota. Any failure deletes
+        // the partial copy; the reservation always releases.
+        val reservation = DikcizShareInbox.reserveOutbox(context)
+            ?: throw DikcizAutomationRequestException(
+                "share_outbox_quota",
+                "Share outbox quota exceeded; retained copies expire in 24 h",
+            )
+        try {
+            val input = openInput()
+                ?: throw DikcizAutomationRequestException(
+                    "share_stream_unreadable",
+                    "Content URI could not be read by Frecency",
+                )
+            val bytes = input.use {
+                DikcizShareInbox.copyBounded(
+                    it, reservation.target, reservation.cap,
+                )
+            }
+            if (bytes == null) {
+                throw DikcizAutomationRequestException(
+                    "share_stream_too_large",
+                    "Shared stream exceeds the size cap",
+                )
+            }
+            val providerUri = FileProvider.getUriForFile(
+                context,
+                context.packageName + ".sharefiles",
+                reservation.target,
+            )
+            return Triple(providerUri, mimeType, reservation.target)
+        } catch (exception: Exception) {
+            reservation.target.delete()
+            throw exception
+        } finally {
+            DikcizShareInbox.releaseOutbox(reservation)
+        }
     }
 
     internal fun buildShareIntent(
@@ -2224,7 +2224,16 @@ internal object DikcizBridgeCommands {
             )
             return result.put("destinationId", destination.id)
         }
-        val copies = uriTexts.map { copyToOutbox(context, it) }
+        // Partial cleanup: if any copy (or the submit below)
+        // fails, copies already made for this share are deleted
+        // instead of lingering as unsubmitted retained files.
+        val copies = mutableListOf<Triple<Uri, String, File>>()
+        try {
+            uriTexts.forEach { copies += copyToOutbox(context, it) }
+        } catch (exception: Exception) {
+            copies.forEach { it.third.delete() }
+            throw exception
+        }
         val mimeType = request.optString("mimeType").ifEmpty { null }
             ?: copies.firstOrNull()?.second
             ?: "text/plain"
@@ -2259,7 +2268,12 @@ internal object DikcizBridgeCommands {
         } else {
             intent
         }
-        startActivity(context, toStart)
+        try {
+            startActivity(context, toStart)
+        } catch (exception: Exception) {
+            copies.forEach { it.third.delete() }
+            throw exception
+        }
         return JSONObject()
             .put("state", "submitted")
             .put("routed", routed)
@@ -2433,32 +2447,41 @@ internal object DikcizBridgeCommands {
                 // B4: copy streams into the retained outbox and
                 // grant those copies. The inbox item may be
                 // removed on submit, but the forwarded copy stays
-                // readable for the share TTL.
-                val streamUris = item.streams.map { stream ->
-                    copyInboxStreamToOutbox(context, stream)
-                }
-                val mimeType = item.streams.firstOrNull()?.mimeType
-                    ?: item.mimeType
-                val intent = buildShareIntent(
-                    item.text, item.subject, streamUris, mimeType,
-                )
-                if (destination.kind == "app") {
-                    verifyAppDestination(context, destination)
-                    destination.component?.let {
-                        intent.component =
-                            ComponentName.unflattenFromString(it)
-                    } ?: intent.setPackage(destination.packageName)
-                    startActivity(context, intent)
-                } else {
-                    startActivity(
-                        context,
-                        chooserIntent(intent, destination.label),
+                // readable for the share TTL. Partial cleanup: a
+                // failed copy or submit deletes copies already
+                // made for this forward.
+                val copies = mutableListOf<Pair<Uri, File>>()
+                try {
+                    item.streams.forEach { stream ->
+                        copies += copyInboxStreamToOutbox(context, stream)
+                    }
+                    val mimeType = item.streams.firstOrNull()?.mimeType
+                        ?: item.mimeType
+                    val intent = buildShareIntent(
+                        item.text, item.subject,
+                        copies.map { it.first }, mimeType,
                     )
+                    if (destination.kind == "app") {
+                        verifyAppDestination(context, destination)
+                        destination.component?.let {
+                            intent.component =
+                                ComponentName.unflattenFromString(it)
+                        } ?: intent.setPackage(destination.packageName)
+                        startActivity(context, intent)
+                    } else {
+                        startActivity(
+                            context,
+                            chooserIntent(intent, destination.label),
+                        )
+                    }
+                } catch (exception: Exception) {
+                    copies.forEach { it.second.delete() }
+                    throw exception
                 }
                 JSONObject()
                     .put("state", "submitted")
                     .put("destinationId", destination.id)
-                    .put("streamCount", streamUris.size)
+                    .put("streamCount", copies.size)
                     .put("retainedHours", 24)
             }
         }
@@ -2472,36 +2495,46 @@ internal object DikcizBridgeCommands {
     internal fun copyInboxStreamToOutbox(
         context: Context,
         stream: DikcizShareInbox.StreamItem,
-    ): Uri {
-        val retained = DikcizShareInbox.sweepOutbox(context)
-        val cap = DikcizShareInbox.outboxCopyCap(retained)
-        if (cap <= 0 || stream.bytes > cap) {
+    ): Pair<Uri, File> {
+        // Reserve exactly the known stream size under the outbox
+        // lock; a cap below it means quota is exhausted.
+        val reservation = DikcizShareInbox.reserveOutbox(
+            context, maximumBytes = stream.bytes,
+        )
+        if (reservation == null || reservation.cap < stream.bytes) {
+            reservation?.let { DikcizShareInbox.releaseOutbox(it) }
             throw DikcizAutomationRequestException(
                 "share_outbox_quota",
                 "Share outbox quota exceeded; retained copies expire in 24 h",
             )
         }
-        val source = File(
-            DikcizShareInbox.directory(context), stream.fileName,
-        )
-        val target = File(
-            DikcizShareInbox.outboxDirectory(context),
-            DikcizBridges.newId("out-"),
-        )
-        val bytes = source.inputStream().use { input ->
-            DikcizShareInbox.copyBounded(input, target, cap)
-        }
-        if (bytes == null) {
-            throw DikcizAutomationRequestException(
-                "share_stream_too_large",
-                "Shared stream exceeds the size cap",
+        try {
+            val source = File(
+                DikcizShareInbox.directory(context), stream.fileName,
             )
+            val bytes = source.inputStream().use { input ->
+                DikcizShareInbox.copyBounded(
+                    input, reservation.target, reservation.cap,
+                )
+            }
+            if (bytes == null) {
+                throw DikcizAutomationRequestException(
+                    "share_stream_too_large",
+                    "Shared stream exceeds the size cap",
+                )
+            }
+            val providerUri = FileProvider.getUriForFile(
+                context,
+                context.packageName + ".sharefiles",
+                reservation.target,
+            )
+            return providerUri to reservation.target
+        } catch (exception: Exception) {
+            reservation.target.delete()
+            throw exception
+        } finally {
+            DikcizShareInbox.releaseOutbox(reservation)
         }
-        return FileProvider.getUriForFile(
-            context,
-            context.packageName + ".sharefiles",
-            target,
-        )
     }
 
     // ---- intentTyped ---------------------------------------------------------
@@ -2584,11 +2617,6 @@ internal object DikcizBridgeCommands {
             .put("kind", kind)
             .put("component", component.flattenToString())
     }
-
-    private val OWN_PACKAGES = listOf(
-        "eu.psyb0t.dikciz.launcher",
-        "eu.psyb0t.dikciz.launcher.debug",
-    )
 
     const val ACTION_TERMUX_RESULT =
         "eu.psyb0t.dikciz.launcher.TERMUX_RESULT"

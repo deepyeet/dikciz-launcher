@@ -23,7 +23,9 @@ created before enablement and script/rule holders are suspended
 on the phone. Suspension checks the whole delegation lineage:
 wrapping a suspended holder in a job, playbook, owner-tap surface
 or pre-posted agent card does not launder it. Script/rule holders
-are enumerated by exact id in `bridgesGet` and reaffirmed
+are enumerated by exact runtime id in `bridgesGet` (rules run
+as scripts, so a rule holder is `script:<id>`; legacy
+`rule:<id>` reaffirmations are still honoured) and reaffirmed
 individually or all in the phone Bridges dialog. A direct owner
 actor is never suspended. Bridge
 administration (`bridgesGet`/`bridgesUpdate`), own-shortcut

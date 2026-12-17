@@ -525,6 +525,12 @@ internal object DikcizBridges {
         }
         if (corruptReason != null && !force) return@synchronized current
         val next = transform(current)
+        // A no-op update persists nothing (B3): an exported
+        // receiver whose recheck/replay path returns the current
+        // state must not create or rewrite the document. A forced
+        // reset always writes, even when it equals the fail-closed
+        // in-memory default, so corruption is cleared on disk too.
+        if (!force && next == current) return@synchronized current
         saveLocked(next)
         cached = next
         corruptReason = null
@@ -578,6 +584,17 @@ internal object DikcizBridges {
             if (member.isOwner) continue
             val holder = holderId(member) ?: continue
             if (holder in bridgeState.reaffirmedHolders) continue
+            // Legacy alias: 0.46.1 enumerated rule holders as
+            // rule:<id>, but rules compile to scripts and run as
+            // script:<id>. An owner reaffirmation recorded under
+            // the old spelling named this same unit, so honour it
+            // rather than leaving the holder suspended forever.
+            if (member.kind in setOf(
+                    DikcizActorKind.Script, DikcizActorKind.Rule,
+                ) && "rule:" + member.id in bridgeState.reaffirmedHolders
+            ) {
+                continue
+            }
             val suspended = when (member.kind) {
                 DikcizActorKind.ScopedToken ->
                     (member.access?.createdAt ?: 0) < bridgeState.epoch
@@ -621,23 +638,65 @@ internal object DikcizBridges {
         )
     }
 
+    /** Release and debug packages; both providers are own. */
+    val OWN_PACKAGES = listOf(
+        "eu.psyb0t.dikciz.launcher",
+        "eu.psyb0t.dikciz.launcher.debug",
+    )
+
     /**
      * B1: Frecency's own content authorities (the package itself
      * and any `<package>.<provider>` authority, e.g. the share
-     * FileProvider) must never be readable through shareSend: a
-     * scoped holder naming our own provider could otherwise copy
-     * the private share inbox/outbox back out to a destination.
-     * Authority comparison is case-insensitive and percent-decoded
-     * by the caller where Android parsing is available; this pure
-     * form also strips a port/userinfo-shaped suffix fail-closed.
+     * FileProvider) must never be readable through shareSend or
+     * received through the share activity: a scoped holder (or an
+     * external sender) naming our own provider could otherwise
+     * copy the private share inbox/outbox back out to a
+     * destination. The host is what follows the LAST '@'
+     * (userinfo precedes it: `content://0@<own>.sharefiles/...`
+     * still names our provider), and percent-escapes are decoded
+     * first (bounded, repeated) so `0%40<own>.sharefiles` or a
+     * double-encoded `%2540` cannot hide the separator. A port
+     * suffix and trailing dot are stripped. Pure for unit tests.
      */
     internal fun isOwnAuthority(authority: String?, ownPackage: String): Boolean {
-        val normalized = authority?.trim()?.lowercase()
-            ?.substringBefore('@')?.substringBefore(':')
-            ?.trimEnd('.')
-            ?: return false
+        var normalized = authority?.trim()?.lowercase() ?: return false
+        repeat(3) {
+            val decoded = percentDecode(normalized)
+            if (decoded == normalized) return@repeat
+            normalized = decoded
+        }
+        normalized = normalized.substringAfterLast('@')
+            .substringBefore(':').trimEnd('.')
         val own = ownPackage.lowercase()
         return normalized == own || normalized.startsWith("$own.")
+    }
+
+    /** Own-authority check against both Frecency packages. */
+    internal fun isOwnAuthority(authority: String?): Boolean =
+        OWN_PACKAGES.any { isOwnAuthority(authority, it) }
+
+    /** Decode `%XX` escapes; invalid escapes stay literal. Pure. */
+    internal fun percentDecode(value: String): String {
+        if ('%' !in value) return value
+        val decoded = StringBuilder(value.length)
+        var index = 0
+        while (index < value.length) {
+            val hex = if (value[index] == '%' &&
+                index + 2 < value.length
+            ) {
+                value.substring(index + 1, index + 3).toIntOrNull(16)
+            } else {
+                null
+            }
+            if (hex != null) {
+                decoded.append(hex.toChar())
+                index += 3
+            } else {
+                decoded.append(value[index])
+                index += 1
+            }
+        }
+        return decoded.toString()
     }
 
     /** Authority of a `content://` URI string, or null. Pure. */
@@ -681,6 +740,36 @@ internal object DikcizBridges {
     }
 
     /**
+     * B3 recheck predicates, evaluated again inside the state
+     * update that persists a replay nonce and again immediately
+     * before enqueueing an accepted event / storing a received
+     * share: a bridge disabled (or state corrupted, or a plugin
+     * mapping revoked) between the first check and the effect
+     * must not let the effect through. Pure for unit tests.
+     */
+    internal fun taskerInboundAllowed(
+        state: State,
+        corrupt: Boolean,
+    ): Boolean =
+        !corrupt && state.tasker.enabled && state.taskerInboundEnabled
+
+    internal fun pluginFireAllowed(
+        state: State,
+        corrupt: Boolean,
+        mappingId: String,
+        secretDigest: String,
+    ): Boolean = taskerInboundAllowed(state, corrupt) &&
+        state.pluginMappings.any { mapping ->
+            mapping.id == mappingId &&
+                constantTimeEquals(mapping.secretDigest, secretDigest)
+        }
+
+    internal fun shareReceiveAllowed(
+        state: State,
+        corrupt: Boolean,
+    ): Boolean = !corrupt && state.share.enabled
+
+    /**
      * B6: security-dialog buttons arm only after the dialog has
      * been visible for a beat, so a tap already in flight (or a
      * dialog auto-opened under the owner's finger) cannot land on
@@ -699,8 +788,12 @@ internal object DikcizBridges {
     fun holderId(actor: DikcizActor): String? = when (actor.kind) {
         DikcizActorKind.ScopedToken, DikcizActorKind.OwnerToken ->
             "token:" + (actor.access?.id ?: actor.id)
-        DikcizActorKind.Script -> "script:" + actor.id
-        DikcizActorKind.Rule -> "rule:" + actor.id
+        // Rules compile to scripts and run under a script actor
+        // (DikcizAutomationRuntime), so the runtime holder id is
+        // script:<id> for both kinds; enumeration and
+        // reaffirmation must name that id or they never match.
+        DikcizActorKind.Script, DikcizActorKind.Rule ->
+            "script:" + actor.id
         else -> null
     }
 
@@ -888,13 +981,20 @@ internal object DikcizInternalHandoff {
     const val EXTRA_TOKEN = "eu.psyb0t.dikciz.launcher.HANDOFF_TOKEN"
     private const val PREFERENCES = "internal-handoff"
     private const val TTL_MILLISECONDS = 15L * 60 * 1000
+    private val lock = Any()
 
     fun mint(context: Context, purpose: String): String {
         val token = DikcizBridges.newSecret()
         val record = DikcizBridges.sha256Hex(token) + ":" +
             (System.currentTimeMillis() + TTL_MILLISECONDS)
-        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-            .edit().putString(purpose, record).apply()
+        // Commit (not apply) under the consume lock: the record
+        // must be durable and visible before the token can be
+        // presented, and mint/consume never interleave.
+        synchronized(lock) {
+            context.getSharedPreferences(
+                PREFERENCES, Context.MODE_PRIVATE,
+            ).edit().putString(purpose, record).commit()
+        }
         return token
     }
 
@@ -905,13 +1005,31 @@ internal object DikcizInternalHandoff {
         now: Long = System.currentTimeMillis(),
     ): Boolean {
         if (token.isNullOrEmpty()) return false
-        val preferences =
-            context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-        val record = preferences.getString(purpose, null) ?: return false
-        // One-time: any consume attempt burns the token.
-        preferences.edit().remove(purpose).apply()
-        return recordMatches(record, token, now)
+        synchronized(lock) {
+            val preferences = context.getSharedPreferences(
+                PREFERENCES, Context.MODE_PRIVATE,
+            )
+            val record = preferences.getString(purpose, null)
+                ?: return false
+            // Burn only on a hash match: a wrong-token attempt
+            // (any app can present extras to the exported home
+            // activity) must not destroy the legitimate token.
+            // A matching but expired token still burns, as
+            // cleanup. The burn commits synchronously and the
+            // token is accepted only if that commit landed, so
+            // process death cannot resurrect a spent token.
+            if (!shouldBurn(record, token)) return false
+            val burned = preferences.edit().remove(purpose).commit()
+            return burned && recordMatches(record, token, now)
+        }
     }
+
+    /** Pure burn decision for unit tests: hash match only. */
+    internal fun shouldBurn(record: String, token: String): Boolean =
+        DikcizBridges.constantTimeEquals(
+            record.substringBefore(':'),
+            DikcizBridges.sha256Hex(token),
+        )
 
     /** Pure record check for unit tests. */
     internal fun recordMatches(

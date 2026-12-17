@@ -1,5 +1,10 @@
 package org.fossify.home.dikciz
 
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.nio.file.Files
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -73,6 +78,29 @@ class DikcizT6ReviewTest {
                 "eu.psyb0t.dikciz.launcher2.sharefiles", own,
             ),
         )
+        // Userinfo precedes the host: 0@<own> still names our
+        // provider (host is after the LAST '@'), and %40 (even
+        // double-encoded) cannot hide the separator.
+        for (authority in listOf(
+            "0@$own.sharefiles",
+            "0%40$own.sharefiles",
+            "0%2540$own.sharefiles",
+            "user:pass@$own.sharefiles:443",
+            "$own%2esharefiles",
+            "0@$own.debug.sharefiles",
+        )) {
+            assertTrue(
+                "own authority must be refused: $authority",
+                DikcizBridges.isOwnAuthority(authority),
+            )
+        }
+        // Our name as userinfo with a foreign host is foreign.
+        assertFalse(
+            DikcizBridges.isOwnAuthority("$own.sharefiles@com.example"),
+        )
+        assertFalse(
+            DikcizBridges.isOwnAuthority("0@com.example.sharefiles"),
+        )
         assertEquals(
             "$own.sharefiles",
             DikcizBridges.contentAuthority(
@@ -83,6 +111,9 @@ class DikcizT6ReviewTest {
             "content://$own.sharefiles/share-inbox/share-1-0",
             "content://$own.debug.sharefiles/share-outbox/out-1",
             "CONTENT://$own.sharefiles/share-inbox/index.json",
+            "content://0@$own.sharefiles/share-outbox/out-1",
+            "content://0%40$own.sharefiles/share-outbox/out-1",
+            "content://0%2540$own.debug.sharefiles/share-inbox/x",
         )) {
             try {
                 DikcizBridgeCommands.validate(
@@ -231,6 +262,63 @@ class DikcizT6ReviewTest {
             DikcizShareInbox.MAXIMUM_ITEM_BYTES,
             DikcizShareInbox.outboxCopyCap(0),
         )
+        // Reserved in-flight bytes spend quota too: concurrent
+        // copies cannot each use the same remaining budget.
+        assertEquals(
+            0L,
+            DikcizShareInbox.outboxCopyCap(
+                retainedBytes = DikcizShareInbox.MAXIMUM_OUTBOX_BYTES -
+                    DikcizShareInbox.MAXIMUM_ITEM_BYTES,
+                reservedBytes = DikcizShareInbox.MAXIMUM_ITEM_BYTES,
+            ),
+        )
+        assertEquals(
+            1024L,
+            DikcizShareInbox.outboxCopyCap(
+                retainedBytes = 0,
+                reservedBytes =
+                    DikcizShareInbox.MAXIMUM_OUTBOX_BYTES - 1024,
+            ),
+        )
+        // Partial cleanup: a stream that fails mid-copy deletes
+        // the partial target instead of retaining it.
+        val dir = Files.createTempDirectory("outbox-test").toFile()
+        try {
+            val partial = File(dir, "partial")
+            val failing = object : InputStream() {
+                private var sent = false
+                override fun read(): Int = throw IOException("boom")
+                override fun read(
+                    buffer: ByteArray,
+                    offset: Int,
+                    length: Int,
+                ): Int {
+                    if (!sent) {
+                        sent = true
+                        buffer[offset] = 1
+                        return 1
+                    }
+                    throw IOException("boom")
+                }
+            }
+            try {
+                DikcizShareInbox.copyBounded(failing, partial, 1024)
+                fail("failing stream must propagate")
+            } catch (expected: IOException) {
+                assertFalse(partial.exists())
+            }
+            val complete = File(dir, "complete")
+            assertEquals(
+                4L,
+                DikcizShareInbox.copyBounded(
+                    ByteArrayInputStream(ByteArray(4) { 1 }),
+                    complete, 1024,
+                ),
+            )
+            assertTrue(complete.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
         // Retention is the full share TTL, not delete-on-submit.
         assertEquals(
             24L * 60 * 60 * 1000,
@@ -317,27 +405,36 @@ class DikcizT6ReviewTest {
 
     @Test
     fun b5ExactHolderEnumeration() {
+        // Rules compile to scripts and run as script:<id>, so
+        // enumeration names that runtime id; rule:<id> would
+        // never match the holder the gate checks.
         assertEquals(
             "script:doorbell",
             DikcizBridgeCommands.enumeratedHolder(
-                "doorbell", isRule = false,
-                grants = setOf("commandMuse"),
-                buckets = setOf("commandMuse"),
-            ),
-        )
-        assertEquals(
-            "rule:doorbell",
-            DikcizBridgeCommands.enumeratedHolder(
-                "doorbell", isRule = true,
+                "doorbell",
                 grants = setOf("commandMuse"),
                 buckets = setOf("commandMuse"),
             ),
         )
         assertNull(
             DikcizBridgeCommands.enumeratedHolder(
-                "doorbell", isRule = false,
+                "doorbell",
                 grants = setOf("commandApps"),
                 buckets = setOf("commandMuse"),
+            ),
+        )
+        // The gate's holder id for a rule actor is the same
+        // runtime script id enumeration emits.
+        assertEquals(
+            "script:doorbell",
+            DikcizBridges.holderId(
+                DikcizActor.rule("doorbell", setOf("commandMuse")),
+            ),
+        )
+        assertEquals(
+            "script:doorbell",
+            DikcizBridges.holderId(
+                DikcizActor.script("doorbell", setOf("commandMuse")),
             ),
         )
         assertTrue(DikcizBridgeCommands.isHolderId("script:doorbell"))
@@ -434,6 +531,103 @@ class DikcizT6ReviewTest {
                 record, "u".repeat(64), 1999,
             ),
         )
+        // Burn only on a hash match: a wrong-token attempt keeps
+        // the legitimate token alive; a matching (even expired)
+        // token burns.
+        assertTrue(DikcizInternalHandoff.shouldBurn(record, token))
+        assertFalse(
+            DikcizInternalHandoff.shouldBurn(record, "u".repeat(64)),
+        )
+    }
+
+    @Test
+    fun b3RecheckPredicates() {
+        val enabled = DikcizBridges.State(
+            tasker = DikcizBridges.BridgeState(enabled = true, epoch = 1),
+            taskerInboundEnabled = true,
+            share = DikcizBridges.BridgeState(enabled = true, epoch = 1),
+            pluginMappings = listOf(
+                DikcizBridges.PluginMapping(
+                    id = "plugin-1",
+                    eventName = "tasker.event",
+                    variables = emptyMap(),
+                    secretDigest = "a".repeat(64),
+                    createdAt = 1,
+                ),
+            ),
+        )
+        assertTrue(DikcizBridges.taskerInboundAllowed(enabled, false))
+        assertFalse(DikcizBridges.taskerInboundAllowed(enabled, true))
+        assertFalse(
+            DikcizBridges.taskerInboundAllowed(
+                enabled.copy(taskerInboundEnabled = false), false,
+            ),
+        )
+        assertFalse(
+            DikcizBridges.taskerInboundAllowed(
+                DikcizBridges.State(), false,
+            ),
+        )
+        // Plugin fire recheck: revoked mapping / wrong digest /
+        // disabled bridge all refuse at enqueue time.
+        assertTrue(
+            DikcizBridges.pluginFireAllowed(
+                enabled, false, "plugin-1", "a".repeat(64),
+            ),
+        )
+        assertFalse(
+            DikcizBridges.pluginFireAllowed(
+                enabled.copy(pluginMappings = emptyList()),
+                false, "plugin-1", "a".repeat(64),
+            ),
+        )
+        assertFalse(
+            DikcizBridges.pluginFireAllowed(
+                enabled, false, "plugin-1", "b".repeat(64),
+            ),
+        )
+        assertFalse(
+            DikcizBridges.pluginFireAllowed(
+                enabled, true, "plugin-1", "a".repeat(64),
+            ),
+        )
+        assertTrue(DikcizBridges.shareReceiveAllowed(enabled, false))
+        assertFalse(DikcizBridges.shareReceiveAllowed(enabled, true))
+        assertFalse(
+            DikcizBridges.shareReceiveAllowed(
+                DikcizBridges.State(), false,
+            ),
+        )
+    }
+
+    @Test
+    fun b5LegacyRuleReaffirmationHonoured() {
+        val epoch = 1_700_000_000_000L
+        // Owner reaffirmed rule:s1 under the 0.46.1 spelling; the
+        // runtime script holder is the same unit and passes.
+        DikcizBridges.resetForTest(
+            DikcizBridges.State(
+                muse = DikcizBridges.BridgeState(
+                    enabled = true, epoch = epoch,
+                    reaffirmedHolders = setOf("rule:s1"),
+                ),
+            ),
+        )
+        DikcizBridges.requireBridge(
+            DikcizActor.script("s1", setOf("commandMuse")),
+            DikcizBridges.BRIDGE_MUSE,
+        )
+        DikcizBridges.requireBridge(
+            DikcizActor.rule("s1", setOf("commandMuse")),
+            DikcizBridges.BRIDGE_MUSE,
+        )
+        // A different holder stays suspended.
+        suspended {
+            DikcizBridges.requireBridge(
+                DikcizActor.script("s2", setOf("commandMuse")),
+                DikcizBridges.BRIDGE_MUSE,
+            )
+        }
     }
 
     // ---- Cheap: share copy off main, status requireBridge -----------

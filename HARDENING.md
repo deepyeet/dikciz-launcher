@@ -304,7 +304,7 @@ compartments as the primary surface.
   a non-empty unmet set of only `dryRunFirst` (or an allowed call)
   and no deny — an empty unmet set does not vacuously qualify.
 
-## Bridges (T6, 0.46.0; review fixes 0.46.1)
+## Bridges (T6, 0.46.0; review fixes 0.46.1, 0.46.2)
 - Two new declared permissions (merged total 22 -> 24):
   `com.termux.permission.RUN_COMMAND` and
   `net.dinglisch.android.tasker.PERMISSION_RUN_TASKS`. Both are
@@ -361,6 +361,16 @@ compartments as the primary surface.
   auto-open from unauthenticated extras (one-time handoff tokens
   for notification/device-access). Share copying is off-main and
   status commands require the bridge gate.
+- T6 re-review fixes (0.46.2): own-authority checks use the host
+  after the last `@` with percent-decoding first (`0@`/`%40`
+  spellings refused in shareSend, at copy time, and on share
+  receive); rule holders enumerate/gate as their runtime
+  `script:<id>` (legacy `rule:<id>` reaffirmations honoured);
+  handoff tokens burn only on a hash match with a synchronous
+  commit; exported entry points recheck enabled/corrupt/mapping
+  state inside the update and before enqueue/store, and no-op
+  updates persist nothing; outbox quota is reserved atomically
+  under a lock and partial/unsubmitted copies are deleted.
 
 ## Bundled defaults
 - Starter home: one page, quick-apps search + most-used-apps.
