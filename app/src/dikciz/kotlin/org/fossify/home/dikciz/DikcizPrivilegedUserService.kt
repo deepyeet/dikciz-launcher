@@ -390,7 +390,7 @@ public class DikcizPrivilegedUserService : IDikcizPrivilegedService.Stub {
                     }
                     type == Int::class.javaPrimitiveType -> 0
                     type == UserHandle::class.java ->
-                        UserHandle.of(userId)
+                        userHandle(userId)
                     type.isInterface -> {
                         hasCallback = true
                         // IRoleManagerCallback: onSuccess() /
@@ -599,6 +599,15 @@ public class DikcizPrivilegedUserService : IDikcizPrivilegedService.Stub {
             .put("holders", JSONArray(holders))
     }
 
+    /** UserHandle.of is @SystemApi; reflect, else current user. */
+    private fun userHandle(userId: Int): UserHandle = try {
+        UserHandle::class.java
+            .getMethod("of", Int::class.javaPrimitiveType)
+            .invoke(null, userId) as UserHandle
+    } catch (exception: Exception) {
+        android.os.Process.myUserHandle()
+    }
+
     private fun roleHolders(roleName: String): List<String> {
         // Public RoleManager first; the shell uid may read holders
         // even where an app uid could not.
@@ -607,7 +616,13 @@ public class DikcizPrivilegedUserService : IDikcizPrivilegedService.Stub {
                 android.app.role.RoleManager::class.java,
             )
             if (manager != null) {
-                return manager.getRoleHolders(roleName)
+                // getRoleHolders is @SystemApi; reflect in the
+                // shell-identity process, fall through on failure.
+                val result = manager.javaClass
+                    .getMethod("getRoleHolders", String::class.java)
+                    .invoke(manager, roleName)
+                return (result as? List<*>)
+                    ?.mapNotNull { it as? String } ?: emptyList()
             }
         } catch (exception: Exception) {
             // Fall through to the hidden service.
@@ -616,7 +631,7 @@ public class DikcizPrivilegedUserService : IDikcizPrivilegedService.Stub {
             "role", "android.app.role.IRoleManager",
             "getRoleHoldersAsUser",
             arrayOf(String::class.java, UserHandle::class.java),
-            arrayOf(roleName, UserHandle.of(userId)),
+            arrayOf(roleName, userHandle(userId)),
         )
         return (result as? List<*>)?.mapNotNull { it as? String }
             ?: emptyList()
