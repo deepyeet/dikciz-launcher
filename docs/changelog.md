@@ -7,6 +7,12 @@ nav_order: 10
 
 # Changelog
 
+## [0.46.3] - 2026-12-17
+
+### Fixed
+
+- `shareSend` partial-copy cleanup now wraps the whole submit in one try — copy, intent build, destination verify/route, and start — deleting the copies on any failure. Destination verification and routing previously sat between the copy and start cleanup blocks, so a refused destination (or a routing failure) leaked its retained outbox copies until the 24 h sweep. No new commands or Android permissions; merged total stays 24.
+
 ## [0.46.2] - 2026-12-17
 
 ### Fixed

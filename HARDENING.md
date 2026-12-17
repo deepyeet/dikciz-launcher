@@ -304,7 +304,7 @@ compartments as the primary surface.
   a non-empty unmet set of only `dryRunFirst` (or an allowed call)
   and no deny — an empty unmet set does not vacuously qualify.
 
-## Bridges (T6, 0.46.0; review fixes 0.46.1, 0.46.2)
+## Bridges (T6, 0.46.0; review fixes 0.46.1, 0.46.2, 0.46.3)
 - Two new declared permissions (merged total 22 -> 24):
   `com.termux.permission.RUN_COMMAND` and
   `net.dinglisch.android.tasker.PERMISSION_RUN_TASKS`. Both are
@@ -371,6 +371,10 @@ compartments as the primary surface.
   state inside the update and before enqueue/store, and no-op
   updates persist nothing; outbox quota is reserved atomically
   under a lock and partial/unsubmitted copies are deleted.
+- shareSend cleanup wrap (0.46.3): one try covers copy, intent
+  build, destination verify/route and start, deleting copies on
+  any failure; verify/route no longer sit between two cleanup
+  blocks where a refused destination leaked retained copies.
 
 ## Bundled defaults
 - Starter home: one page, quick-apps search + most-used-apps.

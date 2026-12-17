@@ -2224,66 +2224,64 @@ internal object DikcizBridgeCommands {
             )
             return result.put("destinationId", destination.id)
         }
-        // Partial cleanup: if any copy (or the submit below)
-        // fails, copies already made for this share are deleted
+        // Partial cleanup: one try wraps copy + intent build +
+        // destination verify/route + start, so a failure at any
+        // step deletes copies already made for this share
         // instead of lingering as unsubmitted retained files.
+        // (Verify/route used to sit between two separate trys;
+        // a refused destination leaked its copies.)
         val copies = mutableListOf<Triple<Uri, String, File>>()
         try {
             uriTexts.forEach { copies += copyToOutbox(context, it) }
-        } catch (exception: Exception) {
-            copies.forEach { it.third.delete() }
-            throw exception
-        }
-        val mimeType = request.optString("mimeType").ifEmpty { null }
-            ?: copies.firstOrNull()?.second
-            ?: "text/plain"
-        val intent = buildShareIntent(
-            text, subject, copies.map { it.first }, mimeType,
-        )
-        val routed = when {
-            destination?.kind == "app" -> {
-                verifyAppDestination(context, destination)
-                destination.component?.let {
+            val mimeType = request.optString("mimeType").ifEmpty { null }
+                ?: copies.firstOrNull()?.second
+                ?: "text/plain"
+            val intent = buildShareIntent(
+                text, subject, copies.map { it.first }, mimeType,
+            )
+            val routed = when {
+                destination?.kind == "app" -> {
+                    verifyAppDestination(context, destination)
+                    destination.component?.let {
+                        intent.component =
+                            ComponentName.unflattenFromString(it)
+                    } ?: intent.setPackage(destination.packageName)
+                    "destination:" + destination.id
+                }
+                targetComponent != null -> {
                     intent.component =
-                        ComponentName.unflattenFromString(it)
-                } ?: intent.setPackage(destination.packageName)
-                "destination:" + destination.id
+                        ComponentName.unflattenFromString(targetComponent)
+                    "component"
+                }
+                targetPackage != null -> {
+                    intent.setPackage(targetPackage)
+                    "package"
+                }
+                else -> "chooser"
             }
-            targetComponent != null -> {
-                intent.component =
-                    ComponentName.unflattenFromString(targetComponent)
-                "component"
+            val toStart = if (routed == "chooser") {
+                chooserIntent(
+                    intent,
+                    request.optString("chooserTitle").ifEmpty { "Share" },
+                )
+            } else {
+                intent
             }
-            targetPackage != null -> {
-                intent.setPackage(targetPackage)
-                "package"
-            }
-            else -> "chooser"
-        }
-        val toStart = if (routed == "chooser") {
-            chooserIntent(
-                intent,
-                request.optString("chooserTitle").ifEmpty { "Share" },
-            )
-        } else {
-            intent
-        }
-        try {
             startActivity(context, toStart)
+            return JSONObject()
+                .put("state", "submitted")
+                .put("routed", routed)
+                .put("mimeType", mimeType)
+                .put("streamCount", copies.size)
+                .put(
+                    "textDigest",
+                    text?.let { DikcizBridges.sha256Hex(it) }
+                        ?: JSONObject.NULL,
+                )
         } catch (exception: Exception) {
             copies.forEach { it.third.delete() }
             throw exception
         }
-        return JSONObject()
-            .put("state", "submitted")
-            .put("routed", routed)
-            .put("mimeType", mimeType)
-            .put("streamCount", copies.size)
-            .put(
-                "textDigest",
-                text?.let { DikcizBridges.sha256Hex(it) }
-                    ?: JSONObject.NULL,
-            )
     }
 
     private fun shareInboxList(context: Context): JSONObject {

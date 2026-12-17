@@ -326,6 +326,51 @@ class DikcizT6ReviewTest {
         )
     }
 
+    @Test
+    fun b4ShareSendCleanupWrapsCopyVerifyRouteStart() {
+        // Structural: shareSend needs an Android Context, so pin
+        // the wrap shape in source. One try must cover copy,
+        // intent build, destination verify/route and start, with
+        // the single catch deleting the copies. (Verify/route
+        // once sat between two trys; a refused destination
+        // leaked its retained copies.)
+        val relative = "src/dikciz/kotlin/org/fossify/home/dikciz/" +
+            "DikcizBridgeCommands.kt"
+        var dir: File? = File(System.getProperty("user.dir"))
+        var source: File? = null
+        while (dir != null && source == null) {
+            source = listOf(
+                File(dir, relative),
+                File(dir, "app/$relative"),
+            ).firstOrNull { it.isFile }
+            dir = dir.parentFile
+        }
+        assertNotNull("DikcizBridgeCommands.kt not found", source)
+        val text = source!!.readText()
+        val start = text.indexOf("private fun shareSend(")
+        val end = text.indexOf("private fun shareInboxList(", start)
+        assertTrue(start >= 0 && end > start)
+        val body = text.substring(start, end)
+        val copy = body.indexOf("copyToOutbox(context, it)")
+        val build = body.indexOf("buildShareIntent(")
+        val verify = body.indexOf("verifyAppDestination(context")
+        val route = body.indexOf("chooserIntent(")
+        val startActivity = body.indexOf("startActivity(context")
+        val catches = Regex("""\} catch \(exception: Exception\) \{""")
+            .findAll(body).toList()
+        assertEquals(1, catches.size)
+        val cleanup = catches.single().range.first
+        assertTrue(copy in 0 until build)
+        assertTrue(build in 0 until verify)
+        assertTrue(verify in 0 until route)
+        assertTrue(route in 0 until startActivity)
+        assertTrue(startActivity in 0 until cleanup)
+        assertTrue(
+            body.substring(cleanup)
+                .contains("copies.forEach { it.third.delete() }"),
+        )
+    }
+
     // ---- B5: dormant lineage + exact enumeration --------------------
 
     @Test
