@@ -110,6 +110,8 @@ internal object DikcizPrivileged {
     private const val VERSION = 1
     private val lock = Any()
 
+    // Application context only (attach() normalises); no leak.
+    @android.annotation.SuppressLint("StaticFieldLeak")
     @Volatile private var attachedContext: Context? = null
     @Volatile private var cached: State? = null
     @Volatile private var corruptReason: String? = null

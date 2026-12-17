@@ -612,6 +612,9 @@ public class DikcizPrivilegedUserService : IDikcizPrivilegedService.Stub {
         // Public RoleManager first; the shell uid may read holders
         // even where an app uid could not.
         try {
+            if (android.os.Build.VERSION.SDK_INT < 29) {
+                throw IllegalStateException("roles need API 29+")
+            }
             val manager = context!!.getSystemService(
                 android.app.role.RoleManager::class.java,
             )
