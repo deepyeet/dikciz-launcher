@@ -699,6 +699,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         pageScrollView = findViewById(R.id.dikciz_page_scroll)
         safeModeControls = findViewById(R.id.dikciz_safe_mode_controls)
         agentCardsContainer = findViewById(R.id.dikciz_agent_cards)
+        // Keep the accessibility layer's card bounds current for
+        // screenshot masking and card gesture gating, like the
+        // dock: the listener fires during the layout pass, before
+        // the frame it describes draws, so published bounds are
+        // never a render behind the visible cards.
+        agentCardsContainer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            publishAgentCardBounds()
+        }
         DikcizAgentCards.addListener(agentCardListener)
         safeModeExitButton = findViewById(R.id.dikciz_safe_mode_exit)
         safeModeResetButton = findViewById(R.id.dikciz_safe_mode_reset)
@@ -1809,7 +1817,39 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      */
     private fun renderAgentCards() {
         renderAgentCardsNow()
+        // A GONE container may never lay out again, so its layout
+        // listener alone cannot clear stale bounds; publish here
+        // too. For a visible container this republishes the
+        // pre-layout rectangle (correct for the frame still on
+        // screen) and the layout listener then publishes the exact
+        // new bounds during layout, before that frame draws.
+        publishAgentCardBounds()
         scheduleAgentCardTimer()
+    }
+
+    /**
+     * Publishes the agent-card container's screen bounds for
+     * screenshot masking and card gesture gating in the
+     * accessibility layer, mirroring [publishDockBounds]. Hidden
+     * or zero-size containers publish null.
+     */
+    private fun publishAgentCardBounds() {
+        if (!::agentCardsContainer.isInitialized) {
+            DikcizAccessibilityAutomation.publishAgentCardBounds(null)
+            return
+        }
+        val location = IntArray(2)
+        agentCardsContainer.getLocationOnScreen(location)
+        val bounds = dikcizAgentCardBoundsToPublish(
+            visible = agentCardsContainer.visibility == View.VISIBLE,
+            width = agentCardsContainer.width,
+            height = agentCardsContainer.height,
+            locationX = location[0],
+            locationY = location[1],
+        )
+        DikcizAccessibilityAutomation.publishAgentCardBounds(
+            bounds?.let { Rect(it[0], it[1], it[2], it[3]) },
+        )
     }
 
     /**
@@ -1835,7 +1875,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizAgentCards.isCardSemanticId(it)
         }
         agentCardSemanticActors.clear()
-        DikcizAccessibilityAutomation.publishAgentCardBounds(null)
+        // Published card bounds are deliberately not nulled here:
+        // the previous frame's cards are still on screen until the
+        // next layout/draw, and nulling now would leave them
+        // unmasked and gesture-reachable in between. The layout
+        // listener (and renderAgentCards for the GONE case)
+        // republishes before the new frame draws.
         agentCardsContainer.removeAllViews()
         if (isSafeMode) {
             agentCardsContainer.visibility = View.GONE
@@ -1972,23 +2017,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 textSize = 12f
             })
         }
-        // Publish bounds for accessibility gesture denial and
-        // screenshot masking once laid out.
-        agentCardsContainer.post {
-            if (agentCardsContainer.visibility == View.VISIBLE &&
-                agentCardsContainer.width > 0
-            ) {
-                val location = IntArray(2)
-                agentCardsContainer.getLocationOnScreen(location)
-                DikcizAccessibilityAutomation.publishAgentCardBounds(
-                    Rect(
-                        location[0], location[1],
-                        location[0] + agentCardsContainer.width,
-                        location[1] + agentCardsContainer.height,
-                    ),
-                )
-            }
-        }
+        // Bounds publish from the container's layout-change
+        // listener (before draw) and from renderAgentCards; no
+        // post{} publish, which landed a render behind the cards
+        // it was meant to mask.
     }
 
     private fun onAgentCardAction(cardId: String, actionId: String) {
@@ -5134,8 +5166,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun actorMayReadUsage(): Boolean =
         DikcizActorPipeline.mayReadUsage(DikcizActorContext.current())
 
-    private fun actorMayReadAgentCards(): Boolean =
-        DikcizActorPipeline.mayReadAgentCards(DikcizActorContext.current())
+    /**
+     * Whole-container card surfaces (accessibility tree, every
+     * screenshot) are owner-only unredacted/unmasked: they render
+     * every actor's cards together, so the binary agent-cards
+     * grant would leak other actors' cards. Non-owners read their
+     * own cards via the per-card semantic snapshot below and
+     * agentCardsList.
+     */
+    private fun actorMayReadAgentCardsOnScreen(): Boolean =
+        DikcizActorPipeline.mayReadAgentCardsOnScreen(
+            DikcizActorContext.current(),
+        )
 
     /**
      * Card titles/action IDs in a snapshot require agent-cards
@@ -5266,7 +5308,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     encodeAutomationScreenshot(
                         DikcizAccessibilityAutomation.screenshot(
                             maskDock = !actorMayReadUsage(),
-                            maskAgentCards = !actorMayReadAgentCards(),
+                            maskAgentCards = !actorMayReadAgentCardsOnScreen(),
                         ),
                     )
                 } catch (exception: DikcizAccessibilityAutomationException) {
@@ -5484,7 +5526,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             // ui.read/ui.control or commandUiControl holder.
             DikcizAccessibilityAutomation.snapshot(
                 redactDock = !actorMayReadUsage(),
-                redactAgentCards = !actorMayReadAgentCards(),
+                redactAgentCards = !actorMayReadAgentCardsOnScreen(),
             )
         } catch (exception: DikcizAccessibilityAutomationException) {
             dikcizLogger.warn(
@@ -7999,11 +8041,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     !actorMayReadUsage() && it.entries.isNotEmpty() &&
                         it.visibility == View.VISIBLE
                 },
-                // Card pixels are agent content: mask unless the
-                // actor holds agent-cards authority.
+                // Card pixels are every actor's content together:
+                // mask for every non-owner, card grant or not.
                 agentCardsContainer.takeIf {
                     ::agentCardsContainer.isInitialized &&
-                        !actorMayReadAgentCards() &&
+                        !actorMayReadAgentCardsOnScreen() &&
                         it.visibility == View.VISIBLE && it.width > 0
                 },
             )

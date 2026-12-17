@@ -131,6 +131,77 @@ class DikcizT2ReviewTest {
     }
 
     @Test
+    fun onScreenCardReadIsOwnerOnlyEvenWithCardGrant() {
+        // Accessibility tree and screenshots render every actor's
+        // cards together with no per-card attribution, so the
+        // binary agent-cards grant must not unredact/unmask them:
+        // a card holder would read other actors' cards. Own cards
+        // stay readable via semantic snapshot and agentCardsList.
+        val script = DikcizActor.script("cards", setOf("commandAgentCards"))
+        assertTrue(DikcizActorPipeline.mayReadAgentCards(script))
+        assertFalse(DikcizActorPipeline.mayReadAgentCardsOnScreen(script))
+        val scoped = token("cards", "agentCards.post")
+        assertTrue(DikcizActorPipeline.mayReadAgentCards(scoped))
+        assertFalse(DikcizActorPipeline.mayReadAgentCardsOnScreen(scoped))
+        assertFalse(
+            DikcizActorPipeline.mayReadAgentCardsOnScreen(
+                DikcizActor.script("ui", setOf("commandUiControl")),
+            ),
+        )
+        assertFalse(DikcizActorPipeline.mayReadAgentCardsOnScreen(null))
+        assertTrue(
+            DikcizActorPipeline.mayReadAgentCardsOnScreen(
+                DikcizActor.ownerUi("home"),
+            ),
+        )
+        // A wrapper around a card-grant script gains nothing; a
+        // wrapper around the owner keeps owner authority.
+        assertFalse(
+            DikcizActorPipeline.mayReadAgentCardsOnScreen(
+                DikcizActor.job("job-1", script),
+            ),
+        )
+        assertTrue(
+            DikcizActorPipeline.mayReadAgentCardsOnScreen(
+                DikcizActor.job("job-2", DikcizActor.ownerUi("home")),
+            ),
+        )
+    }
+
+    @Test
+    fun cardBoundsPublishDecision() {
+        // Published from the container's layout-change listener
+        // (before draw): visible positive-size container publishes
+        // its screen rectangle; hidden or zero-size publishes null
+        // so masking/gesture gating clear with the cards.
+        assertEquals(
+            listOf(24, 120, 1024, 420),
+            dikcizAgentCardBoundsToPublish(
+                visible = true, width = 1000, height = 300,
+                locationX = 24, locationY = 120,
+            )?.toList(),
+        )
+        assertNull(
+            dikcizAgentCardBoundsToPublish(
+                visible = false, width = 1000, height = 300,
+                locationX = 24, locationY = 120,
+            ),
+        )
+        assertNull(
+            dikcizAgentCardBoundsToPublish(
+                visible = true, width = 0, height = 300,
+                locationX = 24, locationY = 120,
+            ),
+        )
+        assertNull(
+            dikcizAgentCardBoundsToPublish(
+                visible = true, width = 1000, height = 0,
+                locationX = 24, locationY = 120,
+            ),
+        )
+    }
+
+    @Test
     fun accessibilityCardSubtreeRedactionPropagates() {
         assertTrue(dikcizIsAgentCardsResourceName("dikciz_agent_cards"))
         assertTrue(

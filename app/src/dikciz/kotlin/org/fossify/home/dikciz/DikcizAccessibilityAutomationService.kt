@@ -64,8 +64,12 @@ internal fun dikcizIsAgentCardsResourceName(viewIdResourceName: String?): Boolea
 
 /**
  * Agent-card subtree redaction, same propagation rule as the dock:
- * card titles/bodies/action labels are agent content, readable in
- * snapshots only with agent-cards authority. Bounds/class stay.
+ * card titles/bodies/action labels are agent content. The
+ * accessibility tree carries every actor's cards with no per-card
+ * attribution, so it is owner-only unredacted
+ * ([DikcizActorPipeline.mayReadAgentCardsOnScreen]); a non-owner
+ * card holder reads its own cards via semantic/list instead.
+ * Bounds/class stay.
  */
 internal fun dikcizAccessibilityNodeAgentCardsRedacted(
     viewIdResourceName: String?,
@@ -90,6 +94,25 @@ internal fun dikcizDockMaskRect(
     val bottom = dockBottom.coerceIn(0, height)
     if (right <= left || bottom <= top) return null
     return intArrayOf(left, top, right, bottom)
+}
+
+/**
+ * The agent-card container bounds to publish from its
+ * layout-change listener: the screen rectangle when the container
+ * is visible with a positive size, else null (no cards on screen,
+ * nothing to mask or gesture-gate). Pure so the publish decision
+ * is unit-testable; the listener itself fires during layout,
+ * before the frame it describes is drawn.
+ */
+internal fun dikcizAgentCardBoundsToPublish(
+    visible: Boolean,
+    width: Int,
+    height: Int,
+    locationX: Int,
+    locationY: Int,
+): IntArray? {
+    if (!visible || width <= 0 || height <= 0) return null
+    return intArrayOf(locationX, locationY, locationX + width, locationY + height)
 }
 
 /**
@@ -228,11 +251,18 @@ internal object DikcizAccessibilityAutomation {
 
     /**
      * Agent-card container bounds in screen coordinates, published
-     * by the home activity on render/layout; null when no cards are
-     * visible. Used to mask card pixels in screenshots for actors
-     * without agent-cards authority and to refuse automation
-     * gestures that could press a card action, only while a
-     * Frecency window is foreground.
+     * by the home activity from the container's layout-change
+     * listener (during the layout pass, before that frame draws,
+     * like the dock); null when no cards are visible. Render does
+     * not null it up front while the previous frame's cards are
+     * still on screen; the layout listener publishes the new
+     * frame's bounds before it draws (and a GONE render clears
+     * them, since a hidden container may never lay out again), so
+     * there is no null/stale window where visible cards are
+     * unmasked. Used
+     * to mask card pixels in screenshots for every non-owner and
+     * to refuse automation gestures that could press a card
+     * action, only while a Frecency window is foreground.
      */
     @Volatile
     private var agentCardBoundsInScreen: Rect? = null
@@ -295,7 +325,9 @@ internal object DikcizAccessibilityAutomation {
     fun snapshot(
         redactDock: Boolean = !DikcizActorPipeline.mayReadUsage(DikcizActorContext.current()),
         redactAgentCards: Boolean =
-            !DikcizActorPipeline.mayReadAgentCards(DikcizActorContext.current()),
+            !DikcizActorPipeline.mayReadAgentCardsOnScreen(
+                DikcizActorContext.current(),
+            ),
     ): JSONObject {
         val activeService = requireService()
         val root = activeService.rootInActiveWindow
@@ -324,7 +356,9 @@ internal object DikcizAccessibilityAutomation {
     fun screenshot(
         maskDock: Boolean = !DikcizActorPipeline.mayReadUsage(DikcizActorContext.current()),
         maskAgentCards: Boolean =
-            !DikcizActorPipeline.mayReadAgentCards(DikcizActorContext.current()),
+            !DikcizActorPipeline.mayReadAgentCardsOnScreen(
+                DikcizActorContext.current(),
+            ),
     ): Bitmap {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             throw DikcizAccessibilityAutomationException(

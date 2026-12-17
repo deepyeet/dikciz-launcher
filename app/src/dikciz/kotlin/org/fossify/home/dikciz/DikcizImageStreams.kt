@@ -37,8 +37,12 @@ internal object DikcizImageStreams {
          * has no actor context of its own.
          */
         val maskDock = !DikcizActorPipeline.mayReadUsage(DikcizActorContext.current())
+        // Display frames render every actor's cards together:
+        // owner-only unmasked, like displayScreenshot.
         val maskAgentCards =
-            !DikcizActorPipeline.mayReadAgentCards(DikcizActorContext.current())
+            !DikcizActorPipeline.mayReadAgentCardsOnScreen(
+                DikcizActorContext.current(),
+            )
         val started = SystemClock.elapsedRealtime()
         val ready = CountDownLatch(1)
         val replay = DikcizBoundedReplay(request.optInt("bufferBytes", 1048576), request.optInt("maximumEvents", 16))

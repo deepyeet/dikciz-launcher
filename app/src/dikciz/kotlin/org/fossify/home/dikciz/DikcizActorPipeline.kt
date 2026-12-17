@@ -262,19 +262,39 @@ internal object DikcizActorPipeline {
     )
 
     /**
-     * Whether [actor] may read agent-card titles/action IDs in
-     * snapshots: exactly the agentCardsList cell (owner,
-     * agentCards.post bundle, explicit command.agentCardsList, or
-     * script commandAgentCards). A bare ui.read/ui.control or
-     * commandUiControl holder does not. Null fails closed. Card
-     * actions themselves are never automation actions: they require
-     * a real owner touch on the home surface.
+     * Whether [actor] may read agent-card titles/action IDs where
+     * cards are attributed per actor: exactly the agentCardsList
+     * cell (owner, agentCards.post bundle, explicit
+     * command.agentCardsList, or script commandAgentCards), and
+     * even then a non-owner sees only its own cards (agentCardsList
+     * filtering, semantic-snapshot per-card check). A bare
+     * ui.read/ui.control or commandUiControl holder does not. Null
+     * fails closed. Card actions themselves are never automation
+     * actions: they require a real owner touch on the home surface.
+     * This binary grant must NOT gate whole-container surfaces;
+     * see [mayReadAgentCardsOnScreen].
      */
     fun mayReadAgentCards(actor: DikcizActor?): Boolean {
         if (actor == null) return false
         if (actor.effective.isOwner) return true
         return allowsCommand(actor, "agentCardsList", JSONObject())
     }
+
+    /**
+     * Whether [actor] may read agent cards on whole-container
+     * surfaces with no per-card actor attribution: the
+     * accessibility tree and every screenshot path (display,
+     * launcher window, image stream). Those surfaces render every
+     * actor's cards together, so the binary [mayReadAgentCards]
+     * grant would hand other actors' card titles/bodies/action
+     * labels to any agentCardsList holder. Only the owner reads
+     * them unredacted/unmasked; every non-owner, card grant or
+     * not, gets all cards redacted/masked there and reads its own
+     * cards through the per-actor semantic snapshot and
+     * agentCardsList instead. Null fails closed.
+     */
+    fun mayReadAgentCardsOnScreen(actor: DikcizActor?): Boolean =
+        actor?.effective?.isOwner == true
 
     fun mayReadUsage(actor: DikcizActor?): Boolean {
         if (actor == null) return false

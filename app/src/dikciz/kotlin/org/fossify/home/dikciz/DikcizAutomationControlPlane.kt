@@ -779,7 +779,15 @@ internal class DikcizAutomationControlPlane(
                 DikcizAccessibilityAutomation.isEnabled(context)
             ) {
                 runCatching {
-                    listOf(DikcizAccessibilityAutomation.snapshot().toString())
+                    listOf(
+                        DikcizAccessibilityAutomation.snapshot(
+                            redactDock =
+                                !DikcizActorPipeline.mayReadUsage(actor),
+                            redactAgentCards =
+                                !DikcizActorPipeline
+                                    .mayReadAgentCardsOnScreen(actor),
+                        ).toString(),
+                    )
                 }.getOrNull()
             } else {
                 null

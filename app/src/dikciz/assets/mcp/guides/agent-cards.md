@@ -20,8 +20,10 @@ includeResolved, then act through your own granted commands.
 
 agentCardManage dismisses or snoozes your own cards; you cannot act
 on (approve) a card through MCP. Scoped actors see only their own
-cards, including in snapshots/screenshots (card titles and action
-IDs need agent-cards authority). Posting is rate-limited per actor
+cards, in agentCardsList and the semantic snapshot. Accessibility
+trees and screenshots show all actors' cards together, so every
+card is redacted/masked there for non-owners, grant or not.
+Posting is rate-limited per actor
 (stamps survive card expiry/prune), capped by maximum active cards
 with owner-reserved fairness, and subject to owner quiet hours
 (default 23:00-07:00 local; non-urgent cards are hidden, urgent only

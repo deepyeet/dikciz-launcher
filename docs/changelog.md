@@ -7,6 +7,12 @@ nav_order: 10
 
 # Changelog
 
+## [0.42.2] - 2026-12-17
+
+### Fixed
+
+- T2 re-review blockers (no new commands or Android permissions; merged total stays 21). Cross-actor card leak closed: the accessibility tree and every screenshot path (display, launcher window, image stream, verified-action postcondition reads) render all actors' cards together, so they now redact/mask every card for non-owners even when the actor holds agent-cards authority; only the owner reads cards there unredacted, and non-owners read their own cards through the per-card semantic snapshot and `agentCardsList`. Card bounds for screenshot masking and gesture gating now publish from the container's layout-change listener, before the frame they describe draws (like the dock), instead of a `post{}` a render behind, and render no longer nulls bounds while the previous frame's cards are still on screen.
+
 ## [0.42.1] - 2026-12-17
 
 ### Fixed
