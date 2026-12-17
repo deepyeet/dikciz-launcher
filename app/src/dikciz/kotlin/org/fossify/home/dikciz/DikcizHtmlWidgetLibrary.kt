@@ -460,26 +460,18 @@ internal class DikcizHtmlWidgetLibrary(
         const val RECOVERY_DIRECTORY_PREFIX = "."
         const val RECOVERY_PACKAGE_ID_GROUP = 1
         const val STAGING_SUFFIX = ".staging"
+        // Hardened fork: only search/frequent-apps oriented packages are
+        // seeded. Goblin/agenda/voice-notes/device-status and other
+        // sensor/notification/markets packages are not installed by default.
         val BUNDLED_PACKAGE_IDS = listOf(
             "app-launcher",
             "home-dashboard",
-            "time-weather",
             "most-used-apps",
-            "agenda",
-            "voice-notes",
-            "device-status",
             "command-deck",
             "quick-apps",
             "quick-note",
             "brightness",
             "lock-screen",
-            "notifications",
-            "system-status",
-            "system-dashboard",
-            "sensors-dashboard",
-            "markets-news",
-            "goblin-console",
-            "vehicle-console",
         )
         val MANIFEST_KEYS = setOf(
             KEY_VERSION,

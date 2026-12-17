@@ -311,7 +311,7 @@ internal class DikcizCustomAppStore(private val context: Context, private val pu
         )
         private const val PREVIOUS_IMPACT_HTML_SHA256 = "cd25fa99431a2ba614d11567833bcc4e082df2644f672bc9c641b28e1c41ea36"
         private const val PREVIOUS_IMPACT_UI_SHA256 = "6a6a82eb8c4325e46188ee75f56f270c3b55aef3e499cf6e0fc16403152f4a2f"
-        val BUNDLED = listOf("sos", IMPACT_RESPONSE_ID, "voice-notes", "agenda", "device-status", "travel-todo")
+        val BUNDLED = emptyList<String>() // Hardened fork: no bundled custom apps by default.
 
         fun validateManifest(value: JSONObject) {
             if (value.keys().asSequence().any { it !in setOf("version", "id", "title", "description", "language", "commands", "events", "eventSubscriptions", "locationMonitoring", LOCATION_WHILE_STREAMING) }) DikcizNativeCommands.invalid("Unknown app manifest field")

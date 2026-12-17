@@ -10,8 +10,12 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven { setUrl("https://www.jitpack.io") }
-        mavenLocal()
+        // Hardened fork: no mavenLocal (unpinned local artifacts). Jitpack is
+        // restricted to com.github.* groups so it cannot shadow other deps.
+        maven {
+            setUrl("https://www.jitpack.io")
+            content { includeGroupByRegex("com\\.github\\..*") }
+        }
     }
 }
 include(":app")
