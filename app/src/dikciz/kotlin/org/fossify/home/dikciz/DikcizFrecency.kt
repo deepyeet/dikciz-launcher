@@ -112,24 +112,43 @@ internal data class DikcizFrecencyBreakdown(
     val excluded: Boolean,
     val hidden: Boolean,
 ) {
-    fun toJson(rank: Int): JSONObject = JSONObject()
+    /**
+     * [coarsen] is the non-owner privacy projection: exact
+     * daysSinceLastUsed is a last-used timestamp in disguise, and
+     * full-precision scores/decayed counts let a scoped caller
+     * invert the decay to recover event timing. Non-owners get
+     * whole days, whole foreground minutes, and scores rounded to
+     * two decimals; the owner keeps exact values. Counts
+     * (launches/search/notifications) are already aggregates.
+     */
+    fun toJson(rank: Int, coarsen: Boolean = false): JSONObject = JSONObject()
         .put("packageName", packageName)
         .put("label", label)
         .put("component", component)
         .put("rank", rank)
-        .put("score", score)
+        .put("score", if (coarsen) DikcizFrecencyScoring.coarsenScore(score) else score)
         .put("components", JSONObject()
             .put("launches", launches)
-            .put("decayedLaunches", decayedLaunches)
-            .put("daysSinceLastUsed", daysSinceLastUsed ?: JSONObject.NULL)
-            .put("foregroundMinutes", foregroundMinutes)
+            .put("decayedLaunches",
+                if (coarsen) DikcizFrecencyScoring.coarsenScore(decayedLaunches) else decayedLaunches)
+            .put("daysSinceLastUsed", when {
+                daysSinceLastUsed == null -> JSONObject.NULL
+                coarsen -> kotlin.math.floor(daysSinceLastUsed)
+                else -> daysSinceLastUsed
+            })
+            .put("foregroundMinutes",
+                if (coarsen) kotlin.math.floor(foregroundMinutes)
+                else foregroundMinutes)
             .put("searchSelections", searchSelections)
             .put("notifications", notifications)
-            .put("freqScore", freqScore)
-            .put("recencyScore", recencyScore)
-            .put("fgScore", fgScore)
-            .put("searchScore", searchScore)
-            .put("notificationScore", notificationScore)
+            .put("freqScore", if (coarsen) DikcizFrecencyScoring.coarsenScore(freqScore) else freqScore)
+            .put("recencyScore",
+                if (coarsen) DikcizFrecencyScoring.coarsenScore(recencyScore) else recencyScore)
+            .put("fgScore", if (coarsen) DikcizFrecencyScoring.coarsenScore(fgScore) else fgScore)
+            .put("searchScore",
+                if (coarsen) DikcizFrecencyScoring.coarsenScore(searchScore) else searchScore)
+            .put("notificationScore",
+                if (coarsen) DikcizFrecencyScoring.coarsenScore(notificationScore) else notificationScore)
             .put("boost", boost)
             .put("pinned", pinned)
             .put("pinIndex", pinIndex ?: JSONObject.NULL)
@@ -259,6 +278,45 @@ internal object DikcizFrecencyScoring {
             .thenBy { it.component },
     )
 
+    /** Two-decimal rounding for the non-owner explain projection. */
+    fun coarsenScore(value: Double): Double =
+        kotlin.math.round(value * 100.0) / 100.0
+
+    /**
+     * Explain order: eligible apps first (pins, then score), then
+     * excluded apps in score order, flagged. Excluded apps are
+     * shown so the owner can tune the model, but they never occupy
+     * a frequent-surface rank ahead of an eligible app; a pin on an
+     * excluded package does not resurrect it.
+     */
+    fun rankExplain(
+        breakdowns: List<DikcizFrecencyBreakdown>,
+    ): List<DikcizFrecencyBreakdown> =
+        rank(breakdowns.filter { !it.excluded }) +
+            breakdowns.filter { it.excluded }.sortedWith(
+                compareByDescending<DikcizFrecencyBreakdown> { it.score }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.label }
+                    .thenBy { it.component },
+            )
+
+    /**
+     * Frecency dock packages: pins first in config order (even with
+     * no usage access and a zero score — a pin is an explicit owner
+     * choice, not a usage inference), then positive-score packages
+     * only. The score floor keeps never-used apps from filling the
+     * dock alphabetically; without usage access only pins render.
+     * Hidden/excluded never render, pinned or not. One entry per
+     * package (best-ranked component).
+     */
+    fun dockPackages(
+        breakdowns: List<DikcizFrecencyBreakdown>,
+        usageAvailable: Boolean,
+    ): List<String> = rank(breakdowns)
+        .filter { !it.hidden && !it.excluded }
+        .filter { it.pinned || (usageAvailable && it.score > 0.0) }
+        .distinctBy { it.packageName }
+        .map { it.packageName }
+
     /**
      * Search order: text-match quality always beats frecency, so an
      * exact/prefix label match is never buried under a frequent
@@ -283,12 +341,14 @@ internal object DikcizFrecencyScoring {
         applications: List<DikcizLaunchableApp>,
         query: String,
         scoresByPackage: Map<String, Double>,
+        pinIndexByPackage: Map<String, Int> = emptyMap(),
     ): List<DikcizLaunchableApp> = rankSearchBy(
         applications, query,
         label = { it.label },
         packageName = { it.component.packageName },
         component = { it.component.flattenToString() },
         score = { scoresByPackage[it.component.packageName] ?: 0.0 },
+        pinIndex = { pinIndexByPackage[it.component.packageName] },
     )
 
     fun <T> rankSearchBy(
@@ -298,8 +358,10 @@ internal object DikcizFrecencyScoring {
         packageName: (T) -> String,
         component: (T) -> String,
         score: (T) -> Double,
+        pinIndex: (T) -> Int? = { null },
     ): List<T> = items.sortedWith(
         compareBy<T> { searchTier(query, label(it), packageName(it)) }
+            .thenBy { pinIndex(it) ?: Int.MAX_VALUE }
             .thenByDescending { score(it) }
             .thenBy(String.CASE_INSENSITIVE_ORDER) { label(it) }
             .thenBy { component(it) },
@@ -783,20 +845,158 @@ internal object DikcizFrecencySignals {
 }
 
 /**
+ * Pure usage-analytics arithmetic (T3 review), separated from the
+ * activity so the correctness rules are unit-testable: per-package
+ * deduplication, totals over the caller-visible set BEFORE the
+ * unusedSince filter, the unused lookback, and day coarsening.
+ */
+internal object DikcizUsageAnalytics {
+    /** How far back last-used must be known to answer unusedSince. */
+    fun lookbackDays(windowDays: Int, unusedSinceDays: Int?): Int =
+        maxOf(windowDays, unusedSinceDays ?: windowDays)
+
+    /** Day-coarsened timestamp for non-owner projections. */
+    fun coarsenToDay(milliseconds: Long): Long =
+        milliseconds - milliseconds % DikcizFrecencyScoring.DAY_MILLISECONDS
+
+    /**
+     * One row per package. Launchable components of the same
+     * package share one usage aggregate; keeping every component
+     * double-counted launches/foreground in totals and repeated
+     * the same numbers per row. First component (label order)
+     * represents the package.
+     */
+    fun <T> dedupeByPackage(
+        items: List<T>,
+        packageName: (T) -> String,
+    ): List<T> = items.distinctBy(packageName)
+
+    data class Totals(val launches: Int, val foregroundMilliseconds: Long, val appCount: Int)
+
+    /**
+     * Totals over [rows] as given. Callers pass the caller-visible
+     * (hidden-filtered, package-deduped) set BEFORE any
+     * unusedSince/query narrowing, so totals describe the visible
+     * universe, not the filtered page; entryCount describes the
+     * filtered rows.
+     */
+    fun <T> totals(
+        rows: List<T>,
+        launches: (T) -> Int,
+        foregroundMilliseconds: (T) -> Long,
+    ): Totals = Totals(
+        launches = rows.sumOf(launches),
+        foregroundMilliseconds = rows.sumOf(foregroundMilliseconds),
+        appCount = rows.size,
+    )
+
+    /**
+     * Unused = never used within the lookback, or last used at
+     * least [unusedSinceDays] ago. [lastUsedMilliseconds] must come
+     * from a lookback of at least max(window, unusedSinceDays);
+     * a window-only last-used makes an app used just outside the
+     * window look never-used.
+     */
+    fun isUnused(
+        lastUsedMilliseconds: Long,
+        unusedSinceDays: Int,
+        nowMilliseconds: Long,
+    ): Boolean = lastUsedMilliseconds <= 0L ||
+        nowMilliseconds - lastUsedMilliseconds >=
+        unusedSinceDays * DikcizFrecencyScoring.DAY_MILLISECONDS
+
+    /**
+     * Launch day-buckets attributed by EVENT time, not bucket
+     * start: an event after [fromMilliseconds] on the boundary day
+     * belongs to this window even though its day bucket starts
+     * before it, and an event before the boundary never leaks in
+     * from the previous window. Events are (package, timestamp).
+     */
+    fun launchesByDay(
+        events: List<Pair<String, Long>>,
+        fromMilliseconds: Long,
+        untilMilliseconds: Long,
+    ): Map<String, Map<Long, Int>> {
+        val result = mutableMapOf<String, MutableMap<Long, Int>>()
+        for ((packageName, timestamp) in events) {
+            if (timestamp < fromMilliseconds || timestamp >= untilMilliseconds) {
+                continue
+            }
+            val day = timestamp / DikcizFrecencyScoring.DAY_MILLISECONDS
+            val days = result.getOrPut(packageName) { mutableMapOf() }
+            days[day] = (days[day] ?: 0) + 1
+        }
+        return result
+    }
+}
+
+/**
+ * Whether any rendered text names a hidden app (package, label or
+ * custom placed-widget title needle). Dialog screenshot masking
+ * uses this over the dialog view tree: a dialog naming a hidden
+ * app is masked whole for actors without hidden authority.
+ */
+internal fun dikcizTextReferencesHidden(
+    texts: List<String>,
+    needles: List<String>,
+): Boolean = texts.any { text ->
+    needles.any { needle -> needle.isNotBlank() && text.contains(needle) }
+}
+
+/** Package part of a flattened component, without Android classes. */
+internal fun dikcizPackageOfComponent(component: String): String? {
+    val separator = component.indexOf('/')
+    if (separator <= 0) return null
+    return component.substring(0, separator)
+}
+
+/**
  * The configured hide list, readable outside the home activity
- * (intent catalogue, state snapshot). Empty when shared config
- * storage is unavailable: no readable config means no hide list
- * anyone could have set through the launcher.
+ * (intent catalogue, state snapshot, notifications). Fail-closed:
+ * a failed/unavailable config load returns the last-known list
+ * cached from a successful load or published by the home
+ * activity, never an empty list that would un-hide everything
+ * because storage hiccuped. Only a process that has never seen a
+ * config returns empty (no hide list could have been set through
+ * this launcher yet in that state).
  */
 internal object DikcizHiddenApps {
-    fun load(context: Context): Set<String> = runCatching {
+    @Volatile
+    private var lastKnown: Set<String>? = null
+
+    /** Publish the authoritative list whenever config loads/saves. */
+    fun remember(hidden: Set<String>) {
+        lastKnown = hidden.toSet()
+    }
+
+    internal fun lastKnownForTest(): Set<String>? = lastKnown
+
+    internal fun resetForTest() {
+        lastKnown = null
+    }
+
+    /**
+     * Load with an injectable reader so the fail-closed cache rule
+     * is unit-testable: success replaces the cache, failure (null)
+     * returns the cache.
+     */
+    internal fun loadWith(reader: () -> Set<String>?): Set<String> {
+        val loaded = runCatching(reader).getOrNull()
+        if (loaded != null) {
+            lastKnown = loaded
+            return loaded
+        }
+        return lastKnown ?: emptySet()
+    }
+
+    fun load(context: Context): Set<String> = loadWith {
         val store = HomeConfigStore(context)
         if (!store.hasSharedStorageAccess()) {
-            emptySet()
+            null
         } else {
             store.loadOrCreate().frecency.hiddenPackages
         }
-    }.getOrElse { emptySet() }
+    }
 
     fun visibleTo(context: Context, actor: DikcizActor?): Set<String> =
         if (DikcizActorPipeline.maySeeHidden(actor)) {

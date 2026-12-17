@@ -160,7 +160,7 @@ internal class DikcizNativeData(
                 DikcizNativeCommands.TYPE_SPEAK -> speechOutput.speak(command.request)
                 DikcizNativeCommands.TYPE_CALL_AUDIO -> mediaCapture.callAudio(command.request)
                 DikcizNativeCommands.TYPE_LOCATION -> location(command.request)
-                DikcizNativeCommands.TYPE_NOTIFICATIONS -> notifications(command.request)
+                DikcizNativeCommands.TYPE_NOTIFICATIONS -> notifications(command.request, command.actor)
                 DikcizNativeCommands.TYPE_MEDIA -> media(command.request)
                 DikcizNativeCommands.TYPE_DEVICE_STATE -> deviceState()
                 DikcizNativeCommands.TYPE_APP_ICON -> DikcizAppIcon.read(context, command.request)
@@ -236,10 +236,16 @@ internal class DikcizNativeData(
 
     private fun location(request: JSONObject): JSONObject = DikcizLocation.read(context, request, logger)
 
-    private fun notifications(request: JSONObject): JSONObject {
+    private fun notifications(request: JSONObject, actor: DikcizActor?): JSONObject {
         requireNotificationAccess()
-        val notifications = DikcizNotificationListenerService.currentNotifications()
+        val all = DikcizNotificationListenerService.currentNotifications()
             ?: DikcizNativeCommands.failure("notification_listener_unavailable", "Android notification listener is not connected")
+        // Hidden apps' notifications (package, title, text, action
+        // tokens) leave the list for actors without hidden
+        // authority, like every other hidden surface. Page counts
+        // therefore describe visible notifications only.
+        val hidden = DikcizHiddenApps.visibleTo(context, actor)
+        val notifications = all.filter { it.packageName !in hidden }
         return DikcizNativeCommands.page(notifications.sortedBy { it.key }, request) { notification ->
             val extras = notification.notification.extras
             JSONObject().put("key", notification.key).put("packageName", notification.packageName)

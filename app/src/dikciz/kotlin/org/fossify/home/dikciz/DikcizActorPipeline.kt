@@ -306,19 +306,75 @@ internal object DikcizActorPipeline {
     }
 
     /**
-     * Whether [actor] may learn which apps are hidden (T3): exactly
-     * the frecencyGet cell (owner, launcher.read.v3/edit.v4,
-     * explicit command.frecencyGet, or script commandFrecency).
-     * Hidden-app existence is what the owner hid, so catalogue
-     * includeHidden, explain/analytics includeHidden, intent
-     * catalogue, state-snapshot apps and snapshot labels for hidden
-     * apps all gate on this, never on apps.read/launcher.read/ui.read.
-     * A null actor fails closed.
+     * THE hidden-authority predicate (T3 review): every surface that
+     * can name a hidden app gates on this one function — catalogue /
+     * explain / analytics includeHidden handlers, intent catalogue,
+     * state snapshot, semantic/accessibility snapshots, screenshots,
+     * widgetGet/homeGet, provider catalogue, notifications, and the
+     * remote policy/schema/result filters (which delegate here via
+     * [DikcizRemotePolicy.maySeeHiddenRemote]). No surface re-derives
+     * its own bundle list; that divergence is what let apps.read.v3
+     * pass remote policy and then fail the handler's frecencyGet
+     * probe.
+     *
+     * Authority is: the owner; a token holding apps.read.v3,
+     * launcher.read.v3, launcher.edit.v4, explicit
+     * command.frecencyGet, the all-operations command.appCatalogue
+     * grant (documented exception: its scope is all accepted
+     * catalogue arguments, includeHidden included), or explicit
+     * command.configGet; or a script/rule holding commandFrecency
+     * or commandConfig. The configGet/commandConfig inclusion is a
+     * documented decision, not an oversight: configGet returns the
+     * full configuration document, launcher.frecency (the hide
+     * list) included, because stripping it would make a
+     * get/replace round-trip silently delete the model. A config
+     * reader therefore already holds the hide list, and this
+     * predicate says so everywhere instead of pretending otherwise.
+     * Pre-T3 bundles, sort-specific catalogue grants,
+     * command.frecencyExplain/analytics alone, and
+     * commandDataRead.usage / commandFrecencyRead scripts do NOT
+     * pass. A null actor fails closed.
      */
     fun maySeeHidden(actor: DikcizActor?): Boolean {
-        if (actor == null) return false
-        if (actor.effective.isOwner) return true
-        return allowsCommand(actor, "frecencyGet", JSONObject())
+        val effective = actor?.effective ?: return false
+        if (effective.isOwner) return true
+        return when (effective.kind) {
+            DikcizActorKind.OwnerToken, DikcizActorKind.ScopedToken -> {
+                val permissions = effective.access?.permissions ?: return false
+                permissions.any { it in HIDDEN_AUTHORITY_PERMISSIONS }
+            }
+            DikcizActorKind.Script, DikcizActorKind.Rule ->
+                effective.scriptGrants.any { it in HIDDEN_AUTHORITY_SCRIPT_GRANTS }
+            else -> false
+        }
+    }
+
+    private val HIDDEN_AUTHORITY_PERMISSIONS = setOf(
+        DikcizRemotePolicy.PERMISSION_APPS_READ_V3,
+        DikcizRemotePolicy.PERMISSION_LAUNCHER_READ_V3,
+        DikcizRemotePolicy.PERMISSION_LAUNCHER_EDIT_V4,
+        "command.frecencyGet",
+        "command.appCatalogue",
+        "command.configGet",
+    )
+
+    private val HIDDEN_AUTHORITY_SCRIPT_GRANTS = setOf(
+        "commandFrecency",
+        "commandConfig",
+    )
+
+    /**
+     * Handler gate for includeHidden variants, shared by every
+     * handler so the per-bundle behaviour is unit-testable without
+     * the activity. Throws capability_denied unless [maySeeHidden].
+     */
+    fun requireHiddenAuthority(actor: DikcizActor?) {
+        if (!maySeeHidden(actor)) {
+            throw denied(
+                "includeHidden",
+                "includeHidden requires frecency/hidden authority",
+            )
+        }
     }
 
     /**

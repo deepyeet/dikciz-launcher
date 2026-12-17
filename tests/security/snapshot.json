@@ -868,7 +868,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.usage",
+   "scriptGrant": "commandFrecencyRead",
    "type": "appCatalogue",
    "widgetAllowed": false
   },
@@ -881,7 +881,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.usage",
+   "scriptGrant": "commandFrecencyRead",
    "type": "appCatalogue",
    "widgetAllowed": false
   },
@@ -1804,7 +1804,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.usage",
+   "scriptGrant": "commandFrecencyRead",
    "type": "frecencyExplain",
    "widgetAllowed": false
   },
@@ -1817,7 +1817,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.usage",
+   "scriptGrant": "commandFrecencyRead",
    "type": "frecencyExplain",
    "widgetAllowed": false
   },
@@ -7615,7 +7615,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.usage",
+   "scriptGrant": "commandFrecencyRead",
    "type": "usageAnalytics",
    "widgetAllowed": false
   },
@@ -7628,7 +7628,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.usage",
+   "scriptGrant": "commandFrecencyRead",
    "type": "usageAnalytics",
    "widgetAllowed": false
   },

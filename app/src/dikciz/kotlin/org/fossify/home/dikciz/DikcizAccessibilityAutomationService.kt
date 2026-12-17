@@ -191,6 +191,45 @@ internal fun dikcizAgentCardGestureDenied(
     }
 }
 
+/**
+ * Whether a gesture must be denied as a hidden-app press: any
+ * press that can land inside a published hidden-app bound (any
+ * dwell — a short tap launches the hidden app and reveals it as
+ * foreground) is denied while a Frecency window is foreground,
+ * unless the actor holds hidden authority. Pure for tests.
+ */
+internal fun dikcizHiddenGestureDenied(
+    gesture: DikcizAccessibilityGesture,
+    allowHidden: Boolean,
+    foregroundIsFrecency: Boolean,
+    hiddenBounds: List<IntArray>,
+    pixelsPerMillimetre: Float,
+): Boolean {
+    if (allowHidden || !foregroundIsFrecency) return false
+    return hiddenBounds.any { bounds ->
+        if (bounds.size != DOCK_BOUNDS_FIELD_COUNT) {
+            true
+        } else {
+            gesture.dockPressStrokes(pixelsPerMillimetre).any { stroke ->
+                stroke.startX.toLong() >= bounds[0].toLong() - stroke.expansionXPixels &&
+                    stroke.startX.toLong() < bounds[2].toLong() + stroke.expansionXPixels &&
+                    stroke.startY.toLong() >= bounds[1].toLong() - stroke.expansionYPixels &&
+                    stroke.startY.toLong() < bounds[3].toLong() + stroke.expansionYPixels
+            }
+        }
+    }
+}
+
+/**
+ * Hidden descendant redaction: once a node names a hidden app,
+ * its whole subtree redacts (icon content descriptions and label
+ * children carry the identity separately). Pure propagation rule.
+ */
+internal fun dikcizAccessibilityNodeHiddenRedacted(
+    ownTextReferencesHidden: Boolean,
+    parentHiddenRedacted: Boolean,
+): Boolean = parentHiddenRedacted || ownTextReferencesHidden
+
 private const val DOCK_BOUNDS_FIELD_COUNT = 4
 
 internal class DikcizAccessibilityAutomationService : AccessibilityService() {
@@ -508,6 +547,10 @@ internal object DikcizAccessibilityAutomation {
         // result is the accepted consequence of tap authority.
         allowDockLongClick: Boolean =
             DikcizActorPipeline.mayReadUsage(DikcizActorContext.current()),
+        // Acting on a hidden-app node (click launches it, long-click
+        // names it) needs hidden authority, like semantic tap.
+        allowHidden: Boolean =
+            DikcizActorPipeline.maySeeHidden(actor),
     ): JSONObject {
         val activeService = requireService()
         // Presence gate at the choke point: every accessibility
@@ -554,6 +597,14 @@ internal object DikcizAccessibilityAutomation {
                 "Agent card actions require a real owner touch",
             )
         }
+        if (!allowHidden && isDikcizPackage(root.packageName?.toString()) &&
+            node.referencesHiddenApp()
+        ) {
+            throw DikcizAccessibilityAutomationException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Hidden app requires frecency/hidden authority",
+            )
+        }
         if (action == DikcizAccessibilityNodeAction.LongClick && !allowDockLongClick &&
             node.isInDockSubtree()
         ) {
@@ -589,6 +640,8 @@ internal object DikcizAccessibilityAutomation {
         // that lifts well before the timeout) stay allowed.
         allowDockLongPress: Boolean =
             DikcizActorPipeline.mayReadUsage(DikcizActorContext.current()),
+        allowHidden: Boolean =
+            DikcizActorPipeline.maySeeHidden(actor),
     ): JSONObject {
         val activeService = requireService()
         DikcizPresence.requireInputAllowed(
@@ -619,6 +672,24 @@ internal object DikcizAccessibilityAutomation {
             throw DikcizAccessibilityAutomationException(
                 DikcizActorPipeline.ERROR_DENIED,
                 "Agent card actions require a real owner touch",
+            )
+        }
+        if (dikcizHiddenGestureDenied(
+                gesture = gesture,
+                allowHidden = allowHidden,
+                foregroundIsFrecency = isDikcizPackage(root.packageName?.toString()),
+                hiddenBounds = hiddenAppBoundsInScreen.map { bounds ->
+                    intArrayOf(bounds.left, bounds.top, bounds.right, bounds.bottom)
+                },
+                pixelsPerMillimetre = dockGatePixelsPerMillimetre(
+                    metrics.xdpi,
+                    metrics.densityDpi,
+                ),
+            )
+        ) {
+            throw DikcizAccessibilityAutomationException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Hidden app requires frecency/hidden authority",
             )
         }
         if (dikcizDockLongPressGestureDenied(
@@ -966,15 +1037,17 @@ internal object DikcizAccessibilityAutomation {
                     pending.node.viewIdResourceName,
                     pending.agentCardsRedacted,
                 )
-            val hiddenRedacted = hiddenTexts.isNotEmpty() &&
-                listOfNotNull(
-                    pending.node.text?.toString(),
-                    pending.node.contentDescription?.toString(),
-                ).any { text ->
-                    hiddenTexts.any { needle ->
-                        needle.isNotBlank() && text.contains(needle)
-                    }
-                }
+            val hiddenRedacted = dikcizAccessibilityNodeHiddenRedacted(
+                ownTextReferencesHidden = hiddenTexts.isNotEmpty() &&
+                    dikcizTextReferencesHidden(
+                        listOfNotNull(
+                            pending.node.text?.toString(),
+                            pending.node.contentDescription?.toString(),
+                        ),
+                        hiddenTexts,
+                    ),
+                parentHiddenRedacted = pending.hiddenRedacted,
+            )
             nodes.put(
                 pending.node.toDocument(
                     pending.id,
@@ -995,6 +1068,7 @@ internal object DikcizAccessibilityAutomation {
                         pending.depth + NEXT_DEPTH,
                         dockRedacted,
                         agentCardsRedacted,
+                        hiddenRedacted,
                     ),
                 )
             }
@@ -1164,6 +1238,61 @@ internal object DikcizAccessibilityAutomation {
         return false
     }
 
+    /**
+     * True when this node, an ancestor, or a descendant names a
+     * hidden app (published texts), or its bounds intersect a
+     * published hidden bound. Ancestor/descendant checks cover
+     * container nodes whose label lives on a child.
+     */
+    private fun AccessibilityNodeInfo.referencesHiddenApp(): Boolean {
+        if (hiddenAppTexts.isEmpty() && hiddenAppBoundsInScreen.isEmpty()) {
+            return false
+        }
+        var current: AccessibilityNodeInfo? = this
+        var depth = 0
+        while (current != null && depth <= MAXIMUM_NODE_DEPTH) {
+            if (dikcizTextReferencesHidden(
+                    listOfNotNull(
+                        current.text?.toString(),
+                        current.contentDescription?.toString(),
+                    ),
+                    hiddenAppTexts,
+                )
+            ) {
+                return true
+            }
+            current = current.parent
+            depth += 1
+        }
+        val bounds = Rect()
+        getBoundsInScreen(bounds)
+        if (hiddenAppBoundsInScreen.any { Rect.intersects(it, bounds) }) {
+            return true
+        }
+        // Descendants (bounded walk).
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(this)
+        var visited = 0
+        while (queue.isNotEmpty() && visited < MAXIMUM_NODE_COUNT) {
+            val node = queue.removeFirst()
+            visited += 1
+            if (dikcizTextReferencesHidden(
+                    listOfNotNull(
+                        node.text?.toString(),
+                        node.contentDescription?.toString(),
+                    ),
+                    hiddenAppTexts,
+                )
+            ) {
+                return true
+            }
+            repeat(node.childCount) { index ->
+                node.getChild(index)?.let(queue::add)
+            }
+        }
+        return false
+    }
+
     /** True for the dock container and every node inside it. */
     private fun AccessibilityNodeInfo.isInDockSubtree(): Boolean {
         var current: AccessibilityNodeInfo? = this
@@ -1199,6 +1328,7 @@ internal object DikcizAccessibilityAutomation {
         val depth: Int,
         val dockRedacted: Boolean = false,
         val agentCardsRedacted: Boolean = false,
+        val hiddenRedacted: Boolean = false,
     )
 
     private data class AccessibilitySnapshotDescriptor(

@@ -405,19 +405,14 @@ internal object DikcizRemotePolicy {
     }
 
     /**
-     * Remote hidden-app authority: the T3 bundles that include
-     * frecency/hidden reads, explicit command.frecencyGet, or the
-     * all-operations explicit catalogue grant (whose documented scope
-     * is all accepted arguments). Sort-specific explicit grants and
-     * every pre-T3 bundle are excluded.
+     * Remote hidden-app authority delegates to the one predicate,
+     * [DikcizActorPipeline.maySeeHidden]; see its documentation for
+     * the bundle list and the command.appCatalogue / configGet
+     * decisions. This wrapper exists only so remote call sites name
+     * their access object, never to re-derive the rule.
      */
     fun maySeeHiddenRemote(access: DikcizRemoteAccess): Boolean =
-        access.isOwner ||
-            PERMISSION_APPS_READ_V3 in access.permissions ||
-            PERMISSION_LAUNCHER_READ_V3 in access.permissions ||
-            PERMISSION_LAUNCHER_EDIT_V4 in access.permissions ||
-            "command.frecencyGet" in access.permissions ||
-            "command.appCatalogue" in access.permissions
+        DikcizActorPipeline.maySeeHidden(DikcizActor.token(access))
 
     private fun resourceBundle(
         access: DikcizRemoteAccess,

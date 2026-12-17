@@ -11,34 +11,71 @@ internal object DikcizWebWidgetContext {
         // Isolation: a widget sees its own state/itemStates/storagePath;
         // every other widget is metadata only (id/title/cell/type), so
         // placed content cannot read another widget's persisted state.
-        return widgetDocument(page, widget)
-            .put(FIELD_PAGE, pageDocument(page, widget.id))
-            .put(FIELD_PAGES, pageMap(configuration, widget.id))
+        // Placed content never holds hidden authority: hidden
+        // placed widgets redact title/memberCount here too.
+        val hidden = configuration.frecency.hiddenPackages
+        return widgetDocument(page, widget, hiddenPackages = hidden)
+            .put(FIELD_PAGE, pageDocument(page, widget.id, hidden))
+            .put(FIELD_PAGES, pageMap(configuration, widget.id, hidden))
     }
 
-    fun pageMap(configuration: HomeConfiguration, selfWidgetId: String? = null): JSONObject {
+    /**
+     * Page map for homeGet / widget context. [hiddenPackages] is
+     * the set to redact for this caller (empty for hidden-authority
+     * actors): placed hidden app/provider widgets lose their title
+     * (custom titles included) and group memberCount counts only
+     * visible members, so counts do not leak hidden membership.
+     */
+    fun pageMap(
+        configuration: HomeConfiguration,
+        selfWidgetId: String? = null,
+        hiddenPackages: Set<String> = emptySet(),
+    ): JSONObject {
         val pages = JSONObject()
         configuration.pages.forEach { page ->
-            val document = pageDocument(page, selfWidgetId)
+            val document = pageDocument(page, selfWidgetId, hiddenPackages)
             pages.put(page.id, document)
             pages.put(pageAddress(page), JSONObject(document.toString()))
         }
         val homePage = configuration.pages.first { page -> page.id == configuration.homePageID }
-        pages.put(HOME_PAGE_ALIAS, JSONObject(pageDocument(homePage, selfWidgetId).toString()))
+        pages.put(
+            HOME_PAGE_ALIAS,
+            JSONObject(pageDocument(homePage, selfWidgetId, hiddenPackages).toString()),
+        )
         return pages
+    }
+
+    /** Whether this placed widget names a hidden package. */
+    fun widgetNamesHidden(widget: HomeWidget, hiddenPackages: Set<String>): Boolean =
+        when (widget) {
+            is AppHomeWidget ->
+                dikcizPackageOfComponent(widget.component) in hiddenPackages
+            is ProviderHomeWidget ->
+                dikcizPackageOfComponent(widget.provider) in hiddenPackages
+            else -> false
+        }
+
+    /** Visible group members under a redaction set. */
+    fun visibleGroupComponents(
+        widget: AppGroupHomeWidget,
+        hiddenPackages: Set<String>,
+    ): List<String> = widget.components.filter { component ->
+        dikcizPackageOfComponent(component) !in hiddenPackages
     }
 
     fun widgetDocument(
         page: HomePage,
         widget: HomeWidget,
         includeState: Boolean = true,
+        hiddenPackages: Set<String> = emptySet(),
     ): JSONObject {
+        val redactTitle = widgetNamesHidden(widget, hiddenPackages)
         return JSONObject()
             .put(FIELD_ADDRESS, page.scriptWidgetAddress(widget).persistedValue)
             .put(FIELD_ENABLED, widget.enabled)
             .put(FIELD_ID, widget.id)
             .put(FIELD_CELL, cellDocument(widget.cell))
-            .put(FIELD_TITLE, widget.title)
+            .put(FIELD_TITLE, if (redactTitle) JSONObject.NULL else widget.title)
             .put(FIELD_TYPE, widget.typeReferenceValue())
             .also { document ->
                 when (widget) {
@@ -50,7 +87,10 @@ internal object DikcizWebWidgetContext {
                     } else {
                         document
                     }
-                    is AppGroupHomeWidget -> document.put(FIELD_MEMBER_COUNT, widget.components.size)
+                    is AppGroupHomeWidget -> document.put(
+                        FIELD_MEMBER_COUNT,
+                        visibleGroupComponents(widget, hiddenPackages).size,
+                    )
                     is AppHomeWidget,
                     is ProviderHomeWidget,
                     is ScriptDashboardHomeWidget,
@@ -59,12 +99,17 @@ internal object DikcizWebWidgetContext {
             }
     }
 
-    private fun pageDocument(page: HomePage, selfWidgetId: String? = null): JSONObject {
+    private fun pageDocument(
+        page: HomePage,
+        selfWidgetId: String? = null,
+        hiddenPackages: Set<String> = emptySet(),
+    ): JSONObject {
         val widgets = JSONObject()
         page.widgets.forEach { widget ->
             val document = widgetDocument(
                 page, widget,
                 includeState = selfWidgetId == null || widget.id == selfWidgetId,
+                hiddenPackages = hiddenPackages,
             )
             widgets.put(widget.id, document)
             widgets.put(page.scriptWidgetAddress(widget).persistedValue, JSONObject(document.toString()))

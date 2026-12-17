@@ -786,6 +786,8 @@ internal class DikcizAutomationControlPlane(
                             redactAgentCards =
                                 !DikcizActorPipeline
                                     .mayReadAgentCardsOnScreen(actor),
+                            redactHidden =
+                                !DikcizActorPipeline.maySeeHidden(actor),
                         ).toString(),
                     )
                 }.getOrNull()

@@ -144,18 +144,42 @@ internal object DikcizStateSnapshot {
                 val recent = apps.optJSONArray("recentlyInstalled")
                 if (recent != null) {
                     val kept = JSONArray()
+                    var removed = 0
                     for (index in 0 until recent.length()) {
                         val entry = recent.optJSONObject(index) ?: continue
                         if (entry.optString("package") !in hiddenPackages) {
                             kept.put(entry)
+                        } else {
+                            removed += 1
                         }
                     }
                     apps.put("recentlyInstalled", kept)
+                    // Counts adjust with removals: a stale
+                    // launchableCount would leak how many hidden
+                    // apps were in the captured set.
+                    if (removed > 0 && apps.has("launchableCount")) {
+                        apps.put(
+                            "launchableCount",
+                            (apps.optInt("launchableCount") - removed)
+                                .coerceAtLeast(kept.length()),
+                        )
+                    }
                 }
             }
             result.optJSONObject("notifications")?.let { notifications ->
                 notifications.optJSONObject("byPackage")?.let { byPackage ->
-                    hiddenPackages.forEach { byPackage.remove(it) }
+                    var removedCount = 0
+                    hiddenPackages.forEach { packageName ->
+                        removedCount += byPackage.optInt(packageName)
+                        byPackage.remove(packageName)
+                    }
+                    if (removedCount > 0 && notifications.has("count")) {
+                        notifications.put(
+                            "count",
+                            (notifications.optInt("count") - removedCount)
+                                .coerceAtLeast(0),
+                        )
+                    }
                 }
             }
             result.optJSONObject("foreground")?.let { foreground ->

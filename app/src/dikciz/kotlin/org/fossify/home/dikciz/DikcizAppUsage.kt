@@ -158,6 +158,10 @@ internal data class DikcizAppUsage(
             windowDays: Int,
             includePrevious: Boolean,
             previousWindowDays: Int = windowDays,
+            // Last-used lookback for unusedSince: at least
+            // max(windowDays, unusedSinceDays), so an app used just
+            // outside the analytics window is not reported never-used.
+            lookbackDays: Int = windowDays,
         ): DikcizDetailedUsage {
             if (DikcizDeviceAccess.state(context, DikcizDeviceAccessRequirement.UsageAccess) !=
                 DikcizDeviceAccessState.Granted
@@ -170,14 +174,19 @@ internal data class DikcizAppUsage(
             val windowMilliseconds = windowDays.coerceIn(1, 90) * DAY_MILLISECONDS
             val begin = now - windowMilliseconds
             val previousBegin = begin - previousWindowDays.coerceIn(1, 90) * DAY_MILLISECONDS
+            val lookbackBegin = now -
+                lookbackDays.coerceIn(1, 365) * DAY_MILLISECONDS
             return try {
-                val scanBegin = if (includePrevious) previousBegin else begin
+                val scanBegin = minOf(
+                    if (includePrevious) previousBegin else begin,
+                    lookbackBegin,
+                )
                 var effectiveBegin = scanBegin
-                var launchesByDay: Map<String, Map<Long, Int>> = emptyMap()
+                var resumeEvents: List<Pair<String, Long>> = emptyList()
                 var lastResumed: Map<String, Long> = emptyMap()
                 var truncated = false
                 while (true) {
-                    val byDay = mutableMapOf<String, MutableMap<Long, Int>>()
+                    val scanned = mutableListOf<Pair<String, Long>>()
                     val resumed = mutableMapOf<String, Long>()
                     val events = manager.queryEvents(effectiveBegin, now)
                     val event = UsageEvents.Event()
@@ -192,14 +201,12 @@ internal data class DikcizAppUsage(
                         processed += 1
                         if (event.eventType != UsageEvents.Event.ACTIVITY_RESUMED) continue
                         val packageName = event.packageName ?: continue
-                        val day = event.timeStamp / DAY_MILLISECONDS
-                        val days = byDay.getOrPut(packageName) { mutableMapOf() }
-                        days[day] = (days[day] ?: 0) + 1
+                        scanned += packageName to event.timeStamp
                         if (event.timeStamp > (resumed[packageName] ?: 0L)) {
                             resumed[packageName] = event.timeStamp
                         }
                     }
-                    launchesByDay = byDay
+                    resumeEvents = scanned
                     lastResumed = resumed
                     truncated = capped
                     if (!capped || now - effectiveBegin <= DAY_MILLISECONDS) break
@@ -218,11 +225,17 @@ internal data class DikcizAppUsage(
                     from: Long,
                     until: Long,
                 ): Map<String, DikcizAppSignals> {
-                    val packages = aggregate.keys + launchesByDay.keys
+                    // Boundary-day attribution by event time: the
+                    // day bucket containing `from` starts before the
+                    // window, so bucket-start filtering dropped this
+                    // window's boundary-day launches into the
+                    // previous window (and vice versa).
+                    val byDay = DikcizUsageAnalytics.launchesByDay(
+                        resumeEvents, from, until,
+                    )
+                    val packages = aggregate.keys + byDay.keys
                     return packages.associateWith { packageName ->
-                        val days = launchesByDay[packageName].orEmpty().filterKeys { day ->
-                            day * DAY_MILLISECONDS in from until until
-                        }
+                        val days = byDay[packageName].orEmpty()
                         val stats = aggregate[packageName]
                         DikcizAppSignals(
                             packageName = packageName,
@@ -246,6 +259,9 @@ internal data class DikcizAppUsage(
                         emptyMap()
                     },
                     truncated = truncated,
+                    lastUsedByPackage = lastResumed.filterValues {
+                        it >= lookbackBegin
+                    },
                 )
             } catch (_: SecurityException) {
                 DikcizDetailedUsage(false, "usage_access_required", emptyMap(), emptyMap(), false)
@@ -272,4 +288,9 @@ internal data class DikcizDetailedUsage(
     val previous: Map<String, DikcizAppSignals>,
     /** Launch counts cover a shorter span than requested (event cap). */
     val truncated: Boolean,
+    /**
+     * Most recent resume per package within the requested lookback
+     * (may extend beyond the current window; unusedSince only).
+     */
+    val lastUsedByPackage: Map<String, Long> = emptyMap(),
 )

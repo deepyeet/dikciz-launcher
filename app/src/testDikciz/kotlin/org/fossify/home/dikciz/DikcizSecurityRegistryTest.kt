@@ -116,7 +116,16 @@ class DikcizSecurityRegistryTest {
             } else {
                 "commandDataWrite.$domain"
             }
-            assertEquals(expected, cell.scriptGrant)
+            // G1 epoch carve-out (0.43.1): T3 frecency reads stay in the
+            // DATA_READ.usage resource bucket but ride the dedicated
+            // commandFrecencyRead script grant, so pre-existing
+            // commandDataRead.usage scripts gain nothing.
+            val epochExpected = if (cell.scriptGrant == "commandFrecencyRead") {
+                "commandFrecencyRead"
+            } else {
+                expected
+            }
+            assertEquals(epochExpected, cell.scriptGrant)
             // Carve-out (coordinator decision): DATA_READ.appInventory and
             // DATA_READ.deviceTelemetry are intended widget/custom access —
             // launcher widgets need the app list/icons and device status.

@@ -320,9 +320,14 @@ class DikcizT3Test {
         assertTrue(DikcizActorPipeline.allowsCommand(
             widget, "appCatalogue", JSONObject().put("sort", "label")))
 
+        // G1 (0.43.1): usage bucket alone no longer opens explain;
+        // the dedicated commandFrecencyRead bucket does.
         val usageScript = DikcizActor.script("u", setOf("commandDataRead.usage"))
-        assertTrue(DikcizActorPipeline.allowsCommand(
+        assertFalse(DikcizActorPipeline.allowsCommand(
             usageScript, "frecencyExplain", JSONObject()))
+        val readScript = DikcizActor.script("r", setOf("commandFrecencyRead"))
+        assertTrue(DikcizActorPipeline.allowsCommand(
+            readScript, "frecencyExplain", JSONObject()))
         assertFalse(DikcizActorPipeline.allowsCommand(
             usageScript, "frecencyExplain",
             JSONObject().put("includeHidden", true)))

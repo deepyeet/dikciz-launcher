@@ -4333,7 +4333,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val page = configuration.selectedPage() ?: return
         val semanticID = appGroupSemanticID(widget.id)
         val tile = cachedPageAutomationViews[page.id]?.get(semanticID) as? AppGroupTile ?: return
-        val applications = tile.applications
+        // Hidden members leave the group dialog like the preview;
+        // showing them here leaked them to snapshot/screenshot
+        // actors and contradicted the preview count.
+        val hidden = hiddenPackages()
+        val applications = tile.applications.filter {
+            it.component.packageName !in hidden
+        }
         val visibleArea = Rect().also(pageCanvasHost::getWindowVisibleDisplayFrame)
         val margin = densityPixels(APP_GROUP_PANEL_MARGIN_DP)
         visibleArea.inset(margin, margin)
@@ -5189,6 +5195,35 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         homeConfiguration?.frecency?.hiddenPackages ?: emptySet()
 
     /**
+     * Placed widgets whose identity is a hidden package, resolved
+     * from configuration — not from rendered text. A custom title
+     * ("Bank" renamed to "Notes") defeats label/package text
+     * matching, so snapshot redaction, screenshot masking and tap
+     * gating must resolve widget semantic IDs back to their
+     * component/provider package.
+     */
+    private fun hiddenPlacedWidgetIDs(): Set<String> {
+        val configuration = homeConfiguration ?: return emptySet()
+        val hidden = configuration.frecency.hiddenPackages
+        if (hidden.isEmpty()) return emptySet()
+        return configuration.pages.flatMap { it.widgets }
+            .filter { DikcizWebWidgetContext.widgetNamesHidden(it, hidden) }
+            .map { it.id }
+            .toSet()
+    }
+
+    /** Custom titles of hidden placed widgets (masking needles). */
+    private fun hiddenPlacedWidgetTitles(): List<String> {
+        val configuration = homeConfiguration ?: return emptySet<String>().toList()
+        val hidden = configuration.frecency.hiddenPackages
+        if (hidden.isEmpty()) return emptyList()
+        return configuration.pages.flatMap { it.widgets }
+            .filter { DikcizWebWidgetContext.widgetNamesHidden(it, hidden) }
+            .map { it.title }
+            .filter { it.isNotBlank() }
+    }
+
+    /**
      * Whether a semantic node names a hidden app, by ID or by the
      * view's own text. Semantic IDs embed components for drawer,
      * group members, chrome app shortcuts and command entries, so
@@ -5201,6 +5236,19 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         if (hidden.isEmpty()) return false
         if (semanticID.startsWith(SEMANTIC_HIDDEN_APP_UNHIDE_PREFIX)) return true
         if (hidden.any { semanticID.contains(it) }) return true
+        // Placed widget IDs (widget:<id>[:action...], appearance and
+        // editor variants embed the id too): resolve from config so
+        // a custom title cannot evade masking/redaction/tap gating.
+        val hiddenWidgetIDs = hiddenPlacedWidgetIDs()
+        if (hiddenWidgetIDs.any { widgetID ->
+                semanticID == widgetSemanticID(widgetID) ||
+                    semanticID.startsWith("${widgetSemanticID(widgetID)}$SEMANTIC_WIDGET_ACTION_SEPARATOR") ||
+                    semanticID.contains(":$widgetID:") ||
+                    semanticID.endsWith(":$widgetID")
+            }
+        ) {
+            return true
+        }
         val texts = listOfNotNull(
             view?.contentDescription?.toString(),
             (view as? TextView)?.text?.toString(),
@@ -5208,7 +5256,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         if (texts.isEmpty()) return false
         val hiddenLabels = launchableApps()
             .filter { it.component.packageName in hidden }
-            .map { it.label }
+            .map { it.label } + hiddenPlacedWidgetTitles()
         return texts.any { text ->
             hidden.any { text.contains(it) } ||
                 hiddenLabels.any { label ->
@@ -5605,6 +5653,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizAccessibilityAutomation.snapshot(
                 redactDock = !actorMayReadUsage(),
                 redactAgentCards = !actorMayReadAgentCardsOnScreen(),
+                redactHidden = !actorMaySeeHidden(),
             )
         } catch (exception: DikcizAccessibilityAutomationException) {
             dikcizLogger.warn(
@@ -5701,7 +5750,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun automationHomeMap(): JSONObject {
         val configuration = homeConfiguration ?: throw automationFailure(MESSAGE_CONFIGURATION_UNAVAILABLE)
-        return JSONObject().put(KEY_PAGES, DikcizWebWidgetContext.pageMap(configuration))
+        return JSONObject().put(
+            KEY_PAGES,
+            DikcizWebWidgetContext.pageMap(
+                configuration, hiddenPackages = hiddenRedactionSet(),
+            ),
+        )
     }
 
     private fun automationWidget(command: DikcizAutomationCommand): JSONObject {
@@ -5725,7 +5779,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         document.put(HomeConfigStore.WIDGET_SOURCE_KEY, homeConfigStore.htmlSourceDocument(widget))
                     }
                 }
-                is AppGroupHomeWidget -> document.put(KEY_GROUP_COMPONENTS, org.json.JSONArray(widget.components))
+                // AppGroup components already filtered by
+                // enrichedWidgetDocument; never overwrite them with
+                // the unfiltered member list (hidden leak).
                 else -> Unit
             }
         }
@@ -6484,8 +6540,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .put("pageCount", saved.pages.size)
     }
 
+    /** Hidden set to redact for the current actor (empty = authority). */
+    private fun hiddenRedactionSet(): Set<String> =
+        if (actorMaySeeHidden()) emptySet() else hiddenPackages()
+
     private fun enrichedWidgetDocument(page: HomePage, widget: HomeWidget): JSONObject {
-        val document = DikcizWebWidgetContext.widgetDocument(page, widget)
+        val document = DikcizWebWidgetContext.widgetDocument(
+            page, widget, hiddenPackages = hiddenRedactionSet(),
+        )
             .put(DikcizAutomationControlPlane.KEY_PAGE_ID, page.id)
             .put(DikcizAutomationControlPlane.KEY_LOCKED, widget.locked)
             .put(
@@ -6518,9 +6580,17 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             ?.packageName !in hidden
                 }),
             )
-            is ProviderHomeWidget -> document
-                .put(DikcizAutomationControlPlane.KEY_PROVIDER, widget.provider)
-                .put("appWidgetId", widget.appWidgetID)
+            is ProviderHomeWidget -> {
+                val isHidden = redactHidden &&
+                    dikcizPackageOfComponent(widget.provider) in hidden
+                if (isHidden) document.put(KEY_TITLE, JSONObject.NULL)
+                document
+                    .put(
+                        DikcizAutomationControlPlane.KEY_PROVIDER,
+                        if (isHidden) JSONObject.NULL else widget.provider,
+                    )
+                    .put("appWidgetId", widget.appWidgetID)
+            }
             is HtmlHomeWidget -> document.put("heightMode", widget.heightMode.persistedValue)
             is ScriptDashboardHomeWidget -> Unit
         }
@@ -6890,8 +6960,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizAutomationControlPlane.KEY_LIMIT,
             DikcizAutomationControlPlane.MAXIMUM_CATALOGUE_LIMIT,
         )
+        val hidden = if (DikcizActorPipeline.maySeeHidden(command.actor)) {
+            emptySet()
+        } else {
+            hiddenPackages()
+        }
         val providers = appWidgetManager.installedProviders
             .filter { providerInfo -> providerInfo.provider.packageName != packageName }
+            // Hidden apps' widget providers name the package too.
+            .filter { providerInfo -> providerInfo.provider.packageName !in hidden }
             .map { providerInfo ->
                 val label = widgetPickerCatalogue.providerWidgetTitle(providerInfo)
                 providerInfo to label
@@ -7340,6 +7417,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun frecencyBreakdowns(
         configuration: DikcizFrecencyConfiguration,
         applications: List<DikcizLaunchableApp>,
+        explainOrder: Boolean = false,
     ): Pair<List<DikcizFrecencyBreakdown>, DikcizDetailedUsage> {
         val (signals, detailed) = frecencySignals(configuration)
         val now = System.currentTimeMillis()
@@ -7351,39 +7429,47 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 now,
             )
         }
-        return DikcizFrecencyScoring.rank(breakdowns) to detailed
-    }
-
-    /** Scores by package for drawer/catalogue search ranking. */
-    private fun frecencyScoresByPackage(): Map<String, Double> {
-        val configuration = homeConfiguration?.frecency ?: return emptyMap()
-        if (!usageAccessGranted()) return emptyMap()
-        val (breakdowns, _) = frecencyBreakdowns(configuration, launchableApps())
-        return breakdowns.associate { it.packageName to it.score }
-    }
-
-    private fun requireHiddenAuthority(command: DikcizAutomationCommand) {
-        val actor = command.actor
-        if (actor == null || !DikcizActorPipeline.maySeeHidden(actor)) {
-            throw DikcizAutomationRequestException(
-                DikcizActorPipeline.ERROR_DENIED,
-                "includeHidden requires frecency/hidden authority",
-            )
+        val ranked = if (explainOrder) {
+            DikcizFrecencyScoring.rankExplain(breakdowns)
+        } else {
+            DikcizFrecencyScoring.rank(breakdowns)
         }
+        return ranked to detailed
     }
+
+    /**
+     * Scores + pins by package for drawer search ranking. No-usage
+     * fallback is consistent with explain/catalogue: pins and
+     * boosts still rank (scores are zero without signals), instead
+     * of silently dropping to label order.
+     */
+    private fun frecencyScoresByPackage(): Pair<Map<String, Double>, Map<String, Int>> {
+        val configuration = homeConfiguration?.frecency
+            ?: return emptyMap<String, Double>() to emptyMap()
+        val (breakdowns, _) = frecencyBreakdowns(configuration, launchableApps())
+        return breakdowns.associate { it.packageName to it.score } to
+            breakdowns.mapNotNull { breakdown ->
+                breakdown.pinIndex?.let { breakdown.packageName to it }
+            }.toMap()
+    }
+
+    private fun requireHiddenAuthority(command: DikcizAutomationCommand) =
+        DikcizActorPipeline.requireHiddenAuthority(command.actor)
 
     private fun requireScriptUsageGrant(command: DikcizAutomationCommand) {
-        // The includeHidden cells ride commandFrecency so a script can
-        // name hidden apps; the usage breakdown itself still needs
-        // the usage bucket, or commandFrecency alone would widen to
-        // behaviour data.
+        // G1 dedicated bucket: explain/analytics/frecency-sort need
+        // commandFrecencyRead for scripts. The includeHidden cells
+        // ride commandFrecency so a script can name hidden apps;
+        // the breakdown itself still needs the read bucket, or
+        // commandFrecency alone would widen to behaviour data, and
+        // pre-existing commandDataRead.usage scripts gain nothing.
         val actor = command.actor?.effective ?: return
         if (actor.kind in setOf(DikcizActorKind.Script, DikcizActorKind.Rule) &&
-            "commandDataRead.usage" !in actor.scriptGrants
+            "commandFrecencyRead" !in actor.scriptGrants
         ) {
             throw DikcizAutomationRequestException(
                 DikcizActorPipeline.ERROR_DENIED,
-                "usage breakdown requires commandDataRead.usage",
+                "usage breakdown requires commandFrecencyRead",
             )
         }
     }
@@ -7409,11 +7495,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     query, application.label, application.component.packageName,
                 )
         }
-        val (ranked, detailed) = frecencyBreakdowns(configuration, applications)
+        val (ranked, detailed) = frecencyBreakdowns(
+            configuration, applications, explainOrder = true,
+        )
         val page = ranked.drop(offset).take(limit)
         val entries = JSONArray()
+        // Non-owner privacy: coarsened daysSince/scores (see
+        // DikcizFrecencyBreakdown.toJson).
+        val coarsen = command.actor?.effective?.isOwner != true
         page.forEachIndexed { index, breakdown ->
-            entries.put(breakdown.toJson(offset + index + 1))
+            entries.put(breakdown.toJson(offset + index + 1, coarsen))
         }
         return JSONObject()
             .put(KEY_APPS, entries)
@@ -7476,6 +7567,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val detailed = DikcizAppUsage.detailed(
             applicationContext, windowDays,
             includePrevious = true, previousWindowDays = compareWindowDays,
+            // Unused lookback: max(window, unusedSinceDays).
+            lookbackDays = DikcizUsageAnalytics.lookbackDays(
+                windowDays, unusedSinceDays,
+            ),
         )
         val now = System.currentTimeMillis()
         val actor = command.actor
@@ -7485,11 +7580,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             val current: DikcizAppSignals?,
             val previous: DikcizAppSignals?,
         )
-        val rows = launchableApps()
-            .filter { application ->
+        // One row per package: components share one aggregate, so
+        // per-component rows double-counted totals.
+        val visibleRows = DikcizUsageAnalytics.dedupeByPackage(
+            launchableApps().filter { application ->
                 includeHidden ||
                     application.component.packageName !in configuration.hiddenPackages
-            }
+            },
+        ) { it.component.packageName }
             .map { application ->
                 Row(
                     application,
@@ -7497,14 +7595,29 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     detailed.previous[application.component.packageName],
                 )
             }
+        // Totals cover caller-visible packages BEFORE the
+        // unusedSince filter (documented in the tool description):
+        // a hidden app's usage must not leak through an aggregate,
+        // and a filtered page must not shrink the universe totals.
+        val totals = DikcizUsageAnalytics.totals(
+            visibleRows,
+            launches = { it.current?.launches ?: 0 },
+            foregroundMilliseconds = {
+                it.current?.foregroundMilliseconds ?: 0L
+            },
+        )
+        val rows = visibleRows
             .filter { row ->
                 if (unusedSinceDays == null) {
                     true
                 } else {
-                    val lastUsed = row.current?.lastUsedMilliseconds ?: 0L
-                    lastUsed <= 0L ||
-                        now - lastUsed >= unusedSinceDays *
-                        DikcizFrecencyScoring.DAY_MILLISECONDS
+                    DikcizUsageAnalytics.isUnused(
+                        detailed.lastUsedByPackage[
+                            row.application.component.packageName
+                        ] ?: row.current?.lastUsedMilliseconds ?: 0L,
+                        unusedSinceDays,
+                        now,
+                    )
                 }
             }
             .sortedWith(
@@ -7513,33 +7626,34 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     .thenBy(String.CASE_INSENSITIVE_ORDER) { it.application.label }
                     .thenBy { it.application.component.flattenToString() },
             )
-        // Totals cover only caller-visible apps: a hidden app's usage
-        // must not leak through an aggregate to a scoped caller.
-        var totalLaunches = 0
-        var totalForeground = 0L
-        rows.forEach { row ->
-            totalLaunches += row.current?.launches ?: 0
-            totalForeground += row.current?.foregroundMilliseconds ?: 0L
-        }
         val page = rows.drop(offset).take(limit)
         val entries = JSONArray()
         page.forEach { row ->
             val current = row.current
             val previous = row.previous
-            val lastUsed = current?.lastUsedMilliseconds ?: 0L
-            // Scoped callers get day-coarsened last-used; exact
-            // timestamps are owner-only. No raw events either way.
+            val lastUsed = maxOf(
+                current?.lastUsedMilliseconds ?: 0L,
+                detailed.lastUsedByPackage[
+                    row.application.component.packageName
+                ] ?: 0L,
+            )
+            // Non-owner privacy: day-coarsened last-used AND
+            // first-install; exact timestamps are owner-only.
             val reportedLastUsed = when {
                 lastUsed <= 0L -> JSONObject.NULL
                 owner -> lastUsed
-                else -> lastUsed - lastUsed %
-                    DikcizFrecencyScoring.DAY_MILLISECONDS
+                else -> DikcizUsageAnalytics.coarsenToDay(lastUsed)
             }
-            val firstInstall = runCatching {
+            val firstInstallRaw = runCatching {
                 packageManager.getPackageInfo(
                     row.application.component.packageName, NO_PACKAGE_FLAGS,
                 ).firstInstallTime
             }.getOrNull()
+            val firstInstall = when {
+                firstInstallRaw == null -> null
+                owner -> firstInstallRaw
+                else -> DikcizUsageAnalytics.coarsenToDay(firstInstallRaw)
+            }
             entries.put(JSONObject()
                 .put(KEY_PACKAGE_NAME, row.application.component.packageName)
                 .put(KEY_LABEL, row.application.label.take(MAXIMUM_APP_LABEL_CHARACTERS))
@@ -7583,9 +7697,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .put("windowDays", windowDays)
             .put("compareWindowDays", compareWindowDays)
             .put("totals", JSONObject()
-                .put("launches", totalLaunches)
-                .put("foregroundMinutes", totalForeground / 60_000.0)
-                .put("appCount", rows.size))
+                .put("launches", totals.launches)
+                .put(
+                    "foregroundMinutes",
+                    totals.foregroundMilliseconds / 60_000.0,
+                )
+                .put("appCount", totals.appCount))
     }
 
     private fun listenerKeepaliveDocument(): JSONObject {
@@ -7692,7 +7809,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val savedPage = homeConfiguration?.pages?.first { candidate -> candidate.id == page.id }
             ?: throw automationFailure(MESSAGE_CONFIGURATION_UNAVAILABLE)
         val savedWidget = savedPage.widgets.first { candidate -> candidate.id == widget.id }
-        return DikcizWebWidgetContext.widgetDocument(savedPage, savedWidget)
+        return DikcizWebWidgetContext.widgetDocument(
+            savedPage, savedWidget, hiddenPackages = hiddenRedactionSet(),
+        )
     }
 
     private fun requestedAutomationCell(command: DikcizAutomationCommand): DikcizGridRectangle? {
@@ -8407,19 +8526,24 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     ),
                 )
             } == true)
-        val scores: Map<String, Double> = if (frecencyAllowed) {
-            val (breakdowns, _) = frecencyBreakdowns(frecency, matching)
-            breakdowns.associate { it.component to it.score }
+        val breakdowns = if (frecencyAllowed) {
+            frecencyBreakdowns(frecency, matching).first
         } else {
-            emptyMap()
+            emptyList()
         }
+        val scores: Map<String, Double> =
+            breakdowns.associate { it.component to it.score }
         val applications = when {
-            sort == "frecency" -> matching.sortedWith(
-                compareByDescending<DikcizLaunchableApp> { application ->
-                    scores[application.component.flattenToString()] ?: 0.0
-                }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.label }
-                    .thenBy { it.component.flattenToString() },
-            )
+            // Frequent surface: pins first in config order, then
+            // score; excluded packages removed (hidden already
+            // filtered unless includeHidden was authorized).
+            sort == "frecency" -> {
+                val byComponent = matching.associateBy {
+                    it.component.flattenToString()
+                }
+                breakdowns.filter { !it.excluded }
+                    .mapNotNull { byComponent[it.component] }
+            }
             sort == "foreground" && usage.available -> matching.sortedWith(
                 compareByDescending<DikcizLaunchableApp> { application ->
                     usage.foregroundMilliseconds[application.component.packageName] ?: 0L
@@ -8432,6 +8556,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     it.component.packageName to
                         (scores[it.component.flattenToString()] ?: 0.0)
                 },
+                breakdowns.mapNotNull { breakdown ->
+                    breakdown.pinIndex?.let {
+                        breakdown.packageName to it
+                    }
+                }.toMap(),
             )
             else -> {
                 // launchableApps is already label-sorted; a foreground sort
@@ -8457,9 +8586,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     JSONObject.NULL
                 })
             if (sort == "frecency") {
+                val rawScore =
+                    scores[application.component.flattenToString()] ?: 0.0
                 entry.put(
                     "frecencyScore",
-                    scores[application.component.flattenToString()] ?: 0.0,
+                    // Non-owner scores coarsen like explain.
+                    if (command.actor?.effective?.isOwner == true) {
+                        rawScore
+                    } else {
+                        DikcizFrecencyScoring.coarsenScore(rawScore)
+                    },
                 )
             }
             if (maySeeHidden) {
@@ -8613,6 +8749,74 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             canvas.translate((overlayLocation[0] - rootLocation[0]).toFloat(), (overlayLocation[1] - rootLocation[1]).toFloat())
             overlay.draw(canvas)
             canvas.restore()
+            // The dialog overlay draws AFTER home masking, so a
+            // dialog naming a hidden app (app actions, hidden-apps
+            // list, group contents, editor) would re-leak it in
+            // pixels. Mask the whole dialog when its rendered text
+            // references a hidden package/label/custom title, and
+            // mask any registered hidden views inside it.
+            if (!actorMaySeeHidden() && hiddenPackages().isNotEmpty()) {
+                val needles = hiddenPackages().toList() +
+                    launchableApps()
+                        .filter { it.component.packageName in hiddenPackages() }
+                        .map { it.label } + hiddenPlacedWidgetTitles()
+                val texts = mutableListOf<String>()
+                fun collect(view: View) {
+                    view.contentDescription?.toString()?.let(texts::add)
+                    (view as? TextView)?.text?.toString()?.let(texts::add)
+                    if (view is ViewGroup) {
+                        for (index in 0 until view.childCount) {
+                            collect(view.getChildAt(index))
+                        }
+                    }
+                }
+                collect(overlay)
+                val paint = android.graphics.Paint().apply {
+                    color = android.graphics.Color.BLACK
+                }
+                if (dikcizTextReferencesHidden(texts, needles)) {
+                    val rect = dikcizDockMaskRect(
+                        overlayLocation[0] - rootLocation[0],
+                        overlayLocation[1] - rootLocation[1],
+                        overlayLocation[0] - rootLocation[0] + overlay.width,
+                        overlayLocation[1] - rootLocation[1] + overlay.height,
+                        source.width,
+                        source.height,
+                    )
+                    if (rect != null) {
+                        canvas.drawRect(
+                            rect[0].toFloat(), rect[1].toFloat(),
+                            rect[2].toFloat(), rect[3].toFloat(), paint,
+                        )
+                    }
+                } else {
+                    automationViews.entries
+                        .filter { (id, view) ->
+                            view.visibility == View.VISIBLE && view.width > 0 &&
+                                referencesHiddenApp(id, view)
+                        }
+                        .map { it.value }
+                        .distinct()
+                        .forEach { maskView ->
+                            val location = IntArray(2)
+                            maskView.getLocationOnScreen(location)
+                            val rect = dikcizDockMaskRect(
+                                location[0] - rootLocation[0],
+                                location[1] - rootLocation[1],
+                                location[0] - rootLocation[0] + maskView.width,
+                                location[1] - rootLocation[1] + maskView.height,
+                                source.width,
+                                source.height,
+                            )
+                            if (rect != null) {
+                                canvas.drawRect(
+                                    rect[0].toFloat(), rect[1].toFloat(),
+                                    rect[2].toFloat(), rect[3].toFloat(), paint,
+                                )
+                            }
+                        }
+                }
+            }
         }
         return encodeAutomationScreenshot(source)
     }
@@ -8902,6 +9106,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      */
     private fun publishHiddenAppProtection() {
         val hidden = hiddenPackages()
+        // Keep the fail-closed last-known cache current.
+        homeConfiguration?.let {
+            DikcizHiddenApps.remember(it.frecency.hiddenPackages)
+        }
         if (hidden.isEmpty()) {
             DikcizAccessibilityAutomation.publishHiddenApps(
                 emptyList(), emptyList(),
@@ -8910,7 +9118,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         val labels = launchableApps()
             .filter { it.component.packageName in hidden }
-            .map { it.label }
+            .map { it.label } + hiddenPlacedWidgetTitles()
         val bounds = automationViews.entries
             .filter { (id, view) ->
                 view.visibility == View.VISIBLE && view.width > 0 &&
@@ -10149,14 +10357,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             val (breakdowns, detailed) = frecencyBreakdowns(frecency, applications)
             usageAvailable = detailed.available
-            rankedPackages = if (detailed.available) {
-                // One entry per package: the best-ranked component.
-                breakdowns.filter { !it.excluded && !it.hidden }
-                    .distinctBy { it.packageName }
-                    .map { it.packageName }
-            } else {
-                emptyList()
-            }
+            // Pins render without usage; non-pins need a positive
+            // score (score floor). See dockPackages.
+            rankedPackages = DikcizFrecencyScoring.dockPackages(
+                breakdowns, detailed.available,
+            )
         } else {
             val usage = DikcizAppUsage.dockSamples(applicationContext)
             usageAvailable = usage.available
@@ -10516,11 +10721,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // Scores compute off the open path; until they land, search
         // ranks by label. The dock executor is the usage-scan lane.
         appDrawer.frecencyScores = emptyMap()
+        appDrawer.frecencyPins = emptyMap()
         dockExecutor.execute {
-            val scores = runCatching { frecencyScoresByPackage() }
-                .getOrElse { emptyMap() }
+            val (scores, pins) = runCatching { frecencyScoresByPackage() }
+                .getOrElse { emptyMap<String, Double>() to emptyMap() }
             mainHandler.post {
-                if (appDrawer.isOpen) appDrawer.frecencyScores = scores
+                if (appDrawer.isOpen) {
+                    // Setting scores re-applies the current query.
+                    appDrawer.frecencyPins = pins
+                    appDrawer.frecencyScores = scores
+                }
             }
         }
         drawerPreviousFocus = launcherContent.findFocus()
@@ -13152,7 +13362,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             setText(existingWidget?.title ?: getString(R.string.dikciz_app_group_widget_title))
             setSelectAllOnFocus(true)
         }
-        val selectableApplications = launchableApps().mapNotNull { application ->
+        val hidden = configuration.frecency.hiddenPackages
+        val selectableApplications = launchableApps()
+            .filter { it.component.packageName !in hidden }
+            .mapNotNull { application ->
             val component = application.component.flattenToShortString()
             if (component.length > configuration.limits.maxComponentCharacters) {
                 null

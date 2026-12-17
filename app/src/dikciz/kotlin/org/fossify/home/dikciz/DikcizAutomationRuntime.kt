@@ -853,6 +853,7 @@ internal class DikcizAutomationRuntime(
                 redactDock = !DikcizActorPipeline.mayReadUsage(actor),
                 redactAgentCards =
                     !DikcizActorPipeline.mayReadAgentCardsOnScreen(actor),
+                redactHidden = !DikcizActorPipeline.maySeeHidden(actor),
             )
         } catch (exception: DikcizAccessibilityAutomationException) {
             logger.warn(EVENT_ACCESSIBILITY_SNAPSHOT_UNAVAILABLE, mapOf(FIELD_REASON to exception.code))

@@ -43,6 +43,10 @@ internal object DikcizImageStreams {
             !DikcizActorPipeline.mayReadAgentCardsOnScreen(
                 DikcizActorContext.current(),
             )
+        // Hidden-app pixels mask unless the starting actor held
+        // hidden authority (the one predicate).
+        val maskHidden =
+            !DikcizActorPipeline.maySeeHidden(DikcizActorContext.current())
         val started = SystemClock.elapsedRealtime()
         val ready = CountDownLatch(1)
         val replay = DikcizBoundedReplay(request.optInt("bufferBytes", 1048576), request.optInt("maximumEvents", 16))
@@ -190,6 +194,7 @@ internal object DikcizImageStreams {
                 } else DikcizAccessibilityAutomation.screenshot(
                         maskDock = session.maskDock,
                         maskAgentCards = session.maskAgentCards,
+                        maskHidden = session.maskHidden,
                     )
                 val scale = minOf(1.0, maximum.toDouble() / maxOf(original.width, original.height))
                 var image = if (scale < 1.0) Bitmap.createScaledBitmap(original,

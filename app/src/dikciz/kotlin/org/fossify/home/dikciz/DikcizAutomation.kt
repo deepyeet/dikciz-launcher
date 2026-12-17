@@ -329,6 +329,15 @@ internal enum class DikcizAutomationActionCapability(
     // its own bucket; riding commandLauncher/commandLauncherChrome
     // would silently widen existing scripts to the hide list.
     CommandFrecency("commandFrecency"),
+    // T3 review (G1): explain/analytics and the catalogue frecency
+    // sort are new behaviour-data reads. Riding the pre-existing
+    // commandDataRead.usage bucket would silently widen every
+    // existing usage script to them, so they get a dedicated read
+    // bucket. commandFrecency (model/hide list) and
+    // commandFrecencyRead (breakdown/analytics) are separate: a
+    // script needs the read bucket for the numbers and
+    // commandFrecency additionally for includeHidden variants.
+    CommandFrecencyRead("commandFrecencyRead"),
     ;
 
     companion object {

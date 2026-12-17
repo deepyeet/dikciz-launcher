@@ -57,8 +57,20 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     private var applications: List<DikcizLaunchableApp> = emptyList()
     private var visibleApplications: List<DikcizLaunchableApp> = emptyList()
 
-    /** Frecency scores by package for search ranking; empty = label order. */
+    /**
+     * Frecency scores by package for search ranking. Setting them
+     * re-applies the current query: scores arrive asynchronously
+     * after open, and a query typed before they land must re-rank
+     * instead of keeping label order until the next keystroke.
+     */
     var frecencyScores: Map<String, Double> = emptyMap()
+        set(value) {
+            field = value
+            if (isOpen) applyQuery(currentQuery)
+        }
+
+    /** Pin index by package; pins rank first within a match tier. */
+    var frecencyPins: Map<String, Int> = emptyMap()
 
     val currentQuery: String get() = searchInput.text?.toString().orEmpty()
 
@@ -317,6 +329,8 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         visibility = View.GONE
         applications = emptyList()
         visibleApplications = emptyList()
+        frecencyScores = emptyMap()
+        frecencyPins = emptyMap()
         adapter.notifyDataSetChanged()
     }
 
@@ -332,10 +346,16 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         }
         // Search ranking: text-match quality first, frecency within a
         // tier. Empty query keeps the alphabetical drawer.
-        visibleApplications = if (query.isBlank() || frecencyScores.isEmpty()) {
+        visibleApplications = if (query.isBlank() ||
+            (frecencyScores.isEmpty() && frecencyPins.isEmpty())
+        ) {
             matching
         } else {
-            DikcizFrecencyScoring.rankSearch(matching, query, frecencyScores)
+            // No-usage fallback: pins alone still rank, matching
+            // explain/catalogue instead of dropping to label order.
+            DikcizFrecencyScoring.rankSearch(
+                matching, query, frecencyScores, frecencyPins,
+            )
         }
         val resultCount = visibleApplications.size
         countView.text = resources.getQuantityString(
