@@ -267,7 +267,7 @@ DEV_RUN_DIND := docker run --rm --init \
 
 .PHONY: help dev-image shell lint format test audit-compose image run restart stop status \
 	device-info apk-install screenshot uiautomator-dump ui-layout uiautomator-run \
-	app-current app-start app-stop device-shell emulator-geo-fix emulator-sensor-set emulator-sms-send emulator-power-set emulator-wifi-set emulator-bluetooth-set emulator-thermal-set emulator-power-save-set emulator-device-idle-set emulator-night-mode-set emulator-device-orientation-set emulator-font-scale-set emulator-ringer-mode-set emulator-notification-policy-access-set emulator-interruption-filter-set emulator-calendar-fixture-create emulator-calendar-fixture-update emulator-calendar-fixture-delete emulator-contacts-fixture-create emulator-contacts-fixture-delete dikciz-accessibility-on dikciz-accessibility-off gradle app-build app-test app-lint \
+	app-current app-start app-stop device-shell emulator-geo-fix emulator-sensor-set emulator-sms-send emulator-power-set emulator-wifi-set emulator-bluetooth-set emulator-thermal-set emulator-power-save-set emulator-device-idle-set emulator-night-mode-set emulator-device-orientation-set emulator-font-scale-set emulator-ringer-mode-set emulator-notification-policy-access-set emulator-interruption-filter-set emulator-calendar-fixture-create emulator-calendar-fixture-update emulator-calendar-fixture-delete emulator-contacts-fixture-create emulator-contacts-fixture-delete dikciz-accessibility-on dikciz-accessibility-off gradle app-build app-test app-lint dikciz-unit-test \
 	home-role-set home-start navigation-buttons \
 	adb-pull adb-push forward unforward test-emulator test-forward test-vnc \
 	dikciz-automation-smoke dikciz-mcp-smoke dikciz-control-ready dikciz-run dikciz-reset dikciz-test dikciz-test-existing-apk dikciz-test-interrupt dikciz-test-provider-actions dikciz-test-provider-media dikciz-test-provider-weather dikciz-test-media-sessions dikciz-test-media-volume dikciz-test-bluetooth dikciz-test-thermal-status dikciz-test-power-save-mode dikciz-test-device-idle dikciz-test-night-mode dikciz-test-device-configuration dikciz-test-package-lifecycle dikciz-test-ringer-mode dikciz-test-interruption-filter dikciz-test-calendar dikciz-test-contacts dikciz-test-manual-trigger dikciz-test-phone-state dikciz-test-sms dikciz-test-send-sms dikciz-test-health-connect dikciz-test-clipboard dikciz-test-notification-action dikciz-test-script-diagnostics dikciz-test-configuration-error dikciz-test-storage-access dikciz-test-page-provisional-controls dikciz-test-remote-bearer-auth dikciz-test-system-sources dikciz-test-app-drawer-entry dikciz-test-app-drawer-search dikciz-test-app-drawer-launch dikciz-test-app-catalogue dikciz-test-app-shortcut dikciz-test-app-info dikciz-test-app-force-stop dikciz-test-launcher-control dikciz-test-home-chrome dikciz-test-control-placement dikciz-test-page-menu dikciz-test-page-search dikciz-test-app-groups dikciz-guide-capture dikciz-test-grid-placement dikciz-test-grid-page-full dikciz-test-grid-settings dikciz-test-grid-conflict dikciz-test-grid-rotation dikciz-test-widget-move dikciz-test-dialog-reachability dikciz-test-starter-cleanup dikciz-test-starter-recovery dikciz-test-accessibility dikciz-test-accessibility-third-party dikciz-upstream-compare dikciz-upstream-refresh-dry-run dikciz-upstream-refresh dikciz-test-real dikciz-test-real-existing-apk dikciz-test-real-reset dikciz-test-real-inspect dikciz-test-real-device-admin-settings dikciz-test-real-provider-inventory dikciz-test-real-configurable-provider dikciz-talkback-on dikciz-talkback-off dikciz-test-stop ensure-dev-image emulator-ready clean
@@ -287,7 +287,7 @@ release-apk: ensure-dev-image ## Build the signed Dikciz release APK into dist/ 
 dikciz-vision-fixtures: ensure-dev-image ## Regenerate deterministic OCR and QR fixtures in Docker
 	@$(DEV_RUN) python3 scripts/generate-dikciz-vision-fixtures.py
 
-test-tooling: audit-compose dikciz-command-docs-test dikciz-android-sdk-test dikciz-search-docs-test dikciz-search-docs-check ## Check lab contracts, command docs and reversible upstream refresh
+test-tooling: audit-compose dikciz-command-docs-test dikciz-android-sdk-test dikciz-search-docs-test dikciz-search-docs-check dikciz-unit-test ## Check lab contracts, command docs, Dikciz unit tests and reversible upstream refresh
 	@$(DEV_RUN) bash scripts/test-upstream-refresh.sh
 check-images: emulator-ready ## Check both local lab images, installing the pinned release once the SDK license is accepted
 build: GRADLE_TASK := :app:assembleDikcizDebug
@@ -321,8 +321,12 @@ gradle: ensure-dev-image ## Run GRADLE_TASK in ANDROID_PROJECT through its check
 app-build: GRADLE_TASK := :app:assembleCoreDebug
 app-build: gradle ## Build the default Fossify-compatible debug APK
 
-app-test: GRADLE_TASK := :app:testCoreDebugUnitTest
-app-test: gradle ## Run the default Fossify-compatible local Kotlin tests
+app-test: ## Run Fossify core and Dikciz local Kotlin tests
+	@$(MAKE) --no-print-directory gradle GRADLE_TASK=:app:testCoreDebugUnitTest
+	@$(MAKE) --no-print-directory gradle GRADLE_TASK=:app:testDikcizDebugUnitTest
+
+dikciz-unit-test: GRADLE_TASK := :app:testDikcizDebugUnitTest
+dikciz-unit-test: gradle ## Run Dikciz JVM unit tests (security registry, denial matrix, attenuation)
 
 app-lint: GRADLE_TASK := :app:lintCoreDebug
 app-lint: gradle ## Run Android lint for the default Fossify-compatible debug variant

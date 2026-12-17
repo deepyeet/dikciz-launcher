@@ -37,20 +37,40 @@ def test_partition_disjoint():
     assert len(ids) == len(set(ids))
 
 
+# Cell-exact INTENT carve-out: only activity VIEW (http/https data
+# enforced in the pipeline) is placed-content access.
+INTENT_VIEW_PREDICATE = "intentType=activity|action=android.intent.action.VIEW"
+OWN_SCOPE_TYPES = {"customAppRead", "customAppState", "customAppSchedule",
+                   "customAppAlert", "customAppEvent", "customAppMotion",
+                   "customAppLog"}
+
+
 def test_denial_matrix_widget_and_custom():
     sensitive = {"SHELL", "INSTALL", "TOKENS", "CONFIG", "LAUNCHER", "BACKUP",
-                 "AUDIT", "CLIPBOARD", "COMMS", "AUTOMATION"}
+                 "AUDIT", "CLIPBOARD", "COMMS", "AUTOMATION", "INTENT",
+                 "CUSTOM_APPS"}
     for cell in CELLS:
         data_denied = cell["bucket"].startswith("DATA_") and cell["bucket"] not in WIDGET_DATA_CARVE_OUT
-        if cell["bucket"] in sensitive or data_denied:
+        intent_denied = cell["bucket"] == "INTENT" and cell["predicate"] != INTENT_VIEW_PREDICATE
+        bucket_denied = (cell["bucket"] in sensitive - {"INTENT", "CUSTOM_APPS"}
+                         or intent_denied or data_denied)
+        if bucket_denied or cell["bucket"] == "CUSTOM_APPS":
             # Carved-out appInventory/deviceTelemetry only; every other
             # data cell (usage included) denies widget and custom.
             assert not cell["widgetAllowed"], cell
-        if cell["bucket"] in sensitive or data_denied:
+        if bucket_denied:
             assert not cell["customAppAllowed"], cell
+        if cell["bucket"] == "CUSTOM_APPS" and cell["customAppAllowed"]:
+            # Own-scope cells are the only CUSTOM_APPS exception.
+            assert cell["type"] in OWN_SCOPE_TYPES, cell
     usage = [c for c in CELLS if c["bucket"] == "DATA_READ.usage"]
     assert usage
     assert all(not c["widgetAllowed"] and not c["customAppAllowed"] for c in usage)
+    # Explicit activation is owner-only, never placed content.
+    activation = [c for c in BY_TYPE["resourceControl"] if c["predicate"] == "target=activation"]
+    assert len(activation) == 1
+    assert not activation[0]["widgetAllowed"] and not activation[0]["customAppAllowed"]
+    assert not activation[0]["safeModeAllowed"]
 
 
 def test_denial_matrix_nested_wrappers():
