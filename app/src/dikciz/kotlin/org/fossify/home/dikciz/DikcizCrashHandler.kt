@@ -71,7 +71,7 @@ internal object DikcizCrashHandler {
         val file = File(
             logDirectory,
             PREFIX + now.toEpochMilli() + "-" +
-                android.os.Process.myPid() + SUFFIX,
+                runCatching { android.os.Process.myPid() }.getOrDefault(0) + SUFFIX,
         )
         file.writeBytes(bounded)
         rotate(logDirectory)
