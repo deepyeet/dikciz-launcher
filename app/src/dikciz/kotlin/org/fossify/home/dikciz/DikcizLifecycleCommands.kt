@@ -786,10 +786,27 @@ internal object DikcizLifecycleCommands {
                         invalid("invalid holder id: $it")
                     }
                 }
-                state = state.copy(
-                    reaffirmedHolders =
-                        state.reaffirmedHolders + holders,
+                // The cap is cumulative, not per request: the
+                // schema bounds one array, but repeated patches
+                // union into the persisted set, and parse()
+                // rejects a set over the cap on reload. A
+                // material change in the same patch replaces the
+                // set with just these holders (below), so only
+                // the non-material union is capped here.
+                val merged = cumulativeReaffirmed(
+                    if (material) {
+                        emptySet()
+                    } else {
+                        state.reaffirmedHolders
+                    },
+                    holders,
+                ) ?: invalid(
+                    "reaffirmed holder limit reached " +
+                        "(${DikcizLifecycle.MAXIMUM_REAFFIRMED}); " +
+                        "materially reconfiguring lifecycle " +
+                        "clears older reaffirmations",
                 )
+                state = state.copy(reaffirmedHolders = merged)
             }
             if (material) {
                 // Reaffirmations in the same patch name holders for
@@ -1281,12 +1298,34 @@ internal object DikcizLifecycleCommands {
     }
 
     /**
+     * Cumulative reaffirmation merge, pure for tests: the union
+     * of the persisted set and one patch's holders, or null when
+     * the union would exceed the persisted cap parse() enforces
+     * on reload. Re-reaffirming an existing holder never counts
+     * twice.
+     */
+    internal fun cumulativeReaffirmed(
+        existing: Set<String>,
+        holders: List<String>,
+    ): Set<String>? {
+        val merged = existing + holders
+        return merged.takeIf {
+            it.size <= DikcizLifecycle.MAXIMUM_REAFFIRMED
+        }
+    }
+
+    /**
      * Conditional-write headers for the manifest PUT, pure for
      * tests: If-Match with the validator from the recheck read,
-     * or If-None-Match * when no manifest existed. A server that
-     * provides no ETag gets no header; the recheck plus
-     * post-write verification still bound the race there, and a
-     * folder target has no conditional primitive at all.
+     * or If-None-Match * when no manifest existed. Only a strong
+     * ETag can ride If-Match: a weak validator (W/"...") never
+     * satisfies If-Match's strong comparison, so sending one
+     * would 412 every publish against such a server, and
+     * stripping the W/ would forge a strong validator the server
+     * never issued. A weak, malformed or absent ETag therefore
+     * falls back to no header; the recheck plus post-write
+     * verification still bound the race there, and a folder
+     * target has no conditional primitive at all.
      */
     internal fun conditionalManifestHeaders(
         expectedRemoteRevision: String,
@@ -1294,8 +1333,29 @@ internal object DikcizLifecycleCommands {
     ): Map<String, String> = when {
         expectedRemoteRevision.isEmpty() ->
             mapOf("If-None-Match" to "*")
-        !etag.isNullOrEmpty() -> mapOf("If-Match" to etag)
+        isStrongEtag(etag) -> mapOf("If-Match" to etag!!)
         else -> emptyMap()
+    }
+
+    /** Strong entity-tag: quoted, bounded, no controls, not W/. */
+    internal fun isStrongEtag(etag: String?): Boolean =
+        etag != null && etag.length in 2..512 &&
+            etag.first() == '"' && etag.last() == '"' &&
+            etag.none { it.isISOControl() || it == '\u007f' }
+
+    /**
+     * A conditional manifest write must never follow a redirect:
+     * the validator names the resource first addressed, so
+     * stripping If-Match/If-None-Match and replaying the PUT
+     * against the redirect target (the old behaviour) silently
+     * turned the CAS write unconditional. Refuse instead; the
+     * owner points the target at the final URL. Pure for tests.
+     */
+    internal fun redirectRefusedForConditional(
+        headers: Map<String, String>,
+    ): Boolean = headers.keys.any {
+        it.equals("If-Match", ignoreCase = true) ||
+            it.equals("If-None-Match", ignoreCase = true)
     }
 
     /**
@@ -1308,29 +1368,121 @@ internal object DikcizLifecycleCommands {
         currentRemoteRevision: String,
     ): Boolean = expectedRemoteRevision == currentRemoteRevision
 
-    private fun validateManifest(manifest: JSONObject) {
-        val keys = manifest.keys().asSequence().toSet()
-        val expected = setOf(
-            "version", "deviceId", "revision", "parentRevision",
-            "createdAt", "bundleName", "bundleSha256", "bundleBytes",
-        )
-        if (keys != expected || manifest.optInt("version") != 1 ||
-            manifest.optString("revision").isEmpty() ||
-            !DikcizLifecycle.isSha256(
-                manifest.optString("bundleSha256"),
-            ) ||
-            !manifest.optString("bundleName").let {
-                it.startsWith(DikcizLifecycle.SYNC_PREFIX) &&
-                    it.endsWith(DikcizLifecycle.BUNDLE_SUFFIX) &&
-                    '/' !in it && '\\' !in it
-            }
-        ) {
+    /**
+     * Publish head verdict, pure for tests, applied after the
+     * manifest write, again on the head re-read immediately
+     * before retention, and again after retention: "head" (our
+     * revision is head), "superseded" (a newer publish built on
+     * ours in order), "lost" (an unrelated head won the race),
+     * or "bundle_missing" (the head manifest names a bundle
+     * retention deleted or that is otherwise absent — never
+     * report success over a dangling head).
+     */
+    internal fun syncHeadVerdict(
+        localRevision: String,
+        headRevision: String,
+        headParentRevision: String,
+        headBundleName: String,
+        deleted: Set<String>,
+        headBundlePresent: Boolean?,
+    ): String = when {
+        headRevision.isEmpty() -> "lost"
+        headBundleName in deleted || headBundlePresent == false ->
+            "bundle_missing"
+        headRevision == localRevision -> "head"
+        headParentRevision == localRevision -> "superseded"
+        else -> "lost"
+    }
+
+    /**
+     * Retention deletion loop, pure-seamed for tests: before
+     * each delete, [currentHeadBundle] is consulted again and a
+     * candidate that has become the current head bundle since
+     * the listing is skipped. Retention ordering is by embedded
+     * timestamp, so a concurrent publisher whose clock is behind
+     * can land a head bundle that sorts as prunable; the keep
+     * set frozen at listing time would delete the live head.
+     */
+    internal fun executeRetention(
+        deletions: List<String>,
+        currentHeadBundle: (() -> String?)?,
+        delete: (String) -> Boolean,
+    ): List<String> {
+        val deleted = mutableListOf<String>()
+        for (name in deletions) {
+            if (name == currentHeadBundle?.invoke()) continue
+            if (delete(name)) deleted += name
+        }
+        return deleted
+    }
+
+    /**
+     * Strict remote-manifest validation. Every field is bounded
+     * to what a real publish writes, with exact types (no
+     * string-number coercion): deviceId/revision/parentRevision
+     * are recorded into private lifecycle state on publish/apply,
+     * whose parse bounds (64/128 chars, no controls) an unbounded
+     * manifest value would blow past and corrupt the state file
+     * on next load. The bundle name must be the exact generated
+     * name for this deviceId and bundleSha256, so a manifest
+     * cannot point retention/apply at a foreign file.
+     */
+    internal fun validateManifest(manifest: JSONObject) {
+        fun invalidManifest(): Nothing =
             throw DikcizAutomationRequestException(
                 DikcizLifecycle.ERROR_SYNC_CONFLICT,
                 "Remote sync manifest is invalid; refusing to guess " +
                     "remote state",
             )
+        val keys = manifest.keys().asSequence().toSet()
+        val expected = setOf(
+            "version", "deviceId", "revision", "parentRevision",
+            "createdAt", "bundleName", "bundleSha256", "bundleBytes",
+        )
+        if (keys != expected) invalidManifest()
+        fun text(key: String): String =
+            manifest.opt(key) as? String ?: invalidManifest()
+        fun integer(key: String, minimum: Long, maximum: Long): Long {
+            val value = manifest.opt(key) as? Number
+                ?: invalidManifest()
+            val asLong = value.toLong()
+            if (value.toDouble() != asLong.toDouble() ||
+                asLong !in minimum..maximum
+            ) {
+                invalidManifest()
+            }
+            return asLong
         }
+        val deviceId = text("deviceId")
+        val revision = text("revision")
+        val parentRevision = text("parentRevision")
+        val bundleName = text("bundleName")
+        val bundleSha256 = text("bundleSha256")
+        val revisionPattern = Regex("sha256:[0-9a-f]{64}")
+        val bundlePattern = Regex(
+            Regex.escape(DikcizLifecycle.SYNC_PREFIX) +
+                Regex.escape(deviceId.take(8)) +
+                "-\\d{14}-" +
+                Regex.escape(bundleSha256.take(8)) +
+                Regex.escape(DikcizLifecycle.BUNDLE_SUFFIX),
+        )
+        if (integer("version", 1, 1) != 1L ||
+            !Regex(
+                "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-" +
+                    "[0-9a-f]{4}-[0-9a-f]{12}",
+            ).matches(deviceId) ||
+            !revisionPattern.matches(revision) ||
+            (parentRevision.isNotEmpty() &&
+                !revisionPattern.matches(parentRevision)) ||
+            !DikcizLifecycle.isSha256(bundleSha256) ||
+            !bundlePattern.matches(bundleName)
+        ) {
+            invalidManifest()
+        }
+        integer("createdAt", 0, Long.MAX_VALUE)
+        integer(
+            "bundleBytes", 1, MAXIMUM_ARCHIVE_BYTES.toLong(),
+        )
     }
 
     private fun syncPublish(
@@ -1441,11 +1593,14 @@ internal object DikcizLifecycleCommands {
         // write: archive creation and bundle upload are slow, and
         // another device publishing in that window must not be
         // silently overwritten. The https PUT is conditional on
-        // the recheck validator (If-Match / If-None-Match) where
-        // the server provides one; a folder target has no
-        // conditional primitive, so there the recheck plus the
-        // post-write verification below bound the race and a
-        // lost race is reported as a conflict, never as success.
+        // the recheck validator (If-Match with a strong ETag, or
+        // If-None-Match when no manifest existed); a weak/absent
+        // validator and a folder target have no conditional
+        // primitive, so there the recheck plus the post-write
+        // verification below bound the race and a lost race is
+        // reported as a conflict, never as success. A redirect
+        // answer to a conditional PUT fails closed rather than
+        // replaying unconditional.
         if (DikcizLifecycle.state().backupTarget != state.backupTarget) {
             throw conflict(
                 "sync target changed while publishing; " +
@@ -1495,28 +1650,101 @@ internal object DikcizLifecycleCommands {
         // is success with the newer head kept. Anything else is
         // a lost race: do not record our revision as base and do
         // not run retention against their bundle.
+        fun headVerdict(
+            head: JSONObject?,
+            deleted: Set<String> = emptySet(),
+            checkBundlePresent: Boolean = false,
+        ): String {
+            val bundleName = head?.optString("bundleName") ?: ""
+            val present = if (checkBundlePresent &&
+                bundleName.isNotEmpty()
+            ) {
+                // Folder listing is authoritative; https listing
+                // is best-effort PROPFIND, so an unavailable
+                // listing (null) proves nothing either way.
+                listTarget(context, state.backupTarget)?.let {
+                    // A crash-leftover .bak is recoverable through
+                    // AtomicFile reads, so it counts as present.
+                    bundleName in it || "$bundleName.bak" in it
+                }
+            } else {
+                null
+            }
+            return syncHeadVerdict(
+                localRevision,
+                head?.optString("revision") ?: "",
+                head?.optString("parentRevision") ?: "",
+                bundleName,
+                deleted,
+                present,
+            )
+        }
         val head = readRemoteManifest(context, state)?.manifest
-        val headRevision = head?.optString("revision") ?: ""
-        val superseded = headRevision != localRevision &&
-            head?.optString("parentRevision") == localRevision
-        if (headRevision != localRevision && !superseded) {
+        if (headVerdict(head) == "lost") {
             throw conflict(
                 "remote manifest was overwritten by a concurrent " +
                     "publish; this publish did not become head",
                 localRevision,
                 state.sync.baseRevision,
-                headRevision,
+                head?.optString("revision") ?: "",
+            )
+        }
+        // Retention must not prune the live head. The head can
+        // move between the post-write verification and the
+        // retention listing (a concurrent publish whose embedded
+        // timestamp sorts old), so re-read it immediately before
+        // retention and keep the current head bundle, re-check
+        // the head before each folder delete, and re-verify the
+        // head after retention before recording success.
+        val retentionHead =
+            readRemoteManifest(context, state)?.manifest
+        if (headVerdict(retentionHead) == "lost") {
+            throw conflict(
+                "remote manifest was overwritten by a concurrent " +
+                    "publish; this publish did not become head",
+                localRevision,
+                state.sync.baseRevision,
+                retentionHead?.optString("revision") ?: "",
             )
         }
         val keep = mutableSetOf(name)
-        head?.optString("bundleName")?.takeIf { it.isNotEmpty() }
-            ?.let { keep += it }
+        retentionHead?.optString("bundleName")
+            ?.takeIf { it.isNotEmpty() }?.let { keep += it }
+        val folderTarget = state.backupTarget.kind ==
+            DikcizLifecycle.TARGET_FOLDER
         val deleted = applyRetention(
             context, state.backupTarget,
             DikcizLifecycle.SYNC_PREFIX,
             state.backupSchedule.retention,
             keep = keep,
+            currentHeadBundle = if (folderTarget) {
+                {
+                    readRemoteManifest(context, state)
+                        ?.manifest?.optString("bundleName")
+                }
+            } else {
+                null
+            },
         )
+        val finalHead = readRemoteManifest(context, state)?.manifest
+        val finalVerdict = headVerdict(
+            finalHead,
+            deleted = deleted.toSet(),
+            checkBundlePresent = folderTarget,
+        )
+        if (finalVerdict == "lost" ||
+            finalVerdict == "bundle_missing"
+        ) {
+            throw conflict(
+                "remote head changed during retention " +
+                    "($finalVerdict); this publish is not " +
+                    "recorded as head",
+                localRevision,
+                state.sync.baseRevision,
+                finalHead?.optString("revision") ?: "",
+            )
+        }
+        val superseded = finalVerdict == "superseded"
         DikcizLifecycle.record { current ->
             current.copy(
                 sync = current.sync.copy(
@@ -2230,16 +2458,15 @@ internal object DikcizLifecycleCommands {
         prefix: String,
         retention: Int,
         keep: Set<String>,
+        currentHeadBundle: (() -> String?)? = null,
     ): List<String> {
         val names = listTarget(context, target) ?: return emptyList()
         val deletions = DikcizLifecycle.retentionDeletions(
             names, prefix, retention, keep,
         )
-        val deleted = mutableListOf<String>()
-        for (name in deletions) {
-            if (deleteTarget(context, target, name)) deleted += name
+        return executeRetention(deletions, currentHeadBundle) { name ->
+            deleteTarget(context, target, name)
         }
-        return deleted
     }
 
     private fun listTarget(
@@ -2391,9 +2618,11 @@ internal object DikcizLifecycleCommands {
     /**
      * Bounded HTTPS request to an owner-configured URL. Redirects
      * are followed manually, same-host https only, at most 3, and
-     * credentials are never forwarded across a redirect. Response
-     * bodies are capped; errors surface as status/class only.
-     * The final response ETag is returned for conditional writes.
+     * credentials are never forwarded across a redirect. A
+     * conditional request (If-Match/If-None-Match) never follows
+     * a redirect at all. Response bodies are capped; errors
+     * surface as status/class only. The final response ETag is
+     * returned for conditional writes.
      */
     private fun httpsRequestWithEtag(
         method: String,
@@ -2433,14 +2662,6 @@ internal object DikcizLifecycleCommands {
                     "User-Agent", "Frecency lifecycle",
                 )
                 headers.forEach { (name, value) ->
-                    // Conditional-write validators name the exact
-                    // resource first addressed; never replay them
-                    // against a redirect target.
-                    if (redirects > 0 &&
-                        name in setOf("If-Match", "If-None-Match")
-                    ) {
-                        return@forEach
-                    }
                     connection.setRequestProperty(name, value)
                 }
                 if (redirects == 0) {
@@ -2470,6 +2691,20 @@ internal object DikcizLifecycleCommands {
                 }
                 val status = connection.responseCode
                 if (status in setOf(301, 302, 303, 307, 308)) {
+                    // Conditional-write validators name the exact
+                    // resource first addressed. Following the
+                    // redirect without them would silently turn
+                    // the CAS manifest PUT unconditional, so a
+                    // conditional request fails closed here
+                    // instead of stripping and replaying.
+                    if (redirectRefusedForConditional(headers)) {
+                        throw DikcizAutomationRequestException(
+                            DikcizLifecycle.ERROR_SYNC_CONFLICT,
+                            "Refusing redirect for a conditional " +
+                                "manifest write; point the backup " +
+                                "target at the final URL",
+                        )
+                    }
                     val location = connection
                         .getHeaderField("Location")
                         ?: throw HttpStatusException(status)

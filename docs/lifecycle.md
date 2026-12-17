@@ -39,7 +39,8 @@ stored only as Android-Keystore AES-GCM wrapped ciphertext
 configured booleans, never values. URLs must be https with no
 userinfo or fragment; credentials never ride in a URL and are never
 forwarded across a redirect (redirects are same-host https only,
-at most 3, response bodies capped).
+at most 3, response bodies capped; a conditional manifest write
+never follows a redirect at all).
 
 Materially configuring a target/source/heartbeat/passphrase bumps
 the dormant-grant epoch and clears reaffirmations: scoped tokens
@@ -55,6 +56,11 @@ holders are listed in `lifecycleGet` and owner `lifecycleStatus`.
 
 A corrupt lifecycle file fails closed: nothing is configured, no
 schedule runs, and lifecycle commands refuse until a phone reset.
+State is round-trip validated (`parse(toDocument(state))` must
+reproduce it) before it is persisted or cached, so an update or
+bookkeeping record the reload parser would reject is refused or
+dropped instead of being written and corrupting the file. The
+reaffirmed-holder cap (256) is cumulative across patches.
 
 ## Self-healing listeners
 
@@ -190,12 +196,27 @@ one owner-forced publish or apply re-bases it.)
   immediately before the manifest write (archive creation and
   upload are slow; another device publishing in that window must
   not be silently overwritten), the https manifest PUT is
-  conditional (`If-Match` with the recheck ETag, or
-  `If-None-Match: *` when no manifest existed) where the server
-  provides a validator, and the head is verified after the write:
-  a lost folder race reports `config_sync_conflict`, never
-  success (`supersededByRemote` marks the in-order case where a
-  newer publish already built on this one). Publishing over
+  conditional (`If-Match` with a strong recheck ETag, or
+  `If-None-Match: *` when no manifest existed), and the head is
+  verified after the write: a lost folder race reports
+  `config_sync_conflict`, never success (`supersededByRemote`
+  marks the in-order case where a newer publish already built on
+  this one). A weak (`W/"..."`), malformed or absent ETag cannot
+  ride `If-Match` — weak validators never satisfy strong
+  comparison — so those servers get an unconditional PUT bounded
+  by the recheck and post-write verification, as a folder target
+  does. A redirect answer to a conditional PUT fails closed
+  rather than stripping the validators and replaying
+  unconditional; point the target at the final URL. Retention
+  after publish re-reads the head manifest immediately before
+  pruning, keeps the current head bundle (on a folder target the
+  head is re-checked before each delete), and re-verifies the
+  head afterwards, so a concurrent publish whose clock is behind
+  is never pruned as old and success is never reported over a
+  dangling head. Remote manifest fields are strictly bounded
+  (canonical UUID `deviceId`, `sha256:<64 hex>` revisions, exact
+  generated bundle name for that device/hash) because they are
+  recorded into private state. Publishing over
   `diverged`, `behind` or `unknown_base` remote state refuses
   unless `force=true` from the owner.
 - `dikciz_config_sync_apply` (explicit grant, `confirm=true`)

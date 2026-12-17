@@ -7,6 +7,12 @@ nav_order: 10
 
 # Changelog
 
+## [0.50.2] - 2026-12-18
+
+### Fixed
+
+- T10 residual blockers. Lifecycle state now round-trips through `parse(toDocument(state))` before it is persisted or cached, so a state the reload parser would reject (out-of-range retention/interval, oversized strings, over-cap lists) can no longer be written and then fail closed as corrupt, losing every configured target; bookkeeping records drop such a state instead of caching it. Remote sync manifest fields are strictly bounded and typed — `deviceId` must be a canonical UUID, `revision`/`parentRevision` must be `sha256:<64 hex>` (parent may be empty), and the bundle name must be the exact generated name for that device and bundle hash — because those values are recorded into private state. The dormant-reaffirmation cap is cumulative across patches, not per request. Folder sync publish retention re-reads the head manifest immediately before pruning, keeps the current head bundle (re-checked before each delete, so a concurrent publish with a behind clock cannot be pruned as old), and re-verifies the head after retention before reporting success. A weak (`W/"..."`) or malformed ETag no longer rides `If-Match` (it could never satisfy strong comparison); it falls back to the recheck plus post-write verification, like a server with no validator. A conditional manifest PUT that receives a redirect now fails closed instead of stripping its validators and replaying unconditional. No new commands, grants or Android permissions (336 tools, 27 merged permissions unchanged). See [Lifecycle](lifecycle.md).
+
 ## [0.50.1] - 2026-12-18
 
 ### Fixed

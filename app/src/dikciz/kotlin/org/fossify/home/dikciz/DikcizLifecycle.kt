@@ -280,7 +280,18 @@ internal object DikcizLifecycle {
     fun record(transform: (State) -> State): State = synchronized(lock) {
         if (cached == null) loadLocked()
         if (corruptReason != null) return cached ?: State()
-        val next = transform(cached ?: State())
+        val current = cached ?: State()
+        val next = transform(current)
+        // A state parse() would reject on reload must not enter
+        // the cache either: caching it would let later reads and
+        // revisions describe a document that can never persist,
+        // and the next successful save would write the poison.
+        // Bookkeeping drops the invalid record instead. (An I/O
+        // failure below still caches, as before: the state is
+        // valid, only the write failed.)
+        if (runCatching { validatedDocument(next) }.isFailure) {
+            return current
+        }
         runCatching { saveLocked(next) }
         cached = next
         next
@@ -362,14 +373,40 @@ internal object DikcizLifecycle {
         return output.toByteArray()
     }
 
+    /**
+     * The document for [state], proven to survive a reload:
+     * parse(toDocument(state)) must reproduce the state exactly.
+     * validateState alone is not that proof — it checks kinds,
+     * URLs and packages but not the parse bounds (string lengths,
+     * integer ranges, list/map caps, control characters), so a
+     * state assembled from untrusted values (a remote manifest's
+     * deviceId/revision, accumulated reaffirmations, an oversized
+     * error string) could persist and then fail closed as
+     * corrupt on next load, losing every configured target.
+     */
+    internal fun validatedDocument(state: State): JSONObject {
+        val document = toDocument(state)
+        require(
+            document.toString().toByteArray(Charsets.UTF_8).size <=
+                MAXIMUM_DOCUMENT_BYTES,
+        ) {
+            "lifecycle document too large"
+        }
+        val roundTripped = parse(JSONObject(document.toString()))
+        require(roundTripped == state) {
+            "lifecycle state does not round-trip through parse"
+        }
+        return document
+    }
+
     private fun saveLocked(state: State) {
         // Never persist a state parse() would reject on reload:
         // an unparseable file fails closed and loses everything.
-        validateState(state)
+        val document = validatedDocument(state)
         if (inMemoryForTest) return
         val file = file() ?: return
         file.parentFile?.mkdirs()
-        val bytes = toDocument(state).toString()
+        val bytes = document.toString()
             .toByteArray(Charsets.UTF_8)
         require(bytes.size <= MAXIMUM_DOCUMENT_BYTES) {
             "lifecycle document too large"

@@ -583,7 +583,7 @@ compartments as the primary surface.
   runs are marked, never replayed. Downgrade ignores the
   definition directories and private state.
 
-## Lifecycle (T10, 0.50.0; review fixes 0.50.1)
+## Lifecycle (T10, 0.50.0; review fixes 0.50.1, residual fixes 0.50.2)
 
 - No new Android permissions, components or exported surfaces
   (merged total stays 27). Self-update is awareness only: the
@@ -603,7 +603,8 @@ compartments as the primary surface.
   private state; surfaces report configured booleans. Egress URLs
   are owner-configured https only, no userinfo/fragment,
   same-host https redirects only (max 3), credentials never
-  forwarded across redirects, bodies capped. Callers never supply
+  forwarded across redirects, conditional manifest writes never
+  follow a redirect, bodies capped. Callers never supply
   a URL, so update/backup/heartbeat egress is not an SSRF surface;
   LAN/private hosts are allowed precisely because the owner
   configured them on the phone.
@@ -627,12 +628,19 @@ compartments as the primary surface.
   archived file hashes + app install records, runtime churn
   excluded) and is derived from the bundle snapshot; publish/
   apply recheck the remote head at the last moment, https
-  manifest writes are conditional where a validator exists,
-  and apply's local CAS runs inside the canonical
-  backup → custom-app → configuration lock order (no
+  manifest writes are conditional on a strong validator
+  (weak/malformed/absent ETags fall back to recheck plus
+  post-write verification; a redirect answer to a conditional
+  write fails closed), and apply's local CAS runs inside the
+  canonical backup → custom-app → configuration lock order (no
   config-then-backup deadlock). AtomicFile-written state is
   read through AtomicFile (.bak recovery); retention orders by
-  embedded timestamp and deletes only exact generated names. Listener healing rebinds only to the configured
+  embedded timestamp, deletes only exact generated names, and
+  publish retention re-reads/keeps/re-verifies the current head
+  bundle. Lifecycle state round-trips through parse before
+  persist/cache, remote manifest deviceId/revision fields are
+  strictly bounded, and the reaffirmation cap is cumulative.
+  Listener healing rebinds only to the configured
   address (never widens, auth interlock unchanged) with a
   crash-loop degraded latch instead of silent retry forever.
 - Grants (G1): one new bundle `lifecycle.read` (status/watch/
