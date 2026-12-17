@@ -9,24 +9,23 @@ Tools: `dikciz_lifecycle_status`, `dikciz_update_check`,
 targets, sources, schedules, passphrases and reaffirmation are
 phone-only (Settings → Automation → Lifecycle). Never ask the
 owner to paste a target password, heartbeat token or backup
-passphrase into a command to "configure" it. A caller passphrase
-is only for one manual backup/sync run.
+passphrase to "configure" it; a caller passphrase is for one
+manual run only.
 
 ## Health first
 
-Call `dikciz_lifecycle_status` (or owner `dikciz_capabilities`,
-which carries `health`). `health.degraded=true` means the
-crash-loop guard latched after repeated listener heals: report
-`lastError`, then `dikciz_listener_heal` once (explicit grant) and
-re-check status. Do not loop heal calls.
+Call `dikciz_lifecycle_status` (or owner `dikciz_capabilities`
+for `health`). `health.degraded=true` means the crash-loop
+guard latched: report `lastError`, `dikciz_listener_heal` once
+(explicit grant), re-check. Do not loop heal calls.
 
 ## Update check is check-only
 
 `dikciz_update_check` reads the owner-configured GitHub releases
-API or manifest and returns current/latest/`updateAvailable`/
-`releaseUrl`/`apkSha256`. It never downloads or installs. Give
-the owner the release URL and digest; installing is their
-download plus `apkInstall` with digest verification.
+API or manifest; returns current/latest/`updateAvailable`/
+`releaseUrl`/`apkSha256`, never downloads or installs. Give
+the owner the URL and digest; installing is their download
+plus `apkInstall` with digest verification.
 
 ## NAS backup
 
@@ -34,7 +33,7 @@ download plus `apkInstall` with digest verification.
 A real run returns `state=verified` only after sha256 read-back;
 `uploaded_unverified` means read-back did not verify — say so
 plainly. Retention deletes only exact generated bundle names,
-newest by embedded timestamp kept.
+newest kept.
 
 ## Config sync: CAS, never merge
 
@@ -53,7 +52,10 @@ newest by embedded timestamp kept.
    There is no automatic merge. A redirect conflict means the
    https target redirected the conditional manifest write, which
    is refused, not replayed unconditional; the owner points the
-   target at the final URL on the phone.
+   target at the final URL on the phone. Retention re-checks
+   the head before each delete (folder and https) and
+   re-verifies it after; the concurrent-publish race is
+   narrowed, not eliminated.
 4. After apply, synced scripts/policies/playbooks are inactive
    unless the owner activated them. Report `undoId` so the owner
    can roll back the configuration document.
@@ -84,6 +86,6 @@ Downgrading from owner-password-over-network to a scoped token:
    `dikciz_token_lifecycle action=pruneExpired`.
 
 Dormant suspension: `lifecycle_grant_suspended` means the grant
-(or its token lineage) predates lifecycle configuration. Only
-owner reaffirmation on the phone clears it; minting a child token
-does not route around it.
+(or its lineage) predates lifecycle configuration. Only owner
+reaffirmation on the phone clears it; a child token does not
+route around it.

@@ -7,6 +7,12 @@ nav_order: 10
 
 # Changelog
 
+## [0.50.3] - 2026-12-18
+
+### Fixed
+
+- T10 final residuals. Sync publish retention on an https target now gets the same protections as a folder target: the head manifest is re-read before each retention delete (pruning stops if the head cannot be read, instead of deleting blind), and the final head verification checks that the head bundle is still present where a listing is available (https PROPFIND when the server supports it; an unavailable listing proves nothing). This narrows the race with a concurrent publish whose clock is behind; it does not close it — the head can still move between a re-check and its delete or after the final check — and the documentation no longer claims otherwise. A publish now validates the manifest it is about to write against the same strict rules readers apply, before writing anything, so it cannot brick the remote head: the stored `deviceId` is canonicalised on load and when handed out (`UUID.fromString` also accepts uppercase/short forms manifest validation refuses), and a recorded base revision that is not a `sha256:<64 hex>` revision becomes an empty `parentRevision` instead of being written into the manifest. No new commands, grants or Android permissions (336 tools, 27 merged permissions unchanged). See [Lifecycle](lifecycle.md).
+
 ## [0.50.2] - 2026-12-18
 
 ### Fixed

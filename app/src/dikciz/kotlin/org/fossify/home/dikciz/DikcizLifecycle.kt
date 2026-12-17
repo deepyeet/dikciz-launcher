@@ -305,15 +305,36 @@ internal object DikcizLifecycle {
         fresh
     }
 
+    /**
+     * Canonical (lowercase, hyphenated) form of a deviceId.
+     * UUID.fromString also accepts uppercase and short forms
+     * ("1-1-1-1-1"); a manifest or bundle name built from those
+     * would fail the strict manifest validation every reader
+     * applies, so the stored id is canonicalised on load and
+     * whenever it is handed out. An unparseable value is
+     * returned unchanged for validateState to refuse.
+     */
+    internal fun canonicalDeviceId(value: String): String =
+        if (value.isEmpty()) {
+            value
+        } else {
+            runCatching { UUID.fromString(value).toString() }
+                .getOrDefault(value)
+        }
+
     fun ensureDeviceId(): String {
         val current = state()
-        if (current.deviceId.isNotEmpty()) return current.deviceId
+        val canonical = canonicalDeviceId(current.deviceId)
+        if (canonical.isNotEmpty() && canonical == current.deviceId) {
+            return canonical
+        }
         return record {
-            if (it.deviceId.isEmpty()) {
-                it.copy(deviceId = UUID.randomUUID().toString())
-            } else {
-                it
-            }
+            val existing = canonicalDeviceId(it.deviceId)
+            it.copy(
+                deviceId = existing.ifEmpty {
+                    UUID.randomUUID().toString()
+                },
+            )
         }.deviceId
     }
 
@@ -579,7 +600,9 @@ internal object DikcizLifecycle {
             ),
         )
         val state = State(
-            deviceId = boundedString(document, "deviceId", 64),
+            deviceId = canonicalDeviceId(
+                boundedString(document, "deviceId", 64),
+            ),
             updateSource = UpdateSource(
                 kind = boundedString(source, "kind", 16),
                 url = boundedString(source, "url", MAXIMUM_URL_LENGTH),

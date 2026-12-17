@@ -1402,6 +1402,12 @@ internal object DikcizLifecycleCommands {
      * timestamp, so a concurrent publisher whose clock is behind
      * can land a head bundle that sorts as prunable; the keep
      * set frozen at listing time would delete the live head.
+     * If the head cannot be read (an https GET failure, a
+     * manifest that stopped validating), pruning stops instead
+     * of deleting blind; the caller's final head verification
+     * decides whether the publish stands. This narrows the
+     * race, it does not close it: the head can still move
+     * between the re-check and the delete.
      */
     internal fun executeRetention(
         deletions: List<String>,
@@ -1410,10 +1416,36 @@ internal object DikcizLifecycleCommands {
     ): List<String> {
         val deleted = mutableListOf<String>()
         for (name in deletions) {
-            if (name == currentHeadBundle?.invoke()) continue
+            val headBundle = try {
+                currentHeadBundle?.invoke()
+            } catch (_: Exception) {
+                break
+            }
+            if (name == headBundle) continue
             if (delete(name)) deleted += name
         }
         return deleted
+    }
+
+    /**
+     * Parent revision for a publish manifest, pure for tests:
+     * the remote head being replaced, or the recorded base when
+     * no remote exists — but only in the exact sha256 revision
+     * shape manifest validation requires. A legacy or otherwise
+     * non-sha256 base recorded in private state must not be
+     * written into the manifest: every reader (this device
+     * included) would then refuse the head it just published.
+     * Such a publish records an empty parent instead.
+     */
+    internal fun parentRevisionForPublish(
+        remoteRevision: String,
+        baseRevision: String,
+    ): String {
+        val candidate = remoteRevision.ifEmpty { baseRevision }
+        return candidate.takeIf {
+            it.startsWith("sha256:") &&
+                DikcizLifecycle.isSha256(it.removePrefix("sha256:"))
+        } ?: ""
     }
 
     /**
@@ -1567,6 +1599,26 @@ internal object DikcizLifecycleCommands {
         val name = bundleName(
             DikcizLifecycle.SYNC_PREFIX, deviceId, startedAt, sha,
         )
+        val manifest = JSONObject()
+            .put("version", 1)
+            .put("deviceId", deviceId)
+            .put("revision", localRevision)
+            .put(
+                "parentRevision",
+                parentRevisionForPublish(
+                    remoteRevision, state.sync.baseRevision,
+                ),
+            )
+            .put("createdAt", startedAt)
+            .put("bundleName", name)
+            .put("bundleSha256", sha)
+            .put("bundleBytes", bytes.size)
+        // The manifest this publish is about to write must pass
+        // the same strict validation readers apply, checked
+        // before anything is written: a non-canonical deviceId
+        // or a non-sha256 revision/parent would otherwise brick
+        // the remote head for every device, this one included.
+        validateManifest(manifest)
         // Bundle first, manifest last: a crash between them leaves
         // the old manifest pointing at its intact bundle.
         writeTarget(context, state.backupTarget, name, bytes)
@@ -1577,18 +1629,6 @@ internal object DikcizLifecycleCommands {
                     "manifest was not updated",
             )
         }
-        val manifest = JSONObject()
-            .put("version", 1)
-            .put("deviceId", deviceId)
-            .put("revision", localRevision)
-            .put(
-                "parentRevision",
-                remoteRevision.ifEmpty { state.sync.baseRevision },
-            )
-            .put("createdAt", startedAt)
-            .put("bundleName", name)
-            .put("bundleSha256", sha)
-            .put("bundleBytes", bytes.size)
         // Remote CAS recheck immediately before the manifest
         // write: archive creation and bundle upload are slow, and
         // another device publishing in that window must not be
@@ -1694,8 +1734,14 @@ internal object DikcizLifecycleCommands {
         // retention listing (a concurrent publish whose embedded
         // timestamp sorts old), so re-read it immediately before
         // retention and keep the current head bundle, re-check
-        // the head before each folder delete, and re-verify the
-        // head after retention before recording success.
+        // the head before each delete on either target kind
+        // (an https head re-read is a manifest GET), and
+        // re-verify the head — including that its bundle is
+        // still present where a listing is available — after
+        // retention before recording success. An unavailable
+        // https listing proves nothing either way, and a head
+        // moving after the final check is outside what any of
+        // this can exclude.
         val retentionHead =
             readRemoteManifest(context, state)?.manifest
         if (headVerdict(retentionHead) == "lost") {
@@ -1710,27 +1756,21 @@ internal object DikcizLifecycleCommands {
         val keep = mutableSetOf(name)
         retentionHead?.optString("bundleName")
             ?.takeIf { it.isNotEmpty() }?.let { keep += it }
-        val folderTarget = state.backupTarget.kind ==
-            DikcizLifecycle.TARGET_FOLDER
         val deleted = applyRetention(
             context, state.backupTarget,
             DikcizLifecycle.SYNC_PREFIX,
             state.backupSchedule.retention,
             keep = keep,
-            currentHeadBundle = if (folderTarget) {
-                {
-                    readRemoteManifest(context, state)
-                        ?.manifest?.optString("bundleName")
-                }
-            } else {
-                null
+            currentHeadBundle = {
+                readRemoteManifest(context, state)
+                    ?.manifest?.optString("bundleName")
             },
         )
         val finalHead = readRemoteManifest(context, state)?.manifest
         val finalVerdict = headVerdict(
             finalHead,
             deleted = deleted.toSet(),
-            checkBundlePresent = folderTarget,
+            checkBundlePresent = true,
         )
         if (finalVerdict == "lost" ||
             finalVerdict == "bundle_missing"

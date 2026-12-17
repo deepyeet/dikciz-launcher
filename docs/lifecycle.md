@@ -209,14 +209,27 @@ one owner-forced publish or apply re-bases it.)
   rather than stripping the validators and replaying
   unconditional; point the target at the final URL. Retention
   after publish re-reads the head manifest immediately before
-  pruning, keeps the current head bundle (on a folder target the
-  head is re-checked before each delete), and re-verifies the
-  head afterwards, so a concurrent publish whose clock is behind
-  is never pruned as old and success is never reported over a
-  dangling head. Remote manifest fields are strictly bounded
-  (canonical UUID `deviceId`, `sha256:<64 hex>` revisions, exact
-  generated bundle name for that device/hash) because they are
-  recorded into private state. Publishing over
+  pruning, keeps the current head bundle, re-checks the head
+  before each delete on either target kind (an https re-check
+  is a manifest GET; if the head cannot be read, pruning stops
+  rather than deleting blind), and re-verifies the head
+  afterwards, including that its bundle is still present where
+  a listing is available (folder listing, or https PROPFIND
+  when the server supports it). That narrows the race with a
+  concurrent publish whose clock is behind — its bundle sorts
+  as prunable — but does not close it: the head can still move
+  between a re-check and its delete, or after the final check,
+  and an unavailable https listing proves nothing either way,
+  so a pruned or dangling head is reported as a conflict when
+  detected, not excluded by construction. The manifest a
+  publish writes is validated against the same strict rules
+  before anything is written (canonical UUID `deviceId` — the
+  stored id is canonicalised on load — `sha256:<64 hex>`
+  revisions, exact generated bundle name for that device/hash;
+  a recorded base that is not a sha256 revision becomes an
+  empty `parentRevision` rather than a head no reader
+  accepts), because those fields are recorded into private
+  state. Publishing over
   `diverged`, `behind` or `unknown_base` remote state refuses
   unless `force=true` from the owner.
 - `dikciz_config_sync_apply` (explicit grant, `confirm=true`)

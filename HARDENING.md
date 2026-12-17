@@ -636,10 +636,17 @@ compartments as the primary surface.
   config-then-backup deadlock). AtomicFile-written state is
   read through AtomicFile (.bak recovery); retention orders by
   embedded timestamp, deletes only exact generated names, and
-  publish retention re-reads/keeps/re-verifies the current head
-  bundle. Lifecycle state round-trips through parse before
-  persist/cache, remote manifest deviceId/revision fields are
-  strictly bounded, and the reaffirmation cap is cumulative.
+  publish retention re-reads/keeps the current head bundle,
+  re-checks it before each delete on folder and https targets
+  alike (pruning stops if the head is unreadable), and
+  re-verifies the head and, where a listing is available, its
+  bundle's presence afterwards — a narrowed race, not an
+  excluded one. Lifecycle state round-trips through parse
+  before persist/cache, the stored deviceId is canonicalised,
+  a publish validates its own manifest (parent revision
+  sha256-gated) before writing, remote manifest
+  deviceId/revision fields are strictly bounded, and the
+  reaffirmation cap is cumulative.
   Listener healing rebinds only to the configured
   address (never widens, auth interlock unchanged) with a
   crash-loop degraded latch instead of silent retry forever.
