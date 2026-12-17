@@ -15,7 +15,7 @@ internal class DikcizRemoteAccess(
     val rules: DikcizTokenRules = DikcizTokenRules(),
     /** Aggregate subtree rate cap from the nearest finite ancestor (R3). */
     val aggregateRequestsPerMinute: Int = 0,
-    /** Token ids sharing the aggregate cap: this token plus descendants. */
+    /** Token ids sharing the aggregate cap: subtree of nearest finite ancestor. */
     val aggregateTokenIds: Set<String> = emptySet(),
     private val current: () -> Boolean,
 ) {
@@ -354,6 +354,92 @@ internal object DikcizRemotePolicy {
     }
     fun mayReadSimNumbers(access: DikcizRemoteAccess): Boolean = access.isOwner ||
         PERMISSION_SIM_READ in access.permissions || DikcizRemoteCapabilities.permits(access, "simList", null)
+
+    /**
+     * Result/schema filter facets for one registry cell (B3): everything
+     * filterResult/filterCatalogue lets this access see or learn beyond
+     * the bare permits() verdict for the cell. Attenuation requires the
+     * child's facets to be a subset of the parent's, so e.g. a parent
+     * holding sms.send (simList permitted, numbers stripped) cannot
+     * delegate command.simList (numbers visible). Standard-class cells
+     * have no facets; adding a filter means changing the cell's class,
+     * which the security snapshot treats as widening.
+     */
+    fun capabilityFacets(access: DikcizRemoteAccess, cell: DikcizCommandCell): Set<String> {
+        if (access.isOwner) return setOf("owner")
+        val facets = mutableSetOf<String>()
+        when (cell.resultFilterClass) {
+            "simNumbers" -> if (mayReadSimNumbers(access)) facets += "result:simNumbers"
+            "nativeResources" -> {
+                for (resource in DikcizContentData.RESOURCES.keys) {
+                    if (permits(access, "contentQuery", JSONObject().put("resource", resource))) {
+                        facets += "result:resourceRead:$resource"
+                    }
+                    val writable = PROVIDER_WRITE_OPERATIONS.any { operation ->
+                        val write = JSONObject().put("resource", resource).put("operation", operation)
+                        permits(access, "contentWrite", write) ||
+                            permits(access, "contentBatch", JSONObject().put(
+                                "operations", JSONArray().put(write),
+                            ))
+                    }
+                    if (writable) facets += "result:resourceWrite:$resource"
+                }
+            }
+            "controlCommands" -> {
+                for (type in DikcizCommandRegistry.CELLS.map { it.type }.distinct()) {
+                    if (type in DikcizCommandRegistry.LOCAL_TYPES) continue
+                    if (permits(access, type, null)) facets += "result:command:$type"
+                }
+                if (PERMISSION_EVENTS_READ in access.permissions) facets += "result:events"
+            }
+            "standard" -> Unit
+            else -> facets += "result:unknown:${cell.resultFilterClass}"
+        }
+        when (cell.schemaFilterClass) {
+            "standard" -> Unit
+            // Selector-value visibility: every registry value for this
+            // type's selector fields that permits() accepts is a schema
+            // enum value filterCatalogue/filterSchema may expose.
+            else -> {
+                for (sibling in DikcizCommandRegistry.CELLS.filter { it.type == cell.type }) {
+                    val probe = JSONObject()
+                    for ((field, value) in sibling.predicate) {
+                        when (value) {
+                            DikcizCommandRegistry.ABSENT -> Unit
+                            DikcizCommandRegistry.OWNER_COLLECTION ->
+                                probe.put(field, "owner-collection-probe")
+                            DikcizCommandRegistry.RESERVED_COLLECTION -> probe.put(field, "docs")
+                            "true" -> probe.put(field, true)
+                            "false" -> probe.put(field, false)
+                            else -> probe.put(field, value)
+                        }
+                    }
+                    if (cell.type == "contentBatch") {
+                        val operation = JSONObject()
+                            .put("resource", sibling.predicate["resource"] ?: "contacts")
+                            .put("operation", sibling.predicate["operation"] ?: "create")
+                        probe.put("operations", JSONArray().put(operation))
+                    }
+                    if (permits(access, cell.type, probe)) {
+                        facets += "schema:${cell.schemaFilterClass}:${sibling.id}"
+                    }
+                }
+                // Catalogue description/annotation facets filterCatalogue
+                // derives from the grant shape, not the selector values.
+                if (cell.type == "fileManage" && PERMISSION_FILES_READ in access.permissions &&
+                    !DikcizRemoteCapabilities.permits(access, cell.type, null)
+                ) facets += "schema:fileReadOnlyAnnotation"
+                if (cell.type == "callControl" && callActions(access) == setOf("state") &&
+                    !DikcizRemoteCapabilities.permits(access, cell.type, null)
+                ) facets += "schema:callStateOnlyAnnotation"
+                if (cell.type == "restart" &&
+                    PERMISSION_LAUNCHER_SAFE_MODE in access.permissions &&
+                    !DikcizRemoteCapabilities.permits(access, cell.type, JSONObject())
+                ) facets += "schema:restartSafeModeOnly"
+            }
+        }
+        return facets
+    }
 
     private fun callActions(access: DikcizRemoteAccess): Set<String> = when {
         PERMISSION_CALLS_CONTROL in access.permissions -> setOf("state", "place", "answer", "end")

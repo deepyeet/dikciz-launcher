@@ -126,6 +126,9 @@ internal object DikcizTokenAttenuation {
      * (restart safeMode, content resources, call/app/file action subsets,
      * accessibility clipboard, search collections) make bundle expansion
      * unsound, so the probe asks the real predicate about every cell.
+     * Permits alone is not equivalence: catalogue visibility and the
+     * result/schema filter facets of every permitted cell must also be
+     * subsets of the parent's (B3).
      */
     fun grantsAttenuated(
         parentPermissions: Set<String>,
@@ -139,16 +142,36 @@ internal object DikcizTokenAttenuation {
         if (!rulesAttenuated(parentRules, childRules)) return false
         val parent = DikcizRemoteAccess("attenuation-parent", "parent", parentPermissions, parentRules) { true }
         val child = DikcizRemoteAccess("attenuation-child", "child", childPermissions, childRules) { true }
+        // Catalogue visibility (null request) is itself a capability:
+        // a child must not see a tool the parent cannot see.
+        for (type in DikcizCommandRegistry.CELLS.map { it.type }.distinct()) {
+            if (type in DikcizCommandRegistry.LOCAL_TYPES) continue
+            if (DikcizRemotePolicy.permits(child, type, null) &&
+                !DikcizRemotePolicy.permits(parent, type, null)
+            ) return false
+        }
         for (cell in DikcizCommandRegistry.CELLS) {
             if (cell.type in DikcizCommandRegistry.LOCAL_TYPES) continue
+            var childPermitsCell = false
             for (request in probeRequests(cell, childRules)) {
                 val childPermits = DikcizRemotePolicy.permits(child, cell.type, request) &&
                     childRules.permits(cell.type, request)
                 if (!childPermits) continue
+                childPermitsCell = true
                 val parentPermits = DikcizRemotePolicy.permits(parent, cell.type, request) &&
                     parentRules.permits(cell.type, request)
                 if (!parentPermits) return false
             }
+            if (!childPermitsCell) continue
+            // Result/schema filter subsetting (B3): permits() equality is
+            // not semantic equivalence. filterResult/filterCatalogue may
+            // expose more to the child than the parent on the same cell
+            // (simList phone numbers are the canonical case), so the
+            // child's filter facets must be a subset of the parent's.
+            val childFacets = DikcizRemotePolicy.capabilityFacets(child, cell)
+            if (childFacets.isNotEmpty() &&
+                !DikcizRemotePolicy.capabilityFacets(parent, cell).containsAll(childFacets)
+            ) return false
         }
         return true
     }
@@ -252,12 +275,25 @@ internal object DikcizTokenAttenuation {
         tokenId: String,
         rows: List<DikcizTokenLineageRow>,
         rates: Map<String, Int>,
-    ): Int {
+    ): Int = aggregateBucket(tokenId, rows, rates).first
+
+    /**
+     * Aggregate bucket (B2): the shared set is the whole subtree of the
+     * nearest finite-rate ancestor, ancestor included, so siblings share
+     * one cap and minting children cannot multiply throughput. Counting
+     * only the caller's own subtree would let each sibling spend the
+     * full ancestor rate independently.
+     */
+    fun aggregateBucket(
+        tokenId: String,
+        rows: List<DikcizTokenLineageRow>,
+        rates: Map<String, Int>,
+    ): Pair<Int, Set<String>> {
         for (ancestor in ancestors(rows, tokenId)) {
             val rate = rates[ancestor] ?: continue
-            if (rate > 0) return rate
+            if (rate > 0) return rate to (descendants(rows, ancestor) + ancestor)
         }
-        return 0
+        return 0 to emptySet()
     }
 
     const val REASON_DISABLED = "disabled"

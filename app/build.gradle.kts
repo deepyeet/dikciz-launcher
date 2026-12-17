@@ -173,6 +173,9 @@ dependencies {
     add("dikcizImplementation", "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     add("dikcizImplementation", "at.favre.lib:bcrypt:0.10.2")
     add("testDikcizImplementation", "junit:junit:4.13.2")
+    // Real org.json for JVM unit tests: attenuation probes construct
+    // request JSON, which the android stub cannot serve.
+    add("testDikcizImplementation", "org.json:json:20240303")
 
     implementation(libs.bundles.room)
     ksp(libs.androidx.room.compiler)

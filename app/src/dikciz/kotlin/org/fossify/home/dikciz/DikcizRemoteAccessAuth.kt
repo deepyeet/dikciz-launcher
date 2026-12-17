@@ -166,10 +166,13 @@ internal class DikcizRemoteAccessAuth(
 
     private fun accessFor(record: AuthRecord, rows: List<DikcizTokenLineageRow>, token: TokenRecord): DikcizRemoteAccess {
         val rates = record.tokens.associate { it.id to it.rules.requestsPerMinute }
+        // Shared set = subtree of nearest finite ancestor (siblings share).
+        val (aggregateRate, aggregateIds) =
+            DikcizTokenAttenuation.aggregateBucket(token.id, rows, rates)
         return DikcizRemoteAccess(
             token.id, token.name, token.permissions, token.rules,
-            aggregateRequestsPerMinute = DikcizTokenAttenuation.aggregateRate(token.id, rows, rates),
-            aggregateTokenIds = DikcizTokenAttenuation.descendants(rows, token.id) + token.id,
+            aggregateRequestsPerMinute = aggregateRate,
+            aggregateTokenIds = aggregateIds,
         ) {
             locked {
                 val current = readState().record
@@ -324,8 +327,13 @@ internal class DikcizRemoteAccessAuth(
             for (index in 0 until catalogue.length()) {
                 val grant = catalogue.getJSONObject(index)
                 val grantId = grant.getString(KEY_ID)
+                // Probe with the parent's own rules as the child rules:
+                // a restricted parent (SMS allowlist, expiry, rate) can
+                // delegate a grant to a child carrying those same rules,
+                // so probing with unrestricted child rules would wrongly
+                // empty the catalogue.
                 if (DikcizTokenAttenuation.grantsAttenuated(
-                        access.permissions, access.rules, setOf(grantId), DikcizTokenRules(),
+                        access.permissions, access.rules, setOf(grantId), access.rules,
                     )
                 ) delegable.put(grant)
             }
@@ -406,6 +414,19 @@ internal class DikcizRemoteAccessAuth(
                     "remote_token_not_found", "Access token not found",
                 )
                 val previous = updated[index]
+                if (action == DikcizRemotePolicy.ACTION_ROTATE && !caller.isOwner &&
+                    previous.id != caller.access!!.id
+                ) {
+                    // Rotating a descendant hands the ancestor the new
+                    // secret: impersonation of the descendant identity
+                    // (audit actor, SMS subset). Non-owner rotate is
+                    // self-only; revoke/disable of descendants stays
+                    // available as a kill switch.
+                    throw DikcizRemoteAccessAuthException(
+                        ERROR_ATTENUATION,
+                        "A token may only rotate its own secret; revoke or disable a descendant instead",
+                    )
+                }
                 if (action == ACTION_REVOKE) {
                     updated.removeAt(index)
                 } else if (action == DikcizRemotePolicy.ACTION_ROTATE) {

@@ -7,7 +7,7 @@ import org.junit.Test
 
 /**
  * T1a registry completeness, denial matrix, attenuation and cascade.
- * Pure-logic only: no JSONObject construction (android stub in JVM tests).
+ * Pure-logic only; org.json test dependency serves request JSON.
  */
 class DikcizSecurityRegistryTest {
     @Test
@@ -218,6 +218,68 @@ class DikcizSecurityRegistryTest {
             DikcizTokenAttenuation.aggregateRate("child", rows, mapOf("parent" to 10, "child" to 5)),
         )
         assertEquals(0, DikcizTokenAttenuation.aggregateRate("parent", rows, mapOf("parent" to 10)))
+    }
+
+    @Test
+    fun aggregateBucketSiblingsShareNearestFiniteAncestor() {
+        val rows = listOf(
+            DikcizTokenLineageRow("parent", null, true, 1),
+            DikcizTokenLineageRow("siblingA", "parent", true, 2),
+            DikcizTokenLineageRow("siblingB", "parent", true, 3),
+            DikcizTokenLineageRow("grandchild", "siblingA", true, 4),
+        )
+        val rates = mapOf("parent" to 10, "siblingA" to 0, "siblingB" to 0, "grandchild" to 0)
+        // B2: both siblings (and the grandchild) count against the same
+        // shared set: the parent's whole subtree, parent included.
+        val expected = setOf("parent", "siblingA", "siblingB", "grandchild")
+        assertEquals(10 to expected, DikcizTokenAttenuation.aggregateBucket("siblingA", rows, rates))
+        assertEquals(10 to expected, DikcizTokenAttenuation.aggregateBucket("siblingB", rows, rates))
+        assertEquals(10 to expected, DikcizTokenAttenuation.aggregateBucket("grandchild", rows, rates))
+        // Nearest finite ancestor wins over a farther one.
+        val nearer = rates + ("siblingA" to 4)
+        assertEquals(
+            4 to setOf("siblingA", "grandchild"),
+            DikcizTokenAttenuation.aggregateBucket("grandchild", rows, nearer),
+        )
+        // No finite ancestor: no aggregate bucket.
+        assertEquals(
+            0 to emptySet<String>(),
+            DikcizTokenAttenuation.aggregateBucket("parent", rows, rates),
+        )
+    }
+
+    @Test
+    fun attenuationIncludesResultFilterFacets() {
+        // B3 canonical case: sms.send permits simList with numbers
+        // stripped; command.simList exposes numbers. Delegating it from
+        // an sms.send parent is widening even though permits() agrees.
+        assertFalse(
+            DikcizTokenAttenuation.grantsAttenuated(
+                setOf(DikcizRemotePolicy.PERMISSION_SMS_SEND), DikcizTokenRules(),
+                setOf("command.simList"), DikcizTokenRules(),
+            ),
+        )
+        // sim.read parent does see numbers, so it may delegate.
+        assertTrue(
+            DikcizTokenAttenuation.grantsAttenuated(
+                setOf(DikcizRemotePolicy.PERMISSION_SIM_READ), DikcizTokenRules(),
+                setOf("command.simList"), DikcizTokenRules(),
+            ),
+        )
+        // Identity delegation always attenuates.
+        assertTrue(
+            DikcizTokenAttenuation.grantsAttenuated(
+                setOf(DikcizRemotePolicy.PERMISSION_SMS_SEND), DikcizTokenRules(),
+                setOf(DikcizRemotePolicy.PERMISSION_SMS_SEND), DikcizTokenRules(),
+            ),
+        )
+        // A grant the parent does not hold at all is denied.
+        assertFalse(
+            DikcizTokenAttenuation.grantsAttenuated(
+                setOf(DikcizRemotePolicy.PERMISSION_SMS_SEND), DikcizTokenRules(),
+                setOf(DikcizRemotePolicy.PERMISSION_SIM_READ), DikcizTokenRules(),
+            ),
+        )
     }
 
     @Test
