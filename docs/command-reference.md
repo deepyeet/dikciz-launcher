@@ -4329,7 +4329,7 @@ WebView invocation: `await dikciz.command("contentWrite", fields)`. Headless Jav
 
 ## dikciz_context_mode_activate
 
-Manually activate a context mode (modeId) or deactivate the active mode (omit modeId or null), restoring the previous profile and mode-set DND. Manual activation holds for overrideMinutes (default 240, 0 to 1440) against trigger evaluation. dryRun returns the plan and writes nothing. Optional expectedConfigRevision CAS. DND applies only when the mode is pinned and notification-policy access is granted; the result reports applied/requested/permission_required/dnd_not_pinned honestly. Emits contextModeChanged. Blocked in safe mode unless dryRun. Needs explicit command.contextModeActivate or launcher.edit.v5.
+Manually activate a context mode (modeId) or deactivate the active mode (omit modeId or null), restoring the pre-mode profile, theme and mode-set DND (chained switches preserve the original pre-mode composition). Manual activation and manual deactivation both hold for overrideMinutes (default 240, 0 to 1440) against trigger evaluation, so a still-matching trigger cannot immediately reactivate a hand-deactivated mode. dryRun returns the plan, writes nothing and works in safe mode. Optional expectedConfigRevision CAS. The DND portion applies only for the owner, explicit command.dndSet, a pinned owner gesture or the system trigger evaluator, and only when the mode is pinned and notification-policy access is granted; other callers (including launcher.edit.v5 and visual rules) apply profile/theme/dock/quiet and report dnd_not_authorized. Emits contextModeChanged. Blocked in safe mode unless dryRun. Needs explicit command.contextModeActivate or launcher.edit.v5.
 
 Ordinary command: `contextModeActivate`. [Token scope definitions](token-permissions.md#contextmodeactivate). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -4409,7 +4409,7 @@ WebView invocation: `await dikciz.command("contextModesGet", fields)`. Headless 
 
 ## dikciz_context_modes_update
 
-Validated partial update: patch {upsert?[{id,title,enabled,priority,profileId?,themeId?,dockMode?,dockCount?,cardsQuiet?,dndFilter?,gestureMappings?,triggers,cooldownMinutes?,dwellMinutes?}], delete?[modeId]}. Deleting the active mode is rejected; deactivate first. Saving through this command pins each mode document for DND application; a mode edited directly in the config file loses its DND pin until re-saved here (profile/dock/quiet still apply, DND reports dnd_not_pinned). Optional expectedConfigRevision CAS. Journaled for undo. Blocked in safe mode. Needs explicit command.contextModesUpdate or launcher.edit.v5.
+Validated partial update: patch {upsert?[{id,title,enabled,priority,profileId?,themeId?,dockMode?,dockCount?,cardsQuiet?,dndFilter?,gestureMappings?,triggers,cooldownMinutes?,dwellMinutes?}], delete?[modeId]}. Deleting the active mode is rejected; deactivate first. Upserting the active mode reapplies its composition in the same revision (removals revert profile/theme/DND); disabling the active mode deactivates it with manual-override protection. DND pinning needs the owner or explicit command.dndSet: an edit.v5 save updates composition but never pins (result dndPinning:not_authorized), and a mode edited directly in the config file loses its DND pin until re-saved with DND authority (profile/dock/quiet still apply, DND reports dnd_not_pinned). Deleting a mode revokes its pins. Introducing a toggleDnd gesture override additionally needs DND authority. Optional expectedConfigRevision CAS. Journaled for undo. Blocked in safe mode. Needs explicit command.contextModesUpdate or launcher.edit.v5.
 
 Ordinary command: `contextModesUpdate`. [Token scope definitions](token-permissions.md#contextmodesupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -6662,7 +6662,7 @@ WebView invocation: `await dikciz.command("geofencesList", fields)`. Headless Ja
 
 ## dikciz_gestures_get
 
-Read effective home gesture mappings (base, active profile override, active context-mode override) for swipeUp, swipeDown, swipeLeft, swipeRight, doubleTapEmpty, longPressEmpty, twoFingerSwipeUp and twoFingerSwipeDown. Actions: none, openDrawer, openSearch, selectPage, switchProfile, launchApp, toggleDnd, runScript (activation-pinned scripts only, revalidated at fire time), activateContextMode. Horizontal swipes yield to paging unless at the edge page or edgeOnly is false. Gestures never fire over the dock, agent cards, chrome, widgets (except legacy bottom-zone swipeUp), dialogs, the drawer, keyguard, editing or safe mode. Needs explicit command.gesturesGet, launcher.read.v4 or launcher.edit.v5.
+Read effective home gesture mappings (base, active profile override, active context-mode override) for swipeUp, swipeDown, swipeLeft, swipeRight, doubleTapEmpty, longPressEmpty, twoFingerSwipeUp and twoFingerSwipeDown. Actions: none, openDrawer, openSearch, selectPage, switchProfile, launchApp, toggleDnd (fires only when the mapping was pinned by a DND-authorized save; config-file/backup mappings are inert), runScript (activation-pinned scripts only, revalidated at fire time), activateContextMode. Horizontal swipes yield to paging unless at the edge page or edgeOnly is false. Gestures never fire over the dock, agent cards, chrome, widgets (except legacy bottom-zone swipeUp), dialogs, the drawer, keyguard, editing or safe mode. Needs explicit command.gesturesGet, launcher.read.v4 or launcher.edit.v5.
 
 Ordinary command: `gesturesGet`. [Token scope definitions](token-permissions.md#gesturesget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -6690,7 +6690,7 @@ WebView invocation: `await dikciz.command("gesturesGet", fields)`. Headless Java
 
 ## dikciz_gestures_update
 
-Validated partial update: patch {mappings?{<gesture>:{kind,pageId?,profileId?,component?,scriptId?,modeId?,edgeOnly?} or null to clear}}. Optional expectedConfigRevision CAS. Journaled for undo. Blocked in safe mode. Needs explicit command.gesturesUpdate or launcher.edit.v5.
+Validated partial update: patch {mappings?{<gesture>:{kind,pageId?,profileId?,component?,scriptId?,modeId?,edgeOnly?} or null to clear}}. Optional expectedConfigRevision CAS. Journaled for undo. Blocked in safe mode. Needs explicit command.gesturesUpdate or launcher.edit.v5; introducing or changing a toggleDnd mapping additionally needs the owner or explicit command.dndSet (launcher.edit.v5 alone is denied).
 
 Ordinary command: `gesturesUpdate`. [Token scope definitions](token-permissions.md#gesturesupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -9568,7 +9568,7 @@ WebView invocation: `await dikciz.command("profilesList", fields)`. Headless Jav
 
 ## dikciz_profiles_update
 
-Validated partial update: patch {upsert?[profile], delete?[profileId], activeProfileId?, saveCurrentAs?{id,title}}. First update materializes the implicit default profile. Deleting the active profile requires setting another active profile in the same patch; deleting every profile is rejected. Profile pageIds must exist; unassigned pages stay listed, never silently dropped. Optional expectedConfigRevision CAS. Journaled for undo. Blocked in safe mode. Needs explicit command.profilesUpdate or launcher.edit.v5.
+Validated partial update: patch {upsert?[profile], delete?[profileId], activeProfileId?, saveCurrentAs?{id,title}}. First update materializes the implicit default profile. Deleting the active profile requires setting another active profile in the same patch; deleting every profile is rejected. Profile pageIds must exist; unassigned pages stay listed, never silently dropped. An upsert removing the selected/home page repairs the top-level selection into the active profile. Introducing a toggleDnd gesture override additionally needs the owner or explicit command.dndSet. Optional expectedConfigRevision CAS. Journaled for undo. Blocked in safe mode. Needs explicit command.profilesUpdate or launcher.edit.v5.
 
 Ordinary command: `profilesUpdate`. [Token scope definitions](token-permissions.md#profilesupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -10458,7 +10458,7 @@ WebView invocation: `await dikciz.command("searchProvidersGet", fields)`. Headle
 
 ## dikciz_search_providers_query
 
-Run one query across enabled providers and return ranked results (exact title, prefix, alias, substring, subtitle, web last; frecency score and provider order break ties within a tier). Results carry providerId, providerKind, actionId, title, subtitle, tier and score only; custom intent payloads are never returned. Contacts/files providers are skipped with grant_required unless the caller also holds contacts/files authority. The web provider matches locally; the query leaves the device only on execute. Explicit command.searchProvidersQuery grant only; no bundle includes it.
+Run one query across enabled providers and return ranked results (exact title, prefix, alias, substring, subtitle, web last; frecency score and provider order break ties within a tier). Results carry providerId, providerKind, actionId, title, subtitle, tier and score only; custom intent payloads are never returned and custom-action subtitles name the destination scheme class only (the owner drawer names the exact destination, so a spoofed title cannot present as an app or Settings result). Contacts/files providers are skipped with grant_required unless the caller also holds contacts/files authority. The web provider matches locally; the query leaves the device only on execute. Explicit command.searchProvidersQuery grant only; no bundle includes it.
 
 Ordinary command: `searchProvidersQuery`. [Token scope definitions](token-permissions.md#searchprovidersquery). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -10502,7 +10502,7 @@ WebView invocation: `await dikciz.command("searchProvidersQuery", fields)`. Head
 
 ## dikciz_search_providers_update
 
-Validated partial update: patch {providers?[{id,kind,enabled,title}], customActions?[{id,title,aliases,action,data?}] or null, fileRoots?[absolute paths], webSearchUrlTemplate? (https URL containing {query})}. Custom actions, file roots and the web template are private security-policy state, never written to the public config document. Custom action intents are allowlisted (dotted action, no component/extras, tel/mailto/sms/smsto/geo/https/http/market data only). Optional expectedConfigRevision CAS. Journaled for undo (config part). Blocked in safe mode. Needs explicit command.searchProvidersUpdate or launcher.edit.v5.
+Validated partial update: patch {providers?[{id,kind,enabled,title}], customActions?[{id,title,aliases,intentAction,data}] or null, fileRoots?[absolute paths], webSearchUrlTemplate? (https URL containing {query}, plain host, no userinfo)}. Custom actions, file roots and the web template are private security-policy state, never written to the public config document; writing them needs the owner or explicit command.searchProvidersUpdate plus command.searchProviderExecute (launcher.edit.v5 edits provider enable/order only). Custom actions are a closed allowlist: VIEW with https/http/geo/market data, DIAL with tel data, SENDTO with mailto/sms/smsto data; data is required and shape-checked, no component or extras, no direct-call/settings/share actions. File roots are canonicalized and app-private/system roots are rejected. Optional expectedConfigRevision CAS. Journaled for undo (config part). Blocked in safe mode. Needs explicit command.searchProvidersUpdate or launcher.edit.v5.
 
 Ordinary command: `searchProvidersUpdate`. [Token scope definitions](token-permissions.md#searchprovidersupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 

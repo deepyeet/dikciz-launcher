@@ -301,6 +301,60 @@ internal data class DikcizGestureContext(
     val hasPageToRight: Boolean = false,
 )
 
+/**
+ * toggleDnd gesture pins (T4 review B1). A toggleDnd mapping lives
+ * in public config, so — like a mode's DND portion and a script's
+ * activation — it only fires when the exact mapping document was
+ * pinned in private storage by a DND-authorized save (owner,
+ * explicit command.dndSet, or commandDnd script). A config-file,
+ * configReplace or backup edit that plants/changes the mapping
+ * leaves it unpinned and inert until a DND-authorized re-save.
+ * Pin keys name the mapping source: base, profile:<id> or
+ * mode:<id>, plus the gesture.
+ */
+internal object DikcizToggleDndPins {
+    fun pinKey(source: String, gesture: DikcizGesture): String =
+        "gesture:$source:${gesture.persistedValue}"
+
+    fun pinHash(mapping: DikcizGestureMapping): String =
+        DikcizCanonicalJson.revisionOf(mapping.toJson())
+
+    /** Pins for every toggleDnd mapping in [mappings] under [source]. */
+    fun pinsFor(
+        source: String,
+        mappings: Map<DikcizGesture, DikcizGestureMapping>?,
+    ): Map<String, String> = mappings.orEmpty()
+        .filterValues { it.action.kind == DikcizGestureActionKind.ToggleDnd }
+        .mapKeys { (gesture, _) -> pinKey(source, gesture) }
+        .mapValues { (_, mapping) -> pinHash(mapping) }
+
+    /** Every pin key [source] could own (for revocation). */
+    fun pinKeysFor(source: String): Set<String> =
+        DikcizGesture.entries.map { pinKey(source, it) }.toSet()
+
+    fun isPinned(
+        pins: Map<String, String>,
+        source: String,
+        gesture: DikcizGesture,
+        mapping: DikcizGestureMapping,
+    ): Boolean = mapping.action.kind != DikcizGestureActionKind.ToggleDnd ||
+        pins[pinKey(source, gesture)] == pinHash(mapping)
+
+    /**
+     * Whether [after] introduces or changes a toggleDnd mapping
+     * relative to [before] (authoring gate: preserving an existing
+     * identical mapping while editing something else is not new
+     * DND authoring).
+     */
+    fun introducesToggleDnd(
+        before: Map<DikcizGesture, DikcizGestureMapping>?,
+        after: Map<DikcizGesture, DikcizGestureMapping>?,
+    ): Boolean = after.orEmpty().any { (gesture, mapping) ->
+        mapping.action.kind == DikcizGestureActionKind.ToggleDnd &&
+            before?.get(gesture) != mapping
+    }
+}
+
 internal sealed interface DikcizGestureDecision {
     data class Fire(val action: DikcizGestureAction) : DikcizGestureDecision
     data class Ignore(val reason: String) : DikcizGestureDecision

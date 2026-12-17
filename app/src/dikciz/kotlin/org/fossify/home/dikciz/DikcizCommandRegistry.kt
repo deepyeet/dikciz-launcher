@@ -269,24 +269,28 @@ internal object DikcizCommandRegistry {
         cell("chromeGet", "", "LAUNCHER.chrome", "commandLauncherChrome", false, false, true, true, "standard", "standard", "layoutMutation"),
         // T4 cells: dedicated buckets/script grants, denied to
         // widgets and custom apps. Reads are safe-mode allowed;
-        // mutations, search execution and DND set are not.
+        // mutations, search execution and DND set are not. Dry-run
+        // profile/mode cells write nothing, so they are safe-mode
+        // allowed like the reads (docs/code aligned, 0.44.1).
+        // Search update/query/execute are split script buckets
+        // (0.44.1); registry read rides the update bucket.
         cell("gesturesGet", "", "LAUNCHER.gestures", "commandGestures", false, false, true, true, "standard", "standard", "layoutMutation"),
         cell("gesturesUpdate", "", "LAUNCHER.gestures", "commandGestures", false, false, false, false, "standard", "standard", "layoutMutation"),
-        cell("searchProvidersGet", "", "LAUNCHER.searchProviders", "commandSearchProviders", false, false, true, true, "standard", "standard", "t4PrivateState"),
-        cell("searchProvidersUpdate", "", "LAUNCHER.searchProviders", "commandSearchProviders", false, false, false, false, "standard", "standard", "layoutMutation"),
-        cell("searchProvidersQuery", "", "LAUNCHER.searchProviders", "commandSearchProviders", false, false, false, true, "standard", "standard", "dataRead"),
-        cell("searchProviderExecute", "", "DEVICE_CONTROL.searchProvider", "commandSearchProviders", false, false, false, false, "standard", "standard", "deviceControl"),
+        cell("searchProvidersGet", "", "LAUNCHER.searchProviders", "commandSearchProviders.update", false, false, true, true, "standard", "standard", "t4PrivateState"),
+        cell("searchProvidersUpdate", "", "LAUNCHER.searchProviders", "commandSearchProviders.update", false, false, false, false, "standard", "standard", "layoutMutation"),
+        cell("searchProvidersQuery", "", "LAUNCHER.searchProviders", "commandSearchProviders.query", false, false, false, true, "standard", "standard", "dataRead"),
+        cell("searchProviderExecute", "", "DEVICE_CONTROL.searchProvider", "commandSearchProviders.execute", false, false, false, false, "standard", "standard", "deviceControl"),
         cell("profilesList", "", "LAUNCHER.profiles", "commandProfiles", false, false, true, true, "standard", "standard", "layoutMutation"),
-        cell("profileSwitch", "dryRun=true", "LAUNCHER.profiles", "commandProfiles", false, false, false, true, "standard", "standard", "layoutMutation"),
+        cell("profileSwitch", "dryRun=true", "LAUNCHER.profiles", "commandProfiles", false, false, true, true, "standard", "standard", "layoutMutation"),
         cell("profileSwitch", "dryRun=false", "LAUNCHER.profiles", "commandProfiles", false, false, false, false, "standard", "standard", "layoutMutation"),
         cell("profileSwitch", "dryRun=<absent>", "LAUNCHER.profiles", "commandProfiles", false, false, false, false, "standard", "standard", "layoutMutation"),
         cell("profilesUpdate", "", "LAUNCHER.profiles", "commandProfiles", false, false, false, false, "standard", "standard", "layoutMutation"),
         cell("contextModesGet", "", "LAUNCHER.contextModes", "commandContextModes", false, false, true, true, "standard", "standard", "t4TriggerValues"),
         cell("contextModesUpdate", "", "LAUNCHER.contextModes", "commandContextModes", false, false, false, false, "standard", "standard", "layoutMutation"),
-        cell("contextModeActivate", "dryRun=true", "LAUNCHER.contextModes", "commandContextModes", false, false, false, true, "standard", "standard", "layoutMutation"),
+        cell("contextModeActivate", "dryRun=true", "LAUNCHER.contextModes", "commandContextModes", false, false, true, true, "standard", "standard", "layoutMutation"),
         cell("contextModeActivate", "dryRun=false", "LAUNCHER.contextModes", "commandContextModes", false, false, false, false, "standard", "standard", "layoutMutation"),
         cell("contextModeActivate", "dryRun=<absent>", "LAUNCHER.contextModes", "commandContextModes", false, false, false, false, "standard", "standard", "layoutMutation"),
-        cell("dndGet", "", "DEVICE_CONTROL.dnd", "commandDnd", false, false, true, true, "standard", "standard", "deviceControl"),
+        cell("dndGet", "", "DEVICE_CONTROL.dnd", "commandDnd.read", false, false, true, true, "standard", "standard", "deviceControl"),
         cell("dndSet", "", "DEVICE_CONTROL.dnd", "commandDnd", false, false, false, false, "standard", "standard", "deviceControl"),
         cell("chromeSet", "", "LAUNCHER.chrome", "commandLauncherChrome", false, false, false, false, "standard", "standard", "layoutMutation"),
         cell("frecencyGet", "", "LAUNCHER.frecency", "commandFrecency", false, false, true, true, "standard", "standard", "layoutMutation"),

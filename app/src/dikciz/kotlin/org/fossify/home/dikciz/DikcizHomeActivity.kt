@@ -7983,6 +7983,35 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .put("configRevision", t4Revision(configuration))
     }
 
+    /**
+     * toggleDnd authoring gate (B1): introducing/changing a
+     * toggleDnd mapping in any source (base/profile/mode) needs
+     * DND authoring authority; preserving an identical mapping
+     * does not. Authorized saves pin the mapping (see
+     * DikcizToggleDndPins); unauthorized saves never pin.
+     */
+    private fun requireToggleDndAuthoring(
+        command: DikcizAutomationCommand,
+        before: Map<DikcizGesture, DikcizGestureMapping>?,
+        after: Map<DikcizGesture, DikcizGestureMapping>?,
+    ) {
+        if (DikcizToggleDndPins.introducesToggleDnd(before, after)) {
+            DikcizActorPipeline.requireAuthorDnd(command.actor, command.type)
+        }
+    }
+
+    private fun syncToggleDndPinsIfAuthorized(
+        command: DikcizAutomationCommand,
+        source: String,
+        mappings: Map<DikcizGesture, DikcizGestureMapping>?,
+    ) {
+        if (DikcizActorPipeline.mayAuthorDnd(command.actor)) {
+            DikcizContextModeStateStore.syncToggleDndPins(
+                applicationContext, source, mappings,
+            )
+        }
+    }
+
     private fun gesturesUpdateAutomation(
         command: DikcizAutomationCommand,
     ): JSONObject {
@@ -7990,13 +8019,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizAutomationControlPlane.KEY_PATCH,
         )
         val (_, updated) = t4Mutate(command, "gesturesUpdate") { configuration ->
-            configuration.copy(
-                gestures = DikcizGesturesCodec.applyPatch(
-                    configuration.gestures, patch,
-                    DikcizAutomationControlPlane.KEY_PATCH,
-                ),
+            val gestures = DikcizGesturesCodec.applyPatch(
+                configuration.gestures, patch,
+                DikcizAutomationControlPlane.KEY_PATCH,
             )
+            requireToggleDndAuthoring(
+                command, configuration.gestures.mappings, gestures.mappings,
+            )
+            configuration.copy(gestures = gestures)
         }
+        syncToggleDndPinsIfAuthorized(
+            command, "base", updated.gestures.mappings,
+        )
         return gesturesGetAutomation()
             .put("state", "applied")
             .put(
@@ -8026,6 +8060,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val patch = command.request.getJSONObject(
             DikcizAutomationControlPlane.KEY_PATCH,
         )
+        // Private state (custom actions/file roots/web template)
+        // needs search execute authority on top of update (B1);
+        // edit.v5 edits provider enable/order only.
+        if (patch.has("customActions") || patch.has("fileRoots") ||
+            patch.has("webSearchUrlTemplate")
+        ) {
+            DikcizActorPipeline.requireWriteSearchPrivateState(command.actor)
+        }
         var privateState: DikcizSearchProviderPrivateState? = null
         val (_, updated) = t4Mutate(
             command, "searchProvidersUpdate",
@@ -8220,6 +8262,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         "mode first",
                 )
             }
+            val beforeById = configuration.profiles.profiles
+                .associateBy { it.id }
+            for (profile in profiles.profiles) {
+                requireToggleDndAuthoring(
+                    command,
+                    beforeById[profile.id]?.gestureMappings,
+                    profile.gestureMappings,
+                )
+            }
             var next = configuration.copy(profiles = profiles)
             if (patch.has("activeProfileId")) {
                 next = DikcizProfiles.applySwitch(
@@ -8227,7 +8278,25 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         ?: DikcizProfiles.activeProfile(next).id,
                 ) ?: next
             }
-            next
+            // An upsert removing the selected/home page repairs
+            // the selection into the active profile.
+            DikcizProfiles.repairSelection(next)
+        }
+        for (profile in updated.profiles.profiles) {
+            syncToggleDndPinsIfAuthorized(
+                command, "profile:${profile.id}", profile.gestureMappings,
+            )
+        }
+        val deletedProfileIds = before.profiles.profiles
+            .map { it.id }.toSet() -
+            updated.profiles.profiles.map { it.id }.toSet()
+        if (deletedProfileIds.isNotEmpty()) {
+            DikcizContextModeStateStore.revokePins(
+                applicationContext,
+                deletedProfileIds.flatMap { id ->
+                    DikcizToggleDndPins.pinKeysFor("profile:$id")
+                }.toSet(),
+            )
         }
         val activeId = DikcizProfiles.activeProfile(updated).id
         if (DikcizProfiles.activeProfile(before).id != activeId) {
@@ -8263,15 +8332,20 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val patch = command.request.getJSONObject(
             DikcizAutomationControlPlane.KEY_PATCH,
         )
+        val dndAuthorized = DikcizActorPipeline.mayAuthorDnd(command.actor)
         var upserts: List<DikcizContextMode> = emptyList()
+        var deletions: List<String> = emptyList()
+        var plan: DikcizModeActivationPlan? = null
+        var planManual = false
+        var planPreserve = false
         val (_, updated) = t4Mutate(
             command, "contextModesUpdate",
         ) { configuration ->
-            val deletions = patch.optJSONArray("delete")
+            val deleteArray = patch.optJSONArray("delete")
             val activeId = configuration.contextModes.activeModeId
-            if (activeId != null && deletions != null &&
-                (0 until deletions.length()).any {
-                    deletions.optString(it) == activeId
+            if (activeId != null && deleteArray != null &&
+                (0 until deleteArray.length()).any {
+                    deleteArray.optString(it) == activeId
                 }
             ) {
                 throw automationFailure(
@@ -8289,19 +8363,113 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     .map { it.id }.toSet(),
                 DikcizAutomationControlPlane.KEY_PATCH,
             )
+            val beforeById = configuration.contextModes.modes
+                .associateBy { it.id }
+            for (mode in saved) {
+                requireToggleDndAuthoring(
+                    command,
+                    beforeById[mode.id]?.gestureMappings,
+                    mode.gestureMappings,
+                )
+            }
             upserts = saved
-            configuration.copy(contextModes = modes)
+            deletions = configuration.contextModes.modes
+                .map { it.id }.filter { id ->
+                    modes.modes.none { it.id == id }
+                }
+            var next = configuration.copy(contextModes = modes)
+            // Active-mode upsert reapply / disable (non-blocking
+            // review item): composition changes take effect in
+            // this same revision, removals revert, and disabling
+            // the active mode deactivates it as a manual
+            // deactivation (240-minute override protection).
+            val activeUpsert = saved.firstOrNull { it.id == activeId }
+            if (activeId != null && activeUpsert != null) {
+                val computed = if (!activeUpsert.enabled) {
+                    planManual = true
+                    DikcizContextModeActivation.plan(
+                        applicationContext, next, null,
+                        dndAuthorized =
+                            DikcizActorPipeline.mayApplyModeDnd(command.actor),
+                    )
+                } else {
+                    planPreserve = true
+                    DikcizContextModeActivation.plan(
+                        applicationContext, next, activeId,
+                        dndAuthorized =
+                            DikcizActorPipeline.mayApplyModeDnd(command.actor),
+                        reapply = true,
+                        dndPinnedOverride =
+                            if (dndAuthorized &&
+                                activeUpsert.dndFilter != null
+                            ) {
+                                true
+                            } else {
+                                null
+                            },
+                    )
+                }
+                if (computed != null) {
+                    plan = computed
+                    next = computed.updatedConfiguration
+                }
+            }
+            next
         }
-        // Owner command save pins the exact mode documents for DND
-        // application (P1). A scoped token with edit.v5 is an owner
-        // delegate for this surface; config-file edits never pin.
-        if (upserts.isNotEmpty()) {
+        // DND pinning requires DND authoring authority (B1): an
+        // edit.v5 / commandContextModes save updates composition
+        // but never pins, so its DND portion stays inert until an
+        // owner / explicit command.dndSet / commandDnd save pins
+        // the exact document. Config-file edits never pin.
+        if (dndAuthorized && upserts.isNotEmpty()) {
             DikcizContextModeStateStore.pinModes(
                 applicationContext, upserts,
+            )
+            for (mode in upserts) {
+                DikcizContextModeStateStore.syncToggleDndPins(
+                    applicationContext, "mode:${mode.id}",
+                    mode.gestureMappings,
+                )
+                if (mode.dndFilter == null) {
+                    DikcizContextModeStateStore.revokePins(
+                        applicationContext, setOf(mode.id),
+                    )
+                }
+            }
+        }
+        // Pin revoke on delete (after pinning, so an upsert+delete
+        // of the same ID in one patch ends revoked).
+        if (deletions.isNotEmpty()) {
+            DikcizContextModeStateStore.revokePins(
+                applicationContext,
+                deletions.flatMap { id ->
+                    listOf(id) +
+                        DikcizToggleDndPins.pinKeysFor("mode:$id")
+                }.toSet(),
+            )
+        }
+        val sideEffects = plan?.let {
+            DikcizContextModeActivation.applySideEffects(
+                applicationContext, it,
+                manual = planManual,
+                preserveManualState = planPreserve,
+            )
+        }
+        if (plan != null) {
+            DikcizChangeFeed.contextModeChanged(
+                applicationContext, t4ActorLabel(command),
+                plan?.modeId, "manual",
             )
         }
         return contextModesGetAutomation(command)
             .put("state", "applied")
+            .put(
+                "dndPinning",
+                if (dndAuthorized) "pinned" else "not_authorized",
+            )
+            .apply {
+                sideEffects?.let { put("activation", it) }
+            }
             .put(
                 KEY_DOWNGRADE_WARNING,
                 "launcher.contextModes is preserved but ignored by " +
@@ -8323,6 +8491,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             val configuration = t4Configuration()
             val plan = DikcizContextModeActivation.plan(
                 applicationContext, configuration, modeId,
+                dndAuthorized =
+                    DikcizActorPipeline.mayApplyModeDnd(command.actor),
             ) ?: throw launcherFailure(
                 "context_mode_not_found", "Context mode does not exist",
             )
@@ -8356,6 +8526,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         ) { configuration ->
             val computed = DikcizContextModeActivation.plan(
                 applicationContext, configuration, modeId,
+                dndAuthorized =
+                    DikcizActorPipeline.mayApplyModeDnd(command.actor),
             ) ?: throw launcherFailure(
                 "context_mode_not_found", "Context mode does not exist",
             )
@@ -8949,6 +9121,40 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun replaceAutomationConfiguration(command: DikcizAutomationCommand): JSONObject {
         val document = command.request.getJSONObject(DikcizAutomationControlPlane.KEY_CONFIG)
+        // toggleDnd authoring gate (B1): a whole-document replace
+        // introducing/changing a toggleDnd mapping (base, profile
+        // or mode) needs DND authoring authority. Even an
+        // authorized replace never pins: the mapping stays inert
+        // until re-saved through gestures/profiles/contextModes
+        // update, like mode DND portions and scripts.
+        val incoming = try {
+            homeConfigStore.validateConfigurationDocument(document)
+        } catch (exception: HomeConfigException) {
+            throw automationFailure(exception.message.orEmpty())
+        }
+        val current = runCatching { homeConfigStore.loadOrCreate() }
+            .getOrNull()
+        requireToggleDndAuthoring(
+            command, current?.gestures?.mappings, incoming.gestures.mappings,
+        )
+        val currentProfiles = current?.profiles?.profiles
+            ?.associateBy { it.id }.orEmpty()
+        for (profile in incoming.profiles.profiles) {
+            requireToggleDndAuthoring(
+                command,
+                currentProfiles[profile.id]?.gestureMappings,
+                profile.gestureMappings,
+            )
+        }
+        val currentModes = current?.contextModes?.modes
+            ?.associateBy { it.id }.orEmpty()
+        for (mode in incoming.contextModes.modes) {
+            requireToggleDndAuthoring(
+                command,
+                currentModes[mode.id]?.gestureMappings,
+                mode.gestureMappings,
+            )
+        }
         val configuration = try {
             homeConfigStore.replaceConfigurationDocument(
                 document,
@@ -10755,6 +10961,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     includeKinds = DikcizSearchProviderKind.entries
                         .filter { it != DikcizSearchProviderKind.Apps }
                         .toSet(),
+                    // Owner drawer: custom-action rows name the
+                    // exact destination (anti-spoof, B2).
+                    includePrivateDestinations = true,
                 ).results
             }
         }
@@ -11314,6 +11523,37 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 launchExplicitComponent(component)
             }
             DikcizGestureActionKind.ToggleDnd -> {
+                // Fire-time pin check (B1): only a toggleDnd
+                // mapping pinned by a DND-authorized save toggles.
+                // A mapping planted via config file, backup or an
+                // edit.v5 save that preserved it unpinned is inert.
+                val activeMode = DikcizContextModes
+                    .activeMode(configuration)
+                val activeProfile = DikcizProfiles
+                    .activeProfile(configuration)
+                val source = when {
+                    activeMode?.gestureMappings
+                        ?.containsKey(gesture) == true ->
+                        "mode:${activeMode.id}"
+                    activeProfile.gestureMappings
+                        ?.containsKey(gesture) == true ->
+                        "profile:${activeProfile.id}"
+                    else -> "base"
+                }
+                val mapping = DikcizContextModes
+                    .effectiveGestures(configuration).mapping(gesture)
+                if (!DikcizContextModeStateStore.toggleDndPinned(
+                        applicationContext, source, gesture, mapping,
+                    )
+                ) {
+                    Toast.makeText(
+                        this,
+                        "Do Not Disturb gesture not activated; " +
+                            "re-save it as owner",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    return
+                }
                 val result = DikcizDnd.toggle(applicationContext)
                 val message = when (result.optString("outcome")) {
                     "applied", "requested" ->
@@ -11456,6 +11696,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 } else {
                     val computed = DikcizContextModeActivation.plan(
                         applicationContext, current, freshTarget,
+                        dndAuthorized = true,
                     )
                     plan = computed
                     computed?.updatedConfiguration ?: current

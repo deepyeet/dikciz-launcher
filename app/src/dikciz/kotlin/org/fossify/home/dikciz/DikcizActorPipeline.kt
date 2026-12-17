@@ -147,14 +147,21 @@ internal object DikcizActorPipeline {
                 required.scriptGrant == null ||
                     required.scriptGrant in effective.scriptGrants ||
                     // Change-feed epoch grant: journal read/consumer
-                    // commands accept commandChangeFeed as an
+                    // commands accept commandChangeFeed (T2 epoch)
+                    // or commandChangeFeedT4 (T4 epoch) as an
                     // alternative to legacy commandAudit. Configure
                     // (retention admin) is not included. The journal
                     // handler filters feed types by which epoch
                     // grant(s) the script holds and namespaces its
-                    // consumers either way.
+                    // consumers either way. (0.44.1: the T4 bucket
+                    // previously unlocked nothing at the pipeline.)
                     (type in CHANGE_FEED_COMMANDS &&
-                        "commandChangeFeed" in effective.scriptGrants)
+                        ("commandChangeFeed" in effective.scriptGrants ||
+                            "commandChangeFeedT4" in effective.scriptGrants)) ||
+                    // commandDnd is the set bucket; it also reads.
+                    // commandDnd.read alone never sets.
+                    (type == "dndGet" &&
+                        "commandDnd" in effective.scriptGrants)
             DikcizActorKind.HtmlWidget, DikcizActorKind.Gesture ->
                 required.widgetAllowed && placedContentIntentSatisfied(type, request)
             DikcizActorKind.CustomApp -> required.customAppAllowed &&
@@ -366,9 +373,10 @@ internal object DikcizActorPipeline {
     /**
      * T4 private-state visibility (search file roots / web
      * template): owner, explicit command.searchProvidersGet token,
-     * or a script/rule holding the commandSearchProviders bucket
-     * (which can already write that state). Bundle holders
-     * (launcher.read.v4/edit.v5) see counts only. Null fails closed.
+     * or a script/rule holding the searchProviders update bucket.
+     * Bundle holders (launcher.read.v4/edit.v5) see counts only.
+     * Query/execute buckets do not reveal private state. Null
+     * fails closed.
      */
     fun maySeeSearchPrivateState(actor: DikcizActor?): Boolean {
         val effective = actor?.effective ?: return false
@@ -381,8 +389,102 @@ internal object DikcizActorPipeline {
                     )
                 } == true
             DikcizActorKind.Script, DikcizActorKind.Rule ->
-                "commandSearchProviders" in effective.scriptGrants
+                "commandSearchProviders.update" in effective.scriptGrants
             else -> false
+        }
+    }
+
+    private fun explicitGrant(actor: DikcizActor?, type: String): Boolean {
+        val effective = actor?.effective ?: return false
+        if (effective.isOwner) return true
+        return when (effective.kind) {
+            DikcizActorKind.OwnerToken, DikcizActorKind.ScopedToken ->
+                effective.access?.let {
+                    DikcizRemoteCapabilities.permits(it, type, null)
+                } == true
+            else -> false
+        }
+    }
+
+    /**
+     * DND authoring authority (T4 review B1): pinning a context
+     * mode's DND portion and authoring a toggleDnd gesture mapping
+     * are DND-set equivalents, so they require the owner, an
+     * explicit command.dndSet token, or a script/rule holding
+     * commandDnd — never launcher.edit.v5, commandContextModes or
+     * commandGestures alone. Null fails closed.
+     */
+    fun mayAuthorDnd(actor: DikcizActor?): Boolean {
+        val effective = actor?.effective ?: return false
+        if (effective.isOwner) return true
+        return explicitGrant(actor, "dndSet") ||
+            (effective.kind in setOf(
+                DikcizActorKind.Script, DikcizActorKind.Rule,
+            ) && "commandDnd" in effective.scriptGrants)
+    }
+
+    /**
+     * Whether a mode activation/deactivation by [actor] may apply
+     * its DND portion. Authoring authority (above) plus the two
+     * owner-presence paths: a real owner gesture (the mapping was
+     * pinned by a DND-authorized save) and the system trigger
+     * evaluator (the mode document was pinned likewise). A scoped
+     * edit.v5 activation applies profile/theme/dock/quiet and
+     * reports the DND portion skipped, never sets it.
+     */
+    fun mayApplyModeDnd(actor: DikcizActor?): Boolean {
+        val effective = actor?.effective ?: return false
+        return mayAuthorDnd(actor) ||
+            effective.kind == DikcizActorKind.Gesture ||
+            effective.kind == DikcizActorKind.System
+    }
+
+    fun requireAuthorDnd(actor: DikcizActor?, type: String) {
+        if (!mayAuthorDnd(actor)) {
+            throw denied(
+                type,
+                "DND authoring requires the owner, explicit " +
+                    "command.dndSet, or the commandDnd script bucket; " +
+                    "launcher.edit.v5 does not include it",
+            )
+        }
+    }
+
+    /**
+     * Private search-state write authority (T4 review B1): custom
+     * actions, file roots and the web template define what the
+     * owner/search surface can execute and read, so writing them
+     * requires the owner, a token holding BOTH explicit
+     * command.searchProvidersUpdate and
+     * command.searchProviderExecute, or a script/rule holding both
+     * the update and execute buckets. launcher.edit.v5 alone can
+     * edit provider enable/order only. Null fails closed.
+     */
+    fun mayWriteSearchPrivateState(actor: DikcizActor?): Boolean {
+        val effective = actor?.effective ?: return false
+        if (effective.isOwner) return true
+        return when (effective.kind) {
+            DikcizActorKind.OwnerToken, DikcizActorKind.ScopedToken ->
+                explicitGrant(actor, "searchProvidersUpdate") &&
+                    explicitGrant(actor, "searchProviderExecute")
+            DikcizActorKind.Script, DikcizActorKind.Rule ->
+                "commandSearchProviders.update" in effective.scriptGrants &&
+                    "commandSearchProviders.execute" in effective.scriptGrants
+            else -> false
+        }
+    }
+
+    fun requireWriteSearchPrivateState(actor: DikcizActor?) {
+        if (!mayWriteSearchPrivateState(actor)) {
+            throw denied(
+                "searchProvidersUpdate",
+                "custom actions, file roots and the web template " +
+                    "require the owner, explicit " +
+                    "command.searchProvidersUpdate plus " +
+                    "command.searchProviderExecute, or both search " +
+                    "update and execute script buckets; " +
+                    "launcher.edit.v5 does not include them",
+            )
         }
     }
 

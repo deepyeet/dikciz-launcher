@@ -1045,8 +1045,11 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
                 if (target == current.contextModes.activeModeId) {
                     return@withConfigurationLock
                 }
+                // System trigger evaluator: DND portion applies
+                // only for owner-pinned mode documents.
                 val computed = DikcizContextModeActivation.plan(
                     applicationContext, current, target,
+                    dndAuthorized = true,
                 ) ?: return@withConfigurationLock
                 homeConfigStore.save(
                     computed.updatedConfiguration,

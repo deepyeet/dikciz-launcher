@@ -253,11 +253,42 @@ internal object DikcizProfiles {
         val activeId = configuration.profiles.activeProfileId
             ?.takeIf { id -> repaired.any { it.id == id } }
             ?: repaired.firstOrNull()?.id
-        return configuration.copy(
-            profiles = DikcizProfilesConfiguration(
-                activeProfileId = activeId,
-                profiles = repaired,
+        return repairSelection(
+            configuration.copy(
+                profiles = DikcizProfilesConfiguration(
+                    activeProfileId = activeId,
+                    profiles = repaired,
+                ),
             ),
+        )
+    }
+
+    /**
+     * Repair a top-level selection/home that the active profile
+     * hides (page deletion fell back to a hidden page, or a profile
+     * upsert removed the selected page from the active profile):
+     * selection/home move to the active profile's own
+     * selected/home page. Explicit selectPage to a hidden page
+     * remains possible afterwards; this only runs on repair paths.
+     */
+    fun repairSelection(
+        configuration: HomeConfiguration,
+    ): HomeConfiguration {
+        if (!configuration.profiles.materialized) return configuration
+        val active = activeProfile(configuration)
+        val visible = active.pageIds.toSet()
+        val selected = configuration.selectedPageID
+            .takeIf { it in visible } ?: active.selectedPageId
+        val home = configuration.homePageID
+            .takeIf { it in visible } ?: active.homePageId
+        if (selected == configuration.selectedPageID &&
+            home == configuration.homePageID
+        ) {
+            return configuration
+        }
+        return configuration.copy(
+            selectedPageID = selected,
+            homePageID = home,
         )
     }
 }

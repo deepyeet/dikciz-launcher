@@ -114,11 +114,27 @@ internal data class DikcizCustomSearchAction(
         .put("intentAction", intentAction)
         .apply { data?.let { put("data", it) } }
 
-    /** Title/alias projection: never the intent payload. */
+    /**
+     * Title/alias projection: never the intent payload. The
+     * destination kind/label are anti-spoof metadata (a custom
+     * action cannot present as an app or Android Settings row);
+     * they carry the scheme class only, never the destination.
+     */
     fun toPublicJson(): JSONObject = JSONObject()
         .put("id", id)
         .put("title", title)
         .put("aliases", JSONArray(aliases))
+        .put("kind", "customAction")
+        .put(
+            "destinationKind",
+            data?.substringBefore(':', "")?.lowercase() ?: JSONObject.NULL,
+        )
+        .put(
+            "destinationLabel",
+            DikcizSearchProviders.customDestinationLabel(
+                this, includeDestination = false,
+            ),
+        )
 }
 
 /** Private search-provider state: custom actions, file roots, web template. */
@@ -156,23 +172,38 @@ internal object DikcizSearchProviderStore {
             if (document.optInt("version") != VERSION) {
                 return DikcizSearchProviderPrivateState()
             }
+            // Per-entry filtering: an action/root/template that no
+            // longer passes validation (e.g. a pre-0.44.1 custom
+            // action outside the closed allowlist) is dropped
+            // alone, never nuking the rest of the private state.
             DikcizSearchProviderPrivateState(
                 customActions = DikcizStrictJson.objectList(
                     document, "customActions", "searchProviders.private",
                     DikcizSearchProviderPrivateState.MAXIMUM_CUSTOM_ACTIONS,
-                ).mapIndexed { index, action ->
-                    DikcizSearchProvidersCodec.parseCustomAction(
-                        action, "searchProviders.private.customActions[$index]",
-                    )
+                ).mapIndexedNotNull { index, action ->
+                    runCatching {
+                        DikcizSearchProvidersCodec.parseCustomAction(
+                            action,
+                            "searchProviders.private.customActions[$index]",
+                        )
+                    }.getOrNull()
                 },
                 fileRoots = DikcizStrictJson.stringList(
                     document, "fileRoots", "searchProviders.private",
                     DikcizSearchProviderPrivateState.MAXIMUM_FILE_ROOTS, 512,
-                ),
+                ).mapNotNull { root ->
+                    DikcizSearchProviders.canonicalFileRoot(root)
+                }.distinct(),
                 webSearchUrlTemplate = document.optString(
                     "webSearchUrlTemplate",
                     DikcizSearchProviderPrivateState.DEFAULT_WEB_TEMPLATE,
-                ),
+                ).takeIf { template ->
+                    runCatching {
+                        DikcizSearchProviders.validateWebTemplate(
+                            template, "searchProviders.private.webSearchUrlTemplate",
+                        )
+                    }.isSuccess
+                } ?: DikcizSearchProviderPrivateState.DEFAULT_WEB_TEMPLATE,
             )
         } catch (_: Exception) {
             // Corrupt private state fails closed: no custom actions,
@@ -372,6 +403,10 @@ internal object DikcizSearchProviders {
         apps: List<AppCandidate>,
         limit: Int,
         includeKinds: Set<DikcizSearchProviderKind>? = null,
+        // Owner drawer only: custom-action rows name their exact
+        // destination (anti-spoof). Command query results carry
+        // the scheme class only, never the private destination.
+        includePrivateDestinations: Boolean = false,
     ): QueryOutcome {
         val results = mutableListOf<DikcizSearchResult>()
         val status = JSONArray()
@@ -432,7 +467,11 @@ internal object DikcizSearchProviders {
                         ) ?: continue
                         results += DikcizSearchResult(
                             provider.id, provider.kind, action.id,
-                            action.title, "Custom action", tier, 0.0, order,
+                            action.title,
+                            customDestinationLabel(
+                                action, includePrivateDestinations,
+                            ),
+                            tier, 0.0, order,
                         )
                     }
                 }
@@ -528,7 +567,12 @@ internal object DikcizSearchProviders {
         var visited = 0
         val needle = query.trim().lowercase()
         for (rootPath in roots) {
-            val root = File(rootPath)
+            // Re-canonicalize at search time: a root that has
+            // become a symlink into private storage since it was
+            // configured is skipped, and children escaping the
+            // canonical root through symlinks are never listed.
+            val canonicalRoot = canonicalFileRoot(rootPath) ?: continue
+            val root = File(canonicalRoot)
             if (!root.isDirectory) continue
             val stack = ArrayDeque<Pair<File, Int>>()
             stack.add(root to 0)
@@ -541,23 +585,31 @@ internal object DikcizSearchProviders {
                 for (child in children) {
                     visited++
                     if (visited >= MAXIMUM_FILE_ENTRIES) break
-                    if (isCredentialPath(child)) continue
+                    val canonicalChild = runCatching {
+                        child.canonicalPath
+                    }.getOrNull() ?: continue
+                    if (canonicalChild != canonicalRoot &&
+                        !canonicalChild.startsWith("$canonicalRoot/")
+                    ) {
+                        continue
+                    }
+                    if (isCredentialPath(File(canonicalChild))) continue
                     if (child.name.lowercase().contains(needle)) {
                         val tier = DikcizSearchRanking.tier(
-                            query, child.name, subtitle = child.absolutePath,
+                            query, child.name, subtitle = canonicalChild,
                         )
                         if (tier != null) {
                             results += DikcizSearchResult(
                                 provider.id, provider.kind,
-                                child.absolutePath, child.name,
-                                child.absolutePath, tier, 0.0, order,
+                                canonicalChild, child.name,
+                                canonicalChild, tier, 0.0, order,
                             )
                         }
                     }
                     if (child.isDirectory && depth < MAXIMUM_FILE_DEPTH &&
                         !child.name.startsWith(".")
                     ) {
-                        stack.add(child to depth + 1)
+                        stack.add(File(canonicalChild) to depth + 1)
                     }
                 }
             }
@@ -619,7 +671,13 @@ internal object DikcizSearchProviders {
                     URLEncoder.encode(text, StandardCharsets.UTF_8.name()),
                 )
                 val uri = Uri.parse(url)
-                if (uri.scheme !in setOf("https", "http")) {
+                if (uri.scheme != "https" ||
+                    runCatching {
+                        validateWebTemplate(
+                            privateState.webSearchUrlTemplate, "template",
+                        )
+                    }.isFailure
+                ) {
                     return outcome("invalid_template")
                 }
                 startActivity(
@@ -670,28 +728,131 @@ internal object DikcizSearchProviders {
         null
     }
 
-    private val ALLOWED_CUSTOM_SCHEMES = setOf(
-        "tel", "mailto", "sms", "smsto", "geo", "https", "http", "market",
+    /**
+     * Closed custom-action allowlist (T4 review B2): exactly three
+     * intent actions, each bound to its data schemes. No CALL
+     * (direct dial), no settings actions, no SEND/share, no
+     * arbitrary dotted action into an exported component. Data is
+     * required and shape-checked per scheme; there is no
+     * component and there are no extras.
+     */
+    val ALLOWED_CUSTOM_ACTIONS: Map<String, Set<String>> = mapOf(
+        Intent.ACTION_VIEW to setOf("https", "http", "geo", "market"),
+        Intent.ACTION_DIAL to setOf("tel"),
+        Intent.ACTION_SENDTO to setOf("mailto", "sms", "smsto"),
     )
-    private val INTENT_ACTION_PATTERN = Regex("[A-Za-z][A-Za-z0-9_.]{0,127}")
+
+    private val PHONE_PATTERN = Regex("""\+?[0-9*#][0-9*#,.()\-]{2,31}""")
+    private val MAILTO_PATTERN = Regex(
+        """[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+""" +
+            """(\?(subject|body|cc|bcc)=[^&\s]*""" +
+            """(&(subject|body|cc|bcc)=[^&\s]*)*)?""",
+    )
+    private val GEO_PATTERN = Regex(
+        """-?\d{1,3}(\.\d+)?,-?\d{1,3}(\.\d+)?""" +
+            """(;u=\d+(\.\d+)?)?(\?q=[^\s]+)?|\?q=[^\s]+""",
+    )
+    private val MARKET_PATTERN = Regex(
+        """//details\?id=[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+""" +
+            """(&[^\s]*)?|//search\?q=[^\s]+""",
+    )
+    private val HOST_PATTERN = Regex(
+        """[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*(:\d{1,5})?""",
+    )
 
     /** Pure scheme check (unit-testable; no Android Uri). */
     fun customDataSchemeAllowed(data: String): Boolean {
-        val scheme = data.substringBefore(':', "")
-            .lowercase()
-        return scheme in ALLOWED_CUSTOM_SCHEMES &&
-            data.length > scheme.length + 1 &&
-            data.none { it.isISOControl() || it.isWhitespace() }
+        val scheme = data.substringBefore(':', "").lowercase()
+        return ALLOWED_CUSTOM_ACTIONS.values.any { scheme in it } &&
+            customDataShapeAllowed(scheme, data)
+    }
+
+    /** Per-scheme data shape: the part after `scheme:`. */
+    fun customDataShapeAllowed(scheme: String, data: String): Boolean {
+        if (data.length > 1024 ||
+            data.any { it.isISOControl() || it.isWhitespace() || it == '\\' }
+        ) {
+            return false
+        }
+        val rest = data.substringAfter(':', "")
+        if (rest.isEmpty()) return false
+        return when (scheme) {
+            "tel" -> PHONE_PATTERN.matches(rest)
+            "sms", "smsto" -> {
+                val number = rest.substringBefore('?')
+                val query = rest.substringAfter('?', "")
+                PHONE_PATTERN.matches(number) &&
+                    (query.isEmpty() || query.startsWith("body="))
+            }
+            "mailto" -> MAILTO_PATTERN.matches(rest) &&
+                "%0a" !in rest.lowercase() && "%0d" !in rest.lowercase()
+            "geo" -> GEO_PATTERN.matches(rest)
+            "market" -> MARKET_PATTERN.matches(rest)
+            "https", "http" -> {
+                if (!rest.startsWith("//")) {
+                    false
+                } else {
+                    val authority = rest.removePrefix("//")
+                        .substringBefore('/').substringBefore('?')
+                        .substringBefore('#')
+                    // No userinfo: https://trusted@evil must not
+                    // read as a trusted host.
+                    '@' !in authority && HOST_PATTERN.matches(authority)
+                }
+            }
+            else -> false
+        }
+    }
+
+    /** Closed-set verdict for one custom action (pure). */
+    fun customActionAllowed(action: DikcizCustomSearchAction): Boolean {
+        val schemes = ALLOWED_CUSTOM_ACTIONS[action.intentAction]
+            ?: return false
+        val data = action.data ?: return false
+        val scheme = data.substringBefore(':', "").lowercase()
+        return scheme in schemes && customDataShapeAllowed(scheme, data)
+    }
+
+    /**
+     * Anti-spoof row label: a custom action always names itself
+     * and its destination class, so it cannot present as an app
+     * or Android Settings result. [includeDestination] (owner
+     * drawer only) names the exact destination; command results
+     * get the scheme class only.
+     */
+    fun customDestinationLabel(
+        action: DikcizCustomSearchAction,
+        includeDestination: Boolean,
+    ): String {
+        val data = action.data.orEmpty()
+        val scheme = data.substringBefore(':', "").lowercase()
+        val verb = when {
+            action.intentAction == Intent.ACTION_DIAL ->
+                "opens dialer"
+            action.intentAction == Intent.ACTION_SENDTO &&
+                scheme == "mailto" -> "composes email"
+            action.intentAction == Intent.ACTION_SENDTO ->
+                "composes message"
+            scheme == "geo" -> "opens map"
+            scheme == "market" -> "opens app store"
+            scheme == "https" || scheme == "http" -> "opens web link"
+            else -> "opens link"
+        }
+        if (!includeDestination) {
+            return "Custom action · $verb ($scheme)"
+        }
+        val destination = when (scheme) {
+            "https", "http" -> data.substringAfter("://", data)
+                .substringBefore('/').substringBefore('?')
+            else -> data.substringAfter(':', data)
+                .substringBefore('?')
+        }
+        return "Custom action · $verb: $destination"
     }
 
     fun validatedCustomIntent(action: DikcizCustomSearchAction): Intent? {
-        if (!INTENT_ACTION_PATTERN.matches(action.intentAction)) return null
-        val intent = Intent(action.intentAction)
-        if (action.data != null) {
-            if (!customDataSchemeAllowed(action.data)) return null
-            intent.data = Uri.parse(action.data)
-        }
-        return intent
+        if (!customActionAllowed(action)) return null
+        return Intent(action.intentAction, Uri.parse(action.data))
     }
 
     fun validateCustomAction(action: DikcizCustomSearchAction, context: String) {
@@ -705,50 +866,69 @@ internal object DikcizSearchProviders {
         action.aliases.forEach { alias ->
             DikcizStrictJson.validateText(alias, "$context.aliases", 64)
         }
-        if (!INTENT_ACTION_PATTERN.matches(action.intentAction) ||
-            (action.data != null && !customDataSchemeAllowed(action.data))
-        ) {
+        if (!customActionAllowed(action)) {
             throw HomeConfigException(
-                "$context intent is invalid: action must be a dotted " +
-                    "action name and data scheme one of " +
-                    ALLOWED_CUSTOM_SCHEMES.sorted().joinToString(),
+                "$context intent is not in the closed custom-action " +
+                    "allowlist: VIEW with https/http/geo/market data, " +
+                    "DIAL with tel data, or SENDTO with " +
+                    "mailto/sms/smsto data; data is required and " +
+                    "shape-checked, no component or extras",
             )
         }
     }
 
     fun validateWebTemplate(template: String, context: String) {
+        val authority = template.removePrefix("https://")
+            .substringBefore('/').substringBefore('?')
+            .substringBefore('#')
         if (template.length > 512 || "{query}" !in template ||
-            template.any(Char::isISOControl)
+            template.any { it.isISOControl() || it.isWhitespace() || it == '\\' } ||
+            !template.startsWith("https://") ||
+            '@' in authority || !HOST_PATTERN.matches(authority)
         ) {
             throw HomeConfigException(
-                "$context must be an https/http URL template containing {query}",
-            )
-        }
-        val host = template
-            .substringAfter("://", "")
-            .substringBefore('/')
-            .substringBefore('?')
-        if (!template.startsWith("https://") &&
-            !template.startsWith("http://") || host.isBlank() ||
-            host.any { it.isWhitespace() }
-        ) {
-            throw HomeConfigException(
-                "$context must be an https/http URL template containing {query}",
+                "$context must be an https URL template containing " +
+                    "{query} with a plain host (no userinfo)",
             )
         }
     }
 
+    /**
+     * Canonical file-search root, or null when the root is not an
+     * absolute, non-private path. Canonicalization resolves `..`
+     * and symlinks before the private-storage check, so
+     * `/sdcard/../../data/data/...` and a symlinked root into app
+     * storage are both refused.
+     */
+    fun canonicalFileRoot(root: String): String? {
+        if (!root.startsWith("/") || root.length > 512 ||
+            root.any { it.isISOControl() }
+        ) {
+            return null
+        }
+        val canonical = runCatching { File(root).canonicalPath }
+            .getOrNull() ?: return null
+        val blockedPrefixes = listOf(
+            "/proc", "/sys", "/dev", "/data/data", "/data/user",
+            "/data/user_de", "/data/misc", "/data/system",
+            "/data/app", "/data/local/tmp/.ssh",
+        )
+        if (canonical in setOf("/", "/data", "/data/local") ||
+            blockedPrefixes.any {
+                canonical == it || canonical.startsWith("$it/")
+            }
+        ) {
+            return null
+        }
+        return canonical
+    }
+
     fun validateFileRoot(root: String, context: String) {
         DikcizStrictJson.validateText(root, context, 512)
-        if (!root.startsWith("/")) {
-            throw HomeConfigException("$context must be an absolute path")
-        }
-        val normalized = File(root).absolutePath
-        if (normalized in setOf("/", "/data", "/data/data") ||
-            normalized.startsWith("/data/data/")
-        ) {
+        if (canonicalFileRoot(root) == null) {
             throw HomeConfigException(
-                "$context must not root file search at app-private storage",
+                "$context must be an absolute path outside " +
+                    "app-private and system storage",
             )
         }
     }
@@ -929,16 +1109,19 @@ internal object DikcizSearchProvidersCodec {
                 currentPrivate.customActions
             }
             val fileRoots = if (patch.has("fileRoots")) {
+                // Stored canonical: what was validated is what is
+                // searched, with no `..`/symlink aliasing.
                 DikcizStrictJson.stringList(
                     patch, "fileRoots", context,
                     DikcizSearchProviderPrivateState.MAXIMUM_FILE_ROOTS, 512,
-                ).also { roots ->
-                    roots.forEach { root ->
-                        DikcizSearchProviders.validateFileRoot(
-                            root, "$context.fileRoots",
-                        )
-                    }
-                }
+                ).map { root ->
+                    DikcizSearchProviders.validateFileRoot(
+                        root, "$context.fileRoots",
+                    )
+                    checkNotNull(
+                        DikcizSearchProviders.canonicalFileRoot(root),
+                    )
+                }.distinct()
             } else {
                 currentPrivate.fileRoots
             }

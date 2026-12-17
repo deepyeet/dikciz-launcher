@@ -243,6 +243,21 @@ compartments as the primary surface.
   `device.read.v2`, `events.read.v3`, dedicated script buckets);
   search query/execute and DND set are explicit-grant only. Existing
   bundles, feed epochs and script grants gain nothing.
+- T4 review hardening (0.44.1, no new commands/permissions, merged
+  total stays 22): `launcher.edit.v5` cannot reach DND or search
+  execution — mode DND pinning, `toggleDnd` gesture authoring and
+  mode DND application require owner/explicit `command.dndSet`/
+  `commandDnd`; private search-state writes require update plus
+  execute authority. Script buckets split
+  (`commandSearchProviders.update`/`.query`/`.execute`,
+  `commandDnd` vs `commandDnd.read`; the single search bucket is
+  retired). Custom search actions are a closed VIEW/DIAL/SENDTO
+  allowlist with per-scheme data shapes and anti-spoof destination
+  labels. Manual mode deactivation holds the 240-minute override,
+  theme restores, and chained switches preserve the pre-mode
+  profile/theme. Dry-run profile/mode cells are safe-mode allowed
+  (read-only), aligning registry with docs; the security snapshot
+  records these cell changes as the reviewed G1 record.
 
 ## Bundled defaults
 - Starter home: one page, quick-apps search + most-used-apps.

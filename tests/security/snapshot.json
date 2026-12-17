@@ -1852,7 +1852,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandSearchProviders",
+   "scriptGrant": "commandSearchProviders.update",
    "type": "searchProvidersGet",
    "widgetAllowed": false
   },
@@ -1865,7 +1865,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandSearchProviders",
+   "scriptGrant": "commandSearchProviders.update",
    "type": "searchProvidersUpdate",
    "widgetAllowed": false
   },
@@ -1878,7 +1878,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandSearchProviders",
+   "scriptGrant": "commandSearchProviders.query",
    "type": "searchProvidersQuery",
    "widgetAllowed": false
   },
@@ -1891,7 +1891,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandSearchProviders",
+   "scriptGrant": "commandSearchProviders.execute",
    "type": "searchProviderExecute",
    "widgetAllowed": false
   },
@@ -1915,7 +1915,7 @@
    "predicate": "dryRun=true",
    "readOnly": true,
    "resultFilterClass": "standard",
-   "safeModeAllowed": false,
+   "safeModeAllowed": true,
    "schemaFilterClass": "standard",
    "scriptGrant": "commandProfiles",
    "type": "profileSwitch",
@@ -1993,7 +1993,7 @@
    "predicate": "dryRun=true",
    "readOnly": true,
    "resultFilterClass": "standard",
-   "safeModeAllowed": false,
+   "safeModeAllowed": true,
    "schemaFilterClass": "standard",
    "scriptGrant": "commandContextModes",
    "type": "contextModeActivate",
@@ -2034,7 +2034,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDnd",
+   "scriptGrant": "commandDnd.read",
    "type": "dndGet",
    "widgetAllowed": false
   },
@@ -10559,6 +10559,7 @@
   ],
   "permissions": [
    "android.permission.ACCESS_NETWORK_STATE",
+   "android.permission.ACCESS_NOTIFICATION_POLICY",
    "android.permission.ACCESS_WIFI_STATE",
    "android.permission.BIND_APPWIDGET",
    "android.permission.EXPAND_STATUS_BAR",

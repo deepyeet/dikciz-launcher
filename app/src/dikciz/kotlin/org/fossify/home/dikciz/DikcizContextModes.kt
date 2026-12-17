@@ -295,10 +295,19 @@ internal data class DikcizContextModeRuntimeState(
     val lastAutoSwitchMilliseconds: Long = 0,
     val triggerFalseSinceMilliseconds: Long = 0,
     val previousProfileId: String? = null,
+    /** Theme before the first chained mode changed it; recorded
+     * separately because a null theme is a real value to restore. */
+    val previousThemeId: String? = null,
+    val previousThemeRecorded: Boolean = false,
     val previousDndFilter: String? = null,
     val modeSetDndFilter: String? = null,
     val dndPins: Map<String, String> = emptyMap(),
-)
+) {
+    /** State with [keys] pins revoked (mode/profile/gesture delete). */
+    fun withoutPins(keys: Collection<String>): DikcizContextModeRuntimeState =
+        if (keys.none { it in dndPins }) this
+        else copy(dndPins = dndPins - keys.toSet())
+}
 
 internal data class DikcizContextDecision(
     val activateModeId: String? = null,
@@ -540,6 +549,17 @@ internal object DikcizContextEvaluator {
 }
 
 internal object DikcizContextModes {
+    /** Pure Wi-Fi state: null = unknown, never a guessed false. */
+    fun wifiConnectedState(
+        hasConnectivityService: Boolean,
+        hasActiveNetwork: Boolean,
+        hasWifiTransport: Boolean?,
+    ): Boolean? = when {
+        !hasConnectivityService -> null
+        !hasActiveNetwork -> false
+        else -> hasWifiTransport
+    }
+
     /** Capture observable context. Location/SSID stay null when the
      * hardened build cannot read them; triggers then report
      * unavailable rather than guessing. */
@@ -562,10 +582,20 @@ internal object DikcizContextModes {
         val status = battery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
         val connectivity =
             context.getSystemService(ConnectivityManager::class.java)
-        val capabilities = connectivity?.activeNetwork
+        val activeNetwork = connectivity?.activeNetwork
+        val capabilities = activeNetwork
             ?.let { connectivity.getNetworkCapabilities(it) }
-        val wifiConnected =
-            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        // Unknown is not disconnected: no connectivity service or
+        // no capabilities for the active network reports null, so
+        // wifiConnected triggers report unavailable instead of
+        // matching connected=false on a guess. No active network
+        // at all is a known disconnected state.
+        val wifiConnected = wifiConnectedState(
+            hasConnectivityService = connectivity != null,
+            hasActiveNetwork = activeNetwork != null,
+            hasWifiTransport = capabilities
+                ?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
+        )
         val ssid = if (wifiConnected == true) {
             @Suppress("DEPRECATION")
             val raw = runCatching {
@@ -594,7 +624,7 @@ internal object DikcizContextModes {
             } else {
                 null
             },
-            wifiConnected = wifiConnected ?: false,
+            wifiConnected = wifiConnected,
             wifiSsid = ssid,
             // No location permission is declared in the hardened
             // build; location triggers are unavailable, honestly.
@@ -663,11 +693,15 @@ internal object DikcizContextModes {
     fun effectiveGestures(
         configuration: HomeConfiguration,
     ): DikcizGesturesConfiguration {
-        val override = activeMode(configuration)?.gestureMappings
-            ?: DikcizProfiles.activeProfile(configuration).gestureMappings
-            ?: return configuration.gestures
+        val profileOverride =
+            DikcizProfiles.activeProfile(configuration).gestureMappings
+        val modeOverride = activeMode(configuration)?.gestureMappings
+        if (profileOverride == null && modeOverride == null) {
+            return configuration.gestures
+        }
         return DikcizGesturesConfiguration(
-            configuration.gestures.mappings + override,
+            configuration.gestures.mappings +
+                profileOverride.orEmpty() + modeOverride.orEmpty(),
         )
     }
 
@@ -730,6 +764,10 @@ internal object DikcizContextModeStateStore {
                     document.optLong("triggerFalseSinceMilliseconds"),
                 previousProfileId = document.optString("previousProfileId")
                     .takeIf(String::isNotBlank),
+                previousThemeId = document.optString("previousThemeId")
+                    .takeIf(String::isNotBlank),
+                previousThemeRecorded =
+                    document.optBoolean("previousThemeRecorded"),
                 previousDndFilter = document.optString("previousDndFilter")
                     .takeIf(String::isNotBlank),
                 modeSetDndFilter = document.optString("modeSetDndFilter")
@@ -763,6 +801,8 @@ internal object DikcizContextModeStateStore {
                 state.triggerFalseSinceMilliseconds,
             )
             .put("previousProfileId", state.previousProfileId ?: JSONObject.NULL)
+            .put("previousThemeId", state.previousThemeId ?: JSONObject.NULL)
+            .put("previousThemeRecorded", state.previousThemeRecorded)
             .put("previousDndFilter", state.previousDndFilter ?: JSONObject.NULL)
             .put("modeSetDndFilter", state.modeSetDndFilter ?: JSONObject.NULL)
             .put("dndPins", JSONObject(state.dndPins as Map<*, *>))
@@ -778,7 +818,11 @@ internal object DikcizContextModeStateStore {
         }
     }
 
-    /** Pin the DND portion of exactly these modes (owner updates). */
+    /**
+     * Pin the DND portion of exactly these modes. Callers gate on
+     * DND authoring authority (owner / explicit command.dndSet /
+     * commandDnd); this store only records.
+     */
     fun pinModes(context: Context, modes: Collection<DikcizContextMode>) {
         val withDnd = modes.filter { it.dndFilter != null }
         if (withDnd.isEmpty()) return
@@ -795,6 +839,55 @@ internal object DikcizContextModeStateStore {
     fun dndPinned(context: Context, mode: DikcizContextMode): Boolean =
         mode.dndFilter == null ||
             read(context).dndPins[mode.id] == mode.pinHash()
+
+    /** Record arbitrary DND pins (toggleDnd gesture mappings). */
+    fun pinEntries(context: Context, pins: Map<String, String>) {
+        if (pins.isEmpty()) return
+        val state = read(context)
+        write(context, state.copy(dndPins = state.dndPins + pins))
+    }
+
+    /**
+     * Revoke pins by key. Deleting a mode/profile (or removing its
+     * DND portion / toggleDnd mapping) revokes, so recreating the
+     * same ID/document through config cannot resurrect authority
+     * the owner pinned for the deleted unit.
+     */
+    fun revokePins(context: Context, keys: Collection<String>) {
+        if (keys.isEmpty()) return
+        val state = read(context)
+        val updated = state.withoutPins(keys)
+        if (updated != state) write(context, updated)
+    }
+
+    /**
+     * Replace one source's toggleDnd pins with exactly [mappings]:
+     * pin current toggleDnd mappings, revoke stale ones. Callers
+     * gate on DND authoring authority.
+     */
+    fun syncToggleDndPins(
+        context: Context,
+        source: String,
+        mappings: Map<DikcizGesture, DikcizGestureMapping>?,
+    ) {
+        val state = read(context)
+        val kept = state.dndPins - DikcizToggleDndPins.pinKeysFor(source)
+        write(
+            context,
+            state.copy(
+                dndPins = kept + DikcizToggleDndPins.pinsFor(source, mappings),
+            ),
+        )
+    }
+
+    fun toggleDndPinned(
+        context: Context,
+        source: String,
+        gesture: DikcizGesture,
+        mapping: DikcizGestureMapping,
+    ): Boolean = DikcizToggleDndPins.isPinned(
+        read(context).dndPins, source, gesture, mapping,
+    )
 }
 
 internal object DikcizContextModesCodec {
@@ -1262,6 +1355,8 @@ internal data class DikcizModeActivationPlan(
     val updatedConfiguration: HomeConfiguration,
     val modeId: String?,
     val previousProfileId: String?,
+    val previousThemeId: String? = null,
+    val previousThemeRecorded: Boolean = false,
     val dndFilterToSet: DikcizDndFilter?,
     val dndSkippedReason: String?,
     val restoreDndFilter: DikcizDndFilter?,
@@ -1270,18 +1365,87 @@ internal data class DikcizModeActivationPlan(
 internal object DikcizContextModeActivation {
     const val DEFAULT_MANUAL_OVERRIDE_MINUTES = 240
 
+    /** Pre-mode composition to restore on deactivation. */
+    internal data class PreviousComposition(
+        val previousProfileId: String?,
+        val previousThemeId: String?,
+        val previousThemeRecorded: Boolean,
+    )
+
+    /**
+     * Pure chained-switch decision: when a mode is already active,
+     * the original pre-mode profile/theme recorded for it carries
+     * over (manual and auto chains alike); otherwise the current
+     * profile/theme is recorded when the new mode changes them.
+     */
+    fun previousComposition(
+        chained: Boolean,
+        state: DikcizContextModeRuntimeState,
+        currentProfileId: String,
+        modeProfileId: String?,
+        modeThemeId: String?,
+        targetProfileThemeId: String?,
+        currentThemeId: String?,
+    ): PreviousComposition {
+        val previousProfileId = state.previousProfileId
+            ?.takeIf { chained }
+            ?: currentProfileId.takeIf { modeProfileId != null }
+        var recorded = state.previousThemeRecorded && chained
+        var themeId = state.previousThemeId.takeIf { recorded }
+        if (!recorded && (modeThemeId != null ||
+                targetProfileThemeId != null)
+        ) {
+            recorded = true
+            themeId = currentThemeId
+        }
+        return PreviousComposition(previousProfileId, themeId, recorded)
+    }
+
+    /** Pure override decision (manual deactivation included). */
+    fun manualOverrideUntil(
+        nowMilliseconds: Long,
+        manual: Boolean,
+        manualOverrideMinutes: Int,
+        preserveManualState: Boolean,
+        existingUntilMilliseconds: Long,
+    ): Long = when {
+        preserveManualState -> existingUntilMilliseconds
+        manual -> nowMilliseconds + manualOverrideMinutes * 60_000L
+        else -> 0
+    }
+
+    /**
+     * [dndAuthorized] is the caller's DND authority verdict
+     * (DikcizActorPipeline.mayApplyModeDnd): without it the DND
+     * portion — set on activation, restore on deactivation — is
+     * skipped and reported, while profile/theme/dock/quiet still
+     * apply. [reapply] is an upsert of the already-active mode:
+     * composition removals (profile/theme/DND) revert immediately
+     * instead of waiting for deactivation. [dndPinnedOverride]
+     * lets an authorized upsert plan against the pin it is about
+     * to write after the config save commits.
+     */
     fun plan(
         context: Context,
         configuration: HomeConfiguration,
         modeId: String?,
+        dndAuthorized: Boolean = true,
+        reapply: Boolean = false,
+        dndPinnedOverride: Boolean? = null,
     ): DikcizModeActivationPlan? {
         val state = DikcizContextModeStateStore.read(context)
         val currentProfileId = DikcizProfiles.activeProfile(configuration).id
+        val chained = configuration.contextModes.activeModeId != null
         if (modeId == null) {
-            val updated = DikcizContextModes.applyMode(
+            var updated = DikcizContextModes.applyMode(
                 configuration, null,
                 restoreProfileId = state.previousProfileId,
             ) ?: return null
+            if (state.previousThemeRecorded) {
+                updated = updated.copy(
+                    selectedThemeID = state.previousThemeId,
+                )
+            }
             val currentDnd = DikcizDnd.currentFilter(context)
             val restore = state.previousDndFilter
                 ?.let(DikcizDndFilter::fromPersistedValue)
@@ -1294,17 +1458,76 @@ internal object DikcizContextModeActivation {
                 modeId = null,
                 previousProfileId = null,
                 dndFilterToSet = null,
-                dndSkippedReason = null,
-                restoreDndFilter = restore,
+                dndSkippedReason = if (restore != null && !dndAuthorized) {
+                    "dnd_not_authorized"
+                } else {
+                    null
+                },
+                restoreDndFilter = restore?.takeIf { dndAuthorized },
             )
         }
         val mode = configuration.contextModes.mode(modeId) ?: return null
-        val updated = DikcizContextModes.applyMode(configuration, modeId)
+        var updated = DikcizContextModes.applyMode(configuration, modeId)
             ?: return null
+        // Chained switches (manual or auto) preserve the original
+        // pre-mode profile/theme: deactivation returns home, not
+        // to the previous mode's composition.
+        val targetProfileTheme = mode.profileId?.let { profileId ->
+            DikcizProfiles.effectiveProfiles(configuration)
+                .firstOrNull { it.id == profileId }?.themeId
+        }
+        val previous = previousComposition(
+            chained = chained,
+            state = state,
+            currentProfileId = currentProfileId,
+            modeProfileId = mode.profileId,
+            modeThemeId = mode.themeId,
+            targetProfileThemeId = targetProfileTheme,
+            currentThemeId = configuration.selectedThemeID,
+        )
+        var previousProfileId = previous.previousProfileId
+        var previousThemeRecorded = previous.previousThemeRecorded
+        var previousThemeId = previous.previousThemeId
+        var restoreDndFilter: DikcizDndFilter? = null
+        if (reapply) {
+            // Upsert of the active mode: removals revert now.
+            if (mode.profileId == null && state.previousProfileId != null) {
+                updated = DikcizProfiles.applySwitch(
+                    updated, state.previousProfileId,
+                ) ?: updated
+                // The mode's own theme still wins over the restored
+                // profile's theme.
+                if (mode.themeId != null) {
+                    updated = updated.copy(selectedThemeID = mode.themeId)
+                }
+                previousProfileId = null
+            }
+            if (mode.themeId == null && targetProfileTheme == null &&
+                state.previousThemeRecorded
+            ) {
+                updated = updated.copy(
+                    selectedThemeID = state.previousThemeId,
+                )
+                previousThemeRecorded = false
+                previousThemeId = null
+            }
+            if (mode.dndFilter == null && dndAuthorized) {
+                val currentDnd = DikcizDnd.currentFilter(context)
+                restoreDndFilter = state.previousDndFilter
+                    ?.let(DikcizDndFilter::fromPersistedValue)
+                    ?.takeIf {
+                        state.modeSetDndFilter != null &&
+                            currentDnd?.persistedValue ==
+                            state.modeSetDndFilter
+                    }
+            }
+        }
+        val pinned = dndPinnedOverride
+            ?: DikcizContextModeStateStore.dndPinned(context, mode)
         val dndSkippedReason = when {
             mode.dndFilter == null -> null
-            !DikcizContextModeStateStore.dndPinned(context, mode) ->
-                "dnd_not_pinned"
+            !dndAuthorized -> "dnd_not_authorized"
+            !pinned -> "dnd_not_pinned"
             !DikcizDnd.policyAccessGranted(context) ->
                 "permission_required"
             else -> null
@@ -1312,28 +1535,31 @@ internal object DikcizContextModeActivation {
         return DikcizModeActivationPlan(
             updatedConfiguration = updated,
             modeId = modeId,
-            // Keep the original pre-mode profile across chained
-            // auto switches so deactivation returns home, not to
-            // the previous mode's profile.
-            previousProfileId = state.previousProfileId
-                ?.takeIf { state.autoActivatedModeId != null }
-                ?: currentProfileId.takeIf { mode.profileId != null },
+            previousProfileId = previousProfileId,
+            previousThemeId = previousThemeId,
+            previousThemeRecorded = previousThemeRecorded,
             dndFilterToSet = mode.dndFilter?.takeIf { dndSkippedReason == null },
             dndSkippedReason = dndSkippedReason,
-            restoreDndFilter = null,
+            restoreDndFilter = restoreDndFilter,
         )
     }
 
     /**
      * Apply DND + private state after the config save committed.
-     * [manualOverrideMinutes] applies to manual activation only;
-     * auto activation records itself for trigger deactivation.
+     * Manual activation AND manual deactivation both hold against
+     * trigger evaluation for [manualOverrideMinutes] (default
+     * 240): deactivating by hand must not let the still-matching
+     * trigger reactivate the mode on the next evaluation. Auto
+     * activation records itself for trigger deactivation.
+     * [preserveManualState] is an upsert-reapply of the active
+     * mode: override/auto bookkeeping carries over unchanged.
      */
     fun applySideEffects(
         context: Context,
         plan: DikcizModeActivationPlan,
         manual: Boolean,
         manualOverrideMinutes: Int = DEFAULT_MANUAL_OVERRIDE_MINUTES,
+        preserveManualState: Boolean = false,
     ): JSONObject {
         val now = System.currentTimeMillis()
         val state = DikcizContextModeStateStore.read(context)
@@ -1363,30 +1589,39 @@ internal object DikcizContextModeActivation {
             previousDndFilter = null
             modeSetDndFilter = null
         }
-        if (plan.modeId == null) {
+        if (plan.modeId == null &&
+            plan.dndSkippedReason != "dnd_not_authorized"
+        ) {
+            // An unauthorized deactivation skips the DND restore
+            // and keeps the bookkeeping, so a later authorized
+            // activation/deactivation can still restore the
+            // pre-mode filter while it remains mode-set.
             previousDndFilter = null
             modeSetDndFilter = null
         }
+        val manualOverrideUntil = manualOverrideUntil(
+            now, manual, manualOverrideMinutes, preserveManualState,
+            state.manualOverrideUntilMilliseconds,
+        )
         DikcizContextModeStateStore.write(
             context,
             state.copy(
                 autoActivatedModeId = when {
+                    preserveManualState -> state.autoActivatedModeId
                     plan.modeId == null -> null
                     manual -> null
                     else -> plan.modeId
                 },
-                manualOverrideUntilMilliseconds = when {
-                    plan.modeId == null -> 0
-                    manual -> now + manualOverrideMinutes * 60_000L
-                    else -> 0
-                },
-                lastAutoSwitchMilliseconds = if (manual) {
+                manualOverrideUntilMilliseconds = manualOverrideUntil,
+                lastAutoSwitchMilliseconds = if (manual || preserveManualState) {
                     state.lastAutoSwitchMilliseconds
                 } else {
                     now
                 },
                 triggerFalseSinceMilliseconds = 0,
                 previousProfileId = plan.previousProfileId,
+                previousThemeId = plan.previousThemeId,
+                previousThemeRecorded = plan.previousThemeRecorded,
                 previousDndFilter = previousDndFilter,
                 modeSetDndFilter = modeSetDndFilter,
             ),
@@ -1398,13 +1633,6 @@ internal object DikcizContextModeActivation {
                 "dndSkippedReason",
                 plan.dndSkippedReason ?: JSONObject.NULL,
             )
-            .put(
-                "manualOverrideUntilMilliseconds",
-                if (manual && plan.modeId != null) {
-                    now + manualOverrideMinutes * 60_000L
-                } else {
-                    0
-                },
-            )
+            .put("manualOverrideUntilMilliseconds", manualOverrideUntil)
     }
 }

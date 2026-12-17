@@ -346,11 +346,23 @@ internal enum class DikcizAutomationActionCapability(
     CommandFrecencyRead("commandFrecencyRead"),
     // T4: dedicated buckets so no existing script grant widens to
     // gestures, search providers, profiles, context modes or DND.
+    // T4 review (0.44.1): search-provider update/query/execute are
+    // separate buckets — the single commandSearchProviders bucket
+    // let a registry-edit script also query contacts/files and
+    // execute custom actions. The old bucket ID is retired and
+    // grants nothing; each split bucket is a new ID (G1).
+    // Context-mode composition (commandContextModes) likewise does
+    // not carry DND: pinning/applying a mode DND portion and
+    // authoring a toggleDnd gesture additionally need commandDnd,
+    // and reading DND alone is commandDnd.read.
     CommandGestures("commandGestures"),
-    CommandSearchProviders("commandSearchProviders"),
+    CommandSearchProvidersUpdate("commandSearchProviders.update"),
+    CommandSearchProvidersQuery("commandSearchProviders.query"),
+    CommandSearchProvidersExecute("commandSearchProviders.execute"),
     CommandProfiles("commandProfiles"),
     CommandContextModes("commandContextModes"),
     CommandDnd("commandDnd"),
+    CommandDndRead("commandDnd.read"),
     // T4 feed epoch: profileChanged/contextModeChanged journal
     // reads; commandChangeFeed (T2 epoch) never sees them.
     CommandChangeFeedT4("commandChangeFeedT4"),

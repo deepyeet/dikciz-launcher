@@ -796,7 +796,7 @@ internal class DikcizAutomationRuntime(
             is DikcizLuaAutomationAction.SwitchProfile ->
                 switchProfile(configuration, action.profileID)
             is DikcizLuaAutomationAction.ActivateContextMode ->
-                activateContextMode(configuration, action.modeID)
+                activateContextMode(configuration, actor, action.modeID)
         }
         logAction(scriptID, policyID, event.name, capability, execution.outcome)
         if (policyID != null && execution.outcome !in SUCCESSFUL_ACTION_OUTCOMES) {
@@ -998,10 +998,14 @@ internal class DikcizAutomationRuntime(
 
     private fun activateContextMode(
         configuration: HomeConfiguration,
+        actor: DikcizActor,
         modeID: String,
     ): AutomationActionExecution = homeConfigStore.withConfigurationLock {
         val current = loadConfiguration() ?: configuration
-        val plan = DikcizContextModeActivation.plan(context, current, modeID)
+        val plan = DikcizContextModeActivation.plan(
+            context, current, modeID,
+            dndAuthorized = DikcizActorPipeline.mayApplyModeDnd(actor),
+        )
             ?: return@withConfigurationLock AutomationActionExecution(
                 current, REASON_TARGET_UNAVAILABLE,
             )

@@ -283,7 +283,7 @@ Weights are 0 to 10, `halfLifeDays` 0.25 to 90, `windowDays` 1 to 90, boosts 0 t
 
 Four optional `launcher.*` namespaces (0.44.0), same strictness as chrome/frecency: unknown keys and out-of-range values reject the document, and older builds preserve them verbatim while ignoring them.
 
-`launcher.gestures` maps gesture names to actions; absent means swipe-up opens the drawer and everything else is unmapped. `edgeOnly` (default true) makes horizontal swipes yield to paging except at the edge page.
+`launcher.gestures` maps gesture names to actions; absent means swipe-up opens the drawer and everything else is unmapped. `edgeOnly` (default true) makes horizontal swipes yield to paging except at the edge page. A `toggleDnd` mapping in this file (or a profile/mode override) is inert until the exact mapping is pinned by a DND-authorized command save (owner or explicit `command.dndSet`); direct file edits never pin.
 
 ```json
 "gestures": {
@@ -296,7 +296,7 @@ Four optional `launcher.*` namespaces (0.44.0), same strictness as chrome/frecen
 }
 ```
 
-`launcher.searchProviders` is the ordered provider registry only. Custom actions, file roots and the web template are private security-policy state in `filesDir/control/search-providers.json` and never appear in this document; a config-file edit cannot create them.
+`launcher.searchProviders` is the ordered provider registry only. Custom actions, file roots and the web template are private security-policy state in `filesDir/control/search-providers.json` and never appear in this document; a config-file edit cannot create them, and writing them through `searchProvidersUpdate` needs search-execute authority on top of update (see automation control). Custom actions are a closed VIEW/DIAL/SENDTO allowlist with shape-checked data; file roots are stored canonicalized with app-private/system roots rejected.
 
 ```json
 "searchProviders": {
@@ -327,7 +327,7 @@ Four optional `launcher.*` namespaces (0.44.0), same strictness as chrome/frecen
 }
 ```
 
-`launcher.contextModes` holds mode bundles and triggers. Trigger values (SSID, location) live here, so a full-config reader (`configGet`) can see them; bundle-scoped `contextModesGet` redacts them. A mode's `dndFilter` applies only when the exact mode document was pinned by an owner `contextModesUpdate` save — editing this file unpins the DND portion until re-saved through the command. Location and SSID triggers report unavailable in the hardened build (no location permission declared).
+`launcher.contextModes` holds mode bundles and triggers. Trigger values (SSID, location) live here, so a full-config reader (`configGet`) can see them; bundle-scoped `contextModesGet` redacts them. A mode's `dndFilter` applies only when the exact mode document was pinned by a DND-authorized `contextModesUpdate` save (owner or explicit `command.dndSet`; an `launcher.edit.v5` save never pins) — editing this file unpins the DND portion until re-saved with DND authority. Manual deactivation restores the pre-mode profile and theme and holds against triggers for the override window (default 240 minutes); chained mode switches preserve the original pre-mode composition. Location and SSID triggers report unavailable in the hardened build (no location permission declared).
 
 ```json
 "contextModes": {
