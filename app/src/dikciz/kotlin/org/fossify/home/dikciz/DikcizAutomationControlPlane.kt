@@ -1273,6 +1273,93 @@ internal class DikcizAutomationControlPlane(
             TYPE_CHROME_GET -> Unit
             TYPE_CHROME_SET -> validateChromeSet(request)
             TYPE_FRECENCY_GET -> Unit
+            TYPE_GESTURES_GET -> Unit
+            TYPE_GESTURES_UPDATE -> {
+                validatePatch(request) { patch ->
+                    DikcizGesturesCodec.applyPatch(
+                        DikcizGesturesConfiguration(), patch, KEY_PATCH,
+                    )
+                }
+                validateExpectedRevision(request)
+            }
+            TYPE_SEARCH_PROVIDERS_GET -> Unit
+            TYPE_SEARCH_PROVIDERS_UPDATE -> {
+                validatePatch(request) { patch ->
+                    DikcizSearchProvidersCodec.applyPatch(
+                        DikcizSearchProvidersConfiguration(),
+                        DikcizSearchProviderPrivateState(), patch, KEY_PATCH,
+                    )
+                }
+                validateExpectedRevision(request)
+            }
+            TYPE_SEARCH_PROVIDERS_QUERY -> {
+                request.requireBoundedString(KEY_QUERY, MAXIMUM_SEARCH_QUERY_CHARACTERS)
+                if (request.has(KEY_LIMIT)) {
+                    request.requireBoundedInt(KEY_LIMIT, 1, MAXIMUM_SEARCH_RESULTS)
+                }
+            }
+            TYPE_SEARCH_PROVIDER_EXECUTE -> {
+                request.requireBoundedString(KEY_PROVIDER_ID, MAXIMUM_ID_CHARACTERS)
+                request.requireBoundedString(KEY_ACTION_ID, MAXIMUM_ACTION_ID_CHARACTERS)
+                if (request.has(KEY_QUERY)) {
+                    request.requireBoundedString(
+                        KEY_QUERY, MAXIMUM_SEARCH_QUERY_CHARACTERS, allowBlank = true,
+                    )
+                }
+            }
+            TYPE_PROFILES_LIST -> Unit
+            TYPE_PROFILE_SWITCH -> {
+                request.requireBoundedString(KEY_PROFILE_ID, MAXIMUM_ID_CHARACTERS)
+                validateDryRunAndRevision(request)
+            }
+            TYPE_PROFILES_UPDATE -> {
+                validatePatch(request) { patch ->
+                    // Shape only here; page references re-validate
+                    // against the live configuration in the handler.
+                    DikcizStrictJson.requireOnlyKeys(
+                        patch,
+                        setOf("upsert", "delete", "activeProfileId", "saveCurrentAs"),
+                        KEY_PATCH,
+                    )
+                    DikcizStrictJson.objectList(
+                        patch, "upsert", KEY_PATCH,
+                        DikcizProfilesConfiguration.MAXIMUM_PROFILES,
+                    ).forEachIndexed { index, profile ->
+                        DikcizProfilesCodec.parseProfile(
+                            profile, "$KEY_PATCH.upsert[$index]",
+                        )
+                    }
+                }
+                validateExpectedRevision(request)
+            }
+            TYPE_CONTEXT_MODES_GET -> Unit
+            TYPE_CONTEXT_MODES_UPDATE -> {
+                validatePatch(request) { patch ->
+                    DikcizContextModesCodec.applyPatch(
+                        DikcizContextModesConfiguration(), patch, KEY_PATCH,
+                    )
+                }
+                validateExpectedRevision(request)
+            }
+            TYPE_CONTEXT_MODE_ACTIVATE -> {
+                if (request.has(KEY_MODE_ID) && !request.isNull(KEY_MODE_ID)) {
+                    request.requireBoundedString(KEY_MODE_ID, MAXIMUM_ID_CHARACTERS)
+                }
+                if (request.has(KEY_OVERRIDE_MINUTES)) {
+                    request.requireBoundedInt(KEY_OVERRIDE_MINUTES, 0, 1440)
+                }
+                validateDryRunAndRevision(request)
+            }
+            TYPE_DND_GET -> Unit
+            TYPE_DND_SET -> {
+                val filter = request.requireBoundedString(KEY_FILTER, 32)
+                if (DikcizDndFilter.fromPersistedValue(filter) == null) {
+                    throw DikcizAutomationRequestException(
+                        ERROR_VALIDATION_FAILED,
+                        "field filter must be all, priority, none or alarms",
+                    )
+                }
+            }
             TYPE_FRECENCY_UPDATE -> validateFrecencyUpdate(request)
             TYPE_FRECENCY_EXPLAIN -> validateFrecencyExplain(request)
             TYPE_USAGE_ANALYTICS -> validateUsageAnalytics(request)
@@ -1373,6 +1460,36 @@ internal class DikcizAutomationControlPlane(
                 exception.message ?: "patch is invalid",
             )
         }
+    }
+
+    private fun validatePatch(request: JSONObject, validate: (JSONObject) -> Unit) {
+        val patch = request.requireObject(KEY_PATCH)
+        try {
+            validate(patch)
+        } catch (exception: HomeConfigException) {
+            throw DikcizAutomationRequestException(
+                ERROR_VALIDATION_FAILED,
+                exception.message ?: "patch is invalid",
+            )
+        }
+    }
+
+    private fun validateExpectedRevision(request: JSONObject) {
+        if (request.has(KEY_EXPECTED_CONFIG_REVISION) &&
+            !DikcizCanonicalJson.isRevision(
+                request.optString(KEY_EXPECTED_CONFIG_REVISION),
+            )
+        ) {
+            throw DikcizAutomationRequestException(
+                ERROR_VALIDATION_FAILED,
+                "expectedConfigRevision must be a sha256: revision",
+            )
+        }
+    }
+
+    private fun validateDryRunAndRevision(request: JSONObject) {
+        if (request.has(KEY_DRY_RUN)) request.requireBooleanField(KEY_DRY_RUN)
+        validateExpectedRevision(request)
     }
 
     private fun validateFrecencyExplain(request: JSONObject) {
@@ -2004,6 +2121,18 @@ internal class DikcizAutomationControlPlane(
         const val KEY_WINDOW_DAYS = "windowDays"
         const val KEY_INCLUDE_HIDDEN = "includeHidden"
         const val KEY_PATCH = "patch"
+        const val KEY_PROFILE_ID = "profileId"
+        const val KEY_MODE_ID = "modeId"
+        const val KEY_PROVIDER_ID = "providerId"
+        const val KEY_ACTION_ID = "actionId"
+        const val KEY_FILTER = "filter"
+        const val KEY_DRY_RUN = "dryRun"
+        const val KEY_EXPECTED_CONFIG_REVISION = "expectedConfigRevision"
+        const val KEY_OVERRIDE_MINUTES = "overrideMinutes"
+        const val MAXIMUM_ID_CHARACTERS = 80
+        const val MAXIMUM_ACTION_ID_CHARACTERS = 512
+        const val MAXIMUM_SEARCH_QUERY_CHARACTERS = 128
+        const val MAXIMUM_SEARCH_RESULTS = 100
         const val KEY_COMPARE_WINDOW_DAYS = "compareWindowDays"
         const val KEY_UNUSED_SINCE_DAYS = "unusedSinceDays"
         const val KEY_SAFE_MODE = "safeMode"
@@ -2082,6 +2211,20 @@ internal class DikcizAutomationControlPlane(
         const val TYPE_GRID_SET = "gridSet"
         const val TYPE_CHROME_GET = "chromeGet"
         const val TYPE_CHROME_SET = "chromeSet"
+        const val TYPE_GESTURES_GET = "gesturesGet"
+        const val TYPE_GESTURES_UPDATE = "gesturesUpdate"
+        const val TYPE_SEARCH_PROVIDERS_GET = "searchProvidersGet"
+        const val TYPE_SEARCH_PROVIDERS_UPDATE = "searchProvidersUpdate"
+        const val TYPE_SEARCH_PROVIDERS_QUERY = "searchProvidersQuery"
+        const val TYPE_SEARCH_PROVIDER_EXECUTE = "searchProviderExecute"
+        const val TYPE_PROFILES_LIST = "profilesList"
+        const val TYPE_PROFILE_SWITCH = "profileSwitch"
+        const val TYPE_PROFILES_UPDATE = "profilesUpdate"
+        const val TYPE_CONTEXT_MODES_GET = "contextModesGet"
+        const val TYPE_CONTEXT_MODES_UPDATE = "contextModesUpdate"
+        const val TYPE_CONTEXT_MODE_ACTIVATE = "contextModeActivate"
+        const val TYPE_DND_GET = "dndGet"
+        const val TYPE_DND_SET = "dndSet"
         const val TYPE_FRECENCY_GET = "frecencyGet"
         const val TYPE_FRECENCY_UPDATE = "frecencyUpdate"
         const val TYPE_FRECENCY_EXPLAIN = "frecencyExplain"
@@ -2177,6 +2320,16 @@ internal class DikcizAutomationControlPlane(
                 "expectedConfigRevision",
             ),
             TYPE_FRECENCY_UPDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH),
+            TYPE_GESTURES_UPDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH),
+            TYPE_SEARCH_PROVIDERS_UPDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH),
+            TYPE_SEARCH_PROVIDERS_QUERY to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_QUERY),
+            TYPE_SEARCH_PROVIDER_EXECUTE to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, KEY_PROVIDER_ID, KEY_ACTION_ID,
+            ),
+            TYPE_PROFILE_SWITCH to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PROFILE_ID),
+            TYPE_PROFILES_UPDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH),
+            TYPE_CONTEXT_MODES_UPDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH),
+            TYPE_DND_SET to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_FILTER),
         ) + (DikcizFileCommands.REQUIRED_FIELDS + DikcizNativeCommands.REQUIRED_FIELDS).mapValues { (_, fields) -> fields + setOf(KEY_REQUEST_ID, KEY_TYPE) }
         val COMMAND_KEYS = mapOf(
             DikcizPermissionRequests.TYPE_REQUEST to setOf(KEY_REQUEST_ID, KEY_TYPE, DikcizPermissionRequests.KEY_REQUIREMENT),
@@ -2265,6 +2418,38 @@ internal class DikcizAutomationControlPlane(
                 KEY_PAGE_INDICATOR_MODE,
                 KEY_CHROME_SHORTCUTS,
             ),
+            TYPE_GESTURES_GET to setOf(KEY_REQUEST_ID, KEY_TYPE),
+            TYPE_GESTURES_UPDATE to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH, KEY_EXPECTED_CONFIG_REVISION,
+            ),
+            TYPE_SEARCH_PROVIDERS_GET to setOf(KEY_REQUEST_ID, KEY_TYPE),
+            TYPE_SEARCH_PROVIDERS_UPDATE to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH, KEY_EXPECTED_CONFIG_REVISION,
+            ),
+            TYPE_SEARCH_PROVIDERS_QUERY to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, KEY_QUERY, KEY_LIMIT,
+            ),
+            TYPE_SEARCH_PROVIDER_EXECUTE to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, KEY_PROVIDER_ID, KEY_ACTION_ID, KEY_QUERY,
+            ),
+            TYPE_PROFILES_LIST to setOf(KEY_REQUEST_ID, KEY_TYPE),
+            TYPE_PROFILE_SWITCH to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, KEY_PROFILE_ID, KEY_DRY_RUN,
+                KEY_EXPECTED_CONFIG_REVISION,
+            ),
+            TYPE_PROFILES_UPDATE to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH, KEY_EXPECTED_CONFIG_REVISION,
+            ),
+            TYPE_CONTEXT_MODES_GET to setOf(KEY_REQUEST_ID, KEY_TYPE),
+            TYPE_CONTEXT_MODES_UPDATE to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH, KEY_EXPECTED_CONFIG_REVISION,
+            ),
+            TYPE_CONTEXT_MODE_ACTIVATE to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, KEY_MODE_ID, KEY_DRY_RUN,
+                KEY_EXPECTED_CONFIG_REVISION, KEY_OVERRIDE_MINUTES,
+            ),
+            TYPE_DND_GET to setOf(KEY_REQUEST_ID, KEY_TYPE),
+            TYPE_DND_SET to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_FILTER),
             TYPE_FRECENCY_GET to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_FRECENCY_UPDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH),
             TYPE_FRECENCY_EXPLAIN to setOf(

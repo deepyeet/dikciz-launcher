@@ -103,6 +103,10 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
     private val configurationObservers = mutableListOf<ConfigurationFileObserver>()
     private val configurationReload = Runnable { reconfigure() }
     private val foregroundAlarm = Runnable { deliverAlarm(SOURCE_FOREGROUND_TIMER) }
+    private val contextModeEvaluation = Runnable {
+        evaluateContextModes()
+        scheduleContextModeEvaluation()
+    }
 
     private val calendarEventObserver = object : ContentObserver(configurationHandler) {
         override fun onChange(selfChange: Boolean, uri: android.net.Uri?) {
@@ -135,6 +139,9 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
                     DikcizAutomationEventBus.enqueue(context, event)
                 }
             }
+            // Battery/time/charging broadcasts are also context-mode
+            // trigger inputs (T4).
+            runCatching { evaluateContextModes() }
         }
     }
 
@@ -448,6 +455,8 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
             { registerLocation(loadedConfiguration) },
             { healthConnectDailyStepsSource.configure(loadedConfiguration) },
             { scheduleAlarm(loadedConfiguration) },
+            { scheduleContextModeEvaluation() },
+            { evaluateContextModes() },
         ).forEach { register ->
             try {
                 register()
@@ -540,13 +549,23 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
             unregisterReceiver(systemReceiver)
             broadcastReceiverRegistered = false
         }
+        val contextTriggers = configuration.contextModes.modes
+            .filter { it.enabled }
+            .flatMap { it.triggers }
+            .map { it.kind }
+            .toSet()
         val filter = IntentFilter().apply {
             if (DikcizAutomationEventType.Battery in events ||
-                DikcizAutomationEventType.Charging in events
+                DikcizAutomationEventType.Charging in events ||
+                DikcizContextTriggerKind.BatteryBelow in contextTriggers ||
+                DikcizContextTriggerKind.BatteryAbove in contextTriggers ||
+                DikcizContextTriggerKind.Charging in contextTriggers
             ) {
                 addAction(Intent.ACTION_BATTERY_CHANGED)
             }
-            if (DikcizAutomationEventType.Time in events) {
+            if (DikcizAutomationEventType.Time in events ||
+                DikcizContextTriggerKind.TimeWindow in contextTriggers
+            ) {
                 addAction(Intent.ACTION_TIME_TICK)
                 addAction(Intent.ACTION_TIME_CHANGED)
                 addAction(Intent.ACTION_TIMEZONE_CHANGED)
@@ -610,7 +629,13 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
 
     private fun registerConnectivity(configuration: HomeConfiguration) {
         val connectivityManager = getSystemService(ConnectivityManager::class.java) ?: return
-        val shouldRegister = DikcizAutomationEventType.Connectivity in configuredEventTypes(configuration)
+        val shouldRegister = DikcizAutomationEventType.Connectivity in configuredEventTypes(configuration) ||
+            configuration.contextModes.modes.any { mode ->
+                mode.enabled && mode.triggers.any { trigger ->
+                    trigger.kind == DikcizContextTriggerKind.WifiConnected ||
+                        trigger.kind == DikcizContextTriggerKind.WifiSsid
+                }
+            }
         if (connectivityRegistered) {
             connectivityManager.unregisterNetworkCallback(networkCallback)
             connectivityRegistered = false
@@ -958,7 +983,98 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
         )
     }
 
+    private fun hasContextTriggerModes(): Boolean =
+        configuration?.contextModes?.modes?.any {
+            it.enabled && it.triggers.isNotEmpty()
+        } == true ||
+            configuration?.contextModes?.activeModeId != null
+
+    private fun scheduleContextModeEvaluation() {
+        configurationHandler.removeCallbacks(contextModeEvaluation)
+        if (hasContextTriggerModes()) {
+            configurationHandler.postDelayed(
+                contextModeEvaluation,
+                CONTEXT_MODE_EVALUATION_INTERVAL_MILLISECONDS,
+            )
+        }
+    }
+
+    /**
+     * Periodic/broadcast context-mode trigger evaluation (T4).
+     * Quiet: no toast or notification; one journaled config
+     * revision plus a metadata change-feed event on switch.
+     * Hysteresis/cooldown/dwell live in the pure evaluator; a
+     * no-change decision writes nothing but dwell bookkeeping.
+     */
+    private fun evaluateContextModes() {
+        if (!hasContextTriggerModes()) return
+        var plan: DikcizModeActivationPlan? = null
+        var reason = "trigger_matched"
+        val applied = runCatching {
+            homeConfigStore.withConfigurationLock {
+                val current = homeConfigStore.loadOrCreate()
+                val state = DikcizContextModeStateStore.read(
+                    applicationContext,
+                )
+                val decision = DikcizContextEvaluator.evaluate(
+                    current.contextModes,
+                    DikcizContextModes.snapshot(applicationContext),
+                    state,
+                )
+                reason = decision.reason
+                if (decision.triggerFalseSinceMilliseconds != null &&
+                    decision.triggerFalseSinceMilliseconds !=
+                    state.triggerFalseSinceMilliseconds &&
+                    decision.activateModeId == null &&
+                    !decision.deactivate
+                ) {
+                    DikcizContextModeStateStore.write(
+                        applicationContext,
+                        state.copy(
+                            triggerFalseSinceMilliseconds =
+                                decision.triggerFalseSinceMilliseconds,
+                        ),
+                    )
+                }
+                val target = when {
+                    decision.activateModeId != null ->
+                        decision.activateModeId
+                    decision.deactivate -> null
+                    else -> current.contextModes.activeModeId
+                }
+                if (target == current.contextModes.activeModeId) {
+                    return@withConfigurationLock
+                }
+                val computed = DikcizContextModeActivation.plan(
+                    applicationContext, current, target,
+                ) ?: return@withConfigurationLock
+                homeConfigStore.save(
+                    computed.updatedConfiguration,
+                    DikcizUndoContext.fromActor(
+                        DikcizActor.system("contextModes"),
+                        "contextModeAuto",
+                        summary = "contextModeAuto ${target ?: "none"}",
+                    ),
+                    knownBefore = current,
+                )
+                configuration = computed.updatedConfiguration
+                plan = computed
+            }
+        }.isSuccess
+        val computedPlan = plan
+        if (applied && computedPlan != null) {
+            DikcizContextModeActivation.applySideEffects(
+                applicationContext, computedPlan, manual = false,
+            )
+            DikcizChangeFeed.contextModeChanged(
+                applicationContext, "system:contextModes",
+                computedPlan.modeId, reason,
+            )
+        }
+    }
+
     private fun unregisterSources() {
+        configurationHandler.removeCallbacks(contextModeEvaluation)
         healthConnectDailyStepsSource.stop()
         if (broadcastReceiverRegistered) {
             unregisterReceiver(systemReceiver)
@@ -2283,5 +2399,6 @@ internal class DikcizAutomationAlarmReceiver : BroadcastReceiver() {
         const val EVENT_ALARM_SERVICE_START_REJECTED = "automation_alarm_service_start_rejected"
         const val FIELD_ERROR_CLASS = "error_class"
         const val LOG_TAG = "DikcizAutomationAlarm"
+        const val CONTEXT_MODE_EVALUATION_INTERVAL_MILLISECONDS = 60_000L
     }
 }

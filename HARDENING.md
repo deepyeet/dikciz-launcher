@@ -223,6 +223,27 @@ compartments as the primary surface.
   T1b commands are explicit `command.*` grants (config diff/undo ride
   the existing CONFIG bucket, activityConfigure the AUDIT bucket).
 
+## Launcher depth II (T4, 0.44.0)
+- One new declared permission: `ACCESS_NOTIFICATION_POLICY` (merged
+  total 21 -> 22). Justification: DND read/set is otherwise impossible
+  for the owner to enable at all. It is special access, granted and
+  revoked by the owner in Android Settings, default ungranted, and
+  grants no notification-content access; the notification listener
+  remains undeclared, as do contacts, location, accessibility,
+  device-admin and SMS surfaces. `dndSet` is explicit-grant only and
+  reports `permission_required` with the Settings recovery action
+  while ungranted.
+- Search custom actions, file roots and the web template, context-mode
+  DND pins and runtime state are private `filesDir/control/` state,
+  never public config; corrupt stores fail closed. Custom search
+  intents are allowlisted (no component/extras, no content/file data).
+  Contacts and location/SSID triggers report unavailable rather than
+  adding contacts/location permissions.
+- T4 grants are new IDs only (`launcher.read.v4`, `launcher.edit.v5`,
+  `device.read.v2`, `events.read.v3`, dedicated script buckets);
+  search query/execute and DND set are explicit-grant only. Existing
+  bundles, feed epochs and script grants gain nothing.
+
 ## Bundled defaults
 - Starter home: one page, quick-apps search + most-used-apps.
 - Bundled widget packages reduced to search/frequent oriented set; no

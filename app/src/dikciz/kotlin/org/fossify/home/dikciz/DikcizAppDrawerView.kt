@@ -42,6 +42,16 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     var onRowBound: ((DikcizLaunchableApp, View, View) -> Unit)? = null
     var onResultsRendered: ((Int) -> Unit)? = null
 
+    /**
+     * Non-app search provider results for a query (settings,
+     * actions, web, contacts, files), supplied by the activity.
+     * App results stay the drawer's own frecency-ranked rows, so
+     * the provider must exclude the apps kind to avoid duplicates.
+     */
+    var providerResultsProvider: ((String) -> List<DikcizSearchResult>)? = null
+    var onProviderResultRequested: ((DikcizSearchResult, String) -> Unit)? = null
+    private var providerResults: List<DikcizSearchResult> = emptyList()
+
     /** Resolves a row icon at the requested pixel size; backed by the icon cache. */
     var iconProvider: ((ComponentName, Int) -> Drawable?)? = null
 
@@ -329,6 +339,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         visibility = View.GONE
         applications = emptyList()
         visibleApplications = emptyList()
+        providerResults = emptyList()
         frecencyScores = emptyMap()
         frecencyPins = emptyMap()
         adapter.notifyDataSetChanged()
@@ -357,15 +368,21 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 matching, query, frecencyScores, frecencyPins,
             )
         }
-        val resultCount = visibleApplications.size
+        providerResults = if (query.isBlank()) {
+            emptyList()
+        } else {
+            runCatching { providerResultsProvider?.invoke(query) }
+                .getOrNull().orEmpty()
+        }
+        val resultCount = visibleApplications.size + providerResults.size
         countView.text = resources.getQuantityString(
             R.plurals.dikciz_app_drawer_count,
             resultCount,
             resultCount,
         )
         clearSearchButton.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE
-        emptyState.visibility = if (visibleApplications.isEmpty()) View.VISIBLE else View.GONE
-        appList.visibility = if (visibleApplications.isEmpty()) View.GONE else View.VISIBLE
+        emptyState.visibility = if (resultCount == 0) View.VISIBLE else View.GONE
+        appList.visibility = if (resultCount == 0) View.GONE else View.VISIBLE
         adapter.notifyDataSetChanged()
         onResultsRendered?.invoke(resultCount)
     }
@@ -389,14 +406,25 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     }
 
     private inner class ApplicationAdapter : BaseAdapter() {
-        override fun getCount(): Int = visibleApplications.size
+        override fun getCount(): Int =
+            visibleApplications.size + providerResults.size
 
-        override fun getItem(position: Int): Any? = visibleApplications.getOrNull(position)
+        override fun getItem(position: Int): Any? =
+            visibleApplications.getOrNull(position)
+                ?: providerResults.getOrNull(
+                    position - visibleApplications.size,
+                )
 
         override fun getItemId(position: Int): Long = position.toLong()
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
             val row = convertView as? LinearLayout ?: createRow()
+            if (position >= visibleApplications.size) {
+                return bindProviderRow(
+                    row,
+                    providerResults[position - visibleApplications.size],
+                )
+            }
             val application = visibleApplications[position]
             val icon = row.getChildAt(ROW_ICON_INDEX) as ImageView
             val labels = row.getChildAt(ROW_LABELS_INDEX) as LinearLayout
@@ -421,12 +449,38 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 onActionsRequested?.invoke(application)
                 true
             }
+            overflow.visibility = View.VISIBLE
             overflow.contentDescription = context.getString(
                 R.string.dikciz_app_drawer_entry_actions_description,
                 application.label,
             )
             overflow.setOnClickListener { onActionsRequested?.invoke(application) }
             onRowBound?.invoke(application, row, overflow)
+            return row
+        }
+
+        private fun bindProviderRow(
+            row: LinearLayout,
+            result: DikcizSearchResult,
+        ): View {
+            val icon = row.getChildAt(ROW_ICON_INDEX) as ImageView
+            val labels = row.getChildAt(ROW_LABELS_INDEX) as LinearLayout
+            val overflow = row.getChildAt(ROW_OVERFLOW_INDEX) as ImageButton
+            val label = labels.getChildAt(LABEL_TITLE_INDEX) as TextView
+            val packageLabel = labels.getChildAt(LABEL_PACKAGE_INDEX) as TextView
+            icon.setImageDrawable(
+                context.getDrawable(R.drawable.dikciz_icon_search),
+            )
+            label.text = result.title
+            packageLabel.text = result.subtitle
+            row.contentDescription = "${result.title}, ${result.subtitle}"
+            val query = currentQuery
+            row.setOnClickListener {
+                onProviderResultRequested?.invoke(result, query)
+            }
+            row.setOnLongClickListener(null)
+            overflow.visibility = View.INVISIBLE
+            overflow.setOnClickListener(null)
             return row
         }
 

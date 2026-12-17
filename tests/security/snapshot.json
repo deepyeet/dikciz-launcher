@@ -52,11 +52,26 @@
    "dikciz_camera_list",
    "dikciz_device_state"
   ],
+  "PERMISSION_DEVICE_READ_V2": [
+   "dikciz_audio_devices",
+   "dikciz_camera_capabilities",
+   "dikciz_camera_list",
+   "dikciz_device_state",
+   "dikciz_dnd_get"
+  ],
   "PERMISSION_EVENTS_READ": [
    "dikciz_event_journal_read",
    "dikciz_event_journal_status"
   ],
   "PERMISSION_EVENTS_READ_V2": [
+   "dikciz_event_consumer_ack",
+   "dikciz_event_consumer_forget",
+   "dikciz_event_consumer_read",
+   "dikciz_event_consumers_list",
+   "dikciz_event_journal_read",
+   "dikciz_event_journal_status"
+  ],
+  "PERMISSION_EVENTS_READ_V3": [
    "dikciz_event_consumer_ack",
    "dikciz_event_consumer_forget",
    "dikciz_event_consumer_read",
@@ -146,6 +161,38 @@
    "dikciz_widget_move",
    "dikciz_widget_resize"
   ],
+  "PERMISSION_LAUNCHER_EDIT_V5": [
+   "dikciz_add_widget",
+   "dikciz_app_catalogue",
+   "dikciz_chrome_get",
+   "dikciz_chrome_set",
+   "dikciz_config_validate",
+   "dikciz_context_mode_activate",
+   "dikciz_context_modes_get",
+   "dikciz_context_modes_update",
+   "dikciz_frecency_get",
+   "dikciz_frecency_update",
+   "dikciz_gestures_get",
+   "dikciz_gestures_update",
+   "dikciz_grid_set",
+   "dikciz_home_get",
+   "dikciz_launcher_catalogue",
+   "dikciz_layout_apply",
+   "dikciz_page_manage",
+   "dikciz_profile_switch",
+   "dikciz_profiles_list",
+   "dikciz_profiles_update",
+   "dikciz_provider_catalogue",
+   "dikciz_provider_manage",
+   "dikciz_search_providers_get",
+   "dikciz_search_providers_update",
+   "dikciz_select_page",
+   "dikciz_theme_apply",
+   "dikciz_widget_get",
+   "dikciz_widget_manage",
+   "dikciz_widget_move",
+   "dikciz_widget_resize"
+  ],
   "PERMISSION_LAUNCHER_READ": [
    "dikciz_app_catalogue",
    "dikciz_config_validate",
@@ -171,6 +218,20 @@
    "dikciz_home_get",
    "dikciz_launcher_catalogue",
    "dikciz_provider_catalogue",
+   "dikciz_widget_get"
+  ],
+  "PERMISSION_LAUNCHER_READ_V4": [
+   "dikciz_app_catalogue",
+   "dikciz_chrome_get",
+   "dikciz_config_validate",
+   "dikciz_context_modes_get",
+   "dikciz_frecency_get",
+   "dikciz_gestures_get",
+   "dikciz_home_get",
+   "dikciz_launcher_catalogue",
+   "dikciz_profiles_list",
+   "dikciz_provider_catalogue",
+   "dikciz_search_providers_get",
    "dikciz_widget_get"
   ],
   "PERMISSION_LAUNCHER_SAFE_MODE": [
@@ -1754,6 +1815,240 @@
    "schemaFilterClass": "standard",
    "scriptGrant": "commandLauncherChrome",
    "type": "chromeGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.gestures",
+   "customAppAllowed": false,
+   "policyFamily": "layoutMutation",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandGestures",
+   "type": "gesturesGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.gestures",
+   "customAppAllowed": false,
+   "policyFamily": "layoutMutation",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandGestures",
+   "type": "gesturesUpdate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.searchProviders",
+   "customAppAllowed": false,
+   "policyFamily": "t4PrivateState",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandSearchProviders",
+   "type": "searchProvidersGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.searchProviders",
+   "customAppAllowed": false,
+   "policyFamily": "layoutMutation",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandSearchProviders",
+   "type": "searchProvidersUpdate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_READ.searchProviders",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandSearchProviders",
+   "type": "searchProvidersQuery",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DEVICE_CONTROL.searchProvider",
+   "customAppAllowed": false,
+   "policyFamily": "deviceControl",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandSearchProviders",
+   "type": "searchProviderExecute",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.profiles",
+   "customAppAllowed": false,
+   "policyFamily": "layoutMutation",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandProfiles",
+   "type": "profilesList",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.profiles",
+   "customAppAllowed": false,
+   "policyFamily": "layoutMutation",
+   "predicate": "dryRun=true",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandProfiles",
+   "type": "profileSwitch",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.profiles",
+   "customAppAllowed": false,
+   "policyFamily": "layoutMutation",
+   "predicate": "dryRun=false",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandProfiles",
+   "type": "profileSwitch",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.profiles",
+   "customAppAllowed": false,
+   "policyFamily": "layoutMutation",
+   "predicate": "dryRun=<absent>",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandProfiles",
+   "type": "profileSwitch",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.profiles",
+   "customAppAllowed": false,
+   "policyFamily": "layoutMutation",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandProfiles",
+   "type": "profilesUpdate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.contextModes",
+   "customAppAllowed": false,
+   "policyFamily": "t4TriggerValues",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandContextModes",
+   "type": "contextModesGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.contextModes",
+   "customAppAllowed": false,
+   "policyFamily": "layoutMutation",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandContextModes",
+   "type": "contextModesUpdate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.contextModes",
+   "customAppAllowed": false,
+   "policyFamily": "layoutMutation",
+   "predicate": "dryRun=true",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandContextModes",
+   "type": "contextModeActivate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.contextModes",
+   "customAppAllowed": false,
+   "policyFamily": "layoutMutation",
+   "predicate": "dryRun=false",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandContextModes",
+   "type": "contextModeActivate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.contextModes",
+   "customAppAllowed": false,
+   "policyFamily": "layoutMutation",
+   "predicate": "dryRun=<absent>",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandContextModes",
+   "type": "contextModeActivate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DEVICE_CONTROL.dnd",
+   "customAppAllowed": false,
+   "policyFamily": "deviceControl",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDnd",
+   "type": "dndGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DEVICE_CONTROL.dnd",
+   "customAppAllowed": false,
+   "policyFamily": "deviceControl",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDnd",
+   "type": "dndSet",
    "widgetAllowed": false
   },
   {
@@ -8219,6 +8514,7 @@
    "packageChanged": "AppPackagesMetadata",
    "phoneState": "PhoneState",
    "powerSaveMode": "PowerSaveState",
+   "profileChanged": "ProfileMetadata",
    "ringerMode": "RingerModeState",
    "screen": "Screen",
    "sensor": "Sensors",
@@ -8539,6 +8835,15 @@
    "command.contentWrite.resource.rawContacts.operation.delete",
    "command.contentWrite.resource.rawContacts.operation.update"
   ],
+  "contextModeActivate": [
+   "command.contextModeActivate"
+  ],
+  "contextModesGet": [
+   "command.contextModesGet"
+  ],
+  "contextModesUpdate": [
+   "command.contextModesUpdate"
+  ],
   "controlStatus": [
    "command.controlStatus"
   ],
@@ -8665,6 +8970,12 @@
   "displayScreenshot": [
    "command.displayScreenshot"
   ],
+  "dndGet": [
+   "command.dndGet"
+  ],
+  "dndSet": [
+   "command.dndSet"
+  ],
   "documentScan": [
    "command.documentScan"
   ],
@@ -8734,6 +9045,12 @@
   ],
   "geofencesList": [
    "command.geofencesList"
+  ],
+  "gesturesGet": [
+   "command.gesturesGet"
+  ],
+  "gesturesUpdate": [
+   "command.gesturesUpdate"
   ],
   "gnssStatus": [
    "command.gnssStatus"
@@ -8994,6 +9311,15 @@
   "presenceGet": [
    "command.presenceGet"
   ],
+  "profileSwitch": [
+   "command.profileSwitch"
+  ],
+  "profilesList": [
+   "command.profilesList"
+  ],
+  "profilesUpdate": [
+   "command.profilesUpdate"
+  ],
   "providerCatalogue": [
    "command.providerCatalogue"
   ],
@@ -9063,6 +9389,18 @@
    "command.searchIndex.action.clear",
    "command.searchIndex.action.remove",
    "command.searchIndex.action.upsert"
+  ],
+  "searchProviderExecute": [
+   "command.searchProviderExecute"
+  ],
+  "searchProvidersGet": [
+   "command.searchProvidersGet"
+  ],
+  "searchProvidersQuery": [
+   "command.searchProvidersQuery"
+  ],
+  "searchProvidersUpdate": [
+   "command.searchProvidersUpdate"
   ],
   "searchQuery": [
    "command.searchQuery"
@@ -9756,6 +10094,7 @@
    ],
    "permissions": [
     "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.ACCESS_NOTIFICATION_POLICY",
     "android.permission.ACCESS_WIFI_STATE",
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
@@ -13445,6 +13784,71 @@
    ],
    "type": "object"
   },
+  "dikciz_context_mode_activate": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "dryRun": {
+     "description": "Preview only: return plan, write nothing.",
+     "type": "boolean"
+    },
+    "expectedConfigRevision": {
+     "description": "Optional sha256: config revision CAS.",
+     "maxLength": 80,
+     "type": "string"
+    },
+    "modeId": {
+     "description": "Mode id to activate; omit or null to deactivate.",
+     "maxLength": 80,
+     "type": "string"
+    },
+    "overrideMinutes": {
+     "description": "Manual override hold, 0 to 1440 minutes. Defaults to 240.",
+     "maximum": 1440,
+     "minimum": 0,
+     "type": "integer"
+    }
+   },
+   "type": "object"
+  },
+  "dikciz_context_modes_get": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  },
+  "dikciz_context_modes_update": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "expectedConfigRevision": {
+     "description": "Optional sha256: config revision CAS.",
+     "maxLength": 80,
+     "type": "string"
+    },
+    "patch": {
+     "description": "Patch object: upsert array and/or delete array of mode ids.",
+     "type": "object"
+    }
+   },
+   "required": [
+    "patch"
+   ],
+   "type": "object"
+  },
   "dikciz_control_status": {
    "additionalProperties": false,
    "properties": {
@@ -14128,6 +14532,36 @@
    },
    "type": "object"
   },
+  "dikciz_dnd_get": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  },
+  "dikciz_dnd_set": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "filter": {
+     "description": "Interruption filter: all, priority, none or alarms.",
+     "maxLength": 32,
+     "type": "string"
+    }
+   },
+   "required": [
+    "filter"
+   ],
+   "type": "object"
+  },
   "dikciz_document_scan": {
    "additionalProperties": false,
    "properties": {
@@ -14781,6 +15215,40 @@
     }
    },
    "required": [],
+   "type": "object"
+  },
+  "dikciz_gestures_get": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  },
+  "dikciz_gestures_update": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "expectedConfigRevision": {
+     "description": "Optional sha256: config revision CAS; mismatch fails with config_revision_conflict.",
+     "maxLength": 80,
+     "type": "string"
+    },
+    "patch": {
+     "description": "Patch object with a mappings object keyed by gesture name.",
+     "type": "object"
+    }
+   },
+   "required": [
+    "patch"
+   ],
    "type": "object"
   },
   "dikciz_gnss_status": {
@@ -16466,6 +16934,68 @@
    "required": [],
    "type": "object"
   },
+  "dikciz_profile_switch": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "dryRun": {
+     "description": "Preview only: return diff, write nothing.",
+     "type": "boolean"
+    },
+    "expectedConfigRevision": {
+     "description": "Optional sha256: config revision CAS.",
+     "maxLength": 80,
+     "type": "string"
+    },
+    "profileId": {
+     "description": "Profile id to activate.",
+     "maxLength": 80,
+     "type": "string"
+    }
+   },
+   "required": [
+    "profileId"
+   ],
+   "type": "object"
+  },
+  "dikciz_profiles_list": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  },
+  "dikciz_profiles_update": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "expectedConfigRevision": {
+     "description": "Optional sha256: config revision CAS.",
+     "maxLength": 80,
+     "type": "string"
+    },
+    "patch": {
+     "description": "Patch object: upsert, delete, activeProfileId, saveCurrentAs.",
+     "type": "object"
+    }
+   },
+   "required": [
+    "patch"
+   ],
+   "type": "object"
+  },
   "dikciz_provider_catalogue": {
    "additionalProperties": false,
    "properties": {
@@ -16913,6 +17443,95 @@
    "required": [
     "collection",
     "action"
+   ],
+   "type": "object"
+  },
+  "dikciz_search_provider_execute": {
+   "additionalProperties": false,
+   "properties": {
+    "actionId": {
+     "description": "Action id from the query result.",
+     "maxLength": 512,
+     "type": "string"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "providerId": {
+     "description": "Provider id from the query result.",
+     "maxLength": 80,
+     "type": "string"
+    },
+    "query": {
+     "description": "Original query; required for the web provider.",
+     "maxLength": 128,
+     "type": "string"
+    }
+   },
+   "required": [
+    "providerId",
+    "actionId"
+   ],
+   "type": "object"
+  },
+  "dikciz_search_providers_get": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  },
+  "dikciz_search_providers_query": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "limit": {
+     "description": "Maximum results, 1 to 100. Defaults to 30.",
+     "maximum": 100,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "query": {
+     "description": "Search query, at most 128 characters.",
+     "maxLength": 128,
+     "type": "string"
+    }
+   },
+   "required": [
+    "query"
+   ],
+   "type": "object"
+  },
+  "dikciz_search_providers_update": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "expectedConfigRevision": {
+     "description": "Optional sha256: config revision CAS.",
+     "maxLength": 80,
+     "type": "string"
+    },
+    "patch": {
+     "description": "Patch object: providers, customActions, fileRoots, webSearchUrlTemplate.",
+     "type": "object"
+    }
+   },
+   "required": [
+    "patch"
    ],
    "type": "object"
   },
@@ -18348,8 +18967,8 @@
      "type": "integer"
     },
     "unusedSinceDays": {
-     "description": "Keep only apps unused for at least this many days, 1 to 3650.",
-     "maximum": 3650,
+     "description": "Keep only apps unused for at least this many days, 1 to 365 (the last-used lookback bound).",
+     "maximum": 365,
      "minimum": 1,
      "type": "integer"
     },

@@ -610,6 +610,20 @@ internal class DikcizLuaRuntime {
                 DikcizLuaAutomationAction.LockDevice
             }
 
+            SWITCH_PROFILE_ACTION_TYPE -> {
+                requireExactKeys(action, SWITCH_PROFILE_ACTION_KEYS)
+                DikcizLuaAutomationAction.SwitchProfile(
+                    requireBoundedIdentifier(action, PROFILE_ID_FIELD, limits),
+                )
+            }
+
+            ACTIVATE_CONTEXT_MODE_ACTION_TYPE -> {
+                requireExactKeys(action, ACTIVATE_CONTEXT_MODE_ACTION_KEYS)
+                DikcizLuaAutomationAction.ActivateContextMode(
+                    requireBoundedIdentifier(action, MODE_ID_FIELD, limits),
+                )
+            }
+
             ACCESSIBILITY_ACTION_TYPE -> {
                 requireAllowedKeys(action, ACCESSIBILITY_ACTION_KEYS)
                 DikcizLuaAutomationAction.AccessibilityAction(
@@ -1281,6 +1295,8 @@ internal class DikcizLuaRuntime {
         const val ONE_FIELD = 1
         const val ONE_STATE_LEVEL = 1
         const val PAGE_ID_FIELD = "pageId"
+        const val PROFILE_ID_FIELD = "profileId"
+        const val MODE_ID_FIELD = "modeId"
         const val PACKAGE_NAME_FIELD = "packageName"
         const val POSITION_MILLISECONDS_FIELD = "positionMilliseconds"
         const val PRIVATE_SET_HOOK_GLOBAL_NAME = "__dikciz_set_hook"
@@ -1334,6 +1350,8 @@ internal class DikcizLuaRuntime {
             "Lua addShortcut needs a selected page and is not available to a script action"
         const val LAUNCH_APP_ACTION_TYPE = "launchApp"
         const val LOCK_DEVICE_ACTION_TYPE = "lockDevice"
+        const val SWITCH_PROFILE_ACTION_TYPE = "switchProfile"
+        const val ACTIVATE_CONTEXT_MODE_ACTION_TYPE = "activateContextMode"
         const val PATCH_DOM_ACTION_TYPE = "patchDom"
         const val PATCH_STATE_ACTION_TYPE = "patchState"
         const val PATCH_WIDGET_ACTION_TYPE = "patchWidget"
@@ -1400,6 +1418,8 @@ internal class DikcizLuaRuntime {
             "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
         )
         val SELECT_PAGE_ACTION_KEYS = setOf(PAGE_ID_FIELD, TYPE_FIELD)
+        val SWITCH_PROFILE_ACTION_KEYS = setOf(PROFILE_ID_FIELD, TYPE_FIELD)
+        val ACTIVATE_CONTEXT_MODE_ACTION_KEYS = setOf(MODE_ID_FIELD, TYPE_FIELD)
         val LAUNCH_APP_ACTION_KEYS = setOf(COMPONENT_FIELD, TYPE_FIELD)
         val APP_ACTION_ACTION_KEYS = setOf(ACTION_NAME_FIELD, COMPONENT_FIELD, TYPE_FIELD)
         val SCRIPT_DENIED_APP_ACTIONS = setOf(DikcizAppActionType.AddShortcut)

@@ -239,6 +239,10 @@ internal object DikcizAutomationDebugger {
             is DikcizLuaAutomationAction.AccessibilityGlobalAction -> value.put("action", action.action.persistedValue)
             is DikcizLuaAutomationAction.AccessibilityGesture -> action.gesture.writeFields(value)
             DikcizLuaAutomationAction.LockDevice -> Unit
+            is DikcizLuaAutomationAction.SwitchProfile ->
+                value.put("profileId", action.profileID)
+            is DikcizLuaAutomationAction.ActivateContextMode ->
+                value.put("modeId", action.modeID)
         }
         return value
     }

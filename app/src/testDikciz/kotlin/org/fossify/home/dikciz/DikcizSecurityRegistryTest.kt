@@ -11,9 +11,9 @@ import org.junit.Test
  */
 class DikcizSecurityRegistryTest {
     @Test
-    fun registryCovers253CommandTypesPlusLocalCells() {
+    fun registryCovers267CommandTypesPlusLocalCells() {
         val types = DikcizCommandRegistry.CELLS.map { it.type }.toSet()
-        assertEquals(255, types.size)
+        assertEquals(269, types.size)
         assertEquals(
             setOf("customAppMotion", "customAppLog"),
             types.intersect(DikcizCommandRegistry.LOCAL_TYPES),
@@ -218,8 +218,8 @@ class DikcizSecurityRegistryTest {
     }
 
     @Test
-    fun actionRegistryCovers17ActionsWithWidgetDenials() {
-        assertEquals(17, DikcizActionRegistry.CELLS.map { it.action }.distinct().size)
+    fun actionRegistryCovers19ActionsWithWidgetDenials() {
+        assertEquals(19, DikcizActionRegistry.CELLS.map { it.action }.distinct().size)
         val widget = DikcizActor.htmlWidget("1H1V-w")
         assertTrue(DikcizActorPipeline.allowsAction(widget, DikcizLuaAutomationAction.LaunchApp("a/b")))
         assertTrue(DikcizActorPipeline.allowsAction(widget, DikcizLuaAutomationAction.LockDevice))

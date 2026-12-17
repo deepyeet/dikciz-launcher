@@ -304,7 +304,9 @@ internal object DikcizEventJournal {
     }
 
     /** Journal authority by grant epoch (G1). */
-    internal enum class FeedAccess { Full, Legacy, ChangeFeedOnly, Denied }
+    internal enum class FeedAccess {
+        Full, FullV2, Legacy, ChangeFeedOnly, ChangeFeedV3Only, Denied,
+    }
 
     internal fun feedAccess(actor: DikcizActor?): FeedAccess {
         val effective = actor?.effective ?: return FeedAccess.Denied
@@ -312,8 +314,11 @@ internal object DikcizEventJournal {
         if (effective.kind in setOf(DikcizActorKind.Script, DikcizActorKind.Rule)) {
             val legacy = "commandAudit" in effective.scriptGrants
             val feed = "commandChangeFeed" in effective.scriptGrants
+            val feedT4 = "commandChangeFeedT4" in effective.scriptGrants
             return when {
-                legacy && feed -> FeedAccess.Full
+                legacy && feedT4 -> FeedAccess.Full
+                legacy && feed -> FeedAccess.FullV2
+                feedT4 -> FeedAccess.ChangeFeedV3Only
                 feed -> FeedAccess.ChangeFeedOnly
                 legacy -> FeedAccess.Legacy
                 else -> FeedAccess.Denied
@@ -321,11 +326,14 @@ internal object DikcizEventJournal {
         }
         val access = effective.access ?: return FeedAccess.Denied
         val feed = DikcizRemotePolicy.PERMISSION_EVENTS_READ_V2 in access.permissions
+        val feedV3 = DikcizRemotePolicy.PERMISSION_EVENTS_READ_V3 in access.permissions
         val legacy = DikcizRemotePolicy.PERMISSION_EVENTS_READ in access.permissions ||
             DikcizRemoteCapabilities.permits(access, TYPE_READ, null) ||
             DikcizRemoteCapabilities.permits(access, TYPE_CONSUMER_READ, null)
         return when {
-            legacy && feed -> FeedAccess.Full
+            legacy && feedV3 -> FeedAccess.Full
+            legacy && feed -> FeedAccess.FullV2
+            feedV3 -> FeedAccess.ChangeFeedV3Only
             feed -> FeedAccess.ChangeFeedOnly
             legacy -> FeedAccess.Legacy
             else -> FeedAccess.Denied
@@ -333,7 +341,9 @@ internal object DikcizEventJournal {
     }
 
     internal fun changeFeedOnly(actor: DikcizActor?): Boolean =
-        feedAccess(actor) == FeedAccess.ChangeFeedOnly
+        feedAccess(actor) in setOf(
+            FeedAccess.ChangeFeedOnly, FeedAccess.ChangeFeedV3Only,
+        )
 
     /**
      * Consumer namespace for [actor]: owner consumers are bare;
@@ -344,9 +354,9 @@ internal object DikcizEventJournal {
     internal fun consumerPrefix(actor: DikcizActor?): String {
         val effective = actor?.effective ?: return "actor:0::"
         if (effective.isOwner) return ""
-        if (feedAccess(actor) == FeedAccess.ChangeFeedOnly &&
-            effective.access != null
-        ) {
+        // v3 feed-only keeps the v2 consumer namespace so an epoch
+        // upgrade does not orphan the actor's cursors.
+        if (changeFeedOnly(actor) && effective.access != null) {
             return "v2:${effective.label}:"
         }
         return "actor:${effective.label.length}:${effective.label}:"
@@ -362,8 +372,15 @@ internal object DikcizEventJournal {
         if (!requested) return false
         return when (access) {
             FeedAccess.Full -> true
-            FeedAccess.Legacy -> name !in DikcizChangeFeed.NEW_FEED_NAMES
+            // T2-epoch full access never gains T4 feed types (G1).
+            FeedAccess.FullV2 -> name !in DikcizChangeFeed.T4_FEED_NAMES
+            FeedAccess.Legacy ->
+                name !in DikcizChangeFeed.NEW_FEED_NAMES &&
+                    name !in DikcizChangeFeed.T4_FEED_NAMES
             FeedAccess.ChangeFeedOnly ->
+                name in DikcizChangeFeed.JOURNAL_ALWAYS_NAMES &&
+                    name !in DikcizChangeFeed.T4_FEED_NAMES
+            FeedAccess.ChangeFeedV3Only ->
                 name in DikcizChangeFeed.JOURNAL_ALWAYS_NAMES
             FeedAccess.Denied -> false
         }
@@ -403,9 +420,14 @@ internal object DikcizEventJournal {
                 "journalAlwaysTypes",
                 JSONArray(
                     if (access == FeedAccess.Full ||
-                        access == FeedAccess.ChangeFeedOnly
+                        access == FeedAccess.ChangeFeedV3Only
                     ) {
                         DikcizChangeFeed.JOURNAL_ALWAYS_NAMES.sorted()
+                    } else if (access == FeedAccess.FullV2 ||
+                        access == FeedAccess.ChangeFeedOnly
+                    ) {
+                        (DikcizChangeFeed.JOURNAL_ALWAYS_NAMES -
+                            DikcizChangeFeed.T4_FEED_NAMES).sorted()
                     } else {
                         emptyList()
                     },

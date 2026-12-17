@@ -130,7 +130,9 @@ internal data class DikcizAutomationConfiguration(
                     subscription.event != DikcizAutomationEventType.ConfigChanged &&
                     subscription.event != DikcizAutomationEventType.AppLaunched &&
                     subscription.event != DikcizAutomationEventType.AgentCardPosted &&
-                    subscription.event != DikcizAutomationEventType.AgentCardAction
+                    subscription.event != DikcizAutomationEventType.AgentCardAction &&
+                    subscription.event != DikcizAutomationEventType.ProfileChanged &&
+                    subscription.event != DikcizAutomationEventType.ContextModeChanged
             }
         }
     }
@@ -227,6 +229,10 @@ internal enum class DikcizAutomationCapability(
     ConfigMetadata("configMetadata"),
     AppUsageMetadata("appUsageMetadata"),
     AgentCardsMetadata("agentCardsMetadata"),
+    // T4 change-feed metadata families: new capabilities so no
+    // existing policy silently gains profile/mode events (G1).
+    ProfileMetadata("profileMetadata"),
+    ContextModeMetadata("contextModeMetadata"),
     ;
 
     companion object {
@@ -338,6 +344,19 @@ internal enum class DikcizAutomationActionCapability(
     // script needs the read bucket for the numbers and
     // commandFrecency additionally for includeHidden variants.
     CommandFrecencyRead("commandFrecencyRead"),
+    // T4: dedicated buckets so no existing script grant widens to
+    // gestures, search providers, profiles, context modes or DND.
+    CommandGestures("commandGestures"),
+    CommandSearchProviders("commandSearchProviders"),
+    CommandProfiles("commandProfiles"),
+    CommandContextModes("commandContextModes"),
+    CommandDnd("commandDnd"),
+    // T4 feed epoch: profileChanged/contextModeChanged journal
+    // reads; commandChangeFeed (T2 epoch) never sees them.
+    CommandChangeFeedT4("commandChangeFeedT4"),
+    // T4 automation actions (script-returned / dispatch).
+    SwitchProfile("switchProfile"),
+    ActivateMode("activateMode"),
     ;
 
     companion object {
@@ -391,6 +410,12 @@ internal enum class DikcizAutomationEventType(
     AppLaunched("appLaunched", DikcizAutomationCapability.AppUsageMetadata),
     AgentCardPosted("agentCardPosted", DikcizAutomationCapability.AgentCardsMetadata),
     AgentCardAction("agentCardAction", DikcizAutomationCapability.AgentCardsMetadata),
+    // T4: metadata only (profile/mode IDs, actor, reason). Never
+    // trigger values (SSID/location) or mode composition.
+    ProfileChanged("profileChanged", DikcizAutomationCapability.ProfileMetadata),
+    ContextModeChanged(
+        "contextModeChanged", DikcizAutomationCapability.ContextModeMetadata,
+    ),
     ;
 
     companion object {
@@ -545,6 +570,14 @@ internal sealed interface DikcizLuaAutomationAction {
     ) : DikcizLuaAutomationAction
 
     data object LockDevice : DikcizLuaAutomationAction
+
+    data class SwitchProfile(
+        val profileID: String,
+    ) : DikcizLuaAutomationAction
+
+    data class ActivateContextMode(
+        val modeID: String,
+    ) : DikcizLuaAutomationAction
 }
 
 internal enum class DikcizMediaControlCommand(

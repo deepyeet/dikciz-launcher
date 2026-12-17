@@ -27,6 +27,16 @@
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
+    <!-- T4 DND: ACCESS_NOTIFICATION_POLICY is special access, granted
+         and revoked by the owner in Android Settings, default
+         ungranted. It allows reading/setting the Do Not Disturb
+         interruption filter only; it grants no notification content
+         access (the notification listener stays undeclared).
+         Without the declaration the owner could not enable DND
+         setting at all. See HARDENING.md. -->
+    <uses-permission
+        android:name="android.permission.ACCESS_NOTIFICATION_POLICY"
+        tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" tools:node="remove" />

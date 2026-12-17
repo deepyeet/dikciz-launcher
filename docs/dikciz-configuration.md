@@ -279,6 +279,72 @@ Weights are 0 to 10, `halfLifeDays` 0.25 to 90, `windowDays` 1 to 90, boosts 0 t
 
 `exclusions` never appear on the frequent surface (dock). `hidden` apps leave the drawer, drawer search, command sheet, dock, chrome mini-shortcut row, group previews, the app/intent catalogues and state snapshots. Hide is presentation, not access control: an explicit component launch still works and already-placed widgets remain. Unhide from Settings > Hidden apps, or edit here / through `frecencyUpdate` (MCP `dikciz_frecency_update`); `frecencyGet` returns the effective model plus signal availability, and `frecencyExplain` breaks every score down per app. Drawer and catalogue search rank text-match quality (exact, prefix, substring, package) before frecency, so a frequent substring match never buries an exact name.
 
+## Gestures, search providers, profiles and context modes
+
+Four optional `launcher.*` namespaces (0.44.0), same strictness as chrome/frecency: unknown keys and out-of-range values reject the document, and older builds preserve them verbatim while ignoring them.
+
+`launcher.gestures` maps gesture names to actions; absent means swipe-up opens the drawer and everything else is unmapped. `edgeOnly` (default true) makes horizontal swipes yield to paging except at the edge page.
+
+```json
+"gestures": {
+  "version": 1,
+  "mappings": {
+    "doubleTapEmpty": { "kind": "openSearch" },
+    "swipeLeft": { "kind": "selectPage", "pageId": "work", "edgeOnly": true },
+    "longPressEmpty": { "kind": "toggleDnd" }
+  }
+}
+```
+
+`launcher.searchProviders` is the ordered provider registry only. Custom actions, file roots and the web template are private security-policy state in `filesDir/control/search-providers.json` and never appear in this document; a config-file edit cannot create them.
+
+```json
+"searchProviders": {
+  "version": 1,
+  "providers": [
+    { "id": "apps", "kind": "apps", "enabled": true },
+    { "id": "settings", "kind": "settings", "enabled": true },
+    { "id": "actions", "kind": "actions", "enabled": true },
+    { "id": "web", "kind": "web", "enabled": true },
+    { "id": "contacts", "kind": "contacts", "enabled": false },
+    { "id": "files", "kind": "files", "enabled": false }
+  ]
+}
+```
+
+`launcher.profiles` holds named views over the shared page set. Absent means one implicit all-pages `default` profile. Pages in no profile are reported as unassigned, not silently dropped; explicit page selection to a profile-hidden page still renders it.
+
+```json
+"profiles": {
+  "version": 1,
+  "activeProfileId": "focus",
+  "profiles": [
+    { "id": "all", "title": "All", "pageIds": ["home", "work"],
+      "homePageId": "home", "selectedPageId": "home" },
+    { "id": "focus", "title": "Focus", "pageIds": ["work"],
+      "homePageId": "work", "selectedPageId": "work", "themeId": "dark" }
+  ]
+}
+```
+
+`launcher.contextModes` holds mode bundles and triggers. Trigger values (SSID, location) live here, so a full-config reader (`configGet`) can see them; bundle-scoped `contextModesGet` redacts them. A mode's `dndFilter` applies only when the exact mode document was pinned by an owner `contextModesUpdate` save — editing this file unpins the DND portion until re-saved through the command. Location and SSID triggers report unavailable in the hardened build (no location permission declared).
+
+```json
+"contextModes": {
+  "version": 1,
+  "modes": [
+    { "id": "night", "title": "Night", "enabled": true, "priority": 10,
+      "profileId": "focus", "cardsQuiet": true, "dndFilter": "priority",
+      "cooldownMinutes": 5, "dwellMinutes": 0,
+      "triggers": [
+        { "kind": "timeWindow", "startMinute": 1320, "endMinute": 420 }
+      ] }
+  ]
+}
+```
+
+Edit these through the T4 commands (see [automation control](automation-control.md)); direct file edits are validated the same way on load.
+
 ## HTML widgets
 
 The assembled HTML widget record returned by `configGet` is a normal, resizable home widget:

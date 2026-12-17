@@ -17,6 +17,13 @@ internal object DikcizRuntimeState {
     @Volatile var selectedPageId: String? = null
     @Volatile var homePageId: String? = null
     @Volatile var transports: JSONObject? = null
+    @Volatile var profileId: String? = null
+    @Volatile var contextModeId: String? = null
+
+    fun publishProfileMode(profileId: String?, contextModeId: String?) {
+        this.profileId = profileId
+        this.contextModeId = contextModeId
+    }
 
     fun publishSelection(selectedPageId: String?, homePageId: String?) {
         this.selectedPageId = selectedPageId
@@ -128,6 +135,36 @@ internal object DikcizCapabilities {
                 "agentCardPost", "agentCardsList", "agentCardManage",
                 "agentCardsPolicy",
             ),
+        ),
+        Feature(
+            "launcher.gestures",
+            listOf("gesturesGet", "gesturesUpdate"),
+            listOf("sharedStorage"),
+        ),
+        Feature(
+            "launcher.searchProviders",
+            listOf(
+                "searchProvidersGet", "searchProvidersUpdate",
+                "searchProvidersQuery", "searchProviderExecute",
+            ),
+        ),
+        Feature(
+            "launcher.profiles",
+            listOf("profilesList", "profileSwitch", "profilesUpdate"),
+            listOf("sharedStorage"),
+        ),
+        Feature(
+            "launcher.contextModes",
+            listOf(
+                "contextModesGet", "contextModesUpdate",
+                "contextModeActivate",
+            ),
+            listOf("sharedStorage"),
+        ),
+        Feature(
+            "device.dnd",
+            listOf("dndGet", "dndSet"),
+            listOf("notificationPolicy"),
         ),
         Feature("bridge.shizuku", emptyList(), bridge = "shizuku"),
         Feature("bridge.termux", emptyList(), bridge = "termux"),

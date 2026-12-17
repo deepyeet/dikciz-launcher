@@ -10,7 +10,7 @@ parent: "Remote control"
 
 <!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. The launcher-management sections (page/widget/theme/provider/config-validate) and the addWidget/appCatalogue/restart and T1b foundations T2/agent-card and T3 frecency updates were hand-edited in generator format ahead of the next device capture; discovery from the installed build remains authoritative. -->
 
-This reference contains 253 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 267 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -81,11 +81,21 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`configGet`](#dikciz_config_get) | [`dikciz_config_get`](#dikciz_config_get) |
 | [`configReplace`](#dikciz_config_replace) | [`dikciz_config_replace`](#dikciz_config_replace) |
 | [`configValidate`](#dikciz_config_validate) | [`dikciz_config_validate`](#dikciz_config_validate) |
+| [`contextModeActivate`](#dikciz_context_mode_activate) | [`dikciz_context_mode_activate`](#dikciz_context_mode_activate) |
+| [`contextModesGet`](#dikciz_context_modes_get) | [`dikciz_context_modes_get`](#dikciz_context_modes_get) |
+| [`contextModesUpdate`](#dikciz_context_modes_update) | [`dikciz_context_modes_update`](#dikciz_context_modes_update) |
+| [`dndGet`](#dikciz_dnd_get) | [`dikciz_dnd_get`](#dikciz_dnd_get) |
+| [`dndSet`](#dikciz_dnd_set) | [`dikciz_dnd_set`](#dikciz_dnd_set) |
+| [`gesturesGet`](#dikciz_gestures_get) | [`dikciz_gestures_get`](#dikciz_gestures_get) |
+| [`gesturesUpdate`](#dikciz_gestures_update) | [`dikciz_gestures_update`](#dikciz_gestures_update) |
 | [`keepAwake`](#dikciz_keep_awake) | [`dikciz_keep_awake`](#dikciz_keep_awake) |
 | [`keepAwakeRelease`](#dikciz_keep_awake_release) | [`dikciz_keep_awake_release`](#dikciz_keep_awake_release) |
 | [`launcherCatalogue`](#dikciz_launcher_catalogue) | [`dikciz_launcher_catalogue`](#dikciz_launcher_catalogue) |
 | [`pageManage`](#dikciz_page_manage) | [`dikciz_page_manage`](#dikciz_page_manage) |
 | [`presenceGet`](#dikciz_presence_get) | [`dikciz_presence_get`](#dikciz_presence_get) |
+| [`profileSwitch`](#dikciz_profile_switch) | [`dikciz_profile_switch`](#dikciz_profile_switch) |
+| [`profilesList`](#dikciz_profiles_list) | [`dikciz_profiles_list`](#dikciz_profiles_list) |
+| [`profilesUpdate`](#dikciz_profiles_update) | [`dikciz_profiles_update`](#dikciz_profiles_update) |
 | [`providerCatalogue`](#dikciz_provider_catalogue) | [`dikciz_provider_catalogue`](#dikciz_provider_catalogue) |
 | [`providerManage`](#dikciz_provider_manage) | [`dikciz_provider_manage`](#dikciz_provider_manage) |
 | [`reset`](#dikciz_config_reset) | [`dikciz_config_reset`](#dikciz_config_reset) |
@@ -198,6 +208,10 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`scrollTo`](#dikciz_scroll_to) | [`dikciz_scroll_to`](#dikciz_scroll_to) |
 | [`searchCollections`](#dikciz_search_collections) | [`dikciz_search_collections`](#dikciz_search_collections) |
 | [`searchIndex`](#dikciz_search_index) | [`dikciz_search_index`](#dikciz_search_index) |
+| [`searchProviderExecute`](#dikciz_search_provider_execute) | [`dikciz_search_provider_execute`](#dikciz_search_provider_execute) |
+| [`searchProvidersGet`](#dikciz_search_providers_get) | [`dikciz_search_providers_get`](#dikciz_search_providers_get) |
+| [`searchProvidersQuery`](#dikciz_search_providers_query) | [`dikciz_search_providers_query`](#dikciz_search_providers_query) |
+| [`searchProvidersUpdate`](#dikciz_search_providers_update) | [`dikciz_search_providers_update`](#dikciz_search_providers_update) |
 | [`searchQuery`](#dikciz_search_query) | [`dikciz_search_query`](#dikciz_search_query) |
 | [`searchRead`](#dikciz_search_read) | [`dikciz_search_read`](#dikciz_search_read) |
 | [`selectPage`](#dikciz_select_page) | [`dikciz_select_page`](#dikciz_select_page) |
@@ -4313,6 +4327,128 @@ WebView invocation: `await dikciz.command("contentWrite", fields)`. Headless Jav
 }
 ```
 
+## dikciz_context_mode_activate
+
+Manually activate a context mode (modeId) or deactivate the active mode (omit modeId or null), restoring the previous profile and mode-set DND. Manual activation holds for overrideMinutes (default 240, 0 to 1440) against trigger evaluation. dryRun returns the plan and writes nothing. Optional expectedConfigRevision CAS. DND applies only when the mode is pinned and notification-policy access is granted; the result reports applied/requested/permission_required/dnd_not_pinned honestly. Emits contextModeChanged. Blocked in safe mode unless dryRun. Needs explicit command.contextModeActivate or launcher.edit.v5.
+
+Ordinary command: `contextModeActivate`. [Token scope definitions](token-permissions.md#contextmodeactivate). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("contextModeActivate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "contextModeActivate"}))`. Lua: set `request.type = "contextModeActivate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `modeId` | No | `string` | `Not declared` | Mode id to activate; omit or null to deactivate. |
+| `overrideMinutes` | No | `integer` | `Not declared` | Manual override hold, 0 to 1440 minutes. Defaults to 240. |
+| `dryRun` | No | `boolean` | `Not declared` | Preview only: return plan, write nothing. |
+| `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "modeId": {
+      "description": "Mode id to activate; omit or null to deactivate.",
+      "type": "string",
+      "maxLength": 80
+    },
+    "overrideMinutes": {
+      "description": "Manual override hold, 0 to 1440 minutes. Defaults to 240.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1440
+    },
+    "dryRun": {
+      "description": "Preview only: return plan, write nothing.",
+      "type": "boolean"
+    },
+    "expectedConfigRevision": {
+      "description": "Optional sha256: config revision CAS.",
+      "type": "string",
+      "maxLength": 80
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  }
+}
+```
+
+## dikciz_context_modes_get
+
+Read context modes: id, title, enabled, priority, profile/theme/dock/cardsQuiet/dndFilter/gesture composition, triggers (timeWindow, batteryBelow/Above, charging, wifiConnected, wifiSsid, locationRadius), cooldown/dwell, active mode and activation reason, trigger availability (location and SSID triggers are unavailable in the hardened build: no location permission declared), and whether each mode DND portion is pinned. Bundle holders see trigger kinds only; SSID/location values need owner or explicit command.contextModesGet. Needs explicit command.contextModesGet, launcher.read.v4 or launcher.edit.v5.
+
+Ordinary command: `contextModesGet`. [Token scope definitions](token-permissions.md#contextmodesget). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("contextModesGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "contextModesGet"}))`. Lua: set `request.type = "contextModesGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  }
+}
+```
+
+## dikciz_context_modes_update
+
+Validated partial update: patch {upsert?[{id,title,enabled,priority,profileId?,themeId?,dockMode?,dockCount?,cardsQuiet?,dndFilter?,gestureMappings?,triggers,cooldownMinutes?,dwellMinutes?}], delete?[modeId]}. Deleting the active mode is rejected; deactivate first. Saving through this command pins each mode document for DND application; a mode edited directly in the config file loses its DND pin until re-saved here (profile/dock/quiet still apply, DND reports dnd_not_pinned). Optional expectedConfigRevision CAS. Journaled for undo. Blocked in safe mode. Needs explicit command.contextModesUpdate or launcher.edit.v5.
+
+Ordinary command: `contextModesUpdate`. [Token scope definitions](token-permissions.md#contextmodesupdate). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("contextModesUpdate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "contextModesUpdate"}))`. Lua: set `request.type = "contextModesUpdate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `patch` | Yes | `object` | `Not declared` | Patch object: upsert array and/or delete array of mode ids. |
+| `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "patch": {
+      "description": "Patch object: upsert array and/or delete array of mode ids.",
+      "type": "object"
+    },
+    "expectedConfigRevision": {
+      "description": "Optional sha256: config revision CAS.",
+      "type": "string",
+      "maxLength": 80
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "patch"
+  ]
+}
+```
+
 ## dikciz_control_status
 
 Read the complete local command contract, limits, transports, and safe-mode state.
@@ -5381,6 +5517,71 @@ WebView invocation: `await dikciz.command("displayScreenshot", fields)`. Headles
     }
   },
   "additionalProperties": false
+}
+```
+
+## dikciz_dnd_get
+
+Read the Do Not Disturb interruption filter (all, priority, none, alarms), whether notification-policy access is granted, whether DND can be set, and the Settings recovery action when access is ungranted. ACCESS_NOTIFICATION_POLICY is special access: owner-granted and revocable in Android Settings, default ungranted, and it grants no notification content access. Needs explicit command.dndGet or device.read.v2.
+
+Ordinary command: `dndGet`. [Token scope definitions](token-permissions.md#dndget). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("dndGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "dndGet"}))`. Lua: set `request.type = "dndGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  }
+}
+```
+
+## dikciz_dnd_set
+
+Set the Do Not Disturb interruption filter (all, priority, none, alarms). Requires owner-granted notification-policy access; without it the result is permission_required with the Settings recovery action and nothing changes. Outcomes: applied (verified by re-read), requested, permission_required, unavailable. Explicit command.dndSet grant only; no bundle includes it. Blocked in safe mode.
+
+Ordinary command: `dndSet`. [Token scope definitions](token-permissions.md#dndset). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("dndSet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "dndSet"}))`. Lua: set `request.type = "dndSet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `filter` | Yes | `string` | `Not declared` | Interruption filter: all, priority, none or alarms. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "filter": {
+      "description": "Interruption filter: all, priority, none or alarms.",
+      "type": "string",
+      "maxLength": 32
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "filter"
+  ]
 }
 ```
 
@@ -6456,6 +6657,76 @@ WebView invocation: `await dikciz.command("geofencesList", fields)`. Headless Ja
   },
   "required": [],
   "additionalProperties": false
+}
+```
+
+## dikciz_gestures_get
+
+Read effective home gesture mappings (base, active profile override, active context-mode override) for swipeUp, swipeDown, swipeLeft, swipeRight, doubleTapEmpty, longPressEmpty, twoFingerSwipeUp and twoFingerSwipeDown. Actions: none, openDrawer, openSearch, selectPage, switchProfile, launchApp, toggleDnd, runScript (activation-pinned scripts only, revalidated at fire time), activateContextMode. Horizontal swipes yield to paging unless at the edge page or edgeOnly is false. Gestures never fire over the dock, agent cards, chrome, widgets (except legacy bottom-zone swipeUp), dialogs, the drawer, keyguard, editing or safe mode. Needs explicit command.gesturesGet, launcher.read.v4 or launcher.edit.v5.
+
+Ordinary command: `gesturesGet`. [Token scope definitions](token-permissions.md#gesturesget). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("gesturesGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "gesturesGet"}))`. Lua: set `request.type = "gesturesGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  }
+}
+```
+
+## dikciz_gestures_update
+
+Validated partial update: patch {mappings?{<gesture>:{kind,pageId?,profileId?,component?,scriptId?,modeId?,edgeOnly?} or null to clear}}. Optional expectedConfigRevision CAS. Journaled for undo. Blocked in safe mode. Needs explicit command.gesturesUpdate or launcher.edit.v5.
+
+Ordinary command: `gesturesUpdate`. [Token scope definitions](token-permissions.md#gesturesupdate). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("gesturesUpdate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "gesturesUpdate"}))`. Lua: set `request.type = "gesturesUpdate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `patch` | Yes | `object` | `Not declared` | Patch object with a mappings object keyed by gesture name. |
+| `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS; mismatch fails with config_revision_conflict. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "patch": {
+      "description": "Patch object with a mappings object keyed by gesture name.",
+      "type": "object"
+    },
+    "expectedConfigRevision": {
+      "description": "Optional sha256: config revision CAS; mismatch fails with config_revision_conflict.",
+      "type": "string",
+      "maxLength": 80
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "patch"
+  ]
 }
 ```
 
@@ -9219,6 +9490,124 @@ WebView invocation: `await dikciz.command("presenceGet", fields)`. Headless Java
 }
 ```
 
+## dikciz_profile_switch
+
+Switch the active profile in one journaled config revision: active profile, its selected/home page and its theme apply together. dryRun returns the diff and writes nothing. Optional expectedConfigRevision CAS. Emits profileChanged. Blocked in safe mode unless dryRun. Needs explicit command.profileSwitch or launcher.edit.v5.
+
+Ordinary command: `profileSwitch`. [Token scope definitions](token-permissions.md#profileswitch). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("profileSwitch", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "profileSwitch"}))`. Lua: set `request.type = "profileSwitch"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `profileId` | Yes | `string` | `Not declared` | Profile id to activate. |
+| `dryRun` | No | `boolean` | `Not declared` | Preview only: return diff, write nothing. |
+| `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "profileId": {
+      "description": "Profile id to activate.",
+      "type": "string",
+      "maxLength": 80
+    },
+    "dryRun": {
+      "description": "Preview only: return diff, write nothing.",
+      "type": "boolean"
+    },
+    "expectedConfigRevision": {
+      "description": "Optional sha256: config revision CAS.",
+      "type": "string",
+      "maxLength": 80
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "profileId"
+  ]
+}
+```
+
+## dikciz_profiles_list
+
+List layout profiles (named views over the shared page set): id, title, pageIds, homePageId, selectedPageId, optional themeId/dock/gesture overrides, active profile, unassigned pages, and whether profiles are materialized (absent namespace means one implicit all-pages default profile). Pages outside the active profile are hidden from paging but remain editable; explicit selectPage to a hidden page still renders it. Needs explicit command.profilesList, launcher.read.v4 or launcher.edit.v5.
+
+Ordinary command: `profilesList`. [Token scope definitions](token-permissions.md#profileslist). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("profilesList", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "profilesList"}))`. Lua: set `request.type = "profilesList"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  }
+}
+```
+
+## dikciz_profiles_update
+
+Validated partial update: patch {upsert?[profile], delete?[profileId], activeProfileId?, saveCurrentAs?{id,title}}. First update materializes the implicit default profile. Deleting the active profile requires setting another active profile in the same patch; deleting every profile is rejected. Profile pageIds must exist; unassigned pages stay listed, never silently dropped. Optional expectedConfigRevision CAS. Journaled for undo. Blocked in safe mode. Needs explicit command.profilesUpdate or launcher.edit.v5.
+
+Ordinary command: `profilesUpdate`. [Token scope definitions](token-permissions.md#profilesupdate). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("profilesUpdate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "profilesUpdate"}))`. Lua: set `request.type = "profilesUpdate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `patch` | Yes | `object` | `Not declared` | Patch object: upsert, delete, activeProfileId, saveCurrentAs. |
+| `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "patch": {
+      "description": "Patch object: upsert, delete, activeProfileId, saveCurrentAs.",
+      "type": "object"
+    },
+    "expectedConfigRevision": {
+      "description": "Optional sha256: config revision CAS.",
+      "type": "string",
+      "maxLength": 80
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "patch"
+  ]
+}
+```
+
 ## dikciz_provider_catalogue
 
 List installed Android app-widget providers with provider component, package, label, description, minimum and target-cell sizes, and configurable/reconfigurable flags. Optional query filters on label and package; offset/limit page the result (follow nextOffset while hasMore).
@@ -9986,6 +10375,170 @@ WebView invocation: `await dikciz.command("searchIndex", fields)`. Headless Java
     "action"
   ],
   "additionalProperties": false
+}
+```
+
+## dikciz_search_provider_execute
+
+Execute one result by providerId and actionId from dikciz_search_providers_query; pass the same query for the web provider. Revalidated at fire time (provider still enabled, custom action still defined, app still installed and not hidden). File results are informational and return unsupported. Outcomes are honest: launched, requested, unsupported, unavailable or permission_required, never a claimed success that did not happen. Explicit command.searchProviderExecute grant only.
+
+Ordinary command: `searchProviderExecute`. [Token scope definitions](token-permissions.md#searchproviderexecute). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("searchProviderExecute", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "searchProviderExecute"}))`. Lua: set `request.type = "searchProviderExecute"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `providerId` | Yes | `string` | `Not declared` | Provider id from the query result. |
+| `actionId` | Yes | `string` | `Not declared` | Action id from the query result. |
+| `query` | No | `string` | `Not declared` | Original query; required for the web provider. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "providerId": {
+      "description": "Provider id from the query result.",
+      "type": "string",
+      "maxLength": 80
+    },
+    "actionId": {
+      "description": "Action id from the query result.",
+      "type": "string",
+      "maxLength": 512
+    },
+    "query": {
+      "description": "Original query; required for the web provider.",
+      "type": "string",
+      "maxLength": 128
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "providerId",
+    "actionId"
+  ]
+}
+```
+
+## dikciz_search_providers_get
+
+Read the ordered search provider registry (apps, contacts, files, web, settings, actions) with enabled state, privacy class (localOnly, localOnlySensitive, queryLeavesDeviceOnExecute), availability and reason, plus custom action titles/aliases. File roots and the web template are private state: bundle holders see counts/redaction only; owner and explicit command.searchProvidersGet holders see values. Custom action intent payloads are never returned. Contacts/files are disabled by default; contacts is unavailable in the hardened build (no contacts permission declared). Needs explicit command.searchProvidersGet, launcher.read.v4 or launcher.edit.v5.
+
+Ordinary command: `searchProvidersGet`. [Token scope definitions](token-permissions.md#searchprovidersget). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("searchProvidersGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "searchProvidersGet"}))`. Lua: set `request.type = "searchProvidersGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  }
+}
+```
+
+## dikciz_search_providers_query
+
+Run one query across enabled providers and return ranked results (exact title, prefix, alias, substring, subtitle, web last; frecency score and provider order break ties within a tier). Results carry providerId, providerKind, actionId, title, subtitle, tier and score only; custom intent payloads are never returned. Contacts/files providers are skipped with grant_required unless the caller also holds contacts/files authority. The web provider matches locally; the query leaves the device only on execute. Explicit command.searchProvidersQuery grant only; no bundle includes it.
+
+Ordinary command: `searchProvidersQuery`. [Token scope definitions](token-permissions.md#searchprovidersquery). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("searchProvidersQuery", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "searchProvidersQuery"}))`. Lua: set `request.type = "searchProvidersQuery"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `query` | Yes | `string` | `Not declared` | Search query, at most 128 characters. |
+| `limit` | No | `integer` | `Not declared` | Maximum results, 1 to 100. Defaults to 30. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "query": {
+      "description": "Search query, at most 128 characters.",
+      "type": "string",
+      "maxLength": 128
+    },
+    "limit": {
+      "description": "Maximum results, 1 to 100. Defaults to 30.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "query"
+  ]
+}
+```
+
+## dikciz_search_providers_update
+
+Validated partial update: patch {providers?[{id,kind,enabled,title}], customActions?[{id,title,aliases,action,data?}] or null, fileRoots?[absolute paths], webSearchUrlTemplate? (https URL containing {query})}. Custom actions, file roots and the web template are private security-policy state, never written to the public config document. Custom action intents are allowlisted (dotted action, no component/extras, tel/mailto/sms/smsto/geo/https/http/market data only). Optional expectedConfigRevision CAS. Journaled for undo (config part). Blocked in safe mode. Needs explicit command.searchProvidersUpdate or launcher.edit.v5.
+
+Ordinary command: `searchProvidersUpdate`. [Token scope definitions](token-permissions.md#searchprovidersupdate). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("searchProvidersUpdate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "searchProvidersUpdate"}))`. Lua: set `request.type = "searchProvidersUpdate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `patch` | Yes | `object` | `Not declared` | Patch object: providers, customActions, fileRoots, webSearchUrlTemplate. |
+| `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "patch": {
+      "description": "Patch object: providers, customActions, fileRoots, webSearchUrlTemplate.",
+      "type": "object"
+    },
+    "expectedConfigRevision": {
+      "description": "Optional sha256: config revision CAS.",
+      "type": "string",
+      "maxLength": 80
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "patch"
+  ]
 }
 ```
 

@@ -19,6 +19,15 @@ internal data class HomeConfiguration(
     val automation: DikcizAutomationConfiguration = DikcizAutomationConfiguration(),
     val chrome: DikcizChromeConfiguration = DikcizChromeConfiguration(),
     val frecency: DikcizFrecencyConfiguration = DikcizFrecencyConfiguration(),
+    // T4 launcher depth II (design §6): gestures, search providers,
+    // layout profiles, context modes. All additive launcher
+    // namespaces; absent means pre-T4 behaviour.
+    val gestures: DikcizGesturesConfiguration = DikcizGesturesConfiguration(),
+    val searchProviders: DikcizSearchProvidersConfiguration =
+        DikcizSearchProvidersConfiguration(),
+    val profiles: DikcizProfilesConfiguration = DikcizProfilesConfiguration(),
+    val contextModes: DikcizContextModesConfiguration =
+        DikcizContextModesConfiguration(),
 ) {
     fun requiresBackgroundAutomationService(): Boolean {
         return automation.scripts.any { automationScript ->
@@ -40,8 +49,12 @@ internal data class HomeConfiguration(
                         subscription.event != DikcizAutomationEventType.ConfigChanged &&
                         subscription.event != DikcizAutomationEventType.AppLaunched &&
                         subscription.event != DikcizAutomationEventType.AgentCardPosted &&
-                        subscription.event != DikcizAutomationEventType.AgentCardAction
+                        subscription.event != DikcizAutomationEventType.AgentCardAction &&
+                        subscription.event != DikcizAutomationEventType.ProfileChanged &&
+                        subscription.event != DikcizAutomationEventType.ContextModeChanged
                 }
+        } || contextModes.modes.any { mode ->
+            mode.enabled && mode.triggers.isNotEmpty()
         } || pages.any { page ->
             page.widgets.filterIsInstance<HtmlHomeWidget>().any { widget ->
                 widget.enabled && widget.eventSubscriptions.any { subscription ->

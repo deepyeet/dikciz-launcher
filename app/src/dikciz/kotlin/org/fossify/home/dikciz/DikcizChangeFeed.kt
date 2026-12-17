@@ -28,7 +28,23 @@ internal object DikcizChangeFeed {
         DikcizAutomationEventType.AppLaunched,
         DikcizAutomationEventType.AgentCardPosted,
         DikcizAutomationEventType.AgentCardAction,
+        DikcizAutomationEventType.ProfileChanged,
+        DikcizAutomationEventType.ContextModeChanged,
     )
+
+    /**
+     * T4 feed types (grant epoch 3). events.read.v2 /
+     * commandChangeFeed holders never receive these; only
+     * events.read.v3 / commandChangeFeedT4 (or the owner) unlock
+     * them, so adding the types widened nobody (G1).
+     */
+    val T4_FEED_TYPES = setOf(
+        DikcizAutomationEventType.ProfileChanged,
+        DikcizAutomationEventType.ContextModeChanged,
+    )
+
+    val T4_FEED_NAMES: Set<String> =
+        T4_FEED_TYPES.map(DikcizAutomationEventType::persistedValue).toSet()
 
     val JOURNAL_ALWAYS_NAMES: Set<String> =
         JOURNAL_ALWAYS_TYPES.map(DikcizAutomationEventType::persistedValue).toSet()
@@ -64,10 +80,14 @@ internal object DikcizChangeFeed {
         feedType: String?,
     ): Boolean {
         if (isOwner) return true
-        return if (feedType != null && feedType in NEW_FEED_NAMES) {
-            DikcizRemotePolicy.PERMISSION_EVENTS_READ_V2 in permissions
-        } else {
-            DikcizRemotePolicy.PERMISSION_EVENTS_READ in permissions
+        return when {
+            feedType != null && feedType in T4_FEED_NAMES ->
+                DikcizRemotePolicy.PERMISSION_EVENTS_READ_V3 in permissions
+            feedType != null && feedType in NEW_FEED_NAMES ->
+                DikcizRemotePolicy.PERMISSION_EVENTS_READ_V2 in permissions ||
+                    DikcizRemotePolicy.PERMISSION_EVENTS_READ_V3 in permissions
+            else ->
+                DikcizRemotePolicy.PERMISSION_EVENTS_READ in permissions
         }
     }
 
@@ -235,6 +255,46 @@ internal object DikcizChangeFeed {
                 .put("actionKind", actionKind)
                 .put("outcome", outcome)
                 .put("actor", actorLabel),
+        )
+    }
+
+    /** Active layout profile changed. Metadata only: IDs + actor. */
+    fun profileChanged(
+        context: Context,
+        actorLabel: String,
+        profileId: String,
+    ) {
+        emit(
+            context,
+            DikcizAutomationEventType.ProfileChanged,
+            "profiles",
+            "profile:$profileId",
+            JSONObject()
+                .put("profileId", profileId)
+                .put("actor", actorLabel),
+        )
+    }
+
+    /**
+     * Active context mode changed. Metadata only: mode ID, actor
+     * and reason — never trigger values (SSID/location) or the
+     * mode composition.
+     */
+    fun contextModeChanged(
+        context: Context,
+        actorLabel: String,
+        modeId: String?,
+        reason: String,
+    ) {
+        emit(
+            context,
+            DikcizAutomationEventType.ContextModeChanged,
+            "contextModes",
+            "contextMode:${modeId ?: "none"}",
+            JSONObject()
+                .put("modeId", modeId ?: JSONObject.NULL)
+                .put("actor", actorLabel)
+                .put("reason", reason),
         )
     }
 }

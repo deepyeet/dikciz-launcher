@@ -14,7 +14,44 @@ internal object DikcizAutomationRules {
     private val OPERATORS = setOf("always", "eq", "ne", "gt", "gte", "lt", "lte")
     private val RULE_KEYS = setOf("id", "title", "enabled", "event", "customEventName", "minimumIntervalMilliseconds",
         "alarmIntervalMilliseconds", "sensorType", "conditionField", "conditionOperator", "conditionValue", "commands")
-    private val COMMAND_TYPES = setOf(DikcizNativeCommands.TYPE_SPEAK, DikcizHardwareControl.TYPE_VIBRATION, DikcizHardwareControl.TYPE_TORCH)
+    private val COMMAND_TYPES = setOf(
+        DikcizNativeCommands.TYPE_SPEAK, DikcizHardwareControl.TYPE_VIBRATION,
+        DikcizHardwareControl.TYPE_TORCH,
+        // T4: launcher-state commands. Each carries its own policy
+        // grant (computed at save); none rides device control.
+        "profileSwitch", "contextModeActivate", "selectPage", "themeApply",
+    )
+    /** Events/commands added in T4; saving a rule that uses them
+     *  requires T4 authority (G1 guard in DikcizRemotePolicy). */
+    val T4_EVENTS = setOf(
+        "connectivity", "screen", "userPresent", "packageChanged",
+        "interruptionFilter", "bluetoothState", "ringerMode",
+        "powerSaveMode", "nightMode", "profileChanged",
+        "contextModeChanged",
+    )
+    val T4_COMMANDS = setOf(
+        "profileSwitch", "contextModeActivate", "selectPage", "themeApply",
+    )
+
+    /** Policy grants a rule needs, computed from its commands. */
+    internal fun policyGrants(rule: JSONObject): Set<DikcizAutomationActionCapability> {
+        val grants = mutableSetOf<DikcizAutomationActionCapability>()
+        val commands = rule.optJSONArray("commands") ?: return grants
+        for (index in 0 until commands.length()) {
+            when (commands.optJSONObject(index)?.optString("type")) {
+                "profileSwitch" ->
+                    grants += DikcizAutomationActionCapability.CommandProfiles
+                "contextModeActivate" ->
+                    grants += DikcizAutomationActionCapability.CommandContextModes
+                "themeApply" ->
+                    grants += DikcizAutomationActionCapability.CommandLauncher
+                "selectPage" -> Unit // navigation cell: no script grant
+                else ->
+                    grants += DikcizAutomationActionCapability.CommandDeviceControl
+            }
+        }
+        return grants
+    }
 
     fun execute(context: Context, type: String, request: JSONObject, actor: DikcizActor? = null): JSONObject {
         val store = HomeConfigStore(context)
@@ -58,7 +95,10 @@ internal object DikcizAutomationRules {
                 val intercepted = JSONObject(raw)
                 // Preview checks against the rule actor's grants and reports
                 // denial; it never executes.
-                val ruleActor = DikcizActor.rule("rule-preview", setOf("commandDeviceControl"))
+                val ruleActor = DikcizActor.rule(
+                    "rule-preview",
+                    policyGrants(rule).map { it.persistedValue }.toSet(),
+                )
                 intercepted.put(
                     "simulatedDenial",
                     !DikcizActorPipeline.allowsCommand(ruleActor, intercepted.optString("type"), intercepted),
@@ -91,11 +131,11 @@ internal object DikcizAutomationRules {
                 customEventName = if (event == DikcizAutomationEventType.Custom) rule.getString("customEventName") else null,
             )
             val script = DikcizLuaScript(id, rule.getString("title"), savedRule.getBoolean("enabled"), source)
-            // Rule commands are limited to speech/vibration/torch; the
-            // policy carries exactly that device-control grant.
+            // The policy carries exactly the grants its commands
+            // need, computed from the rule document.
             val policy = DikcizAutomationPolicy(
                 id, rule.getString("title"), true, setOf(event.capability),
-                setOf(DikcizAutomationActionCapability.CommandDeviceControl),
+                policyGrants(rule),
             )
             val updated = configuration.copy(
                 scripts = configuration.scripts.filterNot { it.id == id } + script,
@@ -159,11 +199,50 @@ internal object DikcizAutomationRules {
         for (index in 0 until commands.length()) {
             val command = commands.optJSONObject(index) ?: DikcizNativeCommands.invalid()
             val type = command.optString("type")
-            if (type !in COMMAND_TYPES) DikcizNativeCommands.invalid("Visual rules support speechSpeak, vibrationControl and torchControl")
-            DikcizNativeCommands.validate(type, command, envelope = true)
+            if (type !in COMMAND_TYPES) DikcizNativeCommands.invalid(
+                "Visual rules support speechSpeak, vibrationControl, " +
+                    "torchControl, profileSwitch, contextModeActivate, " +
+                    "selectPage and themeApply",
+            )
+            when (type) {
+                "profileSwitch" -> {
+                    requireOnlyRuleCommandKeys(command, setOf("type", "profileId"))
+                    requireRuleId(command, "profileId")
+                }
+                "contextModeActivate" -> {
+                    requireOnlyRuleCommandKeys(command, setOf("type", "modeId"))
+                    if (command.has("modeId") && !command.isNull("modeId")) {
+                        requireRuleId(command, "modeId")
+                    }
+                }
+                "selectPage" -> {
+                    requireOnlyRuleCommandKeys(command, setOf("type", "pageId"))
+                    requireRuleId(command, "pageId")
+                }
+                "themeApply" -> {
+                    requireOnlyRuleCommandKeys(command, setOf("type", "themeId"))
+                    requireRuleId(command, "themeId")
+                }
+                else -> DikcizNativeCommands.validate(type, command, envelope = true)
+            }
             if (type == DikcizHardwareControl.TYPE_TORCH && command.optString("action") == "on" && !command.has("durationMilliseconds")) {
                 DikcizNativeCommands.invalid("Rule torch actions require a bounded duration")
             }
+        }
+    }
+
+    private fun requireOnlyRuleCommandKeys(command: JSONObject, allowed: Set<String>) {
+        if (command.keys().asSequence().any { it !in allowed }) {
+            DikcizNativeCommands.invalid("Unknown rule command field")
+        }
+    }
+
+    private fun requireRuleId(command: JSONObject, key: String) {
+        val value = command.opt(key) as? String
+        if (value.isNullOrBlank() || value.length > 80 ||
+            value.any { it.isISOControl() }
+        ) {
+            DikcizNativeCommands.invalid("Rule command field $key must be an id")
         }
     }
 
@@ -190,8 +269,27 @@ internal object DikcizAutomationRules {
         return "string.sub([" + equals + "[x" + value + "]" + equals + "], 2)"
     }
 
-    val EVENTS = listOf(DikcizAutomationEventType.Custom, DikcizAutomationEventType.Time, DikcizAutomationEventType.Battery,
-        DikcizAutomationEventType.Charging, DikcizAutomationEventType.Alarm, DikcizAutomationEventType.Location, DikcizAutomationEventType.Sensor)
+    val EVENTS = listOf(
+        DikcizAutomationEventType.Custom, DikcizAutomationEventType.Time,
+        DikcizAutomationEventType.Battery, DikcizAutomationEventType.Charging,
+        DikcizAutomationEventType.Alarm, DikcizAutomationEventType.Location,
+        DikcizAutomationEventType.Sensor,
+        // T4 additions: payload-condition friendly state events.
+        // Location remains listed but reports unavailable in the
+        // hardened build (no location permission declared); the
+        // same applies to SSID-bearing connectivity payloads.
+        DikcizAutomationEventType.Connectivity,
+        DikcizAutomationEventType.Screen,
+        DikcizAutomationEventType.UserPresent,
+        DikcizAutomationEventType.PackageChanged,
+        DikcizAutomationEventType.InterruptionFilter,
+        DikcizAutomationEventType.BluetoothState,
+        DikcizAutomationEventType.RingerMode,
+        DikcizAutomationEventType.PowerSaveMode,
+        DikcizAutomationEventType.NightMode,
+        DikcizAutomationEventType.ProfileChanged,
+        DikcizAutomationEventType.ContextModeChanged,
+    )
     private const val MAXIMUM_TITLE = 120
     private const val MAXIMUM_COMMANDS = 8
     private const val DEFAULT_INTERVAL = 60000L
@@ -221,11 +319,24 @@ internal object DikcizAutomationRules {
                     val definition = when (type) {
                         DikcizNativeCommands.TYPE_SPEAK -> JSONObject().put("text", text(2000))
                         DikcizHardwareControl.TYPE_VIBRATION -> JSONObject(DikcizHapticsControl.FIELDS)
-                        else -> JSONObject(DikcizTorchControl.FIELDS)
+                        DikcizHardwareControl.TYPE_TORCH -> JSONObject(DikcizTorchControl.FIELDS)
+                        "profileSwitch" -> JSONObject().put("profileId", text(80))
+                        "contextModeActivate" -> JSONObject().put("modeId", text(80))
+                        "selectPage" -> JSONObject().put("pageId", text(80))
+                        else -> JSONObject().put("themeId", text(80))
                     }
                     definition.put("type", text(64).put("const", type))
+                    val required = when (type) {
+                        DikcizNativeCommands.TYPE_SPEAK -> listOf("type", "text")
+                        DikcizHardwareControl.TYPE_VIBRATION,
+                        DikcizHardwareControl.TYPE_TORCH -> listOf("type", "action")
+                        "profileSwitch" -> listOf("type", "profileId")
+                        "selectPage" -> listOf("type", "pageId")
+                        "themeApply" -> listOf("type", "themeId")
+                        else -> listOf("type")
+                    }
                     JSONObject().put("type", "object").put("additionalProperties", false).put("properties", definition)
-                        .put("required", JSONArray(if (type == DikcizNativeCommands.TYPE_SPEAK) listOf("type", "text") else listOf("type", "action")))
+                        .put("required", JSONArray(required))
                 }))))))
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(TYPE_DELETE, "dikciz_automation_rule_delete",

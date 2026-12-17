@@ -6,15 +6,22 @@ internal fun HomeConfiguration.selectedPage(): HomePage? {
     return pages.firstOrNull { it.id == selectedPageID }
 }
 
+/**
+ * Paging view: only pages in the active layout profile (T4).
+ * Editing operations (adjacentPage, page moves) deliberately keep
+ * using every page; profile-hidden pages stay editable via MCP.
+ */
 internal fun HomeConfiguration.pagesByColumn(): List<List<HomePage>> {
-    return pages.groupBy { page -> page.position.column }
+    return DikcizProfiles.visiblePages(this)
+        .groupBy { page -> page.position.column }
         .toSortedMap()
         .values
         .map { pages -> pages.sortedBy { page -> page.position.row } }
 }
 
 internal fun HomeConfiguration.pagesInColumn(column: Int): List<HomePage> {
-    return pages.filter { page -> page.position.column == column }
+    return DikcizProfiles.visiblePages(this)
+        .filter { page -> page.position.column == column }
         .sortedBy { page -> page.position.row }
 }
 

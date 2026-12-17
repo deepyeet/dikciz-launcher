@@ -23,6 +23,9 @@ internal object DikcizAutomationActionDocument {
         is DikcizLuaAutomationAction.AccessibilityGesture -> ACTION_ACCESSIBILITY_GESTURE
         is DikcizLuaAutomationAction.AccessibilityGlobalAction -> ACTION_ACCESSIBILITY_GLOBAL_ACTION
         DikcizLuaAutomationAction.LockDevice -> ACTION_LOCK_DEVICE
+        is DikcizLuaAutomationAction.SwitchProfile -> ACTION_SWITCH_PROFILE
+        is DikcizLuaAutomationAction.ActivateContextMode ->
+            ACTION_ACTIVATE_CONTEXT_MODE
     }
 
     fun parse(
@@ -174,6 +177,20 @@ internal object DikcizAutomationActionDocument {
             ACTION_LOCK_DEVICE -> {
                 requireExactKeys(action, LOCK_DEVICE_KEYS)
                 DikcizLuaAutomationAction.LockDevice
+            }
+
+            ACTION_SWITCH_PROFILE -> {
+                requireExactKeys(action, SWITCH_PROFILE_KEYS)
+                DikcizLuaAutomationAction.SwitchProfile(
+                    requireIdentifier(action, FIELD_PROFILE_ID, limits),
+                )
+            }
+
+            ACTION_ACTIVATE_CONTEXT_MODE -> {
+                requireExactKeys(action, ACTIVATE_CONTEXT_MODE_KEYS)
+                DikcizLuaAutomationAction.ActivateContextMode(
+                    requireIdentifier(action, FIELD_MODE_ID, limits),
+                )
             }
 
             ACTION_ACCESSIBILITY_ACTION -> {
@@ -531,6 +548,8 @@ internal object DikcizAutomationActionDocument {
     private const val ACTION_SELECT_PAGE = "selectPage"
     private const val ACTION_SEND_SMS = "sendSms"
     private const val ACTION_SET_MEDIA_VOLUME = "setMediaVolume"
+    private const val ACTION_SWITCH_PROFILE = "switchProfile"
+    private const val ACTION_ACTIVATE_CONTEXT_MODE = "activateContextMode"
     private const val FIELD_ACTION = "action"
     private const val FIELD_BODY = "body"
     private const val FIELD_ACTION_TOKEN = "actionToken"
@@ -552,6 +571,8 @@ internal object DikcizAutomationActionDocument {
     private const val FIELD_PACKAGE_NAME = "packageName"
     private const val FIELD_PAYLOAD = "payload"
     private const val FIELD_PAGE_ID = "pageId"
+    private const val FIELD_PROFILE_ID = "profileId"
+    private const val FIELD_MODE_ID = "modeId"
     private const val FIELD_POSITION_MILLISECONDS = "positionMilliseconds"
     private const val FIELD_STATE = "state"
     private const val FIELD_EVENT_SUBSCRIPTIONS = HomeConfigStore.HTML_EVENT_SUBSCRIPTIONS_KEY
@@ -647,6 +668,8 @@ internal object DikcizAutomationActionDocument {
     private val POST_NOTIFICATION_KEYS = setOf(FIELD_TEXT, FIELD_TITLE, FIELD_TYPE)
     private val SEND_SMS_KEYS = setOf(FIELD_BODY, FIELD_RECIPIENT, FIELD_TYPE)
     private val SELECT_PAGE_KEYS = setOf(FIELD_PAGE_ID, FIELD_TYPE)
+    private val SWITCH_PROFILE_KEYS = setOf(FIELD_PROFILE_ID, FIELD_TYPE)
+    private val ACTIVATE_CONTEXT_MODE_KEYS = setOf(FIELD_MODE_ID, FIELD_TYPE)
     private val SET_MEDIA_VOLUME_KEYS = setOf(FIELD_LEVEL_PERCENT, FIELD_TYPE)
 }
     private const val MESSAGE_INVALID_EVENT_NAME = "automation event name is invalid"

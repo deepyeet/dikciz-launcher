@@ -793,6 +793,10 @@ internal class DikcizAutomationRuntime(
             is DikcizLuaAutomationAction.AccessibilityGesture -> accessibilityGesture(configuration, actor, action)
             is DikcizLuaAutomationAction.AccessibilityGlobalAction -> accessibilityGlobalAction(configuration, actor, action)
             DikcizLuaAutomationAction.LockDevice -> lockDevice(configuration)
+            is DikcizLuaAutomationAction.SwitchProfile ->
+                switchProfile(configuration, action.profileID)
+            is DikcizLuaAutomationAction.ActivateContextMode ->
+                activateContextMode(configuration, action.modeID)
         }
         logAction(scriptID, policyID, event.name, capability, execution.outcome)
         if (policyID != null && execution.outcome !in SUCCESSFUL_ACTION_OUTCOMES) {
@@ -838,6 +842,10 @@ internal class DikcizAutomationRuntime(
                 DikcizAutomationActionCapability.AccessibilityGlobalAction
             }
             DikcizLuaAutomationAction.LockDevice -> DikcizAutomationActionCapability.LockDevice
+            is DikcizLuaAutomationAction.SwitchProfile ->
+                DikcizAutomationActionCapability.SwitchProfile
+            is DikcizLuaAutomationAction.ActivateContextMode ->
+                DikcizAutomationActionCapability.ActivateMode
         }
     }
 
@@ -969,6 +977,48 @@ internal class DikcizAutomationRuntime(
         }
         return save(configuration, configuration.copy(selectedPageID = pageID))
     }
+
+    private fun switchProfile(
+        configuration: HomeConfiguration,
+        profileID: String,
+    ): AutomationActionExecution = homeConfigStore.withConfigurationLock {
+        val current = loadConfiguration() ?: configuration
+        val updated = DikcizProfiles.applySwitch(current, profileID)
+            ?: return@withConfigurationLock AutomationActionExecution(
+                current, REASON_TARGET_UNAVAILABLE,
+            )
+        val execution = save(current, updated)
+        if (execution.outcome == OUTCOME_EXECUTED) {
+            DikcizChangeFeed.profileChanged(
+                context, actorLabel(), profileID,
+            )
+        }
+        execution
+    }
+
+    private fun activateContextMode(
+        configuration: HomeConfiguration,
+        modeID: String,
+    ): AutomationActionExecution = homeConfigStore.withConfigurationLock {
+        val current = loadConfiguration() ?: configuration
+        val plan = DikcizContextModeActivation.plan(context, current, modeID)
+            ?: return@withConfigurationLock AutomationActionExecution(
+                current, REASON_TARGET_UNAVAILABLE,
+            )
+        val execution = save(current, plan.updatedConfiguration)
+        if (execution.outcome == OUTCOME_EXECUTED) {
+            DikcizContextModeActivation.applySideEffects(
+                context, plan, manual = true,
+            )
+            DikcizChangeFeed.contextModeChanged(
+                context, actorLabel(), modeID, "automation_action",
+            )
+        }
+        execution
+    }
+
+    private fun actorLabel(): String =
+        DikcizActorContext.current()?.effective?.label ?: "automation"
 
     private fun patchWidget(
         configuration: HomeConfiguration,

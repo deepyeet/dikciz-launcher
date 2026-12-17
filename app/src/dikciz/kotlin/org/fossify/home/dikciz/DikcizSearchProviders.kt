@@ -1,0 +1,1007 @@
+package org.fossify.home.dikciz
+
+import android.Manifest
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.ContactsContract
+import android.provider.Settings
+import android.util.AtomicFile
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.charset.StandardCharsets
+import java.net.URLEncoder
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Search providers as data (design §6.2, T4): an ordered registry
+ * of provider kinds for the launcher search surface (drawer search
+ * plus the `searchProvidersQuery` command). Kinds are a closed set
+ * implemented in code; config supplies enable/order only.
+ *
+ * Privacy per provider is explicit and enforced, not just labelled:
+ * - apps/settings/actions: matched locally, nothing leaves the
+ *   device; hidden apps never appear.
+ * - contacts/files: disabled by default. Contacts needs a contacts
+ *   permission the hardened build does not declare, so it reports
+ *   unavailable; files searches only owner-configured roots, and
+ *   the roots are private state (below), never config.
+ * - web: the query leaves the device only when the owner taps /
+ *   executes the web result; matching itself is local. The search
+ *   URL template is private state so a config writer cannot point
+ *   the owner's queries at another host.
+ * - custom actions are executable intents, so their definitions
+ *   are security-policy state in private storage (design §2.1 P1):
+ *   config and search results carry only IDs/titles, execution
+ *   resolves the ID against private storage and re-validates the
+ *   intent at fire time. A config writer cannot plant an intent
+ *   for the owner to tap.
+ */
+internal enum class DikcizSearchProviderKind(val persistedValue: String) {
+    Apps("apps"),
+    Contacts("contacts"),
+    Files("files"),
+    Web("web"),
+    Settings("settings"),
+    Actions("actions"),
+    ;
+
+    val privacyClass: String
+        get() = when (this) {
+            Apps, Settings, Actions -> "localOnly"
+            Contacts, Files -> "localOnlySensitive"
+            Web -> "queryLeavesDeviceOnExecute"
+        }
+
+    val dataLeavesDevice: String
+        get() = when (this) {
+            Web -> "onExecuteOnly"
+            else -> "never"
+        }
+
+    companion object {
+        fun fromPersistedValue(value: String): DikcizSearchProviderKind? =
+            entries.firstOrNull { it.persistedValue == value }
+    }
+}
+
+internal data class DikcizSearchProvider(
+    val id: String,
+    val kind: DikcizSearchProviderKind,
+    val enabled: Boolean = true,
+    val title: String? = null,
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id)
+        .put("kind", kind.persistedValue)
+        .put("enabled", enabled)
+        .apply { title?.let { put("title", it) } }
+}
+
+internal data class DikcizSearchProvidersConfiguration(
+    val providers: List<DikcizSearchProvider> = DEFAULT_PROVIDERS,
+) {
+    fun provider(id: String): DikcizSearchProvider? =
+        providers.firstOrNull { it.id == id }
+
+    companion object {
+        const val MAXIMUM_PROVIDERS = 16
+        val DEFAULT_PROVIDERS = listOf(
+            DikcizSearchProvider("apps", DikcizSearchProviderKind.Apps, true),
+            DikcizSearchProvider("settings", DikcizSearchProviderKind.Settings, true),
+            DikcizSearchProvider("actions", DikcizSearchProviderKind.Actions, true),
+            DikcizSearchProvider("web", DikcizSearchProviderKind.Web, true),
+            DikcizSearchProvider("contacts", DikcizSearchProviderKind.Contacts, false),
+            DikcizSearchProvider("files", DikcizSearchProviderKind.Files, false),
+        )
+    }
+}
+
+internal data class DikcizCustomSearchAction(
+    val id: String,
+    val title: String,
+    val aliases: List<String> = emptyList(),
+    val intentAction: String,
+    val data: String? = null,
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id)
+        .put("title", title)
+        .put("aliases", JSONArray(aliases))
+        .put("intentAction", intentAction)
+        .apply { data?.let { put("data", it) } }
+
+    /** Title/alias projection: never the intent payload. */
+    fun toPublicJson(): JSONObject = JSONObject()
+        .put("id", id)
+        .put("title", title)
+        .put("aliases", JSONArray(aliases))
+}
+
+/** Private search-provider state: custom actions, file roots, web template. */
+internal data class DikcizSearchProviderPrivateState(
+    val customActions: List<DikcizCustomSearchAction> = emptyList(),
+    val fileRoots: List<String> = emptyList(),
+    val webSearchUrlTemplate: String = DEFAULT_WEB_TEMPLATE,
+) {
+    companion object {
+        const val DEFAULT_WEB_TEMPLATE = "https://duckduckgo.com/?q={query}"
+        const val MAXIMUM_CUSTOM_ACTIONS = 64
+        const val MAXIMUM_FILE_ROOTS = 8
+    }
+}
+
+internal object DikcizSearchProviderStore {
+    private const val FILE_NAME = "search-providers.json"
+    private const val VERSION = 1
+
+    private fun storeFile(context: Context) =
+        File(context.filesDir, "control/$FILE_NAME")
+
+    @Synchronized
+    fun read(context: Context): DikcizSearchProviderPrivateState {
+        val file = storeFile(context)
+        if (!file.exists() && !File(file.path + ".bak").exists()) {
+            return DikcizSearchProviderPrivateState()
+        }
+        return try {
+            val document = JSONObject(
+                AtomicFile(file).openRead().use {
+                    it.readBytes().toString(StandardCharsets.UTF_8)
+                },
+            )
+            if (document.optInt("version") != VERSION) {
+                return DikcizSearchProviderPrivateState()
+            }
+            DikcizSearchProviderPrivateState(
+                customActions = DikcizStrictJson.objectList(
+                    document, "customActions", "searchProviders.private",
+                    DikcizSearchProviderPrivateState.MAXIMUM_CUSTOM_ACTIONS,
+                ).mapIndexed { index, action ->
+                    DikcizSearchProvidersCodec.parseCustomAction(
+                        action, "searchProviders.private.customActions[$index]",
+                    )
+                },
+                fileRoots = DikcizStrictJson.stringList(
+                    document, "fileRoots", "searchProviders.private",
+                    DikcizSearchProviderPrivateState.MAXIMUM_FILE_ROOTS, 512,
+                ),
+                webSearchUrlTemplate = document.optString(
+                    "webSearchUrlTemplate",
+                    DikcizSearchProviderPrivateState.DEFAULT_WEB_TEMPLATE,
+                ),
+            )
+        } catch (_: Exception) {
+            // Corrupt private state fails closed: no custom actions,
+            // no file roots, default web template.
+            DikcizSearchProviderPrivateState()
+        }
+    }
+
+    @Synchronized
+    fun write(context: Context, state: DikcizSearchProviderPrivateState): Boolean {
+        val file = storeFile(context)
+        val parent = file.parentFile ?: return false
+        if (!parent.exists() && !parent.mkdirs()) return false
+        val document = JSONObject()
+            .put("version", VERSION)
+            .put(
+                "customActions",
+                JSONArray(state.customActions.map(DikcizCustomSearchAction::toJson)),
+            )
+            .put("fileRoots", JSONArray(state.fileRoots))
+            .put("webSearchUrlTemplate", state.webSearchUrlTemplate)
+        val atomicFile = AtomicFile(file)
+        var output: FileOutputStream? = null
+        return try {
+            output = atomicFile.startWrite()
+            output.write(document.toString(2).toByteArray(StandardCharsets.UTF_8))
+            output.fd.sync()
+            atomicFile.finishWrite(output)
+            true
+        } catch (_: Exception) {
+            output?.let(atomicFile::failWrite)
+            false
+        }
+    }
+}
+
+internal data class DikcizSearchResult(
+    val providerId: String,
+    val kind: DikcizSearchProviderKind,
+    val actionId: String,
+    val title: String,
+    val subtitle: String? = null,
+    val tier: Int,
+    val score: Double = 0.0,
+    val providerOrder: Int,
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("providerId", providerId)
+        .put("kind", kind.persistedValue)
+        .put("actionId", actionId)
+        .put("title", title)
+        .put("subtitle", subtitle ?: JSONObject.NULL)
+        .put("tier", tier)
+        .put("score", score)
+}
+
+internal object DikcizSearchRanking {
+    /**
+     * Ranking contract (documented, unit-tested): text-match tier
+     * first — 0 exact title, 1 title prefix, 2 alias exact/prefix,
+     * 3 title substring, 4 subtitle/package/path substring — then
+     * frecency score (apps), then provider order, then title. An
+     * exact match in a later provider beats a substring match in
+     * an earlier one; provider order only breaks tier ties.
+     */
+    fun tier(
+        query: String,
+        title: String,
+        aliases: List<String> = emptyList(),
+        subtitle: String? = null,
+    ): Int? {
+        val normalized = query.trim().lowercase()
+        if (normalized.isEmpty()) return null
+        val lowerTitle = title.lowercase()
+        return when {
+            lowerTitle == normalized -> 0
+            lowerTitle.startsWith(normalized) -> 1
+            aliases.any {
+                val alias = it.lowercase()
+                alias == normalized || alias.startsWith(normalized)
+            } -> 2
+            lowerTitle.contains(normalized) -> 3
+            aliases.any { it.lowercase().contains(normalized) } -> 3
+            subtitle?.lowercase()?.contains(normalized) == true -> 4
+            else -> null
+        }
+    }
+
+    fun rank(results: List<DikcizSearchResult>): List<DikcizSearchResult> =
+        results.sortedWith(
+            compareBy<DikcizSearchResult> { it.tier }
+                .thenByDescending { it.score }
+                .thenBy { it.providerOrder }
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+                .thenBy { it.actionId },
+        )
+}
+
+/** Curated settings deep links: no permission, closed list. */
+internal data class DikcizSettingsDeepLink(
+    val id: String,
+    val title: String,
+    val action: String,
+    val aliases: List<String>,
+)
+
+internal object DikcizSearchProviders {
+    val SETTINGS_DEEP_LINKS = listOf(
+        DikcizSettingsDeepLink(
+            "wifi", "Wi-Fi settings", Settings.ACTION_WIFI_SETTINGS,
+            listOf("wifi", "wi-fi", "network"),
+        ),
+        DikcizSettingsDeepLink(
+            "bluetooth", "Bluetooth settings", Settings.ACTION_BLUETOOTH_SETTINGS,
+            listOf("bluetooth", "pairing"),
+        ),
+        DikcizSettingsDeepLink(
+            "apps", "App settings", Settings.ACTION_APPLICATION_SETTINGS,
+            listOf("apps", "applications"),
+        ),
+        DikcizSettingsDeepLink(
+            "display", "Display settings", Settings.ACTION_DISPLAY_SETTINGS,
+            listOf("display", "brightness", "screen"),
+        ),
+        DikcizSettingsDeepLink(
+            "sound", "Sound settings", Settings.ACTION_SOUND_SETTINGS,
+            listOf("sound", "volume", "ringer"),
+        ),
+        DikcizSettingsDeepLink(
+            "battery", "Battery settings",
+            Settings.ACTION_BATTERY_SAVER_SETTINGS,
+            listOf("battery", "power"),
+        ),
+        DikcizSettingsDeepLink(
+            "notifications", "Notification settings",
+            Settings.ACTION_APP_NOTIFICATION_SETTINGS,
+            listOf("notifications", "dnd", "do not disturb"),
+        ),
+        DikcizSettingsDeepLink(
+            "dnd-access", "Do Not Disturb access",
+            DikcizDnd.SETTINGS_ACTION,
+            listOf("dnd", "do not disturb", "notification policy"),
+        ),
+        DikcizSettingsDeepLink(
+            "accessibility", "Accessibility settings",
+            Settings.ACTION_ACCESSIBILITY_SETTINGS,
+            listOf("accessibility"),
+        ),
+        DikcizSettingsDeepLink(
+            "security", "Security settings", Settings.ACTION_SECURITY_SETTINGS,
+            listOf("security", "lock screen"),
+        ),
+        DikcizSettingsDeepLink(
+            "date-time", "Date and time settings", Settings.ACTION_DATE_SETTINGS,
+            listOf("date", "time", "clock"),
+        ),
+        DikcizSettingsDeepLink(
+            "storage", "Storage settings",
+            Settings.ACTION_INTERNAL_STORAGE_SETTINGS,
+            listOf("storage", "space"),
+        ),
+        DikcizSettingsDeepLink(
+            "home-app", "Default home app", Settings.ACTION_HOME_SETTINGS,
+            listOf("launcher", "home app", "default home"),
+        ),
+        DikcizSettingsDeepLink(
+            "usage-access", "Usage access",
+            Settings.ACTION_USAGE_ACCESS_SETTINGS,
+            listOf("usage access", "frecency"),
+        ),
+    )
+
+    data class AppCandidate(
+        val label: String,
+        val component: String,
+        val packageName: String,
+        val score: Double = 0.0,
+        val pinned: Boolean = false,
+    )
+
+    data class QueryOutcome(
+        val results: List<DikcizSearchResult>,
+        val providerStatus: JSONArray,
+    )
+
+    /**
+     * Run one query over enabled providers. [apps] must already
+     * exclude hidden apps; [includeKinds] narrows kinds for scoped
+     * callers (privacy: a caller without contacts/files authority
+     * gets those providers skipped with a reason, never searched).
+     */
+    fun query(
+        context: Context,
+        configuration: DikcizSearchProvidersConfiguration,
+        privateState: DikcizSearchProviderPrivateState,
+        query: String,
+        apps: List<AppCandidate>,
+        limit: Int,
+        includeKinds: Set<DikcizSearchProviderKind>? = null,
+    ): QueryOutcome {
+        val results = mutableListOf<DikcizSearchResult>()
+        val status = JSONArray()
+        configuration.providers.forEachIndexed { order, provider ->
+            val providerStatus = JSONObject()
+                .put("providerId", provider.id)
+                .put("kind", provider.kind.persistedValue)
+                .put("enabled", provider.enabled)
+                .put("privacyClass", provider.kind.privacyClass)
+                .put("dataLeavesDevice", provider.kind.dataLeavesDevice)
+            status.put(providerStatus)
+            if (!provider.enabled) {
+                providerStatus.put("state", "disabled")
+                return@forEachIndexed
+            }
+            if (includeKinds != null && provider.kind !in includeKinds) {
+                providerStatus.put("state", "skipped")
+                    .put("reason", "grant_required")
+                return@forEachIndexed
+            }
+            when (provider.kind) {
+                DikcizSearchProviderKind.Apps -> {
+                    providerStatus.put("state", "available")
+                    for (app in apps) {
+                        val tier = DikcizSearchRanking.tier(
+                            query, app.label, subtitle = app.packageName,
+                        ) ?: continue
+                        results += DikcizSearchResult(
+                            providerId = provider.id,
+                            kind = provider.kind,
+                            actionId = app.component,
+                            title = app.label,
+                            subtitle = app.packageName,
+                            tier = tier,
+                            // Pins outrank score within a tier.
+                            score = app.score + if (app.pinned) 1000.0 else 0.0,
+                            providerOrder = order,
+                        )
+                    }
+                }
+                DikcizSearchProviderKind.Settings -> {
+                    providerStatus.put("state", "available")
+                    for (link in SETTINGS_DEEP_LINKS) {
+                        val tier = DikcizSearchRanking.tier(
+                            query, link.title, link.aliases,
+                        ) ?: continue
+                        results += DikcizSearchResult(
+                            provider.id, provider.kind, link.id, link.title,
+                            "Android Settings", tier, 0.0, order,
+                        )
+                    }
+                }
+                DikcizSearchProviderKind.Actions -> {
+                    providerStatus.put("state", "available")
+                    for (action in privateState.customActions) {
+                        val tier = DikcizSearchRanking.tier(
+                            query, action.title, action.aliases,
+                        ) ?: continue
+                        results += DikcizSearchResult(
+                            provider.id, provider.kind, action.id,
+                            action.title, "Custom action", tier, 0.0, order,
+                        )
+                    }
+                }
+                DikcizSearchProviderKind.Web -> {
+                    providerStatus.put("state", "available")
+                    if (query.isNotBlank()) {
+                        results += DikcizSearchResult(
+                            provider.id, provider.kind, "web",
+                            "Search the web for \"${query.trim()}\"",
+                            "Query leaves the device only when opened",
+                            tier = 5, score = 0.0, providerOrder = order,
+                        )
+                    }
+                }
+                DikcizSearchProviderKind.Contacts -> {
+                    if (!contactsPermissionGranted(context)) {
+                        providerStatus.put("state", "unavailable")
+                            .put(
+                                "reason",
+                                "contacts_permission_not_declared_or_denied",
+                            )
+                    } else {
+                        providerStatus.put("state", "available")
+                        results += contactResults(context, provider, query, order)
+                    }
+                }
+                DikcizSearchProviderKind.Files -> {
+                    if (privateState.fileRoots.isEmpty()) {
+                        providerStatus.put("state", "unavailable")
+                            .put("reason", "no_file_roots_configured")
+                    } else {
+                        providerStatus.put("state", "available")
+                        results += fileResults(
+                            privateState.fileRoots, provider, query, order,
+                        )
+                    }
+                }
+            }
+        }
+        return QueryOutcome(
+            DikcizSearchRanking.rank(results).take(limit),
+            status,
+        )
+    }
+
+    fun contactsPermissionGranted(context: Context): Boolean =
+        context.checkSelfPermission(Manifest.permission.READ_CONTACTS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun contactResults(
+        context: Context,
+        provider: DikcizSearchProvider,
+        query: String,
+        order: Int,
+    ): List<DikcizSearchResult> {
+        val uri = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+        val projection = arrayOf(
+            ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+            ContactsContract.CommonDataKinds.Phone.NUMBER,
+        )
+        val results = mutableListOf<DikcizSearchResult>()
+        runCatching {
+            context.contentResolver.query(
+                uri, projection,
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
+                arrayOf("%${query.trim()}%"),
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC",
+            )?.use { cursor ->
+                while (cursor.moveToNext() && results.size < MAXIMUM_CONTACT_RESULTS) {
+                    val contactId = cursor.getLong(0)
+                    val name = cursor.getString(1) ?: continue
+                    val number = cursor.getString(2)
+                    val tier = DikcizSearchRanking.tier(query, name, subtitle = number)
+                        ?: continue
+                    results += DikcizSearchResult(
+                        provider.id, provider.kind,
+                        "contact:$contactId", name, number, tier, 0.0, order,
+                    )
+                }
+            }
+        }
+        return results
+    }
+
+    private fun fileResults(
+        roots: List<String>,
+        provider: DikcizSearchProvider,
+        query: String,
+        order: Int,
+    ): List<DikcizSearchResult> {
+        val results = mutableListOf<DikcizSearchResult>()
+        var visited = 0
+        val needle = query.trim().lowercase()
+        for (rootPath in roots) {
+            val root = File(rootPath)
+            if (!root.isDirectory) continue
+            val stack = ArrayDeque<Pair<File, Int>>()
+            stack.add(root to 0)
+            while (stack.isNotEmpty() && visited < MAXIMUM_FILE_ENTRIES &&
+                results.size < MAXIMUM_FILE_RESULTS
+            ) {
+                val (directory, depth) = stack.removeLast()
+                val children = runCatching { directory.listFiles() }
+                    .getOrNull() ?: continue
+                for (child in children) {
+                    visited++
+                    if (visited >= MAXIMUM_FILE_ENTRIES) break
+                    if (isCredentialPath(child)) continue
+                    if (child.name.lowercase().contains(needle)) {
+                        val tier = DikcizSearchRanking.tier(
+                            query, child.name, subtitle = child.absolutePath,
+                        )
+                        if (tier != null) {
+                            results += DikcizSearchResult(
+                                provider.id, provider.kind,
+                                child.absolutePath, child.name,
+                                child.absolutePath, tier, 0.0, order,
+                            )
+                        }
+                    }
+                    if (child.isDirectory && depth < MAXIMUM_FILE_DEPTH &&
+                        !child.name.startsWith(".")
+                    ) {
+                        stack.add(child to depth + 1)
+                    }
+                }
+            }
+        }
+        return results
+    }
+
+    private fun isCredentialPath(file: File): Boolean {
+        val path = file.absolutePath.lowercase()
+        val name = file.name.lowercase()
+        return name in setOf(".env", "id_rsa", "id_ed25519") ||
+            name.endsWith(".jks") || name.endsWith(".keystore") ||
+            name.endsWith(".pem") || name.endsWith(".key") ||
+            "/.ssh/" in path || "/.aws/" in path || "/.gnupg/" in path ||
+            "credential" in name || "secret" in name
+    }
+
+    /**
+     * Execute one result by ID, re-validating at fire time. Custom
+     * actions resolve against private state; the caller never
+     * supplies an intent. Returns an honest outcome document.
+     */
+    fun execute(
+        context: Context,
+        provider: DikcizSearchProvider,
+        privateState: DikcizSearchProviderPrivateState,
+        actionId: String,
+        query: String?,
+        launchComponent: (ComponentName) -> Boolean,
+    ): JSONObject {
+        fun outcome(state: String, reason: String? = null) = JSONObject()
+            .put("providerId", provider.id)
+            .put("kind", provider.kind.persistedValue)
+            .put("actionId", actionId)
+            .put("outcome", state)
+            .apply { reason?.let { put("reason", it) } }
+        if (!provider.enabled) return outcome("provider_disabled")
+        return when (provider.kind) {
+            DikcizSearchProviderKind.Apps -> {
+                val component = ComponentName.unflattenFromString(actionId)
+                    ?: return outcome("invalid_action")
+                if (launchComponent(component)) {
+                    outcome("launched")
+                } else {
+                    outcome("target_unavailable")
+                }
+            }
+            DikcizSearchProviderKind.Settings -> {
+                val link = SETTINGS_DEEP_LINKS.firstOrNull { it.id == actionId }
+                    ?: return outcome("invalid_action")
+                startActivity(context, Intent(link.action), outcome("launched"))
+                    ?: outcome("target_unavailable")
+            }
+            DikcizSearchProviderKind.Web -> {
+                val text = query?.trim().orEmpty()
+                if (text.isEmpty()) return outcome("query_required")
+                val url = privateState.webSearchUrlTemplate.replace(
+                    "{query}",
+                    URLEncoder.encode(text, StandardCharsets.UTF_8.name()),
+                )
+                val uri = Uri.parse(url)
+                if (uri.scheme !in setOf("https", "http")) {
+                    return outcome("invalid_template")
+                }
+                startActivity(
+                    context,
+                    Intent(Intent.ACTION_VIEW, uri),
+                    outcome("launched").put("dataLeavesDevice", true),
+                ) ?: outcome("target_unavailable")
+            }
+            DikcizSearchProviderKind.Actions -> {
+                val action = privateState.customActions
+                    .firstOrNull { it.id == actionId }
+                    ?: return outcome("invalid_action")
+                val intent = validatedCustomIntent(action)
+                    ?: return outcome("invalid_action")
+                startActivity(context, intent, outcome("launched"))
+                    ?: outcome("target_unavailable")
+            }
+            DikcizSearchProviderKind.Contacts -> {
+                val contactId = actionId.removePrefix("contact:")
+                    .toLongOrNull() ?: return outcome("invalid_action")
+                if (!contactsPermissionGranted(context)) {
+                    return outcome("permission_required")
+                }
+                val uri = Uri.withAppendedPath(
+                    ContactsContract.Contacts.CONTENT_URI, contactId.toString(),
+                )
+                startActivity(
+                    context, Intent(Intent.ACTION_VIEW, uri), outcome("launched"),
+                ) ?: outcome("target_unavailable")
+            }
+            DikcizSearchProviderKind.Files -> {
+                // Informational results only: opening arbitrary files
+                // needs a content URI grant this surface does not
+                // mint. fileManage remains the file path.
+                outcome("unsupported", "file_results_are_informational")
+            }
+        }
+    }
+
+    private fun startActivity(
+        context: Context,
+        intent: Intent,
+        success: JSONObject,
+    ): JSONObject? = try {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        success
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    private val ALLOWED_CUSTOM_SCHEMES = setOf(
+        "tel", "mailto", "sms", "smsto", "geo", "https", "http", "market",
+    )
+    private val INTENT_ACTION_PATTERN = Regex("[A-Za-z][A-Za-z0-9_.]{0,127}")
+
+    fun validatedCustomIntent(action: DikcizCustomSearchAction): Intent? {
+        if (!INTENT_ACTION_PATTERN.matches(action.intentAction)) return null
+        val intent = Intent(action.intentAction)
+        if (action.data != null) {
+            val uri = Uri.parse(action.data)
+            if (uri.scheme?.lowercase() !in ALLOWED_CUSTOM_SCHEMES) return null
+            intent.data = uri
+        }
+        return intent
+    }
+
+    fun validateCustomAction(action: DikcizCustomSearchAction, context: String) {
+        DikcizStrictJson.validateText(
+            action.id, "$context.id", 80, DikcizStrictJson.ID_PATTERN,
+        )
+        DikcizStrictJson.validateText(action.title, "$context.title", 120)
+        if (action.aliases.size > 8) {
+            throw HomeConfigException("$context.aliases must contain at most 8 aliases")
+        }
+        action.aliases.forEach { alias ->
+            DikcizStrictJson.validateText(alias, "$context.aliases", 64)
+        }
+        if (validatedCustomIntent(action) == null) {
+            throw HomeConfigException(
+                "$context intent is invalid: action must be a dotted " +
+                    "action name and data scheme one of " +
+                    ALLOWED_CUSTOM_SCHEMES.sorted().joinToString(),
+            )
+        }
+    }
+
+    fun validateWebTemplate(template: String, context: String) {
+        if (template.length > 512 || "{query}" !in template ||
+            template.any(Char::isISOControl)
+        ) {
+            throw HomeConfigException(
+                "$context must be an https/http URL template containing {query}",
+            )
+        }
+        val uri = Uri.parse(template.replace("{query}", "test"))
+        if (uri.scheme !in setOf("https", "http") || uri.host.isNullOrBlank()) {
+            throw HomeConfigException(
+                "$context must be an https/http URL template containing {query}",
+            )
+        }
+    }
+
+    fun validateFileRoot(root: String, context: String) {
+        DikcizStrictJson.validateText(root, context, 512)
+        if (!root.startsWith("/")) {
+            throw HomeConfigException("$context must be an absolute path")
+        }
+        val normalized = File(root).absolutePath
+        if (normalized in setOf("/", "/data", "/data/data") ||
+            normalized.startsWith("/data/data/")
+        ) {
+            throw HomeConfigException(
+                "$context must not root file search at app-private storage",
+            )
+        }
+    }
+
+    private const val MAXIMUM_CONTACT_RESULTS = 20
+    private const val MAXIMUM_FILE_RESULTS = 50
+    private const val MAXIMUM_FILE_ENTRIES = 2000
+    private const val MAXIMUM_FILE_DEPTH = 6
+}
+
+internal object DikcizSearchProvidersCodec {
+    const val SEARCH_PROVIDERS_KEY = "searchProviders"
+    private const val VERSION = 1
+    private val KEYS = setOf("version", "providers")
+    private val PROVIDER_KEYS = setOf("id", "kind", "enabled", "title")
+    private val PATCH_KEYS = setOf(
+        "providers", "customActions", "fileRoots", "webSearchUrlTemplate",
+    )
+    private val CUSTOM_ACTION_KEYS = setOf(
+        "id", "title", "aliases", "intentAction", "data",
+    )
+
+    fun parseOptional(
+        launcher: JSONObject,
+        context: String,
+    ): DikcizSearchProvidersConfiguration {
+        if (!launcher.has(SEARCH_PROVIDERS_KEY)) {
+            return DikcizSearchProvidersConfiguration()
+        }
+        val providersContext = "$context.$SEARCH_PROVIDERS_KEY"
+        val document = launcher.opt(SEARCH_PROVIDERS_KEY) as? JSONObject
+            ?: throw HomeConfigException("$providersContext must be an object")
+        return parse(document, providersContext)
+    }
+
+    fun parse(
+        document: JSONObject,
+        context: String,
+    ): DikcizSearchProvidersConfiguration {
+        DikcizStrictJson.requireOnlyKeys(document, KEYS, context)
+        DikcizStrictJson.requireVersion(document, context, VERSION)
+        val providers = if (document.has("providers")) {
+            parseProviders(document, context)
+        } else {
+            DikcizSearchProvidersConfiguration.DEFAULT_PROVIDERS
+        }
+        val configuration = DikcizSearchProvidersConfiguration(providers)
+        validate(configuration, context)
+        return configuration
+    }
+
+    private fun parseProviders(
+        document: JSONObject,
+        context: String,
+    ): List<DikcizSearchProvider> =
+        DikcizStrictJson.objectList(
+            document, "providers", context,
+            DikcizSearchProvidersConfiguration.MAXIMUM_PROVIDERS,
+        ).mapIndexed { index, provider ->
+            parseProvider(provider, "$context.providers[$index]")
+        }
+
+    fun parseProvider(document: JSONObject, context: String): DikcizSearchProvider {
+        DikcizStrictJson.requireOnlyKeys(document, PROVIDER_KEYS, context)
+        val kindValue = DikcizStrictJson.requireString(
+            document, "kind", context, 32,
+        )
+        val kind = DikcizSearchProviderKind.fromPersistedValue(kindValue)
+            ?: throw HomeConfigException("$context.kind is not a provider kind")
+        return DikcizSearchProvider(
+            id = DikcizStrictJson.requireString(
+                document, "id", context, 80, DikcizStrictJson.ID_PATTERN,
+            ),
+            kind = kind,
+            enabled = DikcizStrictJson.optionalBoolean(
+                document, "enabled", context, true,
+            ),
+            title = DikcizStrictJson.optionalString(document, "title", context, 120),
+        )
+    }
+
+    fun parseCustomAction(
+        document: JSONObject,
+        context: String,
+    ): DikcizCustomSearchAction {
+        DikcizStrictJson.requireOnlyKeys(document, CUSTOM_ACTION_KEYS, context)
+        val action = DikcizCustomSearchAction(
+            id = DikcizStrictJson.requireString(
+                document, "id", context, 80, DikcizStrictJson.ID_PATTERN,
+            ),
+            title = DikcizStrictJson.requireString(document, "title", context, 120),
+            aliases = DikcizStrictJson.stringList(
+                document, "aliases", context, 8, 64,
+            ),
+            intentAction = DikcizStrictJson.requireString(
+                document, "intentAction", context, 128,
+            ),
+            data = DikcizStrictJson.optionalString(document, "data", context, 1024),
+        )
+        DikcizSearchProviders.validateCustomAction(action, context)
+        return action
+    }
+
+    fun validate(
+        configuration: DikcizSearchProvidersConfiguration,
+        context: String,
+    ) {
+        if (configuration.providers.isEmpty() ||
+            configuration.providers.size >
+            DikcizSearchProvidersConfiguration.MAXIMUM_PROVIDERS
+        ) {
+            throw HomeConfigException(
+                "$context.providers must contain 1 to " +
+                    "${DikcizSearchProvidersConfiguration.MAXIMUM_PROVIDERS} providers",
+            )
+        }
+        val ids = configuration.providers.map { it.id.lowercase() }
+        if (ids.distinct().size != ids.size) {
+            throw HomeConfigException("$context.providers has duplicate provider IDs")
+        }
+        for (provider in configuration.providers) {
+            DikcizStrictJson.validateText(
+                provider.id, "$context.providers.id", 80,
+                DikcizStrictJson.ID_PATTERN,
+            )
+            provider.title?.let {
+                DikcizStrictJson.validateText(it, "$context.providers.title", 120)
+            }
+        }
+    }
+
+    data class PatchResult(
+        val configuration: DikcizSearchProvidersConfiguration,
+        val privateState: DikcizSearchProviderPrivateState?,
+    )
+
+    /**
+     * `searchProvidersUpdate` patch. Provider enable/order is
+     * config; custom actions, file roots and the web template are
+     * private state returned for the caller to persist after the
+     * config save commits.
+     */
+    fun applyPatch(
+        current: DikcizSearchProvidersConfiguration,
+        currentPrivate: DikcizSearchProviderPrivateState,
+        patch: JSONObject,
+        context: String,
+    ): PatchResult {
+        DikcizStrictJson.requireOnlyKeys(patch, PATCH_KEYS, context)
+        if (patch.length() == 0) {
+            throw HomeConfigException("$context must change at least one field")
+        }
+        val configuration = if (patch.has("providers")) {
+            DikcizSearchProvidersConfiguration(parseProviders(patch, context))
+        } else {
+            current
+        }
+        validate(configuration, context)
+        var privateState: DikcizSearchProviderPrivateState? = null
+        if (patch.has("customActions") || patch.has("fileRoots") ||
+            patch.has("webSearchUrlTemplate")
+        ) {
+            val customActions = if (patch.has("customActions")) {
+                DikcizStrictJson.objectList(
+                    patch, "customActions", context,
+                    DikcizSearchProviderPrivateState.MAXIMUM_CUSTOM_ACTIONS,
+                ).mapIndexed { index, action ->
+                    parseCustomAction(action, "$context.customActions[$index]")
+                }.also { actions ->
+                    val ids = actions.map { it.id.lowercase() }
+                    if (ids.distinct().size != ids.size) {
+                        throw HomeConfigException(
+                            "$context.customActions has duplicate action IDs",
+                        )
+                    }
+                }
+            } else {
+                currentPrivate.customActions
+            }
+            val fileRoots = if (patch.has("fileRoots")) {
+                DikcizStrictJson.stringList(
+                    patch, "fileRoots", context,
+                    DikcizSearchProviderPrivateState.MAXIMUM_FILE_ROOTS, 512,
+                ).also { roots ->
+                    roots.forEach { root ->
+                        DikcizSearchProviders.validateFileRoot(
+                            root, "$context.fileRoots",
+                        )
+                    }
+                }
+            } else {
+                currentPrivate.fileRoots
+            }
+            val template = if (patch.has("webSearchUrlTemplate")) {
+                DikcizStrictJson.requireString(
+                    patch, "webSearchUrlTemplate", context, 512,
+                ).also {
+                    DikcizSearchProviders.validateWebTemplate(
+                        it, "$context.webSearchUrlTemplate",
+                    )
+                }
+            } else {
+                currentPrivate.webSearchUrlTemplate
+            }
+            privateState = DikcizSearchProviderPrivateState(
+                customActions, fileRoots, template,
+            )
+        }
+        return PatchResult(configuration, privateState)
+    }
+
+    fun DikcizSearchProvidersConfiguration.toJson(): JSONObject = JSONObject()
+        .put("version", VERSION)
+        .put("providers", JSONArray(providers.map(DikcizSearchProvider::toJson)))
+
+    /**
+     * `searchProvidersGet` result. [includePrivateDetails] gates
+     * file roots and the web template host; custom actions are
+     * always title/alias projections, never intent payloads.
+     */
+    fun resultJson(
+        context: Context,
+        configuration: DikcizSearchProvidersConfiguration,
+        privateState: DikcizSearchProviderPrivateState,
+        includePrivateDetails: Boolean,
+    ): JSONObject = JSONObject()
+        .put("version", VERSION)
+        .put(
+            "providers",
+            JSONArray(configuration.providers.map { provider ->
+                provider.toJson()
+                    .put("privacyClass", provider.kind.privacyClass)
+                    .put("dataLeavesDevice", provider.kind.dataLeavesDevice)
+                    .put(
+                        "state",
+                        when {
+                            !provider.enabled -> "disabled"
+                            provider.kind ==
+                                DikcizSearchProviderKind.Contacts &&
+                                !DikcizSearchProviders
+                                    .contactsPermissionGranted(context) ->
+                                "unavailable"
+                            provider.kind == DikcizSearchProviderKind.Files &&
+                                privateState.fileRoots.isEmpty() ->
+                                "unavailable"
+                            else -> "available"
+                        },
+                    )
+            }),
+        )
+        .put(
+            "customActions",
+            JSONArray(
+                privateState.customActions.map(
+                    DikcizCustomSearchAction::toPublicJson,
+                ),
+            ),
+        )
+        .apply {
+            if (includePrivateDetails) {
+                put("fileRoots", JSONArray(privateState.fileRoots))
+                put("webSearchUrlTemplate", privateState.webSearchUrlTemplate)
+            } else {
+                put("fileRootCount", privateState.fileRoots.size)
+            }
+        }
+        .put(
+            "ranking",
+            "tier exact>prefix>alias>substring>subtitle, then frecency " +
+                "score, then provider order, then title",
+        )
+}

@@ -364,6 +364,81 @@ internal object DikcizActorPipeline {
     )
 
     /**
+     * T4 private-state visibility (search file roots / web
+     * template): owner, explicit command.searchProvidersGet token,
+     * or a script/rule holding the commandSearchProviders bucket
+     * (which can already write that state). Bundle holders
+     * (launcher.read.v4/edit.v5) see counts only. Null fails closed.
+     */
+    fun maySeeSearchPrivateState(actor: DikcizActor?): Boolean {
+        val effective = actor?.effective ?: return false
+        if (effective.isOwner) return true
+        return when (effective.kind) {
+            DikcizActorKind.OwnerToken, DikcizActorKind.ScopedToken ->
+                effective.access?.let {
+                    DikcizRemoteCapabilities.permits(
+                        it, "searchProvidersGet", null,
+                    )
+                } == true
+            DikcizActorKind.Script, DikcizActorKind.Rule ->
+                "commandSearchProviders" in effective.scriptGrants
+            else -> false
+        }
+    }
+
+    /**
+     * T4 trigger-value visibility (SSID/location): owner, explicit
+     * command.contextModesGet token, or commandContextModes script.
+     * Bundle holders see trigger kinds only.
+     */
+    fun maySeeTriggerValues(actor: DikcizActor?): Boolean {
+        val effective = actor?.effective ?: return false
+        if (effective.isOwner) return true
+        return when (effective.kind) {
+            DikcizActorKind.OwnerToken, DikcizActorKind.ScopedToken ->
+                effective.access?.let {
+                    DikcizRemoteCapabilities.permits(
+                        it, "contextModesGet", null,
+                    )
+                } == true
+            DikcizActorKind.Script, DikcizActorKind.Rule ->
+                "commandContextModes" in effective.scriptGrants
+            else -> false
+        }
+    }
+
+    /**
+     * Search-provider kind authority for a query caller: contacts
+     * and files kinds are searched only when the caller holds the
+     * matching data authority; other kinds are local catalogue
+     * data. Owner searches everything enabled.
+     */
+    fun searchProviderKinds(
+        actor: DikcizActor?,
+    ): Set<DikcizSearchProviderKind>? {
+        val effective = actor?.effective ?: return emptySet()
+        if (effective.isOwner) return null
+        val kinds = mutableSetOf(
+            DikcizSearchProviderKind.Apps,
+            DikcizSearchProviderKind.Settings,
+            DikcizSearchProviderKind.Actions,
+            DikcizSearchProviderKind.Web,
+        )
+        val permissions = effective.access?.permissions.orEmpty()
+        if (DikcizRemotePolicy.PERMISSION_CONTACTS_READ in permissions ||
+            "commandDataRead.contacts" in effective.scriptGrants
+        ) {
+            kinds += DikcizSearchProviderKind.Contacts
+        }
+        if (DikcizRemotePolicy.PERMISSION_FILES_READ in permissions ||
+            "commandDataRead.files" in effective.scriptGrants
+        ) {
+            kinds += DikcizSearchProviderKind.Files
+        }
+        return kinds
+    }
+
+    /**
      * Handler gate for includeHidden variants, shared by every
      * handler so the per-bundle behaviour is unit-testable without
      * the activity. Throws capability_denied unless [maySeeHidden].
@@ -515,6 +590,11 @@ internal object DikcizActionRegistry {
         cell("accessibilityAction", null, "UI_CONTROL", "accessibilityAction", widget = false, remote = "accessibilityAction", family = "inputInjection"),
         cell("accessibilityGesture", null, "UI_CONTROL", "accessibilityGesture", widget = false, remote = null, family = "inputInjection"),
         cell("accessibilityGlobalAction", null, "UI_CONTROL", "accessibilityGlobalAction", widget = false, remote = null, family = "inputInjection"),
+        // T4 actions: widget direct actions denied (a tap on placed
+        // content is not owner authorisation to switch layout/mode);
+        // scripts need the new switchProfile/activateMode grants.
+        cell("switchProfile", null, "LAUNCHER.profiles", "switchProfile", widget = false, remote = "profileSwitch", undo = "snapshot", family = "layoutMutation"),
+        cell("activateContextMode", null, "LAUNCHER.contextModes", "activateMode", widget = false, remote = "contextModeActivate", undo = "snapshot", family = "layoutMutation"),
     )
 
     fun cellFor(action: DikcizLuaAutomationAction): DikcizActionCell? {

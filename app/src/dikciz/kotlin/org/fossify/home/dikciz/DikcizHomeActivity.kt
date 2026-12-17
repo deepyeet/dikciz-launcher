@@ -352,9 +352,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
         homeGestureDetector = DikcizHomeGestureDetector(
             context = this,
-            activationBounds = ::homeGestureActivationBounds,
-            isGestureEnabled = ::isHomeGestureEnabled,
-            onDrawerRequested = { openAppDrawer(DRAWER_SOURCE_GESTURE) },
+            configuration = {
+                homeConfiguration?.let {
+                    DikcizContextModes.effectiveGestures(it)
+                } ?: DikcizGesturesConfiguration()
+            },
+            gestureContext = ::homeGestureContext,
+            onGesture = ::performGestureAction,
         )
         appWidgetHost = object : AppWidgetHost(this, APP_WIDGET_HOST_ID) {
             override fun onCreateView(
@@ -512,6 +516,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         super.onResume()
         isActivityResumed = true
         mainHandler.post { showPendingPermissionRequest() }
+        // Context-mode trigger fallback evaluation on return home.
+        mainHandler.post {
+            if (!isFinishing && !isDestroyed) {
+                runCatching { evaluateContextModes("resume") }
+            }
+        }
     }
 
     override fun onPause() {
@@ -1773,6 +1783,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun renderConfiguration(refreshAssets: Boolean = false) {
         val configuration = homeConfiguration ?: return
+        DikcizRuntimeState.publishProfileMode(
+            DikcizProfiles.activeProfile(configuration).id,
+            configuration.contextModes.activeModeId,
+        )
         val selectedPage = configuration.selectedPage() ?: return
         val previous = renderedHomeConfiguration
         val replaceSurfaces = refreshAssets || previous == null ||
@@ -1896,7 +1910,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // listener (and renderAgentCards for the GONE case)
         // republishes before the new frame draws.
         agentCardsContainer.removeAllViews()
-        if (isSafeMode) {
+        // Context-mode cards quiet: cards stay stored and listable
+        // over MCP; only home rendering is suppressed.
+        if (isSafeMode || homeConfiguration?.let {
+                DikcizContextModes.cardsQuiet(it)
+            } == true
+        ) {
             agentCardsContainer.visibility = View.GONE
             return
         }
@@ -5582,6 +5601,31 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 frecencyExplainAutomation(command)
             DikcizAutomationControlPlane.TYPE_USAGE_ANALYTICS ->
                 usageAnalyticsAutomation(command)
+            DikcizAutomationControlPlane.TYPE_GESTURES_GET -> gesturesGetAutomation()
+            DikcizAutomationControlPlane.TYPE_GESTURES_UPDATE ->
+                gesturesUpdateAutomation(command)
+            DikcizAutomationControlPlane.TYPE_SEARCH_PROVIDERS_GET ->
+                searchProvidersGetAutomation(command)
+            DikcizAutomationControlPlane.TYPE_SEARCH_PROVIDERS_UPDATE ->
+                searchProvidersUpdateAutomation(command)
+            DikcizAutomationControlPlane.TYPE_SEARCH_PROVIDERS_QUERY ->
+                searchProvidersQueryAutomation(command)
+            DikcizAutomationControlPlane.TYPE_SEARCH_PROVIDER_EXECUTE ->
+                searchProviderExecuteAutomation(command)
+            DikcizAutomationControlPlane.TYPE_PROFILES_LIST ->
+                profilesListAutomation()
+            DikcizAutomationControlPlane.TYPE_PROFILE_SWITCH ->
+                profileSwitchAutomation(command)
+            DikcizAutomationControlPlane.TYPE_PROFILES_UPDATE ->
+                profilesUpdateAutomation(command)
+            DikcizAutomationControlPlane.TYPE_CONTEXT_MODES_GET ->
+                contextModesGetAutomation(command)
+            DikcizAutomationControlPlane.TYPE_CONTEXT_MODES_UPDATE ->
+                contextModesUpdateAutomation(command)
+            DikcizAutomationControlPlane.TYPE_CONTEXT_MODE_ACTIVATE ->
+                contextModeActivateAutomation(command)
+            DikcizAutomationControlPlane.TYPE_DND_GET -> dndGetAutomation()
+            DikcizAutomationControlPlane.TYPE_DND_SET -> dndSetAutomation(command)
             DikcizAutomationControlPlane.TYPE_LISTENER_KEEPALIVE_GET -> listenerKeepaliveDocument()
             DikcizAutomationControlPlane.TYPE_LISTENER_KEEPALIVE_SET ->
                 listenerKeepaliveSetAutomation(command)
@@ -6145,9 +6189,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     position = insertion.position,
                     widgets = emptyList(),
                 )
-                configuration.copy(
-                    selectedPageID = created.id,
-                    pages = insertion.pages + created,
+                DikcizProfiles.withPageAddedToActiveProfile(
+                    configuration.copy(
+                        selectedPageID = created.id,
+                        pages = insertion.pages + created,
+                    ),
+                    created.id,
                 ) to JSONObject().put("pageId", created.id)
             }
             "pageDelete" -> {
@@ -6176,18 +6223,21 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 val remaining = configuration.pages
                     .filterNot { it.id == target.id }
                     .compactPageCoordinatesAfterDeletion(target, axis)
-                configuration.copy(
-                    homePageID = if (configuration.homePageID == target.id) {
-                        remaining.first().id
-                    } else {
-                        configuration.homePageID
-                    },
-                    selectedPageID = if (configuration.selectedPageID == target.id) {
-                        remaining.first().id
-                    } else {
-                        configuration.selectedPageID
-                    },
-                    pages = remaining,
+                DikcizProfiles.withPageRemoved(
+                    configuration.copy(
+                        homePageID = if (configuration.homePageID == target.id) {
+                            remaining.first().id
+                        } else {
+                            configuration.homePageID
+                        },
+                        selectedPageID = if (configuration.selectedPageID == target.id) {
+                            remaining.first().id
+                        } else {
+                            configuration.selectedPageID
+                        },
+                        pages = remaining,
+                    ),
+                    target.id,
                 ) to JSONObject().put("deletedPageId", target.id)
                     .put("deletedWidgetCount", target.widgets.size)
             }
@@ -6556,7 +6606,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     widgets = emptyList(),
                 )
                 createdPage = page
-                current.copy(selectedPageID = page.id, pages = insertion.pages + page)
+                DikcizProfiles.withPageAddedToActiveProfile(
+                    current.copy(
+                        selectedPageID = page.id,
+                        pages = insertion.pages + page,
+                    ),
+                    page.id,
+                )
             }
         ) {
             throw automationFailure(MESSAGE_CONFIGURATION_SAVE_FAILED)
@@ -6588,18 +6644,21 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 val remainingPages = current.pages
                     .filterNot { candidate -> candidate.id == page.id }
                     .compactPageCoordinatesAfterDeletion(page, deletionAxis)
-                current.copy(
-                    homePageID = if (current.homePageID == page.id) {
-                        remainingPages.first().id
-                    } else {
-                        current.homePageID
-                    },
-                    selectedPageID = if (current.selectedPageID == page.id) {
-                        remainingPages.first().id
-                    } else {
-                        current.selectedPageID
-                    },
-                    pages = remainingPages,
+                DikcizProfiles.withPageRemoved(
+                    current.copy(
+                        homePageID = if (current.homePageID == page.id) {
+                            remainingPages.first().id
+                        } else {
+                            current.homePageID
+                        },
+                        selectedPageID = if (current.selectedPageID == page.id) {
+                            remainingPages.first().id
+                        } else {
+                            current.selectedPageID
+                        },
+                        pages = remainingPages,
+                    ),
+                    page.id,
                 )
             }
         ) {
@@ -7813,6 +7872,534 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     totals.foregroundMilliseconds / 60_000.0,
                 )
                 .put("appCount", totals.appCount))
+    }
+
+    // ---- T4 gestures / search providers / profiles / context modes / DND ----
+
+    private fun t4ActorLabel(command: DikcizAutomationCommand): String =
+        command.actor?.effective?.label ?: "ownerUi:home"
+
+    private fun t4Configuration(): HomeConfiguration =
+        homeConfiguration ?: throw automationFailure(MESSAGE_CONFIGURATION_UNAVAILABLE)
+
+    /**
+     * One journaled config revision for a T4 mutation, with optional
+     * expectedConfigRevision CAS (layoutApply pattern). Transform
+     * runs under the configuration lock against the stored config;
+     * the whole result is validated before save. Returns
+     * before to after; render/sync happen before returning.
+     */
+    private fun t4Mutate(
+        command: DikcizAutomationCommand,
+        summary: String,
+        transform: (HomeConfiguration) -> HomeConfiguration,
+    ): Pair<HomeConfiguration, HomeConfiguration> {
+        val expectedRevision = command.request.optString(
+            DikcizAutomationControlPlane.KEY_EXPECTED_CONFIG_REVISION,
+        ).takeIf { it.isNotBlank() }
+        return homeConfigStore.withConfigurationLock {
+            val current = homeConfigStore.loadOrCreate()
+            val beforeRevision = DikcizCanonicalJson.structuralRevision(
+                homeConfigStore.configurationDocument(current),
+            )
+            if (expectedRevision != null && beforeRevision != expectedRevision) {
+                throw DikcizAutomationRequestException(
+                    "config_revision_conflict",
+                    "Configuration is at revision $beforeRevision, not " +
+                        "the expected $expectedRevision; re-read and retry",
+                )
+            }
+            val updated = try {
+                transform(current)
+            } catch (exception: HomeConfigException) {
+                throw automationFailure(
+                    exception.message ?: MESSAGE_CONFIGURATION_SAVE_FAILED,
+                )
+            }
+            homeConfigStore.validateConfigurationDocument(
+                homeConfigStore.configurationDocument(updated),
+            )
+            try {
+                homeConfigStore.save(
+                    updated,
+                    DikcizUndoContext.fromActor(
+                        command.actor ?: DikcizActor.ownerUi("home"),
+                        command.type,
+                        summary = summary,
+                        expectedRevision = expectedRevision,
+                    ),
+                    knownBefore = current,
+                )
+            } catch (exception: DikcizUndoException) {
+                if (exception.code == "revision_conflict") {
+                    throw DikcizAutomationRequestException(
+                        "config_revision_conflict",
+                        exception.message.orEmpty(),
+                    )
+                }
+                throw exception
+            }
+            cleanupRemovedProviderWidgets(current, updated)
+            homeConfiguration = updated
+            DikcizRuntimeState.publishSelection(
+                updated.selectedPageID, updated.homePageID,
+            )
+            DikcizRuntimeState.publishProfileMode(
+                DikcizProfiles.activeProfile(updated).id,
+                updated.contextModes.activeModeId,
+            )
+            syncAutomationService(updated)
+            renderConfiguration()
+            refreshLoadedConfigurationFingerprints(updated)
+            current to updated
+        }
+    }
+
+    private fun t4Revision(configuration: HomeConfiguration): String =
+        DikcizCanonicalJson.structuralRevision(
+            homeConfigStore.configurationDocument(configuration),
+        )
+
+    private fun gesturesGetAutomation(): JSONObject {
+        val configuration = t4Configuration()
+        val effective = DikcizContextModes.effectiveGestures(configuration)
+        return with(DikcizGesturesCodec) { effective.toResultJson() }
+            .put(
+                "base",
+                with(DikcizGesturesCodec) {
+                    configuration.gestures.toResultJson()
+                },
+            )
+            .put(
+                "overrideSource",
+                when {
+                    DikcizContextModes.activeMode(configuration)
+                        ?.gestureMappings != null -> "contextMode"
+                    DikcizProfiles.activeProfile(configuration)
+                        .gestureMappings != null -> "profile"
+                    else -> "base"
+                },
+            )
+            .put("configRevision", t4Revision(configuration))
+    }
+
+    private fun gesturesUpdateAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject {
+        val patch = command.request.getJSONObject(
+            DikcizAutomationControlPlane.KEY_PATCH,
+        )
+        val (_, updated) = t4Mutate(command, "gesturesUpdate") { configuration ->
+            configuration.copy(
+                gestures = DikcizGesturesCodec.applyPatch(
+                    configuration.gestures, patch,
+                    DikcizAutomationControlPlane.KEY_PATCH,
+                ),
+            )
+        }
+        return gesturesGetAutomation()
+            .put("state", "applied")
+            .put(
+                KEY_DOWNGRADE_WARNING,
+                "launcher.gestures is preserved but ignored by builds " +
+                    "before 0.44.0, which keep the fixed swipe-up drawer.",
+            )
+            .put("configRevision", t4Revision(updated))
+    }
+
+    private fun searchProvidersGetAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject {
+        val configuration = t4Configuration()
+        return DikcizSearchProvidersCodec.resultJson(
+            applicationContext,
+            configuration.searchProviders,
+            DikcizSearchProviderStore.read(applicationContext),
+            includePrivateDetails =
+                DikcizActorPipeline.maySeeSearchPrivateState(command.actor),
+        ).put("configRevision", t4Revision(configuration))
+    }
+
+    private fun searchProvidersUpdateAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject {
+        val patch = command.request.getJSONObject(
+            DikcizAutomationControlPlane.KEY_PATCH,
+        )
+        var privateState: DikcizSearchProviderPrivateState? = null
+        val (_, updated) = t4Mutate(
+            command, "searchProvidersUpdate",
+        ) { configuration ->
+            val result = DikcizSearchProvidersCodec.applyPatch(
+                configuration.searchProviders,
+                DikcizSearchProviderStore.read(applicationContext),
+                patch,
+                DikcizAutomationControlPlane.KEY_PATCH,
+            )
+            privateState = result.privateState
+            configuration.copy(searchProviders = result.configuration)
+        }
+        // Private state is written only after the config revision
+        // committed; a failed private write is reported, not hidden.
+        val privateWritten = privateState?.let {
+            DikcizSearchProviderStore.write(applicationContext, it)
+        }
+        return searchProvidersGetAutomation(command)
+            .put("state", "applied")
+            .put(
+                "privateStateWritten",
+                privateWritten ?: JSONObject.NULL,
+            )
+            .put(
+                KEY_DOWNGRADE_WARNING,
+                "launcher.searchProviders is preserved but ignored by " +
+                    "builds before 0.44.0.",
+            )
+            .put("configRevision", t4Revision(updated))
+    }
+
+    private fun searchAppCandidates(
+        configuration: HomeConfiguration,
+    ): List<DikcizSearchProviders.AppCandidate> {
+        val hidden = configuration.frecency.hiddenPackages
+        val (scores, pins) = frecencyScoresByPackage()
+        return launchableApps()
+            .filter { it.component.packageName !in hidden }
+            .map { application ->
+                DikcizSearchProviders.AppCandidate(
+                    label = application.label,
+                    component = application.component.flattenToString(),
+                    packageName = application.component.packageName,
+                    score = scores[application.component.packageName] ?: 0.0,
+                    pinned = application.component.packageName in pins,
+                )
+            }
+    }
+
+    private fun searchProvidersQueryAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject {
+        val configuration = t4Configuration()
+        val query = command.request.getString(
+            DikcizAutomationControlPlane.KEY_QUERY,
+        )
+        val limit = command.request.optInt(
+            DikcizAutomationControlPlane.KEY_LIMIT, 30,
+        )
+        val outcome = DikcizSearchProviders.query(
+            applicationContext,
+            configuration.searchProviders,
+            DikcizSearchProviderStore.read(applicationContext),
+            query,
+            searchAppCandidates(configuration),
+            limit,
+            includeKinds =
+                DikcizActorPipeline.searchProviderKinds(command.actor),
+        )
+        return JSONObject()
+            .put("query", query)
+            .put(
+                "results",
+                JSONArray(outcome.results.map(DikcizSearchResult::toJson)),
+            )
+            .put("providers", outcome.providerStatus)
+    }
+
+    private fun searchProviderExecuteAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject {
+        val configuration = t4Configuration()
+        val providerId = command.request.getString(
+            DikcizAutomationControlPlane.KEY_PROVIDER_ID,
+        )
+        val actionId = command.request.getString(
+            DikcizAutomationControlPlane.KEY_ACTION_ID,
+        )
+        val provider = configuration.searchProviders.provider(providerId)
+            ?: throw launcherFailure(
+                "provider_not_found", "Search provider does not exist",
+            )
+        // Kind authority re-checked at execute time (N1): a caller
+        // without contacts/files authority cannot execute those
+        // kinds even with a guessed action id.
+        val kinds = DikcizActorPipeline.searchProviderKinds(command.actor)
+        if (kinds != null && provider.kind !in kinds) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "search provider kind ${provider.kind.persistedValue} " +
+                    "requires its data grant",
+            )
+        }
+        val hidden = configuration.frecency.hiddenPackages
+        return DikcizSearchProviders.execute(
+            applicationContext,
+            provider,
+            DikcizSearchProviderStore.read(applicationContext),
+            actionId,
+            command.request.optString(
+                DikcizAutomationControlPlane.KEY_QUERY,
+            ).takeIf { it.isNotBlank() },
+        ) { component ->
+            // Hidden apps stay hidden on this surface too.
+            component.packageName !in hidden &&
+                launchExplicitComponent(component)
+        }
+    }
+
+    private fun profilesListAutomation(): JSONObject =
+        DikcizProfilesCodec.resultJson(t4Configuration())
+            .put("configRevision", t4Revision(t4Configuration()))
+
+    private fun profileSwitchAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject {
+        val profileId = command.request.getString(
+            DikcizAutomationControlPlane.KEY_PROFILE_ID,
+        )
+        val dryRun = command.request.optBoolean(
+            DikcizAutomationControlPlane.KEY_DRY_RUN, false,
+        )
+        if (dryRun) {
+            val configuration = t4Configuration()
+            val diff = DikcizProfiles.switchDiff(configuration, profileId)
+                ?: throw launcherFailure(
+                    "profile_not_found", "Layout profile does not exist",
+                )
+            return JSONObject()
+                .put("state", "dry_run")
+                .put("dryRun", true)
+                .put("diff", diff)
+                .put("configRevision", t4Revision(configuration))
+        }
+        var diff: JSONObject? = null
+        val (before, updated) = t4Mutate(
+            command, "profileSwitch $profileId",
+        ) { configuration ->
+            diff = DikcizProfiles.switchDiff(configuration, profileId)
+            DikcizProfiles.applySwitch(configuration, profileId)
+                ?: throw launcherFailure(
+                    "profile_not_found", "Layout profile does not exist",
+                )
+        }
+        if (DikcizProfiles.activeProfile(before).id != profileId) {
+            DikcizChangeFeed.profileChanged(
+                applicationContext, t4ActorLabel(command), profileId,
+            )
+        }
+        return profilesListAutomation()
+            .put("state", "applied")
+            .put("dryRun", false)
+            .put("diff", diff ?: JSONObject.NULL)
+            .put("configRevision", t4Revision(updated))
+    }
+
+    private fun profilesUpdateAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject {
+        val patch = command.request.getJSONObject(
+            DikcizAutomationControlPlane.KEY_PATCH,
+        )
+        val (before, updated) = t4Mutate(
+            command, "profilesUpdate",
+        ) { configuration ->
+            val profiles = DikcizProfilesCodec.applyPatch(
+                configuration, patch,
+                DikcizAutomationControlPlane.KEY_PATCH,
+            )
+            // A mode pointing at a deleted profile would strand
+            // activation; reject with the mode named.
+            val profileIds = profiles.profiles.map { it.id }.toSet()
+            val dangling = configuration.contextModes.modes
+                .firstOrNull {
+                    it.profileId != null && it.profileId !in profileIds
+                }
+            if (dangling != null) {
+                throw automationFailure(
+                    "context mode ${dangling.id} references profile " +
+                        "${dangling.profileId}; update or delete that " +
+                        "mode first",
+                )
+            }
+            var next = configuration.copy(profiles = profiles)
+            if (patch.has("activeProfileId")) {
+                next = DikcizProfiles.applySwitch(
+                    next, profiles.activeProfileId
+                        ?: DikcizProfiles.activeProfile(next).id,
+                ) ?: next
+            }
+            next
+        }
+        val activeId = DikcizProfiles.activeProfile(updated).id
+        if (DikcizProfiles.activeProfile(before).id != activeId) {
+            DikcizChangeFeed.profileChanged(
+                applicationContext, t4ActorLabel(command), activeId,
+            )
+        }
+        return profilesListAutomation()
+            .put("state", "applied")
+            .put(
+                KEY_DOWNGRADE_WARNING,
+                "launcher.profiles is preserved but ignored by builds " +
+                    "before 0.44.0, which page through every page.",
+            )
+            .put("configRevision", t4Revision(updated))
+    }
+
+    private fun contextModesGetAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject {
+        val configuration = t4Configuration()
+        return DikcizContextModesCodec.resultJson(
+            applicationContext,
+            configuration,
+            includeTriggerDetails =
+                DikcizActorPipeline.maySeeTriggerValues(command.actor),
+        ).put("configRevision", t4Revision(configuration))
+    }
+
+    private fun contextModesUpdateAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject {
+        val patch = command.request.getJSONObject(
+            DikcizAutomationControlPlane.KEY_PATCH,
+        )
+        var upserts: List<DikcizContextMode> = emptyList()
+        val (_, updated) = t4Mutate(
+            command, "contextModesUpdate",
+        ) { configuration ->
+            val deletions = patch.optJSONArray("delete")
+            val activeId = configuration.contextModes.activeModeId
+            if (activeId != null && deletions != null &&
+                (0 until deletions.length()).any {
+                    deletions.optString(it) == activeId
+                }
+            ) {
+                throw automationFailure(
+                    "cannot delete the active context mode $activeId; " +
+                        "deactivate it first",
+                )
+            }
+            val (modes, saved) = DikcizContextModesCodec.applyPatch(
+                configuration.contextModes, patch,
+                DikcizAutomationControlPlane.KEY_PATCH,
+            )
+            DikcizContextModesCodec.validateAgainstProfiles(
+                modes,
+                DikcizProfiles.effectiveProfiles(configuration)
+                    .map { it.id }.toSet(),
+                DikcizAutomationControlPlane.KEY_PATCH,
+            )
+            upserts = saved
+            configuration.copy(contextModes = modes)
+        }
+        // Owner command save pins the exact mode documents for DND
+        // application (P1). A scoped token with edit.v5 is an owner
+        // delegate for this surface; config-file edits never pin.
+        if (upserts.isNotEmpty()) {
+            DikcizContextModeStateStore.pinModes(
+                applicationContext, upserts,
+            )
+        }
+        return contextModesGetAutomation(command)
+            .put("state", "applied")
+            .put(
+                KEY_DOWNGRADE_WARNING,
+                "launcher.contextModes is preserved but ignored by " +
+                    "builds before 0.44.0.",
+            )
+            .put("configRevision", t4Revision(updated))
+    }
+
+    private fun contextModeActivateAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject {
+        val modeId = command.request.optString(
+            DikcizAutomationControlPlane.KEY_MODE_ID,
+        ).takeIf { it.isNotBlank() }
+        val dryRun = command.request.optBoolean(
+            DikcizAutomationControlPlane.KEY_DRY_RUN, false,
+        )
+        if (dryRun) {
+            val configuration = t4Configuration()
+            val plan = DikcizContextModeActivation.plan(
+                applicationContext, configuration, modeId,
+            ) ?: throw launcherFailure(
+                "context_mode_not_found", "Context mode does not exist",
+            )
+            return JSONObject()
+                .put("state", "dry_run")
+                .put("dryRun", true)
+                .put("modeId", modeId ?: JSONObject.NULL)
+                .put(
+                    "activeProfileId",
+                    DikcizProfiles.activeProfile(
+                        plan.updatedConfiguration,
+                    ).id,
+                )
+                .put(
+                    "dndFilterToSet",
+                    plan.dndFilterToSet?.persistedValue ?: JSONObject.NULL,
+                )
+                .put(
+                    "dndSkippedReason",
+                    plan.dndSkippedReason ?: JSONObject.NULL,
+                )
+                .put(
+                    "restoreDndFilter",
+                    plan.restoreDndFilter?.persistedValue ?: JSONObject.NULL,
+                )
+                .put("configRevision", t4Revision(configuration))
+        }
+        var plan: DikcizModeActivationPlan? = null
+        val (_, updated) = t4Mutate(
+            command, "contextModeActivate ${modeId ?: "none"}",
+        ) { configuration ->
+            val computed = DikcizContextModeActivation.plan(
+                applicationContext, configuration, modeId,
+            ) ?: throw launcherFailure(
+                "context_mode_not_found", "Context mode does not exist",
+            )
+            plan = computed
+            computed.updatedConfiguration
+        }
+        val overrideMinutes = if (command.request.has(
+                DikcizAutomationControlPlane.KEY_OVERRIDE_MINUTES,
+            )
+        ) {
+            command.request.getInt(
+                DikcizAutomationControlPlane.KEY_OVERRIDE_MINUTES,
+            )
+        } else {
+            DikcizContextModeActivation.DEFAULT_MANUAL_OVERRIDE_MINUTES
+        }
+        val sideEffects = DikcizContextModeActivation.applySideEffects(
+            applicationContext, checkNotNull(plan),
+            manual = true, manualOverrideMinutes = overrideMinutes,
+        )
+        DikcizChangeFeed.contextModeChanged(
+            applicationContext, t4ActorLabel(command), modeId, "manual",
+        )
+        return contextModesGetAutomation(command)
+            .put("state", "applied")
+            .put("dryRun", false)
+            .put("activation", sideEffects)
+            .put("configRevision", t4Revision(updated))
+    }
+
+    private fun dndGetAutomation(): JSONObject =
+        DikcizDnd.document(applicationContext)
+
+    private fun dndSetAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject {
+        val filter = checkNotNull(
+            DikcizDndFilter.fromPersistedValue(
+                command.request.getString(
+                    DikcizAutomationControlPlane.KEY_FILTER,
+                ),
+            ),
+        )
+        return DikcizDnd.setFilter(applicationContext, filter)
     }
 
     private fun listenerKeepaliveDocument(): JSONObject {
@@ -10153,6 +10740,55 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             runAppActionFromUI(application, DikcizAppActionType.Launch)
         }
+        appDrawer.providerResultsProvider = { query ->
+            val configuration = homeConfiguration
+            if (configuration == null) {
+                emptyList()
+            } else {
+                DikcizSearchProviders.query(
+                    applicationContext,
+                    configuration.searchProviders,
+                    DikcizSearchProviderStore.read(applicationContext),
+                    query,
+                    emptyList(),
+                    limit = 12,
+                    includeKinds = DikcizSearchProviderKind.entries
+                        .filter { it != DikcizSearchProviderKind.Apps }
+                        .toSet(),
+                ).results
+            }
+        }
+        appDrawer.onProviderResultRequested = { result, query ->
+            val configuration = homeConfiguration
+            val provider = configuration?.searchProviders
+                ?.provider(result.providerId)
+            if (configuration != null && provider != null) {
+                val outcome = DikcizSearchProviders.execute(
+                    applicationContext,
+                    provider,
+                    DikcizSearchProviderStore.read(applicationContext),
+                    result.actionId,
+                    query,
+                ) { component ->
+                    component.packageName !in
+                        configuration.frecency.hiddenPackages &&
+                        launchExplicitComponent(component)
+                }
+                when (outcome.optString("outcome")) {
+                    "launched" -> closeAppDrawer()
+                    "unsupported" -> Toast.makeText(
+                        this,
+                        "File results are informational; open via " +
+                            "a file manager",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    else -> Toast.makeText(
+                        this, "Search result unavailable",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
         appDrawer.onActionsRequested = ::showAppDrawerActions
         appDrawer.onRowBound = { application, row, actionsButton ->
             registerAutomationView(drawerAppSemanticID(application), row)
@@ -10416,7 +11052,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      */
     private fun refreshDock() {
         val configuration = homeConfiguration ?: return
-        val chrome = configuration.chrome
+        // Effective dock: context mode over profile over chrome.
+        val chrome = DikcizContextModes.effectiveChrome(configuration)
         if (isSafeMode || chrome.dockMode == DikcizDockMode.Static) {
             dockRefreshGeneration += 1
             dockRefreshPending = false
@@ -10559,6 +11196,282 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             onSelected = { launchExplicitComponent(component) },
             onLongPressed = { showAppDrawerActions(application) },
         )
+    }
+
+    /** Gesture context from real view bounds (T4 precedence). */
+    private fun homeGestureContext(rawX: Float, rawY: Float): DikcizGestureContext {
+        val configuration = homeConfiguration
+        fun contains(view: View): Boolean {
+            if (view.visibility != View.VISIBLE || view.width <= 0 ||
+                view.height <= 0
+            ) {
+                return false
+            }
+            val location = IntArray(2)
+            view.getLocationOnScreen(location)
+            return rawX >= location[0] && rawX < location[0] + view.width &&
+                rawY >= location[1] && rawY < location[1] + view.height
+        }
+        val bounds = homeGestureActivationBounds()
+        val bottomZone = bounds != null &&
+            rawY >= bounds.bottom - densityPixels(
+                DikcizHomeGestureDetector.ACTIVATION_HEIGHT_DP,
+            )
+        var startOnWidget = false
+        if (::widgetContainer.isInitialized) {
+            for (index in 0 until widgetContainer.childCount) {
+                val child = widgetContainer.getChildAt(index)
+                if (child.visibility == View.VISIBLE && contains(child)) {
+                    startOnWidget = true
+                    break
+                }
+            }
+        }
+        val columns = configuration?.pagesByColumn().orEmpty()
+        val selected = configuration?.selectedPage()
+        val columnIndex = if (configuration != null && selected != null) {
+            configuration.columnIndex(selected)
+        } else {
+            0
+        }
+        val keyguard = getSystemService(
+            android.app.KeyguardManager::class.java,
+        )
+        return DikcizGestureContext(
+            drawerOpen = !::appDrawer.isInitialized || appDrawer.isOpen,
+            dialogOpen = activeDialog != null || isConfigurationErrorVisible,
+            safeMode = isSafeMode,
+            editing = activeWidgetEdit != null ||
+                activeWidgetResize != null || activeWidgetMove != null ||
+                pendingWidgetMove?.isMoveReady == true ||
+                armedWidgetMoveID != null,
+            keyguardLocked = keyguard?.isKeyguardLocked == true,
+            startOnDock = ::dockView.isInitialized && contains(dockView),
+            startOnCards = ::agentCardsContainer.isInitialized &&
+                contains(agentCardsContainer),
+            startOnChrome = (::launcherControl.isInitialized &&
+                contains(launcherControl)) ||
+                (::bottomChromeRow.isInitialized && contains(bottomChromeRow)) ||
+                (::horizontalPageIndicator.isInitialized &&
+                    contains(horizontalPageIndicator)) ||
+                (::verticalPageIndicator.isInitialized &&
+                    contains(verticalPageIndicator)),
+            startOnWidget = startOnWidget,
+            startInBottomZone = bottomZone,
+            hasPageToLeft = columnIndex > 0,
+            hasPageToRight = columnIndex < columns.size - 1,
+        )
+    }
+
+    /** Execute one resolved gesture action (owner touch, T4). */
+    private fun performGestureAction(
+        gesture: DikcizGesture,
+        action: DikcizGestureAction,
+    ) {
+        val configuration = homeConfiguration ?: return
+        when (action.kind) {
+            DikcizGestureActionKind.None -> Unit
+            DikcizGestureActionKind.OpenDrawer ->
+                openAppDrawer(DRAWER_SOURCE_GESTURE)
+            DikcizGestureActionKind.OpenSearch -> {
+                openAppDrawer(DRAWER_SOURCE_GESTURE)
+                appDrawer.searchInput.requestFocus()
+            }
+            DikcizGestureActionKind.SelectPage ->
+                action.pageId?.let { selectPage(it) }
+            DikcizGestureActionKind.SwitchProfile -> {
+                val profileId = action.profileId ?: return
+                val command = DikcizAutomationCommand(
+                    DikcizAutomationControlPlane.TYPE_PROFILE_SWITCH,
+                    JSONObject().put(
+                        DikcizAutomationControlPlane.KEY_PROFILE_ID,
+                        profileId,
+                    ),
+                    actor = DikcizActor(
+                        DikcizActorKind.Gesture, gesture.persistedValue,
+                    ),
+                )
+                runCatching { profileSwitchAutomation(command) }
+                    .onFailure {
+                        Toast.makeText(
+                            this, "Profile unavailable",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+            }
+            DikcizGestureActionKind.LaunchApp -> {
+                val component = action.component
+                    ?.let(ComponentName::unflattenFromString) ?: return
+                if (component.packageName in
+                    configuration.frecency.hiddenPackages
+                ) {
+                    Toast.makeText(
+                        this, R.string.dikciz_unavailable_app,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    return
+                }
+                launchExplicitComponent(component)
+            }
+            DikcizGestureActionKind.ToggleDnd -> {
+                val result = DikcizDnd.toggle(applicationContext)
+                val message = when (result.optString("outcome")) {
+                    "applied", "requested" ->
+                        "Do Not Disturb: ${result.optString("filter")}"
+                    "permission_required" ->
+                        "Grant Do Not Disturb access in Settings first"
+                    else -> "Do Not Disturb unavailable"
+                }
+                Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+            }
+            DikcizGestureActionKind.RunScript -> {
+                val scriptId = action.scriptId ?: return
+                // Revalidated at fire time: enabled, manual
+                // subscription + policy, and activation-pinned.
+                val script = configuration.scripts
+                    .firstOrNull { it.id == scriptId }
+                val automationScript = configuration.automation.scripts
+                    .firstOrNull { it.scriptID == scriptId }
+                val policy = automationScript?.let {
+                    configuration.automation.policy(it.policyID)
+                }
+                val allowed = script?.enabled == true &&
+                    automationScript?.enabled == true &&
+                    automationScript.subscriptions.any {
+                        it.event == DikcizAutomationEventType.Manual
+                    } &&
+                    policy?.enabled == true &&
+                    DikcizAutomationCapability.ManualTrigger in
+                    policy.capabilities &&
+                    DikcizActivationPins.isScriptActive(
+                        applicationContext, configuration, scriptId,
+                    )
+                if (allowed) {
+                    DikcizAutomationEventBus.enqueueManualTrigger(
+                        applicationContext, scriptId,
+                    )
+                } else {
+                    Toast.makeText(
+                        this, "Script unavailable or not activated",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+            DikcizGestureActionKind.ActivateContextMode -> {
+                val command = DikcizAutomationCommand(
+                    DikcizAutomationControlPlane.TYPE_CONTEXT_MODE_ACTIVATE,
+                    JSONObject().apply {
+                        action.modeId?.let {
+                            put(
+                                DikcizAutomationControlPlane.KEY_MODE_ID,
+                                it,
+                            )
+                        }
+                    },
+                    actor = DikcizActor(
+                        DikcizActorKind.Gesture, gesture.persistedValue,
+                    ),
+                )
+                runCatching { contextModeActivateAutomation(command) }
+                    .onFailure {
+                        Toast.makeText(
+                            this, "Context mode unavailable",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+            }
+        }
+    }
+
+    /**
+     * Trigger evaluation fallback (resume / config load): the
+     * automation service evaluates periodically while running; this
+     * covers service-not-running and just-resumed cases. Quiet: no
+     * toast; journal metadata event only. No-change decisions write
+     * nothing except dwell bookkeeping.
+     */
+    private fun evaluateContextModes(reason: String) {
+        if (isSafeMode) return
+        val configuration = homeConfiguration ?: return
+        if (configuration.contextModes.modes.none {
+                it.enabled && it.triggers.isNotEmpty()
+            } && configuration.contextModes.activeModeId == null
+        ) {
+            return
+        }
+        val snapshot = DikcizContextModes.snapshot(applicationContext)
+        val state = DikcizContextModeStateStore.read(applicationContext)
+        val decision = DikcizContextEvaluator.evaluate(
+            configuration.contextModes, snapshot, state,
+        )
+        if (decision.triggerFalseSinceMilliseconds != null &&
+            decision.triggerFalseSinceMilliseconds !=
+            state.triggerFalseSinceMilliseconds &&
+            decision.activateModeId == null && !decision.deactivate
+        ) {
+            DikcizContextModeStateStore.write(
+                applicationContext,
+                state.copy(
+                    triggerFalseSinceMilliseconds =
+                        decision.triggerFalseSinceMilliseconds,
+                ),
+            )
+        }
+        val targetModeId = when {
+            decision.activateModeId != null -> decision.activateModeId
+            decision.deactivate -> null
+            else -> return
+        }
+        if (targetModeId == configuration.contextModes.activeModeId) return
+        var plan: DikcizModeActivationPlan? = null
+        val command = DikcizAutomationCommand(
+            DikcizAutomationControlPlane.TYPE_CONTEXT_MODE_ACTIVATE,
+            JSONObject(),
+            actor = DikcizActor.system("contextModes:$reason"),
+        )
+        val applied = runCatching {
+            t4Mutate(command, "contextModeAuto ${targetModeId ?: "none"}") {
+                current ->
+                // Re-evaluate against stored config inside the lock:
+                // a concurrent manual switch wins.
+                val freshState = DikcizContextModeStateStore.read(
+                    applicationContext,
+                )
+                val fresh = DikcizContextEvaluator.evaluate(
+                    current.contextModes,
+                    DikcizContextModes.snapshot(applicationContext),
+                    freshState,
+                )
+                val freshTarget = when {
+                    fresh.activateModeId != null -> fresh.activateModeId
+                    fresh.deactivate -> null
+                    else -> current.contextModes.activeModeId
+                }
+                if (freshTarget == current.contextModes.activeModeId) {
+                    // No change under the lock: abort without saving
+                    // a no-op revision or undo entry.
+                    throw DikcizAutomationRequestException(
+                        "context_no_change", "No context change",
+                    )
+                } else {
+                    val computed = DikcizContextModeActivation.plan(
+                        applicationContext, current, freshTarget,
+                    )
+                    plan = computed
+                    computed?.updatedConfiguration ?: current
+                }
+            }
+        }.isSuccess
+        val computedPlan = plan
+        if (applied && computedPlan != null) {
+            DikcizContextModeActivation.applySideEffects(
+                applicationContext, computedPlan, manual = false,
+            )
+            DikcizChangeFeed.contextModeChanged(
+                applicationContext, "system:contextModes",
+                computedPlan.modeId, decision.reason,
+            )
+        }
     }
 
     private fun homeGestureActivationBounds(): Rect? {
@@ -14876,10 +15789,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             } else {
                 currentConfiguration.homePageID
             }
-            currentConfiguration.copy(
-                homePageID = homePageID,
-                selectedPageID = selectedPageID,
-                pages = remainingPages,
+            DikcizProfiles.withPageRemoved(
+                currentConfiguration.copy(
+                    homePageID = homePageID,
+                    selectedPageID = selectedPageID,
+                    pages = remainingPages,
+                ),
+                page.id,
             )
         }) {
             dikcizLogger.info(
@@ -15042,7 +15958,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 val shifted = currentConfiguration
                     .pageRailInsertion(selectedPage, axis, side)
                     .pages
-                currentConfiguration.copy(selectedPageID = page.id, pages = shifted + page)
+                DikcizProfiles.withPageAddedToActiveProfile(
+                    currentConfiguration.copy(
+                        selectedPageID = page.id, pages = shifted + page,
+                    ),
+                    page.id,
+                )
             }
         ) {
             return

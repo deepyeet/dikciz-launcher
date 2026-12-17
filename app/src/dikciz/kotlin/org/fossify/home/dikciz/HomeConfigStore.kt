@@ -319,6 +319,10 @@ internal class HomeConfigStore(
             nativeGrid = bundledConfiguration.nativeGrid,
             chrome = bundledConfiguration.chrome,
             frecency = bundledConfiguration.frecency,
+            gestures = bundledConfiguration.gestures,
+            searchProviders = bundledConfiguration.searchProviders,
+            profiles = bundledConfiguration.profiles,
+            contextModes = bundledConfiguration.contextModes,
             pages = bundledConfiguration.pages,
             scripts = resetScripts(
                 currentScripts = currentConfiguration.scripts,
@@ -1546,11 +1550,26 @@ internal class HomeConfigStore(
                 CONFIGURATION_FILE_NAME,
             ),
             launcherNamespaces = launcher.copyNamespacesExcept(
-                setOf(HOME_NAMESPACE_KEY, DikcizChromeCodec.CHROME_KEY, DikcizFrecencyCodec.FRECENCY_KEY),
+                setOf(
+                    HOME_NAMESPACE_KEY, DikcizChromeCodec.CHROME_KEY,
+                    DikcizFrecencyCodec.FRECENCY_KEY,
+                    DikcizGesturesCodec.GESTURES_KEY,
+                    DikcizSearchProvidersCodec.SEARCH_PROVIDERS_KEY,
+                    DikcizProfilesCodec.PROFILES_KEY,
+                    DikcizContextModesCodec.CONTEXT_MODES_KEY,
+                ),
                 LAUNCHER_NAMESPACE_KEY,
             ),
             chrome = DikcizChromeCodec.parseOptional(launcher, LAUNCHER_NAMESPACE_KEY),
             frecency = DikcizFrecencyCodec.parseOptional(launcher, LAUNCHER_NAMESPACE_KEY),
+            gestures = DikcizGesturesCodec.parseOptional(launcher, LAUNCHER_NAMESPACE_KEY),
+            searchProviders = DikcizSearchProvidersCodec.parseOptional(
+                launcher, LAUNCHER_NAMESPACE_KEY,
+            ),
+            profiles = DikcizProfilesCodec.parseOptional(launcher, LAUNCHER_NAMESPACE_KEY),
+            contextModes = DikcizContextModesCodec.parseOptional(
+                launcher, LAUNCHER_NAMESPACE_KEY,
+            ),
             launcherBackground = DikcizLauncherBackgroundCodec.parseOptional(
                 home,
                 "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY",
@@ -2531,6 +2550,33 @@ internal class HomeConfigStore(
             configuration.frecency,
             "$LAUNCHER_NAMESPACE_KEY.${DikcizFrecencyCodec.FRECENCY_KEY}",
         )
+        DikcizGesturesCodec.validate(
+            configuration.gestures,
+            "$LAUNCHER_NAMESPACE_KEY.${DikcizGesturesCodec.GESTURES_KEY}",
+        )
+        DikcizSearchProvidersCodec.validate(
+            configuration.searchProviders,
+            "$LAUNCHER_NAMESPACE_KEY.${DikcizSearchProvidersCodec.SEARCH_PROVIDERS_KEY}",
+        )
+        DikcizProfilesCodec.validate(
+            configuration.profiles,
+            "$LAUNCHER_NAMESPACE_KEY.${DikcizProfilesCodec.PROFILES_KEY}",
+        )
+        DikcizProfilesCodec.validateAgainstPages(
+            configuration.profiles,
+            configuration.pages.map(HomePage::id).toSet(),
+            "$LAUNCHER_NAMESPACE_KEY.${DikcizProfilesCodec.PROFILES_KEY}",
+        )
+        DikcizContextModesCodec.validate(
+            configuration.contextModes,
+            "$LAUNCHER_NAMESPACE_KEY.${DikcizContextModesCodec.CONTEXT_MODES_KEY}",
+        )
+        DikcizContextModesCodec.validateAgainstProfiles(
+            configuration.contextModes,
+            DikcizProfiles.effectiveProfiles(configuration)
+                .map(DikcizLayoutProfile::id).toSet(),
+            "$LAUNCHER_NAMESPACE_KEY.${DikcizContextModesCodec.CONTEXT_MODES_KEY}",
+        )
         validateNamespaces(configuration.rootNamespaces, CONFIGURATION_FILE_NAME)
         validateNamespaces(configuration.launcherNamespaces, LAUNCHER_NAMESPACE_KEY)
         if (configuration.pages.size !in MINIMUM_PAGE_COUNT..configuration.limits.maxPages) {
@@ -3018,6 +3064,26 @@ internal class HomeConfigStore(
                         DikcizFrecencyCodec.FRECENCY_KEY,
                         with(DikcizFrecencyCodec) { configuration.frecency.toJson() },
                     )
+                    put(
+                        DikcizGesturesCodec.GESTURES_KEY,
+                        with(DikcizGesturesCodec) { configuration.gestures.toJson() },
+                    )
+                    put(
+                        DikcizSearchProvidersCodec.SEARCH_PROVIDERS_KEY,
+                        with(DikcizSearchProvidersCodec) {
+                            configuration.searchProviders.toJson()
+                        },
+                    )
+                    put(
+                        DikcizProfilesCodec.PROFILES_KEY,
+                        with(DikcizProfilesCodec) { configuration.profiles.toJson() },
+                    )
+                    put(
+                        DikcizContextModesCodec.CONTEXT_MODES_KEY,
+                        with(DikcizContextModesCodec) {
+                            configuration.contextModes.toJson()
+                        },
+                    )
                 },
             )
         }
@@ -3059,6 +3125,26 @@ internal class HomeConfigStore(
                     put(
                         DikcizFrecencyCodec.FRECENCY_KEY,
                         with(DikcizFrecencyCodec) { configuration.frecency.toJson() },
+                    )
+                    put(
+                        DikcizGesturesCodec.GESTURES_KEY,
+                        with(DikcizGesturesCodec) { configuration.gestures.toJson() },
+                    )
+                    put(
+                        DikcizSearchProvidersCodec.SEARCH_PROVIDERS_KEY,
+                        with(DikcizSearchProvidersCodec) {
+                            configuration.searchProviders.toJson()
+                        },
+                    )
+                    put(
+                        DikcizProfilesCodec.PROFILES_KEY,
+                        with(DikcizProfilesCodec) { configuration.profiles.toJson() },
+                    )
+                    put(
+                        DikcizContextModesCodec.CONTEXT_MODES_KEY,
+                        with(DikcizContextModesCodec) {
+                            configuration.contextModes.toJson()
+                        },
                     )
                 },
             )

@@ -82,6 +82,14 @@ internal object DikcizRemotePolicy {
     const val PERMISSION_LAUNCHER_READ_V3 = "launcher.read.v3"
     const val PERMISSION_LAUNCHER_EDIT_V4 = "launcher.edit.v4"
     const val PERMISSION_APPS_READ_V3 = "apps.read.v3"
+    // T4 bundles are new IDs (G1): existing holders gain nothing.
+    // Search execution/query and DND set are explicit-grant only:
+    // query can reach contacts/files, execute launches intents, and
+    // DND set changes interruption state device-wide.
+    const val PERMISSION_LAUNCHER_READ_V4 = "launcher.read.v4"
+    const val PERMISSION_LAUNCHER_EDIT_V5 = "launcher.edit.v5"
+    const val PERMISSION_DEVICE_READ_V2 = "device.read.v2"
+    const val PERMISSION_EVENTS_READ_V3 = "events.read.v3"
     const val ACTION_CATALOG = "catalog"
     const val ACTION_LIST = "list"
     const val ACTION_CREATE = "create"
@@ -179,6 +187,25 @@ internal object DikcizRemotePolicy {
         grant(PERMISSION_APPS_READ_V3, "Read installed apps, intent catalogue, frecency explain and usage analytics", "Everything apps.read.v2 permits, plus per-app frecency score breakdowns with dikciz_frecency_explain, aggregate usage analytics with dikciz_usage_analytics, app catalogue sort=frecency, and catalogue/explain/analytics includeHidden. Usage-derived behaviour data and hidden-app existence are sensitive: apps.read and apps.read.v2 do not include them. Analytics are aggregates only; no raw usage events are returned.",
             "dikciz_app_catalogue", "dikciz_app_icon", "dikciz_package_info", "dikciz_intent_catalogue",
             "dikciz_frecency_explain", "dikciz_usage_analytics"),
+        grant(PERMISSION_LAUNCHER_READ_V4, "Read launcher structure, chrome, frecency, gestures, search providers, profiles and context modes", "Everything launcher.read.v3 permits, plus reading gesture mappings, the search provider registry (provider kinds, order, privacy classes and custom action titles; file roots and the web template are redacted for bundle holders), layout profiles and context modes (trigger kinds only; SSID and location values are redacted for bundle holders). Search query/execute are not included.",
+            "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue", "dikciz_app_catalogue", "dikciz_config_validate", "dikciz_chrome_get", "dikciz_frecency_get",
+            "dikciz_gestures_get", "dikciz_search_providers_get", "dikciz_profiles_list", "dikciz_context_modes_get"),
+        grant(PERMISSION_LAUNCHER_EDIT_V5, "Edit launcher structure, gestures, search providers, profiles and context modes", "Everything launcher.edit.v4 permits, plus reading and updating gesture mappings, the search provider registry, layout profiles (including switching) and context modes (including manual activation). Custom search actions, file roots and the web template are private state writable only through this update; DND set and search query/execute are not included. launcher.edit through launcher.edit.v4 are unchanged.",
+            "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue", "dikciz_app_catalogue", "dikciz_config_validate",
+            "dikciz_page_manage", "dikciz_widget_manage", "dikciz_theme_apply", "dikciz_provider_manage",
+            "dikciz_add_widget", "dikciz_grid_set", "dikciz_widget_move", "dikciz_widget_resize", "dikciz_select_page",
+            "dikciz_chrome_get", "dikciz_chrome_set", "dikciz_layout_apply",
+            "dikciz_frecency_get", "dikciz_frecency_update",
+            "dikciz_gestures_get", "dikciz_gestures_update",
+            "dikciz_search_providers_get", "dikciz_search_providers_update",
+            "dikciz_profiles_list", "dikciz_profile_switch", "dikciz_profiles_update",
+            "dikciz_context_modes_get", "dikciz_context_modes_update",
+            "dikciz_context_mode_activate"),
+        grant(PERMISSION_DEVICE_READ_V2, "Read device measurements and Do Not Disturb state", "Everything device.read permits, plus reading the Do Not Disturb interruption filter and whether notification-policy access is granted, with dikciz_dnd_get. Setting DND is not included; it needs the explicit command.dndSet grant and owner-granted notification-policy access.",
+            "dikciz_device_state", "dikciz_audio_devices", "dikciz_camera_list", "dikciz_camera_capabilities", "dikciz_dnd_get"),
+        grant(PERMISSION_EVENTS_READ_V3, "Read the change feed including profile and context-mode changes", "Everything events.read.v2 permits, plus profileChanged and contextModeChanged journal-always metadata (profile/mode ids, actor and reason only; never trigger values or mode composition). events.read and events.read.v2 never receive the T4 types; holding legacy plus v2 plus v3 reads the full journal.",
+            "dikciz_event_journal_status", "dikciz_event_journal_read", "dikciz_event_consumer_read",
+            "dikciz_event_consumer_ack", "dikciz_event_consumers_list", "dikciz_event_consumer_forget"),
         grant(PERMISSION_LAUNCHER_SAFE_MODE, "Restart into safe mode", "Restart Frecency into safe mode only (restart with safeMode true). Does not permit a plain restart, leaving safe mode, or any other operation; a plain restart needs the explicit command.restart grant.",
             "dikciz_restart"),
     )
@@ -304,6 +331,42 @@ internal object DikcizRemotePolicy {
                 ) return false
                 if (includeHidden && !maySeeHiddenRemote(access)) return false
                 return true
+            }
+        }
+        // T4 rule vocabulary (G1): an existing explicit
+        // automationRuleSave/Preview holder does not silently gain
+        // T4 events/commands. A rule using them additionally needs
+        // launcher.edit.v5, or explicit grants for each T4 command
+        // used (and events.read.v3 for profile/mode events).
+        if (type in setOf(
+                DikcizAutomationRules.TYPE_SAVE,
+                DikcizAutomationRules.TYPE_PREVIEW,
+            ) && request != null
+        ) {
+            val rule = request.optJSONObject("rule")
+            if (rule != null) {
+                val event = rule.optString("event")
+                val commands = rule.optJSONArray("commands")
+                val t4Commands = (0 until (commands?.length() ?: 0))
+                    .mapNotNull { commands?.optJSONObject(it)?.optString("type") }
+                    .filter { it in DikcizAutomationRules.T4_COMMANDS }
+                val usesT4 = event in DikcizAutomationRules.T4_EVENTS ||
+                    t4Commands.isNotEmpty()
+                if (usesT4 && PERMISSION_LAUNCHER_EDIT_V5 !in access.permissions) {
+                    val commandsOk = t4Commands.all { commandType ->
+                        DikcizRemoteCapabilities.permits(
+                            access, commandType, JSONObject(),
+                        )
+                    }
+                    val eventOk = event !in setOf(
+                        "profileChanged", "contextModeChanged",
+                    ) || PERMISSION_EVENTS_READ_V3 in access.permissions
+                    // Non-T4-feed T4 events still need the new bundle:
+                    // they were not in the rule vocabulary before.
+                    val otherEventOk = event !in DikcizAutomationRules.T4_EVENTS ||
+                        event in setOf("profileChanged", "contextModeChanged")
+                    if (!commandsOk || !eventOk || !otherEventOk) return false
+                }
             }
         }
         if (tool in setOf("dikciz_frecency_explain", "dikciz_usage_analytics") &&
@@ -566,6 +629,41 @@ internal object DikcizRemotePolicy {
                     }
                 }
             }
+            "searchProvidersGet" -> {
+                // Bundle holders see registry shape and custom action
+                // titles only. File roots and the web template are
+                // private state, visible to owner and explicit
+                // command.searchProvidersGet holders only.
+                if (!DikcizRemoteCapabilities.permits(access, type, null)) {
+                    val roots = result.optJSONArray("fileRoots")
+                    if (roots != null) {
+                        result.put("fileRootCount", roots.length())
+                    }
+                    result.remove("fileRoots")
+                    result.remove("webSearchUrlTemplate")
+                    result.put("privateStateRedacted", true)
+                }
+            }
+            "contextModesGet" -> {
+                // Bundle holders see trigger kinds, not SSID or
+                // location values (home/work identifiers).
+                if (!DikcizRemoteCapabilities.permits(access, type, null)) {
+                    val modes = result.optJSONArray("modes")
+                    if (modes != null) {
+                        for (position in 0 until modes.length()) {
+                            val triggers = modes.getJSONObject(position)
+                                .optJSONArray("triggers") ?: continue
+                            for (index in 0 until triggers.length()) {
+                                val trigger = triggers.getJSONObject(index)
+                                trigger.remove("ssid")
+                                trigger.remove("latitude")
+                                trigger.remove("longitude")
+                            }
+                        }
+                    }
+                    result.put("triggerValuesRedacted", true)
+                }
+            }
             "simList" -> if (!mayReadSimNumbers(access)) {
                 val rows = result.getJSONArray("items")
                 for (position in 0 until rows.length()) rows.getJSONObject(position)
@@ -594,6 +692,12 @@ internal object DikcizRemotePolicy {
         val facets = mutableSetOf<String>()
         when (cell.resultFilterClass) {
             "simNumbers" -> if (mayReadSimNumbers(access)) facets += "result:simNumbers"
+            "t4PrivateState" -> if (
+                DikcizRemoteCapabilities.permits(access, cell.type, null)
+            ) facets += "result:t4PrivateState"
+            "t4TriggerValues" -> if (
+                DikcizRemoteCapabilities.permits(access, cell.type, null)
+            ) facets += "result:t4TriggerValues"
             "nativeResources" -> {
                 for (resource in DikcizContentData.RESOURCES.keys) {
                     if (permits(access, "contentQuery", JSONObject().put("resource", resource))) {
