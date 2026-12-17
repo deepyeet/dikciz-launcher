@@ -1,6 +1,6 @@
 # Request Android access
 
-Read `dikciz_automation_status`. Choose `requirementId` from `deviceAccess.requirements`; do not invent Android permission names. Examples include `sharedStorage`, `accessibility`, `locationForeground`, `locationBackground`, `homeApp` and `installPackages`.
+Read `dikciz_automation_status`. Choose `requirementId` from `deviceAccess.requirements`; do not invent Android permission names. Only request a requirement whose `state` is `needsSetup`. A requirement with `state: "unavailable"` and `reason: "not_declared_in_build"` needs a permission or component this build does not declare, so it can never be granted on this install; do not ask the owner to set it up. `reason: "unsupported_android_version"` means the running Android version has no such access.
 
 Call `dikciz_request_device_access` with `{ "requirementId": "accessibility" }` to request owner review directly. Ordinary commands can opt in with `autoRequestPermissions: true`. Default `false` reports missing access without opening permission UI.
 

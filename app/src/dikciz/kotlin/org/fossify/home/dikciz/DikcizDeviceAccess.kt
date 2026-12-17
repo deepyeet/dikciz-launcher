@@ -183,13 +183,28 @@ internal enum class DikcizDeviceAccessRequirement(
 internal data class DikcizDeviceAccessEntry(
     val requirement: DikcizDeviceAccessRequirement,
     val state: DikcizDeviceAccessState,
+    /** Why a requirement is unavailable, when that is known. */
+    val reason: String? = null,
 )
 
 internal object DikcizDeviceAccess {
     fun entries(context: Context): List<DikcizDeviceAccessEntry> {
         return DikcizDeviceAccessRequirement.entries.map { requirement ->
-            DikcizDeviceAccessEntry(requirement, state(context, requirement))
+            entry(context, requirement)
         }
+    }
+
+    fun entry(
+        context: Context,
+        requirement: DikcizDeviceAccessRequirement,
+    ): DikcizDeviceAccessEntry {
+        val state = state(context, requirement)
+        val reason = when {
+            state != DikcizDeviceAccessState.Unavailable -> null
+            !isSupported(requirement) -> REASON_UNSUPPORTED_ANDROID_VERSION
+            else -> REASON_NOT_DECLARED_IN_BUILD
+        }
+        return DikcizDeviceAccessEntry(requirement, state, reason)
     }
 
     fun nextSetupRequirement(context: Context): DikcizDeviceAccessRequirement? {
@@ -267,7 +282,10 @@ internal object DikcizDeviceAccess {
                             JSONObject()
                                 .put(KEY_ID, entry.requirement.persistedValue)
                                 .put(KEY_KIND, entry.requirement.kind.persistedValue)
-                                .put(KEY_STATE, entry.state.persistedValue),
+                                .put(KEY_STATE, entry.state.persistedValue)
+                                .apply {
+                                    entry.reason?.let { reason -> put(KEY_REASON, reason) }
+                                },
                         )
                     }
                 },
@@ -284,6 +302,13 @@ internal object DikcizDeviceAccess {
         if (!isSupported(requirement)) {
             return DikcizDeviceAccessState.Unavailable
         }
+        // Hardened fork: a permission or component this build does not
+        // declare can never be granted, so it is unavailable rather than
+        // needsSetup. Offering setup for it would send the owner to a
+        // settings screen that cannot change anything.
+        if (!isDeclaredInBuild(context, requirement)) {
+            return DikcizDeviceAccessState.Unavailable
+        }
         if (requirement.kind == DikcizDeviceAccessKind.RuntimePermission) {
             return permissionState(context, permissions(requirement))
         }
@@ -291,6 +316,124 @@ internal object DikcizDeviceAccess {
             DikcizDeviceAccessState.Granted
         } else {
             DikcizDeviceAccessState.NeedsSetup
+        }
+    }
+
+    /**
+     * Whether this build declares everything [requirement] needs: every
+     * manifest permission it checks, plus its service or receiver component
+     * where one is required. Read from the installed package, so a flavour
+     * that re-adds a declaration reports needsSetup again without code
+     * changes here.
+     */
+    private fun isDeclaredInBuild(
+        context: Context,
+        requirement: DikcizDeviceAccessRequirement,
+    ): Boolean {
+        val requiredPermissions = manifestPermissions(requirement)
+        val requiredComponents = declaredComponents(requirement)
+        if (requiredPermissions.isEmpty() && requiredComponents.isEmpty()) {
+            return true
+        }
+        val packageInfo = declaredPackageInfo(context) ?: return false
+        val requestedPermissions = packageInfo.requestedPermissions?.toSet().orEmpty()
+        if (!requestedPermissions.containsAll(requiredPermissions)) {
+            return false
+        }
+        val declaredComponentNames = buildSet {
+            packageInfo.services?.forEach { service -> add(service.name) }
+            packageInfo.receivers?.forEach { receiver -> add(receiver.name) }
+        }
+        return declaredComponentNames.containsAll(requiredComponents)
+    }
+
+    @Volatile
+    private var cachedDeclaredPackage: Pair<String, android.content.pm.PackageInfo>? = null
+
+    private fun declaredPackageInfo(context: Context): android.content.pm.PackageInfo? {
+        cachedDeclaredPackage?.takeIf { (packageName, _) -> packageName == context.packageName }
+            ?.let { (_, packageInfo) -> return packageInfo }
+        val packageInfo = try {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(
+                context.packageName,
+                PackageManager.GET_PERMISSIONS or
+                    PackageManager.GET_SERVICES or
+                    PackageManager.GET_RECEIVERS,
+            )
+        } catch (_: PackageManager.NameNotFoundException) {
+            return null
+        }
+        cachedDeclaredPackage = context.packageName to packageInfo
+        return packageInfo
+    }
+
+    /** Manifest permissions a requirement depends on, beyond runtime checks. */
+    private fun manifestPermissions(
+        requirement: DikcizDeviceAccessRequirement,
+    ): List<String> {
+        if (requirement.kind == DikcizDeviceAccessKind.RuntimePermission) {
+            return permissions(requirement)
+        }
+        return when (requirement) {
+            DikcizDeviceAccessRequirement.SharedStorage -> listOf(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    Manifest.permission.MANAGE_EXTERNAL_STORAGE
+                } else {
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE
+                },
+            )
+
+            DikcizDeviceAccessRequirement.ExactAlarms -> {
+                listOf(Manifest.permission.SCHEDULE_EXACT_ALARM)
+            }
+
+            DikcizDeviceAccessRequirement.Overlay -> {
+                listOf(Manifest.permission.SYSTEM_ALERT_WINDOW)
+            }
+
+            DikcizDeviceAccessRequirement.SystemSettings -> {
+                listOf(Manifest.permission.WRITE_SETTINGS)
+            }
+
+            DikcizDeviceAccessRequirement.UsageAccess -> {
+                listOf(Manifest.permission.PACKAGE_USAGE_STATS)
+            }
+
+            DikcizDeviceAccessRequirement.IgnoreBatteryOptimizations -> {
+                listOf(Manifest.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+            }
+
+            DikcizDeviceAccessRequirement.NotificationPolicy -> {
+                listOf(Manifest.permission.ACCESS_NOTIFICATION_POLICY)
+            }
+
+            DikcizDeviceAccessRequirement.InstallPackages -> {
+                listOf(Manifest.permission.REQUEST_INSTALL_PACKAGES)
+            }
+
+            else -> emptyList()
+        }
+    }
+
+    /** Service or receiver classes a requirement cannot work without. */
+    private fun declaredComponents(
+        requirement: DikcizDeviceAccessRequirement,
+    ): List<String> {
+        return when (requirement) {
+            DikcizDeviceAccessRequirement.NotificationListener -> {
+                listOf(DikcizNotificationListenerService::class.java.name)
+            }
+
+            DikcizDeviceAccessRequirement.Accessibility -> {
+                listOf(DikcizAccessibilityAutomationService::class.java.name)
+            }
+
+            DikcizDeviceAccessRequirement.DeviceAdministration -> {
+                listOf(DikcizDeviceAdminReceiver::class.java.name)
+            }
+
+            else -> emptyList()
         }
     }
 
@@ -495,6 +638,9 @@ internal object DikcizDeviceAccess {
     private const val KEY_ID = "id"
     private const val KEY_KIND = "kind"
     private const val KEY_REQUIREMENT_COUNT = "requirementCount"
+    private const val KEY_REASON = "reason"
     private const val KEY_REQUIREMENTS = "requirements"
+    const val REASON_NOT_DECLARED_IN_BUILD = "not_declared_in_build"
+    const val REASON_UNSUPPORTED_ANDROID_VERSION = "unsupported_android_version"
     private const val KEY_STATE = "state"
 }

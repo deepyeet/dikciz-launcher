@@ -28,7 +28,8 @@ internal class DikcizPermissionRequests(
         } else {
             requested
         }
-        val state = DikcizDeviceAccess.state(context, requirement)
+        val accessEntry = DikcizDeviceAccess.entry(context, requirement)
+        val state = accessEntry.state
         val result = JSONObject()
             .put(KEY_REQUIREMENT, requirement.persistedValue)
             .put("packageName", context.packageName)
@@ -41,9 +42,14 @@ internal class DikcizPermissionRequests(
             .put(KEY_NOTIFICATION_POSTED, false)
             .put(KEY_RETRY_REQUIRED, state == DikcizDeviceAccessState.NeedsSetup)
         if (state != DikcizDeviceAccessState.NeedsSetup) {
-            result.put(KEY_INSTRUCTIONS, if (state == DikcizDeviceAccessState.OnDemand)
-                "This access is managed by the device or a root provider, not an Android runtime permission."
-            else "No Android permission prompt was posted.")
+            accessEntry.reason?.let { reason -> result.put("reason", reason) }
+            result.put(KEY_INSTRUCTIONS, when {
+                state == DikcizDeviceAccessState.OnDemand ->
+                    "This access is managed by the device or a root provider, not an Android runtime permission."
+                accessEntry.reason == DikcizDeviceAccess.REASON_NOT_DECLARED_IN_BUILD ->
+                    "This build does not declare the Android permission or component this access needs, so it cannot be granted. No prompt was posted."
+                else -> "No Android permission prompt was posted."
+            })
             return result
         }
         if (!autoShow) {
