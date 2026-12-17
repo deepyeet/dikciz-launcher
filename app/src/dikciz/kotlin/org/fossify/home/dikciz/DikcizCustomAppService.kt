@@ -211,7 +211,7 @@ internal class DikcizCustomAppService : Service() {
 
     companion object {
         private const val CHANNEL = "dikciz-custom-apps"
-        private const val NOTIFICATION_ID = 7330
+        private const val NOTIFICATION_ID = DikcizNotificationIds.CUSTOM_APP_SERVICE
         private const val TICK_MILLISECONDS = 1000L
         private const val ALERT_EXPIRY_MILLISECONDS = 60000L
         private const val LOCATION = "locationMonitoring"

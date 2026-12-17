@@ -129,7 +129,7 @@ internal object DikcizWifiNetworks {
                 notification.createNotificationChannel(NotificationChannel("dikciz-wifi-review","Wi-Fi approval",NotificationManager.IMPORTANCE_DEFAULT))
                 if (notification.areNotificationsEnabled()) {
                     val pending=PendingIntent.getActivity(context,0,intent,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-                    notification.notify(id.hashCode(),Notification.Builder(context,"dikciz-wifi-review").setSmallIcon(android.R.drawable.ic_dialog_info)
+                    notification.notify(DikcizNotificationIds.dynamicId(id),Notification.Builder(context,"dikciz-wifi-review").setSmallIcon(android.R.drawable.ic_dialog_info)
                         .setContentTitle("Review Wi-Fi network").setContentText(request.getString("ssid")).setContentIntent(pending).setAutoCancel(true).build())
                 }
             }

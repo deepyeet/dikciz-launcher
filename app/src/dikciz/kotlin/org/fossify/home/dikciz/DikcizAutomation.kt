@@ -255,6 +255,8 @@ internal enum class DikcizAutomationActionCapability(
     CommandTokens("commandTokens"),
     CommandConfig("commandConfig"),
     CommandLauncher("commandLauncher"),
+    CommandLauncherChrome("commandLauncherChrome"),
+    CommandControlKeepalive("commandControlKeepalive"),
     // T1a (design R1): every command cell names exactly one bucket grant.
     // DATA_READ/DATA_WRITE are split by resource domain; granting a script
     // calendar reads never implies SMS reads, and no umbrella grant exists.

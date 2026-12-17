@@ -227,7 +227,7 @@ internal class DikcizPermissionRequests(
         private const val CHANNEL_ID = "dikciz_permission_requests"
         private const val ACTION_REVIEW = "org.fossify.home.dikciz.REVIEW_PERMISSION"
         private const val EXTRA_REQUIREMENT = "dikciz_permission_requirement"
-        private const val NOTIFICATION_BASE = 7500
+        private const val NOTIFICATION_BASE = DikcizNotificationIds.PERMISSION_REQUEST_BASE
         private const val COOLDOWN_MILLISECONDS = 30_000L
 
         fun operation(request: JSONObject): JSONObject {

@@ -191,6 +191,8 @@ Basic device/control/authentication status, self access information and packaged
 | [launchApp](#launchapp) | [dikciz_launch_app](command-reference.md#dikciz_launch_app) |
 | [launcherCatalogue](#launchercatalogue) | [dikciz_launcher_catalogue](command-reference.md#dikciz_launcher_catalogue) |
 | [launcherHandoff](#launcherhandoff) | [dikciz_launcher_handoff](command-reference.md#dikciz_launcher_handoff) |
+| [listenerKeepaliveGet](#listenerkeepaliveget) | [dikciz_listener_keepalive_get](command-reference.md#dikciz_listener_keepalive_get) |
+| [listenerKeepaliveSet](#listenerkeepaliveset) | [dikciz_listener_keepalive_set](command-reference.md#dikciz_listener_keepalive_set) |
 | [locationGet](#locationget) | [dikciz_location_get](command-reference.md#dikciz_location_get) |
 | [longPress](#longpress) | [dikciz_long_press](command-reference.md#dikciz_long_press) |
 | [mediaSessionsList](#mediasessionslist) | [dikciz_media_sessions_list](command-reference.md#dikciz_media_sessions_list) |
@@ -1801,6 +1803,30 @@ MCP: [`dikciz_launcher_handoff`](command-reference.md#dikciz_launcher_handoff). 
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.launcherHandoff` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## listenerKeepaliveGet
+
+Read whether the control-listener keepalive foreground service is enabled, whether it is running, and whether the MCP and WebSocket listeners are running. The keepalive only protects the process; the listeners live in the home activity.
+
+MCP: [`dikciz_listener_keepalive_get`](command-reference.md#dikciz_listener_keepalive_get). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+No bundle includes it; a scoped token needs the explicit grant below. Sensitive on script/widget bridges: scripts need the commandControlKeepalive policy grant; HTML widgets and custom apps are denied. Works in safe mode.
+
+| Grant | Selector | Effect |
+| --- | --- | --- |
+| `command.listenerKeepaliveGet` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## listenerKeepaliveSet
+
+Enable or disable the control-listener keepalive foreground service. Disabling stops it immediately and persists; Android may then kill the listeners while Frecency is backgrounded until Home is reopened. Also available in control settings and as the notification Stop action.
+
+MCP: [`dikciz_listener_keepalive_set`](command-reference.md#dikciz_listener_keepalive_set). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+No bundle includes it; a scoped token needs the explicit grant below. Sensitive on script/widget bridges: scripts need the commandControlKeepalive policy grant; HTML widgets and custom apps are denied. Works in safe mode.
+
+| Grant | Selector | Effect |
+| --- | --- | --- |
+| `command.listenerKeepaliveSet` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## locationGet
 

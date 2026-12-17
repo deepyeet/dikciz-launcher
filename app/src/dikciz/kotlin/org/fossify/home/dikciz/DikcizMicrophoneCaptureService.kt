@@ -88,7 +88,7 @@ internal class DikcizMicrophoneCaptureService : Service() {
     }
 
     companion object {
-        private const val NOTIFICATION_ID = 7303
+        private const val NOTIFICATION_ID = DikcizNotificationIds.MICROPHONE_CAPTURE
         private const val CHANNEL_ID = "dikciz-microphone-stream"
         private const val EXTRA_STREAM_ID = "stream_id"
         private const val ACTION_START = "org.fossify.home.dikciz.MICROPHONE_STREAM_START"

@@ -11,9 +11,9 @@ import org.junit.Test
  */
 class DikcizSecurityRegistryTest {
     @Test
-    fun registryCovers228CommandTypesPlusLocalCells() {
+    fun registryCovers230CommandTypesPlusLocalCells() {
         val types = DikcizCommandRegistry.CELLS.map { it.type }.toSet()
-        assertEquals(230, types.size)
+        assertEquals(232, types.size)
         assertEquals(
             setOf("customAppMotion", "customAppLog"),
             types.intersect(DikcizCommandRegistry.LOCAL_TYPES),
@@ -22,12 +22,12 @@ class DikcizSecurityRegistryTest {
     }
 
     @Test
-    fun chromeCellsAreLauncherBucketAndDeniedToPlacedContent() {
+    fun chromeCellsHaveOwnBucketSoCommandLauncherScriptsDoNotGainChrome() {
         val get = DikcizCommandRegistry.CELLS.single { it.type == "chromeGet" }
         val set = DikcizCommandRegistry.CELLS.single { it.type == "chromeSet" }
         for (cell in listOf(get, set)) {
-            assertEquals("LAUNCHER", cell.bucket)
-            assertEquals("commandLauncher", cell.scriptGrant)
+            assertEquals("LAUNCHER.chrome", cell.bucket)
+            assertEquals("commandLauncherChrome", cell.scriptGrant)
             assertFalse(cell.widgetAllowed)
             assertFalse(cell.customAppAllowed)
         }
@@ -35,6 +35,60 @@ class DikcizSecurityRegistryTest {
         assertTrue(get.readOnly)
         assertFalse(set.safeModeAllowed)
         assertFalse(set.readOnly)
+        // The pre-existing commandLauncher grant must not widen into
+        // chrome access; only the new grant runs these cells.
+        val legacy = DikcizActor.script("legacy", setOf("commandLauncher"))
+        assertFalse(DikcizActorPipeline.allowsCommand(
+            legacy, "chromeGet", org.json.JSONObject(),
+        ))
+        assertFalse(DikcizActorPipeline.allowsCommand(
+            legacy, "chromeSet",
+            org.json.JSONObject().put("dockMode", "static"),
+        ))
+        val granted = DikcizActor.script("chrome", setOf("commandLauncherChrome"))
+        assertTrue(DikcizActorPipeline.allowsCommand(
+            granted, "chromeGet", org.json.JSONObject(),
+        ))
+    }
+
+    @Test
+    fun keepaliveCellsHaveOwnBucketAndGrant() {
+        val get = DikcizCommandRegistry.CELLS.single { it.type == "listenerKeepaliveGet" }
+        val set = DikcizCommandRegistry.CELLS.single { it.type == "listenerKeepaliveSet" }
+        for (cell in listOf(get, set)) {
+            assertEquals("CONTROL_KEEPALIVE", cell.bucket)
+            assertEquals("commandControlKeepalive", cell.scriptGrant)
+            assertFalse(cell.widgetAllowed)
+            assertFalse(cell.customAppAllowed)
+            assertTrue(cell.safeModeAllowed)
+        }
+        assertTrue(get.readOnly)
+        assertFalse(set.readOnly)
+        val legacy = DikcizActor.script("legacy", setOf("commandLauncher"))
+        assertFalse(DikcizActorPipeline.allowsCommand(
+            legacy, "listenerKeepaliveSet",
+            org.json.JSONObject().put("enabled", false),
+        ))
+    }
+
+    @Test
+    fun fixedNotificationIdsAreUniqueAcrossServices() {
+        val fixed = DikcizNotificationIds.FIXED
+        assertEquals(fixed.size, fixed.distinct().size)
+        // The shipped collision: keepalive reused the microphone ID.
+        assertTrue(
+            DikcizNotificationIds.CONTROL_PLANE_KEEPALIVE !=
+                DikcizNotificationIds.MICROPHONE_CAPTURE,
+        )
+        // Permission-request range and dynamic range stay clear of fixed.
+        assertTrue(fixed.none {
+            it in DikcizNotificationIds.PERMISSION_REQUEST_BASE until
+                DikcizNotificationIds.PERMISSION_REQUEST_LIMIT
+        })
+        assertTrue(fixed.none { it >= 200_000 })
+        val dynamic = DikcizNotificationIds.dynamicId("anything")
+        assertTrue(dynamic in 200_000 until 300_000)
+        assertEquals(dynamic, DikcizNotificationIds.dynamicId("anything"))
     }
 
     @Test
@@ -76,7 +130,8 @@ class DikcizSecurityRegistryTest {
     @Test
     fun denialMatrixSensitiveBucketsNeverWidgetOrCustom() {
         val sensitive = setOf(
-            "SHELL", "INSTALL", "TOKENS", "CONFIG", "LAUNCHER", "BACKUP",
+            "SHELL", "INSTALL", "TOKENS", "CONFIG", "LAUNCHER", "LAUNCHER.chrome",
+            "CONTROL_KEEPALIVE", "BACKUP",
             "AUDIT", "CLIPBOARD", "COMMS", "CUSTOM_APPS", "AUTOMATION", "INTENT",
         )
         for (cell in DikcizCommandRegistry.CELLS) {

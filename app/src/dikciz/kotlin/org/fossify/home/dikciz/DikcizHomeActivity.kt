@@ -120,9 +120,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             // catalogue, group previews, chrome shortcuts and dock show.
             appIconCache.evictPackage(packageName)
             synchronized(appCatalogueLock) {
+                appCatalogueGeneration += 1
                 cachedLaunchableApps = null
                 cachedAppGroupMembers.clear()
             }
+            // Chrome app shortcuts resolve label/icon at render time and
+            // the shortcut list itself does not change on a package
+            // change, so without this the row keeps a removed app's old
+            // icon and label until the next configuration edit.
+            renderedChromeShortcuts = null
+            configureLauncherControl()
             refreshDock()
             cachedPageAutomationViews.values.forEach { views ->
                 views.values.filterIsInstance<AppGroupTile>().forEach { tile ->
@@ -251,6 +258,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private var cachedWallpaperBitmap: Bitmap? = null
     private var lastLoadedConfigurationFingerprints: Map<String, String>? = null
     private var dockRefreshGeneration = 0
+    private var dockRefreshInFlight = false
+    private var dockRefreshPending = false
+    // Bumped on every package change; catalogue/group loads that started
+    // before the change must not store their stale result afterwards.
+    private var appCatalogueGeneration = 0
     private var renderedChromeShortcuts: List<DikcizChromeShortcut>? = null
     private val registeredChromeSemanticIDs = mutableSetOf<String>()
     private val registeredDockSemanticIDs = mutableSetOf<String>()
@@ -553,10 +565,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         mcpControlPlane.stop()
         automationControlPlane.stop()
         controlPlanesStarted = false
-        // The keepalive service stays up across activity recreation (the
-        // restart command recreates this activity); the next instance
-        // rebinds the listeners and reattaches as host.
+        DikcizControlPlaneService.setListenersRunning(this, false)
         DikcizControlPlaneService.detachHost(this)
+        // The keepalive stays up across recreation (the restart command
+        // recreates this activity; the next instance rebinds the
+        // listeners and reattaches as host). A permanent destroy stops
+        // it: the listeners it exists for are gone with this activity,
+        // and an ongoing notification must not outlive them.
+        if (isFinishing || (!isChangingConfigurations && !isRemoteRestartScheduled)) {
+            DikcizControlPlaneService.stop(this)
+        }
         super.onDestroy()
     }
 
@@ -843,6 +861,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     ) {
         indicator.axis = axis.indicatorAxis
         indicator.isCompact = mode != DikcizPageIndicatorMode.Auto
+        indicator.isOverlay = mode == DikcizPageIndicatorMode.Overlay
         // Collapse the rail when its axis has fewer than two pages: no dot is
         // drawn and the space returns to the grid. Page creation stays
         // reachable through the launcher control sheet (Add page actions),
@@ -1041,6 +1060,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
     }
 
+    override fun onKeepaliveDisabled() {
+        dikcizLogger.info(EVENT_CONTROL_KEEPALIVE_DISABLED)
+    }
+
     override fun onControlPlaneServiceStarted() {
         mainHandler.post {
             if (!isDestroyed && !isFinishing) {
@@ -1098,7 +1121,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             if (!controlPlanesHealthy()) {
                 healControlPlanes(REASON_LISTENER_UNHEALTHY)
             } else if (!DikcizControlPlaneService.isRunning) {
-                DikcizControlPlaneService.ensureStarted(this)
+                DikcizControlPlaneService.ensureStarted(
+                    this,
+                    controlPorts.status().keepaliveEnabled,
+                )
             }
             return
         }
@@ -1133,10 +1159,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         controlPlanesStarted = true
         controlPlanesStartedAtElapsed = SystemClock.elapsedRealtime()
         controlPlaneStartAttemptsRemaining = CONTROL_PLANE_START_ATTEMPTS
+        DikcizControlPlaneService.setListenersRunning(this, true)
         // Keep the process at foreground importance while the listeners
         // are up; a cached launcher process is killed while other apps
-        // are foreground and both listeners die with it.
-        if (!DikcizControlPlaneService.ensureStarted(this)) {
+        // are foreground and both listeners die with it. The owner's
+        // keepalive opt-out is honoured here and on every watchdog tick.
+        if (listenerConfiguration.keepaliveEnabled &&
+            !DikcizControlPlaneService.ensureStarted(this, true)
+        ) {
             dikcizLogger.warn(EVENT_CONTROL_PLANE_SERVICE_START_FAILED)
         }
     }
@@ -1191,8 +1221,27 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 // service heals without the owner reopening Home.
                 if (controlPlanesStarted && !controlPlanesHealthy()) {
                     healControlPlanes(REASON_LISTENER_UNHEALTHY)
+                } else if (controlPlanesStarted &&
+                    !controlPorts.status().keepaliveEnabled &&
+                    DikcizControlPlaneService.isRunning
+                ) {
+                    // Opted out while running (settings, notification or
+                    // listenerKeepaliveSet): stop, do not restart.
+                    DikcizControlPlaneService.stop(this@DikcizHomeActivity)
+                } else if (controlPlanesStarted && !isActivityStarted &&
+                    !isDefaultHomeLauncher() && DikcizControlPlaneService.isRunning
+                ) {
+                    // Another launcher is Home now and Dikciz is
+                    // backgrounded: the keepalive must not hold an
+                    // ongoing notification for a launcher nobody chose.
+                    // The listeners themselves stay up in-process; the
+                    // next Home return re-evaluates.
+                    DikcizControlPlaneService.stop(this@DikcizHomeActivity)
                 } else if (controlPlanesStarted && !DikcizControlPlaneService.isRunning) {
-                    DikcizControlPlaneService.ensureStarted(this@DikcizHomeActivity)
+                    DikcizControlPlaneService.ensureStarted(
+                        this@DikcizHomeActivity,
+                        controlPorts.status().keepaliveEnabled,
+                    )
                 }
                 if (fingerprint != controlConfigFingerprint) {
                     controlConfigFingerprint = fingerprint
@@ -1208,6 +1257,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     /** Rebinds both control planes using the current public listener configuration. */
     private fun restartControlPlanes() {
+        DikcizControlPlaneService.setListenersRunning(this, false)
         mainHandler.removeCallbacks(retryControlPlaneStartRunnable)
         isControlPlaneStartRetryScheduled = false
         DikcizAutomationEventBus.setRemoteEventListener(applicationContext, null)
@@ -1436,7 +1486,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     hasSameConfiguration = false,
                     hasSameStaticConfiguration = false,
                 )
-                refreshLoadedConfigurationFingerprints(configuration)
+                // No fingerprints yet: the first lifecycle reload scans
+                // before loading and records those, so a change racing
+                // this initial load cannot be fingerprinted as loaded.
+                lastLoadedConfigurationFingerprints = null
             } catch (exception: HomeConfigException) {
                 rejectConfigurationReload(exception, showFatalError)
             }
@@ -1450,17 +1503,25 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         isConfigurationReloadPending = true
         configurationPollExecutor.execute {
             val result = runCatching {
+                // Scan BEFORE loading and record the pre-load
+                // fingerprints. Scanning after the load raced an
+                // external edit landing between load and scan: the new
+                // file was fingerprinted as if loaded, and every later
+                // lifecycle reload skipped it. With the pre-load scan,
+                // an edit during the load differs on the next scan and
+                // forces a reload.
+                val fingerprintsBeforeLoad = currentConfigurationFingerprints(previous)
                 if (canSkipUnchangedLoad &&
-                    currentConfigurationFingerprints(previous) == loadedFingerprints
+                    fingerprintsBeforeLoad == loadedFingerprints
                 ) {
-                    Triple(previous, true, true)
+                    Triple(previous, true, true) to fingerprintsBeforeLoad
                 } else {
                     val configuration = configurationForCurrentMode(selectHome)
                     Triple(
                         configuration,
                         homeConfigStore.hasSameSerializedConfiguration(configuration, previous),
                         homeConfigStore.hasSameStaticConfiguration(configuration, previous),
-                    )
+                    ) to fingerprintsBeforeLoad
                 }
             }
             mainHandler.post {
@@ -1475,7 +1536,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     return@post
                 }
                 result.fold(
-                    onSuccess = { (configuration, same, sameStatic) ->
+                    onSuccess = { (loaded, fingerprintsBeforeLoad) ->
+                        val (configuration, same, sameStatic) = loaded
                         try {
                             applyReloadedConfiguration(
                                 configuration = configuration,
@@ -1484,7 +1546,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                 hasSameConfiguration = same,
                                 hasSameStaticConfiguration = sameStatic,
                             )
-                            refreshLoadedConfigurationFingerprints(configuration)
+                            if (!isSafeMode && homeConfiguration === configuration) {
+                                lastLoadedConfigurationFingerprints =
+                                    fingerprintsBeforeLoad
+                            }
                         } catch (exception: HomeConfigException) {
                             rejectConfigurationReload(exception, showFatalError)
                         }
@@ -1503,20 +1568,30 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     /**
-     * Records the watched-tree fingerprints for [configuration] after a
-     * successful load or own save, so the next lifecycle reload can skip
-     * when nothing changed. The scan runs on the poll executor; the result
-     * only lands while [configuration] is still the live one.
+     * Records watched-tree fingerprints after an own save, so the next
+     * lifecycle reload can skip when nothing changed. The scan runs on
+     * the poll executor and only lands while [configuration] is still
+     * live and no watched file is newer than the save: a file edited
+     * after the save must not be fingerprinted as saved. (Reloads scan
+     * before loading instead; see reloadConfiguration.)
      */
     private fun refreshLoadedConfigurationFingerprints(configuration: HomeConfiguration) {
         if (isSafeMode) {
             return
         }
+        val savedAtMilliseconds = System.currentTimeMillis()
         configurationPollExecutor.execute {
             val fingerprints = currentConfigurationFingerprints(configuration)
+            val editedAfterSave = fingerprints.values.any { directory ->
+                directory.split(FINGERPRINT_ENTRY_SEPARATOR).any { entry ->
+                    entry.substringAfterLast(':').toLongOrNull()
+                        ?.let { modified -> modified > savedAtMilliseconds } == true
+                }
+            }
             mainHandler.post {
                 if (homeConfiguration === configuration) {
-                    lastLoadedConfigurationFingerprints = fingerprints
+                    lastLoadedConfigurationFingerprints =
+                        if (editedAfterSave) null else fingerprints
                 }
             }
         }
@@ -1645,6 +1720,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
             )
         }
+    }
+
+    private fun isDefaultHomeLauncher(): Boolean {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        return packageManager.resolveActivity(home, NO_PACKAGE_FLAGS)
+            ?.activityInfo?.packageName == packageName
     }
 
     private fun isLauncherHomeIntent(): Boolean {
@@ -2042,8 +2123,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             return cachedWallpaperBitmap
         }
         val bitmap = decodeLauncherWallpaper(file)
-        cachedWallpaperKey = cacheKey
-        cachedWallpaperBitmap = bitmap
+        // Only cache when the file did not change under the decode;
+        // otherwise the next application would serve the stale bitmap
+        // under the new file's key.
+        if ("${file.absolutePath}:${file.length()}:${file.lastModified()}" == cacheKey) {
+            cachedWallpaperKey = cacheKey
+            cachedWallpaperBitmap = bitmap
+        }
         return bitmap
     }
 
@@ -3888,8 +3974,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // members through PackageManager each time was part of the lag.
         // The cache clears on any package change.
         val cacheKey = components.joinToString(GROUP_MEMBER_CACHE_SEPARATOR)
-        synchronized(appCatalogueLock) {
+        val generation = synchronized(appCatalogueLock) {
             cachedAppGroupMembers[cacheKey]?.let { return it }
+            appCatalogueGeneration
         }
         val members = try {
             DikcizAppCatalogue.groupMembers(packageManager, packageName, components)
@@ -3901,7 +3988,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             emptyList()
         }
         synchronized(appCatalogueLock) {
-            cachedAppGroupMembers[cacheKey] = members
+            if (generation == appCatalogueGeneration) {
+                cachedAppGroupMembers[cacheKey] = members
+            }
         }
         return members
     }
@@ -4778,9 +4867,32 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         providerAutomationViews[semanticID] = ProviderAutomationView(view, hostView)
     }
 
+    /**
+     * Whether the current actor may read usage-ordered app data: the
+     * appCatalogue sort=foreground cell (DATA_READ.usage). Owner and
+     * apps.read/explicit-usage tokens and commandDataRead.usage scripts
+     * pass; a bare snapshot holder (ui.read, commandUiControl) does not.
+     * No actor in context fails closed.
+     */
+    private fun actorMayReadUsage(): Boolean {
+        val actor = DikcizActorContext.current() ?: return false
+        return DikcizActorPipeline.allowsCommand(
+            actor,
+            DikcizAutomationControlPlane.TYPE_APP_CATALOGUE,
+            JSONObject().put(DikcizAutomationControlPlane.KEY_SORT, "foreground"),
+        )
+    }
+
     private fun describeAutomationView(semanticID: String, view: View): JSONObject {
         val bounds = Rect()
         val isVisible = view.getGlobalVisibleRect(bounds)
+        // Dock entries are ordered recents: their labels are usage data.
+        // Opaque slot IDs already hide the package; redact the label too
+        // unless the actor holds usage authority, so snapshot/find/tap
+        // results never hand ordered recents to a snapshot-only holder.
+        // The owner's accessibility label on the view itself is untouched.
+        val redactDockLabel = semanticID.startsWith("$SEMANTIC_DOCK:") &&
+            !actorMayReadUsage()
         return JSONObject()
             .put(KEY_SEMANTIC_ID, semanticID)
             .put(KEY_RESOURCE_ID, automationResourceID(view))
@@ -4790,10 +4902,19 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .put(KEY_CHECKED, (view as? CompoundButton)?.isChecked ?: JSONObject.NULL)
             .put(KEY_CLICKABLE, view.isClickable)
             .put(KEY_VISIBLE, isVisible)
-            .put(KEY_CONTENT_DESCRIPTION, boundedAutomationText(view.contentDescription?.toString()))
+            .put(
+                KEY_CONTENT_DESCRIPTION,
+                if (redactDockLabel) {
+                    JSONObject.NULL
+                } else {
+                    boundedAutomationText(view.contentDescription?.toString())
+                },
+            )
             .put(
                 KEY_TEXT,
-                boundedAutomationText(if (view is EditText &&
+                if (redactDockLabel) {
+                    JSONObject.NULL
+                } else boundedAutomationText(if (view is EditText &&
                     view.transformationMethod is android.text.method.PasswordTransformationMethod) null
                     else (view as? TextView)?.text?.toString()),
             )
@@ -4939,6 +5060,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizAutomationControlPlane.TYPE_GRID_SET -> setAutomationGrid(command)
             DikcizAutomationControlPlane.TYPE_CHROME_GET -> chromeGetAutomation()
             DikcizAutomationControlPlane.TYPE_CHROME_SET -> chromeSetAutomation(command)
+            DikcizAutomationControlPlane.TYPE_LISTENER_KEEPALIVE_GET -> listenerKeepaliveDocument()
+            DikcizAutomationControlPlane.TYPE_LISTENER_KEEPALIVE_SET ->
+                listenerKeepaliveSetAutomation(command)
             DikcizAutomationControlPlane.TYPE_WIDGET_MOVE -> moveAutomationWidget(command)
             DikcizAutomationControlPlane.TYPE_WIDGET_RESIZE -> resizeAutomationWidget(command)
             DikcizAutomationControlPlane.TYPE_PAGE_MANAGE -> pageManageAutomation(command)
@@ -5001,6 +5125,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         mcpControlPlane.stop()
         automationControlPlane.stop()
         controlPlanesStarted = false
+        DikcizControlPlaneService.setListenersRunning(this, false)
+        DikcizControlPlaneService.stop(this)
         stopService(Intent(this, DikcizAutomationService::class.java))
         try {
             val target = packageManager.getLaunchIntentForPackage(targetPackage)
@@ -6189,12 +6315,52 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 FIELD_ENTRY_COUNT to chrome.chromeShortcuts.size,
             ),
         )
+        val guardNote = if (chrome.effectiveShortcuts() != chrome.chromeShortcuts) {
+            " Empty chromeShortcuts with hidden page indicators would " +
+                "leave no touch path to settings, so one launcher-control " +
+                "pill is rendered anyway; the saved configuration is unchanged."
+        } else {
+            ""
+        }
         return chromeGetAutomation().put(
             KEY_DOWNGRADE_WARNING,
             "launcher.chrome (dockMode ${chrome.dockMode.persistedValue}, " +
                 "pageIndicatorMode ${chrome.pageIndicatorMode.persistedValue}) is preserved " +
-                "but ignored by builds before 0.40.0, which render their fixed chrome",
+                "but ignored by builds before 0.40.0, which render their fixed chrome." +
+                guardNote,
         )
+    }
+
+    private fun listenerKeepaliveDocument(): JSONObject {
+        val status = controlPorts.status()
+        return JSONObject()
+            .put(KEY_KEEPALIVE_ENABLED, status.keepaliveEnabled)
+            .put(KEY_KEEPALIVE_RUNNING, DikcizControlPlaneService.isRunning)
+            .put(KEY_LISTENERS_RUNNING, controlPlanesStarted && controlPlanesHealthy())
+    }
+
+    private fun listenerKeepaliveSetAutomation(command: DikcizAutomationCommand): JSONObject {
+        val enabled = command.request.getBoolean(DikcizAutomationControlPlane.KEY_ENABLED)
+        try {
+            controlPorts.setKeepaliveEnabled(enabled)
+        } catch (exception: DikcizControlPortsException) {
+            throw automationFailure(exception.message.orEmpty())
+        }
+        applyKeepalivePreference(enabled)
+        dikcizLogger.info(
+            EVENT_CONTROL_KEEPALIVE_CHANGED,
+            mapOf(FIELD_KEEPALIVE_ENABLED to enabled),
+        )
+        return listenerKeepaliveDocument()
+    }
+
+    /** Applies a keepalive preference change to the running service now. */
+    private fun applyKeepalivePreference(enabled: Boolean) {
+        if (!enabled) {
+            DikcizControlPlaneService.stop(this)
+        } else if (controlPlanesStarted) {
+            DikcizControlPlaneService.ensureStarted(this, true)
+        }
     }
 
     private fun moveAutomationWidget(command: DikcizAutomationCommand): JSONObject {
@@ -8003,8 +8169,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      * re-label every launcher activity.
      */
     private fun launchableApps(): List<DikcizLaunchableApp> {
-        synchronized(appCatalogueLock) {
+        val generation = synchronized(appCatalogueLock) {
             cachedLaunchableApps?.let { return it }
+            appCatalogueGeneration
         }
         val applications = try {
             DikcizAppCatalogue.load(packageManager, packageName).also { loaded ->
@@ -8021,7 +8188,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             return emptyList()
         }
         synchronized(appCatalogueLock) {
-            cachedLaunchableApps = applications
+            // A package change during the load invalidated the cache;
+            // storing this pre-change result would resurrect it.
+            if (generation == appCatalogueGeneration) {
+                cachedLaunchableApps = applications
+            }
         }
         return applications
     }
@@ -8174,7 +8345,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             updateBottomChromeRowVisibility()
             return
         }
-        val shortcuts = configuration.chrome.chromeShortcuts
+        val shortcuts = configuration.chrome.effectiveShortcuts()
         if (shortcuts != renderedChromeShortcuts ||
             launcherControl.buttons.size != shortcuts.size
         ) {
@@ -8293,7 +8464,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         registeredChromeSemanticIDs.forEach(automationViews::remove)
         registeredChromeSemanticIDs.clear()
         val configuration = homeConfiguration ?: return
-        configuration.chrome.chromeShortcuts.forEachIndexed { index, shortcut ->
+        configuration.chrome.effectiveShortcuts().forEachIndexed { index, shortcut ->
             val button = launcherControl.buttons.getOrNull(index) ?: return@forEachIndexed
             val semanticID = when (shortcut.kind) {
                 DikcizChromeShortcutKind.Action -> when (shortcut.action) {
@@ -8345,12 +8516,23 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val chrome = configuration.chrome
         if (isSafeMode || chrome.dockMode == DikcizDockMode.Static) {
             dockRefreshGeneration += 1
+            dockRefreshPending = false
             if (dockView.entries.isNotEmpty()) {
                 dockView.setEntries(emptyList())
                 registerDockAutomationViews()
             }
             return
         }
+        // Coalesce: home return, package changes and configuration
+        // reloads all request a refresh, and each one is a usage-event
+        // scan. One scan in flight plus at most one queued re-run (with
+        // the then-current configuration) replaces a queue of scans
+        // whose results are all discarded but the last.
+        if (dockRefreshInFlight) {
+            dockRefreshPending = true
+            return
+        }
+        dockRefreshInFlight = true
         val generation = ++dockRefreshGeneration
         dockExecutor.execute {
             val usage = DikcizAppUsage.dockSamples(applicationContext)
@@ -8358,28 +8540,46 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 DikcizDockRanking.rank(
                     samples = usage.samples,
                     mode = chrome.dockMode,
-                    count = chrome.dockCount,
+                    // Rank past the dock count: unlaunchable packages are
+                    // filtered while building entries, and filtering
+                    // after taking dockCount left slots empty even when
+                    // more eligible apps existed.
+                    count = chrome.dockCount + MAXIMUM_DOCK_CANDIDATE_OVERSCAN,
                     nowMilliseconds = System.currentTimeMillis(),
                     excludedPackages = setOf(packageName),
                 )
             } else {
                 emptyList()
             }
-            val entries = ranked.mapNotNull { sample -> dockEntry(sample.packageName) }
+            val entries = ranked.asSequence()
+                .mapNotNull { sample -> dockEntry(sample.packageName) }
+                .take(chrome.dockCount)
+                .mapIndexed { index, entry ->
+                    entry.copy(semanticID = dikcizDockSemanticID(index))
+                }
+                .toList()
             mainHandler.post {
-                if (isDestroyed || isFinishing || generation != dockRefreshGeneration) {
+                dockRefreshInFlight = false
+                val rerun = dockRefreshPending
+                dockRefreshPending = false
+                if (isDestroyed || isFinishing) {
                     return@post
                 }
-                dockView.setEntries(entries)
-                registerDockAutomationViews()
-                dikcizLogger.debug(
-                    EVENT_DOCK_REFRESHED,
-                    mapOf(
-                        FIELD_ENTRY_COUNT to entries.size,
-                        FIELD_USAGE_AVAILABLE to usage.available,
-                    ),
-                )
-                publishAutomationUIRendered()
+                if (generation == dockRefreshGeneration) {
+                    dockView.setEntries(entries)
+                    registerDockAutomationViews()
+                    dikcizLogger.debug(
+                        EVENT_DOCK_REFRESHED,
+                        mapOf(
+                            FIELD_ENTRY_COUNT to entries.size,
+                            FIELD_USAGE_AVAILABLE to usage.available,
+                        ),
+                    )
+                    publishAutomationUIRendered()
+                }
+                if (rerun) {
+                    refreshDock()
+                }
             }
         }
     }
@@ -8404,20 +8604,27 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 packageName,
                 densityPixels(DikcizDockView.DOCK_ICON_SIZE_DP),
             ),
-            semanticID = "$SEMANTIC_DOCK_APP_PREFIX$packageName",
+            // Placeholder; refreshDock assigns the opaque slot index once
+            // filtering settles which entries actually render.
+            semanticID = SEMANTIC_DOCK,
             onSelected = { launchExplicitComponent(component) },
             onLongPressed = { showAppDrawerActions(application) },
         )
     }
 
     private fun homeGestureActivationBounds(): Rect? {
-        val controls = Rect()
-        val page = Rect()
-        if (!launcherControl.getGlobalVisibleRect(controls) || !pageScrollView.getGlobalVisibleRect(page)) {
-            return null
+        // Bounds come from the launcher content area, never from the
+        // chrome row: with empty chromeShortcuts (or the row otherwise
+        // gone) the controls have no visible rect, and measuring from
+        // them killed the drawer gesture exactly when it was the only
+        // way into the drawer. The detector trims this to its bottom
+        // activation band; fitsSystemWindows keeps it inside the bars.
+        val content = Rect()
+        if (launcherContent.getGlobalVisibleRect(content)) {
+            return content
         }
-        // Measure from the visible controls instead of the edge-to-edge window behind system bars.
-        return Rect(page.left, page.top, page.right, controls.bottom)
+        val page = Rect()
+        return if (pageScrollView.getGlobalVisibleRect(page)) page else null
     }
 
     private fun isHomeGestureEnabled(): Boolean {
@@ -9793,6 +10000,25 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             inputType = InputType.TYPE_CLASS_NUMBER
             setText(initialStatus.mcpPort.toString())
         }
+        val keepaliveSwitch = Switch(this).apply {
+            text = getString(R.string.dikciz_control_keepalive_toggle)
+            contentDescription = text
+            isChecked = initialStatus.keepaliveEnabled
+            setOnCheckedChangeListener { _, isChecked ->
+                try {
+                    controlPorts.setKeepaliveEnabled(isChecked)
+                } catch (_: DikcizControlPortsException) {
+                    Toast.makeText(
+                        this@DikcizHomeActivity,
+                        R.string.dikciz_control_ports_record_error,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    this.isChecked = controlPorts.status().keepaliveEnabled
+                    return@setOnCheckedChangeListener
+                }
+                applyKeepalivePreference(isChecked)
+            }
+        }
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
@@ -9804,6 +10030,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             addView(listenAddressInput)
             addView(websocketPortInput)
             addView(mcpPortInput)
+            addView(keepaliveSwitch)
+            addView(TextView(this@DikcizHomeActivity).apply {
+                text = getString(R.string.dikciz_control_keepalive_message)
+                contentDescription = text
+            })
         }
         val saveButton = Button(this).apply {
             text = getString(R.string.dikciz_control_ports_save)
@@ -9853,6 +10084,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     return@setOnClickListener
                 }
                 val defaults = controlPorts.status()
+                keepaliveSwitch.isChecked = defaults.keepaliveEnabled
                 listenAddressInput.setText(defaults.listenAddress)
                 websocketPortInput.setText(defaults.websocketPort.toString())
                 mcpPortInput.setText(defaults.mcpPort.toString())
@@ -9873,6 +10105,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 registerAutomationView(SEMANTIC_CONTROL_PORTS_LISTEN_ADDRESS, listenAddressInput)
                 registerAutomationView(SEMANTIC_CONTROL_PORTS_WEBSOCKET, websocketPortInput)
                 registerAutomationView(SEMANTIC_CONTROL_PORTS_MCP, mcpPortInput)
+                registerAutomationView(SEMANTIC_CONTROL_PORTS_KEEPALIVE, keepaliveSwitch)
                 registerAutomationView(SEMANTIC_CONTROL_PORTS_SAVE, saveButton)
                 registerAutomationView(SEMANTIC_CONTROL_PORTS_RESET, resetButton)
                 dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.let { closeButton ->
@@ -14261,6 +14494,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val EVENT_LAUNCHER_CONTROL_OPENED = "launcher_control_opened"
         const val EVENT_PAGE_SEARCH_OPENED = "page_search_opened"
         const val EVENT_DOCK_REFRESHED = "dock_refreshed"
+        const val EVENT_CONTROL_KEEPALIVE_DISABLED = "control_keepalive_disabled"
+        const val EVENT_CONTROL_KEEPALIVE_CHANGED = "control_keepalive_changed"
+        const val FIELD_KEEPALIVE_ENABLED = "keepalive_enabled"
+        const val KEY_KEEPALIVE_ENABLED = "keepaliveEnabled"
+        const val KEY_KEEPALIVE_RUNNING = "keepaliveRunning"
+        const val KEY_LISTENERS_RUNNING = "listenersRunning"
         const val EVENT_CONTROL_PLANE_REBIND = "control_plane_rebind"
         const val EVENT_CONTROL_PLANE_SERVICE_START_FAILED = "control_plane_service_start_failed"
         const val REASON_ACCEPT_FAILURE = "accept_failure"
@@ -14292,7 +14531,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val SEMANTIC_ASSISTANT = "launcher:assistant"
         const val SEMANTIC_CHROME_APP_PREFIX = "launcher:chrome:app:"
         const val SEMANTIC_DOCK = "launcher:dock"
-        const val SEMANTIC_DOCK_APP_PREFIX = "launcher:dock:app:"
+        const val MAXIMUM_DOCK_CANDIDATE_OVERSCAN = 32
         const val CHROME_GLYPH_SIZE_DP = 16
         const val CHROME_ASSISTANT_GLYPH_SIZE_DP = 20
         const val CHROME_APP_ICON_SIZE_DP = 28
@@ -14666,6 +14905,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val SEMANTIC_SETTINGS_AUTOMATION_CONTROL_PORTS = "settings:automation:control-ports"
         const val SEMANTIC_CONTROL_PORTS_PREFIX = "control-ports:"
         const val SEMANTIC_CONTROL_PORTS_CLOSE = "${SEMANTIC_CONTROL_PORTS_PREFIX}close"
+        const val SEMANTIC_CONTROL_PORTS_KEEPALIVE = "${SEMANTIC_CONTROL_PORTS_PREFIX}keepalive"
         const val SEMANTIC_CONTROL_PORTS_MCP = "${SEMANTIC_CONTROL_PORTS_PREFIX}mcp"
         const val SEMANTIC_CONTROL_PORTS_RESET = "${SEMANTIC_CONTROL_PORTS_PREFIX}reset"
         const val SEMANTIC_CONTROL_PORTS_SAVE = "${SEMANTIC_CONTROL_PORTS_PREFIX}save"
@@ -14760,6 +15000,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizDeviceInspection.TYPE_DEVICE_INFO,
             DikcizDeviceInspection.TYPE_PACKAGE_INFO,
             DikcizDeviceInspection.TYPE_RESTART,
+            DikcizAutomationControlPlane.TYPE_LISTENER_KEEPALIVE_GET,
+            DikcizAutomationControlPlane.TYPE_LISTENER_KEEPALIVE_SET,
             DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_ACTION,
             DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_SNAPSHOT,
             DikcizAutomationControlPlane.TYPE_AUTOMATION_STATUS,

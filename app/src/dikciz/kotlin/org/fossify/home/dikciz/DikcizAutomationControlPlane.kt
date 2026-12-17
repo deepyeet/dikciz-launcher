@@ -97,6 +97,15 @@ internal class DikcizAutomationControlPlane(
     @Volatile
     private var acceptThread: Thread? = null
 
+    /**
+     * Bumped on every start/stop. An accept loop captures its generation,
+     * socket and pool, so a loop from before a stop/start cannot accept
+     * on the new socket, dispatch into the new pool, or overwrite the
+     * new loop's thread record.
+     */
+    @Volatile
+    private var listenerGeneration = 0
+
     /** True only while the socket is bound and the accept loop is alive. */
     fun isListening(): Boolean =
         isRunning.get() &&
@@ -123,7 +132,13 @@ internal class DikcizAutomationControlPlane(
             workerPool = Executors.newCachedThreadPool { runnable ->
                 Thread(runnable, THREAD_NAME_PREFIX + UUID.randomUUID()).apply { isDaemon = true }
             }
-            workerPool?.execute(::acceptClients)
+            val generation = ++listenerGeneration
+            val socket = serverSocket
+            val pool = workerPool
+            if (socket == null || pool == null) {
+                throw IllegalStateException("listener did not initialise")
+            }
+            pool.execute { acceptClients(generation, socket, pool) }
             DikcizSensorStreams.attachSocket(this)
             logger.info(
                 EVENT_CONTROL_PLANE_STARTED,
@@ -149,6 +164,8 @@ internal class DikcizAutomationControlPlane(
         if (!isRunning.compareAndSet(true, false)) {
             return
         }
+        listenerGeneration += 1
+        acceptThread = null
         DikcizSensorStreams.detachSocket(this)
         shellStreams.close()
         serverSocket?.close()
@@ -202,14 +219,22 @@ internal class DikcizAutomationControlPlane(
         return accepted
     }
 
-    private fun acceptClients() {
-        acceptThread = Thread.currentThread()
+    private fun acceptClients(
+        generation: Int,
+        listenerSocket: ServerSocket,
+        pool: ExecutorService,
+    ) {
+        if (generation == listenerGeneration) {
+            acceptThread = Thread.currentThread()
+        }
         var consecutiveFailures = 0
-        while (isRunning.get()) {
+        while (isRunning.get() && generation == listenerGeneration) {
             val socket = try {
-                serverSocket?.accept() ?: return
+                listenerSocket.accept()
             } catch (exception: Exception) {
-                if (!isRunning.get() || serverSocket?.isClosed != false) {
+                if (!isRunning.get() || generation != listenerGeneration ||
+                    listenerSocket.isClosed
+                ) {
                     return
                 }
                 // A transient accept failure (file-descriptor pressure is
@@ -240,7 +265,11 @@ internal class DikcizAutomationControlPlane(
                 logger.warn(EVENT_CLIENT_REJECTED, mapOf(FIELD_REASON to REASON_CLIENT_LIMIT))
                 continue
             }
-            workerPool?.execute { handleClient(socket) } ?: socket.close()
+            try {
+                pool.execute { handleClient(socket) }
+            } catch (exception: RuntimeException) {
+                socket.close()
+            }
         }
     }
 
@@ -471,7 +500,13 @@ internal class DikcizAutomationControlPlane(
             .put(KEY_PROTOCOL_VERSION, PROTOCOL_VERSION)
             .put(KEY_REVISION, revision.get())
             .put(KEY_SNAPSHOT, if (client.access?.let { DikcizRemotePolicy.permits(it, TYPE_SNAPSHOT, null) } == true) {
-                callOnMain { target.snapshot() }
+                // Carry the caller's actor into the snapshot so usage-
+                // ordered dock labels redact for snapshot-only holders.
+                callOnMain {
+                    DikcizActorContext.withActor(client.access?.let(DikcizActor::token)) {
+                        target.snapshot()
+                    }
+                }
             } else JSONObject().put(KEY_NODES, org.json.JSONArray()).put("restricted", true).put("requiredPermission", "ui.read"))
             .toString()
     }
@@ -607,7 +642,11 @@ internal class DikcizAutomationControlPlane(
         var snapshot: JSONObject
         while (true) {
             command.access?.requireCurrent()
-            snapshot = callOnMain { target.snapshot() }
+            snapshot = callOnMain {
+                DikcizActorContext.withActor(
+                    command.actor ?: command.access?.let(DikcizActor::token),
+                ) { target.snapshot() }
+            }
             val node = snapshot.optJSONArray(KEY_NODES)
                 ?.let { nodes ->
                     (0 until nodes.length())
@@ -987,6 +1026,8 @@ internal class DikcizAutomationControlPlane(
             TYPE_HOME_GET -> Unit
             TYPE_CHROME_GET -> Unit
             TYPE_CHROME_SET -> validateChromeSet(request)
+            TYPE_LISTENER_KEEPALIVE_GET -> Unit
+            TYPE_LISTENER_KEEPALIVE_SET -> request.requireBooleanField(KEY_ENABLED)
             TYPE_WIDGET_GET -> request.requireBoundedString(
                 KEY_WIDGET_ADDRESS,
                 MAXIMUM_SEMANTIC_ID_CHARACTERS,
@@ -1735,6 +1776,8 @@ internal class DikcizAutomationControlPlane(
         const val TYPE_GRID_SET = "gridSet"
         const val TYPE_CHROME_GET = "chromeGet"
         const val TYPE_CHROME_SET = "chromeSet"
+        const val TYPE_LISTENER_KEEPALIVE_GET = "listenerKeepaliveGet"
+        const val TYPE_LISTENER_KEEPALIVE_SET = "listenerKeepaliveSet"
         const val MAXIMUM_CHROME_VALUE_CHARACTERS = 32
         const val MAXIMUM_ACCEPT_FAILURES = 8
         const val ACCEPT_BACKOFF_BASE_MILLISECONDS = 125L
@@ -1811,6 +1854,7 @@ internal class DikcizAutomationControlPlane(
             TYPE_LAUNCHER_CATALOGUE to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_PROVIDER_CATALOGUE to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_CONFIG_VALIDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_CONFIG),
+            TYPE_LISTENER_KEEPALIVE_SET to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_ENABLED),
             DikcizDeviceInspection.TYPE_RESTART to DikcizRestartCommandKeys.REQUIRED,
             DikcizShellStreams.TYPE_START to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_COMMAND),
             DikcizShellStreams.TYPE_STOP to setOf(KEY_REQUEST_ID, KEY_TYPE, DikcizShellStreams.KEY_STREAM_ID),
@@ -1903,6 +1947,8 @@ internal class DikcizAutomationControlPlane(
                 KEY_PAGE_INDICATOR_MODE,
                 KEY_CHROME_SHORTCUTS,
             ),
+            TYPE_LISTENER_KEEPALIVE_GET to setOf(KEY_REQUEST_ID, KEY_TYPE),
+            TYPE_LISTENER_KEEPALIVE_SET to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_ENABLED),
             TYPE_WIDGET_MOVE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_WIDGET_ADDRESS, KEY_CELL),
             TYPE_WIDGET_RESIZE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_WIDGET_ADDRESS, KEY_CELL),
             TYPE_HTML_WIDGET_RENDERER_CRASH to setOf(

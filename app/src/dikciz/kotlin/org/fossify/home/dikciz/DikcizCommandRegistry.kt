@@ -41,8 +41,13 @@ internal object DikcizCommandRegistry {
     const val OWNER_COLLECTION = "<owner>"
     const val RESERVED_COLLECTION = "<reserved>"
 
-    /** Local-only command types registered alongside the 228 ordinary types. */
+    /** Local-only command types registered alongside the 230 ordinary types. */
     val LOCAL_TYPES = setOf("customAppMotion", "customAppLog")
+
+    // Buckets split out of an older bucket so existing script grants do
+    // not silently widen: chrome used to ride LAUNCHER/commandLauncher,
+    // which would have handed every commandLauncher script chromeSet.
+    // LAUNCHER.chrome and CONTROL_KEEPALIVE each need their own grant.
 
     /** Types whose custom-app verdict is bound to the caller's own appId. */
     val OWN_SCOPE_TYPES = setOf(
@@ -238,8 +243,8 @@ internal object DikcizCommandRegistry {
         cell("cameraVideoRecord", "", "DEVICE_CONTROL", "commandDeviceControl", false, false, false, false, "standard", "standard", "device_control"),
         cell("clipboardGet", "", "CLIPBOARD", "commandClipboard", false, false, false, true, "standard", "standard", "clipboard"),
         cell("clipboardSet", "", "CLIPBOARD", "commandClipboard", false, false, false, false, "standard", "standard", "clipboard"),
-        cell("chromeGet", "", "LAUNCHER", "commandLauncher", false, false, true, true, "standard", "standard", "layoutMutation"),
-        cell("chromeSet", "", "LAUNCHER", "commandLauncher", false, false, false, false, "standard", "standard", "layoutMutation"),
+        cell("chromeGet", "", "LAUNCHER.chrome", "commandLauncherChrome", false, false, true, true, "standard", "standard", "layoutMutation"),
+        cell("chromeSet", "", "LAUNCHER.chrome", "commandLauncherChrome", false, false, false, false, "standard", "standard", "layoutMutation"),
         cell("configGet", "", "CONFIG", "commandConfig", false, false, true, true, "standard", "standard", "config"),
         cell("configReplace", "", "CONFIG", "commandConfig", false, false, true, false, "standard", "standard", "config"),
         cell("configSeed", "", "CONFIG", "commandConfig", false, false, true, false, "standard", "standard", "config"),
@@ -488,6 +493,8 @@ internal object DikcizCommandRegistry {
         cell("launchApp", "", "APPS", "commandApps", true, true, false, false, "standard", "standard", "apps"),
         cell("launcherCatalogue", "", "DATA_READ.appInventory", "commandDataRead.appInventory", true, true, true, true, "standard", "standard", "dataRead"),
         cell("launcherHandoff", "", "LAUNCHER", "commandLauncher", false, false, true, false, "standard", "standard", "layoutMutation"),
+        cell("listenerKeepaliveGet", "", "CONTROL_KEEPALIVE", "commandControlKeepalive", false, false, true, true, "standard", "standard", "controlKeepalive"),
+        cell("listenerKeepaliveSet", "", "CONTROL_KEEPALIVE", "commandControlKeepalive", false, false, true, false, "standard", "standard", "controlKeepalive"),
         cell("locationGet", "", "DATA_READ.location", "commandDataRead.location", false, false, false, true, "standard", "standard", "dataRead"),
         cell("longPress", "", "UI_CONTROL", "commandUiControl", false, false, false, false, "standard", "standard", "inputInjection"),
         cell("mediaSessionsList", "", "DATA_READ.media", "commandDataRead.media", false, false, false, true, "standard", "standard", "dataRead"),

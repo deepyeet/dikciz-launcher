@@ -19,6 +19,15 @@ internal data class DikcizControlPortsStatus(
     val valid: Boolean,
     val state: String,
     val file: String,
+    /**
+     * Whether the foreground-service keepalive may hold the process at
+     * foreground importance for the listeners. Default true (the shipped
+     * behaviour); the owner opts out in settings, from the keepalive
+     * notification, or with listenerKeepaliveSet. An invalid record fails
+     * closed to false: a corrupt file must not resurrect a background
+     * service the owner turned off.
+     */
+    val keepaliveEnabled: Boolean = true,
 )
 
 internal class DikcizControlPortsException(
@@ -84,6 +93,7 @@ internal class DikcizControlPorts(
                 valid = false,
                 state = STATE_INVALID,
                 file = recordFile.absolutePath,
+                keepaliveEnabled = false,
             )
             is RecordState.Valid -> DikcizControlPortsStatus(
                 state.listenAddress,
@@ -93,6 +103,7 @@ internal class DikcizControlPorts(
                 valid = true,
                 state = STATE_CUSTOM,
                 file = recordFile.absolutePath,
+                keepaliveEnabled = state.keepaliveEnabled,
             )
         }
     }
@@ -120,7 +131,7 @@ internal class DikcizControlPorts(
         if (websocketPort == mcpPort) {
             throw DikcizControlPortsException(ERROR_PORTS_EQUAL, MESSAGE_PORTS_EQUAL)
         }
-        writeRecord(websocketPort, mcpPort, listenAddress)
+        writeRecord(websocketPort, mcpPort, listenAddress, status().keepaliveEnabled)
         logger.info(
             EVENT_CONTROL_PORTS_CHANGED,
             mapOf(
@@ -131,8 +142,43 @@ internal class DikcizControlPorts(
         )
     }
 
+    /**
+     * Persists the keepalive opt-out/opt-in without touching the listener
+     * address or ports. Writing the record with the current effective
+     * ports keeps one atomic record instead of a second preference file
+     * that could disagree with it.
+     */
+    @Synchronized
+    fun setKeepaliveEnabled(enabled: Boolean) {
+        val current = status()
+        if (current.valid && current.keepaliveEnabled == enabled && recordFile.exists()) {
+            return
+        }
+        writeRecord(current.websocketPort, current.mcpPort, current.listenAddress, enabled)
+        logger.info(
+            EVENT_CONTROL_KEEPALIVE_CHANGED,
+            mapOf(FIELD_KEEPALIVE_ENABLED to enabled),
+        )
+    }
+
     @Synchronized
     fun resetFromPhone() {
+        // Resetting ports must not silently re-enable a keepalive the
+        // owner opted out of: with the opt-out recorded, reset writes the
+        // default ports back with keepalive still off.
+        if (!status().keepaliveEnabled) {
+            writeRecord(
+                DEFAULT_WEBSOCKET_PORT,
+                DEFAULT_MCP_PORT,
+                DEFAULT_LISTEN_ADDRESS,
+                keepaliveEnabled = false,
+            )
+            logger.info(
+                EVENT_CONTROL_PORTS_CHANGED,
+                mapOf(FIELD_WEBSOCKET_PORT to DEFAULT_WEBSOCKET_PORT, FIELD_MCP_PORT to DEFAULT_MCP_PORT),
+            )
+            return
+        }
         if (!recordFile.exists()) {
             return
         }
@@ -155,7 +201,12 @@ internal class DikcizControlPorts(
 
     private fun isValidPort(port: Int): Boolean = port in MINIMUM_PORT..MAXIMUM_PORT
 
-    private fun writeRecord(websocketPort: Int, mcpPort: Int, listenAddress: String) {
+    private fun writeRecord(
+        websocketPort: Int,
+        mcpPort: Int,
+        listenAddress: String,
+        keepaliveEnabled: Boolean,
+    ) {
         val parent = recordFile.parentFile
             ?: throw DikcizControlPortsException(ERROR_RECORD_WRITE, MESSAGE_RECORD_WRITE_FAILED)
         if (!parent.exists() && !parent.mkdirs()) {
@@ -169,6 +220,7 @@ internal class DikcizControlPorts(
             .put(KEY_LISTEN_ADDRESS, listenAddress)
             .put(KEY_WEBSOCKET_PORT, websocketPort)
             .put(KEY_MCP_PORT, mcpPort)
+            .put(KEY_KEEPALIVE_ENABLED, keepaliveEnabled)
             .toString(JSON_INDENTATION_SPACES)
         val atomicFile = AtomicFile(recordFile)
         var output: FileOutputStream? = null
@@ -214,7 +266,12 @@ internal class DikcizControlPorts(
             DEFAULT_LISTEN_ADDRESS
         }
         if (!isValidListenAddress(listenAddress)) return invalid(REASON_ADDRESS)
-        return RecordState.Valid(listenAddress, websocketPort, mcpPort)
+        val keepaliveEnabled = if (document.has(KEY_KEEPALIVE_ENABLED)) {
+            document.opt(KEY_KEEPALIVE_ENABLED) as? Boolean ?: return invalid(REASON_KEEPALIVE)
+        } else {
+            true
+        }
+        return RecordState.Valid(listenAddress, websocketPort, mcpPort, keepaliveEnabled)
     }
 
     private fun invalid(reason: String): RecordState {
@@ -227,7 +284,12 @@ internal class DikcizControlPorts(
 
         data object Invalid : RecordState
 
-        data class Valid(val listenAddress: String, val websocketPort: Int, val mcpPort: Int) : RecordState
+        data class Valid(
+            val listenAddress: String,
+            val websocketPort: Int,
+            val mcpPort: Int,
+            val keepaliveEnabled: Boolean,
+        ) : RecordState
     }
 
     internal companion object {
@@ -235,15 +297,19 @@ internal class DikcizControlPorts(
         const val ERROR_ADDRESS_INVALID = "control_listen_address_invalid"
         const val MESSAGE_ADDRESS_INVALID = "use a numeric IPv4 or IPv6 listen address"
         const val FIELD_LISTEN_ADDRESS = "listen_address"
+        const val KEY_KEEPALIVE_ENABLED = "keepaliveEnabled"
         const val KEY_LISTEN_ADDRESS = "listenAddress"
         const val REASON_ADDRESS = "listen_address"
+        const val REASON_KEEPALIVE = "keepalive_enabled"
         const val MAXIMUM_ADDRESS_CHARACTERS = 45
         const val DEFAULT_MCP_PORT = 19_002
         const val DEFAULT_WEBSOCKET_PORT = 19_001
         const val ERROR_PORT_INVALID = "control_port_invalid"
         const val ERROR_PORTS_EQUAL = "control_ports_equal"
         const val ERROR_RECORD_WRITE = "control_ports_record_write_failed"
+        const val EVENT_CONTROL_KEEPALIVE_CHANGED = "control_keepalive_changed"
         const val EVENT_CONTROL_PORTS_CHANGED = "control_ports_changed"
+        const val FIELD_KEEPALIVE_ENABLED = "keepalive_enabled"
         const val EVENT_CONTROL_PORTS_INVALID = "control_ports_invalid"
         const val FIELD_FILE = "file"
         const val FIELD_MCP_PORT = "mcp_port"
@@ -271,6 +337,9 @@ internal class DikcizControlPorts(
         const val STATE_CUSTOM = "custom"
         const val STATE_DEFAULT = "default"
         const val STATE_INVALID = "invalid"
-        val RECORD_KEYS = setOf(KEY_VERSION, KEY_WEBSOCKET_PORT, KEY_MCP_PORT, KEY_LISTEN_ADDRESS)
+        val RECORD_KEYS = setOf(
+            KEY_VERSION, KEY_WEBSOCKET_PORT, KEY_MCP_PORT, KEY_LISTEN_ADDRESS,
+            KEY_KEEPALIVE_ENABLED,
+        )
     }
 }

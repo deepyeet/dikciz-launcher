@@ -80,6 +80,53 @@ class DikcizChromeTest {
     }
 
     @Test
+    fun emptyShortcutsWithHiddenIndicatorsRenderMinimalAffordance() {
+        val lockout = DikcizChromeConfiguration(
+            pageIndicatorMode = DikcizPageIndicatorMode.Hidden,
+            chromeShortcuts = emptyList(),
+        )
+        assertEquals(
+            listOf(DikcizChromeAction.LauncherControl),
+            lockout.effectiveShortcuts().map { it.action },
+        )
+        // Persisted configuration is untouched by the render guard.
+        assertTrue(lockout.chromeShortcuts.isEmpty())
+        // Either half alone renders exactly as configured.
+        val emptyOnly = lockout.copy(
+            pageIndicatorMode = DikcizPageIndicatorMode.Compact,
+        )
+        assertTrue(emptyOnly.effectiveShortcuts().isEmpty())
+        val hiddenOnly = lockout.copy(
+            chromeShortcuts = listOf(
+                DikcizChromeShortcut.action(DikcizChromeAction.AppDrawer),
+            ),
+        )
+        assertEquals(hiddenOnly.chromeShortcuts, hiddenOnly.effectiveShortcuts())
+        // The combination still parses, so a config written before the
+        // guard loads instead of failing the whole document.
+        val parsed = DikcizChromeCodec.parseOptional(
+            JSONObject(
+                "{\"chrome\":{\"pageIndicatorMode\":\"hidden\"," +
+                    "\"chromeShortcuts\":[]}}",
+            ),
+            "launcher",
+        )
+        assertEquals(
+            listOf(DikcizChromeAction.LauncherControl),
+            parsed.effectiveShortcuts().map { it.action },
+        )
+    }
+
+    @Test
+    fun dockSemanticIdsAreOpaqueSlotIndices() {
+        assertEquals("launcher:dock:0", dikcizDockSemanticID(0))
+        assertEquals("launcher:dock:7", dikcizDockSemanticID(7))
+        // No package or label can appear: the ID is a pure function of
+        // the slot index.
+        assertTrue(dikcizDockSemanticID(3).none { it == '/' || it == '.' })
+    }
+
+    @Test
     fun recentsRankingIsLastForegroundFirstAndExcludesLauncher() {
         val now = 1_000_000L
         val samples = listOf(

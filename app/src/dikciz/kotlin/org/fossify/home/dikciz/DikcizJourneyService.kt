@@ -127,7 +127,7 @@ internal class DikcizJourneyService : Service(), LocationListener {
     companion object {
         const val ACTION_STOP = "org.fossify.home.dikciz.JOURNEYS_STOP"
         private const val CHANNEL = "dikciz-safety-journeys"
-        private const val NOTIFICATION_ID = 7310
+        private const val NOTIFICATION_ID = DikcizNotificationIds.JOURNEY
         private const val TICK_MILLISECONDS = 1000L
         private const val LOCATION_INTERVAL = 1000L
         @Volatile var running = false

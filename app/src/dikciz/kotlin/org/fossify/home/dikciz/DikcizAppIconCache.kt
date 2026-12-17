@@ -45,7 +45,16 @@ internal class DikcizAppIconCache(context: Context) {
         return BitmapDrawable(appContext.resources, bitmap)
     }
 
+    // Per-package eviction generations: a load that started before an
+    // eviction must not store its stale icon (or stale miss) afterwards.
+    private val evictionGenerations = mutableMapOf<String, Int>()
+    private val generationLock = Any()
+
     fun evictPackage(packageName: String) {
+        synchronized(generationLock) {
+            evictionGenerations[packageName] =
+                (evictionGenerations[packageName] ?: 0) + 1
+        }
         val prefix = "$packageName/"
         val packageKey = "package:$packageName"
         cache.snapshot().keys
@@ -60,6 +69,10 @@ internal class DikcizAppIconCache(context: Context) {
     private fun bitmap(key: String, sizePixels: Int, load: () -> Drawable): Bitmap? {
         val sizedKey = "$key@$sizePixels"
         cache.get(sizedKey)?.let { return it.bitmap }
+        val packageName = key.removePrefix("package:").substringBefore('/')
+        val generation = synchronized(generationLock) {
+            evictionGenerations[packageName] ?: 0
+        }
         val bitmap = try {
             rasterizeDrawable(load(), sizePixels)
         } catch (exception: PackageManager.NameNotFoundException) {
@@ -67,7 +80,11 @@ internal class DikcizAppIconCache(context: Context) {
         } catch (exception: SecurityException) {
             null
         }
-        cache.put(sizedKey, Entry(bitmap))
+        synchronized(generationLock) {
+            if ((evictionGenerations[packageName] ?: 0) == generation) {
+                cache.put(sizedKey, Entry(bitmap))
+            }
+        }
         return bitmap
     }
 

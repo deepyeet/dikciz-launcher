@@ -1441,7 +1441,7 @@
    "widgetAllowed": false
   },
   {
-   "bucket": "LAUNCHER",
+   "bucket": "LAUNCHER.chrome",
    "customAppAllowed": false,
    "policyFamily": "layoutMutation",
    "predicate": "",
@@ -1449,12 +1449,12 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
+   "scriptGrant": "commandLauncherChrome",
    "type": "chromeGet",
    "widgetAllowed": false
   },
   {
-   "bucket": "LAUNCHER",
+   "bucket": "LAUNCHER.chrome",
    "customAppAllowed": false,
    "policyFamily": "layoutMutation",
    "predicate": "",
@@ -1462,7 +1462,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
+   "scriptGrant": "commandLauncherChrome",
    "type": "chromeSet",
    "widgetAllowed": false
   },
@@ -4649,6 +4649,32 @@
    "schemaFilterClass": "standard",
    "scriptGrant": "commandLauncher",
    "type": "launcherHandoff",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "CONTROL_KEEPALIVE",
+   "customAppAllowed": false,
+   "policyFamily": "controlKeepalive",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandControlKeepalive",
+   "type": "listenerKeepaliveGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "CONTROL_KEEPALIVE",
+   "customAppAllowed": false,
+   "policyFamily": "controlKeepalive",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandControlKeepalive",
+   "type": "listenerKeepaliveSet",
    "widgetAllowed": false
   },
   {
@@ -8252,6 +8278,12 @@
   "launcherHandoff": [
    "command.launcherHandoff"
   ],
+  "listenerKeepaliveGet": [
+   "command.listenerKeepaliveGet"
+  ],
+  "listenerKeepaliveSet": [
+   "command.listenerKeepaliveSet"
+  ],
   "locationGet": [
    "command.locationGet"
   ],
@@ -9493,6 +9525,13 @@
     "authorities": null,
     "exported": "false",
     "name": "org.fossify.home.dikciz.DikcizConnectionsService",
+    "permission": null,
+    "tag": "service"
+   },
+   {
+    "authorities": null,
+    "exported": "false",
+    "name": "org.fossify.home.dikciz.DikcizControlPlaneService",
     "permission": null,
     "tag": "service"
    },
@@ -14618,6 +14657,35 @@
    },
    "required": [
     "packageName"
+   ],
+   "type": "object"
+  },
+  "dikciz_listener_keepalive_get": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  },
+  "dikciz_listener_keepalive_set": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "enabled": {
+     "description": "True keeps the control listeners reachable in the background with an ongoing notification; false stops the keepalive now and persists the opt-out.",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "enabled"
    ],
    "type": "object"
   },

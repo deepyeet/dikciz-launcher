@@ -80,6 +80,13 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
             requestLayout()
             invalidate()
         }
+    /**
+     * Overlay rails float over the page canvas at full width/height, so
+     * claiming every touch in the strip steals taps from widgets under
+     * it. In overlay mode only touches near the dot strip (plus the
+     * edge-insertion targets) are claimed; the rest fall through.
+     */
+    var isOverlay: Boolean = false
     var onPageSelectionRequested: ((Int) -> Unit)? = null
     var onPageEdgeLongPressed: ((PageInsertionSide) -> Unit)? = null
     var onInteraction: ((PageIndicatorInteraction) -> Unit)? = null
@@ -187,6 +194,11 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
         if (pageTitles.isEmpty()) {
             return false
         }
+        if (isOverlay && event.actionMasked == MotionEvent.ACTION_DOWN &&
+            !isNearDotStrip(mainAxisCoordinate(event))
+        ) {
+            return false
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> return beginTouch(event)
             MotionEvent.ACTION_MOVE -> return continueTouch(event)
@@ -246,6 +258,13 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
         if (pageTitles.isEmpty()) return false
         insert(side)
         return true
+    }
+
+    private fun isNearDotStrip(mainAxisCoordinate: Float): Boolean {
+        val margin = densityPixels(EDGE_TARGET_DP).toFloat()
+        val stripStart = firstDotCoordinate() - margin
+        val stripEnd = firstDotCoordinate() + dotStripLength() + margin
+        return mainAxisCoordinate in stripStart..stripEnd
     }
 
     private fun beginTouch(event: MotionEvent): Boolean {

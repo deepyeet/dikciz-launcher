@@ -59,7 +59,7 @@ import org.fossify.home.R
  */
 internal object DikcizAutomationForegroundNotification {
     const val CHANNEL_ID = "dikciz-automation-service"
-    const val ID = 7302
+    const val ID = DikcizNotificationIds.AUTOMATION_SERVICE
 }
 
 /**

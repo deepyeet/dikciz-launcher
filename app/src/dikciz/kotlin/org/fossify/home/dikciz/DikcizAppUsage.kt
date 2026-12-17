@@ -50,26 +50,53 @@ internal data class DikcizAppUsage(
             val manager = context.getSystemService(UsageStatsManager::class.java)
                 ?: return DikcizDockUsage(available = false, samples = emptyList())
             val now = System.currentTimeMillis()
-            val begin = now - windowDays * DAY_MILLISECONDS
             return try {
-                val lastResumed = mutableMapOf<String, Long>()
-                val resumeCounts = mutableMapOf<String, Int>()
-                val events = manager.queryEvents(begin, now)
-                val event = UsageEvents.Event()
-                var processed = 0
-                while (events.hasNextEvent() && processed < MAXIMUM_DOCK_EVENTS) {
-                    events.getNextEvent(event)
-                    processed += 1
-                    // ACTIVITY_RESUMED shares the legacy MOVE_TO_FOREGROUND
-                    // value, so this also matches pre-API-29 event streams.
-                    if (event.eventType != UsageEvents.Event.ACTIVITY_RESUMED) {
-                        continue
+                // queryEvents is chronological and the cap exists to
+                // bound the scan, so stopping at the cap kept the OLDEST
+                // events and dropped the newest recents exactly on busy
+                // devices. Instead shrink the window and rescan until
+                // the cap holds: recents stay newest-first, and only
+                // frecency counts narrow with the window.
+                var windowMilliseconds = windowDays * DAY_MILLISECONDS
+                var lastResumed: Map<String, Long> = emptyMap()
+                var resumeCounts: Map<String, Int> = emptyMap()
+                var begin = now - windowMilliseconds
+                while (true) {
+                    begin = now - windowMilliseconds
+                    val resumed = mutableMapOf<String, Long>()
+                    val counts = mutableMapOf<String, Int>()
+                    val events = manager.queryEvents(begin, now)
+                    val event = UsageEvents.Event()
+                    var processed = 0
+                    var capped = false
+                    while (events.hasNextEvent()) {
+                        if (processed >= MAXIMUM_DOCK_EVENTS) {
+                            capped = true
+                            break
+                        }
+                        events.getNextEvent(event)
+                        processed += 1
+                        // ACTIVITY_RESUMED shares the legacy
+                        // MOVE_TO_FOREGROUND value, so this also matches
+                        // pre-API-29 event streams.
+                        if (event.eventType != UsageEvents.Event.ACTIVITY_RESUMED) {
+                            continue
+                        }
+                        val packageName = event.packageName ?: continue
+                        if (event.timeStamp > (resumed[packageName] ?: 0L)) {
+                            resumed[packageName] = event.timeStamp
+                        }
+                        counts[packageName] = (counts[packageName] ?: 0) + 1
                     }
-                    val packageName = event.packageName ?: continue
-                    if (event.timeStamp > (lastResumed[packageName] ?: 0L)) {
-                        lastResumed[packageName] = event.timeStamp
+                    lastResumed = resumed
+                    resumeCounts = counts
+                    if (!capped || windowMilliseconds <= MINIMUM_DOCK_WINDOW_MILLISECONDS) {
+                        break
                     }
-                    resumeCounts[packageName] = (resumeCounts[packageName] ?: 0) + 1
+                    windowMilliseconds = maxOf(
+                        windowMilliseconds / 2,
+                        MINIMUM_DOCK_WINDOW_MILLISECONDS,
+                    )
                 }
                 val aggregate = manager.queryAndAggregateUsageStats(begin, now)
                 val packages = lastResumed.keys + aggregate.keys
@@ -99,6 +126,7 @@ internal data class DikcizAppUsage(
 
         const val DOCK_WINDOW_DAYS = 14
         private const val MAXIMUM_DOCK_EVENTS = 200_000
+        private const val MINIMUM_DOCK_WINDOW_MILLISECONDS = DAY_MILLISECONDS
     }
 }
 

@@ -117,6 +117,36 @@ internal data class DikcizChromeConfiguration(
 }
 
 /**
+ * The shortcuts actually rendered. Empty shortcuts plus hidden page
+ * indicators would leave no touch path to the drawer, page creation or
+ * settings (a lockout the owner could only escape over the control
+ * plane), so that one combination is guarded at render time with a
+ * single launcher-control pill. The persisted configuration is not
+ * rewritten: adding any shortcut or unhiding the indicators restores
+ * exactly what was configured, and a configuration file written before
+ * this guard still loads instead of failing the whole document.
+ */
+internal fun DikcizChromeConfiguration.effectiveShortcuts(): List<DikcizChromeShortcut> =
+    if (chromeShortcuts.isEmpty() &&
+        pageIndicatorMode == DikcizPageIndicatorMode.Hidden
+    ) {
+        listOf(DikcizChromeShortcut.action(DikcizChromeAction.LauncherControl))
+    } else {
+        chromeShortcuts
+    }
+
+/**
+ * Opaque dock semantic ID: slot index only, never the package or label.
+ * The dock order is usage data (most recently foregrounded first), so a
+ * semantic ID or snapshot label naming the app would hand ordered
+ * recents to every snapshot holder (ui.read, commandUiControl scripts)
+ * without a usage grant. Identity stays in the first-party view's
+ * accessibility label for the owner; snapshot projection redacts it for
+ * actors without usage authority.
+ */
+internal fun dikcizDockSemanticID(index: Int): String = "launcher:dock:$index"
+
+/**
  * Strict JSON boundary for `launcher.chrome`, mirroring
  * [DikcizLauncherBackgroundCodec]: unknown keys, unknown enum values and
  * out-of-range numbers reject the whole configuration document instead of

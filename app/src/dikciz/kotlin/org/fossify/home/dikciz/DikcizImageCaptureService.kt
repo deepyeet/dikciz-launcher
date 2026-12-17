@@ -91,7 +91,7 @@ internal class DikcizImageCaptureService : Service() {
     }
 
     companion object {
-        private const val NOTIFICATION_ID = 7306
+        private const val NOTIFICATION_ID = DikcizNotificationIds.IMAGE_CAPTURE
         private const val CHANNEL_ID = "dikciz-image-stream"
         private const val EXTRA_STREAM_ID = "stream_id"
         private const val ACTION_START = "org.fossify.home.dikciz.IMAGE_STREAM_START"

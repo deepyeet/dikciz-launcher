@@ -263,7 +263,7 @@ internal class DikcizSosWarning(
 
     companion object {
         const val CHANNEL = "dikciz-sos-warning-v1"
-        const val NOTIFICATION_ID = 7316
+        const val NOTIFICATION_ID = DikcizNotificationIds.SOS_WARNING
         private const val TITLE_ID = "sos:warning:title"
         private const val COUNTDOWN_ID = "sos:warning:countdown"
         private const val DETAIL_ID = "sos:warning:details"

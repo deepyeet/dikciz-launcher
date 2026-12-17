@@ -10,7 +10,7 @@ parent: "Remote control"
 
 <!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. The launcher-management sections (page/widget/theme/provider/config-validate) and the addWidget/appCatalogue/restart updates were hand-edited in generator format ahead of the next device capture; discovery from the installed build remains authoritative. -->
 
-This reference contains 228 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 230 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -147,6 +147,8 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`journeysList`](#dikciz_journeys_list) | [`dikciz_journeys_list`](#dikciz_journeys_list) |
 | [`launchApp`](#dikciz_launch_app) | [`dikciz_launch_app`](#dikciz_launch_app) |
 | [`launcherHandoff`](#dikciz_launcher_handoff) | [`dikciz_launcher_handoff`](#dikciz_launcher_handoff) |
+| [`listenerKeepaliveGet`](#dikciz_listener_keepalive_get) | [`dikciz_listener_keepalive_get`](#dikciz_listener_keepalive_get) |
+| [`listenerKeepaliveSet`](#dikciz_listener_keepalive_set) | [`dikciz_listener_keepalive_set`](#dikciz_listener_keepalive_set) |
 | [`locationGet`](#dikciz_location_get) | [`dikciz_location_get`](#dikciz_location_get) |
 | [`longPress`](#dikciz_long_press) | [`dikciz_long_press`](#dikciz_long_press) |
 | [`mediaSessionsList`](#dikciz_media_sessions_list) | [`dikciz_media_sessions_list`](#dikciz_media_sessions_list) |
@@ -3331,7 +3333,7 @@ WebView invocation: `await dikciz.command("chromeGet", fields)`. Headless JavaSc
 
 ## dikciz_chrome_set
 
-Partially update the native chrome configuration. At least one field is required; omitted fields keep their values and chromeShortcuts replaces the whole mini-shortcut row. Builds before 0.40.0 preserve but ignore launcher.chrome.
+Partially update the native chrome configuration. At least one field is required; omitted fields keep their values and chromeShortcuts replaces the whole mini-shortcut row. Empty chromeShortcuts with pageIndicatorMode hidden renders one launcher-control pill anyway, so touch always keeps a path to the drawer and settings; the saved configuration is unchanged and the result warning says so. Builds before 0.40.0 preserve but ignore launcher.chrome.
 
 Ordinary command: `chromeSet`. [Token scope definitions](token-permissions.md#chromeset). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -7306,6 +7308,70 @@ WebView invocation: `await dikciz.command("launcherCatalogue", fields)`. Headles
     }
   },
   "additionalProperties": false
+}
+```
+
+## dikciz_listener_keepalive_get
+
+Read whether the control-listener keepalive foreground service is enabled, whether it is running, and whether the MCP and WebSocket listeners are running. The keepalive only protects the process; the listeners live in the home activity.
+
+Ordinary command: `listenerKeepaliveGet`. [Token scope definitions](token-permissions.md#listenerkeepaliveget). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("listenerKeepaliveGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "listenerKeepaliveGet"}))`. Lua: set `request.type = "listenerKeepaliveGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+
+
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "default": false
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+## dikciz_listener_keepalive_set
+
+Enable or disable the control-listener keepalive foreground service. Disabling stops it immediately and persists; Android may then kill the listeners while Frecency is backgrounded until Home is reopened. Also available in control settings and as the notification Stop action.
+
+Ordinary command: `listenerKeepaliveSet`. [Token scope definitions](token-permissions.md#listenerkeepaliveset). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("listenerKeepaliveSet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "listenerKeepaliveSet"}))`. Lua: set `request.type = "listenerKeepaliveSet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `enabled` | Yes | `boolean` | `Not declared` | True keeps the control listeners reachable in the background with an ongoing notification; false stops the keepalive now and persists the opt-out. |
+
+
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "enabled": {
+      "type": "boolean",
+      "description": "True keeps the control listeners reachable in the background with an ongoing notification; false stops the keepalive now and persists the opt-out."
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "default": false
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "enabled"
+  ]
 }
 ```
 

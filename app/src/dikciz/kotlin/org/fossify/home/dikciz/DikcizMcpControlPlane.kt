@@ -56,6 +56,15 @@ internal class DikcizMcpControlPlane(
     @Volatile
     private var acceptThread: Thread? = null
 
+    /**
+     * Bumped on every start/stop. An accept loop captures its generation,
+     * socket and pool, so a loop from before a stop/start cannot accept
+     * on the new socket, dispatch into the new pool, or overwrite the
+     * new loop's thread record.
+     */
+    @Volatile
+    private var listenerGeneration = 0
+
     /** True only while the socket is bound and the accept loop is alive. */
     fun isListening(): Boolean =
         isRunning.get() &&
@@ -83,7 +92,13 @@ internal class DikcizMcpControlPlane(
             workerPool = Executors.newFixedThreadPool(MAXIMUM_CONNECTION_COUNT) { runnable ->
                 Thread(runnable, THREAD_NAME_PREFIX + UUID.randomUUID()).apply { isDaemon = true }
             }
-            workerPool?.execute(::acceptConnections)
+            val generation = ++listenerGeneration
+            val socket = serverSocket
+            val pool = workerPool
+            if (socket == null || pool == null) {
+                throw IllegalStateException("listener did not initialise")
+            }
+            pool.execute { acceptConnections(generation, socket, pool) }
             logger.info(
                 EVENT_MCP_CONTROL_PLANE_STARTED,
                 mapOf(FIELD_BIND_ADDRESS to listenAddress, FIELD_PORT to port),
@@ -108,6 +123,8 @@ internal class DikcizMcpControlPlane(
         if (!isRunning.compareAndSet(true, false)) {
             return
         }
+        listenerGeneration += 1
+        acceptThread = null
         serverSocket?.close()
         serverSocket = null
         shellStreams.close()
@@ -118,14 +135,22 @@ internal class DikcizMcpControlPlane(
         logger.info(EVENT_MCP_CONTROL_PLANE_STOPPED)
     }
 
-    private fun acceptConnections() {
-        acceptThread = Thread.currentThread()
+    private fun acceptConnections(
+        generation: Int,
+        listenerSocket: ServerSocket,
+        pool: ExecutorService,
+    ) {
+        if (generation == listenerGeneration) {
+            acceptThread = Thread.currentThread()
+        }
         var consecutiveFailures = 0
-        while (isRunning.get()) {
+        while (isRunning.get() && generation == listenerGeneration) {
             val socket = try {
-                serverSocket?.accept() ?: return
+                listenerSocket.accept()
             } catch (exception: Exception) {
-                if (!isRunning.get() || serverSocket?.isClosed != false) {
+                if (!isRunning.get() || generation != listenerGeneration ||
+                    listenerSocket.isClosed
+                ) {
                     return
                 }
                 // A transient accept failure (file-descriptor pressure is
@@ -151,7 +176,11 @@ internal class DikcizMcpControlPlane(
                 continue
             }
             consecutiveFailures = 0
-            workerPool?.execute { handleConnection(socket) } ?: socket.close()
+            try {
+                pool.execute { handleConnection(socket) }
+            } catch (exception: RuntimeException) {
+                socket.close()
+            }
         }
     }
 
@@ -619,10 +648,10 @@ internal class DikcizMcpControlPlane(
                 throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty())
             }
         }
-        if (command.type == DikcizAutomationControlPlane.TYPE_WAIT_FOR) {
-            return waitForAutomationView(command)
-        }
         val actor = DikcizActor.token(access)
+        if (command.type == DikcizAutomationControlPlane.TYPE_WAIT_FOR) {
+            return waitForAutomationView(command.copy(access = access, actor = actor))
+        }
         val effective = command.copy(access = access, actor = actor)
         val result = if (target.requiresMainThread(effective)) {
             callOnMain { DikcizActorContext.withActor(actor) { target.execute(effective) } }
@@ -638,7 +667,11 @@ internal class DikcizMcpControlPlane(
         val deadlineMilliseconds = SystemClock.elapsedRealtime() + timeoutMilliseconds
         var snapshot: JSONObject
         while (true) {
-            snapshot = callOnMain { target.snapshot() }
+            snapshot = callOnMain {
+                DikcizActorContext.withActor(
+                    command.actor ?: command.access?.let(DikcizActor::token),
+                ) { target.snapshot() }
+            }
             val node = snapshot.optJSONArray(DikcizAutomationControlPlane.KEY_NODES)
                 ?.let { nodes ->
                     (0 until nodes.length())
@@ -1537,6 +1570,10 @@ internal class DikcizMcpControlPlane(
                 DikcizAutomationControlPlane.KEY_PAGE_INDICATOR_MODE,
                 DikcizAutomationControlPlane.KEY_CHROME_SHORTCUTS,
             ),
+            DikcizAutomationControlPlane.TYPE_LISTENER_KEEPALIVE_GET to emptySet(),
+            DikcizAutomationControlPlane.TYPE_LISTENER_KEEPALIVE_SET to setOf(
+                DikcizAutomationControlPlane.KEY_ENABLED,
+            ),
             DikcizAutomationControlPlane.TYPE_WIDGET_MOVE to setOf(
                 DikcizAutomationControlPlane.KEY_WIDGET_ADDRESS,
                 DikcizAutomationControlPlane.KEY_CELL,
@@ -1597,6 +1634,8 @@ internal class DikcizMcpControlPlane(
             TOOL_GRID_SET to DikcizAutomationControlPlane.TYPE_GRID_SET,
             "dikciz_chrome_get" to DikcizAutomationControlPlane.TYPE_CHROME_GET,
             "dikciz_chrome_set" to DikcizAutomationControlPlane.TYPE_CHROME_SET,
+            "dikciz_listener_keepalive_get" to DikcizAutomationControlPlane.TYPE_LISTENER_KEEPALIVE_GET,
+            "dikciz_listener_keepalive_set" to DikcizAutomationControlPlane.TYPE_LISTENER_KEEPALIVE_SET,
             TOOL_WIDGET_MOVE to DikcizAutomationControlPlane.TYPE_WIDGET_MOVE,
             TOOL_WIDGET_RESIZE to DikcizAutomationControlPlane.TYPE_WIDGET_RESIZE,
             TOOL_HTML_WIDGET_RENDERER_CRASH to DikcizAutomationControlPlane.TYPE_HTML_WIDGET_RENDERER_CRASH,
@@ -1699,7 +1738,7 @@ internal class DikcizMcpControlPlane(
                     "frecency ranks by frequency plus recency; both need Android usage access and exclude Frecency itself. " +
                     "dockCount is 1 to 8. pageIndicatorMode auto is the full rail, compact shrinks it, overlay floats it over the page, " +
                     "autoHide fades it after page changes, hidden removes it. chromeShortcuts replaces the whole bottom mini-shortcut row " +
-                    "(0 to 8 entries; empty hides the row): each entry is {kind:app, component, label?} with a component from " +
+                    "(0 to 8 entries; empty hides the row unless page indicators are also hidden, in which case one launcher-control pill stays as a touch path to settings): each entry is {kind:app, component, label?} with a component from " +
                     "dikciz_app_catalogue, or {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}. " +
                     "Saved under launcher.chrome; builds before 0.40.0 preserve but ignore it. Blocked in safe mode.",
                 listOf(
@@ -1725,6 +1764,27 @@ internal class DikcizMcpControlPlane(
                             .put(KEY_REQUIRED, org.json.JSONArray().put("kind")),
                         itemCount = 0..DikcizChromeConfiguration.MAXIMUM_CHROME_SHORTCUTS,
                     ),
+                ),
+                false,
+            ),
+            ToolDefinition(
+                "dikciz_listener_keepalive_get", "Read listener keepalive state",
+                "Read whether the foreground-service keepalive that holds Frecency at foreground " +
+                    "importance for the MCP and WebSocket listeners is enabled, whether it is " +
+                    "running, and whether the listeners themselves are up. The keepalive only " +
+                    "protects the process; the listeners live in the home activity.",
+                emptyList(), true,
+            ),
+            ToolDefinition(
+                "dikciz_listener_keepalive_set", "Set listener keepalive",
+                "Enable or disable the foreground-service keepalive (ongoing notification) that " +
+                    "keeps the MCP and WebSocket listeners reachable while other apps are " +
+                    "foreground. Disabling stops the service immediately and persists; Android " +
+                    "may then kill the listeners until Home is reopened. Enabling starts it " +
+                    "while the listeners are up. Also available in control settings and from " +
+                    "the notification Stop action.",
+                listOf(
+                    ToolArgument(DikcizAutomationControlPlane.KEY_ENABLED, "True to keep the listeners reachable in the background, false to opt out.", SCHEMA_TYPE_BOOLEAN, true),
                 ),
                 false,
             ),

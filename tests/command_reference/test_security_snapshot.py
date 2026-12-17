@@ -27,7 +27,7 @@ for cell in CELLS:
 def test_registry_covers_every_documented_command_type():
     docs = (ROOT / "docs/command-reference.md").read_text()
     documented = set(re.findall(r"Ordinary command: `(\w+)`", docs))
-    assert len(documented) == 228
+    assert len(documented) == 230
     assert documented <= set(BY_TYPE)
     assert set(BY_TYPE) - documented == {"customAppMotion", "customAppLog"}
 
@@ -46,7 +46,8 @@ OWN_SCOPE_TYPES = {"customAppRead", "customAppState", "customAppSchedule",
 
 
 def test_denial_matrix_widget_and_custom():
-    sensitive = {"SHELL", "INSTALL", "TOKENS", "CONFIG", "LAUNCHER", "BACKUP",
+    sensitive = {"SHELL", "INSTALL", "TOKENS", "CONFIG", "LAUNCHER",
+                 "LAUNCHER.chrome", "CONTROL_KEEPALIVE", "BACKUP",
                  "AUDIT", "CLIPBOARD", "COMMS", "AUTOMATION", "INTENT",
                  "CUSTOM_APPS"}
     for cell in CELLS:

@@ -62,7 +62,7 @@ internal class DikcizConnectionsService : Service() {
     }
     companion object {
         private const val CHANNEL="dikciz-device-connections"
-        private const val ID=7313
+        private const val ID = DikcizNotificationIds.CONNECTIONS
         private const val STOP="org.fossify.home.dikciz.CONNECTIONS_STOP"
         fun start(context: Context) {
             try { context.startForegroundService(Intent(context,DikcizConnectionsService::class.java)) }

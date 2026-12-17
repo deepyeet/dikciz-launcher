@@ -1149,7 +1149,7 @@ internal class DikcizAutomationRuntime(
             ),
         )
         notificationManager.notify(
-            title.hashCode(),
+            DikcizNotificationIds.dynamicId(title),
             NotificationCompat.Builder(context, AUTOMATION_NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_popup_reminder)
                 .setContentTitle(title)

@@ -33,7 +33,7 @@ internal object DikcizHealthRecords {
     const val ACCESS = "healthPermissionsRequest"
     private const val MAX_RANGE = 366L * 24 * 60 * 60 * 1000
     private const val MAX_RESPONSE = 524288
-    private const val NOTIFICATION = 7311
+    private const val NOTIFICATION = DikcizNotificationIds.HEALTH_ACCESS
     data class Kind(val type: KClass<out Record>, val interval: Boolean, val values: Set<String>,
         val metrics: Map<String, AggregateMetric<*>> = emptyMap())
     val kinds = linkedMapOf(

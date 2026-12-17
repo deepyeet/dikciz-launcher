@@ -41,7 +41,7 @@ class DikcizPackageUpdateReceiver : BroadcastReceiver() {
     companion object {
         private const val LOG_TAG = "DikcizPackageUpdate"
         private const val CHANNEL_ID = "dikciz_package_updates"
-        private const val NOTIFICATION_ID = 7402
+        private const val NOTIFICATION_ID = DikcizNotificationIds.PACKAGE_UPDATE
         private const val FIELD_REASON = "reason"
         private const val EVENT_UPDATE_RECEIVED = "package_update_received"
         private const val EVENT_RESTART_REQUESTED = "package_update_restart_requested"

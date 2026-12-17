@@ -120,7 +120,7 @@ internal object DikcizScriptFailureNotifier {
         try {
             createNotificationChannel(context, notificationManager)
             notificationManager.notify(
-                notificationKey.hashCode(),
+                DikcizNotificationIds.dynamicId(notificationKey),
                 NotificationCompat.Builder(context, SCRIPT_ERROR_NOTIFICATION_CHANNEL_ID)
                     .setSmallIcon(android.R.drawable.ic_dialog_alert)
                     .setContentTitle(context.getString(R.string.dikciz_script_error_notification_title))

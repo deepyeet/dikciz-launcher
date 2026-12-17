@@ -497,5 +497,9 @@
     <string name="dikciz_launcher_control_debugger">Automation debugger</string>
     <string name="dikciz_launcher_control_library">Skills, agents &amp; rules</string>
     <string name="dikciz_control_service_channel">Control listeners</string>
-    <string name="dikciz_control_service_text">MCP and WebSocket control listeners are running</string>
+    <string name="dikciz_control_service_text_running">Keeping Frecency reachable: MCP and WebSocket control listeners are running</string>
+    <string name="dikciz_control_service_text_stopped">Control listeners are stopped. Tap to reopen Home.</string>
+    <string name="dikciz_control_service_stop">Stop keepalive</string>
+    <string name="dikciz_control_keepalive_toggle">Keep control listeners reachable in the background</string>
+    <string name="dikciz_control_keepalive_message">Shows an ongoing notification and keeps Frecency at foreground importance while other apps are open, so the MCP and WebSocket listeners stay reachable. Turning it off may let Android kill the listeners until Home is reopened.</string>
 </resources>

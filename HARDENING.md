@@ -29,7 +29,7 @@ compartments as the primary surface.
 
 ## Classification, actors, activation (T1a)
 - Every command is classified by cell `(commandType, selectorPredicate)`:
-  a total disjoint partition over all 228 command types (564 cells with
+  a total disjoint partition over all 230 command types (566 cells with
   the local `customAppMotion`/`customAppLog` cells), each with a bucket
   (data read/write split by resource domain, no umbrella grant), script
   bucket grant, HTML-widget and custom-app verdicts, safe-mode status,
