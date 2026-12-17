@@ -519,6 +519,13 @@ internal class HomeConfigStore(
         markStarterSuperseded()
         DikcizUndo.suppressedExternalRevision = afterRevision
         entry?.let { journal.mark(it, DikcizUndoJournal.STATE_COMMITTED) }
+        // Change feed (T2): structural saves are journal-always events
+        // with metadata only. Emitted after commit, never on failure.
+        DikcizChangeFeed.configChanged(
+            context, undo.actorLabel, undo.commandType, beforeRevision,
+            afterRevision, entry?.undoId, configuration.pages.size,
+            configuration.pages.sumOf { it.widgets.size },
+        )
     }
 
     /** Expanded current document, or null when absent/unreadable. */
@@ -675,7 +682,7 @@ internal class HomeConfigStore(
         val beforeRevision = DikcizCanonicalJson.structuralRevision(beforeDocument)
         if (beforeRevision == afterRevision) return
         if (DikcizUndo.consumeSuppressedExternalRevision(afterRevision)) return
-        DikcizUndo.attach(context.filesDir).appendCommitted(
+        val entry = DikcizUndo.attach(context.filesDir).appendCommitted(
             DikcizUndoContext(
                 actorLabel = "externalFile:config",
                 actorKind = "externalFile",
@@ -684,6 +691,11 @@ internal class HomeConfigStore(
             ),
             beforeDocument,
             afterRevision,
+        )
+        DikcizChangeFeed.configChanged(
+            context, "externalFile:config", "externalEdit", beforeRevision,
+            afterRevision, entry?.undoId, current.pages.size,
+            current.pages.sumOf { it.widgets.size },
         )
     }
 

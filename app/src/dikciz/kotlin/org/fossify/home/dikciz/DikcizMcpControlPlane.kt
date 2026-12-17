@@ -1646,6 +1646,14 @@ internal class DikcizMcpControlPlane(
             DikcizAutomationControlPlane.TYPE_HTML_WIDGET_RENDERER_CRASH to setOf(
                 DikcizAutomationControlPlane.KEY_WIDGET_ADDRESS,
             ),
+            DikcizVerifiedAction.TYPE to setOf(
+                "action", "postcondition",
+                DikcizAutomationControlPlane.KEY_TIMEOUT_MILLISECONDS,
+                "pollIntervalMilliseconds",
+            ),
+            DikcizLayoutApply.TYPE to setOf(
+                "operations", "expectedConfigRevision", "dryRun",
+            ),
         ) + DikcizFileCommands.FIELDS + DikcizNativeCommands.FIELDS
         val TOOL_COMMANDS = mapOf(
             DikcizPermissionRequests.TOOL_REQUEST to DikcizPermissionRequests.TYPE_REQUEST,
@@ -1707,6 +1715,8 @@ internal class DikcizMcpControlPlane(
             "dikciz_provider_catalogue" to DikcizAutomationControlPlane.TYPE_PROVIDER_CATALOGUE,
             "dikciz_provider_manage" to DikcizAutomationControlPlane.TYPE_PROVIDER_MANAGE,
             "dikciz_config_validate" to DikcizAutomationControlPlane.TYPE_CONFIG_VALIDATE,
+            "dikciz_verified_action" to DikcizVerifiedAction.TYPE,
+            "dikciz_layout_apply" to DikcizLayoutApply.TYPE,
         ) + DikcizFileCommands.TOOLS + DikcizNativeCommands.TOOLS
         private val FILE_FIELD_DESCRIPTIONS = mapOf(
             DikcizFileCommands.KEY_PATH to "Absolute filesystem path, using Android permissions granted to Frecency.",
@@ -1751,6 +1761,27 @@ internal class DikcizMcpControlPlane(
             ToolDefinition(TOOL_REMOTE_AUTH_DISABLE, "Disable remote bearer auth", "Allow headerless local-tunnel control while retaining the existing phone-configured verifier.", emptyList(), false),
             ToolDefinition(TOOL_SCRIPT_LOGS, "Read Frecency script logs", "Read the bounded, sanitized script-log snapshot.", emptyList(), true),
             ToolDefinition("dikciz_config_reset", "Reset Frecency configuration", "Restore the bundled Frecency configuration while retaining permitted unknown root namespaces. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace.", listOf(expectedRevisionArgument(), allowWithoutUndoArgument()), false),
+            ToolDefinition(
+                "dikciz_verified_action", "Run a verified Frecency action",
+                "Execute one allowlisted inner command (launcher mutations, appAction launch/appInfo, selectPage, tap/longPress/setText/scroll, accessibilityAction, notificationManage; intent owner-only) through the full grant pipeline under your actor, then poll a postcondition (foregroundPackage, launcherPage, semanticNodePresent/Absent, accessibilityNodePresent, notificationAbsent, configRevision, deviceState, packageInstalled/Absent) until it holds or timeoutMilliseconds expires. Result state is verified, unverified (observed only through a coarse/unavailable source, never claimed as proof), timeout with last observed state, or action_failed. Input injection is presence-gated: denied while keyguard-locked or phone-in-hand high confidence. Needs explicit command.verifiedAction plus the inner command and postcondition read grants; no bundle includes it.",
+                listOf(
+                    ToolArgument("action", "Inner action object: {type, request} with the inner command type and its fields.", SCHEMA_TYPE_OBJECT, true),
+                    ToolArgument("postcondition", "Postcondition object: {kind, packageName?, pageId?, semanticId?, text?, revision?, changedFromActionStart?, field?, value?}.", SCHEMA_TYPE_OBJECT, true),
+                    ToolArgument(DikcizAutomationControlPlane.KEY_TIMEOUT_MILLISECONDS, "Postcondition timeout, 100 to 60000 ms. Defaults to 5000.", SCHEMA_TYPE_INTEGER, false, minimum = 100, maximum = 60000, defaultValue = 5000),
+                    ToolArgument("pollIntervalMilliseconds", "Postcondition poll interval, 50 to 5000 ms. Defaults to 250.", SCHEMA_TYPE_INTEGER, false, minimum = 50, maximum = 5000, defaultValue = 250),
+                ),
+                false,
+            ),
+            ToolDefinition(
+                "dikciz_layout_apply", "Apply an atomic Frecency layout batch",
+                "Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/scriptDashboard, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.",
+                listOf(
+                    ToolArgument("operations", "Layout operation objects, each {op, ...fields of the equivalent single command}.", SCHEMA_TYPE_ARRAY, true, items = JSONObject().put(KEY_TYPE, SCHEMA_TYPE_OBJECT), itemCount = 1..64),
+                    ToolArgument("expectedConfigRevision", "Mandatory CAS: structural configRevision the batch was planned against.", SCHEMA_TYPE_STRING, true, maximumLength = 128),
+                    ToolArgument("dryRun", "Preview only: return diff, write nothing. Defaults to false.", SCHEMA_TYPE_BOOLEAN, false),
+                ),
+                false,
+            ),
             ToolDefinition("dikciz_wait_for", "Wait for Frecency node", "Wait up to a bounded interval for one semantic ID to appear in the launcher snapshot.", listOf(semanticIDArgument(), timeoutArgument()), true),
             ToolDefinition("dikciz_find", "Find Frecency node", "Find one node by its stable semantic ID.", listOf(semanticIDArgument()), true),
             ToolDefinition("dikciz_home_get", "Read Frecency page map", "Read pages keyed by home alias, stable page ID, and H/V address, with each page's widget map.", emptyList(), true),

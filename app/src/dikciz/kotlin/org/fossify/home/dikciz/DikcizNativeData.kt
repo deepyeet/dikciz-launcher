@@ -103,7 +103,7 @@ internal class DikcizNativeData(
                 DikcizAssistantLibrary.TYPE_MANAGE -> DikcizAssistantLibrary(context).manage(command.request)
                 DikcizAssistantLibrary.TYPE_VALIDATE -> DikcizAssistantLibrary(context).validate(command.request)
                 in DikcizMicrophoneStreams.TYPES -> DikcizMicrophoneStreams.execute(context, logger, command.type, command.request)
-                in DikcizEventJournal.TYPES -> DikcizEventJournal.execute(context, logger, command.type, command.request)
+                in DikcizEventJournal.TYPES -> DikcizEventJournal.execute(context, logger, command.type, command.request, command.actor)
                 in DikcizShellSessions.TYPES -> DikcizShellSessions.execute(logger, command.type, command.request)
                 in DikcizSpeechModels.TYPES -> DikcizSpeechModels.execute(context, logger, command.type, command.request)
                 DikcizWifiControl.TYPE -> wifiControl.scan(command.request)
@@ -164,6 +164,10 @@ internal class DikcizNativeData(
                 DikcizNativeCommands.TYPE_MEDIA -> media(command.request)
                 DikcizNativeCommands.TYPE_DEVICE_STATE -> deviceState()
                 DikcizNativeCommands.TYPE_APP_ICON -> DikcizAppIcon.read(context, command.request)
+                DikcizIntentCatalogue.TYPE -> DikcizIntentCatalogue.execute(context, command.request)
+                DikcizAgentCards.TYPE_POST, DikcizAgentCards.TYPE_LIST,
+                DikcizAgentCards.TYPE_MANAGE, DikcizAgentCards.TYPE_POLICY ->
+                    DikcizAgentCards.execute(context, command.type, command.request, command.actor)
                 else -> DikcizNativeCommands.invalid()
             }
             val fields = mapOf("command_type" to command.type)

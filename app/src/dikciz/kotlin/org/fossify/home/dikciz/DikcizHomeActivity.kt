@@ -115,6 +115,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private val appGroupPackageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val packageName = intent.data?.schemeSpecificPart ?: return
+            // Change feed: package events are journal-always, even with
+            // no script subscription (design §4.3). Metadata only.
+            DikcizChangeFeed.packageChanged(context, intent)
             if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false) && intent.action != Intent.ACTION_PACKAGE_REPLACED) return
             // A package change can rename, re-icon or remove any app the
             // catalogue, group previews, chrome shortcuts and dock show.
@@ -156,6 +159,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private lateinit var pageCanvasHost: FrameLayout
     private lateinit var pageScrollView: DikcizPageScrollView
     private lateinit var safeModeControls: LinearLayout
+    private lateinit var agentCardsContainer: LinearLayout
+    private val agentCardListener: () -> Unit = {
+        runOnUiThread { if (::agentCardsContainer.isInitialized) renderAgentCards() }
+    }
     private lateinit var safeModeExitButton: Button
     private lateinit var safeModeResetButton: Button
     private lateinit var widgetContainer: DikcizPageGridLayout
@@ -347,6 +354,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val automationTarget = object : DikcizAutomationTarget {
             override fun snapshot(): JSONObject = automationSnapshot()
 
+            override fun hostContext(): android.content.Context = this@DikcizHomeActivity
+
             override fun requiresMainThread(command: DikcizAutomationCommand): Boolean {
                 return command.type !in AUTOMATION_BACKGROUND_COMMAND_TYPES
             }
@@ -534,6 +543,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     override fun onDestroy() {
         unregisterReceiver(appGroupPackageReceiver)
+        DikcizAgentCards.removeListener(agentCardListener)
         DikcizDeviceAccessActivity.detachHost(automationInstanceID)
         DikcizLocalCommands.detach(automationInstanceID)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -681,6 +691,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         pageCanvasHost = findViewById(R.id.dikciz_page_canvas_host)
         pageScrollView = findViewById(R.id.dikciz_page_scroll)
         safeModeControls = findViewById(R.id.dikciz_safe_mode_controls)
+        agentCardsContainer = findViewById(R.id.dikciz_agent_cards)
+        DikcizAgentCards.addListener(agentCardListener)
         safeModeExitButton = findViewById(R.id.dikciz_safe_mode_exit)
         safeModeResetButton = findViewById(R.id.dikciz_safe_mode_reset)
         widgetContainer = findViewById(R.id.dikciz_widget_container)
@@ -1766,6 +1778,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         automationViews.clear()
         providerAutomationViews.clear()
         configureSafeModeControls()
+        renderAgentCards()
         configurePageIndicators(configuration, selectedPage)
         if (replaceSurfaces || previous?.launcherBackground != configuration.launcherBackground) {
             applyLauncherBackground(
@@ -1779,6 +1792,144 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         showCachedPage(configuration, selectedPage)
         refreshDock()
         scheduleNeighborPageCache()
+    }
+
+    /**
+     * Native agent-card surface (T2): structured plain-text cards,
+     * never HTML. Safe mode hides cards entirely so they cannot become
+     * a mutation path during recovery. Actions are the stored
+     * allowlist, revalidated in DikcizAgentCards.ownerAct at tap time.
+     */
+    private fun renderAgentCards() {
+        if (!::agentCardsContainer.isInitialized) return
+        agentCardsContainer.removeAllViews()
+        if (isSafeMode) {
+            agentCardsContainer.visibility = View.GONE
+            return
+        }
+        val (cards, hidden) = DikcizAgentCards.visibleCards(this)
+        if (cards.isEmpty()) {
+            agentCardsContainer.visibility = View.GONE
+            return
+        }
+        agentCardsContainer.visibility = View.VISIBLE
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        for (card in cards) {
+            val cardId = card.optString("cardId")
+            val container = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(getColor(R.color.dikciz_widget_background))
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { bottomMargin = dp(8) }
+                contentDescription = card.optString("title")
+            }
+            registerAutomationView("launcher:agentCard:$cardId", container)
+            container.addView(TextView(this).apply {
+                text = card.optString("title")
+                setTextColor(getColor(R.color.dikciz_foreground))
+                textSize = 16f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            })
+            val body = card.optString("body")
+            if (body.isNotEmpty()) {
+                container.addView(TextView(this).apply {
+                    text = body
+                    setTextColor(getColor(R.color.dikciz_foreground))
+                    textSize = 14f
+                })
+            }
+            container.addView(TextView(this).apply {
+                text = "${card.optString("kind")} · ${card.optString("priority")} · " +
+                    card.optString("actor")
+                setTextColor(getColor(R.color.dikciz_foreground))
+                textSize = 12f
+            })
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            val actions = card.optJSONArray("actions") ?: org.json.JSONArray()
+            val declared = (0 until actions.length())
+                .map { actions.getJSONObject(it) }
+            val buttons = declared.ifEmpty {
+                listOf(
+                    org.json.JSONObject().put("actionId", "dismiss")
+                        .put("kind", "dismiss").put("label", "Dismiss"),
+                    org.json.JSONObject().put("actionId", "snooze")
+                        .put("kind", "snooze").put("label", "Snooze"),
+                )
+            }
+            for (action in buttons) {
+                val actionId = action.optString("actionId")
+                val button = Button(this).apply {
+                    text = action.optString("label", actionId)
+                    minHeight = dp(48)
+                    contentDescription =
+                        "${action.optString("label", actionId)}: ${card.optString("title")}"
+                    setOnClickListener { onAgentCardAction(cardId, actionId) }
+                }
+                registerAutomationView(
+                    "launcher:agentCard:$cardId:action:$actionId", button,
+                )
+                row.addView(button)
+            }
+            container.addView(row)
+            agentCardsContainer.addView(container)
+        }
+        if (hidden > 0) {
+            agentCardsContainer.addView(TextView(this).apply {
+                text = "+$hidden more agent cards"
+                setTextColor(getColor(R.color.dikciz_foreground))
+                textSize = 12f
+            })
+        }
+    }
+
+    private fun onAgentCardAction(cardId: String, actionId: String) {
+        if (isSafeMode) return
+        val action = DikcizAgentCards.ownerAct(this, cardId, actionId) ?: return
+        when (action.optString("kind")) {
+            "openPage" -> {
+                val pageId = action.optString("pageId")
+                val configuration = homeConfiguration
+                if (configuration?.pages?.any { it.id == pageId } == true) {
+                    selectPage(pageId)
+                } else {
+                    Toast.makeText(
+                        this, R.string.dikciz_unavailable_app, Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+            "launchApp" -> {
+                val component = ComponentName.unflattenFromString(
+                    action.optString("component"),
+                )
+                // Only currently launchable entries: a card cannot
+                // reach an arbitrary exported activity.
+                if (component == null ||
+                    launchableApps().none { it.component == component } ||
+                    !launchExplicitComponent(component)
+                ) {
+                    Toast.makeText(
+                        this, R.string.dikciz_unavailable_app, Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+            "openUrl" -> {
+                val url = action.optString("url")
+                if (url.startsWith("https://")) {
+                    runCatching {
+                        startTrackedActivity(
+                            Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)),
+                        )
+                    }
+                }
+            }
+        }
+        renderAgentCards()
     }
 
     private fun showCachedPage(
@@ -4962,6 +5113,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun executeAutomationCommand(command: DikcizAutomationCommand): JSONObject {
+        DikcizPresence.requireInputAllowed(this, command.actor, command.type)
         if (isSafeMode && command.type != DikcizAutomationControlPlane.TYPE_TAP &&
             DikcizCommandRegistry.cellFor(
                 command.type,
@@ -5065,6 +5217,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizAutomationControlPlane.TYPE_WIDGET_MOVE -> moveAutomationWidget(command)
             DikcizAutomationControlPlane.TYPE_WIDGET_RESIZE -> resizeAutomationWidget(command)
             DikcizAutomationControlPlane.TYPE_PAGE_MANAGE -> pageManageAutomation(command)
+            DikcizLayoutApply.TYPE -> layoutApplyAutomation(command)
             DikcizAutomationControlPlane.TYPE_WIDGET_MANAGE -> widgetManageAutomation(command)
             DikcizAutomationControlPlane.TYPE_THEME_APPLY -> themeApplyAutomation(command)
             DikcizAutomationControlPlane.TYPE_LAUNCHER_CATALOGUE -> launcherCatalogueAutomation()
@@ -5427,6 +5580,472 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      * against the freshly loaded configuration inside the save transform,
      * so a concurrent edit cannot be overwritten from a stale snapshot.
      */
+
+    /**
+     * Atomic layout batch (design §4.2). N1: every operation is
+     * re-checked as its existing single command under the originating
+     * actor before anything applies. Mandatory CAS, dry-run diff,
+     * one save, one undo entry; any failure saves nothing.
+     */
+    private fun layoutApplyAutomation(command: DikcizAutomationCommand): JSONObject {
+        DikcizLayoutApply.validate(command.request)
+        val operations = command.request.getJSONArray("operations")
+        val actor = command.actor
+        if (actor != null) {
+            for (index in 0 until operations.length()) {
+                val (innerType, innerRequest) =
+                    DikcizLayoutApply.innerCommand(operations.getJSONObject(index))
+                DikcizActorPipeline.requireCommand(actor, innerType, innerRequest)
+            }
+        }
+        val expectedRevision = command.request.getString("expectedConfigRevision")
+        val dryRun = command.request.optBoolean("dryRun", false)
+        return homeConfigStore.withConfigurationLock {
+            val current = homeConfigStore.loadOrCreate()
+            val beforeDocument = homeConfigStore.configurationDocument(current)
+            val beforeRevision = DikcizCanonicalJson.structuralRevision(beforeDocument)
+            if (beforeRevision != expectedRevision) {
+                throw DikcizAutomationRequestException(
+                    "config_revision_conflict",
+                    "Configuration is at revision $beforeRevision, not " +
+                        "the expected $expectedRevision; re-read and retry",
+                )
+            }
+            var updated = current
+            val results = org.json.JSONArray()
+            for (index in 0 until operations.length()) {
+                val operation = operations.getJSONObject(index)
+                try {
+                    val (next, detail) = applyLayoutOperation(updated, operation)
+                    updated = next
+                    results.put(
+                        JSONObject().put("index", index)
+                            .put("op", operation.optString("op"))
+                            .put("detail", detail),
+                    )
+                } catch (exception: DikcizAutomationRequestException) {
+                    throw DikcizAutomationRequestException(
+                        exception.code,
+                        "operations[$index] (${operation.optString("op")}): " +
+                            exception.message.orEmpty(),
+                    )
+                }
+            }
+            val afterDocument = homeConfigStore.configurationDocument(updated)
+            // Strict whole-result validation before any save.
+            homeConfigStore.validateConfigurationDocument(afterDocument)
+            val afterRevision = DikcizCanonicalJson.structuralRevision(afterDocument)
+            val diff = DikcizConfigDiff.diff(beforeDocument, afterDocument, includeSource = false)
+            if (dryRun) {
+                return@withConfigurationLock JSONObject()
+                    .put("state", "dry_run")
+                    .put("dryRun", true)
+                    .put("beforeRevision", beforeRevision)
+                    .put("afterRevision", afterRevision)
+                    .put("operations", results)
+                    .put("diff", diff)
+            }
+            try {
+                homeConfigStore.save(
+                    updated,
+                    DikcizUndoContext.fromActor(
+                        actor ?: DikcizActor.ownerUi("home"),
+                        DikcizLayoutApply.TYPE,
+                        summary = "layoutApply (${operations.length()} operations)",
+                        expectedRevision = expectedRevision,
+                    ),
+                    knownBefore = current,
+                )
+            } catch (exception: DikcizUndoException) {
+                if (exception.code == "revision_conflict") {
+                    throw DikcizAutomationRequestException(
+                        "config_revision_conflict",
+                        exception.message.orEmpty(),
+                    )
+                }
+                throw exception
+            }
+            cleanupRemovedProviderWidgets(current, updated)
+            homeConfiguration = updated
+            DikcizRuntimeState.publishSelection(
+                updated.selectedPageID, updated.homePageID,
+            )
+            syncAutomationService(updated)
+            renderConfiguration()
+            refreshLoadedConfigurationFingerprints(updated)
+            val undoId = DikcizUndo.attach(filesDir).entries()
+                .firstOrNull {
+                    it.afterRevision == afterRevision &&
+                        it.commandType == DikcizLayoutApply.TYPE
+                }?.undoId
+            JSONObject()
+                .put("state", "applied")
+                .put("dryRun", false)
+                .put("beforeRevision", beforeRevision)
+                .put("afterRevision", afterRevision)
+                .put("undoId", undoId ?: JSONObject.NULL)
+                .put("operations", results)
+                .put("diff", diff)
+        }
+    }
+
+    private fun applyLayoutOperation(
+        configuration: HomeConfiguration,
+        operation: JSONObject,
+    ): Pair<HomeConfiguration, JSONObject> {
+        fun page(pageId: String): HomePage =
+            configuration.pages.firstOrNull { it.id == pageId }
+                ?: throw launcherFailure("page_not_found", "Page does not exist")
+        fun widgetTarget(): Pair<HomePage, HomeWidget> {
+            val address = operation.getString("widgetAddress")
+            val target = configuration.scriptWidgetTarget(address)
+                ?: throw launcherFailure(
+                    "widget_not_found", "Widget address does not exist",
+                )
+            val owner = page(target.pageID)
+            val widget = owner.findWidget(target.widgetID)
+                ?: throw launcherFailure(
+                    "widget_not_found", "Widget address does not exist",
+                )
+            return owner to widget
+        }
+        return when (val op = operation.optString("op")) {
+            "pageCreate" -> {
+                val reference = page(
+                    operation.optString("pageId", configuration.selectedPageID),
+                )
+                if (reference.locked) {
+                    throw launcherFailure("page_locked", "Reference page is locked")
+                }
+                if (configuration.pages.size >= configuration.limits.maxPages) {
+                    throw launcherFailure("page_limit", "Page limit reached")
+                }
+                val title = operation.optString(
+                    "title", getString(R.string.dikciz_new_page),
+                )
+                if (title.length > configuration.limits.maxTitleCharacters) {
+                    throw launcherFailure(
+                        "validation_failed", "title exceeds the configured limit",
+                    )
+                }
+                val axis = if (operation.optString("axis", "horizontal") ==
+                    "vertical"
+                ) {
+                    PageNavigationAxis.Vertical
+                } else {
+                    PageNavigationAxis.Horizontal
+                }
+                val side = if (operation.optString("side", "after") == "before") {
+                    PageInsertionSide.Before
+                } else {
+                    PageInsertionSide.After
+                }
+                val insertion = configuration.pageRailInsertion(reference, axis, side)
+                val created = HomePage(
+                    id = operation.optString("newPageId").takeIf {
+                        it.isNotEmpty() &&
+                            configuration.pages.none { page -> page.id == it }
+                    } ?: newPageID(),
+                    title = title,
+                    position = insertion.position,
+                    widgets = emptyList(),
+                )
+                configuration.copy(
+                    selectedPageID = created.id,
+                    pages = insertion.pages + created,
+                ) to JSONObject().put("pageId", created.id)
+            }
+            "pageDelete" -> {
+                if (!operation.optBoolean("confirm")) {
+                    throw launcherFailure(
+                        "confirmation_required",
+                        "pageDelete requires confirm true",
+                    )
+                }
+                val target = page(operation.getString("pageId"))
+                if (target.locked) {
+                    throw launcherFailure("page_locked", "Page is locked")
+                }
+                if (target.widgets.any { it.locked }) {
+                    throw launcherFailure(
+                        "widget_locked",
+                        "Page contains a locked widget; unlock it first",
+                    )
+                }
+                if (configuration.pages.size <= MINIMUM_PAGE_COUNT) {
+                    throw launcherFailure(
+                        "last_page", "The last page cannot be deleted",
+                    )
+                }
+                val axis = configuration.pages.pageDeletionAxis(target)
+                val remaining = configuration.pages
+                    .filterNot { it.id == target.id }
+                    .compactPageCoordinatesAfterDeletion(target, axis)
+                configuration.copy(
+                    homePageID = if (configuration.homePageID == target.id) {
+                        remaining.first().id
+                    } else {
+                        configuration.homePageID
+                    },
+                    selectedPageID = if (configuration.selectedPageID == target.id) {
+                        remaining.first().id
+                    } else {
+                        configuration.selectedPageID
+                    },
+                    pages = remaining,
+                ) to JSONObject().put("deletedPageId", target.id)
+                    .put("deletedWidgetCount", target.widgets.size)
+            }
+            "pageRename" -> {
+                val target = page(operation.getString("pageId"))
+                if (target.locked) {
+                    throw launcherFailure("page_locked", "Page is locked")
+                }
+                val title = operation.getString("title")
+                if (title.length > configuration.limits.maxTitleCharacters) {
+                    throw launcherFailure(
+                        "validation_failed", "title exceeds the configured limit",
+                    )
+                }
+                configuration.replacePage(target.id) { it.copy(title = title) } to
+                    JSONObject().put("pageId", target.id)
+            }
+            "pageMove" -> {
+                val target = page(operation.getString("pageId"))
+                if (target.locked) {
+                    throw launcherFailure("page_locked", "Page is locked")
+                }
+                val direction = PageMoveDirection.entries.firstOrNull {
+                    it.persistedValue == operation.optString("direction")
+                } ?: throw launcherFailure(
+                    "validation_failed", "direction must be left, right, up or down",
+                )
+                val neighbour = configuration.adjacentPage(target, direction)
+                    ?: throw launcherFailure(
+                        "page_move_unavailable", "No page sits in that direction",
+                    )
+                if (neighbour.locked) {
+                    throw launcherFailure("page_locked", "Neighbouring page is locked")
+                }
+                configuration.withExchangedPagePositions(target, neighbour) to
+                    JSONObject().put("pageId", target.id)
+            }
+            "pageLock" -> {
+                val target = page(operation.getString("pageId"))
+                configuration.replacePage(target.id) {
+                    it.copy(locked = operation.getBoolean("locked"))
+                } to JSONObject().put("pageId", target.id)
+            }
+            "setHomePage" -> {
+                val target = page(operation.getString("pageId"))
+                configuration.copy(homePageID = target.id) to
+                    JSONObject().put("homePageId", target.id)
+            }
+            "selectPage" -> {
+                val target = page(operation.getString("pageId"))
+                configuration.copy(selectedPageID = target.id) to
+                    JSONObject().put("selectedPageId", target.id)
+            }
+            "widgetAdd" -> {
+                val target = page(
+                    operation.optString("pageId", configuration.selectedPageID),
+                )
+                if (target.locked) {
+                    throw launcherFailure("page_locked", "Widget target page is locked")
+                }
+                val widgetType = operation.getString("widgetType")
+                val templatePackage = if (operation.has("packageId")) {
+                    try {
+                        homeConfigStore.loadHtmlWidgetPackage(
+                            operation.getString("packageId"),
+                        )
+                    } catch (exception: HomeConfigException) {
+                        throw launcherFailure(
+                            "widget_package_unavailable",
+                            exception.message.orEmpty(),
+                        )
+                    }
+                } else {
+                    null
+                }
+                val placement = DikcizGridLayoutEngine.placePreferredSpan(
+                    grid = configuration.nativeGrid,
+                    occupied = target.occupiedCells(),
+                    preferred = templatePackage?.defaultSpan
+                        ?: automationWidgetSpan(widgetType),
+                )
+                if (placement is DikcizGridPlacement.Rejected) {
+                    throw gridFailure(placement.failure)
+                }
+                val cell = (placement as DikcizGridPlacement.Placed).rectangle
+                val built = buildAutomationWidget(
+                    widgetType, cell, operation, templatePackage,
+                )
+                // ID generation checks the saved configuration; within
+                // one batch earlier adds are not saved yet, so enforce
+                // uniqueness against the in-memory result too.
+                val widget = if (configuration.pages.any { page ->
+                        page.widgets.any { it.id == built.id }
+                    }
+                ) {
+                    val uniqueId = built.id + "-" +
+                        java.util.UUID.randomUUID().toString().take(8)
+                    when (built) {
+                        is HtmlHomeWidget -> built.copy(id = uniqueId)
+                        is AppHomeWidget -> built.copy(id = uniqueId)
+                        is AppGroupHomeWidget -> built.copy(id = uniqueId)
+                        is ProviderHomeWidget -> built.copy(id = uniqueId)
+                        is ScriptDashboardHomeWidget -> built.copy(id = uniqueId)
+                    }
+                } else {
+                    built
+                }
+                configuration.replacePage(target.id) {
+                    it.copy(widgets = it.widgets + widget)
+                }.copy(selectedPageID = target.id) to
+                    JSONObject().put("widgetId", widget.id)
+                        .put("pageId", target.id)
+            }
+            "widgetDelete" -> {
+                if (!operation.optBoolean("confirm")) {
+                    throw launcherFailure(
+                        "confirmation_required",
+                        "widgetDelete requires confirm true",
+                    )
+                }
+                val (owner, widget) = widgetTarget()
+                if (owner.locked) {
+                    throw launcherFailure("page_locked", "Page is locked")
+                }
+                if (widget.locked) {
+                    throw launcherFailure("widget_locked", "Widget is locked")
+                }
+                configuration.replacePage(owner.id) { currentPage ->
+                    currentPage.copy(
+                        widgets = currentPage.widgets.filterNot { it.id == widget.id },
+                    )
+                } to JSONObject().put("deletedWidgetId", widget.id)
+            }
+            "widgetPatch" -> {
+                val (owner, widget) = widgetTarget()
+                val patchFields = listOf(
+                    "title", "enabled", "locked", "style", "component",
+                    "displayStyle", "components",
+                ).filter(operation::has)
+                val isUnlockOnly = patchFields == listOf("locked") &&
+                    !operation.getBoolean("locked")
+                if (owner.locked) {
+                    throw launcherFailure("page_locked", "Page is locked")
+                }
+                if (widget.locked && !isUnlockOnly) {
+                    throw launcherFailure("widget_locked", "Widget is locked")
+                }
+                val parsedStyle = if (operation.has("style") &&
+                    !operation.isNull("style")
+                ) {
+                    try {
+                        DikcizStyleCodec.parseOptionalStyle(
+                            operation, "layoutApply widgetPatch",
+                        ) ?: throw launcherFailure(
+                            "validation_failed", "style must be an object or null",
+                        )
+                    } catch (exception: HomeConfigException) {
+                        throw launcherFailure(
+                            "validation_failed", exception.message.orEmpty(),
+                        )
+                    }
+                } else {
+                    null
+                }
+                val patched = patchWidgetFields(widget, operation, parsedStyle)
+                configuration.replacePage(owner.id) { currentPage ->
+                    currentPage.replaceWidget(widget.id) { patched }
+                } to JSONObject().put("widgetId", widget.id)
+            }
+            "widgetMove", "widgetResize" -> {
+                val (owner, widget) = widgetTarget()
+                if (owner.locked) {
+                    throw launcherFailure("page_locked", "Page is locked")
+                }
+                if (widget.locked) {
+                    throw launcherFailure("widget_locked", "Widget is locked")
+                }
+                val cellJson = operation.getJSONObject("cell")
+                val requested = DikcizGridRectangle(
+                    column = cellJson.getInt("column"),
+                    row = cellJson.getInt("row"),
+                    columnSpan = cellJson.getInt("columnSpan"),
+                    rowSpan = cellJson.getInt("rowSpan"),
+                )
+                val placement = DikcizGridLayoutEngine.moveCandidate(
+                    grid = configuration.nativeGrid,
+                    occupied = owner.occupiedCells(),
+                    current = widget.cell,
+                    target = requested,
+                )
+                if (placement is DikcizGridPlacement.Rejected) {
+                    throw gridFailure(placement.failure)
+                }
+                val cell = (placement as DikcizGridPlacement.Placed).rectangle
+                configuration.replacePage(owner.id) { currentPage ->
+                    currentPage.replaceWidget(widget.id) { it.withCell(cell) }
+                } to JSONObject().put("widgetId", widget.id)
+            }
+            "gridSet" -> {
+                val grid = DikcizNativeGrid(
+                    columns = operation.getInt("columns"),
+                    rows = operation.getInt("rows"),
+                    gapDP = operation.optInt(
+                        "gapDp", configuration.nativeGrid.gapDP,
+                    ),
+                    outerPaddingDP = operation.optInt(
+                        "outerPaddingDp", configuration.nativeGrid.outerPaddingDP,
+                    ),
+                )
+                val resized = reflowNativeGrid(configuration, grid)
+                resized to JSONObject()
+                    .put("evictedWidgets", evictedGridWidgets(configuration, resized))
+            }
+            "themeApply" -> {
+                val themeId = operation.getString("themeId")
+                val catalog = try {
+                    dikcizThemeStore.loadCatalog()
+                } catch (exception: HomeConfigException) {
+                    throw launcherFailure(
+                        "theme_catalogue_unavailable", exception.message.orEmpty(),
+                    )
+                }
+                val theme = catalog.themes.firstOrNull { it.id == themeId }
+                    ?: throw launcherFailure(
+                        "theme_not_found", "Theme does not exist in the catalogue",
+                    )
+                val lockedStyles = configuration.pages.flatMap { page ->
+                    page.widgets
+                        .filter { widget -> page.locked || widget.locked }
+                        .mapNotNull { widget ->
+                            widget.style?.let { style -> widget.id to style }
+                        }
+                }.toMap()
+                val themed = configuration.applyTheme(theme)
+                themed.copy(
+                    pages = themed.pages.map { page ->
+                        page.copy(
+                            widgets = page.widgets.map { widget ->
+                                lockedStyles[widget.id]?.let { style ->
+                                    widget.withStyle(style)
+                                } ?: widget
+                            },
+                        )
+                    },
+                ) to JSONObject().put("themeId", theme.id)
+                    .put("preservedStyleOverrides", lockedStyles.size)
+            }
+            else -> throw launcherFailure(
+                "validation_failed", "unknown layout operation $op",
+            )
+        }
+    }
+
     private fun pageManageAutomation(command: DikcizAutomationCommand): JSONObject {
         val request = command.request
         val action = request.getString(DikcizAutomationControlPlane.KEY_ACTION)
@@ -13895,6 +14514,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         try {
             startTrackedActivity(
                 DikcizActivityLaunches.appIntent(component),
+            )
+            DikcizChangeFeed.appLaunched(
+                this, component.flattenToString(),
+                DikcizActorContext.current()?.effective?.label ?: "ownerUi:home",
             )
             dikcizLogger.info(
                 EVENT_EXPLICIT_APP_LAUNCH_STARTED,

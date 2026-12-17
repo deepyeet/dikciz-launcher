@@ -209,7 +209,7 @@ internal object DikcizStateSnapshot {
         return result
     }
 
-    private fun deviceSection(context: Context): JSONObject {
+    internal fun deviceSection(context: Context): JSONObject {
         val power = context.getSystemService(PowerManager::class.java)
         val keyguard = context.getSystemService(KeyguardManager::class.java)
         val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -274,7 +274,7 @@ internal object DikcizStateSnapshot {
             )
     }
 
-    private fun launcherSection(context: Context, actor: DikcizActor?): JSONObject {
+    internal fun launcherSection(context: Context, actor: DikcizActor?): JSONObject {
         if (!mayReadLauncher(actor)) {
             return JSONObject().put("available", false).put("reason", "grant_required")
         }
@@ -299,7 +299,7 @@ internal object DikcizStateSnapshot {
             )
     }
 
-    private fun foregroundSection(context: Context, actor: DikcizActor?): JSONObject {
+    internal fun foregroundSection(context: Context, actor: DikcizActor?): JSONObject {
         if (!mayReadForeground(actor)) {
             return JSONObject().put("package", JSONObject.NULL).put("source", "unknown")
                 .put("confidence", "unknown").put("reason", "grant_required")
@@ -354,7 +354,7 @@ internal object DikcizStateSnapshot {
         }
     }
 
-    private fun notificationsSection(context: Context, actor: DikcizActor?): JSONObject {
+    internal fun notificationsSection(context: Context, actor: DikcizActor?): JSONObject {
         if (!mayReadNotifications(actor)) {
             return JSONObject().put("available", false).put("reason", "grant_required")
         }
@@ -400,6 +400,28 @@ internal object DikcizStateSnapshot {
                         .put("firstInstallTime", installedAt)
                 }),
             )
+    }
+
+    /** Grant-filtered sections for verified-action postconditions. */
+    internal fun sectionsFor(
+        context: Context,
+        actor: DikcizActor?,
+        names: List<String>,
+    ): JSONObject {
+        val sections = JSONObject()
+        for (name in names) {
+            sections.put(
+                name,
+                when (name) {
+                    "device" -> deviceSection(context)
+                    "launcher" -> launcherSection(context, actor)
+                    "foreground" -> foregroundSection(context, actor)
+                    "notifications" -> notificationsSection(context, actor)
+                    else -> JSONObject().put("available", false)
+                },
+            )
+        }
+        return filterSections(sections, actor)
     }
 
     // ---- storage ---------------------------------------------------

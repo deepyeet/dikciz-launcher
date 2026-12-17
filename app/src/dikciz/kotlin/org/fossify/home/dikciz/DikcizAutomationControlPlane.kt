@@ -28,6 +28,9 @@ import org.json.JSONObject
 internal interface DikcizAutomationTarget {
     fun snapshot(): JSONObject
 
+    /** Host context for verified-action postcondition reads. */
+    fun hostContext(): android.content.Context? = null
+
     fun requiresMainThread(command: DikcizAutomationCommand): Boolean
 
     fun execute(command: DikcizAutomationCommand): JSONObject
@@ -653,6 +656,9 @@ internal class DikcizAutomationControlPlane(
         if (command.type == TYPE_WAIT_FOR) {
             return waitForAutomationView(command)
         }
+        if (command.type == DikcizVerifiedAction.TYPE) {
+            return verifiedAction(command, actor)
+        }
         val result = if (target.requiresMainThread(command)) {
             // Main-thread hop propagates the originating actor unchanged.
             callOnMain {
@@ -665,6 +671,166 @@ internal class DikcizAutomationControlPlane(
         }
         return target.completeResult(result)
     }
+
+    /**
+     * Verified action (design §4.1): N1 inner dispatch through the
+     * full pipeline under the originating actor, then postcondition
+     * polling. Presence gate applies inside inner input commands.
+     */
+    private fun verifiedAction(
+        command: DikcizAutomationCommand,
+        actor: DikcizActor,
+    ): JSONObject {
+        DikcizVerifiedAction.validate(command.request)
+        val action = command.request.getJSONObject("action")
+        val innerType = action.getString("type")
+        val innerRequest = action.optJSONObject("request") ?: JSONObject()
+        val postcondition = command.request.getJSONObject("postcondition")
+        if (innerType == TYPE_INTENT && !actor.effective.isOwner) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Verified intent actions are owner-only",
+            )
+        }
+        DikcizVerifiedAction.postconditionDenial(actor, postcondition)?.let {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED, it,
+            )
+        }
+        // N1 pre-check: inner cell under originating actor, before acting.
+        DikcizActorPipeline.requireCommand(actor, innerType, innerRequest)
+        val context = target.hostContext()
+        val revisionAtStart = context?.let {
+            DikcizStateSnapshot.sectionsFor(it, actor, listOf("launcher"))
+                .optJSONObject("launcher")?.optString("configRevision")
+                ?.takeIf { revision -> revision.isNotEmpty() }
+        }
+        val startedAt = SystemClock.elapsedRealtime()
+        val innerRaw = JSONObject(innerRequest.toString())
+            .put(KEY_REQUEST_ID, UUID.randomUUID().toString())
+            .put(KEY_TYPE, innerType)
+        val actionResult: JSONObject = try {
+            val envelope = JSONObject(
+                handleVerifiedCommand(
+                    innerRaw,
+                    innerRaw.getString(KEY_REQUEST_ID),
+                    authorization = null,
+                    readOnly = false,
+                    remote = command.access != null,
+                    verifiedAccess = command.access,
+                    actor = actor,
+                ),
+            )
+            envelope.optJSONObject(KEY_RESULT) ?: JSONObject()
+        } catch (exception: DikcizAutomationRequestException) {
+            return JSONObject()
+                .put("state", "action_failed")
+                .put("innerType", innerType)
+                .put("error", exception.code)
+                .put("message", exception.message.orEmpty())
+                .put("checks", 0)
+                .put(
+                    "elapsedMilliseconds",
+                    SystemClock.elapsedRealtime() - startedAt,
+                )
+        }
+        val timeout = command.request.optInt(KEY_TIMEOUT_MILLISECONDS, 5000)
+        val poll = command.request.optInt("pollIntervalMilliseconds", 250)
+        val deadline = SystemClock.elapsedRealtime() + timeout
+        var checks = 0
+        var last: DikcizVerifiedAction.Observation? = null
+        while (true) {
+            command.access?.requireCurrent()
+            checks++
+            val sections = context?.let {
+                DikcizStateSnapshot.sectionsFor(
+                    it, actor,
+                    listOf("device", "launcher", "foreground", "notifications"),
+                )
+            } ?: JSONObject()
+            val semantic = runCatching {
+                callOnMain {
+                    DikcizActorContext.withActor(actor) { target.snapshot() }
+                }
+            }.getOrNull()
+            val packageName = postcondition.optString("packageName")
+            val installed = if (packageName.isNotEmpty() && context != null) {
+                runCatching {
+                    context.packageManager.getPackageInfo(packageName, 0)
+                    true
+                }.getOrDefault(false)
+            } else {
+                null
+            }
+            val accessibilityTexts = if (
+                postcondition.optString("kind") == "accessibilityNodePresent" &&
+                context != null &&
+                DikcizAccessibilityAutomation.isEnabled(context)
+            ) {
+                runCatching {
+                    listOf(DikcizAccessibilityAutomation.snapshot().toString())
+                }.getOrNull()
+            } else {
+                null
+            }
+            last = DikcizVerifiedAction.evaluate(
+                postcondition, sections, semantic, installed,
+                accessibilityTexts, revisionAtStart,
+            )
+            if (last.holds && last.verifiable) {
+                return verifiedResult(
+                    "verified", innerType, actionResult, last, checks,
+                    startedAt,
+                )
+            }
+            if (last.holds && !last.verifiable) {
+                // Observed through a source that cannot prove it
+                // (coarse foreground, unavailable service): report
+                // unverified immediately rather than polling to a
+                // timeout that implies failure.
+                return verifiedResult(
+                    "unverified", innerType, actionResult, last, checks,
+                    startedAt,
+                )
+            }
+            val remaining = deadline - SystemClock.elapsedRealtime()
+            if (remaining <= 0) break
+            try {
+                Thread.sleep(minOf(poll.toLong(), remaining))
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                throw DikcizAutomationRequestException(
+                    ERROR_TIMEOUT, "Verified action polling was interrupted",
+                )
+            }
+        }
+        val observation = last ?: DikcizVerifiedAction.Observation(
+            false, false, JSONObject(),
+        )
+        return verifiedResult(
+            if (observation.verifiable) "timeout" else "unverified",
+            innerType, actionResult, observation, checks, startedAt,
+        )
+    }
+
+    private fun verifiedResult(
+        state: String,
+        innerType: String,
+        actionResult: JSONObject,
+        observation: DikcizVerifiedAction.Observation,
+        checks: Int,
+        startedAt: Long,
+    ): JSONObject = JSONObject()
+        .put("state", state)
+        .put("innerType", innerType)
+        .put("actionResult", actionResult)
+        .put("observed", observation.observed)
+        .put("verifiable", observation.verifiable)
+        .put("checks", checks)
+        .put(
+            "elapsedMilliseconds",
+            SystemClock.elapsedRealtime() - startedAt,
+        )
 
     private fun waitForAutomationView(command: DikcizAutomationCommand): JSONObject {
         val semanticID = command.request.getString(KEY_SEMANTIC_ID)
@@ -973,6 +1139,8 @@ internal class DikcizAutomationControlPlane(
             -> request.requireBoundedString(KEY_SEMANTIC_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
 
             TYPE_SELECT_PAGE -> request.requireBoundedString(KEY_PAGE_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
+            DikcizVerifiedAction.TYPE -> DikcizVerifiedAction.validate(request)
+            DikcizLayoutApply.TYPE -> DikcizLayoutApply.validate(request)
             TYPE_ADD_WIDGET -> validateAddWidget(request)
             TYPE_PAGE_MANAGE -> validatePageManage(request)
             TYPE_WIDGET_MANAGE -> validateWidgetManage(request)
@@ -1919,6 +2087,13 @@ internal class DikcizAutomationControlPlane(
             DikcizShellStreams.TYPE_START to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_COMMAND),
             DikcizShellStreams.TYPE_STOP to setOf(KEY_REQUEST_ID, KEY_TYPE, DikcizShellStreams.KEY_STREAM_ID),
             TYPE_SHELL to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_COMMAND),
+            DikcizVerifiedAction.TYPE to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, "action", "postcondition",
+            ),
+            DikcizLayoutApply.TYPE to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, "operations",
+                "expectedConfigRevision",
+            ),
         ) + (DikcizFileCommands.REQUIRED_FIELDS + DikcizNativeCommands.REQUIRED_FIELDS).mapValues { (_, fields) -> fields + setOf(KEY_REQUEST_ID, KEY_TYPE) }
         val COMMAND_KEYS = mapOf(
             DikcizPermissionRequests.TYPE_REQUEST to setOf(KEY_REQUEST_ID, KEY_TYPE, DikcizPermissionRequests.KEY_REQUIREMENT),
@@ -2017,6 +2192,14 @@ internal class DikcizAutomationControlPlane(
                 KEY_WIDGET_ADDRESS,
             ),
             TYPE_WAIT_FOR to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_SEMANTIC_ID, KEY_TIMEOUT_MILLISECONDS),
+            DikcizVerifiedAction.TYPE to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, "action", "postcondition",
+                KEY_TIMEOUT_MILLISECONDS, "pollIntervalMilliseconds",
+            ),
+            DikcizLayoutApply.TYPE to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, "operations",
+                "expectedConfigRevision", "dryRun",
+            ),
         ) + (DikcizFileCommands.FIELDS + DikcizNativeCommands.FIELDS).mapValues { (_, fields) -> fields + setOf(KEY_REQUEST_ID, KEY_TYPE) }
         val REMOTE_AUTH_COMMAND_TYPES = setOf(
             DikcizRemotePolicy.TYPE_INFO,

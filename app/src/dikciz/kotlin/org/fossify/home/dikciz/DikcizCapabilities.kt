@@ -98,6 +98,27 @@ internal object DikcizCapabilities {
             "content.providers",
             listOf("contentQuery", "contentWrite", "contentBatch", "nativeDataStatus"),
         ),
+        Feature("actions.verified", listOf("verifiedAction")),
+        Feature(
+            "launcher.layoutBatch", listOf("layoutApply"),
+            listOf("sharedStorage"),
+        ),
+        Feature("apps.intentCatalogue", listOf("intentCatalogue")),
+        Feature(
+            "changeFeed",
+            listOf(
+                "eventJournalStatus", "eventJournalRead",
+                "eventConsumerRead", "eventConsumerAck",
+                "eventConsumersList", "eventConsumerForget",
+            ),
+        ),
+        Feature(
+            "agentCards",
+            listOf(
+                "agentCardPost", "agentCardsList", "agentCardManage",
+                "agentCardsPolicy",
+            ),
+        ),
         Feature("bridge.shizuku", emptyList(), bridge = "shizuku"),
         Feature("bridge.termux", emptyList(), bridge = "termux"),
         Feature("bridge.tasker", emptyList(), bridge = "tasker"),

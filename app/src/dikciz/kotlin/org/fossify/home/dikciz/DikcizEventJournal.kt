@@ -81,11 +81,23 @@ internal object DikcizEventJournal {
             document, firstSequence())
     }
 
+    // Content fields never enter durable journal storage (design B8,
+    // §4.3): notification/calendar/clipboard/media title and body text
+    // and live action tokens (redeemable authority, 60-second life)
+    // stay on the live, capability-gated dispatch only. The journal is
+    // a metadata feed; content reads go through their own commands.
+    private val JOURNAL_STRIPPED_KEYS = setOf(
+        "actionTokens", "title", "text", "textTruncated", "description",
+        "location", "messages", "album", "artist",
+    )
+
     fun append(event: DikcizAutomationEvent): JSONObject {
-        // Live notification action tokens are redeemable authority with a
-        // 60-second life; they never enter durable journal storage.
-        val journalEvent = if (event.payload.has("actionTokens")) {
-            event.copy(payload = JSONObject(event.payload.toString()).apply { remove("actionTokens") })
+        val journalEvent = if (JOURNAL_STRIPPED_KEYS.any(event.payload::has)) {
+            event.copy(
+                payload = JSONObject(event.payload.toString()).apply {
+                    JOURNAL_STRIPPED_KEYS.forEach(::remove)
+                },
+            )
         } else {
             event
         }
@@ -115,28 +127,48 @@ internal object DikcizEventJournal {
         }
     }
 
-    fun execute(context: Context, logger: DikcizLogger, type: String, request: JSONObject): JSONObject {
-        if (type == TYPE_READ) return read(context, logger, request)
+    fun execute(context: Context, logger: DikcizLogger, type: String, request: JSONObject, actor: DikcizActor? = null): JSONObject {
+        if (type == TYPE_READ) return read(context, logger, request, actor)
+        // Change-feed-only actors get actor-namespaced consumers: a
+        // scoped token cannot ack, forget or enumerate another
+        // actor's (or the owner's) durable cursors.
+        val consumerPrefix = if (changeFeedOnly(actor)) {
+            "v2:${actor?.effective?.label}:"
+        } else {
+            ""
+        }
+        fun consumerName(): String = consumerPrefix + request.getString("name")
         if (type == TYPE_CONSUMER_READ) {
-            val cursor = synchronized(lock) { requireNotNull(storage).cursor(request.getString("name")) }
+            val cursor = synchronized(lock) { requireNotNull(storage).cursor(consumerName()) }
             val replay = JSONObject(request.toString()).put("journalId", journalId).put("cursor", cursor)
             validate(TYPE_READ, replay)
-            return read(context, logger, replay)
+            return read(context, logger, replay, actor)
                 .put("consumer", request.getString("name")).put("acknowledgedCursor", cursor)
         }
         synchronized(lock) {
             if (type == TYPE_CONSUMERS) {
                 val rows = requireNotNull(storage).consumers()
+                    .filter {
+                        consumerPrefix.isEmpty() ||
+                            it.optString("name").startsWith(consumerPrefix)
+                    }
+                    .map {
+                        if (consumerPrefix.isEmpty()) it else JSONObject(it.toString())
+                            .put(
+                                "name",
+                                it.optString("name").removePrefix(consumerPrefix),
+                            )
+                    }
                 return DikcizNativeCommands.page(rows, request).put("total", rows.size)
             }
             if (type == TYPE_CONSUMER_ACK) {
                 val cursor = request.getLong("cursor")
                 if (cursor >= nextSequence) DikcizNativeCommands.invalid("Cannot acknowledge a future event")
-                requireNotNull(storage).acknowledge(request.getString("name"), cursor)
+                requireNotNull(storage).acknowledge(consumerName(), cursor)
                 return JSONObject().put("name", request.getString("name")).put("cursor", cursor).put("journalId", journalId)
             }
             if (type == TYPE_CONSUMER_FORGET) {
-                requireNotNull(storage).forget(request.getString("name"))
+                requireNotNull(storage).forget(consumerName())
                 return JSONObject().put("name", request.getString("name")).put("forgotten", true)
             }
             if (type == TYPE_CONFIGURE) {
@@ -151,12 +183,23 @@ internal object DikcizEventJournal {
         }
     }
 
-    private fun read(context: Context, logger: DikcizLogger, request: JSONObject): JSONObject {
+    private fun read(context: Context, logger: DikcizLogger, request: JSONObject, actor: DikcizActor? = null): JSONObject {
         val cursor = request.optLong("cursor", 0)
         val wait = request.optLong("waitMilliseconds", 0)
-        val filter = request.optJSONArray("eventTypes")?.let { values ->
+        val requestedFilter = request.optJSONArray("eventTypes")?.let { values ->
             (0 until values.length()).map { values.getString(it) }.toSet()
         }.orEmpty()
+        // Change-feed-only consumers (events.read.v2 without the full
+        // events.read bundle or an explicit consumer grant) see exactly
+        // the journal-always metadata set, whatever filter they pass:
+        // the restriction intersects, never widens (G1).
+        val changeFeedOnly = changeFeedOnly(actor)
+        val filter = if (changeFeedOnly) {
+            if (requestedFilter.isEmpty()) DikcizChangeFeed.JOURNAL_ALWAYS_NAMES
+            else requestedFilter intersect DikcizChangeFeed.JOURNAL_ALWAYS_NAMES
+        } else {
+            requestedFilter
+        }
         val selected = mutableListOf<Entry>()
         val response: JSONObject
         synchronized(lock) {
@@ -168,7 +211,7 @@ internal object DikcizEventJournal {
             while (true) {
                 prune()
                 val gap = cursor < firstSequence() - 1
-                val matching = entries.any { it.sequence > cursor && matches(it, filter) }
+                val matching = entries.any { it.sequence > cursor && matches(it, filter, changeFeedOnly) }
                 val remaining = deadline - SystemClock.elapsedRealtime()
                 if (gap || matching || remaining <= 0) break
                 val untilExpiry = entries.peekFirst()?.let {
@@ -182,7 +225,7 @@ internal object DikcizEventJournal {
             val limit = request.optInt("limit", DikcizNativeCommands.DEFAULT_LIMIT)
             for (entry in entries) {
                 if (entry.sequence <= cursor) continue
-                if (matches(entry, filter)) {
+                if (matches(entry, filter, changeFeedOnly)) {
                     if (selected.size >= limit || bytes + entry.bytes > MAXIMUM_PAGE_BYTES) {
                         hasMore = true
                         break
@@ -219,8 +262,34 @@ internal object DikcizEventJournal {
         return JSONObject(entry.serialized)
     }
 
-    private fun matches(entry: Entry, filter: Set<String>): Boolean =
-        filter.isEmpty() || entry.name in filter
+    private fun matches(
+        entry: Entry,
+        filter: Set<String>,
+        changeFeedOnly: Boolean = false,
+    ): Boolean =
+        // An empty change-feed intersection matches nothing; an empty
+        // unrestricted filter matches everything.
+        if (changeFeedOnly) entry.name in filter
+        else filter.isEmpty() || entry.name in filter
+
+    /**
+     * True when this actor's journal authority is the change-feed
+     * bundle only. Owner, full events.read holders, explicit
+     * command.eventJournalRead/eventConsumerRead holders and local
+     * script actors (bucket-gated by the pipeline) keep full reads.
+     */
+    internal fun changeFeedOnly(actor: DikcizActor?): Boolean {
+        val effective = actor?.effective ?: return false
+        if (effective.isOwner) return false
+        val access = effective.access ?: return false
+        if (DikcizRemotePolicy.PERMISSION_EVENTS_READ in access.permissions) return false
+        if (DikcizRemoteCapabilities.permits(access, TYPE_READ, null) ||
+            DikcizRemoteCapabilities.permits(access, TYPE_CONSUMER_READ, null)
+        ) {
+            return false
+        }
+        return DikcizRemotePolicy.PERMISSION_EVENTS_READ_V2 in access.permissions
+    }
 
     private fun firstSequence(): Long = entries.peekFirst()?.sequence ?: nextSequence
 
@@ -241,6 +310,8 @@ internal object DikcizEventJournal {
         .put("maximumEvents", maximumEvents).put("bufferBytes", bufferBytes).put("retentionMinutes", retentionMinutes)
         .put("maximumEventBytes", MAXIMUM_EVENT_BYTES).put("maximumPageBytes", MAXIMUM_PAGE_BYTES)
         .put("persistence", "sqlite")
+        .put("journalAlwaysTypes", JSONArray(DikcizChangeFeed.JOURNAL_ALWAYS_NAMES.sorted()))
+        .put("contentFieldsJournaled", false)
 
     private val LIMITS = mapOf(
         "maximumEvents" to integer(1, 16384),
@@ -249,7 +320,7 @@ internal object DikcizEventJournal {
     )
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(TYPE_CONSUMER_READ, "dikciz_event_consumer_read",
-            "Read durable events after a named consumer's last acknowledged cursor. Reading never acknowledges. Reconnects and process restarts retain the epoch and cursor. Inspect historyGap before continuing. Requires the matching explicit operation grant for scoped remote clients.",
+            "Read durable events after a named consumer's last acknowledged cursor. Reading never acknowledges. Reconnects and process restarts retain the epoch and cursor. Inspect historyGap before continuing. Requires the matching explicit operation grant or the events.read.v2 change-feed bundle (journal-always metadata types only) for scoped remote clients.",
             mapOf("name" to text(80), "limit" to integer(1, 200), "waitMilliseconds" to integer(0, 30000),
                 "eventTypes" to JSONObject().put("type", "array").put("minItems", 1).put("maxItems", MAXIMUM_FILTERS)
                     .put("uniqueItems", true).put("items", text(128))), setOf("name")),

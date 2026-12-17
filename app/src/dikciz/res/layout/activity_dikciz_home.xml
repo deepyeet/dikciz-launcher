@@ -56,6 +56,16 @@
     </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/dikciz_agent_cards"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:layout_marginEnd="@dimen/dikciz_page_chrome_inset"
+        android:layout_marginStart="@dimen/dikciz_page_chrome_inset"
+        android:orientation="vertical"
+        android:visibility="gone" />
+
+    <LinearLayout
         android:id="@+id/dikciz_page_area_row"
         android:layout_width="match_parent"
         android:layout_height="0dp"

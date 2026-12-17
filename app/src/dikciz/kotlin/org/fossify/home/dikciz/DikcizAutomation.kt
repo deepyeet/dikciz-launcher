@@ -126,7 +126,11 @@ internal data class DikcizAutomationConfiguration(
                     subscription.event != DikcizAutomationEventType.ClipboardChanged &&
                     subscription.event != DikcizAutomationEventType.WidgetChanged &&
                     subscription.event != DikcizAutomationEventType.Custom &&
-                    subscription.event != DikcizAutomationEventType.Manual
+                    subscription.event != DikcizAutomationEventType.Manual &&
+                    subscription.event != DikcizAutomationEventType.ConfigChanged &&
+                    subscription.event != DikcizAutomationEventType.AppLaunched &&
+                    subscription.event != DikcizAutomationEventType.AgentCardPosted &&
+                    subscription.event != DikcizAutomationEventType.AgentCardAction
             }
         }
     }
@@ -218,6 +222,11 @@ internal enum class DikcizAutomationCapability(
     WidgetState("widgetState"),
     DeviceAdministration("deviceAdministration"),
     ManualTrigger("manualTrigger"),
+    // T2 change feed: metadata-only families. Each is a new capability so
+    // no existing policy silently gains config/card/usage events (G1).
+    ConfigMetadata("configMetadata"),
+    AppUsageMetadata("appUsageMetadata"),
+    AgentCardsMetadata("agentCardsMetadata"),
     ;
 
     companion object {
@@ -302,6 +311,13 @@ internal enum class DikcizAutomationActionCapability(
     // rollback and pre-image diffs.
     CommandUndo("commandUndo"),
     CommandConfigDiff("commandConfigDiff"),
+    // T2: new buckets get their own grants (G1). layoutApply rides
+    // commandLauncher because its operations are exactly the launcher
+    // mutations that grant already covers, re-checked per operation.
+    CommandVerifiedAction("commandVerifiedAction"),
+    CommandDataReadIntentCatalogue("commandDataRead.intentCatalogue"),
+    CommandAgentCards("commandAgentCards"),
+    CommandAgentCardsPolicy("commandAgentCardsPolicy"),
     ;
 
     companion object {
@@ -348,6 +364,13 @@ internal enum class DikcizAutomationEventType(
     DeviceAdminState("deviceAdminState", DikcizAutomationCapability.DeviceAdministration),
     Manual("manual", DikcizAutomationCapability.ManualTrigger),
     Custom("custom", DikcizAutomationCapability.ManualTrigger),
+    // T2 change-feed completion (design §4.3). Payloads are metadata
+    // only: revisions/counts, package names, card ids/actions. Never
+    // config content, card bodies, or notification text/tokens.
+    ConfigChanged("configChanged", DikcizAutomationCapability.ConfigMetadata),
+    AppLaunched("appLaunched", DikcizAutomationCapability.AppUsageMetadata),
+    AgentCardPosted("agentCardPosted", DikcizAutomationCapability.AgentCardsMetadata),
+    AgentCardAction("agentCardAction", DikcizAutomationCapability.AgentCardsMetadata),
     ;
 
     companion object {

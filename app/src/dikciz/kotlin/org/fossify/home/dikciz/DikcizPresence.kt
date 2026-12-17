@@ -219,6 +219,56 @@ internal object DikcizPresence {
         }
     }
 
+    /** Input-injecting command types gated by presence (design §3.7). */
+    val INPUT_INJECTION_TYPES = setOf(
+        "tap", "longPress", "setText", "scrollBy", "scrollTo",
+        "accessibilityAction",
+    )
+
+    @Volatile
+    private var gateSampleAt = 0L
+
+    @Volatile
+    private var gateSample: JSONObject? = null
+
+    /**
+     * Hard gate for input injection (T2): no injection while the
+     * keyguard is locked, and none while the phone is in hand with
+     * high confidence — the owner is holding it, so a remote tap
+     * fights their fingers. Owner-UI actors are exempt (the physical
+     * tap is the owner). Unknown/low-confidence presence allows, so
+     * emulator and desk automation keep working. Samples are cached
+     * two seconds so input sequences do not pay the sensor window
+     * per command.
+     */
+    fun requireInputAllowed(context: Context, actor: DikcizActor?, type: String) {
+        if (type !in INPUT_INJECTION_TYPES) return
+        if (actor?.effective?.kind == DikcizActorKind.OwnerUi) return
+        val keyguard = context.getSystemService(KeyguardManager::class.java)
+        if (keyguard.isKeyguardLocked) {
+            throw DikcizAutomationRequestException(
+                "presence_gate",
+                "Input injection is denied while the keyguard is locked",
+            )
+        }
+        val now = System.currentTimeMillis()
+        val sample = gateSample?.takeIf { now - gateSampleAt < 2000 }
+            ?: execute(context, TYPE_GET, JSONObject(), actor).also {
+                gateSample = it
+                gateSampleAt = now
+            }
+        val inHand = sample.optJSONObject("phoneInHand")
+        if (inHand?.optString("state") == "inHand" &&
+            inHand.optString("confidence") == "high"
+        ) {
+            throw DikcizAutomationRequestException(
+                "presence_gate",
+                "Input injection is denied while the phone is in hand " +
+                    "(high confidence); retry when it is set down",
+            )
+        }
+    }
+
     fun presence(context: Context, actor: DikcizActor?): JSONObject {
         val power = context.getSystemService(PowerManager::class.java)
         val keyguard = context.getSystemService(KeyguardManager::class.java)

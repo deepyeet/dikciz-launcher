@@ -41,7 +41,7 @@ internal object DikcizCommandRegistry {
     const val OWNER_COLLECTION = "<owner>"
     const val RESERVED_COLLECTION = "<reserved>"
 
-    /** Local-only command types registered alongside the 242 ordinary types. */
+    /** Local-only command types registered alongside the 249 ordinary types. */
     val LOCAL_TYPES = setOf("customAppMotion", "customAppLog")
 
     // Buckets split out of an older bucket so existing script grants do
@@ -85,6 +85,8 @@ internal object DikcizCommandRegistry {
 
     val SELECTOR_FIELDS: Map<String, List<String>> = mapOf(
         "accessibilityAction" to listOf("action"),
+        "agentCardManage" to listOf("action"),
+        "agentCardsPolicy" to listOf("action"),
         "addWidget" to listOf("widgetType"),
         "appAction" to listOf("action"),
         "appCatalogue" to listOf("sort"),
@@ -159,6 +161,12 @@ internal object DikcizCommandRegistry {
         cell("accessibilityAction", "action=copy", "UI_CONTROL", "commandUiControl", false, false, false, false, "standard", "accessibilityClipboard", "inputInjection"),
         cell("accessibilityAction", "action=paste", "UI_CONTROL", "commandUiControl", false, false, false, false, "standard", "accessibilityClipboard", "inputInjection"),
         cell("accessibilitySnapshot", "", "UI_CONTROL", "commandUiControl", false, false, true, true, "standard", "standard", "ui_control"),
+        cell("agentCardManage", "action=dismiss", "AGENT_CARDS", "commandAgentCards", false, false, false, false, "standard", "standard", "agentCards"),
+        cell("agentCardManage", "action=snooze", "AGENT_CARDS", "commandAgentCards", false, false, false, false, "standard", "standard", "agentCards"),
+        cell("agentCardPost", "", "AGENT_CARDS", "commandAgentCards", false, false, false, false, "standard", "standard", "agentCards"),
+        cell("agentCardsList", "", "AGENT_CARDS", "commandAgentCards", false, false, false, false, "standard", "standard", "agentCards"),
+        cell("agentCardsPolicy", "action=get", "AGENT_CARDS.policy", "commandAgentCardsPolicy", false, false, false, true, "standard", "standard", "agentCards"),
+        cell("agentCardsPolicy", "action=set", "AGENT_CARDS.policy", "commandAgentCardsPolicy", false, false, false, false, "standard", "standard", "agentCards"),
         cell("activityCancel", "", "AUDIT", "commandAudit", false, false, false, false, "standard", "standard", "audit"),
         cell("activityConfigure", "", "AUDIT", "commandAudit", false, false, false, false, "standard", "standard", "audit"),
         cell("activityRead", "", "AUDIT", "commandAudit", false, false, false, true, "standard", "standard", "audit"),
@@ -478,6 +486,7 @@ internal object DikcizCommandRegistry {
         // Placed content gets only narrow VIEW (http/https data enforced
         // in the pipeline): arbitrary activity actions (settings screens,
         // exported-component invocation) and broadcasts are denied.
+        cell("intentCatalogue", "", "DATA_READ.intentCatalogue", "commandDataRead.intentCatalogue", false, false, false, true, "standard", "standard", "dataRead"),
         cell("intent", "intentType=activity|action=android.intent.action.VIEW", "INTENT", "commandIntent", true, true, false, false, "standard", "standard", "bridgeRun"),
         cell("intent", "intentType=activity|action=<other>", "INTENT", "commandIntent", false, false, false, false, "standard", "standard", "bridgeRun"),
         cell("intent", "intentType=activity|action=<absent>", "INTENT", "commandIntent", false, false, false, false, "standard", "standard", "bridgeRun"),
@@ -495,6 +504,7 @@ internal object DikcizCommandRegistry {
         cell("journeysList", "", "DATA_READ.location", "commandDataRead.location", false, false, false, true, "standard", "standard", "dataRead"),
         cell("keepAwake", "", "DEVICE_CONTROL.wake", "commandWake", false, false, false, false, "standard", "standard", "device_control"),
         cell("keepAwakeRelease", "", "DEVICE_CONTROL.wake", "commandWake", false, false, false, false, "standard", "standard", "device_control"),
+        cell("layoutApply", "", "LAUNCHER", "commandLauncher", false, false, false, false, "standard", "standard", "layoutMutation"),
         cell("launchApp", "", "APPS", "commandApps", true, true, false, false, "standard", "standard", "apps"),
         cell("launcherCatalogue", "", "DATA_READ.appInventory", "commandDataRead.appInventory", true, true, true, true, "standard", "standard", "dataRead"),
         cell("launcherHandoff", "", "LAUNCHER", "commandLauncher", false, false, true, false, "standard", "standard", "layoutMutation"),
@@ -685,6 +695,7 @@ internal object DikcizCommandRegistry {
         cell("usbTransfer", "kind=control", "DEVICE_CONTROL", "commandDeviceControl", false, false, false, false, "standard", "standard", "device_control"),
         cell("usbTransfer", "kind=bulk", "DEVICE_CONTROL", "commandDeviceControl", false, false, false, false, "standard", "standard", "device_control"),
         cell("ussdRequest", "", "COMMS", "commandComms", false, false, false, false, "standard", "standard", "comms"),
+        cell("verifiedAction", "", "WRAPPER", "commandVerifiedAction", false, false, false, false, "standard", "standard", "wrapper"),
         cell("vibrationControl", "action=status", "DATA_READ.deviceTelemetry", "commandDataRead.deviceTelemetry", true, true, false, true, "standard", "standard", "dataRead"),
         cell("vibrationControl", "action=vibrate", "DEVICE_CONTROL", "commandDeviceControl", false, false, false, false, "standard", "standard", "device_control"),
         cell("vibrationControl", "action=waveform", "DEVICE_CONTROL", "commandDeviceControl", false, false, false, false, "standard", "standard", "device_control"),

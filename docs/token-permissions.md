@@ -8,7 +8,7 @@ parent: "Remote control"
 
 # Token permission reference
 
-<!-- Regenerate with make dikciz-permission-docs from installed discovery. The launcher.read/launcher.edit/launcher.safeMode bundles and launcher-management/T1b foundations command sections were hand-edited in generator format ahead of the next device capture. -->
+<!-- Regenerate with make dikciz-permission-docs from installed discovery. The launcher.read/launcher.edit/launcher.safeMode bundles and launcher-management/T1b foundations/T2 command sections were hand-edited in generator format ahead of the next device capture. -->
 
 Every current remote grant is listed below. Grant IDs are exact and case-sensitive. Existing named grants remain compatible; command grants add explicit operation/action/resource access. HTTP, WebSocket and MCP share discovery and enforcement. Android permissions are separate. See [token setup](remote-access-tokens.md) and the [developer manual](developer-manual.md).
 
@@ -61,6 +61,10 @@ Basic device/control/authentication status, self access information and packaged
 | `launcher.read.v2` | Read launcher structure and chrome | Everything launcher.read permits, plus reading the native chrome configuration (dock mode/count, page-indicator mode, mini-shortcut row, usage-access availability). Does not read the dock app list or usage data. | [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_chrome_get](command-reference.md#dikciz_chrome_get), [dikciz_config_validate](command-reference.md#dikciz_config_validate), [dikciz_home_get](command-reference.md#dikciz_home_get), [dikciz_launcher_catalogue](command-reference.md#dikciz_launcher_catalogue), [dikciz_provider_catalogue](command-reference.md#dikciz_provider_catalogue), [dikciz_widget_get](command-reference.md#dikciz_widget_get) |
 | `launcher.edit.v2` | Edit launcher structure and chrome | Everything launcher.edit permits, plus reading and updating the native chrome configuration (dock mode/count, page-indicator mode, mini-shortcut row). Does not read the dock app list or usage data. | [dikciz_add_widget](command-reference.md#dikciz_add_widget), [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_chrome_get](command-reference.md#dikciz_chrome_get), [dikciz_chrome_set](command-reference.md#dikciz_chrome_set), [dikciz_config_validate](command-reference.md#dikciz_config_validate), [dikciz_grid_set](command-reference.md#dikciz_grid_set), [dikciz_home_get](command-reference.md#dikciz_home_get), [dikciz_launcher_catalogue](command-reference.md#dikciz_launcher_catalogue), [dikciz_page_manage](command-reference.md#dikciz_page_manage), [dikciz_provider_catalogue](command-reference.md#dikciz_provider_catalogue), [dikciz_provider_manage](command-reference.md#dikciz_provider_manage), [dikciz_select_page](command-reference.md#dikciz_select_page), [dikciz_theme_apply](command-reference.md#dikciz_theme_apply), [dikciz_widget_get](command-reference.md#dikciz_widget_get), [dikciz_widget_manage](command-reference.md#dikciz_widget_manage), [dikciz_widget_move](command-reference.md#dikciz_widget_move), [dikciz_widget_resize](command-reference.md#dikciz_widget_resize) |
 | `launcher.safeMode` | Restart into safe mode | Restart Frecency into safe mode only (restart with safeMode true). Does not permit a plain restart, leaving safe mode, or any other operation; a plain restart needs the explicit command.restart grant. | [dikciz_restart](command-reference.md#dikciz_restart) |
+| `launcher.edit.v3` | Edit launcher structure with atomic layout batches | Everything launcher.edit.v2 permits, plus atomic layout batches with dikciz_layout_apply (mandatory revision CAS, dry-run diff, undo journal). Each batch operation is re-checked against its own command grant at execution, so this bundle is the documented superset that makes batches usable. launcher.edit and launcher.edit.v2 are unchanged and do not include layout batches. | [dikciz_add_widget](command-reference.md#dikciz_add_widget), [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_chrome_get](command-reference.md#dikciz_chrome_get), [dikciz_chrome_set](command-reference.md#dikciz_chrome_set), [dikciz_config_validate](command-reference.md#dikciz_config_validate), [dikciz_grid_set](command-reference.md#dikciz_grid_set), [dikciz_home_get](command-reference.md#dikciz_home_get), [dikciz_launcher_catalogue](command-reference.md#dikciz_launcher_catalogue), [dikciz_layout_apply](command-reference.md#dikciz_layout_apply), [dikciz_page_manage](command-reference.md#dikciz_page_manage), [dikciz_provider_catalogue](command-reference.md#dikciz_provider_catalogue), [dikciz_provider_manage](command-reference.md#dikciz_provider_manage), [dikciz_select_page](command-reference.md#dikciz_select_page), [dikciz_theme_apply](command-reference.md#dikciz_theme_apply), [dikciz_widget_get](command-reference.md#dikciz_widget_get), [dikciz_widget_manage](command-reference.md#dikciz_widget_manage), [dikciz_widget_move](command-reference.md#dikciz_widget_move), [dikciz_widget_resize](command-reference.md#dikciz_widget_resize) |
+| `apps.read.v2` | Read installed apps and intent catalogue | Everything apps.read permits, plus the read-only intent catalogue of exported activities, deep links and shortcuts with dikciz_intent_catalogue. The catalogue is discovery data only; launching arbitrary exported activities is not granted. apps.read itself is unchanged. | [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_app_icon](command-reference.md#dikciz_app_icon), [dikciz_intent_catalogue](command-reference.md#dikciz_intent_catalogue), [dikciz_package_info](command-reference.md#dikciz_package_info) |
+| `events.read.v2` | Read the change feed | Read the durable change feed through named consumers: journal status, journal read, consumer read, ack, list and forget, restricted to journal-always metadata event types (configChanged, packageChanged, appLaunched, agentCardPosted, agentCardAction). Payloads carry revisions, counts, package names and card ids only, never config or card content. events.read itself is unchanged and remains the full event-history grant. | [dikciz_event_consumer_ack](command-reference.md#dikciz_event_consumer_ack), [dikciz_event_consumer_forget](command-reference.md#dikciz_event_consumer_forget), [dikciz_event_consumer_read](command-reference.md#dikciz_event_consumer_read), [dikciz_event_consumers_list](command-reference.md#dikciz_event_consumers_list), [dikciz_event_journal_read](command-reference.md#dikciz_event_journal_read), [dikciz_event_journal_status](command-reference.md#dikciz_event_journal_status) |
+| `agentCards.post` | Post proactive agent cards | Post, list and manage your own structured home cards with dikciz_agent_card_post, dikciz_agent_cards_list and dikciz_agent_card_manage. Cards are bounded plain-text data with allowlisted actions, subject to owner quiet-hours, priority, expiry and anti-spam policy. Other actors cards and the card policy are not included. | [dikciz_agent_card_manage](command-reference.md#dikciz_agent_card_manage), [dikciz_agent_card_post](command-reference.md#dikciz_agent_card_post), [dikciz_agent_cards_list](command-reference.md#dikciz_agent_cards_list) |
 
 ## Operation index
 
@@ -72,6 +76,10 @@ Basic device/control/authentication status, self access information and packaged
 | [activityConfigure](#activityconfigure) | [dikciz_activity_configure](command-reference.md#dikciz_activity_configure) |
 | [activityRead](#activityread) | [dikciz_activity_read](command-reference.md#dikciz_activity_read) |
 | [addWidget](#addwidget) | [dikciz_add_widget](command-reference.md#dikciz_add_widget) |
+| [agentCardManage](#agentcardmanage) | [dikciz_agent_card_manage](command-reference.md#dikciz_agent_card_manage) |
+| [agentCardPost](#agentcardpost) | [dikciz_agent_card_post](command-reference.md#dikciz_agent_card_post) |
+| [agentCardsList](#agentcardslist) | [dikciz_agent_cards_list](command-reference.md#dikciz_agent_cards_list) |
+| [agentCardsPolicy](#agentcardspolicy) | [dikciz_agent_cards_policy](command-reference.md#dikciz_agent_cards_policy) |
 | [androidApiCallback](#androidapicallback) | [dikciz_android_api_callback](command-reference.md#dikciz_android_api_callback) |
 | [androidApiDiscover](#androidapidiscover) | [dikciz_android_api_discover](command-reference.md#dikciz_android_api_discover) |
 | [androidApiInvoke](#androidapiinvoke) | [dikciz_android_api_invoke](command-reference.md#dikciz_android_api_invoke) |
@@ -183,6 +191,7 @@ Basic device/control/authentication status, self access information and packaged
 | [imageStreamStop](#imagestreamstop) | [dikciz_image_stream_stop](command-reference.md#dikciz_image_stream_stop) |
 | [imageStreamsList](#imagestreamslist) | [dikciz_image_streams_list](command-reference.md#dikciz_image_streams_list) |
 | [intent](#intent) | [dikciz_intent](command-reference.md#dikciz_intent) |
+| [intentCatalogue](#intentcatalogue) | [dikciz_intent_catalogue](command-reference.md#dikciz_intent_catalogue) |
 | [jobCancel](#jobcancel) | [dikciz_job_cancel](command-reference.md#dikciz_job_cancel) |
 | [jobStart](#jobstart) | [dikciz_job_start](command-reference.md#dikciz_job_start) |
 | [jobStatus](#jobstatus) | [dikciz_job_status](command-reference.md#dikciz_job_status) |
@@ -193,6 +202,7 @@ Basic device/control/authentication status, self access information and packaged
 | [journeysList](#journeyslist) | [dikciz_journeys_list](command-reference.md#dikciz_journeys_list) |
 | [keepAwake](#keepawake) | [dikciz_keep_awake](command-reference.md#dikciz_keep_awake) |
 | [keepAwakeRelease](#keepawakerelease) | [dikciz_keep_awake_release](command-reference.md#dikciz_keep_awake_release) |
+| [layoutApply](#layoutapply) | [dikciz_layout_apply](command-reference.md#dikciz_layout_apply) |
 | [launchApp](#launchapp) | [dikciz_launch_app](command-reference.md#dikciz_launch_app) |
 | [launcherCatalogue](#launchercatalogue) | [dikciz_launcher_catalogue](command-reference.md#dikciz_launcher_catalogue) |
 | [launcherHandoff](#launcherhandoff) | [dikciz_launcher_handoff](command-reference.md#dikciz_launcher_handoff) |
@@ -291,6 +301,7 @@ Basic device/control/authentication status, self access information and packaged
 | [usbRequestAccess](#usbrequestaccess) | [dikciz_usb_request_access](command-reference.md#dikciz_usb_request_access) |
 | [usbTransfer](#usbtransfer) | [dikciz_usb_transfer](command-reference.md#dikciz_usb_transfer) |
 | [ussdRequest](#ussdrequest) | [dikciz_ussd_request](command-reference.md#dikciz_ussd_request) |
+| [verifiedAction](#verifiedaction) | [dikciz_verified_action](command-reference.md#dikciz_verified_action) |
 | [vibrationControl](#vibrationcontrol) | [dikciz_vibration_control](command-reference.md#dikciz_vibration_control) |
 | [waitFor](#waitfor) | [dikciz_wait_for](command-reference.md#dikciz_wait_for) |
 | [wake](#wake) | [dikciz_wake](command-reference.md#dikciz_wake) |
@@ -381,6 +392,50 @@ MCP: [`dikciz_add_widget`](command-reference.md#dikciz_add_widget). The linked r
 | `command.addWidget.widgetType.html` | widgetType=html | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.addWidget.widgetType.appGroup` | widgetType=appGroup | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.addWidget.widgetType.scriptDashboard` | widgetType=scriptDashboard | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## agentCardManage
+
+Dismiss or snooze one of your own agent cards; acting on a card is the owner tap only. Also covered by agentCards.post. Scripts need commandAgentCards; HTML widgets and custom apps are denied. Blocked in safe mode.
+
+MCP: [`dikciz_agent_card_manage`](command-reference.md#dikciz_agent_card_manage). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.agentCardManage` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.agentCardManage.action.dismiss` | action = dismiss | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.agentCardManage.action.snooze` | action = snooze | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## agentCardPost
+
+Post a structured proactive agent card (data, never HTML or arbitrary intents) subject to owner quiet-hours, priority, expiry and anti-spam policy. Also covered by agentCards.post. Scripts need commandAgentCards; HTML widgets and custom apps are denied. Blocked in safe mode.
+
+MCP: [`dikciz_agent_card_post`](command-reference.md#dikciz_agent_card_post). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.agentCardPost` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## agentCardsList
+
+List agent cards visible to this actor; scoped actors see only their own. Also covered by agentCards.post. Scripts need commandAgentCards; HTML widgets and custom apps are denied. Blocked in safe mode.
+
+MCP: [`dikciz_agent_cards_list`](command-reference.md#dikciz_agent_cards_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.agentCardsList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## agentCardsPolicy
+
+Get or set owner agent-card posting policy. Set is owner-only in the handler whatever grant is presented. Explicit grant only; no bundle includes it. Scripts need commandAgentCardsPolicy; HTML widgets and custom apps are denied. Blocked in safe mode.
+
+MCP: [`dikciz_agent_cards_policy`](command-reference.md#dikciz_agent_cards_policy). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.agentCardsPolicy` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.agentCardsPolicy.action.get` | action = get | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.agentCardsPolicy.action.set` | action = set | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## androidApiCallback
 
@@ -1734,6 +1789,16 @@ MCP: [`dikciz_intent`](command-reference.md#dikciz_intent). The linked reference
 | --- | --- | --- |
 | `command.intent` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## intentCatalogue
+
+Read-only exported-activity, deep-link and shortcut discovery as data; launching arbitrary exported activities is not granted. Also covered by apps.read.v2; apps.read is unchanged. Scripts need commandDataRead.intentCatalogue; HTML widgets and custom apps are denied. Blocked in safe mode.
+
+MCP: [`dikciz_intent_catalogue`](command-reference.md#dikciz_intent_catalogue). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.intentCatalogue` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## jobCancel
 
 Cancel queued work or request interruption of running work. Cancellation never rolls back side effects or guarantees that Android stopped an operation. Read jobStatus for the final outcome.
@@ -1835,6 +1900,16 @@ MCP: [`dikciz_keep_awake_release`](command-reference.md#dikciz_keep_awake_releas
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.keepAwakeRelease` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## layoutApply
+
+Atomic layout batch with mandatory revision CAS and dry-run diff; each operation is re-checked against its own command grant. Also covered by launcher.edit.v3; launcher.edit and launcher.edit.v2 are unchanged. Scripts need commandLauncher plus per-operation grants; HTML widgets and custom apps are denied. Blocked in safe mode, including dry-run.
+
+MCP: [`dikciz_layout_apply`](command-reference.md#dikciz_layout_apply). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.layoutApply` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## launchApp
 
@@ -2889,6 +2964,16 @@ MCP: [`dikciz_ussd_request`](command-reference.md#dikciz_ussd_request). The link
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.ussdRequest` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## verifiedAction
+
+Verified action wrapper: allowlisted inner command through the full pipeline plus postcondition polling. Needs this explicit grant plus inner-command and postcondition-read grants; no bundle includes it. Scripts need commandVerifiedAction plus inner grants; HTML widgets and custom apps are denied. Blocked in safe mode. Input injection is presence-gated.
+
+MCP: [`dikciz_verified_action`](command-reference.md#dikciz_verified_action). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.verifiedAction` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## vibrationControl
 

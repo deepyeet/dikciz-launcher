@@ -70,6 +70,11 @@ internal object DikcizRemotePolicy {
     const val PERMISSION_LAUNCHER_SAFE_MODE = "launcher.safeMode"
     const val PERMISSION_LAUNCHER_READ_V2 = "launcher.read.v2"
     const val PERMISSION_LAUNCHER_EDIT_V2 = "launcher.edit.v2"
+    // T2 bundles are new IDs (G1): existing holders gain nothing.
+    const val PERMISSION_LAUNCHER_EDIT_V3 = "launcher.edit.v3"
+    const val PERMISSION_APPS_READ_V2 = "apps.read.v2"
+    const val PERMISSION_EVENTS_READ_V2 = "events.read.v2"
+    const val PERMISSION_AGENT_CARDS_POST = "agentCards.post"
     const val ACTION_CATALOG = "catalog"
     const val ACTION_LIST = "list"
     const val ACTION_CREATE = "create"
@@ -144,6 +149,18 @@ internal object DikcizRemotePolicy {
             "dikciz_page_manage", "dikciz_widget_manage", "dikciz_theme_apply", "dikciz_provider_manage",
             "dikciz_add_widget", "dikciz_grid_set", "dikciz_widget_move", "dikciz_widget_resize", "dikciz_select_page",
             "dikciz_chrome_get", "dikciz_chrome_set"),
+        grant(PERMISSION_LAUNCHER_EDIT_V3, "Edit launcher structure with atomic layout batches", "Everything launcher.edit.v2 permits, plus atomic layout batches with dikciz_layout_apply (mandatory revision CAS, dry-run diff, undo journal). Each batch operation is re-checked against its own command grant at execution, so this bundle is the documented superset that makes batches usable. launcher.edit and launcher.edit.v2 are unchanged and do not include layout batches.",
+            "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue", "dikciz_app_catalogue", "dikciz_config_validate",
+            "dikciz_page_manage", "dikciz_widget_manage", "dikciz_theme_apply", "dikciz_provider_manage",
+            "dikciz_add_widget", "dikciz_grid_set", "dikciz_widget_move", "dikciz_widget_resize", "dikciz_select_page",
+            "dikciz_chrome_get", "dikciz_chrome_set", "dikciz_layout_apply"),
+        grant(PERMISSION_APPS_READ_V2, "Read installed apps and intent catalogue", "Everything apps.read permits, plus the read-only intent catalogue of exported activities, deep links and shortcuts with dikciz_intent_catalogue. The catalogue is discovery data only; launching arbitrary exported activities is not granted. apps.read itself is unchanged.",
+            "dikciz_app_catalogue", "dikciz_app_icon", "dikciz_package_info", "dikciz_intent_catalogue"),
+        grant(PERMISSION_EVENTS_READ_V2, "Read the change feed", "Read the durable change feed through named consumers: journal status, journal read, consumer read, ack, list and forget, restricted to journal-always metadata event types (configChanged, packageChanged, appLaunched, agentCardPosted, agentCardAction). Payloads carry revisions, counts, package names and card ids only, never config or card content. events.read itself is unchanged and remains the full event-history grant.",
+            "dikciz_event_journal_status", "dikciz_event_journal_read", "dikciz_event_consumer_read",
+            "dikciz_event_consumer_ack", "dikciz_event_consumers_list", "dikciz_event_consumer_forget"),
+        grant(PERMISSION_AGENT_CARDS_POST, "Post proactive agent cards", "Post, list and manage your own structured home cards with dikciz_agent_card_post, dikciz_agent_cards_list and dikciz_agent_card_manage. Cards are bounded plain-text data with allowlisted actions, subject to owner quiet-hours, priority, expiry and anti-spam policy. Other actors cards and the card policy are not included.",
+            "dikciz_agent_card_post", "dikciz_agent_cards_list", "dikciz_agent_card_manage"),
         grant(PERMISSION_LAUNCHER_SAFE_MODE, "Restart into safe mode", "Restart Frecency into safe mode only (restart with safeMode true). Does not permit a plain restart, leaving safe mode, or any other operation; a plain restart needs the explicit command.restart grant.",
             "dikciz_restart"),
     )

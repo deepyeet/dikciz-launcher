@@ -140,11 +140,9 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
 
     private val packageLifecycleReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            runCatching {
-                packageLifecycleEvent(intent)?.let { event ->
-                    DikcizAutomationEventBus.enqueue(context, event)
-                }
-            }
+            // Journal-always change feed (T2): recorded whether or not
+            // a script subscribes; deduped against the home receiver.
+            runCatching { DikcizChangeFeed.packageChanged(context, intent) }
         }
     }
 
@@ -597,9 +595,8 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
             unregisterReceiver(packageLifecycleReceiver)
             packageLifecycleReceiverRegistered = false
         }
-        if (DikcizAutomationEventType.PackageChanged !in configuredEventTypes(configuration)) {
-            return
-        }
+        // Always registered: packageChanged is a journal-always
+        // change-feed event, not subscription-gated (design §4.3).
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_CHANGED)

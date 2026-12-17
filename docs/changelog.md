@@ -7,6 +7,12 @@ nav_order: 10
 
 # Changelog
 
+## [0.42.0] - 2026-12-17
+
+- T2 tranche plus proactive agent cards (249 tools, no new Android permissions, merged total stays 21). Seven new commands, classified in the registry, denied to HTML widgets/custom apps and in safe mode: `verifiedAction` (allowlisted inner command re-checked through the full pipeline, postcondition polling with verified/unverified/timeout/action_failed honesty, presence/in-hand input gate), `layoutApply` (atomic layout batch, mandatory revision CAS, dry-run diff, one undo entry, per-operation grant re-check), `intentCatalogue` (exported activities, deep links and shortcuts as read-only data), and `agentCardPost`/`agentCardsList`/`agentCardManage`/`agentCardsPolicy` (structured native home cards for briefings/alerts/approvals/status; plain-text data, allowlisted actions only, no arbitrary intent from card content; priority, quiet hours, mandatory expiry, dedupe, per-actor anti-spam limits, scoped priority cap, owner-only policy set; dismiss/snooze/act outcomes on the change feed).
+- Change feed completion: `configChanged`, `packageChanged`, `appLaunched`, `agentCardPosted` and `agentCardAction` are journal-always metadata events (revisions, counts, package names, card ids only). Notification/calendar/clipboard/media content fields and live action tokens no longer enter durable journal storage. New grant bundles are new IDs only — `launcher.edit.v3`, `apps.read.v2`, `events.read.v2` (journal-always metadata through named consumers) and `agentCards.post`; existing bundles and holders are unchanged (G1). Script bucket grants: `commandVerifiedAction`, `commandDataRead.intentCatalogue`, `commandAgentCards`, `commandAgentCardsPolicy`; layout operations ride `commandLauncher` with per-operation re-checks.
+- Input injection (`tap`, `longPress`, `setText`, `scrollBy`, `scrollTo`, `accessibilityAction`) is denied while the keyguard is locked or the phone is in hand with high confidence; owner-UI taps are exempt and unknown/low-confidence presence still allows automation.
+
 ## [0.41.2] - 2026-12-17
 
 ### Fixed

@@ -8,9 +8,9 @@ parent: "Remote control"
 
 # Command reference
 
-<!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. The launcher-management sections (page/widget/theme/provider/config-validate) and the addWidget/appCatalogue/restart and T1b foundations updates were hand-edited in generator format ahead of the next device capture; discovery from the installed build remains authoritative. -->
+<!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. The launcher-management sections (page/widget/theme/provider/config-validate) and the addWidget/appCatalogue/restart and T1b foundations and T2/agent-card updates were hand-edited in generator format ahead of the next device capture; discovery from the installed build remains authoritative. -->
 
-This reference contains 242 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 249 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -24,6 +24,10 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`activityConfigure`](#dikciz_activity_configure) | [`dikciz_activity_configure`](#dikciz_activity_configure) |
 | [`activityRead`](#dikciz_activity_read) | [`dikciz_activity_read`](#dikciz_activity_read) |
 | [`addWidget`](#dikciz_add_widget) | [`dikciz_add_widget`](#dikciz_add_widget) |
+| [`agentCardManage`](#dikciz_agent_card_manage) | [`dikciz_agent_card_manage`](#dikciz_agent_card_manage) |
+| [`agentCardPost`](#dikciz_agent_card_post) | [`dikciz_agent_card_post`](#dikciz_agent_card_post) |
+| [`agentCardsList`](#dikciz_agent_cards_list) | [`dikciz_agent_cards_list`](#dikciz_agent_cards_list) |
+| [`agentCardsPolicy`](#dikciz_agent_cards_policy) | [`dikciz_agent_cards_policy`](#dikciz_agent_cards_policy) |
 | [`androidApiCallback`](#dikciz_android_api_callback) | [`dikciz_android_api_callback`](#dikciz_android_api_callback) |
 | [`androidApiDiscover`](#dikciz_android_api_discover) | [`dikciz_android_api_discover`](#dikciz_android_api_discover) |
 | [`androidApiInvoke`](#dikciz_android_api_invoke) | [`dikciz_android_api_invoke`](#dikciz_android_api_invoke) |
@@ -143,6 +147,7 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`imageStreamStop`](#dikciz_image_stream_stop) | [`dikciz_image_stream_stop`](#dikciz_image_stream_stop) |
 | [`imageStreamsList`](#dikciz_image_streams_list) | [`dikciz_image_streams_list`](#dikciz_image_streams_list) |
 | [`intent`](#dikciz_intent) | [`dikciz_intent`](#dikciz_intent) |
+| [`intentCatalogue`](#dikciz_intent_catalogue) | [`dikciz_intent_catalogue`](#dikciz_intent_catalogue) |
 | [`jobCancel`](#dikciz_job_cancel) | [`dikciz_job_cancel`](#dikciz_job_cancel) |
 | [`jobStart`](#dikciz_job_start) | [`dikciz_job_start`](#dikciz_job_start) |
 | [`jobStatus`](#dikciz_job_status) | [`dikciz_job_status`](#dikciz_job_status) |
@@ -151,6 +156,7 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`journeyDelete`](#dikciz_journey_delete) | [`dikciz_journey_delete`](#dikciz_journey_delete) |
 | [`journeyRead`](#dikciz_journey_read) | [`dikciz_journey_read`](#dikciz_journey_read) |
 | [`journeysList`](#dikciz_journeys_list) | [`dikciz_journeys_list`](#dikciz_journeys_list) |
+| [`layoutApply`](#dikciz_layout_apply) | [`dikciz_layout_apply`](#dikciz_layout_apply) |
 | [`launchApp`](#dikciz_launch_app) | [`dikciz_launch_app`](#dikciz_launch_app) |
 | [`launcherHandoff`](#dikciz_launcher_handoff) | [`dikciz_launcher_handoff`](#dikciz_launcher_handoff) |
 | [`listenerKeepaliveGet`](#dikciz_listener_keepalive_get) | [`dikciz_listener_keepalive_get`](#dikciz_listener_keepalive_get) |
@@ -243,6 +249,7 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`usbRequestAccess`](#dikciz_usb_request_access) | [`dikciz_usb_request_access`](#dikciz_usb_request_access) |
 | [`usbTransfer`](#dikciz_usb_transfer) | [`dikciz_usb_transfer`](#dikciz_usb_transfer) |
 | [`ussdRequest`](#dikciz_ussd_request) | [`dikciz_ussd_request`](#dikciz_ussd_request) |
+| [`verifiedAction`](#dikciz_verified_action) | [`dikciz_verified_action`](#dikciz_verified_action) |
 | [`vibrationControl`](#dikciz_vibration_control) | [`dikciz_vibration_control`](#dikciz_vibration_control) |
 | [`waitFor`](#dikciz_wait_for) | [`dikciz_wait_for`](#dikciz_wait_for) |
 | [`wake`](#dikciz_wake) | [`dikciz_wake`](#dikciz_wake) |
@@ -583,6 +590,296 @@ WebView invocation: `await dikciz.command("addWidget", fields)`. Headless JavaSc
   "additionalProperties": false,
   "required": [
     "widgetType"
+  ]
+}
+```
+
+## dikciz_agent_card_manage
+
+Dismiss or snooze one of your own agent cards. Acting on a card (approve/decline) is the owner tap only and cannot be done through this tool.
+
+Ordinary command: `agentCardManage`. [Token scope definitions](token-permissions.md#agentcardmanage). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("agentCardManage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "agentCardManage"}))`. Lua: set `request.type = "agentCardManage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `action` | Yes | `string` | `Not declared` | {"enum": ["dismiss", "snooze"]} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. {"default": false} |
+| `cardId` | Yes | `string` | `Not declared` | {"maxLength": 64} |
+| `snoozeMinutes` | No | `integer` | `60` | {"minimum": 1, "maximum": 10080, "default": 60} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "dismiss",
+        "snooze"
+      ]
+    },
+    "cardId": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "snoozeMinutes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10080,
+      "default": 60
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": [
+    "action",
+    "cardId"
+  ]
+}
+```
+
+## dikciz_agent_card_post
+
+Post a structured proactive agent card to the home surface: kind briefing/alert/approval/status, priority low/normal/high/urgent, plain-text title/body, mandatory expiry, optional dedupeKey (re-posting updates your card), and at most 4 allowlisted actions (approve, decline, dismiss, snooze, openPage, launchApp, openUrl https). Cards are data, never HTML or arbitrary intents. Approval cards require approve+decline and only record the owner decision on the change feed. Subject to owner quiet hours, scoped priority cap and per-actor anti-spam rate limits. Explicit command.agentCardPost grant or agentCards.post.
+
+Ordinary command: `agentCardPost`. [Token scope definitions](token-permissions.md#agentcardpost). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("agentCardPost", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "agentCardPost"}))`. Lua: set `request.type = "agentCardPost"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `actions` | No | `array` | `Not declared` | {"maxItems": 4, "items": {"type": "object", "additionalProperties": false, "properties": {"actionId": {"type": "string", "maxLength": 32}, "kind": {"type": "string", "maxLength": 16}, "label": {"type": "string", "maxLength": 48}, "pageId": {"type": "string", "maxLength": 64}, "component": {"type": "string", "maxLength": 255}, "url": {"type": "string", "maxLength": 512}, "snoozeMinutes": {"type": "integer", "minimum": 1, "maximum": 10080}}, "required": ["actionId", "kind"]}} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. {"default": false} |
+| `body` | No | `string` | `Not declared` | {"maxLength": 600} |
+| `dedupeKey` | No | `string` | `Not declared` | {"maxLength": 64} |
+| `expiresInMinutes` | No | `integer` | `1440` | {"minimum": 1, "maximum": 10080, "default": 1440} |
+| `kind` | No | `string` | `Not declared` | briefing, alert, approval or status. {"maxLength": 16} |
+| `priority` | No | `string` | `Not declared` | low, normal (default), high or urgent. {"maxLength": 8} |
+| `title` | Yes | `string` | `Not declared` | {"maxLength": 120} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "maxLength": 16,
+      "description": "briefing, alert, approval or status."
+    },
+    "priority": {
+      "type": "string",
+      "maxLength": 8,
+      "description": "low, normal (default), high or urgent."
+    },
+    "title": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "body": {
+      "type": "string",
+      "maxLength": 600
+    },
+    "dedupeKey": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "expiresInMinutes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10080,
+      "default": 1440
+    },
+    "actions": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "actionId": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "kind": {
+            "type": "string",
+            "maxLength": 16
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 48
+          },
+          "pageId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "component": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "snoozeMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10080
+          }
+        },
+        "required": [
+          "actionId",
+          "kind"
+        ]
+      }
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": [
+    "title"
+  ]
+}
+```
+
+## dikciz_agent_cards_list
+
+List agent cards visible to this actor (scoped actors see only their own; owner sees all), priority-ordered, with state, expiry, visibility under quiet hours and resolution. includeResolved reports recently resolved cards.
+
+Ordinary command: `agentCardsList`. [Token scope definitions](token-permissions.md#agentcardslist). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("agentCardsList", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "agentCardsList"}))`. Lua: set `request.type = "agentCardsList"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. {"default": false} |
+| `includeResolved` | No | `boolean` | `Not declared` |  |
+| `limit` | No | `integer` | `50` | {"minimum": 1, "maximum": 200, "default": 50} |
+| `offset` | No | `integer` | `0` | {"minimum": 0, "maximum": 1000000, "default": 0} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "includeResolved": {
+      "type": "boolean"
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200,
+      "default": 50
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000,
+      "default": 0
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": []
+}
+```
+
+## dikciz_agent_cards_policy
+
+Get or set the owner agent-card posting policy: quiet hours (device-local minutes), urgent during quiet hours, maximum active cards, per-actor hourly/daily post caps and the maximum priority scoped actors may post. Set is owner-only in the handler whatever grant is presented; policy is private state outside configuration, backup and sync.
+
+Ordinary command: `agentCardsPolicy`. [Token scope definitions](token-permissions.md#agentcardspolicy). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("agentCardsPolicy", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "agentCardsPolicy"}))`. Lua: set `request.type = "agentCardsPolicy"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `action` | Yes | `string` | `Not declared` | {"enum": ["get", "set"]} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. {"default": false} |
+| `maximumActiveCards` | No | `integer` | `Not declared` | {"minimum": 1, "maximum": 100} |
+| `maximumPostsPerDay` | No | `integer` | `Not declared` | {"minimum": 1, "maximum": 1440} |
+| `maximumPostsPerHour` | No | `integer` | `Not declared` | {"minimum": 1, "maximum": 240} |
+| `quietEndMinute` | No | `integer` | `Not declared` | {"minimum": 0, "maximum": 1439} |
+| `quietHoursEnabled` | No | `boolean` | `Not declared` |  |
+| `quietStartMinute` | No | `integer` | `Not declared` | {"minimum": 0, "maximum": 1439} |
+| `scopedMaximumPriority` | No | `string` | `Not declared` | {"maxLength": 8} |
+| `urgentDuringQuietHours` | No | `boolean` | `Not declared` |  |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "get",
+        "set"
+      ]
+    },
+    "quietHoursEnabled": {
+      "type": "boolean"
+    },
+    "quietStartMinute": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1439
+    },
+    "quietEndMinute": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1439
+    },
+    "urgentDuringQuietHours": {
+      "type": "boolean"
+    },
+    "maximumActiveCards": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "maximumPostsPerHour": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 240
+    },
+    "maximumPostsPerDay": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1440
+    },
+    "scopedMaximumPriority": {
+      "type": "string",
+      "maxLength": 8
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": [
+    "action"
   ]
 }
 ```
@@ -7205,6 +7502,65 @@ WebView invocation: `await dikciz.command("jobsList", fields)`. Headless JavaScr
 }
 ```
 
+## dikciz_intent_catalogue
+
+Read-only intent catalogue as data: exported activities, deep-link intent filters (bounded resolution probes) or launcher shortcuts, optionally for one packageName, with query filter and paging. Discovery only; launching arbitrary exported activities is not granted by this tool. Package visibility is PackageManager-filtered (no QUERY_ALL_PACKAGES). Explicit command.intentCatalogue grant or apps.read.v2 only; apps.read is unchanged.
+
+Ordinary command: `intentCatalogue`. [Token scope definitions](token-permissions.md#intentcatalogue). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("intentCatalogue", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "intentCatalogue"}))`. Lua: set `request.type = "intentCatalogue"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. {"default": false} |
+| `kind` | No | `string` | `Not declared` | exportedActivities (default), deepLinks or shortcuts. {"maxLength": 32} |
+| `limit` | No | `integer` | `50` | {"minimum": 1, "maximum": 200, "default": 50} |
+| `offset` | No | `integer` | `0` | {"minimum": 0, "maximum": 1000000, "default": 0} |
+| `packageName` | No | `string` | `Not declared` | {"maxLength": 255} |
+| `query` | No | `string` | `Not declared` | {"maxLength": 128} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "maxLength": 32,
+      "description": "exportedActivities (default), deepLinks or shortcuts."
+    },
+    "packageName": {
+      "type": "string",
+      "maxLength": 255
+    },
+    "query": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200,
+      "default": 50
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000,
+      "default": 0
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": []
+}
+```
+
 ## dikciz_journey_control
 
 Start a visible location recording or stop an exact journey ID. One recording, 64 saved journeys and 10000 points per journey. Starting requires location and notifications. Route history persists; it never messages contacts.
@@ -7480,6 +7836,59 @@ WebView invocation: `await dikciz.command("keepAwakeRelease", fields)`. Headless
   },
   "required": [
     "leaseId"
+  ]
+}
+```
+
+## dikciz_layout_apply
+
+Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/scriptDashboard, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.
+
+Ordinary command: `layoutApply`. [Token scope definitions](token-permissions.md#layoutapply). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("layoutApply", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "layoutApply"}))`. Lua: set `request.type = "layoutApply"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. {"default": false} |
+| `dryRun` | No | `boolean` | `Not declared` | Preview only: return diff, write nothing. Defaults to false. |
+| `expectedConfigRevision` | Yes | `string` | `Not declared` | Mandatory CAS: structural configRevision the batch was planned against. {"maxLength": 128} |
+| `operations` | Yes | `array` | `Not declared` | Layout operation objects, each {op, ...fields of the equivalent single command}. {"items": {"type": "object"}, "minItems": 1, "maxItems": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "operations": {
+      "type": "array",
+      "description": "Layout operation objects, each {op, ...fields of the equivalent single command}.",
+      "items": {
+        "type": "object"
+      },
+      "minItems": 1,
+      "maxItems": 64
+    },
+    "expectedConfigRevision": {
+      "type": "string",
+      "description": "Mandatory CAS: structural configRevision the batch was planned against.",
+      "maxLength": 128
+    },
+    "dryRun": {
+      "type": "boolean",
+      "description": "Preview only: return diff, write nothing. Defaults to false."
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "default": false
+    }
+  },
+  "required": [
+    "operations",
+    "expectedConfigRevision"
   ]
 }
 ```
@@ -12067,6 +12476,64 @@ WebView invocation: `await dikciz.command("ussdRequest", fields)`. Headless Java
     "code"
   ],
   "additionalProperties": false
+}
+```
+
+## dikciz_verified_action
+
+Execute one allowlisted inner command (launcher mutations, appAction launch/appInfo, selectPage, tap/longPress/setText/scroll, accessibilityAction, notificationManage; intent owner-only) through the full grant pipeline under your actor, then poll a postcondition (foregroundPackage, launcherPage, semanticNodePresent/Absent, accessibilityNodePresent, notificationAbsent, configRevision, deviceState, packageInstalled/Absent) until it holds or timeoutMilliseconds expires. Result state is verified, unverified (observed only through a coarse/unavailable source, never claimed as proof), timeout with last observed state, or action_failed. Input injection is presence-gated: denied while keyguard-locked or phone-in-hand high confidence. Needs explicit command.verifiedAction plus the inner command and postcondition read grants; no bundle includes it.
+
+Ordinary command: `verifiedAction`. [Token scope definitions](token-permissions.md#verifiedaction). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("verifiedAction", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "verifiedAction"}))`. Lua: set `request.type = "verifiedAction"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `action` | Yes | `object` | `Not declared` | Inner action object: {type, request} with the inner command type and its fields. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. {"default": false} |
+| `pollIntervalMilliseconds` | No | `integer` | `250` | Postcondition poll interval, 50 to 5000 ms. Defaults to 250. {"minimum": 50, "maximum": 5000, "default": 250} |
+| `postcondition` | Yes | `object` | `Not declared` | Postcondition object: {kind, packageName?, pageId?, semanticId?, text?, revision?, changedFromActionStart?, field?, value?}. |
+| `timeoutMilliseconds` | No | `integer` | `5000` | Postcondition timeout, 100 to 60000 ms. Defaults to 5000. {"minimum": 100, "maximum": 60000, "default": 5000} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "object",
+      "description": "Inner action object: {type, request} with the inner command type and its fields."
+    },
+    "postcondition": {
+      "type": "object",
+      "description": "Postcondition object: {kind, packageName?, pageId?, semanticId?, text?, revision?, changedFromActionStart?, field?, value?}."
+    },
+    "timeoutMilliseconds": {
+      "type": "integer",
+      "description": "Postcondition timeout, 100 to 60000 ms. Defaults to 5000.",
+      "minimum": 100,
+      "maximum": 60000,
+      "default": 5000
+    },
+    "pollIntervalMilliseconds": {
+      "type": "integer",
+      "description": "Postcondition poll interval, 50 to 5000 ms. Defaults to 250.",
+      "minimum": 50,
+      "maximum": 5000,
+      "default": 250
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "default": false
+    }
+  },
+  "required": [
+    "action",
+    "postcondition"
+  ]
 }
 ```
 

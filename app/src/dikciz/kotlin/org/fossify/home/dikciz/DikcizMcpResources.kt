@@ -172,6 +172,7 @@ internal class DikcizMcpResources(
             "guides/lua" to "Lua automation",
             "guides/events" to "Custom events",
             "guides/event-replay" to "Replay automation events",
+            "guides/agent-cards" to "Agent cards, verified actions, layout batches",
             "guides/backups" to "Encrypted backup and restore",
             "guides/visual-streams" to "Live images and speech",
             "guides/automation-debugger" to "Trace and simulate automations",

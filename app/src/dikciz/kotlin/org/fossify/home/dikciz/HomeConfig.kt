@@ -35,7 +35,11 @@ internal data class HomeConfiguration(
                         subscription.event != DikcizAutomationEventType.ClipboardChanged &&
                         subscription.event != DikcizAutomationEventType.WidgetChanged &&
                         subscription.event != DikcizAutomationEventType.Custom &&
-                        subscription.event != DikcizAutomationEventType.Manual
+                        subscription.event != DikcizAutomationEventType.Manual &&
+                        subscription.event != DikcizAutomationEventType.ConfigChanged &&
+                        subscription.event != DikcizAutomationEventType.AppLaunched &&
+                        subscription.event != DikcizAutomationEventType.AgentCardPosted &&
+                        subscription.event != DikcizAutomationEventType.AgentCardAction
                 }
         } || pages.any { page ->
             page.widgets.filterIsInstance<HtmlHomeWidget>().any { widget ->

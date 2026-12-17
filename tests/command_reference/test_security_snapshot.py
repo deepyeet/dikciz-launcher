@@ -1,4 +1,4 @@
-"""T1a/T1b security contracts: registry completeness, denial matrix, snapshots."""
+"""T1a/T1b/T2 security contracts: registry completeness, denial matrix, snapshots."""
 
 import importlib.util
 import json
@@ -27,7 +27,7 @@ for cell in CELLS:
 def test_registry_covers_every_documented_command_type():
     docs = (ROOT / "docs/command-reference.md").read_text()
     documented = set(re.findall(r"Ordinary command: `(\w+)`", docs))
-    assert len(documented) == 242
+    assert len(documented) == 249
     assert documented <= set(BY_TYPE)
     assert set(BY_TYPE) - documented == {"customAppMotion", "customAppLog"}
 
@@ -79,10 +79,10 @@ def test_denial_matrix_widget_and_custom():
         "capabilities": ("CAPABILITIES", "commandCapabilities"),
         "stateSnapshot": ("DATA_READ.state", "commandDataRead.state"),
         "stateDiff": ("DATA_READ.state", "commandDataRead.state"),
-        "configDiff": ("CONFIG", "commandConfig"),
-        "undoList": ("CONFIG", "commandConfig"),
-        "undoPreview": ("CONFIG", "commandConfig"),
-        "undoApply": ("CONFIG", "commandConfig"),
+        "configDiff": ("CONFIG", "commandConfigDiff"),
+        "undoList": ("CONFIG", "commandUndo"),
+        "undoPreview": ("CONFIG", "commandUndo"),
+        "undoApply": ("CONFIG", "commandUndo"),
         "activityConfigure": ("AUDIT", "commandAudit"),
         "presenceGet": ("DATA_READ.presence", "commandDataRead.presence"),
         "wake": ("DEVICE_CONTROL.wake", "commandWake"),
@@ -95,6 +95,29 @@ def test_denial_matrix_widget_and_custom():
         assert cells[0]["bucket"] == bucket, cells[0]
         assert cells[0]["scriptGrant"] == grant, cells[0]
         assert not cells[0]["widgetAllowed"] and not cells[0]["customAppAllowed"]
+    # T2 + agent cards: new buckets/grants, placed content denied,
+    # safe mode denied; layoutApply rides commandLauncher only with
+    # per-operation re-checks, never a widened legacy bundle.
+    t2 = {
+        "verifiedAction": ("WRAPPER", "commandVerifiedAction"),
+        "layoutApply": ("LAUNCHER", "commandLauncher"),
+        "intentCatalogue": ("DATA_READ.intentCatalogue",
+                            "commandDataRead.intentCatalogue"),
+        "agentCardPost": ("AGENT_CARDS", "commandAgentCards"),
+        "agentCardsList": ("AGENT_CARDS", "commandAgentCards"),
+        "agentCardManage": ("AGENT_CARDS", "commandAgentCards"),
+        "agentCardsPolicy": ("AGENT_CARDS.policy",
+                             "commandAgentCardsPolicy"),
+    }
+    for type_, (bucket, grant) in t2.items():
+        cells = BY_TYPE[type_]
+        assert cells, type_
+        for cell in cells:
+            assert cell["bucket"] == bucket, cell
+            assert cell["scriptGrant"] == grant, cell
+            assert not cell["widgetAllowed"], cell
+            assert not cell["customAppAllowed"], cell
+            assert not cell["safeModeAllowed"], cell
 
 
 def test_denial_matrix_nested_wrappers():

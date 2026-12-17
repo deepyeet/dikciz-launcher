@@ -1,6 +1,11 @@
 {
  "baseGrants": {
   "OWNER": [],
+  "PERMISSION_AGENT_CARDS_POST": [
+   "dikciz_agent_card_manage",
+   "dikciz_agent_card_post",
+   "dikciz_agent_cards_list"
+  ],
   "PERMISSION_APPS_LAUNCH": [
    "dikciz_app_catalogue",
    "dikciz_app_icon",
@@ -10,6 +15,12 @@
   "PERMISSION_APPS_READ": [
    "dikciz_app_catalogue",
    "dikciz_app_icon",
+   "dikciz_package_info"
+  ],
+  "PERMISSION_APPS_READ_V2": [
+   "dikciz_app_catalogue",
+   "dikciz_app_icon",
+   "dikciz_intent_catalogue",
    "dikciz_package_info"
   ],
   "PERMISSION_BLUETOOTH_READ": [
@@ -34,6 +45,14 @@
    "dikciz_device_state"
   ],
   "PERMISSION_EVENTS_READ": [
+   "dikciz_event_journal_read",
+   "dikciz_event_journal_status"
+  ],
+  "PERMISSION_EVENTS_READ_V2": [
+   "dikciz_event_consumer_ack",
+   "dikciz_event_consumer_forget",
+   "dikciz_event_consumer_read",
+   "dikciz_event_consumers_list",
    "dikciz_event_journal_read",
    "dikciz_event_journal_status"
   ],
@@ -67,6 +86,26 @@
    "dikciz_grid_set",
    "dikciz_home_get",
    "dikciz_launcher_catalogue",
+   "dikciz_page_manage",
+   "dikciz_provider_catalogue",
+   "dikciz_provider_manage",
+   "dikciz_select_page",
+   "dikciz_theme_apply",
+   "dikciz_widget_get",
+   "dikciz_widget_manage",
+   "dikciz_widget_move",
+   "dikciz_widget_resize"
+  ],
+  "PERMISSION_LAUNCHER_EDIT_V3": [
+   "dikciz_add_widget",
+   "dikciz_app_catalogue",
+   "dikciz_chrome_get",
+   "dikciz_chrome_set",
+   "dikciz_config_validate",
+   "dikciz_grid_set",
+   "dikciz_home_get",
+   "dikciz_launcher_catalogue",
+   "dikciz_layout_apply",
    "dikciz_page_manage",
    "dikciz_provider_catalogue",
    "dikciz_provider_manage",
@@ -346,6 +385,84 @@
    "schemaFilterClass": "standard",
    "scriptGrant": "commandUiControl",
    "type": "accessibilitySnapshot",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "AGENT_CARDS",
+   "customAppAllowed": false,
+   "policyFamily": "agentCards",
+   "predicate": "action=dismiss",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAgentCards",
+   "type": "agentCardManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "AGENT_CARDS",
+   "customAppAllowed": false,
+   "policyFamily": "agentCards",
+   "predicate": "action=snooze",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAgentCards",
+   "type": "agentCardManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "AGENT_CARDS",
+   "customAppAllowed": false,
+   "policyFamily": "agentCards",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAgentCards",
+   "type": "agentCardPost",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "AGENT_CARDS",
+   "customAppAllowed": false,
+   "policyFamily": "agentCards",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAgentCards",
+   "type": "agentCardsList",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "AGENT_CARDS.policy",
+   "customAppAllowed": false,
+   "policyFamily": "agentCards",
+   "predicate": "action=get",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAgentCardsPolicy",
+   "type": "agentCardsPolicy",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "AGENT_CARDS.policy",
+   "customAppAllowed": false,
+   "policyFamily": "agentCards",
+   "predicate": "action=set",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAgentCardsPolicy",
+   "type": "agentCardsPolicy",
    "widgetAllowed": false
   },
   {
@@ -4457,6 +4574,19 @@
    "widgetAllowed": false
   },
   {
+   "bucket": "DATA_READ.intentCatalogue",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.intentCatalogue",
+   "type": "intentCatalogue",
+   "widgetAllowed": false
+  },
+  {
    "bucket": "INTENT",
    "customAppAllowed": true,
    "policyFamily": "bridgeRun",
@@ -4675,6 +4805,19 @@
    "schemaFilterClass": "standard",
    "scriptGrant": "commandWake",
    "type": "keepAwakeRelease",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER",
+   "customAppAllowed": false,
+   "policyFamily": "layoutMutation",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLauncher",
+   "type": "layoutApply",
    "widgetAllowed": false
   },
   {
@@ -7148,6 +7291,19 @@
    "widgetAllowed": false
   },
   {
+   "bucket": "WRAPPER",
+   "customAppAllowed": false,
+   "policyFamily": "wrapper",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandVerifiedAction",
+   "type": "verifiedAction",
+   "widgetAllowed": false
+  },
+  {
    "bucket": "DATA_READ.deviceTelemetry",
    "customAppAllowed": true,
    "policyFamily": "dataRead",
@@ -7772,12 +7928,16 @@
   "types": {
    "accessibilityServiceState": "Accessibility",
    "accessibilityWindow": "Accessibility",
+   "agentCardAction": "AgentCardsMetadata",
+   "agentCardPosted": "AgentCardsMetadata",
    "alarm": "Alarm",
+   "appLaunched": "AppUsageMetadata",
    "battery": "Battery",
    "bluetoothState": "BluetoothState",
    "calendarEvent": "CalendarEventsMetadata",
    "charging": "Charging",
    "clipboardChanged": "ClipboardMetadata",
+   "configChanged": "ConfigMetadata",
    "connectivity": "Connectivity",
    "contactsChanged": "ContactsMetadata",
    "custom": "ManualTrigger",
@@ -7836,6 +7996,22 @@
    "command.addWidget.widgetType.appGroup",
    "command.addWidget.widgetType.html",
    "command.addWidget.widgetType.scriptDashboard"
+  ],
+  "agentCardManage": [
+   "command.agentCardManage",
+   "command.agentCardManage.action.dismiss",
+   "command.agentCardManage.action.snooze"
+  ],
+  "agentCardPost": [
+   "command.agentCardPost"
+  ],
+  "agentCardsList": [
+   "command.agentCardsList"
+  ],
+  "agentCardsPolicy": [
+   "command.agentCardsPolicy",
+   "command.agentCardsPolicy.action.get",
+   "command.agentCardsPolicy.action.set"
   ],
   "androidApiCallback": [
    "command.androidApiCallback"
@@ -8408,6 +8584,9 @@
   "intent": [
    "command.intent"
   ],
+  "intentCatalogue": [
+   "command.intentCatalogue"
+  ],
   "jobCancel": [
    "command.jobCancel"
   ],
@@ -8448,6 +8627,9 @@
   ],
   "launcherHandoff": [
    "command.launcherHandoff"
+  ],
+  "layoutApply": [
+   "command.layoutApply"
   ],
   "listenerKeepaliveGet": [
    "command.listenerKeepaliveGet"
@@ -8803,6 +8985,9 @@
   ],
   "ussdRequest": [
    "command.ussdRequest"
+  ],
+  "verifiedAction": [
+   "command.verifiedAction"
   ],
   "vibrationControl": [
    "command.vibrationControl",
@@ -9832,6 +10017,18 @@
     "scriptDashboard"
    ]
   },
+  "dikciz_agent_card_manage": {
+   "action": [
+    "dismiss",
+    "snooze"
+   ]
+  },
+  "dikciz_agent_cards_policy": {
+   "action": [
+    "get",
+    "set"
+   ]
+  },
   "dikciz_app_action": {
    "action": [
     "launch",
@@ -10500,6 +10697,206 @@
    },
    "required": [
     "widgetType"
+   ],
+   "type": "object"
+  },
+  "dikciz_agent_card_manage": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "enum": [
+      "dismiss",
+      "snooze"
+     ],
+     "type": "string"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "cardId": {
+     "maxLength": 64,
+     "type": "string"
+    },
+    "snoozeMinutes": {
+     "default": 60,
+     "maximum": 10080,
+     "minimum": 1,
+     "type": "integer"
+    }
+   },
+   "required": [
+    "action",
+    "cardId"
+   ],
+   "type": "object"
+  },
+  "dikciz_agent_card_post": {
+   "additionalProperties": false,
+   "properties": {
+    "actions": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "actionId": {
+        "maxLength": 32,
+        "type": "string"
+       },
+       "component": {
+        "maxLength": 255,
+        "type": "string"
+       },
+       "kind": {
+        "maxLength": 16,
+        "type": "string"
+       },
+       "label": {
+        "maxLength": 48,
+        "type": "string"
+       },
+       "pageId": {
+        "maxLength": 64,
+        "type": "string"
+       },
+       "snoozeMinutes": {
+        "maximum": 10080,
+        "minimum": 1,
+        "type": "integer"
+       },
+       "url": {
+        "maxLength": 512,
+        "type": "string"
+       }
+      },
+      "required": [
+       "actionId",
+       "kind"
+      ],
+      "type": "object"
+     },
+     "maxItems": 4,
+     "type": "array"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "body": {
+     "maxLength": 600,
+     "type": "string"
+    },
+    "dedupeKey": {
+     "maxLength": 64,
+     "type": "string"
+    },
+    "expiresInMinutes": {
+     "default": 1440,
+     "maximum": 10080,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "kind": {
+     "description": "briefing, alert, approval or status.",
+     "maxLength": 16,
+     "type": "string"
+    },
+    "priority": {
+     "description": "low, normal (default), high or urgent.",
+     "maxLength": 8,
+     "type": "string"
+    },
+    "title": {
+     "maxLength": 120,
+     "type": "string"
+    }
+   },
+   "required": [
+    "title"
+   ],
+   "type": "object"
+  },
+  "dikciz_agent_cards_list": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "includeResolved": {
+     "type": "boolean"
+    },
+    "limit": {
+     "default": 50,
+     "maximum": 200,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "offset": {
+     "default": 0,
+     "maximum": 1000000,
+     "minimum": 0,
+     "type": "integer"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_agent_cards_policy": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "enum": [
+      "get",
+      "set"
+     ],
+     "type": "string"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "maximumActiveCards": {
+     "maximum": 100,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "maximumPostsPerDay": {
+     "maximum": 1440,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "maximumPostsPerHour": {
+     "maximum": 240,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "quietEndMinute": {
+     "maximum": 1439,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "quietHoursEnabled": {
+     "type": "boolean"
+    },
+    "quietStartMinute": {
+     "maximum": 1439,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "scopedMaximumPriority": {
+     "maxLength": 8,
+     "type": "string"
+    },
+    "urgentDuringQuietHours": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "action"
    ],
    "type": "object"
   },
@@ -14705,6 +15102,43 @@
    ],
    "type": "object"
   },
+  "dikciz_intent_catalogue": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "kind": {
+     "description": "exportedActivities (default), deepLinks or shortcuts.",
+     "maxLength": 32,
+     "type": "string"
+    },
+    "limit": {
+     "default": 50,
+     "maximum": 200,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "offset": {
+     "default": 0,
+     "maximum": 1000000,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "packageName": {
+     "maxLength": 255,
+     "type": "string"
+    },
+    "query": {
+     "maxLength": 128,
+     "type": "string"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
   "dikciz_job_cancel": {
    "additionalProperties": false,
    "properties": {
@@ -15005,6 +15439,39 @@
    },
    "required": [
     "packageName"
+   ],
+   "type": "object"
+  },
+  "dikciz_layout_apply": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "dryRun": {
+     "description": "Preview only: return diff, write nothing. Defaults to false.",
+     "type": "boolean"
+    },
+    "expectedConfigRevision": {
+     "description": "Mandatory CAS: structural configRevision the batch was planned against.",
+     "maxLength": 128,
+     "type": "string"
+    },
+    "operations": {
+     "description": "Layout operation objects, each {op, ...fields of the equivalent single command}.",
+     "items": {
+      "type": "object"
+     },
+     "maxItems": 64,
+     "minItems": 1,
+     "type": "array"
+    }
+   },
+   "required": [
+    "operations",
+    "expectedConfigRevision"
    ],
    "type": "object"
   },
@@ -17655,6 +18122,43 @@
    },
    "required": [
     "code"
+   ],
+   "type": "object"
+  },
+  "dikciz_verified_action": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "description": "Inner action object: {type, request} with the inner command type and its fields.",
+     "type": "object"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "pollIntervalMilliseconds": {
+     "default": 250,
+     "description": "Postcondition poll interval, 50 to 5000 ms. Defaults to 250.",
+     "maximum": 5000,
+     "minimum": 50,
+     "type": "integer"
+    },
+    "postcondition": {
+     "description": "Postcondition object: {kind, packageName?, pageId?, semanticId?, text?, revision?, changedFromActionStart?, field?, value?}.",
+     "type": "object"
+    },
+    "timeoutMilliseconds": {
+     "default": 5000,
+     "description": "Postcondition timeout, 100 to 60000 ms. Defaults to 5000.",
+     "maximum": 60000,
+     "minimum": 100,
+     "type": "integer"
+    }
+   },
+   "required": [
+    "action",
+    "postcondition"
    ],
    "type": "object"
   },
