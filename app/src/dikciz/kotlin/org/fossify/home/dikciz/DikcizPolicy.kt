@@ -157,6 +157,14 @@ internal object DikcizPolicy {
         "dndSet" to listOf("filter"),
         "widgetManage" to listOf("widgetId"),
         "pageManage" to listOf("pageId"),
+        // T7: policy can narrow privileged/media calls to one
+        // target package (and permission/op sub-target).
+        "privilegedState" to listOf("packageName"),
+        "privilegedAppState" to listOf("packageName"),
+        "privilegedPermission" to listOf("packageName", "permission"),
+        "privilegedAppops" to listOf("packageName"),
+        "privilegedRole" to listOf("packageName"),
+        "mediaControl" to listOf("packageName"),
     )
 
     fun selectorFields(type: String): Set<String> =
@@ -190,6 +198,9 @@ internal object DikcizPolicy {
     private val ACTION_TWINS = mapOf(
         "smsSend" to "sendSms",
         "notificationManage" to "notificationControl",
+        "mediaControl" to "mediaControl",
+        "accessibilityGesture" to "accessibilityGesture",
+        "accessibilityGlobalAction" to "accessibilityGlobalAction",
         "accessibilityAction" to "accessibilityAction",
         "profileSwitch" to "switchProfile",
         "contextModeActivate" to "activateContextMode",

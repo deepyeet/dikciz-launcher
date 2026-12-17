@@ -110,6 +110,7 @@ internal class DikcizNativeData(
                 in DikcizPresence.TYPES -> DikcizPresence.execute(context, command.type, command.request, command.actor)
                 in DikcizPolicy.TYPES -> DikcizPolicy.execute(context, command.type, command.request, command.actor)
                 in DikcizBridges.TYPES -> DikcizBridgeCommands.execute(context, command.type, command.request, command.actor)
+                in DikcizPrivileged.TYPES -> DikcizPrivilegedCommands.execute(context, command.type, command.request, command.actor)
                 in DikcizSearch.TYPES -> DikcizSearch.get(context, logger).execute(command)
                 in DikcizAndroidSdkCommands.TYPES -> androidSdk.execute(command)
                 DikcizAssistantLibrary.TYPE -> DikcizAssistantLibrary(context).execute(command.request)
@@ -133,7 +134,7 @@ internal class DikcizNativeData(
                 DikcizUsbControl.TYPE_TRANSFER -> usbControl.transfer(command.request, command.autoRequestPermissions)
                 in DikcizCommandJobs.TYPES -> DikcizCommandJobs.execute(context.applicationContext, logger, command.type, command.request, command.autoRequestPermissions, command.access, command.readOnly, command.actor)
                 DikcizFileManagement.TYPE -> fileManagement.execute(command.request)
-                DikcizNotificationControl.TYPE -> notificationControl.execute(command.request)
+                DikcizNotificationControl.TYPE -> notificationControl.execute(command.request, command.actor)
                 DikcizNativeCommands.TYPE_STATUS -> content.status()
                 DikcizNativeCommands.TYPE_QUERY -> content.query(command.request)
                 DikcizNativeCommands.TYPE_WRITE -> content.write(command.request, false)
@@ -174,7 +175,7 @@ internal class DikcizNativeData(
                 DikcizNativeCommands.TYPE_CALL_AUDIO -> mediaCapture.callAudio(command.request)
                 DikcizNativeCommands.TYPE_LOCATION -> location(command.request)
                 DikcizNativeCommands.TYPE_NOTIFICATIONS -> notifications(command.request, command.actor)
-                DikcizNativeCommands.TYPE_MEDIA -> media(command.request)
+                DikcizNativeCommands.TYPE_MEDIA -> media(command.request, command.actor)
                 DikcizNativeCommands.TYPE_DEVICE_STATE -> deviceState()
                 DikcizNativeCommands.TYPE_APP_ICON -> DikcizAppIcon.read(context, command.request)
                 DikcizIntentCatalogue.TYPE -> DikcizIntentCatalogue.execute(context, command.request)
@@ -250,6 +251,11 @@ internal class DikcizNativeData(
     private fun location(request: JSONObject): JSONObject = DikcizLocation.read(context, request, logger)
 
     private fun notifications(request: JSONObject, actor: DikcizActor?): JSONObject {
+        // T7 second gate + dormant suspension + per-app policy
+        // (design §8.3): metadata-only by default, full only for
+        // owner-opted apps, hidden apps leave the list.
+        DikcizPrivileged.attach(context)
+        DikcizPrivileged.requireNotification(actor)
         requireNotificationAccess()
         val all = DikcizNotificationListenerService.currentNotifications()
             ?: DikcizNativeCommands.failure("notification_listener_unavailable", "Android notification listener is not connected")
@@ -258,29 +264,29 @@ internal class DikcizNativeData(
         // authority, like every other hidden surface. Page counts
         // therefore describe visible notifications only.
         val hidden = DikcizHiddenApps.visibleTo(context, actor)
-        val notifications = all.filter { it.packageName !in hidden }
+        val notifications = all.filter {
+            it.packageName !in hidden &&
+                DikcizNotificationAccess.visible(actor, it)
+        }
         return DikcizNativeCommands.page(notifications.sortedBy { it.key }, request) { notification ->
-            val extras = notification.notification.extras
-            JSONObject().put("key", notification.key).put("packageName", notification.packageName)
-                .put("postTimeMilliseconds", notification.postTime)
-                .put("title", extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()?.take(DikcizNativeCommands.MAXIMUM_TEXT) ?: JSONObject.NULL)
-                .put("text", extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()?.take(DikcizNativeCommands.MAXIMUM_TEXT) ?: JSONObject.NULL)
-                .put("actionTokens", org.json.JSONArray(DikcizNotificationActionRegistry.tokens(notification)))
-                .put("actions", DikcizNotificationActionRegistry.details(notification))
+            DikcizNotificationAccess.project(actor, notification)
         }
     }
 
-    private fun media(request: JSONObject): JSONObject {
+    private fun media(request: JSONObject, actor: DikcizActor?): JSONObject {
+        // T7: media sessions are notification-listener surface:
+        // second gate, dormant suspension and mediaAllowedApps
+        // intersect the media.read grant; track metadata only
+        // for full-mode apps.
+        DikcizPrivileged.attach(context)
+        DikcizPrivileged.requireNotification(actor)
         requireNotificationAccess()
-        val manager = context.getSystemService(MediaSessionManager::class.java) ?: DikcizNativeCommands.failure(DikcizNativeCommands.ERROR_UNAVAILABLE, "Media session service unavailable")
-        val controllers = manager.getActiveSessions(ComponentName(context, DikcizNotificationListenerService::class.java))
+        val controllers = DikcizNotificationAccess.mediaControllers(context)
+            .filter {
+                DikcizNotificationAccess.mediaAllowed(actor, it.packageName)
+            }
         val items = controllers.sortedBy { it.packageName }.map { controller ->
-            JSONObject().put("packageName", controller.packageName).put("playbackState", controller.playbackState?.state ?: JSONObject.NULL)
-                .put("positionMilliseconds", controller.playbackState?.position ?: JSONObject.NULL)
-                .put("title", controller.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)?.take(DikcizNativeCommands.MAXIMUM_TEXT) ?: JSONObject.NULL)
-                .put("artist", controller.metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)?.take(DikcizNativeCommands.MAXIMUM_TEXT) ?: JSONObject.NULL)
-                .put("album", controller.metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM)?.take(DikcizNativeCommands.MAXIMUM_TEXT) ?: JSONObject.NULL)
-                .put("durationMilliseconds", controller.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: JSONObject.NULL)
+            DikcizNotificationAccess.mediaProject(actor, controller)
         }
         return DikcizNativeCommands.page(items, request)
     }

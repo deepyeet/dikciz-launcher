@@ -68,7 +68,21 @@ internal class DikcizMediaSessionMonitor(
     }
 
     private fun dispatch(controller: MediaController) {
-        val metadata = controller.metadata
+        // T7 (design §8.3): media-session events are listener
+        // surface. With the second gate off, or for apps the
+        // owner has not media-allowed, nothing is dispatched;
+        // track metadata rides only for full-mode apps.
+        DikcizPrivileged.attach(context)
+        if (!DikcizPrivileged.state().notification.enabled ||
+            DikcizPrivileged.isCorrupt()
+        ) {
+            return
+        }
+        val policy = DikcizPrivileged.notificationPolicy()
+        if (controller.packageName !in policy.mediaAllowedApps) return
+        val full = policy.modeFor(controller.packageName) ==
+            DikcizPrivileged.MODE_FULL
+        val metadata = if (full) controller.metadata else null
         val playbackState = controller.playbackState
         DikcizAutomationEventBus.enqueue(
             context,

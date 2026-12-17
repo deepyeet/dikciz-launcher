@@ -46,15 +46,12 @@ internal object DikcizAutomationEventAccess {
         if (contentRule.capability !in policy.capabilities) {
             contentRule.payloadKeys.forEach(visiblePayload::remove)
         }
-        // Live notification action tokens are redeemable authority, not
-        // metadata: they reach a script only when its policy grants
-        // notificationControl for that exact package.
-        if (event.type == DikcizAutomationEventType.NotificationPosted &&
-            (DikcizAutomationActionCapability.NotificationControl !in policy.actions ||
-                visiblePayload.optString("packageName") !in policy.notificationActionPackages)
-        ) {
-            visiblePayload.remove("actionTokens")
-        }
+        // T7: notification events are metadata-only at the source
+        // and action tokens are minted only inside an authorised
+        // notificationsList; strip defensively so a legacy or
+        // custom payload can never deliver redeemable authority.
+        visiblePayload.remove("actionTokens")
+        visiblePayload.remove("actionToken")
         return event.copy(payload = visiblePayload)
     }
 

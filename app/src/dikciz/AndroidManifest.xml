@@ -4,9 +4,11 @@
 
     <!-- Hardened fork: permission surface trimmed to launcher + remote-control
          needs. Removed SMS/contacts/calendar/call-log/phone/location/camera/mic/
-         bluetooth/NFC/health/media/install-packages and the accessibility,
-         notification-listener and device-admin services. Features depending on
-         them report permission_required instead of prompting. -->
+         bluetooth/NFC/health/media/install-packages and the device-admin
+         service. T7 re-declares the accessibility and notification-listener
+         services (below), each default-disabled in Android Settings and
+         behind a second phone-only private gate; declaration alone grants
+         nothing. See HARDENING.md. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -47,6 +49,14 @@
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
     <uses-permission
         android:name="net.dinglisch.android.tasker.PERMISSION_RUN_TASKS" />
+    <!-- T7 Shizuku bridge (design §8.1, R8): API_V23 is defined by
+         the Shizuku manager, default ungranted, and useless until
+         the owner enables the bridge on the phone, starts Shizuku
+         and grants access in the Shizuku prompt. The facade is an
+         allowlisted user service only: no generic shell. Without
+         the declaration the bridge could never function. See
+         HARDENING.md. -->
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" tools:node="remove" />
@@ -72,6 +82,9 @@
         <package android:name="net.dinglisch.android.tasker" />
         <package android:name="net.dinglisch.android.taskerm" />
         <package android:name="com.facebook.aura" />
+        <!-- T7 Shizuku manager (design §8.1): status reporting
+             distinguishes not-installed from not-running. -->
+        <package android:name="moe.shizuku.privileged.api" />
         <intent>
             <action android:name="com.termux.RUN_COMMAND" />
         </intent>
@@ -351,6 +364,46 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/dikciz_share_file_paths" />
         </provider>
+
+        <!-- T7 privileged surfaces (design §8, R8/R9). All three
+             are default-off in effect: the accessibility and
+             notification-listener services are disabled in Android
+             Settings until the owner enables them there (Frecency
+             cannot self-enable either), and remote use additionally
+             requires the phone-only second gate in Privileged
+             settings, which defaults off on upgrade even if the
+             component was enabled under an older build. The
+             Shizuku provider only receives the Shizuku binder; the
+             bridge itself is a separate phone-only enable.
+             Snapshot-asserted; see HARDENING.md. -->
+        <service
+            android:name=".dikciz.DikcizAccessibilityAutomationService"
+            android:exported="true"
+            android:label="@string/dikciz_app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/dikciz_accessibility_service" />
+        </service>
+        <service
+            android:name=".dikciz.DikcizNotificationListenerService"
+            android:exported="true"
+            android:label="@string/dikciz_notification_listener_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
         <!-- Hardened fork: drop Fossify's device-admin lock receiver too. -->
         <receiver

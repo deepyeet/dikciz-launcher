@@ -193,6 +193,16 @@ internal object DikcizActorPipeline {
         ) {
             throw denied(type, "bridge administration is owner-only")
         }
+        // T7: privileged administration is owner-only and cannot
+        // be delegated; explicit grants and the inert
+        // commandPrivilegedAdmin script bucket grant nothing.
+        if (type in DikcizPrivileged.OWNER_ONLY_TYPES &&
+            effective.kind !in setOf(
+                DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken,
+            )
+        ) {
+            throw denied(type, "privileged administration is owner-only")
+        }
         if (type == DikcizPolicy.TYPE_CONFIRM &&
             effective.kind != DikcizActorKind.OwnerUi
         ) {
@@ -815,6 +825,18 @@ internal data class DikcizActionCell(
             JSONObject().put("action", action.action)
         is DikcizLuaAutomationAction.SendSms ->
             JSONObject().put("recipient", action.recipient)
+        // T7: remote dispatch of media/gesture/global actions
+        // checks the new explicit selector grants, so the remote
+        // request carries the discriminator.
+        is DikcizLuaAutomationAction.MediaControl ->
+            JSONObject().put("command", action.command.persistedValue)
+                .put("packageName", action.packageName)
+        is DikcizLuaAutomationAction.AccessibilityGesture ->
+            JSONObject().put(
+                "gesture", action.gesture.kind.persistedValue,
+            )
+        is DikcizLuaAutomationAction.AccessibilityGlobalAction ->
+            JSONObject().put("action", action.action.persistedValue)
         else -> JSONObject()
     }
 
@@ -891,13 +913,13 @@ internal object DikcizActionRegistry {
         cell("sendSms", null, "COMMS", "sendSms", widget = false, remote = "smsSend", undo = "nonUndoable", family = "smsSend"),
         cell("explicitIntent", null, "INTENT", "explicitIntent", widget = false, remote = "intent", family = "bridgeRun"),
         cell("emitEvent", null, "WRAPPER", "emitEvent", widget = false, custom = true, remote = null, family = "wrapper"),
-        cell("mediaControl", null, "DEVICE_CONTROL", "mediaControl", widget = true, remote = null, family = "deviceControl"),
+        cell("mediaControl", null, "DATA_WRITE.media", "mediaControl", widget = true, remote = "mediaControl", family = "notificationAct"),
         cell("setMediaVolume", null, "DEVICE_CONTROL", "mediaVolume", widget = true, remote = null, undo = "inverse", family = "deviceControl"),
         cell("notificationControl", null, "DATA_WRITE.notifications", "notificationControl", widget = false, remote = "notificationManage", undo = "nonUndoable", family = "notificationAct"),
         cell("lockDevice", null, "DEVICE_CONTROL", "lockDevice", widget = true, remote = null, family = "deviceControl"),
         cell("accessibilityAction", null, "UI_CONTROL", "accessibilityAction", widget = false, remote = "accessibilityAction", family = "inputInjection"),
-        cell("accessibilityGesture", null, "UI_CONTROL", "accessibilityGesture", widget = false, remote = null, family = "inputInjection"),
-        cell("accessibilityGlobalAction", null, "UI_CONTROL", "accessibilityGlobalAction", widget = false, remote = null, family = "inputInjection"),
+        cell("accessibilityGesture", null, "UI_CONTROL.gesture", "accessibilityGesture", widget = false, remote = "accessibilityGesture", family = "inputInjection"),
+        cell("accessibilityGlobalAction", null, "UI_CONTROL.global", "accessibilityGlobalAction", widget = false, remote = "accessibilityGlobalAction", family = "inputInjection"),
         // T4 actions: widget direct actions denied (a tap on placed
         // content is not owner authorisation to switch layout/mode);
         // scripts need the new switchProfile/activateMode grants.

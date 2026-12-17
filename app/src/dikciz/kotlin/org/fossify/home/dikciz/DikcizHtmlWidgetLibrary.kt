@@ -505,6 +505,7 @@ internal class DikcizHtmlWidgetLibrary(
             "quick-note",
             "brightness",
             "lock-screen",
+            "notifications-important",
         )
         val MANIFEST_KEYS = setOf(
             KEY_VERSION,

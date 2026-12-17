@@ -446,8 +446,21 @@ internal object DikcizStateSnapshot {
         val current = DikcizNotificationListenerService.currentNotifications()
             ?: return JSONObject().put("available", false)
                 .put("reason", "notification_listener_unavailable")
+        // T7: second gate + per-app policy intersect the grant;
+        // hidden-mode packages leave the counts.
+        DikcizPrivileged.attach(context)
+        if (!DikcizNotificationAccess.isOwnerUi(actor) &&
+            (!DikcizPrivileged.state().notification.enabled ||
+                DikcizPrivileged.isCorrupt())
+        ) {
+            return JSONObject().put("available", false)
+                .put("reason", DikcizPrivileged.ERROR_DISABLED)
+        }
         val hidden = DikcizHiddenApps.visibleTo(context, actor)
-        val visible = current.filter { it.packageName !in hidden }
+        val visible = current.filter {
+            it.packageName !in hidden &&
+                DikcizNotificationAccess.visible(actor, it)
+        }
         val byPackage = visible.groupingBy { it.packageName }.eachCount()
         return JSONObject()
             .put("available", true)

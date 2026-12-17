@@ -2,7 +2,6 @@ package org.fossify.home.dikciz
 
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import org.json.JSONArray
 import org.json.JSONObject
 
 internal class DikcizNotificationListenerService : NotificationListenerService() {
@@ -50,7 +49,6 @@ internal class DikcizNotificationListenerService : NotificationListenerService()
             dispatch(
                 DikcizAutomationEventType.NotificationPosted,
                 notification,
-                DikcizNotificationActionRegistry.replace(notification),
             )
         }
     }
@@ -88,18 +86,32 @@ internal class DikcizNotificationListenerService : NotificationListenerService()
     private fun dispatch(
         type: DikcizAutomationEventType,
         notification: StatusBarNotification,
-        actionTokens: List<String> = emptyList(),
     ) {
-        val extras = notification.notification.extras
+        // T7 (design §8.3, R9): automation events are metadata
+        // only — key, package, category, post time — even for
+        // full-mode apps. Title, text and action tokens never
+        // enter events or the journal; tokens are minted only
+        // inside an authorised notificationsList. With the
+        // second gate off, or for hidden-mode apps, no event is
+        // dispatched at all.
+        DikcizPrivileged.attach(applicationContext)
+        if (!DikcizPrivileged.state().notification.enabled ||
+            DikcizPrivileged.isCorrupt()
+        ) {
+            return
+        }
+        if (DikcizPrivileged.notificationPolicy()
+                .modeFor(notification.packageName) ==
+            DikcizPrivileged.MODE_HIDDEN
+        ) {
+            return
+        }
         val payload = JSONObject()
             .put(PAYLOAD_CATEGORY, notification.notification.category ?: JSONObject.NULL)
             .put(PAYLOAD_NOTIFICATION_ID, notification.id)
             .put(PAYLOAD_NOTIFICATION_KEY, notification.key)
             .put(PAYLOAD_PACKAGE_NAME, notification.packageName)
             .put(PAYLOAD_POST_TIME, notification.postTime)
-            .put(PAYLOAD_NOTIFICATION_TEXT, extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString())
-            .put(PAYLOAD_NOTIFICATION_TITLE, extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString())
-            .put(PAYLOAD_NOTIFICATION_ACTION_TOKENS, JSONArray(actionTokens))
         DikcizAutomationEventBus.enqueue(
             applicationContext,
             DikcizAutomationEvent(

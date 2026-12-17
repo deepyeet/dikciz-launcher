@@ -19,6 +19,12 @@ CELLS = SNAPSHOT.registry_cells()
 # DATA_READ.usage (foreground time, appCatalogue sort=foreground) is denied
 # even though other appCatalogue cells are appInventory projections.
 WIDGET_DATA_CARVE_OUT = {"DATA_READ.appInventory", "DATA_READ.deviceTelemetry"}
+# T7 carve-out: notificationsImportant is a placed-widget projection;
+# the handler additionally requires the widget address to be enrolled
+# by the owner on the phone and the notification gate/policy to allow
+# it. Custom apps stay denied (asserted below via bucket_denied path
+# for customAppAllowed only when bucket_denied; see explicit check).
+WIDGET_ONLY_CARVE_OUT = {"DATA_READ.notificationsImportant"}
 BY_TYPE = {}
 for cell in CELLS:
     BY_TYPE.setdefault(cell["type"], []).append(cell)
@@ -27,7 +33,7 @@ for cell in CELLS:
 def test_registry_covers_every_documented_command_type():
     docs = (ROOT / "docs/command-reference.md").read_text()
     documented = set(re.findall(r"Ordinary command: `(\w+)`", docs))
-    assert len(documented) == 289  # 272 at 0.45.2 + 17 T6 bridges
+    assert len(documented) == 302  # 289 at 0.46.5 + 13 T7 privileged
     assert documented <= set(BY_TYPE)
     assert set(BY_TYPE) - documented == {"customAppMotion", "customAppLog"}
 
@@ -51,7 +57,7 @@ def test_denial_matrix_widget_and_custom():
                  "AUDIT", "CLIPBOARD", "COMMS", "AUTOMATION", "INTENT",
                  "CUSTOM_APPS", "CAPABILITIES", "DEVICE_CONTROL.wake"}
     for cell in CELLS:
-        data_denied = cell["bucket"].startswith("DATA_") and cell["bucket"] not in WIDGET_DATA_CARVE_OUT
+        data_denied = cell["bucket"].startswith("DATA_") and cell["bucket"] not in WIDGET_DATA_CARVE_OUT | WIDGET_ONLY_CARVE_OUT
         intent_denied = cell["bucket"] == "INTENT" and cell["predicate"] != INTENT_VIEW_PREDICATE
         bucket_denied = (cell["bucket"] in sensitive - {"INTENT", "CUSTOM_APPS"}
                          or intent_denied or data_denied)
@@ -64,6 +70,9 @@ def test_denial_matrix_widget_and_custom():
         if cell["bucket"] == "CUSTOM_APPS" and cell["customAppAllowed"]:
             # Own-scope cells are the only CUSTOM_APPS exception.
             assert cell["type"] in OWN_SCOPE_TYPES, cell
+    important = [c for c in CELLS if c["bucket"] in WIDGET_ONLY_CARVE_OUT]
+    assert important
+    assert all(c["widgetAllowed"] and not c["customAppAllowed"] for c in important)
     usage = [c for c in CELLS if c["bucket"] == "DATA_READ.usage"]
     assert usage
     assert all(not c["widgetAllowed"] and not c["customAppAllowed"] for c in usage)

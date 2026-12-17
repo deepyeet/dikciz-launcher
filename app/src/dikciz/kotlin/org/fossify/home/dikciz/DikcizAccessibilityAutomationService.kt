@@ -473,7 +473,14 @@ internal object DikcizAccessibilityAutomation {
             ),
         redactHidden: Boolean =
             !DikcizActorPipeline.maySeeHidden(DikcizActorContext.current()),
+        actor: DikcizActor? = DikcizActorContext.current(),
     ): JSONObject {
+        // T7 second gate (design §8.2): Android enable alone never
+        // arms remote/script accessibility reads; the phone-only
+        // gate and dormant-holder suspension apply at the choke
+        // point so every path (command, script, verified-action
+        // postcondition) is covered. Direct owner-UI use is local.
+        DikcizPrivileged.requireAccessibility(actor)
         val activeService = requireService()
         val root = activeService.rootInActiveWindow
             ?: throw DikcizAccessibilityAutomationException(
@@ -506,7 +513,9 @@ internal object DikcizAccessibilityAutomation {
             ),
         maskHidden: Boolean =
             !DikcizActorPipeline.maySeeHidden(DikcizActorContext.current()),
+        actor: DikcizActor? = DikcizActorContext.current(),
     ): Bitmap {
+        DikcizPrivileged.requireAccessibility(actor)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             throw DikcizAccessibilityAutomationException(
                 "unsupported_android_version",
@@ -645,6 +654,7 @@ internal object DikcizAccessibilityAutomation {
         allowHidden: Boolean =
             DikcizActorPipeline.maySeeHidden(actor),
     ): JSONObject {
+        DikcizPrivileged.requireAccessibility(actor)
         val activeService = requireService()
         // Presence gate at the choke point: every accessibility
         // input path (command, script, automationDispatch,
@@ -746,6 +756,7 @@ internal object DikcizAccessibilityAutomation {
         allowHidden: Boolean =
             DikcizActorPipeline.maySeeHidden(actor),
     ): JSONObject {
+        DikcizPrivileged.requireAccessibility(actor)
         val activeService = requireService()
         DikcizPresence.requireInputAllowed(
             activeService, actor, "accessibilityGesture",
@@ -1050,6 +1061,7 @@ internal object DikcizAccessibilityAutomation {
     ): JSONObject {
         val action = DikcizAccessibilityGlobalAction.fromPersistedValue(actionName)
             ?: throw DikcizAccessibilityAutomationException(ERROR_GLOBAL_ACTION_UNSUPPORTED, MESSAGE_GLOBAL_ACTION_UNSUPPORTED)
+        DikcizPrivileged.requireAccessibility(actor)
         val activeService = requireService()
         DikcizPresence.requireInputAllowed(
             activeService, actor, "accessibilityGlobalAction",

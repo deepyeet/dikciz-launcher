@@ -100,13 +100,22 @@ internal object DikcizCapabilities {
         ),
         Feature(
             "notifications",
-            listOf("notificationsList", "notificationManage", "mediaSessionsList"),
+            listOf(
+                "notificationsList", "notificationManage",
+                "mediaSessionsList", "notificationsImportant",
+                "mediaControl",
+            ),
             listOf("notificationListener"),
+            bridge = "notificationGate",
         ),
         Feature(
             "ui.accessibility",
-            listOf("accessibilitySnapshot", "accessibilityAction"),
+            listOf(
+                "accessibilitySnapshot", "accessibilityAction",
+                "accessibilityGesture", "accessibilityGlobalAction",
+            ),
             listOf("accessibility"),
+            bridge = "accessibilityGate",
         ),
         Feature(
             "content.providers",
@@ -173,7 +182,16 @@ internal object DikcizCapabilities {
             listOf("dndGet", "dndSet"),
             listOf("notificationPolicy"),
         ),
-        Feature("bridge.shizuku", emptyList(), bridge = "shizuku"),
+        Feature(
+            "bridge.shizuku",
+            listOf(
+                "shizukuStatus", "privilegedState",
+                "privilegedAppState", "privilegedPermission",
+                "privilegedAppops", "privilegedRole",
+                "privilegedSetting",
+            ),
+            bridge = "shizukuGate",
+        ),
         // T6 bridges: state reflects private enablement; scoped
         // callers see a bridge feature only when they can call one
         // of its tools (fail-closed allowlist view unchanged).
@@ -237,7 +255,31 @@ internal object DikcizCapabilities {
                 deviceAccess[requirement] !in setOf("granted", "onDemand")
             }
             val state = when {
-                feature.bridge == "shizuku" -> "not_implemented"
+                feature.bridge in setOf(
+                    "shizukuGate", "accessibilityGate",
+                    "notificationGate",
+                ) -> {
+                    // T7 gates: available only when the phone-only
+                    // second gate is on and Android access is
+                    // granted; disabled is the default state.
+                    DikcizPrivileged.attach(context)
+                    val gate = when (feature.bridge) {
+                        "shizukuGate" ->
+                            DikcizPrivileged.state().shizuku
+                        "accessibilityGate" ->
+                            DikcizPrivileged.state().accessibility
+                        else -> DikcizPrivileged.state().notification
+                    }
+                    when {
+                        DikcizPrivileged.isCorrupt() -> "blocked"
+                        !gate.enabled -> "disabled"
+                        blockedBy.isNotEmpty() -> "blocked"
+                        feature.bridge == "shizukuGate" &&
+                            DikcizShizukuClient.status(context).state !=
+                            DikcizShizukuClient.STATE_READY -> "blocked"
+                        else -> "available"
+                    }
+                }
                 feature.bridge != null -> {
                     DikcizBridges.attach(context)
                     when {
@@ -302,6 +344,7 @@ internal object DikcizCapabilities {
         result.put("transports", DikcizRuntimeState.transports ?: JSONObject.NULL)
         result.put("deviceAccess", DikcizDeviceAccess.document(context))
         DikcizBridges.attach(context)
+        DikcizPrivileged.attach(context)
         val bridgeState = DikcizBridges.state()
         fun bridgeBlock(name: String): JSONObject {
             val bridge = bridgeState.bridge(name)
@@ -319,7 +362,22 @@ internal object DikcizCapabilities {
         result.put(
             "bridges",
             JSONObject()
-                .put("shizuku", JSONObject().put("state", "not_implemented"))
+                .put(
+                    "shizuku",
+                    JSONObject()
+                        .put(
+                            "state",
+                            DikcizShizukuClient.status(context).state,
+                        )
+                        .put(
+                            "epoch",
+                            DikcizPrivileged.state().shizuku.epoch,
+                        )
+                        .put(
+                            "enrolmentCount",
+                            DikcizPrivileged.state().enrolments.size,
+                        ),
+                )
                 .put("termux", bridgeBlock(DikcizBridges.BRIDGE_TERMUX))
                 .put(
                     "tasker",
@@ -344,13 +402,41 @@ internal object DikcizCapabilities {
                 )
                 .put(
                     "accessibility",
-                    JSONObject().put("state", deviceAccess["accessibility"] ?: "unavailable"),
+                    JSONObject()
+                        .put(
+                            "state",
+                            deviceAccess["accessibility"] ?: "unavailable",
+                        )
+                        .put(
+                            "gateEnabled",
+                            DikcizPrivileged.state().accessibility.enabled,
+                        )
+                        .put(
+                            "epoch",
+                            DikcizPrivileged.state().accessibility.epoch,
+                        ),
                 )
                 .put(
                     "notificationListener",
-                    JSONObject().put(
-                        "state", deviceAccess["notificationListener"] ?: "unavailable",
-                    ),
+                    JSONObject()
+                        .put(
+                            "state",
+                            deviceAccess["notificationListener"]
+                                ?: "unavailable",
+                        )
+                        .put(
+                            "gateEnabled",
+                            DikcizPrivileged.state().notification.enabled,
+                        )
+                        .put(
+                            "epoch",
+                            DikcizPrivileged.state().notification.epoch,
+                        )
+                        .put(
+                            "policyEpoch",
+                            DikcizPrivileged.notificationPolicy()
+                                .policyEpoch,
+                        ),
                 ),
         )
         val retention = DikcizAudit.retention()

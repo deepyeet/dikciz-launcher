@@ -391,7 +391,7 @@
     <string name="dikciz_device_access_root_shell">Root shell</string>
     <string name="dikciz_device_access_accessibility">Inspect and control the current app</string>
     <string name="dikciz_accessibility_service_name">Frecency cross-app automation</string>
-    <string name="dikciz_accessibility_service_description">Lets configured Frecency scripts and local control planes inspect and act on the visible Android app.</string>
+    <string name="dikciz_accessibility_service_description">Optional and off by default. Lets owner-authorised Frecency automation inspect and act on the visible Android app; remote actions also require the separate Privileged settings gate, which defaults off.</string>
     <string name="dikciz_automation_clipboard_message">Clipboard automation observes only while Frecency Home is visible. Grant clipboard content in the policy only when the script needs bounded plain text.</string>
     <string name="dikciz_automation_grant_bluetooth">Grant Bluetooth state access</string>
     <string name="dikciz_automation_grant_calendar">Grant calendar event access</string>

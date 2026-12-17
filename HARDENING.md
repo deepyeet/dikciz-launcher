@@ -376,6 +376,67 @@ compartments as the primary surface.
   any failure; verify/route no longer sit between two cleanup
   blocks where a refused destination leaked retained copies.
 
+## Privileged bridges (T7, 0.47.0)
+- One new declared permission (merged total 24 -> 25):
+  `moe.shizuku.manager.permission.API_V23`, defined by the
+  Shizuku app, default ungranted, inert until the owner enables
+  the Shizuku gate on the phone and grants permission in
+  Shizuku's own prompt. Justification: the Shizuku API cannot
+  bind a user service without the declaration. A `<queries>`
+  entry for `moe.shizuku.privileged.api` lets status distinguish
+  not-installed from not-running. No other permission is added.
+- Re-declared components, each default-off in Android Settings
+  plus a second phone-only gate for remote/script actors:
+  accessibility service (exported with
+  `BIND_ACCESSIBILITY_SERVICE`, window/content events, view-id
+  and interactive-window retrieval, content/gesture/screenshot,
+  key-event filtering explicitly off) and notification listener
+  (exported with `BIND_NOTIFICATION_LISTENER_SERVICE`).
+  Justification: gesture/global-action automation and
+  notification triage have no other Android mechanism; the
+  second gate means Android enablement alone never exposes them
+  remotely, and enabling the gate suspends pre-existing holders
+  (dormant grants, lineage-checked). Direct owner-UI touch
+  remains the local recovery surface.
+- Shizuku provider (`rikka.shizuku.ShizukuProvider`,
+  `${applicationId}.shizuku`, exported, multiprocess=false,
+  `INTERACT_ACROSS_USERS_FULL`): required by the Shizuku
+  protocol for the server to hand back its binder; the
+  permission restricts callers to the shell/root identity.
+  Official `dev.rikka.shizuku:api`/`provider` 13.1.5, pinned
+  with Gradle checksum verification (api, provider and
+  transitive aidl/shared).
+- No generic shell: the user-service AIDL is exactly
+  version/appState/permission/appops/role/setting/readState/
+  destroy, re-validated server-side against the shared
+  allowlists (own package always refused, critical packages
+  refused for destructive classes, permission must be declared
+  + runtime, enumerated settings only — enabled-accessibility/
+  listener, package-verifier, location-mode and brightness
+  permanently excluded). The service requires shell (2000) or
+  root (0) process identity and Frecency as calling uid;
+  root-mode servers are refused client-side without phone
+  opt-in. Dimensional enrolment, caps spent before the binder
+  call, per-call phone confirmation for destructive classes,
+  and privileged undo with live-state CAS bound the facade.
+- Notification policy: metadata by default for every app and
+  the default cannot be widened; full/hidden and reply/action/
+  media allowlists are per-app phone-only opt-ins. Events,
+  journal and audit are metadata-only (no title/text/tokens)
+  even for full-mode apps; tokens mint only in authorised list
+  projections, bound to actor/package/key/index/title-hash/
+  policy-epoch/purpose, single-use, rechecked on redeem.
+  No OTP-redaction claim; retention is active notifications
+  only.
+- Privileged state is private `filesDir/control/` state,
+  excluded from backup/sync/undo/public config; corrupt state
+  fails closed to all-gates-off. Every mutation is phone-only
+  owner-UI; `privilegedUpdate` refuses owner tokens too.
+  Downgrade residual: older builds ignore the state and do not
+  declare the components; re-upgrade finds epochs intact.
+  Privileged undo read-compare-write is not atomic against a
+  third party; post-write re-read reports divergence.
+
 ## Bundled defaults
 - Starter home: one page, quick-apps search + most-used-apps.
 - Bundled widget packages reduced to search/frequent oriented set; no

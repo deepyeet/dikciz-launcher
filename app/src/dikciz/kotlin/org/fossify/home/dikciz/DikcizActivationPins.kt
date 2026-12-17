@@ -48,6 +48,7 @@ internal object DikcizActivationPins {
     private val BUNDLED_PACKAGE_IDS = listOf(
         "app-launcher", "home-dashboard", "most-used-apps", "command-deck",
         "quick-apps", "quick-note", "brightness", "lock-screen",
+        "notifications-important",
     )
     private const val VERSION = 2
     private const val LEGACY_VERSION = 1

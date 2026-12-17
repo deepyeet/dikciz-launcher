@@ -18,6 +18,9 @@ internal class DikcizApplication : FossifyApp() {
         // T6 bridges: private state fails closed when corrupt;
         // share inbox expiry/orphan sweep at startup.
         DikcizBridges.attach(this)
+        // T7 privileged bridges: private gates/policy/enrolment
+        // fail closed when corrupt, before any component runs.
+        DikcizPrivileged.attach(this)
         runCatching { DikcizShareInbox.sweep(this) }
     }
 }

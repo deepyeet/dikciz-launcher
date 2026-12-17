@@ -1076,6 +1076,550 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         showActiveDialog(dialog, policyDialog = true)
     }
 
+
+    /**
+     * Privileged settings (T7): phone-only gate enablement,
+     * enrolment, caps, notification policy, confirmation
+     * approval, dormant-holder reaffirmation and corrupt-state
+     * reset. Buttons reuse the policy dialog's real-touch arming
+     * and `policy:` semantic IDs so semantic/accessibility gating
+     * and redaction apply unchanged. Every mutation goes through
+     * privilegedUpdate as the owner-UI actor; the handler refuses
+     * every other actor.
+     */
+    private fun privilegedUpdateFromUi(patch: JSONObject): JSONObject? =
+        runCatching {
+            DikcizPrivilegedCommands.execute(
+                applicationContext,
+                DikcizPrivileged.TYPE_UPDATE,
+                JSONObject().put("patch", patch),
+                DikcizActor.ownerUi("privileged"),
+            )
+        }.onFailure { exception ->
+            Toast.makeText(
+                this,
+                exception.message ?: "Privileged update failed",
+                Toast.LENGTH_LONG,
+            ).show()
+        }.getOrNull()
+
+    private fun showPrivilegedSettings() {
+        DikcizPrivileged.attach(applicationContext)
+        deregisterPolicySemanticViews()
+        val state = runCatching {
+            DikcizPrivilegedCommands.execute(
+                applicationContext,
+                DikcizPrivileged.TYPE_GET,
+                JSONObject(),
+                DikcizActor.ownerUi("privileged"),
+            )
+        }.getOrNull() ?: JSONObject()
+        val shizuku = state.optJSONObject("shizuku") ?: JSONObject()
+        val shizukuStatus = shizuku.optJSONObject("status") ?: JSONObject()
+        val accessibility =
+            state.optJSONObject("accessibility") ?: JSONObject()
+        val notification =
+            state.optJSONObject("notification") ?: JSONObject()
+        val policy = notification.optJSONObject("policy") ?: JSONObject()
+        val caps = state.optJSONObject("caps") ?: JSONObject()
+        val enrolments = state.optJSONArray("enrolments") ?: JSONArray()
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
+            fun label(textValue: String) {
+                addView(TextView(this@DikcizHomeActivity).apply {
+                    text = textValue
+                    contentDescription = textValue
+                })
+            }
+            fun field(hint: String, semanticID: String): EditText {
+                val edit = EditText(this@DikcizHomeActivity).apply {
+                    this.hint = hint
+                    contentDescription = hint
+                    setSingleLine(true)
+                }
+                registerAutomationView(semanticID, edit)
+                addView(edit)
+                return edit
+            }
+            label(buildString {
+                if (state.optBoolean("corrupt")) {
+                    append("Privileged state is CORRUPT and fails ")
+                    append("closed. Reset below to recover.\n")
+                }
+                append("All privileged surfaces are off until enabled ")
+                append("here. Enabling suspends pre-existing scoped/")
+                append("script holders until reaffirmed.\n\n")
+                append("Shizuku: ")
+                append(shizukuStatus.optString("state", "unknown"))
+                append(" (gate ")
+                append(if (shizuku.optBoolean("enabled")) "on" else "off")
+                append(", server ")
+                append(shizukuStatus.optString("serverMode", "none"))
+                append(" uid ")
+                append(shizukuStatus.opt("serverUid")?.toString() ?: "none")
+                append(", root opt-in ")
+                append(shizuku.optBoolean("rootServerAllowed"))
+                append(")\nAccessibility: Android ")
+                append(
+                    if (accessibility.optBoolean("androidEnabled")) {
+                        "enabled"
+                    } else {
+                        "disabled"
+                    },
+                )
+                append(", remote gate ")
+                append(
+                    if (accessibility.optBoolean("enabled")) "on" else "off",
+                )
+                append("\nNotifications: Android listener ")
+                append(
+                    if (notification.optBoolean("androidListenerAccess")) {
+                        "granted"
+                    } else {
+                        "not granted"
+                    },
+                )
+                append(", remote gate ")
+                append(
+                    if (notification.optBoolean("enabled")) "on" else "off",
+                )
+                append("\nNotification policy: default ")
+                append(policy.optString("defaultMode", "metadata"))
+                append(", full/hidden apps ")
+                append(policy.optJSONObject("apps")?.length() ?: 0)
+                append(", reply ")
+                append(policy.optJSONArray("replyAllowedApps")?.length() ?: 0)
+                append(", action ")
+                append(policy.optJSONArray("actionAllowedApps")?.length() ?: 0)
+                append(", media ")
+                append(policy.optJSONArray("mediaAllowedApps")?.length() ?: 0)
+                append("\nEnrolments: ").append(enrolments.length())
+                append("\nCaps: clearData ")
+                append(caps.optInt("clearDataPerDay"))
+                append("/day, disable ").append(caps.optInt("disablePerDay"))
+                append("/day, permission grants ")
+                append(caps.optInt("permissionGrantPerDay"))
+                append("/day, writes ").append(caps.optInt("writesPerHour"))
+                append("/hour")
+            })
+            // Gate toggles.
+            for ((feature, section) in listOf(
+                "shizuku" to shizuku,
+                "accessibility" to accessibility,
+                "notification" to notification,
+            )) {
+                val enabled = section.optBoolean("enabled")
+                addView(policyDialogButton(
+                    if (enabled) {
+                        "Disable $feature gate"
+                    } else {
+                        "Enable $feature gate"
+                    },
+                    "policy:privileged:$feature:toggle",
+                ) {
+                    privilegedUpdateFromUi(
+                        JSONObject().put(
+                            feature,
+                            JSONObject().put("enabled", !enabled),
+                        ),
+                    )
+                    showPrivilegedSettings()
+                })
+                val suspended = section.optJSONArray("suspendedHolders")
+                if (suspended != null && suspended.length() > 0) {
+                    label("Suspended $feature holders: $suspended")
+                    for (index in 0 until suspended.length()) {
+                        val holder = suspended.optString(index)
+                        if (!DikcizPrivilegedCommands.isHolderId(holder)) {
+                            continue
+                        }
+                        addView(policyDialogButton(
+                            "Reaffirm $holder",
+                            "policy:privileged:$feature:reaffirm:$holder",
+                        ) {
+                            privilegedUpdateFromUi(
+                                JSONObject().put(
+                                    "reaffirmHolders",
+                                    JSONArray().put("$feature:$holder"),
+                                ),
+                            )
+                            showPrivilegedSettings()
+                        })
+                    }
+                    addView(policyDialogButton(
+                        "Reaffirm all $feature holders",
+                        "policy:privileged:$feature:reaffirm",
+                    ) {
+                        val entries = JSONArray()
+                        for (index in 0 until suspended.length()) {
+                            val holder = suspended.optString(index)
+                            if (DikcizPrivilegedCommands.isHolderId(holder)) {
+                                entries.put("$feature:$holder")
+                            }
+                        }
+                        if (entries.length() > 0) {
+                            privilegedUpdateFromUi(
+                                JSONObject().put(
+                                    "reaffirmHolders", entries,
+                                ),
+                            )
+                        }
+                        showPrivilegedSettings()
+                    })
+                }
+            }
+            addView(policyDialogButton(
+                "Request Shizuku permission",
+                "policy:privileged:shizuku:request-permission",
+            ) {
+                runCatching {
+                    DikcizShizukuClient.requestPermission(
+                        applicationContext,
+                    )
+                }.onFailure { exception ->
+                    Toast.makeText(
+                        this@DikcizHomeActivity,
+                        exception.message ?: "Shizuku not ready",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+                showPrivilegedSettings()
+            })
+            addView(policyDialogButton(
+                if (shizuku.optBoolean("rootServerAllowed")) {
+                    "Refuse root-mode Shizuku server"
+                } else {
+                    "Allow root-mode Shizuku server"
+                },
+                "policy:privileged:shizuku:root",
+            ) {
+                privilegedUpdateFromUi(
+                    JSONObject().put(
+                        "rootServerAllowed",
+                        !shizuku.optBoolean("rootServerAllowed"),
+                    ),
+                )
+                showPrivilegedSettings()
+            })
+            addView(policyDialogButton(
+                "Open Android Accessibility settings",
+                "policy:privileged:accessibility:android-settings",
+            ) {
+                openAutomationSystemSettings(
+                    Settings.ACTION_ACCESSIBILITY_SETTINGS,
+                )
+            })
+            addView(policyDialogButton(
+                "Open Android notification listener settings",
+                "policy:privileged:notification:android-settings",
+            ) {
+                openAutomationSystemSettings(
+                    Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS,
+                )
+            })
+            // Pending destructive confirmations.
+            val confirmations =
+                state.optJSONArray("confirmations") ?: JSONArray()
+            for (index in 0 until confirmations.length()) {
+                val entry = confirmations.optJSONObject(index) ?: continue
+                val id = entry.optString("id")
+                label(
+                    "Confirmation ${entry.optString("status")}: " +
+                        entry.optString("summary") + " (" +
+                        entry.optString("actor") + ")",
+                )
+                if (entry.optString("status") == "pending") {
+                    addView(policyDialogButton(
+                        "Approve " + entry.optString("summary"),
+                        "policy:privileged:confirm:approve:$id",
+                    ) {
+                        privilegedUpdateFromUi(
+                            JSONObject().put(
+                                "confirmations",
+                                JSONObject().put(
+                                    "approve", JSONArray().put(id),
+                                ),
+                            ),
+                        )
+                        showPrivilegedSettings()
+                    })
+                }
+                addView(policyDialogButton(
+                    "Deny " + entry.optString("summary"),
+                    "policy:privileged:confirm:deny:$id",
+                ) {
+                    privilegedUpdateFromUi(
+                        JSONObject().put(
+                            "confirmations",
+                            JSONObject().put(
+                                "deny", JSONArray().put(id),
+                            ),
+                        ),
+                    )
+                    showPrivilegedSettings()
+                })
+            }
+            // Enrolment authoring.
+            label(
+                "Enrolments (package x class x sub-target):\n" +
+                    enrolments.toString(),
+            )
+            val enrolPackage = field(
+                "Package name", "policy:privileged:enrol:package",
+            )
+            val enrolClass = field(
+                "Class: read, appState, permission, appops, role",
+                "policy:privileged:enrol:class",
+            )
+            val enrolSub = field(
+                "Sub-target (permission/op/role, if any)",
+                "policy:privileged:enrol:sub",
+            )
+            fun enrolmentPatch(add: Boolean) {
+                val entry = JSONObject()
+                    .put("packageName", enrolPackage.text.toString().trim())
+                    .put(
+                        "operationClass",
+                        enrolClass.text.toString().trim(),
+                    )
+                val sub = enrolSub.text.toString().trim()
+                if (sub.isNotEmpty()) entry.put("subTarget", sub)
+                val next = JSONArray()
+                for (index in 0 until enrolments.length()) {
+                    val existing = enrolments.optJSONObject(index)
+                        ?: continue
+                    val same =
+                        existing.optString("packageName") ==
+                            entry.optString("packageName") &&
+                            existing.optString("operationClass") ==
+                            entry.optString("operationClass") &&
+                            existing.optString("subTarget") ==
+                            entry.optString("subTarget")
+                    if (!same) next.put(existing)
+                }
+                if (add) next.put(entry)
+                privilegedUpdateFromUi(
+                    JSONObject().put("enrolments", next),
+                )
+                showPrivilegedSettings()
+            }
+            addView(policyDialogButton(
+                "Add enrolment", "policy:privileged:enrol:add",
+            ) { enrolmentPatch(true) })
+            addView(policyDialogButton(
+                "Remove enrolment", "policy:privileged:enrol:remove",
+            ) { enrolmentPatch(false) })
+            // Notification policy authoring.
+            label(
+                "Notification policy apps: " +
+                    (policy.optJSONObject("apps")?.toString() ?: "{}") +
+                    "\nReply: " +
+                    policy.optJSONArray("replyAllowedApps").toString() +
+                    "\nAction: " +
+                    policy.optJSONArray("actionAllowedApps").toString() +
+                    "\nMedia: " +
+                    policy.optJSONArray("mediaAllowedApps").toString() +
+                    "\nImportant widgets: " +
+                    policy.optJSONArray("importantWidgetAddresses")
+                        .toString(),
+            )
+            val proposedAction =
+                notification.optJSONArray("proposedActionAllowedApps")
+            val proposedMedia =
+                notification.optJSONArray("proposedMediaAllowedApps")
+            if ((proposedAction?.length() ?: 0) > 0 ||
+                (proposedMedia?.length() ?: 0) > 0
+            ) {
+                label(
+                    "Migration proposals (not applied): action " +
+                        proposedAction.toString() + ", media " +
+                        proposedMedia.toString(),
+                )
+                addView(policyDialogButton(
+                    "Accept migration proposals",
+                    "policy:privileged:notification:accept-proposals",
+                ) {
+                    fun merged(key: String, proposed: JSONArray?) =
+                        JSONArray().apply {
+                            val current = policy.optJSONArray(key)
+                            val seen = mutableSetOf<String>()
+                            for (array in listOf(current, proposed)) {
+                                if (array == null) continue
+                                for (i in 0 until array.length()) {
+                                    val value = array.optString(i)
+                                    if (seen.add(value)) put(value)
+                                }
+                            }
+                        }
+                    privilegedUpdateFromUi(
+                        JSONObject().put(
+                            "notificationPolicy",
+                            JSONObject()
+                                .put(
+                                    "actionAllowedApps",
+                                    merged(
+                                        "actionAllowedApps",
+                                        proposedAction,
+                                    ),
+                                )
+                                .put(
+                                    "mediaAllowedApps",
+                                    merged(
+                                        "mediaAllowedApps",
+                                        proposedMedia,
+                                    ),
+                                ),
+                        ),
+                    )
+                    showPrivilegedSettings()
+                })
+            }
+            val policyPackage = field(
+                "Notification app package",
+                "policy:privileged:notification:package",
+            )
+            val policyMode = field(
+                "Mode: metadata, full or hidden",
+                "policy:privileged:notification:mode",
+            )
+            addView(policyDialogButton(
+                "Set app notification mode",
+                "policy:privileged:notification:set-mode",
+            ) {
+                val apps = JSONObject(
+                    policy.optJSONObject("apps")?.toString() ?: "{}",
+                )
+                apps.put(
+                    policyPackage.text.toString().trim(),
+                    policyMode.text.toString().trim(),
+                )
+                privilegedUpdateFromUi(
+                    JSONObject().put(
+                        "notificationPolicy",
+                        JSONObject().put("apps", apps),
+                    ),
+                )
+                showPrivilegedSettings()
+            })
+            for ((key, labelText) in listOf(
+                "replyAllowedApps" to "reply",
+                "actionAllowedApps" to "action",
+                "mediaAllowedApps" to "media",
+            )) {
+                addView(policyDialogButton(
+                    "Toggle $labelText-allowed for package above",
+                    "policy:privileged:notification:toggle:$labelText",
+                ) {
+                    val packageName =
+                        policyPackage.text.toString().trim()
+                    val current = policy.optJSONArray(key)
+                    val values = mutableListOf<String>()
+                    if (current != null) {
+                        for (i in 0 until current.length()) {
+                            values += current.optString(i)
+                        }
+                    }
+                    if (packageName in values) {
+                        values.remove(packageName)
+                    } else if (packageName.isNotEmpty()) {
+                        values += packageName
+                    }
+                    privilegedUpdateFromUi(
+                        JSONObject().put(
+                            "notificationPolicy",
+                            JSONObject().put(key, JSONArray(values)),
+                        ),
+                    )
+                    showPrivilegedSettings()
+                })
+            }
+            val widgetAddress = field(
+                "Important widget address",
+                "policy:privileged:notification:widget-address",
+            )
+            addView(policyDialogButton(
+                "Toggle important widget enrolment",
+                "policy:privileged:notification:toggle-widget",
+            ) {
+                val address = widgetAddress.text.toString().trim()
+                val current =
+                    policy.optJSONArray("importantWidgetAddresses")
+                val values = mutableListOf<String>()
+                if (current != null) {
+                    for (i in 0 until current.length()) {
+                        values += current.optString(i)
+                    }
+                }
+                if (address in values) {
+                    values.remove(address)
+                } else if (address.isNotEmpty()) {
+                    values += address
+                }
+                privilegedUpdateFromUi(
+                    JSONObject().put(
+                        "notificationPolicy",
+                        JSONObject().put(
+                            "importantWidgetAddresses",
+                            JSONArray(values),
+                        ),
+                    ),
+                )
+                showPrivilegedSettings()
+            })
+            // Caps authoring.
+            val capsField = field(
+                "Caps: clearData,disable,permissionGrant,writesPerHour",
+                "policy:privileged:caps",
+            )
+            addView(policyDialogButton(
+                "Save caps", "policy:privileged:caps:save",
+            ) {
+                val parts = capsField.text.toString()
+                    .split(",").map { it.trim().toIntOrNull() }
+                if (parts.size == 4 && parts.all { it != null }) {
+                    privilegedUpdateFromUi(
+                        JSONObject().put(
+                            "caps",
+                            JSONObject()
+                                .put("clearDataPerDay", parts[0])
+                                .put("disablePerDay", parts[1])
+                                .put("permissionGrantPerDay", parts[2])
+                                .put("writesPerHour", parts[3]),
+                        ),
+                    )
+                } else {
+                    Toast.makeText(
+                        this@DikcizHomeActivity,
+                        "Caps must be four integers",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+                showPrivilegedSettings()
+            })
+            if (state.optBoolean("corrupt")) {
+                addView(policyDialogButton(
+                    "Reset privileged state",
+                    "policy:privileged:reset",
+                ) {
+                    privilegedUpdateFromUi(
+                        JSONObject().put("reset", true),
+                    )
+                    showPrivilegedSettings()
+                })
+            }
+        }
+        val scroll = android.widget.ScrollView(this).apply {
+            addView(form)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Privileged")
+            .setView(scroll)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        showActiveDialog(dialog, policyDialog = true)
+    }
+
     private fun openRequestedDeviceAccessSetup() {
         if (!intent.getBooleanExtra(DikcizDeviceAccessActivity.EXTRA_OPEN_SETUP, false)) return
         val token = intent.getStringExtra(DikcizInternalHandoff.EXTRA_TOKEN)
@@ -13624,6 +14168,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 setOnClickListener { showBridgesSettings() }
                 registerAutomationView(SEMANTIC_SETTINGS_BRIDGES, this)
             })
+            addView(Button(this@DikcizHomeActivity).apply {
+                text = "Privileged"
+                contentDescription = text
+                setOnClickListener { showPrivilegedSettings() }
+                registerAutomationView(SEMANTIC_SETTINGS_PRIVILEGED, this)
+            })
             if (
                 DikcizAutomationCapability.ClipboardMetadata in capabilities ||
                 DikcizAutomationCapability.ClipboardContent in capabilities
@@ -19150,6 +19700,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val SEMANTIC_SETTINGS_AUTOMATION_TSNET = "settings:automation:tsnet"
         const val SEMANTIC_SETTINGS_POLICY = "settings:policy"
         const val SEMANTIC_SETTINGS_BRIDGES = "settings:bridges"
+        const val SEMANTIC_SETTINGS_PRIVILEGED = "settings:privileged"
         const val SEMANTIC_POLICY_EMERGENCY_TOGGLE = "policy:emergency-toggle"
         const val SEMANTIC_POLICY_CONFIRM_PREFIX = "policy:confirm:"
         const val SEMANTIC_CONTROL_PORTS_PREFIX = "control-ports:"

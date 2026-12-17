@@ -4,21 +4,48 @@ import android.content.Context
 import org.json.JSONObject
 
 internal class DikcizNotificationControl(private val context: Context) {
-    fun execute(request: JSONObject): JSONObject {
+    fun execute(request: JSONObject, actor: DikcizActor? = null): JSONObject {
+        // T7 second gate + dormant suspension (design §8.3):
+        // Android listener access alone never arms remote
+        // notification actions. Reply is messaging: it requires
+        // the notifications.control grant (pipeline), the
+        // replyAllowedApps policy entry and a bound token.
+        DikcizPrivileged.attach(context)
+        DikcizPrivileged.requireNotification(actor)
         if (!DikcizAutomationStatus.hasNotificationListenerAccess(context)) {
             DikcizNativeCommands.failure("native_permission_notificationListener", "Enable Android notification-listener access")
         }
         val action = request.getString(KEY_ACTION)
         if (action == ACTION_REPLY) {
-            return when (DikcizNotificationActionRegistry.reply(context, request.getString(KEY_TOKEN), request.getString(KEY_TEXT))) {
+            return when (DikcizNotificationActionRegistry.reply(context, request.getString(KEY_TOKEN), request.getString(KEY_TEXT), actor)) {
                 DikcizNotificationActionResult.Executed -> JSONObject().put("state", "submitted").put("delivered", false)
                 DikcizNotificationActionResult.TargetUnavailable -> DikcizNativeCommands.failure("notification_action_unavailable", "Notification action expired, was consumed or is no longer available")
                 DikcizNotificationActionResult.AndroidRejected -> DikcizNativeCommands.failure("notification_action_rejected", "Android rejected this notification action")
                 DikcizNotificationActionResult.ReplyUnsupported -> DikcizNativeCommands.failure("notification_reply_unsupported", "This action does not accept free-form inline replies")
             }
         }
+        // Dismiss/snooze require the app to be action-allowed in
+        // the private per-app policy (and not hidden).
+        val key = request.getString(KEY_NOTIFICATION)
+        val target = DikcizNotificationListenerService
+            .currentNotifications()?.firstOrNull { it.key == key }
+            ?: DikcizNativeCommands.failure(
+                DikcizNativeCommands.ERROR_NOT_FOUND,
+                "Notification is no longer active",
+            )
+        if (!DikcizNotificationAccess.actionAllowed(
+                actor, target.packageName,
+            ) || !DikcizNotificationAccess.visible(actor, target)
+        ) {
+            DikcizNativeCommands.failure(
+                DikcizPrivileged.ERROR_NOT_ENROLLED,
+                target.packageName + " is not action-allowed in " +
+                    "the notification policy; the owner allows apps " +
+                    "on the phone in Privileged settings",
+            )
+        }
         return DikcizNotificationListenerService.control(
-            request.getString(KEY_NOTIFICATION),
+            key,
             if (action == ACTION_SNOOZE) request.getLong(KEY_DURATION) else null,
         )
     }
@@ -36,9 +63,9 @@ internal class DikcizNotificationControl(private val context: Context) {
         private const val MAXIMUM_SNOOZE = 604_800_000
         val DEFINITIONS = listOf(DikcizNativeCommands.Definition(
             TYPE, "dikciz_notification_manage",
-            "Dismiss or snooze an active notification, or submit a free-form inline reply through a short-lived action token from notificationsList.actions. Submission does not confirm remote delivery. Android listener access is required.",
+            "Dismiss or snooze an active notification, or submit a free-form inline reply (messaging: the reply is sent as the owner) through a short-lived bound action token from notificationsList.actions. Dismiss/snooze require the app to be action-allowed and reply requires it to be reply-allowed in the private per-app notification policy, plus the phone-only second gate; Android listener access alone is not sufficient. Submission does not confirm remote delivery.",
             mapOf(
-                KEY_ACTION to text("dismiss, snooze or reply.", 16),
+                KEY_ACTION to text("dismiss, snooze or reply.", 16).put("enum", org.json.JSONArray(listOf(ACTION_DISMISS, ACTION_SNOOZE, ACTION_REPLY))),
                 KEY_NOTIFICATION to text("Exact key from notificationsList; dismiss/snooze only.", 4096),
                 KEY_TOKEN to text("Single-use action token supporting inline reply; reply only.", 128),
                 KEY_TEXT to text("Nonblank reply text; reply only.", DikcizNativeCommands.MAXIMUM_TEXT),

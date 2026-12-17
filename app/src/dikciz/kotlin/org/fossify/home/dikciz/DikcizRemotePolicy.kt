@@ -99,6 +99,16 @@ internal object DikcizRemotePolicy {
     // automation, or exfiltrate-shaped share to other apps.
     const val PERMISSION_APPS_READ_V4 = "apps.read.v4"
     const val PERMISSION_APPS_LAUNCH_V2 = "apps.launch.v2"
+    // T7 bundle is a new ID (G1): existing holders gain nothing.
+    // privileged.read covers Shizuku status and enrolled-target
+    // state reads only. Privileged writes (app state, permission,
+    // app-ops, role, setting), accessibility gesture/global
+    // actions, the important-notifications projection and media
+    // control are explicit per-operation selector grants only:
+    // there is deliberately no privileged write bundle, and
+    // ui.control / notifications.* / media.read are unchanged and
+    // do not include the new tools.
+    const val PERMISSION_PRIVILEGED_READ = "privileged.read"
     const val ACTION_CATALOG = "catalog"
     const val ACTION_LIST = "list"
     const val ACTION_CREATE = "create"
@@ -222,6 +232,8 @@ internal object DikcizRemotePolicy {
         grant(PERMISSION_APPS_LAUNCH_V2, "Open apps and launch app shortcuts", "Everything apps.launch permits, plus launching one app shortcut with dikciz_shortcut_launch (shortcut-host permission required, hidden authority re-checked). Pinning shortcuts and requesting roles are not included. apps.launch itself is unchanged.",
             "dikciz_app_catalogue", "dikciz_app_icon", "dikciz_package_info", "dikciz_launch_app",
             "dikciz_shortcut_launch"),
+        grant(PERMISSION_PRIVILEGED_READ, "Read privileged bridge status and enrolled state", "Read Shizuku bridge status (including server uid/mode) and enrolled-target state (package enabled state, permission grants, app-op modes, role holders, allowlisted setting values) through the allowlisted Shizuku facade. Reads are enrolment-gated per target and the bridge must be owner-enabled on the phone. No privileged write is included; writes need explicit per-operation command.privileged* selector grants, target enrolment, caps and, for destructive operations, per-call phone confirmation.",
+            "dikciz_shizuku_status", "dikciz_privileged_state"),
         grant(PERMISSION_LAUNCHER_SAFE_MODE, "Restart into safe mode", "Restart Frecency into safe mode only (restart with safeMode true). Does not permit a plain restart, leaving safe mode, or any other operation; a plain restart needs the explicit command.restart grant.",
             "dikciz_restart"),
     )
@@ -328,6 +340,11 @@ internal object DikcizRemotePolicy {
         // a token that could edit bridge allowlists could enrol
         // its own exfiltration destination.
         if (type in DikcizBridges.OWNER_ONLY_TYPES) return false
+        // T7: privileged administration is owner-only. Explicit
+        // command.privilegedGet/Update grants are inert for scoped
+        // tokens: a token that could enrol targets, raise caps or
+        // approve confirmations could authorise itself.
+        if (type in DikcizPrivileged.OWNER_ONLY_TYPES) return false
         val tool = DikcizMcpControlPlane.toolNameForCommand(type) ?: return false
         if (tool == "dikciz_restart") {
             // Safe-mode entry is its own explicit grant, separate from a
@@ -395,6 +412,48 @@ internal object DikcizRemotePolicy {
                     val otherEventOk = event !in DikcizAutomationRules.T4_EVENTS ||
                         event in setOf("profileChanged", "contextModeChanged")
                     if (!commandsOk || !eventOk || !otherEventOk) return false
+                }
+            }
+        }
+        // T7 rule vocabulary (G1): an existing explicit
+        // automationRuleSave/Preview holder does not silently gain
+        // notification triage. A rule on notificationPosted/
+        // notificationRemoved or using the notificationManage
+        // command additionally needs explicit command grants for
+        // each notificationManage action used (dismiss/snooze);
+        // the event alone needs notifications.read. The private
+        // per-app notification policy and second gate still apply
+        // at execution.
+        if (type in setOf(
+                DikcizAutomationRules.TYPE_SAVE,
+                DikcizAutomationRules.TYPE_PREVIEW,
+            ) && request != null
+        ) {
+            val rule = request.optJSONObject("rule")
+            if (rule != null) {
+                val event = rule.optString("event")
+                val commands = rule.optJSONArray("commands")
+                val triageActions = (0 until (commands?.length() ?: 0))
+                    .mapNotNull { commands?.optJSONObject(it) }
+                    .filter { it.optString("type") == "notificationManage" }
+                    .map { it.optString("action") }
+                val usesTriage = event in setOf(
+                    "notificationPosted", "notificationRemoved",
+                ) || triageActions.isNotEmpty()
+                if (usesTriage) {
+                    val eventOk = event !in setOf(
+                        "notificationPosted", "notificationRemoved",
+                    ) || PERMISSION_NOTIFICATIONS_READ in
+                        access.permissions ||
+                        PERMISSION_NOTIFICATIONS_CONTROL in
+                        access.permissions
+                    val commandsOk = triageActions.all { action ->
+                        DikcizRemoteCapabilities.permits(
+                            access, "notificationManage",
+                            JSONObject().put(KEY_ACTION, action),
+                        )
+                    }
+                    if (!eventOk || !commandsOk) return false
                 }
             }
         }

@@ -889,8 +889,13 @@ internal class DikcizAutomationRuntime(
                 redactAgentCards =
                     !DikcizActorPipeline.mayReadAgentCardsOnScreen(actor),
                 redactHidden = !DikcizActorPipeline.maySeeHidden(actor),
+                actor = actor,
             )
         } catch (exception: DikcizAccessibilityAutomationException) {
+            logger.warn(EVENT_ACCESSIBILITY_SNAPSHOT_UNAVAILABLE, mapOf(FIELD_REASON to exception.code))
+            null
+        } catch (exception: DikcizAutomationRequestException) {
+            // T7 second gate / dormant suspension: no snapshot.
             logger.warn(EVENT_ACCESSIBILITY_SNAPSHOT_UNAVAILABLE, mapOf(FIELD_REASON to exception.code))
             null
         }
@@ -921,6 +926,8 @@ internal class DikcizAutomationRuntime(
             AutomationActionExecution(configuration, result.getString(FIELD_OUTCOME))
         } catch (exception: DikcizAccessibilityAutomationException) {
             AutomationActionExecution(configuration, exception.code)
+        } catch (exception: DikcizAutomationRequestException) {
+            AutomationActionExecution(configuration, exception.code)
         }
     }
 
@@ -943,6 +950,8 @@ internal class DikcizAutomationRuntime(
             AutomationActionExecution(configuration, result.getString(FIELD_OUTCOME))
         } catch (exception: DikcizAccessibilityAutomationException) {
             AutomationActionExecution(configuration, exception.code)
+        } catch (exception: DikcizAutomationRequestException) {
+            AutomationActionExecution(configuration, exception.code)
         }
     }
 
@@ -964,6 +973,8 @@ internal class DikcizAutomationRuntime(
             )
             AutomationActionExecution(configuration, result.getString(FIELD_OUTCOME))
         } catch (exception: DikcizAccessibilityAutomationException) {
+            AutomationActionExecution(configuration, exception.code)
+        } catch (exception: DikcizAutomationRequestException) {
             AutomationActionExecution(configuration, exception.code)
         }
     }
@@ -1392,6 +1403,17 @@ internal class DikcizAutomationRuntime(
         ) {
             return AutomationActionExecution(configuration, REASON_CAPABILITY_DENIED)
         }
+        // T7: second gate + dormant suspension + private
+        // mediaAllowedApps intersect the script policy list.
+        try {
+            DikcizPrivileged.attach(context)
+            DikcizPrivileged.requireNotification(actor)
+        } catch (exception: DikcizAutomationRequestException) {
+            return AutomationActionExecution(configuration, exception.code)
+        }
+        if (!DikcizNotificationAccess.mediaAllowed(actor, action.packageName)) {
+            return AutomationActionExecution(configuration, REASON_CAPABILITY_DENIED)
+        }
         if (!DikcizMediaSessionMonitor.hasAccess(context)) {
             return AutomationActionExecution(configuration, REASON_ANDROID_PERMISSION_DENIED)
         }
@@ -1460,16 +1482,22 @@ internal class DikcizAutomationRuntime(
         if (!DikcizAutomationStatus.hasNotificationListenerAccess(context)) {
             return AutomationActionExecution(configuration, REASON_ANDROID_PERMISSION_DENIED)
         }
-        // Redeem is bound to the redeeming actor: scripts may only consume
-        // tokens for packages in their policy allowlist, checked against
-        // the token's recorded package at consume time.
+        // T7: second gate + dormant suspension; redeem re-checks
+        // actor binding, per-app policy and policy epoch inside
+        // the registry, and any mismatch burns the token.
+        try {
+            DikcizPrivileged.attach(context)
+            DikcizPrivileged.requireNotification(actor)
+        } catch (exception: DikcizAutomationRequestException) {
+            return AutomationActionExecution(configuration, exception.code)
+        }
         val allowedPackages = if (actor.effective.kind in setOf(DikcizActorKind.Script, DikcizActorKind.Rule)) {
             policy?.notificationActionPackages?.toSet().orEmpty()
         } else {
             null
         }
         return when (
-            DikcizNotificationActionRegistry.consume(action.actionToken, allowedPackages)
+            DikcizNotificationActionRegistry.consume(action.actionToken, actor, allowedPackages)
         ) {
             DikcizNotificationActionResult.Executed -> {
                 AutomationActionExecution(configuration, OUTCOME_EXECUTED)

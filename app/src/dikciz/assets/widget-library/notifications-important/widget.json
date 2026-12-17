@@ -1,0 +1,1 @@
+{"description":"Policy-filtered important notifications. Shows nothing until the owner enables the notification gate and enrols this widget address in Privileged settings; metadata-only unless an app is opted into full mode.","id":"notifications-important","span":{"columnSpan":8,"rowSpan":3},"title":"Important notifications","version":2}

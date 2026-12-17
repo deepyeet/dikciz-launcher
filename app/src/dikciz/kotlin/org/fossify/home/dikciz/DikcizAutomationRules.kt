@@ -20,7 +20,17 @@ internal object DikcizAutomationRules {
         // T4: launcher-state commands. Each carries its own policy
         // grant (computed at save); none rides device control.
         "profileSwitch", "contextModeActivate", "selectPage", "themeApply",
+        // T7 triage (design §8.3): dismiss/snooze the triggering
+        // notification. The key is substituted from the event at
+        // runtime; reply is never a rule action (messaging needs
+        // a bound token from an authorised list). Summary via the
+        // existing speechSpeak command.
+        "notificationManage",
     )
+    /** Events/commands added in T7; saving a rule that uses them
+     *  requires T7 authority (G1 guard in DikcizRemotePolicy). */
+    val T7_EVENTS = setOf("notificationPosted", "notificationRemoved")
+    val T7_COMMANDS = setOf("notificationManage")
     /** Events/commands added in T4; saving a rule that uses them
      *  requires T4 authority (G1 guard in DikcizRemotePolicy). */
     val T4_EVENTS = setOf(
@@ -46,6 +56,12 @@ internal object DikcizAutomationRules {
                 "themeApply" ->
                     grants += DikcizAutomationActionCapability.CommandLauncher
                 "selectPage" -> Unit // navigation cell: no script grant
+                "notificationManage" -> {
+                    grants += DikcizAutomationActionCapability
+                        .CommandDataWriteNotifications
+                    grants += DikcizAutomationActionCapability
+                        .NotificationControl
+                }
                 else ->
                     grants += DikcizAutomationActionCapability.CommandDeviceControl
             }
@@ -188,6 +204,19 @@ internal object DikcizAutomationRules {
         if (op !in OPERATORS) DikcizNativeCommands.invalid("Unknown condition operator")
         if (op != "always") {
             if (!FIELD_PATTERN.matches(rule.optString("conditionField"))) DikcizNativeCommands.invalid("Choose one payload field")
+            // T7: notification events are metadata-only; title/text
+            // conditions are not offered and could never match.
+            if (event in setOf(
+                    DikcizAutomationEventType.NotificationPosted,
+                    DikcizAutomationEventType.NotificationRemoved,
+                ) && rule.optString("conditionField") !in
+                setOf("packageName", "category")
+            ) {
+                DikcizNativeCommands.invalid(
+                    "Notification triage conditions are packageName " +
+                        "or category only (events carry no title/text)",
+                )
+            }
             val value = rule.opt("conditionValue")
             if (value !is String && value !is Boolean && value !is Number) DikcizNativeCommands.invalid("Provide a primitive condition value")
             if (value is Number && !value.toDouble().isFinite()) DikcizNativeCommands.invalid("Condition number must be finite")
@@ -202,7 +231,8 @@ internal object DikcizAutomationRules {
             if (type !in COMMAND_TYPES) DikcizNativeCommands.invalid(
                 "Visual rules support speechSpeak, vibrationControl, " +
                     "torchControl, profileSwitch, contextModeActivate, " +
-                    "selectPage and themeApply",
+                    "selectPage, themeApply and notificationManage " +
+                    "(dismiss/snooze triage)",
             )
             when (type) {
                 "profileSwitch" -> {
@@ -222,6 +252,28 @@ internal object DikcizAutomationRules {
                 "themeApply" -> {
                     requireOnlyRuleCommandKeys(command, setOf("type", "themeId"))
                     requireRuleId(command, "themeId")
+                }
+                "notificationManage" -> {
+                    requireOnlyRuleCommandKeys(
+                        command,
+                        setOf("type", "action", "durationMilliseconds"),
+                    )
+                    val action = command.optString("action")
+                    if (action !in setOf("dismiss", "snooze")) {
+                        DikcizNativeCommands.invalid(
+                            "Triage action must be dismiss or snooze",
+                        )
+                    }
+                    if (action == "snooze") {
+                        DikcizNativeCommands.strictInteger(
+                            command.opt("durationMilliseconds"),
+                            1000, 604800000,
+                        )
+                    } else if (command.has("durationMilliseconds")) {
+                        DikcizNativeCommands.invalid(
+                            "durationMilliseconds is snooze only",
+                        )
+                    }
                 }
                 else -> DikcizNativeCommands.validate(type, command, envelope = true)
             }
@@ -257,8 +309,29 @@ internal object DikcizAutomationRules {
         }
         val commands = rule.getJSONArray("commands")
         val body = (0 until commands.length()).joinToString("\n") { index ->
-            "  local reply = context.request(" + luaString(commands.getJSONObject(index).toString()) + ")\n" +
-                "  if reply.type ~= \"result\" then return {status = \"Command rejected: \" .. tostring(reply.code)} end"
+            val command = commands.getJSONObject(index)
+            if (command.optString("type") == "notificationManage") {
+                // Substitute the triggering notification key at
+                // runtime, JSON-escaped in Lua; the compiled
+                // source never embeds a live key.
+                val action = command.getString("action")
+                val duration = if (action == "snooze") {
+                    ",\"durationMilliseconds\":" +
+                        command.getLong("durationMilliseconds")
+                } else {
+                    ""
+                }
+                "  local key = event.payload[\"notificationKey\"]\n" +
+                    "  if type(key) ~= \"string\" then return {status = \"No notification key\"} end\n" +
+                    "  local escaped = key:gsub('[%z\\1-\\31\\\\\"]', function(c) return string.format('\\\\u%04x', string.byte(c)) end)\n" +
+                    "  local reply = context.request('{\"type\":\"notificationManage\",\"action\":\"" +
+                    action + "\",\"notificationKey\":\"' .. escaped .. '\"" +
+                    duration + "}')\n" +
+                    "  if reply.type ~= \"result\" then return {status = \"Command rejected: \" .. tostring(reply.code)} end"
+            } else {
+                "  local reply = context.request(" + luaString(command.toString()) + ")\n" +
+                    "  if reply.type ~= \"result\" then return {status = \"Command rejected: \" .. tostring(reply.code)} end"
+            }
         }
         return "function on_event(event)\n" + condition + body + "\n  return {status = \"Commands completed\"}\nend\n"
     }
@@ -289,6 +362,10 @@ internal object DikcizAutomationRules {
         DikcizAutomationEventType.NightMode,
         DikcizAutomationEventType.ProfileChanged,
         DikcizAutomationEventType.ContextModeChanged,
+        // T7 triage events: metadata-only payloads, dispatched
+        // only while the notification second gate is on.
+        DikcizAutomationEventType.NotificationPosted,
+        DikcizAutomationEventType.NotificationRemoved,
     )
     private const val MAXIMUM_TITLE = 120
     private const val MAXIMUM_COMMANDS = 8
@@ -323,6 +400,18 @@ internal object DikcizAutomationRules {
                         "profileSwitch" -> JSONObject().put("profileId", text(80))
                         "contextModeActivate" -> JSONObject().put("modeId", text(80))
                         "selectPage" -> JSONObject().put("pageId", text(80))
+                        "notificationManage" -> JSONObject()
+                            .put(
+                                "action",
+                                text(16).put(
+                                    "enum",
+                                    JSONArray(listOf("dismiss", "snooze")),
+                                ),
+                            )
+                            .put(
+                                "durationMilliseconds",
+                                integer(1000, 604800000),
+                            )
                         else -> JSONObject().put("themeId", text(80))
                     }
                     definition.put("type", text(64).put("const", type))
@@ -333,6 +422,7 @@ internal object DikcizAutomationRules {
                         "profileSwitch" -> listOf("type", "profileId")
                         "selectPage" -> listOf("type", "pageId")
                         "themeApply" -> listOf("type", "themeId")
+                        "notificationManage" -> listOf("type", "action")
                         else -> listOf("type")
                     }
                     JSONObject().put("type", "object").put("additionalProperties", false).put("properties", definition)

@@ -657,3 +657,16 @@ Scripts need the bucket grant for each command family they use (`commandDataRead
 Token delegation is attenuated against the parent token (semantic probe over the cell corpus), `owner` is ungrantable by non-owners, restricted `smsAddresses` require non-empty subset children, and parent disable/narrowing/revocation effectively disables descendants (`effectiveEnabled`/`disabledReason` in token list metadata). Subtrees share the nearest finite ancestor rate cap.
 
 Owner scripts, rules, HTML widgets and custom apps are pinned by whole-unit hash in private storage and stay inactive after any component change (including the 0.39.0 upgrade) until explicitly activated by the owner. Saving configuration never pins, and scoped tokens/scripts/restores without `activateAutomation` never pin. Activate exact units with `resourceControl` `target:"activation"`, `units:["script:<id>", ...]` (owner credential or phone UI only; Operations > Resources lists inactive units with diff summaries and per-unit Activate). `automationStatus` lists `inactiveUnits` and `inactiveUnitDetails`. Bundled widgets are grandfathered. See HARDENING.md for the full contract and breakage list.
+
+## Privileged bridges (0.47.0)
+
+Thirteen commands cover the Shizuku allowlisted facade,
+accessibility gesture/global actions, important-notification
+projection and media control, administered by owner-only
+`privilegedGet`/`privilegedUpdate` with phone-only mutation.
+All surfaces are off by default behind phone-only gates with
+dormant-holder suspension on enable; enrolment, caps,
+confirmations, notification policy and grants are specified in
+[Privileged bridges](privileged-bridges.md). Notification
+events are metadata-only; the command reference lists the
+schemas.

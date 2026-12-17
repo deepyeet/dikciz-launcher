@@ -57,7 +57,7 @@ internal object DikcizUndoCommands {
         ),
         DikcizNativeCommands.Definition(
             TYPE_UNDO_LIST, "dikciz_undo_list",
-            "List undo journal entries (metadata only, never documents). Non-owners see only their own entries; " +
+            "List undo journal entries (metadata only, never documents), including privileged-domain (Shizuku facade) entries. Non-owners see only their own entries; " +
                 "the owner sees all. Includes per-partition evicted counts so lost history is visible. " +
                 "Explicit command.undoList grant only.",
             mapOf(
@@ -287,6 +287,16 @@ internal object DikcizUndoCommands {
     private fun undoList(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject {
         val journal = journal(context)
         var entries = journal.entries().filter { visible(it, actor) }
+        // T7: privileged-domain entries (private state, never in
+        // the config journal) merge into the same list with the
+        // same actor visibility.
+        DikcizPrivileged.attach(context)
+        var privileged = DikcizPrivileged.state().undoEntries.filter {
+            isOwner(actor) || it.actorLabel == actor?.effective?.label
+        }
+        request.optString("actor").takeIf { it.isNotEmpty() }?.let { filter ->
+            privileged = privileged.filter { it.actorLabel == filter }
+        }
         request.optString("actor").takeIf { it.isNotEmpty() }?.let { filter ->
             // The actor filter can only narrow the caller's visible set.
             entries = entries.filter { it.actorLabel == filter }
@@ -296,14 +306,17 @@ internal object DikcizUndoCommands {
         val evicted = journal.evictedCounts().filterKeys { partition ->
             isOwner(actor) || partition == partitionOf(actor)
         }
+        val merged = (entries.map { it.at to it.toJson() } +
+            privileged.map { it.at to it.metadataJson() })
+            .sortedByDescending { it.first }
         return JSONObject()
             .put(
                 "items",
-                JSONArray(entries.drop(offset).take(limit).map { it.toJson() }),
+                JSONArray(merged.drop(offset).take(limit).map { it.second }),
             )
-            .put("total", entries.size)
+            .put("total", merged.size)
             .put("offset", offset).put("limit", limit)
-            .put("hasMore", offset.toLong() + limit < entries.size)
+            .put("hasMore", offset.toLong() + limit < merged.size)
             .put(
                 "evictedCounts",
                 JSONObject().apply { evicted.forEach { (key, value) -> put(key, value) } },
@@ -323,7 +336,48 @@ internal object DikcizUndoCommands {
         ),
     )
 
+    private fun privilegedEntry(
+        context: Context,
+        undoId: String,
+        actor: DikcizActor?,
+    ): DikcizPrivileged.UndoEntry? {
+        DikcizPrivileged.attach(context)
+        val entry = DikcizPrivileged.undoEntry(undoId) ?: return null
+        return if (isOwner(actor) ||
+            entry.actorLabel == actor?.effective?.label
+        ) {
+            entry
+        } else {
+            null
+        }
+    }
+
     private fun undoPreview(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject {
+        privilegedEntry(context, request.getString("undoId"), actor)
+            ?.let { entry ->
+                val live = DikcizPrivilegedExecution
+                    .liveState(context, entry)
+                val currentRevision = live?.let { entry.revisionOf(it) }
+                return JSONObject()
+                    .put("undoId", entry.undoId)
+                    .put("entry", entry.metadataJson())
+                    .put("domain", "privileged")
+                    .put(
+                        "currentRevision",
+                        currentRevision ?: JSONObject.NULL,
+                    )
+                    .put(
+                        "appliesCleanly",
+                        currentRevision ==
+                            entry.revisionOf(entry.after),
+                    )
+                    .put(
+                        "diverged",
+                        currentRevision !=
+                            entry.revisionOf(entry.after),
+                    )
+                    .put("scopeNotes", scopeNotes())
+            }
         val entry = entryOrNotFound(context, request.getString("undoId"), actor)
         val current = currentDocument(context)
         val preimage = journal(context).preimage(entry)
@@ -355,6 +409,30 @@ internal object DikcizUndoCommands {
     }
 
     private fun undoApply(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject {
+        privilegedEntry(context, request.getString("undoId"), actor)
+            ?.let { entry ->
+                // Privileged undo authority: owner, or the entry's
+                // own actor still holding the operation grant.
+                val ownEntry =
+                    entry.actorLabel == actor?.effective?.label
+                val operationGrant = actor?.effective?.let {
+                    DikcizActorPipeline.allowsCommand(
+                        it, entry.operation, null,
+                    )
+                } == true
+                if (!isOwner(actor) && !(ownEntry && operationGrant)) {
+                    throw DikcizAutomationRequestException(
+                        "undo_privilege_denied",
+                        "Privileged undo requires the owner, or the " +
+                            "entry's actor still holding the " +
+                            "operation grant",
+                    )
+                }
+                return DikcizPrivilegedExecution.applyUndo(
+                    context, entry, actor,
+                    request.getString("expectedCurrentRevision"),
+                )
+            }
         val entry = entryOrNotFound(context, request.getString("undoId"), actor)
         if (entry.state !in setOf(
                 DikcizUndoJournal.STATE_COMMITTED, DikcizUndoJournal.STATE_RECOVERED,
