@@ -10,9 +10,9 @@ internal data class DikcizAppUsage(
 ) {
     companion object {
         const val WINDOW_DAYS = 7
-        private const val WINDOW_MILLISECONDS = WINDOW_DAYS * 24L * 60 * 60 * 1000
+        private const val DAY_MILLISECONDS = 24L * 60 * 60 * 1000
 
-        fun read(context: Context): DikcizAppUsage {
+        fun read(context: Context, windowDays: Int = WINDOW_DAYS): DikcizAppUsage {
             if (DikcizDeviceAccess.state(context, DikcizDeviceAccessRequirement.UsageAccess) !=
                 DikcizDeviceAccessState.Granted
             ) {
@@ -22,7 +22,7 @@ internal data class DikcizAppUsage(
                 ?: return DikcizAppUsage(false, "usage_service_unavailable", emptyMap())
             val now = System.currentTimeMillis()
             return try {
-                val usage = manager.queryAndAggregateUsageStats(now - WINDOW_MILLISECONDS, now)
+                val usage = manager.queryAndAggregateUsageStats(now - windowDays * DAY_MILLISECONDS, now)
                 DikcizAppUsage(true, null, usage.mapValues { it.value.totalTimeInForeground.coerceAtLeast(0) })
             } catch (_: SecurityException) {
                 DikcizAppUsage(false, "usage_access_required", emptyMap())

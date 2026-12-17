@@ -24,6 +24,15 @@ internal object DikcizCommandChoices {
         "bluetoothScan" to mapOf("mode" to listOf("ble", "classic")),
         "bluetoothGatt" to mapOf("action" to listOf("discover", "read", "write", "readDescriptor", "writeDescriptor", "observe")),
         "deviceConnectionExchange" to mapOf("action" to listOf("control", "bulk", "interrupt", "transceive", "readNdef", "writeNdef", "discover", "read", "write", "subscribe", "unsubscribe", "notifications")),
+        // Only the action/sort/type fields are enums: they are the selector
+        // fields explicit command.* grants are generated from. Secondary
+        // choices (axis, side, direction, displayStyle) stay description-only
+        // so grant combinations do not multiply.
+        "pageManage" to mapOf("action" to listOf("create", "delete", "rename", "move", "lock", "setHome")),
+        "widgetManage" to mapOf("action" to listOf("delete", "patch", "saveToLibrary")),
+        "providerManage" to mapOf("action" to listOf("add", "reconfigure")),
+        "appCatalogue" to mapOf("sort" to listOf("label", "foreground")),
+        "addWidget" to mapOf("widgetType" to listOf("html", "appGroup", "scriptDashboard")),
     )
 
     fun apply(tool: JSONObject) {

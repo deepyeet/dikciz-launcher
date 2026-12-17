@@ -450,7 +450,7 @@ internal object DikcizCustomApps {
             if (type in DikcizSensitiveCommands.ALL) {
                 DikcizNativeCommands.failure(
                     "capability_denied",
-                    "Custom apps cannot run shell, install, token or config-replace commands",
+                    "Custom apps cannot run shell, install, token, config-replace or launcher-management commands",
                 )
             }
             val cleanup = type == DikcizSensorStreams.STOP || type == DikcizCustomAppMotion.COMMAND && request.optString("action") == "stop" ||

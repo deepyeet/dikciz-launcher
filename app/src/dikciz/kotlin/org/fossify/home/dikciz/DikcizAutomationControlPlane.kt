@@ -553,20 +553,51 @@ internal class DikcizAutomationControlPlane(
 
     private fun validateAddWidget(request: JSONObject) {
         val widgetType = request.requireBoundedString(KEY_WIDGET_TYPE, MAXIMUM_SEMANTIC_ID_CHARACTERS)
+        if (widgetType !in SUPPORTED_ADD_WIDGET_TYPES) {
+            throw DikcizAutomationRequestException(
+                ERROR_VALIDATION_FAILED,
+                "widgetType must be html, appGroup, or scriptDashboard",
+            )
+        }
         if (request.has(KEY_PAGE_ID)) request.requireBoundedString(KEY_PAGE_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
-        if (widgetType != WIDGET_TYPE_APP_GROUP) {
-            if (request.has(KEY_COMPONENTS) || request.has(KEY_TITLE)) {
+        if (request.has(KEY_TITLE)) {
+            if (widgetType == WIDGET_TYPE_SCRIPT_DASHBOARD) {
                 throw DikcizAutomationRequestException(
                     ERROR_VALIDATION_FAILED,
-                    "components and title are only valid for appGroup",
+                    "title is only valid for html and appGroup",
+                )
+            }
+            validateWidgetTitle(request)
+        }
+        if (request.has(KEY_PACKAGE_ID)) {
+            if (widgetType != WIDGET_TYPE_HTML) {
+                throw DikcizAutomationRequestException(
+                    ERROR_VALIDATION_FAILED,
+                    "packageId is only valid for html template widgets",
+                )
+            }
+            request.requireBoundedString(KEY_PACKAGE_ID, MAXIMUM_PACKAGE_ID_CHARACTERS)
+        }
+        if (widgetType != WIDGET_TYPE_APP_GROUP) {
+            if (request.has(KEY_COMPONENTS)) {
+                throw DikcizAutomationRequestException(
+                    ERROR_VALIDATION_FAILED,
+                    "components is only valid for appGroup",
                 )
             }
             return
         }
-        if (request.has(KEY_TITLE)) {
-            val title = request.requireBoundedString(KEY_TITLE, HomeConfigStore.HARD_MAXIMUM_TITLE_CHARACTERS)
-            if ('\u0000' in title) throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "invalid app group title")
+        validateComponents(request)
+    }
+
+    private fun validateWidgetTitle(request: JSONObject) {
+        val title = request.requireBoundedString(KEY_TITLE, HomeConfigStore.HARD_MAXIMUM_TITLE_CHARACTERS)
+        if (title.isBlank() || title.any(Char::isISOControl)) {
+            throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "invalid widget title")
         }
+    }
+
+    private fun validateComponents(request: JSONObject) {
         val components = request.requireArray(KEY_COMPONENTS)
         if (components.length() !in AppGroupLimits.MINIMUM_COMPONENTS..AppGroupLimits.MAXIMUM_COMPONENTS) {
             throw DikcizAutomationRequestException(
@@ -576,15 +607,175 @@ internal class DikcizAutomationControlPlane(
         }
         val memberNames = mutableSetOf<ComponentName>()
         for (index in 0 until components.length()) {
-            val component = components.opt(index)
-            val name = (component as? String)
-                ?.takeIf { it.length <= MAXIMUM_COMPONENT_CHARACTERS && it.none(Char::isISOControl) }
-                ?.let(ComponentName::unflattenFromString)
-                ?.takeIf { it.packageName.isNotBlank() && it.className.isNotBlank() }
+            val name = parseComponent(components.opt(index))
                 ?: throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "components[$index] must be an Android component")
             if (!memberNames.add(name)) {
                 throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "components[$index] is a duplicate")
             }
+        }
+    }
+
+    private fun parseComponent(value: Any?): ComponentName? {
+        return (value as? String)
+            ?.takeIf { it.length <= MAXIMUM_COMPONENT_CHARACTERS && it.none(Char::isISOControl) }
+            ?.let(ComponentName::unflattenFromString)
+            ?.takeIf { it.packageName.isNotBlank() && it.className.isNotBlank() }
+    }
+
+    private fun JSONObject.requireOnlyFields(allowed: Set<String>, context: String) {
+        val unexpected = keys().asSequence()
+            .filter { it !in allowed && it !in setOf(KEY_REQUEST_ID, KEY_TYPE) }
+            .toList()
+        if (unexpected.isNotEmpty()) {
+            throw DikcizAutomationRequestException(
+                ERROR_VALIDATION_FAILED,
+                "$context does not accept field ${unexpected.first()}",
+            )
+        }
+    }
+
+    private fun JSONObject.requireBooleanField(key: String) {
+        if (opt(key) !is Boolean) {
+            throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "field $key must be a boolean")
+        }
+    }
+
+    private fun validatePageManage(request: JSONObject) {
+        val action = request.requireBoundedString(KEY_ACTION, MAXIMUM_ACTION_CHARACTERS)
+        when (action) {
+            ACTION_CREATE -> {
+                request.requireOnlyFields(setOf(KEY_ACTION, KEY_PAGE_ID, KEY_TITLE, KEY_AXIS, KEY_SIDE), "pageManage create")
+                if (request.has(KEY_PAGE_ID)) request.requireBoundedString(KEY_PAGE_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
+                if (request.has(KEY_TITLE)) validateWidgetTitle(request)
+                if (request.has(KEY_AXIS) && request.requireBoundedString(KEY_AXIS, MAXIMUM_ACTION_CHARACTERS) !in PAGE_AXES) {
+                    throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "axis must be horizontal or vertical")
+                }
+                if (request.has(KEY_SIDE) && request.requireBoundedString(KEY_SIDE, MAXIMUM_ACTION_CHARACTERS) !in PAGE_SIDES) {
+                    throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "side must be before or after")
+                }
+            }
+            ACTION_DELETE -> {
+                request.requireOnlyFields(setOf(KEY_ACTION, KEY_PAGE_ID, KEY_CONFIRM), "pageManage delete")
+                request.requireBoundedString(KEY_PAGE_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
+                if (request.has(KEY_CONFIRM)) request.requireBooleanField(KEY_CONFIRM)
+            }
+            ACTION_RENAME -> {
+                request.requireOnlyFields(setOf(KEY_ACTION, KEY_PAGE_ID, KEY_TITLE), "pageManage rename")
+                request.requireBoundedString(KEY_PAGE_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
+                validateWidgetTitle(request)
+            }
+            ACTION_MOVE -> {
+                request.requireOnlyFields(setOf(KEY_ACTION, KEY_PAGE_ID, KEY_DIRECTION), "pageManage move")
+                request.requireBoundedString(KEY_PAGE_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
+                if (request.requireBoundedString(KEY_DIRECTION, MAXIMUM_ACTION_CHARACTERS) !in PAGE_DIRECTIONS) {
+                    throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "direction must be left, right, up, or down")
+                }
+            }
+            ACTION_LOCK -> {
+                request.requireOnlyFields(setOf(KEY_ACTION, KEY_PAGE_ID, KEY_LOCKED), "pageManage lock")
+                request.requireBoundedString(KEY_PAGE_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
+                request.requireBooleanField(KEY_LOCKED)
+            }
+            ACTION_SET_HOME -> {
+                request.requireOnlyFields(setOf(KEY_ACTION, KEY_PAGE_ID), "pageManage setHome")
+                request.requireBoundedString(KEY_PAGE_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
+            }
+            else -> throw DikcizAutomationRequestException(
+                ERROR_VALIDATION_FAILED,
+                "action must be create, delete, rename, move, lock, or setHome",
+            )
+        }
+    }
+
+    private fun validateWidgetManage(request: JSONObject) {
+        val action = request.requireBoundedString(KEY_ACTION, MAXIMUM_ACTION_CHARACTERS)
+        when (action) {
+            ACTION_DELETE -> {
+                request.requireOnlyFields(setOf(KEY_ACTION, KEY_WIDGET_ADDRESS, KEY_CONFIRM), "widgetManage delete")
+                request.requireBoundedString(KEY_WIDGET_ADDRESS, MAXIMUM_SEMANTIC_ID_CHARACTERS)
+                if (request.has(KEY_CONFIRM)) request.requireBooleanField(KEY_CONFIRM)
+            }
+            ACTION_PATCH -> {
+                request.requireOnlyFields(
+                    setOf(
+                        KEY_ACTION, KEY_WIDGET_ADDRESS, KEY_TITLE, KEY_ENABLED, KEY_LOCKED, KEY_STYLE,
+                        KEY_COMPONENT, KEY_DISPLAY_STYLE, KEY_COMPONENTS,
+                    ),
+                    "widgetManage patch",
+                )
+                request.requireBoundedString(KEY_WIDGET_ADDRESS, MAXIMUM_SEMANTIC_ID_CHARACTERS)
+                val patchFields = listOf(
+                    KEY_TITLE, KEY_ENABLED, KEY_LOCKED, KEY_STYLE,
+                    KEY_COMPONENT, KEY_DISPLAY_STYLE, KEY_COMPONENTS,
+                ).filter(request::has)
+                if (patchFields.isEmpty()) {
+                    throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "patch requires at least one field to change")
+                }
+                if (request.has(KEY_TITLE)) validateWidgetTitle(request)
+                if (request.has(KEY_ENABLED)) request.requireBooleanField(KEY_ENABLED)
+                if (request.has(KEY_LOCKED)) request.requireBooleanField(KEY_LOCKED)
+                if (request.has(KEY_STYLE) && !request.isNull(KEY_STYLE)) request.requireObject(KEY_STYLE)
+                if (request.has(KEY_COMPONENT) && parseComponent(request.opt(KEY_COMPONENT)) == null) {
+                    throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "component must be an Android component")
+                }
+                if (request.has(KEY_DISPLAY_STYLE) &&
+                    request.requireBoundedString(KEY_DISPLAY_STYLE, MAXIMUM_ACTION_CHARACTERS) !in APP_DISPLAY_STYLES
+                ) {
+                    throw DikcizAutomationRequestException(
+                        ERROR_VALIDATION_FAILED,
+                        "displayStyle must be iconLabel, button, or buttonIconLabel",
+                    )
+                }
+                if (request.has(KEY_COMPONENTS)) validateComponents(request)
+            }
+            ACTION_SAVE_TO_LIBRARY -> {
+                request.requireOnlyFields(
+                    setOf(KEY_ACTION, KEY_WIDGET_ADDRESS, KEY_PACKAGE_ID, KEY_CONFIRM),
+                    "widgetManage saveToLibrary",
+                )
+                request.requireBoundedString(KEY_WIDGET_ADDRESS, MAXIMUM_SEMANTIC_ID_CHARACTERS)
+                request.requireBoundedString(KEY_PACKAGE_ID, MAXIMUM_PACKAGE_ID_CHARACTERS)
+                if (request.has(KEY_CONFIRM)) request.requireBooleanField(KEY_CONFIRM)
+            }
+            else -> throw DikcizAutomationRequestException(
+                ERROR_VALIDATION_FAILED,
+                "action must be delete, patch, or saveToLibrary",
+            )
+        }
+    }
+
+    private fun validateProviderManage(request: JSONObject) {
+        val action = request.requireBoundedString(KEY_ACTION, MAXIMUM_ACTION_CHARACTERS)
+        when (action) {
+            ACTION_ADD -> {
+                request.requireOnlyFields(setOf(KEY_ACTION, KEY_PROVIDER, KEY_PAGE_ID, KEY_TITLE), "providerManage add")
+                if (parseComponent(request.opt(KEY_PROVIDER)) == null) {
+                    throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "provider must be an Android component")
+                }
+                if (request.has(KEY_PAGE_ID)) request.requireBoundedString(KEY_PAGE_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
+                if (request.has(KEY_TITLE)) validateWidgetTitle(request)
+            }
+            ACTION_RECONFIGURE -> {
+                request.requireOnlyFields(setOf(KEY_ACTION, KEY_WIDGET_ADDRESS), "providerManage reconfigure")
+                request.requireBoundedString(KEY_WIDGET_ADDRESS, MAXIMUM_SEMANTIC_ID_CHARACTERS)
+            }
+            else -> throw DikcizAutomationRequestException(
+                ERROR_VALIDATION_FAILED,
+                "action must be add or reconfigure",
+            )
+        }
+    }
+
+    private fun validateCataloguePaging(request: JSONObject, allowSort: Boolean) {
+        if (request.has(KEY_QUERY)) {
+            request.requireBoundedString(KEY_QUERY, MAXIMUM_APP_QUERY_CHARACTERS)
+        }
+        if (request.has(KEY_OFFSET)) request.requireBoundedInt(KEY_OFFSET, 0, MAXIMUM_CATALOGUE_OFFSET)
+        if (request.has(KEY_LIMIT)) request.requireBoundedInt(KEY_LIMIT, 1, MAXIMUM_CATALOGUE_LIMIT)
+        if (allowSort && request.has(KEY_SORT) &&
+            request.requireBoundedString(KEY_SORT, MAXIMUM_ACTION_CHARACTERS) !in APP_CATALOGUE_SORTS
+        ) {
+            throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "sort must be label or foreground")
         }
     }
 
@@ -609,6 +800,16 @@ internal class DikcizAutomationControlPlane(
 
             TYPE_SELECT_PAGE -> request.requireBoundedString(KEY_PAGE_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
             TYPE_ADD_WIDGET -> validateAddWidget(request)
+            TYPE_PAGE_MANAGE -> validatePageManage(request)
+            TYPE_WIDGET_MANAGE -> validateWidgetManage(request)
+            TYPE_PROVIDER_MANAGE -> validateProviderManage(request)
+            TYPE_THEME_APPLY -> request.requireBoundedString(KEY_THEME_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
+            TYPE_LAUNCHER_CATALOGUE -> Unit
+            TYPE_PROVIDER_CATALOGUE -> validateCataloguePaging(request, allowSort = false)
+            TYPE_CONFIG_VALIDATE -> request.requireObject(KEY_CONFIG)
+            DikcizDeviceInspection.TYPE_RESTART -> {
+                if (request.has(KEY_SAFE_MODE)) request.requireBooleanField(KEY_SAFE_MODE)
+            }
 
             TYPE_GRID_SET -> {
                 request.requireBoundedInt(
@@ -685,8 +886,9 @@ internal class DikcizAutomationControlPlane(
             }
             DikcizPermissionRequests.TYPE_REQUEST -> DikcizPermissionRequests.requirement(request)
             TYPE_APP_CATALOGUE -> {
-                if (request.has(KEY_QUERY)) {
-                    request.requireBoundedString(KEY_QUERY, MAXIMUM_APP_QUERY_CHARACTERS)
+                validateCataloguePaging(request, allowSort = true)
+                if (request.has(KEY_WINDOW_DAYS)) {
+                    request.requireBoundedInt(KEY_WINDOW_DAYS, MINIMUM_USAGE_WINDOW_DAYS, MAXIMUM_USAGE_WINDOW_DAYS)
                 }
             }
             TYPE_APP_ACTION -> {
@@ -1294,6 +1496,46 @@ internal class DikcizAutomationControlPlane(
         const val KEY_WIDGET_ADDRESS = "widgetAddress"
         const val KEY_WIDGET_TYPE = "widgetType"
         const val KEY_TITLE = "title"
+        const val KEY_CONFIRM = "confirm"
+        const val KEY_LOCKED = "locked"
+        const val KEY_ENABLED = "enabled"
+        const val KEY_AXIS = "axis"
+        const val KEY_SIDE = "side"
+        const val KEY_DIRECTION = "direction"
+        const val KEY_PACKAGE_ID = "packageId"
+        const val KEY_THEME_ID = "themeId"
+        const val KEY_PROVIDER = "provider"
+        const val KEY_STYLE = "style"
+        const val KEY_DISPLAY_STYLE = "displayStyle"
+        const val KEY_OFFSET = "offset"
+        const val KEY_LIMIT = "limit"
+        const val KEY_SORT = "sort"
+        const val KEY_WINDOW_DAYS = "windowDays"
+        const val KEY_SAFE_MODE = "safeMode"
+        const val ACTION_CREATE = "create"
+        const val ACTION_DELETE = "delete"
+        const val ACTION_RENAME = "rename"
+        const val ACTION_MOVE = "move"
+        const val ACTION_LOCK = "lock"
+        const val ACTION_SET_HOME = "setHome"
+        const val ACTION_PATCH = "patch"
+        const val ACTION_SAVE_TO_LIBRARY = "saveToLibrary"
+        const val ACTION_ADD = "add"
+        const val ACTION_RECONFIGURE = "reconfigure"
+        const val WIDGET_TYPE_HTML = "html"
+        const val WIDGET_TYPE_SCRIPT_DASHBOARD = "scriptDashboard"
+        const val MAXIMUM_ACTION_CHARACTERS = 32
+        const val MAXIMUM_PACKAGE_ID_CHARACTERS = 80
+        const val MAXIMUM_CATALOGUE_OFFSET = 100_000
+        const val MAXIMUM_CATALOGUE_LIMIT = 512
+        const val MINIMUM_USAGE_WINDOW_DAYS = 1
+        const val MAXIMUM_USAGE_WINDOW_DAYS = 90
+        val SUPPORTED_ADD_WIDGET_TYPES = setOf(WIDGET_TYPE_HTML, WIDGET_TYPE_APP_GROUP, WIDGET_TYPE_SCRIPT_DASHBOARD)
+        val PAGE_AXES = setOf("horizontal", "vertical")
+        val PAGE_SIDES = setOf("before", "after")
+        val PAGE_DIRECTIONS = setOf("left", "right", "up", "down")
+        val APP_DISPLAY_STYLES = setOf("iconLabel", "button", "buttonIconLabel")
+        val APP_CATALOGUE_SORTS = setOf("label", "foreground")
         const val WIDGET_TYPE_APP_GROUP = "appGroup"
         const val KEY_NODES = "nodes"
         const val KEY_FOUND = "found"
@@ -1376,6 +1618,13 @@ internal class DikcizAutomationControlPlane(
         const val TYPE_WAIT_FOR = "waitFor"
         const val TYPE_WIDGET_GET = "widgetGet"
         const val TYPE_WIDGET_MOVE = "widgetMove"
+        const val TYPE_PAGE_MANAGE = "pageManage"
+        const val TYPE_WIDGET_MANAGE = "widgetManage"
+        const val TYPE_THEME_APPLY = "themeApply"
+        const val TYPE_LAUNCHER_CATALOGUE = "launcherCatalogue"
+        const val TYPE_PROVIDER_CATALOGUE = "providerCatalogue"
+        const val TYPE_PROVIDER_MANAGE = "providerManage"
+        const val TYPE_CONFIG_VALIDATE = "configValidate"
         const val TYPE_WIDGET_RESIZE = "widgetResize"
         const val UI_THREAD_TIMEOUT_MILLISECONDS = 5_000L
         const val OUTCOME_FAILED = "failed"
@@ -1399,6 +1648,15 @@ internal class DikcizAutomationControlPlane(
             TYPE_INTENT to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_INTENT_TYPE, KEY_ACTION),
             TYPE_ACCESSIBILITY_ACTION to ACCESSIBILITY_ACTION_REQUIRED_KEYS,
             TYPE_APP_CATALOGUE to APP_CATALOGUE_REQUIRED_KEYS,
+            TYPE_ADD_WIDGET to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_WIDGET_TYPE),
+            TYPE_PAGE_MANAGE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION),
+            TYPE_WIDGET_MANAGE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION),
+            TYPE_PROVIDER_MANAGE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION),
+            TYPE_THEME_APPLY to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_THEME_ID),
+            TYPE_LAUNCHER_CATALOGUE to setOf(KEY_REQUEST_ID, KEY_TYPE),
+            TYPE_PROVIDER_CATALOGUE to setOf(KEY_REQUEST_ID, KEY_TYPE),
+            TYPE_CONFIG_VALIDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_CONFIG),
+            DikcizDeviceInspection.TYPE_RESTART to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_SAFE_MODE),
             DikcizShellStreams.TYPE_START to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_COMMAND),
             DikcizShellStreams.TYPE_STOP to setOf(KEY_REQUEST_ID, KEY_TYPE, DikcizShellStreams.KEY_STREAM_ID),
             TYPE_SHELL to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_COMMAND),
@@ -1411,7 +1669,7 @@ internal class DikcizAutomationControlPlane(
             DikcizDeviceInspection.TYPE_RESTART to setOf(KEY_REQUEST_ID, KEY_TYPE),
             DikcizDeviceInspection.TYPE_LAUNCHER_HANDOFF to setOf(KEY_REQUEST_ID, KEY_TYPE, DikcizDeviceInspection.KEY_PACKAGE_NAME),
             TYPE_ACCESSIBILITY_SNAPSHOT to setOf(KEY_REQUEST_ID, KEY_TYPE),
-            TYPE_APP_CATALOGUE to APP_CATALOGUE_REQUIRED_KEYS + KEY_QUERY,
+            TYPE_APP_CATALOGUE to APP_CATALOGUE_REQUIRED_KEYS + setOf(KEY_QUERY, KEY_OFFSET, KEY_LIMIT, KEY_SORT, KEY_WINDOW_DAYS),
             TYPE_APP_ACTION to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION, KEY_COMPONENT),
             TYPE_ACCESSIBILITY_ACTION to ACCESSIBILITY_ACTION_REQUIRED_KEYS + KEY_TEXT,
             TYPE_SNAPSHOT to setOf(KEY_REQUEST_ID, KEY_TYPE),
@@ -1455,8 +1713,24 @@ internal class DikcizAutomationControlPlane(
             TYPE_HOME_GET to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_WIDGET_GET to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_WIDGET_ADDRESS),
             TYPE_ADD_WIDGET to setOf(
-                KEY_REQUEST_ID, KEY_TYPE, KEY_WIDGET_TYPE, KEY_PAGE_ID, KEY_TITLE, KEY_COMPONENTS,
+                KEY_REQUEST_ID, KEY_TYPE, KEY_WIDGET_TYPE, KEY_PAGE_ID, KEY_TITLE, KEY_COMPONENTS, KEY_PACKAGE_ID,
             ),
+            TYPE_PAGE_MANAGE to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION, KEY_PAGE_ID, KEY_TITLE,
+                KEY_AXIS, KEY_SIDE, KEY_DIRECTION, KEY_LOCKED, KEY_CONFIRM,
+            ),
+            TYPE_WIDGET_MANAGE to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION, KEY_WIDGET_ADDRESS, KEY_CONFIRM, KEY_TITLE,
+                KEY_ENABLED, KEY_LOCKED, KEY_STYLE, KEY_COMPONENT, KEY_DISPLAY_STYLE,
+                KEY_COMPONENTS, KEY_PACKAGE_ID,
+            ),
+            TYPE_THEME_APPLY to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_THEME_ID),
+            TYPE_LAUNCHER_CATALOGUE to setOf(KEY_REQUEST_ID, KEY_TYPE),
+            TYPE_PROVIDER_CATALOGUE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_QUERY, KEY_OFFSET, KEY_LIMIT),
+            TYPE_PROVIDER_MANAGE to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION, KEY_PROVIDER, KEY_PAGE_ID, KEY_TITLE, KEY_WIDGET_ADDRESS,
+            ),
+            TYPE_CONFIG_VALIDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_CONFIG),
             TYPE_GRID_SET to setOf(
                 KEY_REQUEST_ID,
                 KEY_TYPE,

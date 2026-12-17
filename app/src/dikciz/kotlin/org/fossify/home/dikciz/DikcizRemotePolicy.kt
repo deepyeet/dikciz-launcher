@@ -61,6 +61,9 @@ internal object DikcizRemotePolicy {
     const val PERMISSION_WIFI_READ = "wifi.read"
     const val PERMISSION_USB_READ = "usb.read"
     const val PERMISSION_NFC_READ = "nfc.read"
+    const val PERMISSION_LAUNCHER_READ = "launcher.read"
+    const val PERMISSION_LAUNCHER_EDIT = "launcher.edit"
+    const val PERMISSION_LAUNCHER_SAFE_MODE = "launcher.safeMode"
     const val ACTION_CATALOG = "catalog"
     const val ACTION_LIST = "list"
     const val ACTION_CREATE = "create"
@@ -122,6 +125,14 @@ internal object DikcizRemotePolicy {
         grant(PERMISSION_WIFI_READ, "Read Wi-Fi networks", "Read cached Wi-Fi networks and request a bounded fresh scan.", "dikciz_wifi_scan_results", "dikciz_wifi_scan"),
         grant(PERMISSION_USB_READ, "Read USB inventory", "Read attached USB device and interface metadata.", "dikciz_usb_devices"),
         grant(PERMISSION_NFC_READ, "Read NFC tags", "Read NFC status and bounded presented-tag data. No writes or raw transactions.", "dikciz_nfc_status", "dikciz_nfc_read"),
+        grant(PERMISSION_LAUNCHER_READ, "Read launcher structure", "Read the page map, individual widgets, the launcher catalogue (widget packages, themes, fonts, wallpapers), the Android provider-widget catalogue and the app catalogue, and dry-run validate a configuration document. Does not read the full configuration document, screenshots or the semantic UI tree.",
+            "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue", "dikciz_app_catalogue", "dikciz_config_validate"),
+        grant(PERMISSION_LAUNCHER_EDIT, "Edit launcher structure", "Everything launcher.read permits, plus page management (create, delete, rename, move, lock, set home), widget management (delete, patch, save HTML widgets to the library), adding/moving/resizing widgets, grid changes, page selection, theme application and provider-widget add/reconfigure. Provider add may ask the phone owner to approve binding or configuration. Does not permit configuration replace/seed/reset, tap or other UI injection, shell, app uninstall or other app actions, restart or safe-mode entry; those need their own explicit grants.",
+            "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue", "dikciz_app_catalogue", "dikciz_config_validate",
+            "dikciz_page_manage", "dikciz_widget_manage", "dikciz_theme_apply", "dikciz_provider_manage",
+            "dikciz_add_widget", "dikciz_grid_set", "dikciz_widget_move", "dikciz_widget_resize", "dikciz_select_page"),
+        grant(PERMISSION_LAUNCHER_SAFE_MODE, "Restart into safe mode", "Restart Frecency into safe mode only (restart with safeMode true). Does not permit a plain restart, leaving safe mode, or any other operation; a plain restart needs the explicit command.restart grant.",
+            "dikciz_restart"),
     )
     val GRANTS: List<Grant> by lazy { BASE_GRANTS + DikcizRemoteCapabilities.entries.map { it.grant() } }
     val PERMISSION_IDS: Set<String> by lazy { GRANTS.map { it.id }.toSet() }
@@ -215,6 +226,17 @@ internal object DikcizRemotePolicy {
     private fun permitsSingle(access: DikcizRemoteAccess, type: String, request: JSONObject?): Boolean {
         if (access.isOwner) return true
         val tool = DikcizMcpControlPlane.toolNameForCommand(type) ?: return false
+        if (tool == "dikciz_restart") {
+            // Safe-mode entry is its own explicit grant, separate from a
+            // plain restart and never part of launcher.edit. A null request
+            // is catalogue visibility: either grant may see the tool.
+            val explicitRestart = DikcizRemoteCapabilities.permits(access, type, request)
+            return when {
+                request == null -> explicitRestart || PERMISSION_LAUNCHER_SAFE_MODE in access.permissions
+                request.optBoolean("safeMode") -> PERMISSION_LAUNCHER_SAFE_MODE in access.permissions
+                else -> explicitRestart
+            }
+        }
         if (DikcizRemoteCapabilities.permits(access, type, request)) return true
         val general = tool in BASE_TOOLS || BASE_GRANTS.any { it.id in access.permissions && tool in it.tools }
         return when (tool) {
@@ -265,6 +287,11 @@ internal object DikcizRemotePolicy {
                 tool.put("description", if (name == "dikciz_file_manage") {
                     "Read file metadata or search accessible files. Only stat and search are permitted by this token. Protected credential paths remain inaccessible."
                 } else "Read current native call state. This token permits action state only. Android permissions still apply.")
+            }
+            if (name == "dikciz_restart" && PERMISSION_LAUNCHER_SAFE_MODE in access.permissions &&
+                !DikcizRemoteCapabilities.permits(access, type, JSONObject())
+            ) {
+                tool.put("description", "Restart Frecency into safe mode. This token permits safeMode true only; a plain restart is denied. Reconnect and verify safeMode through dikciz_control_status.")
             }
             if (name == "dikciz_sim_list" && !mayReadSimNumbers(access)) {
                 tool.put("description", "Read active SIM subscription selection metadata with pagination. This token cannot read own phone numbers or request their permission. READ_PHONE_STATE is required.")

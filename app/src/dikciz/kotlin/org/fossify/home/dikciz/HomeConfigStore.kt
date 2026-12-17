@@ -468,6 +468,32 @@ internal class HomeConfigStore(
     ): Boolean = serializeConfiguration(first.withoutRuntimeState()) ==
         serializeConfiguration(second.withoutRuntimeState())
 
+    /**
+     * Dry-run validation of a complete configuration document: the same
+     * strict parse, model validation and size limits [replaceConfigurationDocument]
+     * applies, without saving or touching the running home. Storage access
+     * is not required, so this also works while safe mode or a storage
+     * error blocks the saved configuration.
+     */
+    fun validateConfigurationDocument(document: JSONObject): HomeConfiguration {
+        val serializedConfiguration = document.toString(JSON_INDENTATION_SPACES)
+        if (serializedConfiguration.toByteArray(StandardCharsets.UTF_8).size > MAXIMUM_CONFIGURATION_DOCUMENT_BYTES) {
+            throw HomeConfigException(
+                "$CONFIGURATION_FILE_NAME exceeds the $MAXIMUM_CONFIGURATION_DOCUMENT_BYTES-byte recovery limit",
+            )
+        }
+        val configuration = parseConfiguration(serializedConfiguration)
+        validateConfiguration(configuration)
+        if (serializeConfiguration(configuration).toByteArray(StandardCharsets.UTF_8).size >
+            configuration.limits.maxConfigBytes
+        ) {
+            throw HomeConfigException(
+                "$CONFIGURATION_FILE_NAME exceeds its configured maxConfigBytes limit",
+            )
+        }
+        return configuration
+    }
+
     fun replaceConfigurationDocument(document: JSONObject): HomeConfiguration {
         requireSharedStorageAccess()
         val serializedConfiguration = document.toString(JSON_INDENTATION_SPACES)

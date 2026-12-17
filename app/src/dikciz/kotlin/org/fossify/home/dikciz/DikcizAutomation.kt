@@ -254,6 +254,7 @@ internal enum class DikcizAutomationActionCapability(
     CommandInstall("commandInstall"),
     CommandTokens("commandTokens"),
     CommandConfig("commandConfig"),
+    CommandLauncher("commandLauncher"),
     ;
 
     companion object {
@@ -272,13 +273,21 @@ internal object DikcizSensitiveCommands {
     val INSTALL = setOf("apkInstall", "apkInstallSet", "apkInstallCancel", "apkInstallStatus")
     val TOKENS = setOf("remoteTokens", "remoteAuthEnable", "remoteAuthDisable")
     val CONFIG = setOf("configReplace", "configSeed", "reset")
-    val ALL = SHELL + INSTALL + TOKENS + CONFIG
+    // Launcher-structure mutations: page/widget/theme/provider management
+    // and restart (including safe-mode entry). A script needs the explicit
+    // commandLauncher policy grant; HTML widgets and custom apps, which
+    // have no grant mechanism, are denied outright on their bridges.
+    val LAUNCHER = setOf(
+        "pageManage", "widgetManage", "themeApply", "providerManage", "restart",
+    )
+    val ALL = SHELL + INSTALL + TOKENS + CONFIG + LAUNCHER
 
     fun requiredGrant(type: String): DikcizAutomationActionCapability? = when (type) {
         in SHELL -> DikcizAutomationActionCapability.CommandShell
         in INSTALL -> DikcizAutomationActionCapability.CommandInstall
         in TOKENS -> DikcizAutomationActionCapability.CommandTokens
         in CONFIG -> DikcizAutomationActionCapability.CommandConfig
+        in LAUNCHER -> DikcizAutomationActionCapability.CommandLauncher
         else -> null
     }
 }

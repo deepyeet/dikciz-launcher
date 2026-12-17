@@ -193,6 +193,9 @@ internal object DikcizControlStatus {
             DikcizAutomationControlPlane.TYPE_UI_DUMP,
             DikcizAutomationControlPlane.TYPE_WAIT_FOR,
             DikcizAutomationControlPlane.TYPE_WIDGET_GET,
+            DikcizAutomationControlPlane.TYPE_LAUNCHER_CATALOGUE,
+            DikcizAutomationControlPlane.TYPE_PROVIDER_CATALOGUE,
+            DikcizAutomationControlPlane.TYPE_CONFIG_VALIDATE,
             -> SIDE_EFFECT_READ
 
             DikcizAutomationControlPlane.TYPE_APP_ACTION,

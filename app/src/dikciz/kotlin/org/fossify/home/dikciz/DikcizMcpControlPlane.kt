@@ -1349,11 +1349,17 @@ internal class DikcizMcpControlPlane(
             DikcizDeviceInspection.TYPE_DEVICE_INFO to emptySet(),
             DikcizDeviceInspection.TYPE_DISPLAY_SCREENSHOT to emptySet(),
             DikcizDeviceInspection.TYPE_PACKAGE_INFO to setOf(DikcizDeviceInspection.KEY_PACKAGE_NAME),
-            DikcizDeviceInspection.TYPE_RESTART to emptySet(),
+            DikcizDeviceInspection.TYPE_RESTART to setOf(
+                DikcizAutomationControlPlane.KEY_SAFE_MODE,
+            ),
             DikcizDeviceInspection.TYPE_LAUNCHER_HANDOFF to setOf(DikcizDeviceInspection.KEY_PACKAGE_NAME),
             DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_SNAPSHOT to emptySet(),
             DikcizAutomationControlPlane.TYPE_APP_CATALOGUE to setOf(
                 DikcizAutomationControlPlane.KEY_QUERY,
+                DikcizAutomationControlPlane.KEY_OFFSET,
+                DikcizAutomationControlPlane.KEY_LIMIT,
+                DikcizAutomationControlPlane.KEY_SORT,
+                DikcizAutomationControlPlane.KEY_WINDOW_DAYS,
             ),
             DikcizAutomationControlPlane.TYPE_APP_ACTION to APP_ACTION_REQUIRED_ARGUMENT_KEYS,
             DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_ACTION to setOf(
@@ -1424,6 +1430,49 @@ internal class DikcizMcpControlPlane(
                 DikcizAutomationControlPlane.KEY_PAGE_ID,
                 DikcizAutomationControlPlane.KEY_TITLE,
                 DikcizAutomationControlPlane.KEY_COMPONENTS,
+                DikcizAutomationControlPlane.KEY_PACKAGE_ID,
+            ),
+            DikcizAutomationControlPlane.TYPE_PAGE_MANAGE to setOf(
+                DikcizAutomationControlPlane.KEY_ACTION,
+                DikcizAutomationControlPlane.KEY_PAGE_ID,
+                DikcizAutomationControlPlane.KEY_TITLE,
+                DikcizAutomationControlPlane.KEY_AXIS,
+                DikcizAutomationControlPlane.KEY_SIDE,
+                DikcizAutomationControlPlane.KEY_DIRECTION,
+                DikcizAutomationControlPlane.KEY_LOCKED,
+                DikcizAutomationControlPlane.KEY_CONFIRM,
+            ),
+            DikcizAutomationControlPlane.TYPE_WIDGET_MANAGE to setOf(
+                DikcizAutomationControlPlane.KEY_ACTION,
+                DikcizAutomationControlPlane.KEY_WIDGET_ADDRESS,
+                DikcizAutomationControlPlane.KEY_CONFIRM,
+                DikcizAutomationControlPlane.KEY_TITLE,
+                DikcizAutomationControlPlane.KEY_ENABLED,
+                DikcizAutomationControlPlane.KEY_LOCKED,
+                DikcizAutomationControlPlane.KEY_STYLE,
+                DikcizAutomationControlPlane.KEY_COMPONENT,
+                DikcizAutomationControlPlane.KEY_DISPLAY_STYLE,
+                DikcizAutomationControlPlane.KEY_COMPONENTS,
+                DikcizAutomationControlPlane.KEY_PACKAGE_ID,
+            ),
+            DikcizAutomationControlPlane.TYPE_THEME_APPLY to setOf(
+                DikcizAutomationControlPlane.KEY_THEME_ID,
+            ),
+            DikcizAutomationControlPlane.TYPE_LAUNCHER_CATALOGUE to emptySet(),
+            DikcizAutomationControlPlane.TYPE_PROVIDER_CATALOGUE to setOf(
+                DikcizAutomationControlPlane.KEY_QUERY,
+                DikcizAutomationControlPlane.KEY_OFFSET,
+                DikcizAutomationControlPlane.KEY_LIMIT,
+            ),
+            DikcizAutomationControlPlane.TYPE_PROVIDER_MANAGE to setOf(
+                DikcizAutomationControlPlane.KEY_ACTION,
+                DikcizAutomationControlPlane.KEY_PROVIDER,
+                DikcizAutomationControlPlane.KEY_PAGE_ID,
+                DikcizAutomationControlPlane.KEY_TITLE,
+                DikcizAutomationControlPlane.KEY_WIDGET_ADDRESS,
+            ),
+            DikcizAutomationControlPlane.TYPE_CONFIG_VALIDATE to setOf(
+                DikcizAutomationControlPlane.KEY_CONFIG,
             ),
             DikcizAutomationControlPlane.TYPE_GRID_SET to setOf(
                 DikcizAutomationControlPlane.KEY_COLUMNS,
@@ -1492,6 +1541,13 @@ internal class DikcizMcpControlPlane(
             TOOL_WIDGET_MOVE to DikcizAutomationControlPlane.TYPE_WIDGET_MOVE,
             TOOL_WIDGET_RESIZE to DikcizAutomationControlPlane.TYPE_WIDGET_RESIZE,
             TOOL_HTML_WIDGET_RENDERER_CRASH to DikcizAutomationControlPlane.TYPE_HTML_WIDGET_RENDERER_CRASH,
+            "dikciz_page_manage" to DikcizAutomationControlPlane.TYPE_PAGE_MANAGE,
+            "dikciz_widget_manage" to DikcizAutomationControlPlane.TYPE_WIDGET_MANAGE,
+            "dikciz_theme_apply" to DikcizAutomationControlPlane.TYPE_THEME_APPLY,
+            "dikciz_launcher_catalogue" to DikcizAutomationControlPlane.TYPE_LAUNCHER_CATALOGUE,
+            "dikciz_provider_catalogue" to DikcizAutomationControlPlane.TYPE_PROVIDER_CATALOGUE,
+            "dikciz_provider_manage" to DikcizAutomationControlPlane.TYPE_PROVIDER_MANAGE,
+            "dikciz_config_validate" to DikcizAutomationControlPlane.TYPE_CONFIG_VALIDATE,
         ) + DikcizFileCommands.TOOLS + DikcizNativeCommands.TOOLS
         private val FILE_FIELD_DESCRIPTIONS = mapOf(
             DikcizFileCommands.KEY_PATH to "Absolute filesystem path, using Android permissions granted to Frecency.",
@@ -1518,13 +1574,14 @@ internal class DikcizMcpControlPlane(
             ToolDefinition("dikciz_display_screenshot", "Capture the Android display", "Capture the visible Android display, including other apps, through owner-enabled Accessibility on Android 11+. Secure windows and system rate limits still apply.", emptyList(), true),
             ToolDefinition("dikciz_device_info", "Inspect Android and Frecency", "Read the running package, version, process and launcher instance, plus Android device information.", emptyList(), true),
             ToolDefinition("dikciz_package_info", "Inspect an installed package", "Read installed version and launch component through Android PackageManager without shell privileges.", listOf(packageNameArgument()), true),
-            ToolDefinition("dikciz_restart", "Restart Frecency", "Acknowledge, then recreate the launcher and listeners without killing the process or changing saved configuration. Reconnect and verify a new instanceId through dikciz_device_info.", emptyList(), false),
+            ToolDefinition("dikciz_restart", "Restart Frecency", "Acknowledge, then recreate the launcher and listeners without killing the process or changing saved configuration. Reconnect and verify a new instanceId through dikciz_device_info. safeMode true restarts into safe mode (bundled home page only, mutations blocked except recovery) and needs the explicit launcher.safeMode grant; a plain restart, including leaving safe mode with safeMode false, needs the explicit command.restart grant. Neither is part of launcher.edit.", listOf(safeModeArgument()), false),
             ToolDefinition("dikciz_accessibility_snapshot", "Read current Android app", "Read a bounded snapshot of the active Android accessibility tree. The owner must first enable Frecency cross-app automation in Android Accessibility settings.", emptyList(), true),
             ToolDefinition("dikciz_accessibility_action", "Act on current Android app", "Run one supported action on a node from an unexpired accessibility snapshot.", listOf(accessibilitySnapshotIDArgument(), accessibilityNodeIDArgument(), accessibilityActionArgument(), optionalAccessibilityTextArgument()), false),
             ToolDefinition("dikciz_snapshot", "Frecency UI snapshot", "Read the current semantic launcher UI tree.", emptyList(), true),
             ToolDefinition("dikciz_config_get", "Read Frecency configuration", "Read the complete validated Frecency configuration document.", emptyList(), true),
             ToolDefinition("dikciz_config_replace", "Replace Frecency configuration", "Validate, atomically save, and reload a complete Frecency configuration document.", listOf(configArgument()), false),
             ToolDefinition("dikciz_config_seed", "Seed Frecency configuration", "Validate, atomically save, and reload a complete Frecency configuration document before scripted launcher use.", listOf(configArgument()), false),
+            ToolDefinition("dikciz_config_validate", "Validate Frecency configuration", "Dry-run the strict configuration parse and validation used by configReplace, without saving, rendering or activating anything. Returns valid with page/widget/script counts, or a configuration_invalid error. Works in safe mode and while storage access blocks the saved configuration.", listOf(configArgument()), true),
             ToolDefinition("dikciz_automation_service_sync", "Sync Frecency automation service", "Re-evaluate the current automation policy and ask the private Android service to reload its public configuration.", emptyList(), false),
             ToolDefinition("dikciz_automation_status", "Read Frecency automation status", "Read typed automation capabilities, event requirements, available sensors, and relevant Android access state.", emptyList(), true),
             ToolDefinition("dikciz_automation_trigger", "Trigger Frecency automation script", "Queue one fixed manual event for an enabled configured script with a matching policy and subscription.", listOf(scriptIDArgument()), false),
@@ -1546,7 +1603,7 @@ internal class DikcizMcpControlPlane(
             ToolDefinition("dikciz_set_text", "Set Frecency text input", "Set an editable text input or text widget by semantic ID.", listOf(semanticIDArgument(), textArgument()), false),
             ToolDefinition("dikciz_launch_app", "Launch Frecency app widget", "Launch an explicit app widget by semantic ID.", listOf(semanticIDArgument()), false),
             ToolDefinition(TOOL_OPEN_AUTOMATION_SETUP, "Open Frecency automation setup", "Open the native Frecency Automation access sheet so the phone owner can grant the Android access a denied action needs.", emptyList(), false),
-            ToolDefinition(TOOL_APP_CATALOGUE, "List launchable Android apps", "List the launcher app catalogue with stable semantic IDs, human labels, package names, and components, plus the supported app actions. An optional query filters on label and package name.", listOf(optionalAppQueryArgument()), true),
+            ToolDefinition(TOOL_APP_CATALOGUE, "List launchable Android apps", "List the launcher app catalogue with stable semantic IDs, human labels, package names, and components, plus the supported app actions. Optional query filters on label and package name. offset/limit page the result (follow nextOffset while hasMore); entryCount is the full match count. sort is label (default) or foreground (descending foregroundMilliseconds over windowDays, default 7; falls back to label order with null values when usage access is missing).", listOf(optionalAppQueryArgument(), catalogueOffsetArgument(), catalogueLimitArgument(), appCatalogueSortArgument(), usageWindowDaysArgument()), true),
             ToolDefinition(TOOL_APP_ACTION, "Run a Frecency app action", "Run one app action on a launchable component: launch, addShortcut, appInfo, uninstall, or forceStop. Force stop needs root and reports root_unavailable otherwise. Uninstall hands off to Android, which asks for its own confirmation.", listOf(appActionArgument(), appComponentArgument()), false, isDestructive = true),
             ToolDefinition(TOOL_SHELL_STREAM, "Stream shell output", "Stream command output through SSE log notifications. Opt in with params._meta io.modelcontextprotocol/logLevel=info. timeoutMilliseconds=0 runs until cancellation. Root defaults to true; set false for app permissions.", listOf(shellCommandArgument(), rootArgument(), streamTimeoutArgument(), streamChunkArgument()), false),
             ToolDefinition(TOOL_SHELL_STREAM_STOP, "Stop shell stream", "Stop a stream owned by the same MCP session.", listOf(ToolArgument(DikcizShellStreams.KEY_STREAM_ID, "Stream UUID from the started notification.", SCHEMA_TYPE_STRING, true, maximumLength = 36)), false),
@@ -1562,13 +1619,77 @@ internal class DikcizMcpControlPlane(
                 "Add Frecency widget",
                 "Place one new item in the first fitting free cells of pageId, or the selected page when omitted. " +
                     "For appGroup, pass components from dikciz_app_catalogue and an optional title. " +
+                    "For html, packageId optionally instantiates a widget-library template from dikciz_launcher_catalogue " +
+                    "(source, height mode and default span come from the template; title overrides its title). " +
                     "Returns the saved address and cell. Rejects locked or full pages without writing.",
-                listOf(widgetTypeArgument(), pageIDArgument().copy(isRequired = false), groupTitleArgument(), groupComponentsArgument()),
+                listOf(widgetTypeArgument(), pageIDArgument().copy(isRequired = false), groupTitleArgument(), groupComponentsArgument(), packageIDArgument()),
                 false,
             ),
             ToolDefinition(TOOL_WIDGET_MOVE, "Move Frecency widget", "Move one widget to an explicit grid rectangle. Rejects with grid_collision or grid_bounds and writes nothing.", listOf(widgetAddressArgument(), cellArgument()), false),
             ToolDefinition(TOOL_WIDGET_RESIZE, "Resize Frecency widget", "Resize one widget to an explicit grid rectangle. Rejects with grid_collision or grid_bounds and writes nothing.", listOf(widgetAddressArgument(), cellArgument()), false),
             ToolDefinition(TOOL_HTML_WIDGET_RENDERER_CRASH, "Test HTML renderer recovery", "Crash one rendered HTML widget through Android's documented WebView test URL, then report the normal renderer-loss recovery through local logs.", listOf(widgetAddressArgument()), false),
+            ToolDefinition(
+                "dikciz_page_manage", "Manage Frecency pages",
+                "Page structure management. action create: optional pageId reference page (default selected), title, axis horizontal|vertical (default horizontal) and side before|after (default after); the new empty page is selected. " +
+                    "delete: pageId and confirm true; refuses the last page, a locked page, or a page containing a locked widget; widgets on the page are deleted with it. " +
+                    "rename: pageId and title. move: pageId and direction left|right|up|down, swapping with the neighbouring page. " +
+                    "lock: pageId and locked. setHome: pageId. Locked pages refuse rename, move and delete. Blocked in safe mode. " +
+                    "Returns the page record with address, position, lock, home/selected state and counts. Page moves change widget addresses; rediscover them with dikciz_home_get.",
+                listOf(
+                    manageActionArgument("create, delete, rename, move, lock, or setHome"),
+                    pageIDArgument().copy(isRequired = false),
+                    groupTitleArgument(),
+                    pageAxisArgument(), pageSideArgument(), pageDirectionArgument(),
+                    lockedArgument(), confirmArgument(),
+                ),
+                false, isDestructive = true,
+            ),
+            ToolDefinition(
+                "dikciz_widget_manage", "Manage Frecency widget",
+                "Widget structure management by widgetAddress from dikciz_home_get or dikciz_widget_get. " +
+                    "action delete: confirm true; provider widgets release their appWidgetId. " +
+                    "action patch: at least one of title, enabled, locked, style (object, or null to clear the override), " +
+                    "component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), " +
+                    "components (appGroup only: 1 to 32 unique components in display order). Title patch also renames provider widgets. " +
+                    "Fields invalid for the widget type are rejected. " +
+                    "action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. " +
+                    "A locked page or widget refuses delete and patch, except a patch whose only field is locked false. Blocked in safe mode.",
+                listOf(
+                    manageActionArgument("delete, patch, or saveToLibrary"),
+                    widgetAddressArgument(),
+                    confirmArgument(), groupTitleArgument(), enabledArgument(), lockedArgument(),
+                    styleArgument(), appComponentArgument().copy(isRequired = false),
+                    displayStyleArgument(), groupComponentsArgument(), packageIDArgument(),
+                ),
+                false, isDestructive = true,
+            ),
+            ToolDefinition(
+                "dikciz_theme_apply", "Apply Frecency theme",
+                "Apply a themeId from dikciz_launcher_catalogue. Like the native theme picker this clears the launcher background, widget style defaults and per-widget style overrides, except overrides on locked pages and locked widgets are preserved and counted in preservedStyleOverrides. Blocked in safe mode.",
+                listOf(themeIDArgument()), false,
+            ),
+            ToolDefinition(
+                "dikciz_launcher_catalogue", "Read Frecency launcher catalogue",
+                "Read widget-library template packages (packageId, title, description, defaultSpan, heightMode), addable widget types, themes with the selected theme and its clean/modified/missing state, bundled/system/local font IDs and files, wallpaper files, and page/widget/title limits. Template source is not included; instantiate with dikciz_add_widget packageId.",
+                emptyList(), true,
+            ),
+            ToolDefinition(
+                "dikciz_provider_catalogue", "List Android provider widgets",
+                "List installed Android app-widget providers with provider component, package, label, description, minimum and target-cell sizes, and configurable/reconfigurable flags. Optional query filters on label and package; offset/limit page the result (follow nextOffset while hasMore).",
+                listOf(optionalAppQueryArgument(), catalogueOffsetArgument(), catalogueLimitArgument()), true,
+            ),
+            ToolDefinition(
+                "dikciz_provider_manage", "Manage Android provider widget",
+                "action add: provider component from dikciz_provider_catalogue, optional pageId (default selected) and title. " +
+                    "Binding or provider configuration may need the phone owner's approval, so the result state is added, bind_approval_pending or configuration_pending; verify with dikciz_home_get before claiming the widget exists. Only one provider add may be pending. " +
+                    "action reconfigure: widgetAddress of a provider widget with a configuration activity; opens it on the phone and reports configuration_pending. Locked pages/widgets refuse. Blocked in safe mode.",
+                listOf(
+                    manageActionArgument("add or reconfigure"),
+                    providerArgument(), pageIDArgument().copy(isRequired = false),
+                    groupTitleArgument(), widgetAddressArgument().copy(isRequired = false),
+                ),
+                false,
+            ),
         ) + fileToolDefinitions()
 
         private fun fileToolDefinitions(): List<ToolDefinition> {
@@ -1632,6 +1753,143 @@ internal class DikcizMcpControlPlane(
         fun toolNameForCommand(commandType: String): String? {
             return TOOL_COMMANDS.entries.firstOrNull { it.value == commandType }?.key
         }
+
+        private fun safeModeArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_SAFE_MODE,
+            "Restart into safe mode. Defaults to false. Entering safe mode needs the launcher.safeMode grant; leaving it needs command.restart.",
+            SCHEMA_TYPE_BOOLEAN,
+            false,
+        )
+
+        private fun manageActionArgument(actions: String): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_ACTION,
+            "One of $actions.",
+            SCHEMA_TYPE_STRING,
+            true,
+            maximum = DikcizAutomationControlPlane.MAXIMUM_ACTION_CHARACTERS,
+        )
+
+        private fun confirmArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_CONFIRM,
+            "Must be true for destructive actions (page/widget delete, replacing a library package).",
+            SCHEMA_TYPE_BOOLEAN,
+            false,
+        )
+
+        private fun lockedArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_LOCKED,
+            "New lock state. Required for pageManage lock; optional patch field for widgetManage.",
+            SCHEMA_TYPE_BOOLEAN,
+            false,
+        )
+
+        private fun enabledArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_ENABLED,
+            "New enabled state for widgetManage patch.",
+            SCHEMA_TYPE_BOOLEAN,
+            false,
+        )
+
+        private fun pageAxisArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_AXIS,
+            "pageManage create axis: horizontal or vertical. Defaults to horizontal.",
+            SCHEMA_TYPE_STRING,
+            false,
+            maximum = DikcizAutomationControlPlane.MAXIMUM_ACTION_CHARACTERS,
+        )
+
+        private fun pageSideArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_SIDE,
+            "pageManage create side: before or after the rail extremity. Defaults to after.",
+            SCHEMA_TYPE_STRING,
+            false,
+            maximum = DikcizAutomationControlPlane.MAXIMUM_ACTION_CHARACTERS,
+        )
+
+        private fun pageDirectionArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_DIRECTION,
+            "pageManage move direction: left, right, up, or down.",
+            SCHEMA_TYPE_STRING,
+            false,
+            maximum = DikcizAutomationControlPlane.MAXIMUM_ACTION_CHARACTERS,
+        )
+
+        private fun styleArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_STYLE,
+            "Widget style override object in configuration style shape, or null to clear it. See dikciz_widget_get style output.",
+            SCHEMA_TYPE_OBJECT,
+            false,
+        )
+
+        private fun displayStyleArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_DISPLAY_STYLE,
+            "App widget display style: iconLabel, button, or buttonIconLabel.",
+            SCHEMA_TYPE_STRING,
+            false,
+            maximum = DikcizAutomationControlPlane.MAXIMUM_ACTION_CHARACTERS,
+        )
+
+        private fun packageIDArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_PACKAGE_ID,
+            "Widget-library template package ID from dikciz_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package.",
+            SCHEMA_TYPE_STRING,
+            false,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_PACKAGE_ID_CHARACTERS,
+        )
+
+        private fun themeIDArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_THEME_ID,
+            "Theme ID from dikciz_launcher_catalogue.",
+            SCHEMA_TYPE_STRING,
+            true,
+            maximum = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
+        )
+
+        private fun providerArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_PROVIDER,
+            "Provider component from dikciz_provider_catalogue, such as com.example/com.example.WidgetProvider.",
+            SCHEMA_TYPE_STRING,
+            false,
+            maximum = DikcizAutomationControlPlane.MAXIMUM_COMPONENT_CHARACTERS,
+        )
+
+        private fun catalogueOffsetArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_OFFSET,
+            "Entries to skip. Defaults to 0; follow nextOffset while hasMore.",
+            SCHEMA_TYPE_INTEGER,
+            false,
+            minimum = 0,
+            maximum = DikcizAutomationControlPlane.MAXIMUM_CATALOGUE_OFFSET,
+            defaultValue = 0,
+        )
+
+        private fun catalogueLimitArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_LIMIT,
+            "Maximum entries to return. Defaults to 512.",
+            SCHEMA_TYPE_INTEGER,
+            false,
+            minimum = 1,
+            maximum = DikcizAutomationControlPlane.MAXIMUM_CATALOGUE_LIMIT,
+            defaultValue = DikcizAutomationControlPlane.MAXIMUM_CATALOGUE_LIMIT,
+        )
+
+        private fun appCatalogueSortArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_SORT,
+            "Sort order: label (default) or foreground (descending foregroundMilliseconds).",
+            SCHEMA_TYPE_STRING,
+            false,
+            maximum = DikcizAutomationControlPlane.MAXIMUM_ACTION_CHARACTERS,
+        )
+
+        private fun usageWindowDaysArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_WINDOW_DAYS,
+            "Foreground-usage window in days. Defaults to 7.",
+            SCHEMA_TYPE_INTEGER,
+            false,
+            minimum = DikcizAutomationControlPlane.MINIMUM_USAGE_WINDOW_DAYS,
+            maximum = DikcizAutomationControlPlane.MAXIMUM_USAGE_WINDOW_DAYS,
+            defaultValue = DikcizAppUsage.WINDOW_DAYS,
+        )
 
         private fun optionalAppQueryArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_QUERY,
