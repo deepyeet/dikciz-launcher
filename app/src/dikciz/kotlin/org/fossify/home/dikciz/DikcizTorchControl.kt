@@ -17,7 +17,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal object DikcizTorchControl {
-    private val shutdownHandler = Handler(Looper.getMainLooper())
+    // Lazy: class init must not touch the main looper, so JVM unit tests
+    // can load the command definitions that reference FIELDS.
+    private val shutdownHandler by lazy { Handler(Looper.getMainLooper()) }
     private val shutdownTasks = mutableMapOf<String, Runnable>()
     private const val MAXIMUM_DURATION_MILLISECONDS = 5000L
     private const val DEFAULT_TIMEOUT = 1000L
