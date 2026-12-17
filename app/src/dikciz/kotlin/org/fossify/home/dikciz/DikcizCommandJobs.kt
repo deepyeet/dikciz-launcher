@@ -63,7 +63,7 @@ internal object DikcizCommandJobs {
         initialize(context, logger)
         prune()
         return when (type) {
-            TYPE_START -> start(request, logger, autoRequestPermissions, access, readOnly, actor)
+            TYPE_START -> start(context, request, logger, autoRequestPermissions, access, readOnly, actor)
             TYPE_LIST -> {
                 val items = records.values.filter { visibleTo(it, access, actor) }.sortedByDescending { it.getLong(KEY_CREATED) }.map(::metadata)
                 DikcizNativeCommands.page(items, request).put("total", items.size)
@@ -111,7 +111,7 @@ internal object DikcizCommandJobs {
         directory = root
     }
 
-    private fun start(request: JSONObject, logger: DikcizLogger, autoRequestPermissions: Boolean, access: DikcizRemoteAccess? = null, readOnly: Boolean = false, actor: DikcizActor? = null): JSONObject {
+    private fun start(context: Context, request: JSONObject, logger: DikcizLogger, autoRequestPermissions: Boolean, access: DikcizRemoteAccess? = null, readOnly: Boolean = false, actor: DikcizActor? = null): JSONObject {
         val key = request.getString(KEY_REQUEST)
         val origin = actor ?: access?.let(DikcizActor::token)
             ?: DikcizNativeCommands.failure(DikcizActorPipeline.ERROR_DENIED, "Job has no originating actor")
