@@ -56,10 +56,35 @@ internal class DikcizRemoteAccessAuthException(
 ) : IllegalArgumentException(message)
 
 internal class DikcizRemoteAccessAuth(
-    configurationDirectory: File,
+    privateDirectory: File,
+    legacyConfigurationDirectory: File,
     private val logger: DikcizLogger,
 ) {
-    private val recordFile = File(configurationDirectory, "$CONTROL_DIRECTORY_NAME/$RECORD_FILE_NAME")
+    // Hardened fork: auth record lives in private app storage, never shared
+    // /sdcard, where any all-files app could delete it to restore open access.
+    private val recordFile = File(privateDirectory, "$CONTROL_DIRECTORY_NAME/$RECORD_FILE_NAME")
+    private val legacyRecordFile =
+        File(legacyConfigurationDirectory, "$CONTROL_DIRECTORY_NAME/$RECORD_FILE_NAME")
+
+    init {
+        migrateLegacyRecord()
+    }
+
+    private fun migrateLegacyRecord() {
+        try {
+            if (recordFile.exists() || !legacyRecordFile.isFile) return
+            val parent = recordFile.parentFile ?: return
+            if (!parent.exists() && !parent.mkdirs()) return
+            legacyRecordFile.copyTo(recordFile, overwrite = false)
+            legacyRecordFile.delete()
+            File(legacyRecordFile.path + ".bak").delete()
+            File(legacyRecordFile.path + ".new").delete()
+            logger.info("remote_auth_record_migrated", mapOf("from" to "shared_storage"))
+        } catch (_: Exception) {
+            // Migration failure leaves the legacy record in place; auth still
+            // fails closed below until a password is set from the phone.
+        }
+    }
 
     private val lockFile = File(recordFile.parentFile, "$RECORD_FILE_NAME.lock")
 
@@ -104,23 +129,16 @@ internal class DikcizRemoteAccessAuth(
                 }
             }
         }
-        val owner = when {
-            initial is RecordState.Missing -> secret == null || !TOKEN_PATTERN.matches(secret)
-            record == null -> false
-            record.enabled -> secret != null && verifies(record, secret)
-            else -> secret == null || !TOKEN_PATTERN.matches(secret)
-        }
+        // Fail closed: no password configured, or auth disabled, means no
+        // remote owner access at all. Headerless is never owner.
+        val owner = record != null && record.enabled && secret != null && verifies(record, secret)
         if (!owner) return@locked null
         DikcizRemoteAccess(OWNER_ID, "Owner", setOf(DikcizRemotePolicy.OWNER)) {
             locked {
                 val current = readState()
-                when {
-                    initial is RecordState.Missing -> current is RecordState.Missing
-                    record == null -> false
-                    else -> current.record?.let {
-                        it.enabled == record.enabled && it.verifier == record.verifier
-                    } == true
-                }
+                record != null && current.record?.let {
+                    it.enabled && it.enabled == record.enabled && it.verifier == record.verifier
+                } == true
             }
         }
     }
@@ -134,13 +152,11 @@ internal class DikcizRemoteAccessAuth(
             return@locked readState().status(recordFile.absolutePath).toJson()
         }
         if (commandType == DikcizRemotePolicy.TYPE_INFO) {
-            return@locked ((if (authorization == null) {
-                DikcizRemoteAccess(OWNER_ID, "Local owner", setOf(DikcizRemotePolicy.OWNER)) { true }
-            } else resolveUnlocked(authorization))?.toJson()
+            return@locked (resolveUnlocked(authorization)?.toJson()
                 ?: throw DikcizRemoteAccessAuthException(ERROR_AUTH_REQUIRED, MESSAGE_AUTH_REQUIRED))
         }
         if (commandType == DikcizRemotePolicy.TYPE_TOKENS) {
-            requireCapability(authorization, commandType, request, localAllowed = true)
+            requireCapability(authorization, commandType, request, localAllowed = false)
             return@locked manageTokens(request, ACTOR_REMOTE)
         }
         requireCapability(authorization, commandType, request, localAllowed = false)
@@ -157,15 +173,12 @@ internal class DikcizRemoteAccessAuth(
     }
 
     private fun resolveUnlocked(authorization: String?): DikcizRemoteAccess? {
-        val record = readState().record
-        val secret = parseBearerPassword(authorization)
-        if (record == null) {
-            if (readState() !is RecordState.Missing) return null
-            return DikcizRemoteAccess(OWNER_ID, "Owner", setOf(DikcizRemotePolicy.OWNER)) { true }
-        }
-        val token = secret?.let { value -> record.tokens.find { it.enabled && it.rules.isActive() && digestMatches(it.digest, value) } }
-        if (token != null && record.enabled) return DikcizRemoteAccess(token.id, token.name, token.permissions, token.rules) { true }
-        if (!record.enabled || (secret != null && verifies(record, secret))) {
+        val record = readState().record ?: return null
+        if (!record.enabled) return null
+        val secret = parseBearerPassword(authorization) ?: return null
+        val token = record.tokens.find { it.enabled && it.rules.isActive() && digestMatches(it.digest, secret) }
+        if (token != null) return DikcizRemoteAccess(token.id, token.name, token.permissions, token.rules) { true }
+        if (verifies(record, secret)) {
             return DikcizRemoteAccess(OWNER_ID, "Owner", setOf(DikcizRemotePolicy.OWNER)) { true }
         }
         return null

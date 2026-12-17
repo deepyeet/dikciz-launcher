@@ -254,10 +254,11 @@ class DikcizHomeActivity : Activity() {
         }
         val configurationDirectory = checkNotNull(homeConfigStore.configurationFile.parentFile)
         remoteAccessAuth = DikcizRemoteAccessAuth(
+            filesDir,
             configurationDirectory,
             dikcizLogger,
         )
-        controlPorts = DikcizControlPorts(configurationDirectory, dikcizLogger)
+        controlPorts = DikcizControlPorts(filesDir, configurationDirectory, dikcizLogger)
         dikcizStyleRenderer = DikcizStyleRenderer(
             context = this,
             fontDirectory = File(
@@ -832,7 +833,21 @@ class DikcizHomeActivity : Activity() {
         if (isRemoteRestartScheduled || controlPlanesStarted || isControlPlaneStartRetryScheduled || isFinishing || isDestroyed) {
             return
         }
-        val listenerConfiguration = controlPorts.status()
+        val configured = controlPorts.status()
+        // Hardened fork interlock: never bind a non-loopback address until
+        // owner authentication is configured and enabled.
+        val authStatus = remoteAccessAuth.status()
+        val listenerConfiguration = if (
+            !controlPorts.isLoopback(configured.listenAddress) && !(authStatus.enabled && authStatus.valid)
+        ) {
+            dikcizLogger.warn(
+                "control_bind_refused_non_loopback_without_auth",
+                mapOf("listen_address" to configured.listenAddress),
+            )
+            configured.copy(listenAddress = DikcizControlPorts.DEFAULT_LISTEN_ADDRESS)
+        } else {
+            configured
+        }
         appliedControlPorts = listenerConfiguration
         val automationStarted = automationControlPlane.start(controlPorts.websocketEndpoint(listenerConfiguration))
         val mcpStarted = mcpControlPlane.start(controlPorts.mcpEndpoint(listenerConfiguration))

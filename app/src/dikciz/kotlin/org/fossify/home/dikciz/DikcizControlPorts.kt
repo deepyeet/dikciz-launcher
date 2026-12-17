@@ -27,18 +27,42 @@ internal class DikcizControlPortsException(
 ) : IllegalArgumentException(message)
 
 /**
- * Owns `control/ports.json`, the listen address and ports of the WebSocket and MCP
- * control planes. Settings and owner file edits configure the listeners. A
- * missing or invalid file falls back to loopback and the default ports.
+ * Owns `control/ports.json` in private app storage, the listen address and
+ * ports of the WebSocket and MCP control planes. A missing or invalid file
+ * falls back to loopback and the default ports.
  */
 internal class DikcizControlPorts(
-    configurationDirectory: File,
+    privateDirectory: File,
+    legacyConfigurationDirectory: File,
     private val logger: DikcizLogger,
 ) {
     private val recordFile = File(
-        configurationDirectory,
+        privateDirectory,
         "${DikcizRemoteAccessAuth.CONTROL_DIRECTORY_NAME}/$RECORD_FILE_NAME",
     )
+    private val legacyRecordFile = File(
+        legacyConfigurationDirectory,
+        "${DikcizRemoteAccessAuth.CONTROL_DIRECTORY_NAME}/$RECORD_FILE_NAME",
+    )
+
+    init {
+        try {
+            if (!recordFile.exists() && legacyRecordFile.isFile) {
+                val parent = recordFile.parentFile
+                if (parent != null && (parent.exists() || parent.mkdirs())) {
+                    legacyRecordFile.copyTo(recordFile, overwrite = false)
+                    legacyRecordFile.delete()
+                }
+            }
+        } catch (_: Exception) {
+            // Fall back to loopback defaults; never fail open to a LAN bind.
+        }
+    }
+
+    fun isLoopback(address: String): Boolean {
+        val parsed = parseListenAddress(address) ?: return false
+        return parsed.isLoopbackAddress
+    }
 
     @Synchronized
     fun status(): DikcizControlPortsStatus {
