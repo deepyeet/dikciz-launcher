@@ -147,8 +147,11 @@ internal class DikcizContentData(private val context: Context) {
         }))
     }
 
+    // uri is supplied lazily: RESOURCES keys/writable metadata are read
+    // during catalogue generation, which JVM unit tests exercise, and
+    // provider CONTENT_URI fields are null in the stub android.jar.
     data class Resource(
-        val uri: Uri,
+        private val uriSupplier: () -> Uri,
         val columns: Set<String>,
         val permission: String,
         val requirement: String,
@@ -158,7 +161,9 @@ internal class DikcizContentData(private val context: Context) {
         val search: Set<String> = emptySet(),
         val references: Map<String, String> = emptyMap(),
         val numeric: Set<String> = emptySet(),
-    )
+    ) {
+        val uri: Uri by lazy(uriSupplier)
+    }
     companion object {
         private fun mediaPermission(resource: String): String {
             if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
@@ -181,32 +186,32 @@ internal class DikcizContentData(private val context: Context) {
         private const val REQUIREMENT_CALENDAR = "calendar"
         private val CONTACT_DATA = (1..DATA_COLUMN_COUNT).map { "data$it" }.toSet()
         val RESOURCES = linkedMapOf(
-            "contacts" to Resource(ContactsContract.Contacts.CONTENT_URI, setOf("_id", "display_name", "has_phone_number", "starred", "lookup"), Manifest.permission.READ_CONTACTS, REQUIREMENT_CONTACTS,
+            "contacts" to Resource({ ContactsContract.Contacts.CONTENT_URI }, setOf("_id", "display_name", "has_phone_number", "starred", "lookup"), Manifest.permission.READ_CONTACTS, REQUIREMENT_CONTACTS,
                 search = setOf("display_name")),
-            "phones" to Resource(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, setOf("_id", "contact_id", "raw_contact_id", "display_name", "data1", "data2", "data3", "data4", "is_primary"), Manifest.permission.READ_CONTACTS, REQUIREMENT_CONTACTS,
+            "phones" to Resource({ ContactsContract.CommonDataKinds.Phone.CONTENT_URI }, setOf("_id", "contact_id", "raw_contact_id", "display_name", "data1", "data2", "data3", "data4", "is_primary"), Manifest.permission.READ_CONTACTS, REQUIREMENT_CONTACTS,
                 search = setOf("display_name", "data1")),
-            "emails" to Resource(ContactsContract.CommonDataKinds.Email.CONTENT_URI, setOf("_id", "contact_id", "raw_contact_id", "display_name", "data1", "data2", "data3"), Manifest.permission.READ_CONTACTS, REQUIREMENT_CONTACTS,
+            "emails" to Resource({ ContactsContract.CommonDataKinds.Email.CONTENT_URI }, setOf("_id", "contact_id", "raw_contact_id", "display_name", "data1", "data2", "data3"), Manifest.permission.READ_CONTACTS, REQUIREMENT_CONTACTS,
                 search = setOf("display_name", "data1")),
-            "rawContacts" to Resource(ContactsContract.RawContacts.CONTENT_URI, setOf("_id", "contact_id", "account_name", "account_type", "starred"), Manifest.permission.READ_CONTACTS, REQUIREMENT_CONTACTS,
+            "rawContacts" to Resource({ ContactsContract.RawContacts.CONTENT_URI }, setOf("_id", "contact_id", "account_name", "account_type", "starred"), Manifest.permission.READ_CONTACTS, REQUIREMENT_CONTACTS,
                 setOf("account_name", "account_type", "starred"), Manifest.permission.WRITE_CONTACTS, numeric = setOf("starred")),
-            "contactData" to Resource(ContactsContract.Data.CONTENT_URI, setOf("_id", "contact_id", "raw_contact_id", "display_name", "mimetype") + CONTACT_DATA, Manifest.permission.READ_CONTACTS, REQUIREMENT_CONTACTS,
+            "contactData" to Resource({ ContactsContract.Data.CONTENT_URI }, setOf("_id", "contact_id", "raw_contact_id", "display_name", "mimetype") + CONTACT_DATA, Manifest.permission.READ_CONTACTS, REQUIREMENT_CONTACTS,
                 CONTACT_DATA + setOf("raw_contact_id", "mimetype", "is_primary"), Manifest.permission.WRITE_CONTACTS,
                 setOf("raw_contact_id", "mimetype"), references = mapOf("raw_contact_id" to "rawContacts"), numeric = setOf("raw_contact_id", "is_primary")),
-            "calendars" to Resource(CalendarContract.Calendars.CONTENT_URI, setOf("_id", "calendar_displayName", "name", "account_name", "account_type", "calendar_access_level", "calendar_timezone", "visible"), Manifest.permission.READ_CALENDAR, REQUIREMENT_CALENDAR,
+            "calendars" to Resource({ CalendarContract.Calendars.CONTENT_URI }, setOf("_id", "calendar_displayName", "name", "account_name", "account_type", "calendar_access_level", "calendar_timezone", "visible"), Manifest.permission.READ_CALENDAR, REQUIREMENT_CALENDAR,
                 search = setOf("calendar_displayName", "name")),
-            "calendarEvents" to Resource(CalendarContract.Events.CONTENT_URI, setOf("_id", "calendar_id", "title", "dtstart", "dtend", "eventTimezone", "allDay", "description", "eventLocation", "rrule", "duration", "deleted"), Manifest.permission.READ_CALENDAR, REQUIREMENT_CALENDAR,
+            "calendarEvents" to Resource({ CalendarContract.Events.CONTENT_URI }, setOf("_id", "calendar_id", "title", "dtstart", "dtend", "eventTimezone", "allDay", "description", "eventLocation", "rrule", "duration", "deleted"), Manifest.permission.READ_CALENDAR, REQUIREMENT_CALENDAR,
                 setOf("calendar_id", "title", "dtstart", "dtend", "eventTimezone", "allDay", "description", "eventLocation", "rrule", "duration"), Manifest.permission.WRITE_CALENDAR,
                 setOf("calendar_id", "title", "dtstart", "eventTimezone"), search = setOf("title", "description"), numeric = setOf("calendar_id", "dtstart", "dtend", "allDay")),
-            RESOURCE_CALENDAR_INSTANCES to Resource(CalendarContract.Instances.CONTENT_URI,
+            RESOURCE_CALENDAR_INSTANCES to Resource({ CalendarContract.Instances.CONTENT_URI },
                 setOf("event_id", "title", "begin", "end", "allDay", "eventLocation", "calendar_id", "visible"),
                 Manifest.permission.READ_CALENDAR, REQUIREMENT_CALENDAR, search = setOf("title", "eventLocation")),
-            "calendarReminders" to Resource(CalendarContract.Reminders.CONTENT_URI, setOf("_id", "event_id", "minutes", "method"), Manifest.permission.READ_CALENDAR, REQUIREMENT_CALENDAR,
+            "calendarReminders" to Resource({ CalendarContract.Reminders.CONTENT_URI }, setOf("_id", "event_id", "minutes", "method"), Manifest.permission.READ_CALENDAR, REQUIREMENT_CALENDAR,
                 setOf("event_id", "minutes", "method"), Manifest.permission.WRITE_CALENDAR, setOf("event_id", "minutes", "method"), references = mapOf("event_id" to "calendarEvents"), numeric = setOf("event_id", "minutes", "method")),
-            "sms" to Resource(Telephony.Sms.CONTENT_URI, setOf("_id", "thread_id", "address", "body", "date", "date_sent", "type", "status", "read", "sub_id"), Manifest.permission.READ_SMS, "sms", search = setOf("address", "body")),
-            "callLog" to Resource(CallLog.Calls.CONTENT_URI, setOf("_id", "number", "date", "duration", "type", "name", "subscription_id", "subscription_component_name"), Manifest.permission.READ_CALL_LOG, "callHistory", search = setOf("number", "name")),
-            "images" to Resource(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, setOf("_id", "_display_name", "mime_type", "_size", "date_added", "date_modified", "width", "height"), mediaPermission("images"), "mediaLibrary", search = setOf("_display_name")),
-            "audio" to Resource(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, setOf("_id", "_display_name", "mime_type", "_size", "date_added", "title", "artist", "album", "duration"), mediaPermission("audio"), "mediaLibrary", search = setOf("_display_name", "title", "artist")),
-            "videos" to Resource(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, setOf("_id", "_display_name", "mime_type", "_size", "date_added", "duration", "width", "height"), mediaPermission("videos"), "mediaLibrary", search = setOf("_display_name")),
+            "sms" to Resource({ Telephony.Sms.CONTENT_URI }, setOf("_id", "thread_id", "address", "body", "date", "date_sent", "type", "status", "read", "sub_id"), Manifest.permission.READ_SMS, "sms", search = setOf("address", "body")),
+            "callLog" to Resource({ CallLog.Calls.CONTENT_URI }, setOf("_id", "number", "date", "duration", "type", "name", "subscription_id", "subscription_component_name"), Manifest.permission.READ_CALL_LOG, "callHistory", search = setOf("number", "name")),
+            "images" to Resource({ MediaStore.Images.Media.EXTERNAL_CONTENT_URI }, setOf("_id", "_display_name", "mime_type", "_size", "date_added", "date_modified", "width", "height"), mediaPermission("images"), "mediaLibrary", search = setOf("_display_name")),
+            "audio" to Resource({ MediaStore.Audio.Media.EXTERNAL_CONTENT_URI }, setOf("_id", "_display_name", "mime_type", "_size", "date_added", "title", "artist", "album", "duration"), mediaPermission("audio"), "mediaLibrary", search = setOf("_display_name", "title", "artist")),
+            "videos" to Resource({ MediaStore.Video.Media.EXTERNAL_CONTENT_URI }, setOf("_id", "_display_name", "mime_type", "_size", "date_added", "duration", "width", "height"), mediaPermission("videos"), "mediaLibrary", search = setOf("_display_name")),
         )
         private val CONTACT_MIME_TYPES = setOf(ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE,
             ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE, ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE,
