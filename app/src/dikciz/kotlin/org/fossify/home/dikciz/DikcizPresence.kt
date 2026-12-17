@@ -12,11 +12,16 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import java.io.File
 import java.util.UUID
-import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import kotlin.math.sqrt
 import org.json.JSONArray
@@ -40,6 +45,7 @@ internal object DikcizPresence {
     val TYPES = setOf(TYPE_GET, TYPE_WAKE, TYPE_KEEP_AWAKE, TYPE_KEEP_AWAKE_RELEASE)
 
     private const val SAMPLE_MILLISECONDS = 350L
+    private const val EXECUTE_TIMEOUT_MILLISECONDS = 10000L
     private const val MAXIMUM_LEASE_SECONDS = 1800
     private const val MAXIMUM_LEASES_PER_ACTOR = 4
     private const val MAXIMUM_LEASES = 16
@@ -60,16 +66,44 @@ internal object DikcizPresence {
         val wakeLock: PowerManager.WakeLock,
     )
 
+    /** Guards leases, wakeHistory, expiry scheduling and attach state. */
+    private val lock = Any()
     private val leases = LinkedHashMap<String, Lease>()
     private val wakeHistory = ArrayDeque<Long>()
+    @Volatile private var attached = false
+    @Volatile private var applicationContext: Context? = null
+    private var expiryTimer: ScheduledExecutorService? = null
+    private var expiryFuture: ScheduledFuture<*>? = null
 
-    @Synchronized
+    /**
+     * Background executor for presence/wake work: these commands are
+     * background types, and a caller that happens to be on the main
+     * thread (owner UI, a widget bridge) must not run sensor waits
+     * or the wake poll there. The synchronous caller still waits for
+     * the bounded result; the work itself never runs on main.
+     */
+    private val worker = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "dikciz-presence").apply { isDaemon = true }
+    }
+
     fun attach(context: Context) {
-        // Leases are private-storage records cleared on restart: a
-        // lease never resurrects after process death.
-        runCatching { File(context.filesDir, "control/keep-awake-leases.json").delete() }
-        if (receiverRegistered) return
-        receiverRegistered = true
+        synchronized(lock) {
+            applicationContext = context.applicationContext
+            if (attached) {
+                // attach() runs on every command; it must not delete
+                // the persisted lease record out from under live
+                // leases (that made the on-disk record lie). Only the
+                // first attach of a process clears the record a dead
+                // process left behind: leases never resurrect.
+                return
+            }
+            attached = true
+            runCatching {
+                File(context.filesDir, "control/keep-awake-leases.json").delete()
+            }
+            if (receiverRegistered) return
+            receiverRegistered = true
+        }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.action) {
@@ -118,13 +152,40 @@ internal object DikcizPresence {
 
     fun execute(context: Context, type: String, request: JSONObject, actor: DikcizActor?): JSONObject {
         attach(context)
-        return when (type) {
-            TYPE_GET -> presence(context, actor)
-            TYPE_WAKE -> wake(context, request)
-            TYPE_KEEP_AWAKE -> keepAwake(context, request, actor)
-            TYPE_KEEP_AWAKE_RELEASE -> release(context, request, actor)
-            else -> DikcizNativeCommands.invalid()
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            // Background command types never execute on main, whoever
+            // called: sensor sampling waits and the wake poll would
+            // block (and, for main-looper sensor callbacks, starve)
+            // the UI thread. Bounded wait for the bounded work.
+            val future = worker.submit<JSONObject> { executeOffMain(context, type, request, actor) }
+            return try {
+                future.get(EXECUTE_TIMEOUT_MILLISECONDS, TimeUnit.MILLISECONDS)
+            } catch (exception: java.util.concurrent.ExecutionException) {
+                throw exception.cause ?: exception
+            } catch (_: java.util.concurrent.TimeoutException) {
+                future.cancel(true)
+                DikcizNativeCommands.failure(
+                    "presence_timeout", "Presence/wake work did not finish in time",
+                )
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                DikcizNativeCommands.failure("interrupted", "Presence/wake wait was interrupted")
+            }
         }
+        return executeOffMain(context, type, request, actor)
+    }
+
+    private fun executeOffMain(
+        context: Context,
+        type: String,
+        request: JSONObject,
+        actor: DikcizActor?,
+    ): JSONObject = when (type) {
+        TYPE_GET -> presence(context, actor)
+        TYPE_WAKE -> wake(context, request)
+        TYPE_KEEP_AWAKE -> keepAwake(context, request, actor)
+        TYPE_KEEP_AWAKE_RELEASE -> release(context, request, actor)
+        else -> DikcizNativeCommands.invalid()
     }
 
     fun presence(context: Context, actor: DikcizActor?): JSONObject {
@@ -177,22 +238,29 @@ internal object DikcizPresence {
         val proximity = manager.getDefaultSensor(Sensor.TYPE_PROXIMITY)
         val accelerometer = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         if (proximity == null && accelerometer == null) return SensorSample(null, null)
+        // Callbacks run on a dedicated handler thread, never the
+        // caller's looper: registering without a handler delivers to
+        // the main looper, which the sampling wait would then starve.
+        // Shared sample state is guarded; the wait below only bounds
+        // the window, it is not a happens-before edge by itself.
+        val sampleLock = Any()
         var proximityNear: Boolean? = null
         val magnitudes = mutableListOf<Double>()
-        val latch = CountDownLatch(1)
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                when (event.sensor.type) {
-                    Sensor.TYPE_PROXIMITY -> {
-                        val maximum = event.sensor.maximumRange
-                        proximityNear = event.values.firstOrNull()?.let { it < maximum }
-                    }
-                    Sensor.TYPE_ACCELEROMETER -> {
-                        if (event.values.size >= 3) {
-                            val (x, y, z) = event.values
-                            magnitudes += sqrt(
-                                (x * x + y * y + z * z).toDouble(),
-                            )
+                synchronized(sampleLock) {
+                    when (event.sensor.type) {
+                        Sensor.TYPE_PROXIMITY -> {
+                            val maximum = event.sensor.maximumRange
+                            proximityNear = event.values.firstOrNull()?.let { it < maximum }
+                        }
+                        Sensor.TYPE_ACCELEROMETER -> {
+                            if (event.values.size >= 3) {
+                                val (x, y, z) = event.values
+                                magnitudes += sqrt(
+                                    (x * x + y * y + z * z).toDouble(),
+                                )
+                            }
                         }
                     }
                 }
@@ -200,41 +268,50 @@ internal object DikcizPresence {
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
+        val thread = HandlerThread("dikciz-presence-sensors").apply { start() }
         try {
+            val handler = Handler(thread.looper)
             proximity?.let {
-                manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME)
+                manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME, handler)
             }
             accelerometer?.let {
-                manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME)
+                manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME, handler)
             }
-            latch.await(SAMPLE_MILLISECONDS, TimeUnit.MILLISECONDS)
+            Thread.sleep(SAMPLE_MILLISECONDS)
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
         } finally {
             manager.unregisterListener(listener)
+            thread.quitSafely()
         }
-        val movement = if (magnitudes.size >= 2) {
-            val mean = magnitudes.average()
-            sqrt(magnitudes.sumOf { (it - mean) * (it - mean) } / magnitudes.size)
-        } else {
-            null
+        return synchronized(sampleLock) {
+            val movement = if (magnitudes.size >= 2) {
+                val mean = magnitudes.average()
+                sqrt(magnitudes.sumOf { (it - mean) * (it - mean) } / magnitudes.size)
+            } else {
+                null
+            }
+            SensorSample(proximityNear, movement)
         }
-        return SensorSample(proximityNear, movement)
     }
 
-    @Synchronized
     private fun wake(context: Context, request: JSONObject): JSONObject {
-        val now = SystemClock.elapsedRealtime()
-        while (wakeHistory.isNotEmpty() && now - wakeHistory.first() > 60000) {
-            wakeHistory.removeFirst()
+        // Rate-limit bookkeeping under lock; the poll sleep is not:
+        // holding the lease lock while sleeping would stall every
+        // other presence/lease call behind one wake.
+        synchronized(lock) {
+            val now = SystemClock.elapsedRealtime()
+            while (wakeHistory.isNotEmpty() && now - wakeHistory.first() > 60000) {
+                wakeHistory.removeFirst()
+            }
+            if (wakeHistory.size >= WAKE_LIMIT_PER_MINUTE) {
+                DikcizNativeCommands.failure(
+                    "wake_rate_limited",
+                    "Wake is rate-limited to $WAKE_LIMIT_PER_MINUTE per minute",
+                )
+            }
+            wakeHistory.addLast(now)
         }
-        if (wakeHistory.size >= WAKE_LIMIT_PER_MINUTE) {
-            DikcizNativeCommands.failure(
-                "wake_rate_limited",
-                "Wake is rate-limited to $WAKE_LIMIT_PER_MINUTE per minute",
-            )
-        }
-        wakeHistory.addLast(now)
         val power = context.getSystemService(PowerManager::class.java)
         val wasInteractive = power.isInteractive
         @Suppress("DEPRECATION")
@@ -244,10 +321,14 @@ internal object DikcizPresence {
         )
         wakeLock.setReferenceCounted(false)
         wakeLock.acquire(5000)
-        // Honest outcome: requested is not verified. Poll briefly.
-        val deadline = SystemClock.elapsedRealtime() + 1500
-        while (!power.isInteractive && SystemClock.elapsedRealtime() < deadline) {
-            Thread.sleep(50)
+        // Honest outcome: requested is not verified. Poll briefly,
+        // off the main thread (execute() guarantees that; a direct
+        // main-thread caller gets the unverified state, not a sleep).
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            val deadline = SystemClock.elapsedRealtime() + 1500
+            while (!power.isInteractive && SystemClock.elapsedRealtime() < deadline) {
+                Thread.sleep(50)
+            }
         }
         return JSONObject()
             .put("state", if (power.isInteractive) "screen_on" else "wake_requested")
@@ -256,72 +337,105 @@ internal object DikcizPresence {
             .put("reason", request.optString("reason").take(120))
     }
 
-    @Synchronized
-    private fun keepAwake(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject {
-        pruneLeases(context)
-        val actorLabel = actor?.effective?.label ?: "system:unknown"
-        val leaseSeconds = request.optInt("leaseSeconds", 300)
-        if (leaseSeconds !in 1..MAXIMUM_LEASE_SECONDS) {
-            DikcizNativeCommands.invalid("leaseSeconds must be 1..$MAXIMUM_LEASE_SECONDS")
-        }
-        val existingId = request.optString("leaseId").takeIf { it.isNotEmpty() }
-        if (existingId != null) {
-            val existing = leases[existingId]
-            if (existing == null || (existing.actorLabel != actorLabel && actor?.isOwner != true)) {
-                DikcizNativeCommands.failure("lease_not_found", "No such keep-awake lease for this actor")
+    /** Effective-actor owner check: wrappers delegate, never widen. */
+    internal fun mayManageLease(
+        leaseActorLabel: String,
+        actorLabel: String,
+        effectiveOwner: Boolean,
+    ): Boolean = leaseActorLabel == actorLabel || effectiveOwner
+
+    private fun keepAwake(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject =
+        synchronized(lock) {
+            pruneLeasesLocked(context)
+            val actorLabel = actor?.effective?.label ?: "system:unknown"
+            val effectiveOwner = actor?.effective?.isOwner == true
+            val leaseSeconds = request.optInt("leaseSeconds", 300)
+            if (leaseSeconds !in 1..MAXIMUM_LEASE_SECONDS) {
+                DikcizNativeCommands.invalid("leaseSeconds must be 1..$MAXIMUM_LEASE_SECONDS")
             }
-            val renewed = existing.copy(
-                expiresAt = System.currentTimeMillis() + leaseSeconds * 1000L,
+            val existingId = request.optString("leaseId").takeIf { it.isNotEmpty() }
+            if (existingId != null) {
+                val existing = leases[existingId]
+                if (existing == null ||
+                    !mayManageLease(existing.actorLabel, actorLabel, effectiveOwner)
+                ) {
+                    DikcizNativeCommands.failure(
+                        "lease_not_found", "No such keep-awake lease for this actor",
+                    )
+                }
+                // Renewal must re-acquire the wake lock for the new
+                // term: the original timed acquire still expires on
+                // its first schedule, so extending only the record
+                // would report a held lease over a released lock.
+                if (existing.wakeLock.isHeld) existing.wakeLock.release()
+                existing.wakeLock.acquire(leaseSeconds * 1000L + 5000)
+                val renewed = existing.copy(
+                    reason = request.optString("reason").take(120)
+                        .ifEmpty { existing.reason },
+                    expiresAt = System.currentTimeMillis() + leaseSeconds * 1000L,
+                )
+                leases[existingId] = renewed
+                persistLeasesLocked(context)
+                val notified = updateNotificationLocked(context)
+                scheduleExpiryLocked()
+                return leaseDocument(renewed).put("state", "renewed")
+                    .put("notificationPosted", notified)
+            }
+            if (leases.values.count { it.actorLabel == actorLabel } >= MAXIMUM_LEASES_PER_ACTOR ||
+                leases.size >= MAXIMUM_LEASES
+            ) {
+                DikcizNativeCommands.failure("lease_capacity", "Keep-awake lease capacity reached")
+            }
+            val power = context.getSystemService(PowerManager::class.java)
+            @Suppress("DEPRECATION")
+            val wakeLock = power.newWakeLock(
+                PowerManager.SCREEN_DIM_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                "dikciz:keep-awake",
             )
-            leases[existingId] = renewed
-            persistLeases(context)
-            updateNotification(context)
-            return leaseDocument(renewed).put("state", "renewed")
+            wakeLock.setReferenceCounted(false)
+            wakeLock.acquire(leaseSeconds * 1000L + 5000)
+            val lease = Lease(
+                id = UUID.randomUUID().toString(),
+                actorLabel = actorLabel,
+                reason = request.optString("reason").take(120),
+                expiresAt = System.currentTimeMillis() + leaseSeconds * 1000L,
+                wakeLock = wakeLock,
+            )
+            leases[lease.id] = lease
+            persistLeasesLocked(context)
+            val notified = updateNotificationLocked(context)
+            scheduleExpiryLocked()
+            leaseDocument(lease).put("state", "held")
+                .put("notificationPosted", notified)
         }
-        if (leases.values.count { it.actorLabel == actorLabel } >= MAXIMUM_LEASES_PER_ACTOR ||
-            leases.size >= MAXIMUM_LEASES
-        ) {
-            DikcizNativeCommands.failure("lease_capacity", "Keep-awake lease capacity reached")
+
+    private fun release(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject =
+        synchronized(lock) {
+            pruneLeasesLocked(context)
+            val actorLabel = actor?.effective?.label ?: "system:unknown"
+            val effectiveOwner = actor?.effective?.isOwner == true
+            val id = request.getString("leaseId")
+            val lease = leases[id]
+            if (lease == null ||
+                !mayManageLease(lease.actorLabel, actorLabel, effectiveOwner)
+            ) {
+                DikcizNativeCommands.failure(
+                    "lease_not_found", "No such keep-awake lease for this actor",
+                )
+            }
+            leases.remove(id)
+            if (lease.wakeLock.isHeld) lease.wakeLock.release()
+            persistLeasesLocked(context)
+            updateNotificationLocked(context)
+            scheduleExpiryLocked()
+            JSONObject().put("leaseId", id).put("state", "released")
         }
-        val power = context.getSystemService(PowerManager::class.java)
-        @Suppress("DEPRECATION")
-        val wakeLock = power.newWakeLock(
-            PowerManager.SCREEN_DIM_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
-            "dikciz:keep-awake",
-        )
-        wakeLock.setReferenceCounted(false)
-        wakeLock.acquire(leaseSeconds * 1000L + 5000)
-        val lease = Lease(
-            id = UUID.randomUUID().toString(),
-            actorLabel = actorLabel,
-            reason = request.optString("reason").take(120),
-            expiresAt = System.currentTimeMillis() + leaseSeconds * 1000L,
-            wakeLock = wakeLock,
-        )
-        leases[lease.id] = lease
-        persistLeases(context)
-        updateNotification(context)
-        return leaseDocument(lease).put("state", "held")
+
+    fun leasesDocument(actorLabel: String?): JSONArray = synchronized(lock) {
+        leasesDocumentLocked(actorLabel)
     }
 
-    @Synchronized
-    private fun release(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject {
-        pruneLeases(context)
-        val actorLabel = actor?.effective?.label ?: "system:unknown"
-        val id = request.getString("leaseId")
-        val lease = leases[id]
-        if (lease == null || (lease.actorLabel != actorLabel && actor?.isOwner != true)) {
-            DikcizNativeCommands.failure("lease_not_found", "No such keep-awake lease for this actor")
-        }
-        leases.remove(id)
-        if (lease.wakeLock.isHeld) lease.wakeLock.release()
-        persistLeases(context)
-        updateNotification(context)
-        return JSONObject().put("leaseId", id).put("state", "released")
-    }
-
-    @Synchronized
-    fun leasesDocument(actorLabel: String?): JSONArray {
+    private fun leasesDocumentLocked(actorLabel: String?): JSONArray {
         val now = System.currentTimeMillis()
         return JSONArray(leases.values
             .filter { it.expiresAt > now && (actorLabel == null || it.actorLabel == actorLabel) }
@@ -332,7 +446,36 @@ internal object DikcizPresence {
         .put("leaseId", lease.id).put("actor", lease.actorLabel)
         .put("reason", lease.reason).put("expiresAt", lease.expiresAt)
 
-    private fun pruneLeases(context: Context) {
+    /**
+     * Expiry is timer-driven, not next-command-driven: at the
+     * earliest lease expiry the lock is released, the record
+     * rewritten and the ongoing notification updated or cancelled,
+     * so neither the notification nor the persisted record claims a
+     * lease past its term. Rescheduled on every lease change.
+     */
+    private fun scheduleExpiryLocked() {
+        expiryFuture?.cancel(false)
+        expiryFuture = null
+        val earliest = leases.values.minOfOrNull { it.expiresAt } ?: return
+        val timer = expiryTimer ?: Executors.newSingleThreadScheduledExecutor { runnable ->
+            Thread(runnable, "dikciz-keep-awake-expiry").apply { isDaemon = true }
+        }.also { expiryTimer = it }
+        val delay = (earliest - System.currentTimeMillis()).coerceAtLeast(0)
+        expiryFuture = timer.schedule(
+            {
+                synchronized(lock) {
+                    applicationContext?.let { context ->
+                        pruneLeasesLocked(context)
+                        scheduleExpiryLocked()
+                    }
+                }
+            },
+            delay,
+            TimeUnit.MILLISECONDS,
+        )
+    }
+
+    private fun pruneLeasesLocked(context: Context) {
         val now = System.currentTimeMillis()
         val expired = leases.values.filter { it.expiresAt <= now }
         expired.forEach { lease ->
@@ -340,44 +483,68 @@ internal object DikcizPresence {
             if (lease.wakeLock.isHeld) lease.wakeLock.release()
         }
         if (expired.isNotEmpty()) {
-            persistLeases(context)
-            updateNotification(context)
+            persistLeasesLocked(context)
+            updateNotificationLocked(context)
         }
     }
 
-    private fun persistLeases(context: Context) {
+    private fun persistLeasesLocked(context: Context) {
         val control = File(context.filesDir, "control").apply { mkdirs() }
-        val document = JSONObject().put("leases", leasesDocument(null))
+        val document = JSONObject().put("leases", leasesDocumentLocked(null))
         runCatching {
             File(control, "keep-awake-leases.json")
                 .writeText(document.toString())
         }
     }
 
-    private fun updateNotification(context: Context) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (leases.isEmpty()) {
+    /**
+     * Returns whether a notification is actually posted. Expired
+     * leases are pruned by callers first, so the count and latest
+     * expiry never describe a lease past its term; a denied
+     * notification permission reports false instead of claiming the
+     * visible-notification guarantee held.
+     */
+    private fun updateNotificationLocked(context: Context): Boolean {
+        // Channel/build failures report notificationPosted=false;
+        // they never throw into a command or the expiry timer.
+        return try {
+            updateNotificationChecked(context)
+        } catch (_: RuntimeException) {
+            false
+        }
+    }
+
+    private fun updateNotificationChecked(context: Context): Boolean {
+        val manager = context.getSystemService(NotificationManager::class.java)
+            ?: return false
+        val now = System.currentTimeMillis()
+        val live = leases.values.filter { it.expiresAt > now }
+        if (live.isEmpty()) {
             manager.cancel(NOTIFICATION_ID)
-            return
+            return false
         }
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID, "Keep awake", NotificationManager.IMPORTANCE_LOW,
             ),
         )
-        val latest = leases.values.maxByOrNull { it.expiresAt }
+        if (!manager.areNotificationsEnabled()) return false
+        val latest = live.maxByOrNull { it.expiresAt }
         val notification = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("Frecency is keeping the screen awake")
             .setContentText(
-                "${leases.size} lease(s); latest expires " +
+                "${live.size} lease(s); latest expires " +
                     java.text.DateFormat.getTimeInstance().format(
                         java.util.Date(latest?.expiresAt ?: 0),
                     ),
             )
             .setOngoing(true)
             .build()
-        runCatching { manager.notify(NOTIFICATION_ID, notification) }
+        return runCatching {
+            manager.notify(NOTIFICATION_ID, notification)
+            true
+        }.getOrDefault(false)
     }
 
     private fun text(maximum: Int) = JSONObject().put("type", "string").put("maxLength", maximum)
@@ -393,6 +560,7 @@ internal object DikcizPresence {
                 "Sampling is on demand over a short sensor window, not continuous monitoring. " +
                 "Explicit command.presenceGet grant only; not widget-safe.",
             emptyMap(),
+            mainThread = false,
         ),
         DikcizNativeCommands.Definition(
             TYPE_WAKE, "dikciz_wake",
@@ -400,6 +568,7 @@ internal object DikcizPresence {
                 "otherwise wake_requested. Rate-limited. Explicit command.wake grant only.",
             mapOf("reason" to text(120).put("description", "Why the screen is being woken; recorded in audit metadata summary only.")),
             readOnly = false,
+            mainThread = false,
         ),
         DikcizNativeCommands.Definition(
             TYPE_KEEP_AWAKE, "dikciz_keep_awake",
@@ -412,6 +581,7 @@ internal object DikcizPresence {
                 "leaseId" to text(36).put("description", "Existing lease to renew."),
             ),
             readOnly = false,
+            mainThread = false,
         ),
         DikcizNativeCommands.Definition(
             TYPE_KEEP_AWAKE_RELEASE, "dikciz_keep_awake_release",
@@ -419,6 +589,7 @@ internal object DikcizPresence {
             mapOf("leaseId" to text(36)),
             setOf("leaseId"),
             readOnly = false,
+            mainThread = false,
         ),
     )
 }

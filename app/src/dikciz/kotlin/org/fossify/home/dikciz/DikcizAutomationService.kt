@@ -106,6 +106,10 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
 
     private val calendarEventObserver = object : ContentObserver(configurationHandler) {
         override fun onChange(selfChange: Boolean, uri: android.net.Uri?) {
+            runCatching { onCalendarChange(uri) }
+        }
+
+        private fun onCalendarChange(uri: android.net.Uri?) {
             logger.debug(
                 EVENT_CALENDAR_CHANGE_RECEIVED,
                 mapOf(FIELD_REASON to calendarChangeReason(uri)),
@@ -120,20 +124,26 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
 
     private val contactsObserver = object : ContentObserver(configurationHandler) {
         override fun onChange(selfChange: Boolean, uri: android.net.Uri?) {
-            dispatchContactsChanged()
+            runCatching { dispatchContactsChanged() }
         }
     }
 
     private val systemReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            systemEvents(intent).forEach { event -> DikcizAutomationEventBus.enqueue(context, event) }
+            runCatching {
+                systemEvents(intent).forEach { event ->
+                    DikcizAutomationEventBus.enqueue(context, event)
+                }
+            }
         }
     }
 
     private val packageLifecycleReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            packageLifecycleEvent(intent)?.let { event ->
-                DikcizAutomationEventBus.enqueue(context, event)
+            runCatching {
+                packageLifecycleEvent(intent)?.let { event ->
+                    DikcizAutomationEventBus.enqueue(context, event)
+                }
             }
         }
     }
@@ -205,6 +215,28 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
             stopSelfResult(latestStartID)
             return START_NOT_STICKY
         }
+        // Post-promotion work is fail-safe: a deterministic failure
+        // (bad config, revoked permission, binder death) stops this
+        // service non-sticky instead of crashing the launcher and
+        // being sticky-restarted into the same failure.
+        return try {
+            onStartCommandPromoted(intent, recoveringPackageUpdate)
+        } catch (exception: RuntimeException) {
+            runCatching {
+                logger.error(
+                    "automation_service_start_failed",
+                    mapOf(FIELD_ERROR_CLASS to exception.javaClass.simpleName),
+                )
+            }
+            stopSelfResult(latestStartID)
+            START_NOT_STICKY
+        }
+    }
+
+    private fun onStartCommandPromoted(
+        intent: Intent?,
+        recoveringPackageUpdate: Boolean,
+    ): Int {
         DikcizOperations.attach(applicationContext)
         DikcizEventJournal.attach(applicationContext)
         DikcizBackups.attach(applicationContext)
@@ -241,8 +273,17 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        dispatchNightMode(isNightMode(newConfig))
-        dispatchDeviceConfiguration(newConfig)
+        runCatching { dispatchNightMode(isNightMode(newConfig)) }
+        runCatching { dispatchDeviceConfiguration(newConfig) }
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        // FGS timeout grace period: stop now, non-sticky, rather
+        // than letting the platform kill the launcher process.
+        runCatching { unregisterSources() }
+        runCatching { unregisterLocation() }
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        stopSelfResult(startId)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -250,15 +291,19 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
     override fun onDestroy() {
         if (activeService === this) activeService = null
         // Process death skips this callback, retaining its wakeup recovery alarm.
-        cancelAlarm()
-        unregisterConfigurationObservers()
-        unregisterSources()
-        unregisterLocation()
-        healthConnectDailyStepsSource.close()
+        runCatching { cancelAlarm() }
+        runCatching { unregisterConfigurationObservers() }
+        runCatching { unregisterSources() }
+        runCatching { unregisterLocation() }
+        runCatching { healthConnectDailyStepsSource.close() }
         super.onDestroy()
     }
 
     override fun onSensorChanged(event: SensorEvent) {
+        runCatching { onSensorChangedLocked(event) }
+    }
+
+    private fun onSensorChangedLocked(event: SensorEvent) {
         val values = JSONArray()
         event.values.take(MAXIMUM_SENSOR_VALUES).forEach { value -> values.put(value.toDouble()) }
         DikcizAutomationEventBus.enqueue(
@@ -279,6 +324,10 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
     override fun onLocationChanged(location: Location) {
+        runCatching { onLocationChangedLocked(location) }
+    }
+
+    private fun onLocationChangedLocked(location: Location) {
         val locationPrecisions = configuration
             ?.let { activeConfiguration ->
                 registeredSubscriptions(activeConfiguration, DikcizAutomationEventType.Location)
@@ -384,19 +433,33 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
             stopSelfResult(latestStartID)
             return
         }
-        registerSystemReceiver(loadedConfiguration)
-        registerPackageLifecycleReceiver(loadedConfiguration)
-        emitConfiguredNightMode(loadedConfiguration)
-        emitConfiguredDeviceConfiguration(loadedConfiguration)
-        registerCalendarEvents(loadedConfiguration)
-        registerContactsChanges(loadedConfiguration)
-        registerPhoneState(loadedConfiguration)
-        registerConnectivity(loadedConfiguration)
-        registerThermalStatus(loadedConfiguration)
-        registerSensors(loadedConfiguration)
-        registerLocation(loadedConfiguration)
-        healthConnectDailyStepsSource.configure(loadedConfiguration)
-        scheduleAlarm(loadedConfiguration)
+        // Each source registers independently: one revoked
+        // permission or dead binder disables that source only,
+        // never the service or the launcher hosting it.
+        listOf<() -> Unit>(
+            { registerSystemReceiver(loadedConfiguration) },
+            { registerPackageLifecycleReceiver(loadedConfiguration) },
+            { emitConfiguredNightMode(loadedConfiguration) },
+            { emitConfiguredDeviceConfiguration(loadedConfiguration) },
+            { registerCalendarEvents(loadedConfiguration) },
+            { registerContactsChanges(loadedConfiguration) },
+            { registerPhoneState(loadedConfiguration) },
+            { registerConnectivity(loadedConfiguration) },
+            { registerThermalStatus(loadedConfiguration) },
+            { registerSensors(loadedConfiguration) },
+            { registerLocation(loadedConfiguration) },
+            { healthConnectDailyStepsSource.configure(loadedConfiguration) },
+            { scheduleAlarm(loadedConfiguration) },
+        ).forEach { register ->
+            try {
+                register()
+            } catch (exception: RuntimeException) {
+                logger.warn(
+                    "automation_source_registration_failed",
+                    mapOf(FIELD_ERROR_CLASS to exception.javaClass.simpleName),
+                )
+            }
+        }
     }
 
     private fun startForegroundForConfiguration(configuration: HomeConfiguration?): Boolean {
@@ -408,24 +471,26 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
         // start already satisfied the one in flight, so the service never
         // decides to skip it.
         val notificationManager = getSystemService(NotificationManager::class.java) ?: return false
-        notificationManager.createNotificationChannel(
-            NotificationChannel(
-                FOREGROUND_CHANNEL_ID,
-                FOREGROUND_CHANNEL_NAME,
-                NotificationManager.IMPORTANCE_LOW,
-            ),
-        )
-        val notification = android.app.Notification.Builder(this, FOREGROUND_CHANNEL_ID)
-            .setContentTitle(getString(R.string.dikciz_app_name))
-            .setContentText(FOREGROUND_NOTIFICATION_TEXT)
-            .setOngoing(true)
-            .setSmallIcon(android.R.drawable.ic_popup_sync)
-            .build()
         try {
+            notificationManager.createNotificationChannel(
+                NotificationChannel(
+                    FOREGROUND_CHANNEL_ID,
+                    FOREGROUND_CHANNEL_NAME,
+                    NotificationManager.IMPORTANCE_LOW,
+                ),
+            )
+            val notification = android.app.Notification.Builder(this, FOREGROUND_CHANNEL_ID)
+                .setContentTitle(getString(R.string.dikciz_app_name))
+                .setContentText(FOREGROUND_NOTIFICATION_TEXT)
+                .setOngoing(true)
+                .setSmallIcon(android.R.drawable.ic_popup_sync)
+                .build()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val serviceType = if (usesLocation) {
-                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                // Manifest declares dataSync|specialUse only; an
+                // undeclared location type is refused on Android 14+
+                // even with location permission, so location
+                // subscriptions ride the declared types.
+                val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
                 } else {
                     android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
@@ -435,13 +500,11 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
                 startForeground(FOREGROUND_NOTIFICATION_ID, notification)
             }
             return true
-        } catch (exception: SecurityException) {
-            return reportForegroundStartRejected(exception, notificationManager)
-        } catch (exception: IllegalStateException) {
+        } catch (exception: RuntimeException) {
             // Android refuses a foreground start from the background, and
             // reports it as ForegroundServiceStartNotAllowedException, which is
-            // an IllegalStateException. Letting it escape kills the launcher
-            // process.
+            // an IllegalStateException. Letting any promotion failure
+            // escape kills the launcher process.
             return reportForegroundStartRejected(exception, notificationManager)
         }
     }
@@ -466,9 +529,11 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
             EVENT_FOREGROUND_START_REJECTED,
             mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
         )
-        return notificationManager.activeNotifications.any { notification ->
-            notification.id == FOREGROUND_NOTIFICATION_ID
-        }
+        return runCatching {
+            notificationManager.activeNotifications.any { notification ->
+                notification.id == FOREGROUND_NOTIFICATION_ID
+            }
+        }.getOrDefault(false)
     }
 
     private fun registerSystemReceiver(configuration: HomeConfiguration) {
@@ -2187,6 +2252,10 @@ internal class DikcizAutomationAlarmReceiver : BroadcastReceiver() {
         if (intent.action != ACTION_ALARM) {
             return
         }
+        runCatching { onAlarm(context) }
+    }
+
+    private fun onAlarm(context: Context) {
         val store = HomeConfigStore(context.applicationContext)
         DikcizLogger(LOG_TAG, store.logDirectory).info(EVENT_ALARM_RECEIVED)
         val serviceIntent = Intent(context, DikcizAutomationService::class.java).setAction(ACTION_ALARM)

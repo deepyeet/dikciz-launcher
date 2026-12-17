@@ -47,7 +47,10 @@ internal class DikcizJourneyService : Service(), LocationListener {
                     if (!running) return@post
                     if (!active) { stopSelfResult(currentStartId); return@post }
                     if (lastText != text) {
-                        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(text))
+                        runCatching {
+                            getSystemService(NotificationManager::class.java)
+                                ?.notify(NOTIFICATION_ID, notification(text))
+                        }
                         lastText = text
                     }
                     handler.postDelayed(this, TICK_MILLISECONDS)
@@ -58,14 +61,18 @@ internal class DikcizJourneyService : Service(), LocationListener {
     override fun onCreate() {
         super.onCreate()
         logger = DikcizLogger("DikcizJourneys", HomeConfigStore(applicationContext).logDirectory)
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Safety and journeys", NotificationManager.IMPORTANCE_LOW))
+        runCatching {
+            getSystemService(NotificationManager::class.java)?.createNotificationChannel(
+                NotificationChannel(CHANNEL, "Safety and journeys", NotificationManager.IMPORTANCE_LOW))
+        }
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         currentStartId = startId
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(NOTIFICATION_ID, notification("Starting monitoring"), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            // Manifest declares specialUse only; an undeclared
+            // location type is refused on Android 14+.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(NOTIFICATION_ID, notification("Starting monitoring"), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             } else startForeground(NOTIFICATION_ID, notification("Starting monitoring"))
         } catch (exception: RuntimeException) {
             logger.warn("journey_foreground_rejected", mapOf("error_class" to exception.javaClass.simpleName))
@@ -87,7 +94,7 @@ internal class DikcizJourneyService : Service(), LocationListener {
                 }
                 registered = true
             }
-        } catch (exception: SecurityException) {
+        } catch (exception: RuntimeException) {
             logger.warn("journey_location_access_lost")
             DikcizJourneys.stopAll(applicationContext, "location_access_lost")
             stopSelfResult(startId)
@@ -107,11 +114,19 @@ internal class DikcizJourneyService : Service(), LocationListener {
         }
     }
     override fun onBind(intent: Intent?): IBinder? = null
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        running = false
+        runCatching { DikcizJourneys.stopAll(applicationContext, "foreground_timeout") }
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        stopSelfResult(startId)
+    }
     override fun onDestroy() {
         running = false
         handler.removeCallbacksAndMessages(null)
-        if (registered) getSystemService(LocationManager::class.java).removeUpdates(this)
-        getSystemService(AlarmManager::class.java).cancel(alarmIntent(this))
+        if (registered) runCatching {
+            getSystemService(LocationManager::class.java)?.removeUpdates(this)
+        }
+        runCatching { getSystemService(AlarmManager::class.java)?.cancel(alarmIntent(this)) }
         worker.shutdown()
         super.onDestroy()
     }

@@ -88,16 +88,18 @@ class DikcizFoundationsTest {
         """
         {
           "version": 4,
+          "limits": {"maxConfigBytes": 1048576},
+          "logging": {"level": "info"},
           "scripts": [{"id":"s1","title":"S","enabled":true,"source":"x","state":$scriptState}],
           "automation": {"apiVersion":1,"policies":[],"scripts":[]},
-          "launcher": {"home": {
+          "launcher": {"chrome": {"dockMode": "static"}, "home": {
             "homePageId": "home", "selectedPageId": "$selectedPage",
             "pages": [{"id":"home","title":"$title","position":{"column":0,"row":0},
               "widgets":[{"id":"w1","type":"html","title":"W","enabled":true,
                 "cell":{"column":0,"row":0,"columnSpan":1,"rowSpan":1},
                 "html":"<p>","css":"","javascript":"","state":$scriptState,
                 "itemStates":$scriptState}]}]
-          }}
+          }}}
         }
         """.trimIndent(),
     )
@@ -178,9 +180,14 @@ class DikcizFoundationsTest {
             withSource.getJSONObject("scripts").getJSONArray("changed")
                 .getJSONObject(0).has("sourceChanges"),
         )
-        // Privilege: script change touches privilege; title-only does not.
+        // Privilege: script change is hard privilege; a page title
+        // change is soft privilege (home/pages), not hard.
         assertTrue(DikcizConfigDiff.touchesPrivilege(from, to))
-        assertFalse(DikcizConfigDiff.touchesPrivilege(from, configDocument(title = "R")))
+        assertTrue(DikcizConfigDiff.touchesHardPrivilege(from, to))
+        assertTrue(DikcizConfigDiff.touchesPrivilege(from, configDocument(title = "R")))
+        assertFalse(
+            DikcizConfigDiff.touchesHardPrivilege(from, configDocument(title = "R")),
+        )
         val unknown = configDocument().put("ownerNamespace", JSONObject().put("x", 1))
         assertTrue(DikcizConfigDiff.touchesPrivilege(from, unknown))
     }
@@ -504,4 +511,286 @@ class DikcizFoundationsTest {
         val ownerView = DikcizStateSnapshot.filterSections(sections, owner)
         assertEquals(3, ownerView.getJSONObject("notifications").getInt("count"))
     }
+    // ---- T1b review blockers --------------------------------------
+
+    @Test
+    fun crashRecoveryRestoresNewestPreparedWithSelectedPage() {
+        val (dir, journal) = tempJournal()
+        try {
+            // Two prepared entries: only the newest may restore.
+            val older = journal.prepare(
+                context("ownerUi", "ownerUi:home"),
+                configDocument(title = "Older", selectedPage = "home"),
+                DikcizCanonicalJson.structuralRevision(configDocument(title = "Mid")),
+                now = System.currentTimeMillis() - 2000,
+            )
+            val newest = journal.prepare(
+                context("ownerUi", "ownerUi:home"),
+                configDocument(title = "Mid", selectedPage = "home"),
+                DikcizCanonicalJson.structuralRevision(configDocument(title = "New")),
+                now = System.currentTimeMillis() - 1000,
+            )
+            var restoredTitle: String? = null
+            var restoredSelected: String? = null
+            val notice = DikcizUndoRecovery.recover(
+                journal,
+                DikcizCanonicalJson.structuralRevision(
+                    configDocument(title = "MixedTree"),
+                ),
+            ) { _, document ->
+                // Integration shape: the restored document must carry
+                // selectedPageId again (structural pre-images strip
+                // it, and the config parser requires it).
+                val home = document.getJSONObject("launcher").getJSONObject("home")
+                restoredSelected = home.getString("selectedPageId")
+                restoredTitle = home.getJSONArray("pages").getJSONObject(0)
+                    .getString("title")
+            }
+            assertTrue(notice != null)
+            assertEquals("Mid", restoredTitle)
+            assertEquals("home", restoredSelected)
+            val states = journal.entries().associate { it.undoId to it.state }
+            assertEquals(DikcizUndoJournal.STATE_RECOVERED, states[newest.undoId])
+            assertEquals(DikcizUndoJournal.STATE_ABORTED, states[older.undoId])
+            // Idempotent: a second recovery restores nothing.
+            assertNull(
+                DikcizUndoRecovery.recover(
+                    journal,
+                    DikcizCanonicalJson.structuralRevision(configDocument(title = "Mid")),
+                ) { _, _ -> fail("restored twice") },
+            )
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun crashRecoveryNeverRollsBackOverNewerCommitted() {
+        val (dir, journal) = tempJournal()
+        try {
+            val prepared = journal.prepare(
+                context("ownerUi", "ownerUi:home"), configDocument(title = "Before"),
+                DikcizCanonicalJson.structuralRevision(configDocument(title = "After")),
+                now = System.currentTimeMillis() - 2000,
+            )
+            journal.appendCommitted(
+                context("ownerUi", "ownerUi:home"), configDocument(title = "After"),
+                DikcizCanonicalJson.structuralRevision(configDocument(title = "Committed")),
+                now = System.currentTimeMillis() - 1000,
+            )
+            // Current tree diverged from both, but a newer committed
+            // entry exists: no rollback over committed state.
+            val notice = DikcizUndoRecovery.recover(
+                journal,
+                DikcizCanonicalJson.structuralRevision(configDocument(title = "Other")),
+            ) { _, _ -> fail("rolled back over newer committed state") }
+            assertNull(notice)
+            assertEquals(
+                DikcizUndoJournal.STATE_ABORTED,
+                journal.entry(prepared.undoId)?.state,
+            )
+            val plan = DikcizUndoJournal.recoveryPlan(
+                journal.entries(),
+                DikcizCanonicalJson.structuralRevision(configDocument(title = "Other")),
+            )
+            assertNull(plan.restoreEntry)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun suppressedExternalRevisionIsSingleUse() {
+        DikcizUndo.suppressedExternalRevision = "sha256:internal"
+        assertFalse(DikcizUndo.consumeSuppressedExternalRevision("sha256:external"))
+        // Stale suppression cleared by observing another revision.
+        assertNull(DikcizUndo.suppressedExternalRevision)
+        DikcizUndo.suppressedExternalRevision = "sha256:internal"
+        assertTrue(DikcizUndo.consumeSuppressedExternalRevision("sha256:internal"))
+        // Consumed: a later external edit to the same revision journals.
+        assertFalse(DikcizUndo.consumeSuppressedExternalRevision("sha256:internal"))
+    }
+
+    @Test
+    fun presenceTypesAreBackgroundAndLeaseAuthorityIsEffective() {
+        assertTrue(
+            DikcizPresence.TYPES.all { it in DikcizNativeCommands.BACKGROUND_TYPES },
+        )
+        assertTrue(DikcizPresence.mayManageLease("token:a", "token:a", false))
+        assertFalse(DikcizPresence.mayManageLease("token:a", "token:b", false))
+        assertTrue(DikcizPresence.mayManageLease("token:a", "ownerUi:home", true))
+    }
+
+    @Test
+    fun touchesPrivilegeCoversLimitsLoggingChromeHomeWidgets() {
+        val base = configDocument()
+        fun variant(mutate: (JSONObject) -> Unit): JSONObject =
+            JSONObject(base.toString()).also(mutate)
+        val cases = mapOf(
+            "limits" to variant {
+                it.getJSONObject("limits").put("maxConfigBytes", 2048)
+            },
+            "logging" to variant {
+                it.getJSONObject("logging").put("level", "debug")
+            },
+            "chrome" to variant {
+                it.getJSONObject("launcher").getJSONObject("chrome")
+                    .put("dockMode", "recents")
+            },
+            "home" to variant {
+                it.getJSONObject("launcher").getJSONObject("home")
+                    .put("homePageId", "other")
+            },
+            "page" to variant { configDocument(title = "Renamed").also { renamed ->
+                it.put("launcher", renamed.getJSONObject("launcher"))
+            } },
+            "widget" to variant {
+                it.getJSONObject("launcher").getJSONObject("home")
+                    .getJSONArray("pages").getJSONObject(0)
+                    .getJSONArray("widgets").getJSONObject(0)
+                    .put("title", "Renamed widget")
+            },
+        )
+        for ((name, document) in cases) {
+            assertTrue(
+                "touchesPrivilege misses $name",
+                DikcizConfigDiff.touchesPrivilege(base, document),
+            )
+        }
+        // Hard privilege is the security-bearing subset.
+        assertTrue(DikcizConfigDiff.touchesHardPrivilege(base, cases.getValue("limits")))
+        assertTrue(DikcizConfigDiff.touchesHardPrivilege(base, cases.getValue("logging")))
+        assertFalse(DikcizConfigDiff.touchesHardPrivilege(base, cases.getValue("chrome")))
+        assertFalse(DikcizConfigDiff.touchesHardPrivilege(base, cases.getValue("widget")))
+        // Navigation/runtime churn touches neither.
+        val churn = configDocument(
+            scriptState = JSONObject().put("count", 1), selectedPage = "other",
+        )
+        assertFalse(DikcizConfigDiff.touchesPrivilege(base, churn))
+    }
+
+    @Test
+    fun scopedUndoOnlyOwnNonDivergedNonHard() {
+        // Scoped, non-diverged, soft privilege: allowed.
+        assertTrue(DikcizUndoCommands.mayApplyUndo(false, false, false, false))
+        // Scoped + diverged (rollback over intervening work): denied.
+        assertFalse(DikcizUndoCommands.mayApplyUndo(false, false, true, false))
+        // Scoped + hard privilege, even non-diverged: denied.
+        assertFalse(DikcizUndoCommands.mayApplyUndo(false, false, false, true))
+        // Owner / config authority: allowed in all cases.
+        assertTrue(DikcizUndoCommands.mayApplyUndo(true, false, true, true))
+        assertTrue(DikcizUndoCommands.mayApplyUndo(false, true, true, true))
+    }
+
+    @Test
+    fun configDiffPreimageVisibilityFiltersByActor() {
+        val (dir, journal) = tempJournal()
+        try {
+            val revision = DikcizCanonicalJson.structuralRevision(configDocument())
+            val mine = journal.appendCommitted(
+                context("scopedToken", "aaaaaaaaaaaaaaaa"), configDocument(),
+                DikcizCanonicalJson.structuralRevision(configDocument(title = "Mine")),
+                now = System.currentTimeMillis() - 2000,
+            )
+            val theirs = journal.appendCommitted(
+                context("scopedToken", "bbbbbbbbbbbbbbbb"), configDocument(),
+                DikcizCanonicalJson.structuralRevision(configDocument(title = "Theirs")),
+                now = System.currentTimeMillis() - 1000,
+            )
+            // Newer hidden entry does not shadow the older visible one.
+            val visible = journal.preimageForRevision(revision) {
+                it.actorLabel == "aaaaaaaaaaaaaaaa"
+            }
+            assertEquals(mine?.undoId, visible?.first?.undoId)
+            assertNull(
+                journal.preimageForRevision(revision) {
+                    it.actorLabel == "cccccccccccccccc"
+                },
+            )
+            assertEquals(
+                theirs?.undoId,
+                journal.preimageForRevision(revision)?.first?.undoId,
+            )
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun verifyContinuityDetectsDeletedInteriorRows() {
+        fun link(seq: Long, prev: String, hash: String) =
+            DikcizAuditChain.ChainLink(seq, prev, hash)
+        val intact = listOf(
+            link(1, DikcizAuditChain.GENESIS_HASH, "h1"),
+            link(2, "h1", "h2"),
+            link(3, "h2", "h3"),
+        )
+        assertTrue(DikcizAuditChain.verifyContinuity(intact, 0, null).isEmpty())
+        // Interior row deleted: seq gap + prev-hash break.
+        val deleted = listOf(intact[0], intact[2])
+        val problems = DikcizAuditChain.verifyContinuity(deleted, 0, null)
+        assertTrue(problems.any { it.contains("missing seq 2") })
+        assertTrue(problems.any { it.contains("prevHash") })
+        // Checkpoint continuity: first retained must follow checkpoint.
+        assertTrue(
+            DikcizAuditChain.verifyContinuity(
+                listOf(link(11, "h10", "h11")), checkpointSeq = 10, checkpointHash = "h10",
+            ).isEmpty(),
+        )
+        assertTrue(
+            DikcizAuditChain.verifyContinuity(
+                listOf(link(12, "h11", "h12")), checkpointSeq = 10, checkpointHash = "h10",
+            ).any { it.contains("missing seq 11") },
+        )
+        assertTrue(
+            DikcizAuditChain.verifyContinuity(
+                listOf(link(11, "wrong", "h11")), checkpointSeq = 10, checkpointHash = "h10",
+            ).any { it.contains("prevHash") },
+        )
+        // Reconcile intent outcomes.
+        assertEquals("interrupted", DikcizAuditChain.reconcileIntentOutcome(null))
+        assertEquals("interrupted", DikcizAuditChain.reconcileIntentOutcome("running"))
+        assertEquals("completed", DikcizAuditChain.reconcileIntentOutcome("completed"))
+        assertEquals("rejected", DikcizAuditChain.reconcileIntentOutcome("rejected"))
+        // Aggregate prune count matches the list form.
+        assertEquals(2, DikcizAuditChain.pruneCount(4, 2, 100))
+        assertEquals(3, DikcizAuditChain.pruneCount(4, 0, 1))
+    }
+
+    @Test
+    fun snapshotEvictionPartitionsPerActor() {
+        val now = 100000000L
+        val metas = mutableListOf<DikcizStateSnapshot.SnapshotMeta>()
+        metas += DikcizStateSnapshot.SnapshotMeta("owner-1", "owner", now)
+        repeat(20) { index ->
+            metas += DikcizStateSnapshot.SnapshotMeta(
+                "flood-$index", "actor:token:flood", now + index,
+            )
+        }
+        val evict = DikcizStateSnapshot.evictions(metas, now + 1000)
+        assertFalse("owner-1" in evict)
+        assertEquals(
+            20 - DikcizStateSnapshot.MAXIMUM_ACTOR_SNAPSHOTS,
+            evict.count { it.startsWith("flood-") },
+        )
+        // TTL evicts regardless of partition.
+        val stale = listOf(
+            DikcizStateSnapshot.SnapshotMeta(
+                "old", "owner", now - DikcizStateSnapshot.RETENTION_MILLISECONDS - 1,
+            ),
+        )
+        assertTrue("old" in DikcizStateSnapshot.evictions(stale, now))
+    }
+
+    @Test
+    fun undoAndConfigDiffScriptBucketsAreDedicated() {
+        fun grant(type: String) =
+            DikcizCommandRegistry.cells(type).single().scriptGrant
+        assertEquals("commandUndo", grant("undoApply"))
+        assertEquals("commandUndo", grant("undoList"))
+        assertEquals("commandUndo", grant("undoPreview"))
+        assertEquals("commandConfigDiff", grant("configDiff"))
+        assertEquals("commandConfig", grant("configGet"))
+    }
+
 }

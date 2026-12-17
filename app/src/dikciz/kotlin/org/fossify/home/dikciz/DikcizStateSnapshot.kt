@@ -30,6 +30,8 @@ internal object DikcizStateSnapshot {
     const val TYPE_DIFF = "stateDiff"
     val TYPES = setOf(TYPE_SNAPSHOT, TYPE_DIFF)
     const val MAXIMUM_SNAPSHOTS = 64
+    const val MAXIMUM_OWNER_SNAPSHOTS = 32
+    const val MAXIMUM_ACTOR_SNAPSHOTS = 8
     const val MAXIMUM_SNAPSHOT_BYTES = 256 * 1024
     const val RETENTION_MILLISECONDS = 24L * 60 * 60 * 1000
     private val SECTIONS = listOf("device", "launcher", "foreground", "notifications", "apps")
@@ -419,16 +421,76 @@ internal object DikcizStateSnapshot {
         prune(dir)
     }
 
-    private fun prune(dir: File) {
-        val now = System.currentTimeMillis()
-        val files = dir.listFiles { file -> file.name.endsWith(".json") }
-            ?.sortedBy { it.lastModified() } ?: return
-        for (file in files) {
-            if (now - file.lastModified() > RETENTION_MILLISECONDS) file.delete()
+    internal data class SnapshotMeta(
+        val id: String,
+        val partition: String,
+        val at: Long,
+    )
+
+    internal fun partitionOf(actorKind: String, actorLabel: String): String =
+        if (actorKind == "ownerUi" || actorKind == "ownerToken") {
+            "owner"
+        } else {
+            "actor:$actorLabel"
         }
-        val remaining = dir.listFiles { file -> file.name.endsWith(".json") }
-            ?.sortedBy { it.lastModified() } ?: return
-        remaining.dropLast(MAXIMUM_SNAPSHOTS).forEach { it.delete() }
+
+    /**
+     * Per-actor eviction partitions, pure for tests: TTL first, then
+     * per-partition caps (a flooding actor evicts only its own
+     * snapshots, never the owner's), then the global cap evicting
+     * non-owner history before the owner's, oldest first.
+     */
+    internal fun evictions(metas: List<SnapshotMeta>, now: Long): Set<String> {
+        val evict = mutableSetOf<String>()
+        metas.filter { now - it.at > RETENTION_MILLISECONDS }
+            .forEach { evict += it.id }
+        var remaining = metas.filter { it.id !in evict }
+        for ((partition, group) in remaining.groupBy { it.partition }) {
+            val cap = if (partition == "owner") {
+                MAXIMUM_OWNER_SNAPSHOTS
+            } else {
+                MAXIMUM_ACTOR_SNAPSHOTS
+            }
+            val excess = group.size - cap
+            if (excess > 0) {
+                group.sortedBy { it.at }.take(excess).forEach { evict += it.id }
+            }
+        }
+        remaining = metas.filter { it.id !in evict }
+        val globalExcess = remaining.size - MAXIMUM_SNAPSHOTS
+        if (globalExcess > 0) {
+            remaining
+                .sortedWith(compareBy({ it.partition == "owner" }, { it.at }))
+                .take(globalExcess)
+                .forEach { evict += it.id }
+        }
+        return evict
+    }
+
+    private fun prune(dir: File) {
+        val files = dir.listFiles { file -> file.name.endsWith(".json") } ?: return
+        val metas = files.mapNotNull { file ->
+            if (file.length() > MAXIMUM_SNAPSHOT_BYTES) {
+                // Oversized records are not loadable; evict outright.
+                return@mapNotNull SnapshotMeta(
+                    file.name.removeSuffix(".json"), "actor:oversized", 0,
+                )
+            }
+            val record = runCatching { JSONObject(file.readText()) }.getOrNull()
+                ?: return@mapNotNull SnapshotMeta(
+                    file.name.removeSuffix(".json"), "actor:unreadable", 0,
+                )
+            SnapshotMeta(
+                id = file.name.removeSuffix(".json"),
+                partition = partitionOf(
+                    record.optString("actorKind"), record.optString("actor"),
+                ),
+                at = record.optLong("at", file.lastModified()),
+            )
+        }
+        val evict = evictions(metas, System.currentTimeMillis())
+        files.filter { it.name.removeSuffix(".json") in evict }
+            .forEach { it.delete() }
     }
 
     @Synchronized

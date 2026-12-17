@@ -107,6 +107,19 @@ internal class DikcizLogger(
 
     @Synchronized
     private fun write(level: DikcizLogLevel, event: String, fields: Map<String, Any>) {
+        // Logging must never crash the launcher: a NaN field value, a
+        // full disk or a logcat failure is dropped, not thrown into
+        // whichever service or render path happened to log.
+        try {
+            writeLocked(level, event, fields)
+        } catch (_: RuntimeException) {
+            // Dropped record; see above.
+        } catch (_: OutOfMemoryError) {
+            // Dropped record; see above.
+        }
+    }
+
+    private fun writeLocked(level: DikcizLogLevel, event: String, fields: Map<String, Any>) {
         if (level.priority < configuration.level.priority) {
             return
         }

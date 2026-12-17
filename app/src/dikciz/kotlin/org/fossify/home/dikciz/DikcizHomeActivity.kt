@@ -942,18 +942,24 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun startLauncherServicesIfReady() {
-        startControlPlanesIfNeeded()
+        // Startup services are individually fail-safe: Home must
+        // render even if a listener, widget host or observer fails.
+        runCatching { startControlPlanesIfNeeded() }
         if (homeConfiguration == null) return
-        appWidgetHost.startListening()
+        runCatching { appWidgetHost.startListening() }
         startConfigurationObserver()
-        DikcizAutomationEventBus.setConfigurationChangeListener(
-            applicationContext,
-            ::scheduleConfigurationReload,
-        )
-        DikcizAutomationEventBus.setEventListener(
-            applicationContext,
-            ::deliverAutomationEventToHtmlWidgets,
-        )
+        runCatching {
+            DikcizAutomationEventBus.setConfigurationChangeListener(
+                applicationContext,
+                ::scheduleConfigurationReload,
+            )
+        }
+        runCatching {
+            DikcizAutomationEventBus.setEventListener(
+                applicationContext,
+                ::deliverAutomationEventToHtmlWidgets,
+            )
+        }
     }
 
     override fun onKeepaliveDisabled() {
@@ -975,6 +981,19 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      * reopened. Rate-limited so a persistently unbindable port cannot churn.
      */
     private fun healControlPlanes(reason: String) {
+        // Watchdog entry point: a healing failure is logged and the
+        // next poll retries; it never crashes Home.
+        try {
+            healControlPlanesLocked(reason)
+        } catch (exception: RuntimeException) {
+            dikcizLogger.warn(
+                EVENT_CONTROL_PLANE_SERVICE_START_FAILED,
+                mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+            )
+        }
+    }
+
+    private fun healControlPlanesLocked(reason: String) {
         if (isDestroyed || isFinishing || isRemoteRestartScheduled) {
             return
         }
@@ -1009,6 +1028,17 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun startControlPlanesIfNeeded() {
+        try {
+            startControlPlanesLocked()
+        } catch (exception: RuntimeException) {
+            dikcizLogger.warn(
+                EVENT_CONTROL_PLANE_SERVICE_START_FAILED,
+                mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+            )
+        }
+    }
+
+    private fun startControlPlanesLocked() {
         startControlConfigurationObserver()
         if (isRemoteRestartScheduled || isControlPlaneStartRetryScheduled || isFinishing || isDestroyed) {
             return
@@ -1115,11 +1145,41 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun pollControlConfiguration() {
         if (isDestroyed || isFinishing) return
         configurationPollExecutor.execute {
-            val root = homeConfigStore.configurationFile.parentFile
-            val directory = File(root, DikcizRemoteAccessAuth.CONTROL_DIRECTORY_NAME)
-            val fingerprint = directoryFingerprint(directory, emptySet())
+            val fingerprint = try {
+                val root = homeConfigStore.configurationFile.parentFile
+                val directory = File(root, DikcizRemoteAccessAuth.CONTROL_DIRECTORY_NAME)
+                directoryFingerprint(directory, emptySet())
+            } catch (exception: RuntimeException) {
+                // Keep the watchdog alive on a fingerprint failure.
+                controlConfigFingerprint
+            }
             mainHandler.post {
                 if (isDestroyed || isFinishing) return@post
+                try {
+                    pollControlConfigurationOnMain(fingerprint)
+                } catch (exception: RuntimeException) {
+                    dikcizLogger.warn(
+                        EVENT_CONTROL_PLANE_SERVICE_START_FAILED,
+                        mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+                    )
+                } finally {
+                    // Always reschedule: one bad tick must not kill
+                    // the watchdog (or Home) permanently.
+                    if (!isDestroyed && !isFinishing) {
+                        mainHandler.removeCallbacks(pollControlConfigurationRunnable)
+                        val interval = if (isActivityStarted) {
+                            CONFIGURATION_POLL_INTERVAL_MS
+                        } else {
+                            CONTROL_BACKGROUND_POLL_INTERVAL_MS
+                        }
+                        mainHandler.postDelayed(pollControlConfigurationRunnable, interval)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun pollControlConfigurationOnMain(fingerprint: String?) {
                 // Watchdog: this poll keeps running while Home is
                 // backgrounded, so a dead listener or a stopped keepalive
                 // service heals without the owner reopening Home.
@@ -1152,15 +1212,21 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     replaceControlConfigurationObservers()
                     scheduleControlConfigurationRefresh()
                 }
-                mainHandler.removeCallbacks(pollControlConfigurationRunnable)
-                val interval = if (isActivityStarted) CONFIGURATION_POLL_INTERVAL_MS else CONTROL_BACKGROUND_POLL_INTERVAL_MS
-                mainHandler.postDelayed(pollControlConfigurationRunnable, interval)
-            }
-        }
     }
 
     /** Rebinds both control planes using the current public listener configuration. */
     private fun restartControlPlanes() {
+        try {
+            restartControlPlanesLocked()
+        } catch (exception: RuntimeException) {
+            dikcizLogger.warn(
+                EVENT_CONTROL_PLANE_SERVICE_START_FAILED,
+                mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+            )
+        }
+    }
+
+    private fun restartControlPlanesLocked() {
         DikcizControlPlaneService.setListenersRunning(this, false)
         mainHandler.removeCallbacks(retryControlPlaneStartRunnable)
         isControlPlaneStartRetryScheduled = false
@@ -8586,6 +8652,50 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         dockRefreshInFlight = true
         val generation = ++dockRefreshGeneration
         dockExecutor.execute {
+            // The dock is decorative: any usage/ranking/icon failure
+            // hides or keeps the row and clears the in-flight flag,
+            // it never crashes Home or wedges refresh forever.
+            val result = try {
+                dockRefreshResult(chrome)
+            } catch (exception: RuntimeException) {
+                dikcizLogger.warn(
+                    EVENT_DOCK_REFRESHED,
+                    mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+                )
+                null
+            } catch (exception: OutOfMemoryError) {
+                null
+            }
+            mainHandler.post {
+                dockRefreshInFlight = false
+                val rerun = dockRefreshPending
+                dockRefreshPending = false
+                if (!isDestroyed && !isFinishing && result != null &&
+                    generation == dockRefreshGeneration
+                ) {
+                    runCatching {
+                        dockView.setEntries(result.first)
+                        registerDockAutomationViews()
+                        dikcizLogger.debug(
+                            EVENT_DOCK_REFRESHED,
+                            mapOf(
+                                FIELD_ENTRY_COUNT to result.first.size,
+                                FIELD_USAGE_AVAILABLE to result.second,
+                            ),
+                        )
+                        publishAutomationUIRendered()
+                    }
+                }
+                if (rerun && !isDestroyed && !isFinishing) {
+                    refreshDock()
+                }
+            }
+        }
+    }
+
+    private fun dockRefreshResult(
+        chrome: DikcizChromeConfiguration,
+    ): Pair<List<DikcizDockView.Entry>, Boolean> {
             val usage = DikcizAppUsage.dockSamples(applicationContext)
             val ranked = if (usage.available) {
                 DikcizDockRanking.rank(
@@ -8603,36 +8713,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 emptyList()
             }
             val entries = ranked.asSequence()
-                .mapNotNull { sample -> dockEntry(sample.packageName) }
+                .mapNotNull { sample -> runCatching { dockEntry(sample.packageName) }.getOrNull() }
                 .take(chrome.dockCount)
                 .mapIndexed { index, entry ->
                     entry.copy(semanticID = dikcizDockSemanticID(index))
                 }
                 .toList()
-            mainHandler.post {
-                dockRefreshInFlight = false
-                val rerun = dockRefreshPending
-                dockRefreshPending = false
-                if (isDestroyed || isFinishing) {
-                    return@post
-                }
-                if (generation == dockRefreshGeneration) {
-                    dockView.setEntries(entries)
-                    registerDockAutomationViews()
-                    dikcizLogger.debug(
-                        EVENT_DOCK_REFRESHED,
-                        mapOf(
-                            FIELD_ENTRY_COUNT to entries.size,
-                            FIELD_USAGE_AVAILABLE to usage.available,
-                        ),
-                    )
-                    publishAutomationUIRendered()
-                }
-                if (rerun) {
-                    refreshDock()
-                }
-            }
-        }
+            return entries to usage.available
     }
 
     private fun dockEntry(packageName: String): DikcizDockView.Entry? {
@@ -8642,7 +8729,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             packageManager.getApplicationLabel(
                 packageManager.getApplicationInfo(packageName, NO_PACKAGE_FLAGS),
             ).toString().trim().ifEmpty { null }
-        } catch (exception: android.content.pm.PackageManager.NameNotFoundException) {
+        } catch (exception: RuntimeException) {
             null
         } ?: return null
         val application = DikcizLaunchableApp(label = label, component = component)
@@ -13701,17 +13788,29 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun syncAutomationService(configuration: HomeConfiguration) {
-        if (isSafeMode) {
-            DikcizClipboardMonitor.stop()
-            requestAutomationServiceStop()
-            return
+        // Configuration reload path: automation sync failures disable
+        // automation, never the reload or Home.
+        try {
+            if (isSafeMode) {
+                DikcizClipboardMonitor.stop()
+                requestAutomationServiceStop()
+                return
+            }
+            DikcizClipboardMonitor.sync(this, configuration)
+            val customAppsRequire = runCatching {
+                DikcizCustomApps.requiresAutomationService()
+            }.getOrDefault(false)
+            if (!configuration.requiresBackgroundAutomationService() && !customAppsRequire) {
+                requestAutomationServiceStop()
+                return
+            }
+            requestAutomationServiceStart()
+        } catch (exception: RuntimeException) {
+            dikcizLogger.warn(
+                EVENT_AUTOMATION_SERVICE_START_REJECTED,
+                mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+            )
         }
-        DikcizClipboardMonitor.sync(this, configuration)
-        if (!configuration.requiresBackgroundAutomationService() && !DikcizCustomApps.requiresAutomationService()) {
-            requestAutomationServiceStop()
-            return
-        }
-        requestAutomationServiceStart()
     }
 
     private fun requestAutomationServiceStop() {
@@ -13719,14 +13818,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .setAction(DIKCIZ_AUTOMATION_SERVICE_ACTION_STOP)
         try {
             startService(stopIntent)
-        } catch (exception: IllegalStateException) {
+        } catch (exception: RuntimeException) {
             // A hidden launcher cannot queue a stop through startService, so a direct
             // stop is the only option left.
             dikcizLogger.debug(
                 EVENT_AUTOMATION_SERVICE_STOP_FALLBACK,
                 mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
             )
-            stopService(Intent(this, DikcizAutomationService::class.java))
+            runCatching { stopService(Intent(this, DikcizAutomationService::class.java)) }
         }
     }
 
@@ -13743,13 +13842,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             startForegroundService(serviceIntent)
             return true
-        } catch (exception: IllegalStateException) {
-            dikcizLogger.warn(
-                EVENT_AUTOMATION_SERVICE_START_REJECTED,
-                mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
-            )
-            return false
-        } catch (exception: SecurityException) {
+        } catch (exception: RuntimeException) {
+            // Includes ForegroundServiceStartNotAllowedException.
             dikcizLogger.warn(
                 EVENT_AUTOMATION_SERVICE_START_REJECTED,
                 mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),

@@ -10,10 +10,17 @@ import org.json.JSONObject
  * lists/previews/applies only its own entries (another actor's ID
  * reads as not-found); the owner may act on any. Applying an undo is
  * itself a journaled structural mutation (redoable), CAS-guarded by
- * a mandatory expectedCurrentRevision, and privilege-gated: restoring
- * scripts/automation/unknown namespaces requires owner or config
- * authority. Restored scripts/policies stay inactive unless their
- * activation pins already match — undo never pins.
+ * a mandatory expectedCurrentRevision, and privilege-gated. A scoped
+ * actor may apply only its own entry while the configuration has not
+ * diverged from that entry's after-revision, and never when the
+ * restore touches hard privilege (scripts/automation/unknown
+ * namespaces/limits/logging): rolling back over intervening changes
+ * to pages, widgets, chrome or home, or touching hard privilege at
+ * all, requires owner or config authority. CAS alone is not
+ * authority — a caller who can read the current revision could
+ * otherwise name it and roll back someone else's work. Restored
+ * scripts/policies stay inactive unless their activation pins
+ * already match — undo never pins.
  */
 internal object DikcizUndoCommands {
     const val TYPE_CONFIG_DIFF = "configDiff"
@@ -36,9 +43,11 @@ internal object DikcizUndoCommands {
             TYPE_CONFIG_DIFF, "dikciz_config_diff",
             "Diff configuration documents by stable ID (pages/widgets/scripts/automation matched by ID, so moves " +
                 "read as moves). from defaults to current; fromRevision resolves a retained undo pre-image; to " +
-                "defaults to current. An invalid to document returns valid=false with the validation error instead " +
-                "of throwing. Script/HTML sources diff as hash+line counts unless includeSource and the caller is " +
-                "owner or holds configGet. Explicit command.configDiff grant only; never part of launcher.read.",
+                "defaults to current. fromRevision resolves only pre-images visible to the caller (own entries, " +
+                "or any for the owner); another actor's pre-image reads as not-found. An invalid to document " +
+                "returns valid=false with the validation error instead of throwing. Script/HTML sources diff as " +
+                "hash+line counts unless includeSource and the caller is owner or holds configGet. Explicit " +
+                "command.configDiff grant only; never part of launcher.read.",
             mapOf(
                 "from" to JSONObject().put("type", "object"),
                 "to" to JSONObject().put("type", "object"),
@@ -158,6 +167,21 @@ internal object DikcizUndoCommands {
     private fun visible(entry: DikcizUndoEntry, actor: DikcizActor?): Boolean =
         isOwner(actor) || entry.actorLabel == actor?.effective?.label
 
+    /**
+     * Undo-apply authority, pure for tests. Owner/config authority
+     * may restore anything visible. A scoped actor (own entry only,
+     * enforced by visibility) may restore only while non-diverged —
+     * current still equals the entry's after-revision, so no
+     * intervening work is rolled back — and only when the restore
+     * touches no hard privilege.
+     */
+    internal fun mayApplyUndo(
+        owner: Boolean,
+        configAuthority: Boolean,
+        diverged: Boolean,
+        hardPrivilege: Boolean,
+    ): Boolean = owner || configAuthority || (!diverged && !hardPrivilege)
+
     private fun journal(context: Context) = DikcizUndo.attach(context.filesDir)
 
     private fun entryOrNotFound(
@@ -197,7 +221,10 @@ internal object DikcizUndoCommands {
         val from: JSONObject = when {
             request.has("fromRevision") -> {
                 val revision = request.getString("fromRevision")
-                journal(context).preimageForRevision(revision)?.second
+                // Actor visibility, same as undo list/preview/apply:
+                // another actor's pre-image reads as not-found.
+                journal(context).preimageForRevision(revision) { visible(it, actor) }
+                    ?.second
                     ?: DikcizNativeCommands.failure(
                         DikcizNativeCommands.ERROR_NOT_FOUND,
                         "No retained undo pre-image for that revision",
@@ -297,6 +324,19 @@ internal object DikcizUndoCommands {
             .put("appliesCleanly", currentRevision == entry.afterRevision)
             .put("diverged", currentRevision != entry.afterRevision)
             .put("touchesPrivilege", DikcizConfigDiff.touchesPrivilege(current, preimage))
+            .put(
+                "touchesHardPrivilege",
+                DikcizConfigDiff.touchesHardPrivilege(current, preimage),
+            )
+            .put(
+                "mayApply",
+                mayApplyUndo(
+                    owner = isOwner(actor),
+                    configAuthority = mayIncludeSource(actor),
+                    diverged = currentRevision != entry.afterRevision,
+                    hardPrivilege = DikcizConfigDiff.touchesHardPrivilege(current, preimage),
+                ),
+            )
             .put("diff", DikcizConfigDiff.diff(current, preimage, includeSource))
             .put("scopeNotes", scopeNotes())
     }
@@ -315,34 +355,40 @@ internal object DikcizUndoCommands {
         val store = HomeConfigStore(context)
         val current = currentDocument(context)
         val preimage = journal(context).preimage(entry)
-        if (DikcizConfigDiff.touchesPrivilege(current, preimage) &&
-            !isOwner(actor) && !mayIncludeSource(actor)
+        val currentRevision = DikcizCanonicalJson.structuralRevision(current)
+        val diverged = currentRevision != entry.afterRevision
+        val hardPrivilege = DikcizConfigDiff.touchesHardPrivilege(current, preimage)
+        if (!mayApplyUndo(
+                owner = isOwner(actor),
+                configAuthority = mayIncludeSource(actor),
+                diverged = diverged,
+                hardPrivilege = hardPrivilege,
+            )
         ) {
             throw DikcizAutomationRequestException(
                 "undo_privilege_denied",
-                "Restoring this entry changes scripts/automation/unknown namespaces " +
-                    "and requires owner or config authority",
+                if (hardPrivilege) {
+                    "Restoring this entry changes scripts/automation/unknown " +
+                        "namespaces, limits or logging and requires owner or " +
+                        "config authority"
+                } else {
+                    "Configuration has diverged from this entry; a scoped actor " +
+                        "may undo only its own non-diverged entry. Rolling back " +
+                        "over intervening changes requires owner or config authority"
+                },
             )
         }
-        // Selected page: restore the pre-image selection when that page
-        // still exists in the restored document, else the home page.
-        val restore = JSONObject(preimage.toString())
-        val home = restore.optJSONObject("launcher")?.optJSONObject("home")
-            ?: DikcizNativeCommands.failure(
-                "undo_unavailable", "Undo pre-image has no launcher home",
+        // Selected page: structural pre-images strip it; re-add the
+        // recorded before-selection (shared with crash recovery).
+        val restore = try {
+            DikcizUndoJournal.restoreDocument(entry, preimage)
+        } catch (exception: DikcizUndoException) {
+            DikcizNativeCommands.failure(
+                "undo_unavailable", exception.message ?: "Undo pre-image is incomplete",
             )
-        val pageIds = home.optJSONArray("pages")?.let { pages ->
-            (0 until pages.length()).mapNotNull {
-                pages.optJSONObject(it)?.optString("id")
-            }.toSet()
-        }.orEmpty()
-        val selectedPage = entry.beforeSelectedPageId?.takeIf { it in pageIds }
-            ?: home.optString("homePageId").takeIf { it in pageIds }
-            ?: pageIds.firstOrNull()
-            ?: DikcizNativeCommands.failure(
-                "undo_unavailable", "Undo pre-image has no pages",
-            )
-        home.put("selectedPageId", selectedPage)
+        }
+        val selectedPage = restore.getJSONObject("launcher").getJSONObject("home")
+            .getString("selectedPageId")
         val providerChanges = providerBindingChanges(current, restore)
         val undoContext = DikcizUndoContext.fromActor(
             actor,

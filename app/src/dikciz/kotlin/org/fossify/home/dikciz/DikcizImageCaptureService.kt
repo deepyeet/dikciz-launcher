@@ -36,9 +36,9 @@ internal class DikcizImageCaptureService : Service() {
         try {
             val notification = notification(requestedId)
             val camera = intent?.getBooleanExtra(EXTRA_CAMERA, false) == true
-            if (camera && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
-            } else if (!camera && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            // Manifest declares specialUse only; undeclared camera/
+            // microphone types are refused on Android 14+.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             } else {
                 startForeground(NOTIFICATION_ID, notification)
@@ -51,8 +51,14 @@ internal class DikcizImageCaptureService : Service() {
         return START_NOT_STICKY
     }
 
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        runCatching { streamId?.let(DikcizImageStreams::serviceDestroyed) }
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        stopSelfResult(startId)
+    }
+
     override fun onDestroy() {
-        streamId?.let(DikcizImageStreams::serviceDestroyed)
+        runCatching { streamId?.let(DikcizImageStreams::serviceDestroyed) }
         super.onDestroy()
     }
 

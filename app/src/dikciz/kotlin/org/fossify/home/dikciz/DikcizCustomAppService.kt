@@ -62,8 +62,8 @@ internal class DikcizCustomAppService : Service() {
                     if (!running) return@post
                     if (alertRevision == DikcizCustomApps.alertRevision.get()) {
                         lastAlert = observed
-                        warning.update(observed)
-                        updateAlertNotification(observed)
+                        runCatching { warning.update(observed) }
+                        runCatching { updateAlertNotification(observed) }
                     }
                     if (tickRequested || currentStartId != startId) {
                         tickRequested = false
@@ -71,7 +71,7 @@ internal class DikcizCustomAppService : Service() {
                         return@post
                     }
                     if (!alive && stopSelfResult(currentStartId)) return@post
-                    updateAlarm(deadline)
+                    runCatching { updateAlarm(deadline) }
                     val timerDelay = if (deadline == 0L) Long.MAX_VALUE
                         else (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(1L)
                     val delay = if (observed != null) minOf(timerDelay, TICK_MILLISECONDS) else timerDelay
@@ -86,17 +86,20 @@ internal class DikcizCustomAppService : Service() {
         activeService = this
         logger = DikcizLogger("DikcizAppHost", HomeConfigStore(this).logDirectory)
         warning = DikcizSosWarning(this, logger, ::cancelAlert)
-        DikcizSosWarning.createChannel(this)
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Custom app background work", NotificationManager.IMPORTANCE_LOW))
-        worker.execute { DikcizCustomApps.recover(applicationContext) }
+        runCatching { DikcizSosWarning.createChannel(this) }
+        runCatching {
+            getSystemService(NotificationManager::class.java)?.createNotificationChannel(
+                NotificationChannel(CHANNEL, "Custom app background work", NotificationManager.IMPORTANCE_LOW))
+        }
+        worker.execute { runCatching { DikcizCustomApps.recover(applicationContext) } }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, currentId: Int): Int {
         startId = currentId
         try {
-            var types = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
-            if (intent?.getBooleanExtra(LOCATION, false) == true) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            // Manifest declares specialUse only; adding an undeclared
+            // location type is refused on Android 14+.
+            val types = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && types != 0) startForeground(NOTIFICATION_ID, notification(), types)
             else startForeground(NOTIFICATION_ID, notification())
         } catch (exception: SecurityException) {
@@ -160,7 +163,7 @@ internal class DikcizCustomAppService : Service() {
     private fun updateAlarm(deadline: Long) {
         if (deadline == alarmAt) return
         alarmAt = deadline
-        val manager = getSystemService(AlarmManager::class.java)
+        val manager = getSystemService(AlarmManager::class.java) ?: return
         val pending = alarm(this)
         manager.cancel(pending)
         if (deadline == 0L) return
@@ -181,7 +184,7 @@ internal class DikcizCustomAppService : Service() {
     }
 
     private fun updateAlertNotification(value: JSONObject?) {
-        val manager = getSystemService(NotificationManager::class.java)
+        val manager = getSystemService(NotificationManager::class.java) ?: return
         if (value == null) { manager.cancel(DikcizSosWarning.NOTIFICATION_ID); episode = ""; return }
         val open = PendingIntent.getActivity(this, DikcizSosWarning.NOTIFICATION_ID,
             DikcizCustomAppHostActivity.intent(this, value.getString("appId")), FLAGS)
@@ -195,16 +198,29 @@ internal class DikcizCustomAppService : Service() {
         episode = value.getString("episodeId")
     }
 
-    override fun onConfigurationChanged(configuration: android.content.res.Configuration) { super.onConfigurationChanged(configuration); warning.relayout() }
+    override fun onConfigurationChanged(configuration: android.content.res.Configuration) {
+        super.onConfigurationChanged(configuration)
+        runCatching { warning.relayout() }
+    }
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        running = false
+        runCatching { DikcizCustomApps.signalAllCancellations() }
+        worker.execute { runCatching { DikcizCustomApps.pausePending(applicationContext) } }
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        stopSelfResult(startId)
+    }
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onDestroy() {
         if (activeService === this) activeService = null
         running = false
-        DikcizSensorStreams.stopBackground("foreground_unavailable")
+        runCatching { DikcizSensorStreams.stopBackground("foreground_unavailable") }
         handler.removeCallbacksAndMessages(null)
-        warning.close()
-        getSystemService(NotificationManager::class.java).cancel(DikcizSosWarning.NOTIFICATION_ID)
-        getSystemService(AlarmManager::class.java).cancel(alarm(this))
+        runCatching { warning.close() }
+        runCatching {
+            getSystemService(NotificationManager::class.java)
+                ?.cancel(DikcizSosWarning.NOTIFICATION_ID)
+        }
+        runCatching { getSystemService(AlarmManager::class.java)?.cancel(alarm(this)) }
         worker.shutdown()
         super.onDestroy()
     }

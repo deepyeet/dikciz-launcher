@@ -27,6 +27,13 @@ internal data class DikcizAppUsage(
                 DikcizAppUsage(true, null, usage.mapValues { it.value.totalTimeInForeground.coerceAtLeast(0) })
             } catch (_: SecurityException) {
                 DikcizAppUsage(false, "usage_access_required", emptyMap())
+            } catch (_: RuntimeException) {
+                // UsageStats binder failures (dead object, clock skew)
+                // degrade to unavailable; they must not crash the dock
+                // or catalogue render that asked.
+                DikcizAppUsage(false, "usage_query_failed", emptyMap())
+            } catch (_: OutOfMemoryError) {
+                DikcizAppUsage(false, "usage_query_failed", emptyMap())
             }
         }
 
@@ -120,6 +127,12 @@ internal data class DikcizAppUsage(
                 }
                 DikcizDockUsage(available = true, samples = samples)
             } catch (_: SecurityException) {
+                DikcizDockUsage(available = false, samples = emptyList())
+            } catch (_: RuntimeException) {
+                // See read(): a failed usage scan hides the dock row,
+                // it never takes the launcher down with it.
+                DikcizDockUsage(available = false, samples = emptyList())
+            } catch (_: OutOfMemoryError) {
                 DikcizDockUsage(available = false, samples = emptyList())
             }
         }

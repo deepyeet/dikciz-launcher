@@ -131,6 +131,102 @@ internal class DikcizUndoJournal(private val directory: File) {
             currentRevision == entry.beforeRevision -> STATE_ABORTED
             else -> STATE_RECOVERED
         }
+
+        /**
+         * Re-add the navigation selection a structural pre-image strips.
+         * [DikcizCanonicalJson.structuralDocument] removes
+         * `selectedPageId`, so a raw pre-image does not parse as a
+         * configuration at all; every restore path (crash recovery,
+         * undo apply) must go through here. The recorded
+         * before-selection wins when its page still exists in the
+         * restored document, then the home page, then the first page.
+         */
+        fun restoreDocument(entry: DikcizUndoEntry, preimage: JSONObject): JSONObject {
+            val restore = JSONObject(preimage.toString())
+            val home = restore.optJSONObject("launcher")?.optJSONObject("home")
+                ?: throw DikcizUndoException(
+                    "undo_unavailable", "Undo pre-image has no launcher home",
+                )
+            val pageIds = home.optJSONArray("pages")?.let { pages ->
+                (0 until pages.length()).mapNotNull {
+                    pages.optJSONObject(it)?.optString("id")?.takeIf(String::isNotEmpty)
+                }
+            }.orEmpty()
+            val selected = entry.beforeSelectedPageId?.takeIf { it in pageIds }
+                ?: home.optString("homePageId").takeIf { it in pageIds }
+                ?: pageIds.firstOrNull()
+                ?: throw DikcizUndoException(
+                    "undo_unavailable", "Undo pre-image has no pages",
+                )
+            home.put("selectedPageId", selected)
+            return restore
+        }
+
+        data class RecoveryPlan(
+            /** Entry whose pre-image must be restored, or null. */
+            val restoreEntry: DikcizUndoEntry?,
+            /** Final state per prepared entry ID (restore entry included). */
+            val markStates: Map<String, String>,
+            /** True when a newer committed entry superseded recovery. */
+            val supersededByCommitted: Boolean,
+        )
+
+        /**
+         * Crash-recovery plan over the whole journal. Only the newest
+         * prepared entry may restore: older prepared entries predate
+         * it, and restoring them after (or instead of) it would roll
+         * back over the newer change. A committed/recovered entry
+         * newer than every prepared entry means a completed mutation
+         * already landed on top of the interrupted one, so no
+         * pre-image is restored over that newer committed state; the
+         * stale prepared entries are marked aborted instead. Entry
+         * timestamps are monotonic (see [prepare]), so `at` is a
+         * total order for entries this build wrote.
+         */
+        fun recoveryPlan(
+            entries: List<DikcizUndoEntry>,
+            currentRevision: String?,
+        ): RecoveryPlan {
+            val prepared = entries
+                .filter { it.state == STATE_PREPARED }
+                .sortedWith(compareBy({ it.at }, { it.undoId }))
+            if (prepared.isEmpty()) {
+                return RecoveryPlan(null, emptyMap(), supersededByCommitted = false)
+            }
+            val newest = prepared.last()
+            val newerCommitted = entries.any {
+                it.state in setOf(STATE_COMMITTED, STATE_RECOVERED) && it.at > newest.at
+            }
+            if (newerCommitted) {
+                return RecoveryPlan(
+                    restoreEntry = null,
+                    markStates = prepared.associate { it.undoId to STATE_ABORTED },
+                    supersededByCommitted = true,
+                )
+            }
+            val decision = if (currentRevision == null) {
+                STATE_RECOVERED
+            } else {
+                recoveryDecision(newest, currentRevision)
+            }
+            val marks = LinkedHashMap<String, String>()
+            for (older in prepared.dropLast(1)) {
+                marks[older.undoId] = if (
+                    decision != STATE_RECOVERED &&
+                    currentRevision == older.afterRevision
+                ) {
+                    STATE_COMMITTED
+                } else {
+                    STATE_ABORTED
+                }
+            }
+            marks[newest.undoId] = decision
+            return RecoveryPlan(
+                restoreEntry = newest.takeIf { decision == STATE_RECOVERED },
+                markStates = marks,
+                supersededByCommitted = false,
+            )
+        }
     }
 
     private val lock = Any()
@@ -158,9 +254,13 @@ internal class DikcizUndoJournal(private val directory: File) {
                     "The owner may retry with allowWithoutUndo=true.",
             )
         }
+        // Monotonic timestamps: recovery ordering ("newest prepared",
+        // "newer committed") must be a total order even for saves in
+        // the same millisecond.
+        val monotonicAt = maxOf(now, (readEntriesLocked().maxOfOrNull { it.at } ?: 0L) + 1)
         val entry = DikcizUndoEntry(
             undoId = UUID.randomUUID().toString(),
-            at = now,
+            at = monotonicAt,
             actorLabel = context.actorLabel,
             actorKind = context.actorKind,
             partition = context.partition,
@@ -240,9 +340,20 @@ internal class DikcizUndoJournal(private val directory: File) {
         return JSONObject(bytes.toString(Charsets.UTF_8))
     }
 
-    /** Find a retained pre-image by structural revision (configDiff fromRevision). */
-    fun preimageForRevision(revision: String): Pair<DikcizUndoEntry, JSONObject>? =
-        entries().filter { it.beforeRevision == revision && it.state != STATE_PREPARED }
+    /**
+     * Find a retained pre-image by structural revision (configDiff
+     * fromRevision). [visible] is the caller's actor-visibility
+     * check: another actor's pre-image must read as absent, exactly
+     * like undo list/preview/apply, and an older visible entry with
+     * the same revision still resolves when a newer one is hidden.
+     */
+    fun preimageForRevision(
+        revision: String,
+        visible: (DikcizUndoEntry) -> Boolean = { true },
+    ): Pair<DikcizUndoEntry, JSONObject>? =
+        entries().filter {
+            it.beforeRevision == revision && it.state != STATE_PREPARED && visible(it)
+        }
             .maxByOrNull { it.at }
             ?.let { it to preimage(it) }
 
@@ -393,4 +504,60 @@ internal object DikcizUndo {
     }
 
     fun journalOrNull(): DikcizUndoJournal? = journal
+
+    /**
+     * Single-use suppression: returns true (and clears) only when
+     * [revision] is the just-committed internal revision. A stale
+     * suppression must never swallow a later external edit that
+     * happens to land on the same revision, so observing any other
+     * revision clears it too.
+     */
+    @Synchronized
+    fun consumeSuppressedExternalRevision(revision: String): Boolean {
+        val suppressed = suppressedExternalRevision ?: return false
+        suppressedExternalRevision = null
+        return suppressed == revision
+    }
+}
+
+/**
+ * Crash-recovery execution shared by the configuration store and
+ * tests: plan over the journal, restore at most the newest prepared
+ * pre-image (with its selected page re-added), then mark every
+ * prepared entry. A failed restore throws before any marking, so
+ * the prepared entries survive for the next attempt instead of
+ * stranding a mixed tree behind an aborted record.
+ */
+internal object DikcizUndoRecovery {
+    fun recover(
+        journal: DikcizUndoJournal,
+        currentRevision: String?,
+        restore: (DikcizUndoEntry, JSONObject) -> Unit,
+    ): String? {
+        val entries = journal.entries()
+        val plan = DikcizUndoJournal.recoveryPlan(entries, currentRevision)
+        if (plan.markStates.isEmpty()) return null
+        var notice: String? = null
+        plan.restoreEntry?.let { entry ->
+            val document = DikcizUndoJournal.restoreDocument(entry, journal.preimage(entry))
+            restore(entry, document)
+            DikcizUndo.suppressedExternalRevision = entry.beforeRevision
+            notice = "Recovered configuration from undo journal entry " +
+                entry.undoId + " (" + entry.commandType + " by " +
+                entry.actorLabel + "); the interrupted change was rolled back."
+        }
+        val byId = entries.associateBy { it.undoId }
+        for ((undoId, state) in plan.markStates) {
+            byId[undoId]?.let { journal.mark(it, state) }
+        }
+        if (plan.supersededByCommitted) {
+            DikcizAudit.recordSystemEvent("undoRecoverySuperseded", "newerCommitted")
+        } else if (notice != null) {
+            DikcizAudit.recordSystemEvent(
+                "undoRecovery", plan.restoreEntry?.commandType,
+            )
+        }
+        if (notice != null) DikcizUndo.recoveryNotice = notice
+        return notice
+    }
 }

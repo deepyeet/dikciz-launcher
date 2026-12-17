@@ -255,6 +255,76 @@ internal object DikcizAuditChain {
         return maxOf(expiredPrefix, excess).coerceAtMost(startedAtBySeq.size)
     }
 
+    /** Prune count from aggregates, without scanning every row. */
+    fun pruneCount(total: Int, expiredPrefix: Int, maximumRecords: Int): Int =
+        maxOf(expiredPrefix, (total - maximumRecords).coerceAtLeast(0))
+            .coerceAtMost(total)
+
+    data class ChainLink(val seq: Long, val prevHash: String?, val rowHash: String?)
+
+    /**
+     * Seq continuity + prev-hash linkage over the whole retained
+     * chain, from the prune checkpoint (or genesis) to the head.
+     * A deleted interior row shows up as a seq gap and a prev-hash
+     * break at the next retained row; verifying only a returned
+     * page cannot see either when the neighbours are not both on
+     * the page. Problems are capped so a badly damaged chain does
+     * not produce an unbounded report.
+     */
+    fun verifyContinuity(
+        chain: List<ChainLink>,
+        checkpointSeq: Long,
+        checkpointHash: String?,
+    ): List<String> {
+        val problems = mutableListOf<String>()
+        fun report(problem: String) {
+            if (problems.size < 20) problems += problem
+        }
+        var expectedSeq = checkpointSeq + 1
+        var expectedPrev = if (checkpointSeq == 0L) {
+            GENESIS_HASH
+        } else {
+            checkpointHash ?: run {
+                report("checkpoint at seq $checkpointSeq has no hash")
+                GENESIS_HASH
+            }
+        }
+        var previousSeq: Long? = null
+        for (link in chain.sortedBy { it.seq }) {
+            if (link.seq == previousSeq) {
+                report("seq ${link.seq}: duplicate chain row")
+                continue
+            }
+            if (link.seq != expectedSeq) {
+                report(
+                    if (link.seq > expectedSeq) {
+                        "missing seq $expectedSeq..${link.seq - 1}: " +
+                            "deleted interior row(s) or checkpoint gap"
+                    } else {
+                        "seq ${link.seq}: retained row at or before checkpoint " +
+                            "seq $checkpointSeq"
+                    },
+                )
+            }
+            if (link.prevHash != expectedPrev) {
+                report("seq ${link.seq}: prevHash does not continue the chain")
+            }
+            expectedSeq = link.seq + 1
+            expectedPrev = link.rowHash ?: GENESIS_HASH
+            previousSeq = link.seq
+        }
+        return problems
+    }
+
+    /**
+     * Reconciliation outcome for an audit intent row: no operations
+     * row (attempt may never have run) or a still-running one means
+     * interrupted; a finalised operations row lends its outcome, so
+     * the intent finalises into the chain instead of orphaning.
+     */
+    fun reconcileIntentOutcome(opsOutcome: String?): String =
+        if (opsOutcome == null || opsOutcome == "running") "interrupted" else opsOutcome
+
     fun denialWindow(now: Long): Long = now / 60000L * 60000L
 
     val DENIAL_CODES = setOf(
@@ -718,15 +788,56 @@ internal object DikcizAudit {
         return items
     }
 
-    /** Verify the returned page plus checkpoint continuity (§3.3). */
+    /**
+     * Verify the returned page's row hashes plus whole-chain
+     * continuity (§3.3): every retained finalised row from the
+     * prune checkpoint (or genesis) to the head must form a
+     * contiguous seq run with prev-hash linkage, so a deleted
+     * interior row fails verification even when neither neighbour
+     * is on the returned page. Page rows must also still exist in
+     * the chain with the hash they were read with.
+     */
     @Synchronized
     fun verify(rows: Collection<Row>): JSONObject {
         val currentKeys = keys
         val problems = JSONArray()
         var verified = 0
-        val bySeq = rows.filter { it.seq != null }.associateBy { it.seq!! }
+        val chain = mutableListOf<DikcizAuditChain.ChainLink>()
+        val chainBySeq = mutableMapOf<Long, DikcizAuditChain.ChainLink>()
+        if (available()) {
+            database().rawQuery(
+                "SELECT seq, prev_hash, row_hash FROM audit_rows " +
+                    "WHERE state = 'finalised' AND seq IS NOT NULL ORDER BY seq",
+                null,
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val link = DikcizAuditChain.ChainLink(
+                        cursor.getLong(0), cursor.getString(1), cursor.getString(2),
+                    )
+                    chain += link
+                    chainBySeq[link.seq] = link
+                }
+            }
+        } else {
+            problems.put("audit storage unavailable")
+        }
+        val checkpoint = checkpoint()
+        val checkpointSeq = checkpoint?.optLong("lastPrunedSeq") ?: 0L
+        val checkpointHash = checkpoint?.optString("lastPrunedHash")
+            ?.takeIf { it.isNotEmpty() }
+        val continuityProblems = if (available()) {
+            DikcizAuditChain.verifyContinuity(chain, checkpointSeq, checkpointHash)
+        } else {
+            emptyList()
+        }
+        continuityProblems.forEach { problems.put(it) }
         for (row in rows) {
             if (row.state != "finalised" || row.seq == null) continue
+            val retained = chainBySeq[row.seq]
+            if (retained == null || retained.rowHash != row.rowHash) {
+                problems.put("seq ${row.seq}: page row is not in the retained chain")
+                continue
+            }
             val chainKey = currentKeys?.chainKey(row.digestEpoch)
             if (chainKey == null) {
                 problems.put("seq ${row.seq}: chain key for epoch ${row.digestEpoch} unavailable")
@@ -739,14 +850,8 @@ internal object DikcizAudit {
                 problems.put("seq ${row.seq}: row hash mismatch")
                 continue
             }
-            val previous = bySeq[row.seq - 1]
-            if (previous != null && previous.rowHash != row.prevHash) {
-                problems.put("seq ${row.seq}: prevHash does not match seq ${row.seq - 1}")
-                continue
-            }
             verified++
         }
-        val checkpoint = checkpoint()
         var checkpointVerified = true
         if (checkpoint != null) {
             val epoch = checkpoint.optInt("epoch", digestEpoch())
@@ -762,17 +867,16 @@ internal object DikcizAudit {
             }
             checkpointVerified = expected != null && expected == checkpoint.optString("signature")
             if (!checkpointVerified) problems.put("checkpoint signature mismatch")
-            val firstRetained = bySeq[checkpoint.getLong("lastPrunedSeq") + 1]
-            if (firstRetained != null &&
-                firstRetained.prevHash != checkpoint.getString("lastPrunedHash")
-            ) {
-                checkpointVerified = false
-                problems.put("checkpoint does not continue into the retained chain")
-            }
+            // Continuity from the checkpoint into the first retained
+            // row is part of verifyContinuity; a checkpoint whose
+            // next seq is missing fails there, not silently here.
+            if (continuityProblems.isNotEmpty()) checkpointVerified = false
         }
         return JSONObject()
             .put("verified", problems.length() == 0)
             .put("verifiedRows", verified)
+            .put("chainRows", chain.size)
+            .put("continuityVerified", continuityProblems.isEmpty() && available())
             .put("checkpointVerified", checkpointVerified)
             .put("problems", problems)
     }
@@ -780,6 +884,11 @@ internal object DikcizAudit {
     /**
      * Coordinated prune: audit prefix (checkpoint) before operations
      * rows. Returns activity IDs whose operations rows may be deleted.
+     * Aggregate queries only (count, first non-expired seq, the
+     * pruned prefix itself) instead of scanning every finalised row.
+     * A seq gap in or before the pruned prefix refuses the prune:
+     * checkpointing over a deleted interior row would launder the
+     * deletion into a signed checkpoint and hide it from verify.
      */
     @Synchronized
     fun prune(now: Long = System.currentTimeMillis()): List<String> {
@@ -788,27 +897,53 @@ internal object DikcizAudit {
         val retention = retention()
         val cutoff = now - retention.retentionDays * 24L * 60 * 60 * 1000
         val db = database()
-        val finalised = mutableListOf<Triple<Long, String, Long>>()
+        fun longQuery(sql: String, args: Array<String>? = null): Long? =
+            db.rawQuery(sql, args).use { cursor ->
+                if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
+            }
+        val total = longQuery(
+            "SELECT COUNT(*) FROM audit_rows WHERE state = 'finalised'",
+        )?.toInt() ?: 0
+        if (total == 0) return emptyList()
+        val firstNonExpiredSeq = longQuery(
+            "SELECT MIN(seq) FROM audit_rows WHERE state = 'finalised' " +
+                "AND started_at >= ?",
+            arrayOf(cutoff.toString()),
+        )
+        val expiredPrefix = if (firstNonExpiredSeq == null) {
+            total
+        } else {
+            longQuery(
+                "SELECT COUNT(*) FROM audit_rows WHERE state = 'finalised' AND seq < ?",
+                arrayOf(firstNonExpiredSeq.toString()),
+            )?.toInt() ?: 0
+        }
+        val count = DikcizAuditChain.pruneCount(total, expiredPrefix, retention.maximumRecords)
+        if (count == 0) return emptyList()
+        val pruned = mutableListOf<Pair<Long, String>>()
         db.rawQuery(
-            "SELECT seq, activity_id, started_at FROM audit_rows " +
-                "WHERE state = 'finalised' ORDER BY seq",
-            null,
+            "SELECT seq, activity_id FROM audit_rows WHERE state = 'finalised' " +
+                "ORDER BY seq LIMIT ?",
+            arrayOf(count.toString()),
         ).use { cursor ->
             while (cursor.moveToNext()) {
-                finalised += Triple(cursor.getLong(0), cursor.getString(1), cursor.getLong(2))
+                pruned += cursor.getLong(0) to cursor.getString(1)
             }
         }
-        val count = DikcizAuditChain.prunePrefixCount(
-            finalised.map { it.third }, cutoff, retention.maximumRecords,
-        )
-        if (count == 0) return emptyList()
-        val pruned = finalised.take(count)
+        if (pruned.size != count) return emptyList()
+        val previousCheckpoint = checkpointLocked(db)
+        val expectedFirstSeq = (previousCheckpoint?.optLong("lastPrunedSeq") ?: 0L) + 1
+        val firstSeq = pruned.first().first
         val lastSeq = pruned.last().first
+        if (firstSeq != expectedFirstSeq || lastSeq - firstSeq + 1 != count.toLong()) {
+            // Gap before/inside the prefix: leave every row in place
+            // for verifyChain to report; never checkpoint over it.
+            return emptyList()
+        }
         val lastHash = db.rawQuery(
             "SELECT row_hash FROM audit_rows WHERE seq = ?",
             arrayOf(lastSeq.toString()),
         ).use { if (it.moveToFirst()) it.getString(0) else DikcizAuditChain.GENESIS_HASH }
-        val previousCheckpoint = checkpointLocked(db)
         val totalPruned = (previousCheckpoint?.optLong("prunedCount") ?: 0) + count
         val currentKeys = requireNotNull(keys)
         db.beginTransaction()
@@ -894,23 +1029,52 @@ internal object DikcizAudit {
             }, "id = ?", arrayOf(id))
             markOpsApplied(id)
         }
-        // Audit intents with no ops row: the attempt may never have
-        // run; finalise interrupted rather than dropping the record.
+        // Every remaining audit intent finalises here, so none
+        // orphans: no ops row (the attempt may never have run) or a
+        // still-running one finalises interrupted; a finalised ops
+        // row lends its outcome/code/duration. Previously an intent
+        // whose ops row had finalised was left in intent state
+        // forever, invisible to the chain and to pruning.
         val orphanIntents = mutableListOf<Row>()
         db.rawQuery(
             "SELECT $COLUMNS FROM audit_rows WHERE state = 'intent' ORDER BY started_at",
             null,
         ).use { cursor -> while (cursor.moveToNext()) orphanIntents += cursorRow(cursor) }
         for (row in orphanIntents) {
-            val exists = ops.rawQuery(
-                "SELECT COUNT(*) FROM activity WHERE id = ?",
+            val opsRow = ops.rawQuery(
+                "SELECT outcome, outcome_known, code, duration FROM activity WHERE id = ?",
                 arrayOf(row.activityId),
-            ).use { it.moveToFirst(); it.getInt(0) > 0 }
-            if (!exists) {
-                finaliseLocked(row.activityId, "interrupted", false, null, null, 0)
-                markOpsApplied(row.activityId)
+            ).use { cursor ->
+                if (cursor.moveToFirst()) {
+                    arrayOf(
+                        cursor.getString(0),
+                        cursor.getInt(1).toString(),
+                        cursor.getString(2),
+                        cursor.getLong(3).toString(),
+                    )
+                } else {
+                    null
+                }
             }
+            val outcome = DikcizAuditChain.reconcileIntentOutcome(opsRow?.get(0))
+            finaliseLocked(
+                row.activityId,
+                outcome,
+                outcomeKnown = outcome != "interrupted" && opsRow?.get(1) == "1",
+                code = if (outcome == "interrupted") null else opsRow?.get(2),
+                authorizedBy = null,
+                durationMs = opsRow?.get(3)?.toLongOrNull() ?: 0,
+            )
+            markOpsApplied(row.activityId)
         }
+        // Non-command finalised rows (denial summaries, system and
+        // reconciliation rows) have no ops row to apply to; a crash
+        // between finalise and markOpsApplied must not leave them
+        // looking unapplied forever.
+        db.execSQL(
+            "UPDATE audit_rows SET ops_applied = 1 WHERE state = 'finalised' " +
+                "AND kind != 'command' AND ops_applied = 0",
+        )
         // Ops-finalised without audit finalisation: one chained
         // reconciliation row naming the gap; those rows read as
         // auditAvailable:false. Never a silent hole.

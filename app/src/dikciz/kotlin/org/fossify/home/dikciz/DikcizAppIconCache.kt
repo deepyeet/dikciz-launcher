@@ -66,7 +66,10 @@ internal class DikcizAppIconCache(context: Context) {
         cache.evictAll()
     }
 
-    private fun bitmap(key: String, sizePixels: Int, load: () -> Drawable): Bitmap? {
+    private fun bitmap(key: String, requestedSizePixels: Int, load: () -> Drawable): Bitmap? {
+        // Bound the raster: no caller needs an icon past this, and an
+        // unbounded size is an OOM with a config value's help.
+        val sizePixels = requestedSizePixels.coerceIn(1, MAXIMUM_ICON_PIXELS)
         val sizedKey = "$key@$sizePixels"
         cache.get(sizedKey)?.let { return it.bitmap }
         val packageName = key.removePrefix("package:").substringBefore('/')
@@ -77,7 +80,12 @@ internal class DikcizAppIconCache(context: Context) {
             rasterizeDrawable(load(), sizePixels)
         } catch (exception: PackageManager.NameNotFoundException) {
             null
-        } catch (exception: SecurityException) {
+        } catch (exception: RuntimeException) {
+            // A broken adaptive icon or a dying PackageManager binder
+            // is a missing icon, not a launcher crash. Cached as a
+            // miss below so the failure is not retried every render.
+            null
+        } catch (exception: OutOfMemoryError) {
             null
         }
         synchronized(generationLock) {
@@ -91,6 +99,7 @@ internal class DikcizAppIconCache(context: Context) {
     private companion object {
         const val MAXIMUM_CACHE_BYTES = 8 * 1024 * 1024
         const val MISS_ENTRY_BYTES = 64
+        const val MAXIMUM_ICON_PIXELS = 512
     }
 }
 
@@ -105,7 +114,7 @@ internal fun rasterizeDrawable(
     sizePixels: Int,
     tintColor: Int? = null,
 ): Bitmap {
-    val size = sizePixels.coerceAtLeast(1)
+    val size = sizePixels.coerceIn(1, 1024)
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val copy = drawable.constantState?.newDrawable()?.mutate() ?: drawable.mutate()
     if (tintColor != null) {

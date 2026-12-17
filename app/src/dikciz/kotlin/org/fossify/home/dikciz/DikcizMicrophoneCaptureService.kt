@@ -35,8 +35,8 @@ internal class DikcizMicrophoneCaptureService : Service() {
         streamId = requestedId
         try {
             val notification = notification(requestedId)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
@@ -48,8 +48,14 @@ internal class DikcizMicrophoneCaptureService : Service() {
         return START_NOT_STICKY
     }
 
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        runCatching { streamId?.let(DikcizMicrophoneStreams::serviceDestroyed) }
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        stopSelfResult(startId)
+    }
+
     override fun onDestroy() {
-        streamId?.let(DikcizMicrophoneStreams::serviceDestroyed)
+        runCatching { streamId?.let(DikcizMicrophoneStreams::serviceDestroyed) }
         super.onDestroy()
     }
 

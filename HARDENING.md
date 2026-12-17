@@ -173,7 +173,10 @@ compartments as the primary surface.
   Notification sections carry counts only; foreground package needs
   usage authority.
 - Config revisions are canonical-JSON SHA-256 (sorted keys by code
-  point, number normalisation, duplicate keys rejected): structural
+  point, number normalisation; canonical form is over the parsed
+  document, and `org.json` ingress collapses duplicate keys
+  last-wins before hashing, so revisions do not prove the source
+  text was duplicate-free): structural
   revision strips script/widget runtime state and selected page, full
   revision includes them. `configDiff` matches pages/widgets/scripts
   by stable ID and redacts source to hashes unless the caller holds

@@ -16,40 +16,49 @@ internal class DikcizNotificationListenerService : NotificationListenerService()
     override fun onListenerConnected() {
         super.onListenerConnected()
         connected = this
-        mediaSessionMonitor.start()
+        // A media-session failure must not kill the listener (or the
+        // launcher process hosting it) on connect.
+        runCatching { mediaSessionMonitor.start() }
     }
 
     override fun onListenerDisconnected() {
         if (connected === this) connected = null
-        mediaSessionMonitor.stop()
-        DikcizNotificationActionRegistry.clear()
+        runCatching { mediaSessionMonitor.stop() }
+        runCatching { DikcizNotificationActionRegistry.clear() }
         super.onListenerDisconnected()
     }
 
     override fun onDestroy() {
         if (connected === this) connected = null
-        mediaSessionMonitor.stop()
-        DikcizNotificationActionRegistry.clear()
+        runCatching { mediaSessionMonitor.stop() }
+        runCatching { DikcizNotificationActionRegistry.clear() }
         super.onDestroy()
     }
 
     override fun onNotificationPosted(notification: StatusBarNotification) {
-        if (isOwnForegroundServiceNotification(notification)) {
-            return
+        // System callbacks: an exception here crashes the launcher
+        // process, and the system rebinds the listener into the same
+        // notification, looping. Drop the event instead.
+        runCatching {
+            if (isOwnForegroundServiceNotification(notification)) {
+                return
+            }
+            dispatch(
+                DikcizAutomationEventType.NotificationPosted,
+                notification,
+                DikcizNotificationActionRegistry.replace(notification),
+            )
         }
-        dispatch(
-            DikcizAutomationEventType.NotificationPosted,
-            notification,
-            DikcizNotificationActionRegistry.replace(notification),
-        )
     }
 
     override fun onNotificationRemoved(notification: StatusBarNotification) {
-        if (isOwnForegroundServiceNotification(notification)) {
-            return
+        runCatching {
+            if (isOwnForegroundServiceNotification(notification)) {
+                return
+            }
+            DikcizNotificationActionRegistry.remove(notification.key)
+            dispatch(DikcizAutomationEventType.NotificationRemoved, notification)
         }
-        DikcizNotificationActionRegistry.remove(notification.key)
-        dispatch(DikcizAutomationEventType.NotificationRemoved, notification)
     }
 
     /**

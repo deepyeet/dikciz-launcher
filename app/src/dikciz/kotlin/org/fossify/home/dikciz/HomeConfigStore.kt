@@ -415,11 +415,16 @@ internal class HomeConfigStore(
         val afterDocument = JSONObject(serializedConfiguration)
         val afterRevision = DikcizCanonicalJson.structuralRevision(afterDocument)
         // Runtime churn fast path: caller knows the previous model and
-        // structure is unchanged, so no entry and no tree re-read.
+        // structure is unchanged, so no journal entry for this save.
+        // The disk is still checked first: an external edit that
+        // landed after the caller loaded knownBefore must be
+        // journaled before this write overwrites it, never silently
+        // destroyed by runtime-state churn.
         if (knownBefore != null && undo.expectedRevision == null &&
             DikcizCanonicalJson.structuralRevision(configurationDocument(knownBefore)) ==
             afterRevision
         ) {
+            journalExternalEditBeforeOverwrite(knownBefore, undo)
             writeConfigurationTree(configuration)
             markStarterSuperseded()
             DikcizUndo.suppressedExternalRevision = afterRevision
@@ -446,6 +451,15 @@ internal class HomeConfigStore(
             return
         }
         val beforeRevision = DikcizCanonicalJson.structuralRevision(beforeDocument)
+        if (knownBefore != null && undo.expectedRevision == null) {
+            // Stale-model structural save: if the disk diverged from
+            // the caller's model, that divergence is an external edit
+            // (or an internal save the model missed). Journal it as
+            // its own external entry first so history reads
+            // knownBefore -> external -> this mutation, instead of
+            // folding the external edit into this actor's entry.
+            journalExternalEditBeforeOverwrite(knownBefore, undo, beforeDocument)
+        }
         if (undo.expectedRevision != null && undo.expectedRevision != beforeRevision) {
             throw DikcizUndoException(
                 "revision_conflict",
@@ -503,59 +517,88 @@ internal class HomeConfigStore(
     }
 
     /**
+     * Journal an external edit sitting on disk that the caller's
+     * [knownBefore] model does not reflect, before a save overwrites
+     * it. The external entry's pre-image is the caller's model and
+     * its after-revision is the disk revision, so the edit stays
+     * undoable after the overwrite. An unreadable disk tree, or a
+     * pre-image over the journal cap, refuses the save (unless the
+     * owner explicitly allowed proceeding without undo): destroying
+     * an unjournaled external edit is not an option. A disk revision
+     * matching the single-use internal-save suppression is our own
+     * write, not an external edit, and consumes the suppression.
+     */
+    private fun journalExternalEditBeforeOverwrite(
+        knownBefore: HomeConfiguration,
+        undo: DikcizUndoContext,
+        diskDocument: JSONObject? = currentDocumentOrNull(),
+    ) {
+        val knownDocument = configurationDocument(knownBefore)
+        val knownRevision = DikcizCanonicalJson.structuralRevision(knownDocument)
+        if (diskDocument == null) {
+            if (configurationFile.exists()) {
+                if (undo.owner && undo.allowWithoutUndo) return
+                throw DikcizUndoException(
+                    "revision_conflict",
+                    "Configuration on disk is unreadable and may hold an external " +
+                        "edit; refusing to overwrite it without a journal pre-image",
+                )
+            }
+            return
+        }
+        val diskRevision = DikcizCanonicalJson.structuralRevision(diskDocument)
+        if (diskRevision == knownRevision) return
+        if (DikcizUndo.consumeSuppressedExternalRevision(diskRevision)) return
+        val entry = DikcizUndo.attach(context.filesDir).appendCommitted(
+            DikcizUndoContext(
+                actorLabel = "externalFile:config",
+                actorKind = "externalFile",
+                commandType = "externalEdit",
+                summary = "External configuration file edit",
+            ),
+            knownDocument,
+            diskRevision,
+        )
+        if (entry == null && !(undo.owner && undo.allowWithoutUndo)) {
+            throw DikcizUndoException(
+                "undo_unavailable",
+                "External configuration edit could not be journaled; " +
+                    "refusing to overwrite it. The owner may retry with " +
+                    "allowWithoutUndo=true.",
+            )
+        }
+    }
+
+    /**
      * Startup crash recovery for prepared undo entries (design §3.4).
-     * Runs before the home renders: current == after marks committed,
-     * current == before marks aborted, anything else (including an
-     * unreadable mixed tree) restores the pre-image, marks recovered,
-     * sets the recovery notice and writes a system audit event. A
-     * failed restore throws so the caller enters its configuration
-     * error path instead of rendering a mixed tree.
+     * Runs before the home renders. Only the newest prepared entry
+     * may restore its pre-image (selected page re-added); a newer
+     * committed entry supersedes recovery entirely so a stale
+     * prepared entry never rolls back over committed state. A failed
+     * restore throws so the caller enters its configuration error
+     * path instead of rendering a mixed tree.
      */
     fun recoverUndoJournal(): String? = withConfigurationLock {
         if (storageRootOverride != null) return@withConfigurationLock null
         val journal = DikcizUndo.attach(context.filesDir)
-        val prepared = journal.entries()
-            .filter { it.state == DikcizUndoJournal.STATE_PREPARED }
-            .sortedBy { it.at }
-        if (prepared.isEmpty()) return@withConfigurationLock null
-        var notice: String? = null
-        for (entry in prepared) {
-            val currentRevision = currentDocumentOrNull()
-                ?.let { DikcizCanonicalJson.structuralRevision(it) }
-            val decision = if (currentRevision == null) {
-                DikcizUndoJournal.STATE_RECOVERED
-            } else {
-                DikcizUndoJournal.recoveryDecision(entry, currentRevision)
-            }
-            when (decision) {
-                DikcizUndoJournal.STATE_COMMITTED ->
-                    journal.mark(entry, DikcizUndoJournal.STATE_COMMITTED)
-                DikcizUndoJournal.STATE_ABORTED ->
-                    journal.mark(entry, DikcizUndoJournal.STATE_ABORTED)
-                else -> {
-                    val preimage = journal.preimage(entry)
-                    val restored = parseConfiguration(
-                        preimage.toString(JSON_INDENTATION_SPACES),
-                    )
-                    writeConfigurationTree(restored)
-                    journal.mark(entry, DikcizUndoJournal.STATE_RECOVERED)
-                    DikcizUndo.suppressedExternalRevision = entry.beforeRevision
-                    notice = "Recovered configuration from undo journal entry " +
-                        entry.undoId + " (" + entry.commandType + " by " +
-                        entry.actorLabel + "); the interrupted change was rolled back."
-                    DikcizAudit.recordSystemEvent("undoRecovery", entry.commandType)
-                }
-            }
+        val currentRevision = currentDocumentOrNull()
+            ?.let { DikcizCanonicalJson.structuralRevision(it) }
+        DikcizUndoRecovery.recover(journal, currentRevision) { _, document ->
+            writeConfigurationTree(
+                parseConfiguration(document.toString(JSON_INDENTATION_SPACES)),
+            )
         }
-        if (notice != null) DikcizUndo.recoveryNotice = notice
-        notice
     }
 
     /**
      * Journal an external-file edit observed on reload: the previously
      * loaded configuration is the pre-image. Internal saves set the
-     * suppressed revision so their own reload is not double-journaled.
-     * Activation pins are untouched: journaling never reactivates.
+     * single-use suppressed revision so their own reload is not
+     * double-journaled; the suppression is consumed (or cleared as
+     * stale) on the first reload that observes a structural change,
+     * so it can never swallow a later external edit landing on the
+     * same revision. Activation pins are untouched: journaling never
+     * reactivates.
      */
     fun journalExternalEdit(
         previous: HomeConfiguration,
@@ -568,7 +611,7 @@ internal class HomeConfigStore(
         )
         val beforeRevision = DikcizCanonicalJson.structuralRevision(beforeDocument)
         if (beforeRevision == afterRevision) return
-        if (afterRevision == DikcizUndo.suppressedExternalRevision) return
+        if (DikcizUndo.consumeSuppressedExternalRevision(afterRevision)) return
         DikcizUndo.attach(context.filesDir).appendCommitted(
             DikcizUndoContext(
                 actorLabel = "externalFile:config",

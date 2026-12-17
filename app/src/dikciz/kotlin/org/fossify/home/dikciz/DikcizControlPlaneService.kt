@@ -72,7 +72,7 @@ internal class DikcizControlPlaneService : Service() {
             stopOptOutLatched = true
             isRunning = false
             persistKeepaliveEnabled(false)
-            host?.onKeepaliveDisabled()
+            runCatching { host?.onKeepaliveDisabled() }
             if (!startForegroundNotification()) {
                 stopSelfResult(startId)
                 return START_NOT_STICKY
@@ -97,7 +97,7 @@ internal class DikcizControlPlaneService : Service() {
             stopSelfResult(startId)
             return START_NOT_STICKY
         }
-        host?.onControlPlaneServiceStarted()
+        runCatching { host?.onControlPlaneServiceStarted() }
         return START_STICKY
     }
 
@@ -106,9 +106,24 @@ internal class DikcizControlPlaneService : Service() {
         super.onDestroy()
     }
 
+    /**
+     * Foreground-service timeout (Android 15+): the platform gives a
+     * short grace period to stop; missing it kills the process.
+     * Stop cleanly and report not-running so the watchdog/Home can
+     * re-request from the foreground instead of crash-looping.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        isRunning = false
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        stopSelfResult(startId)
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun keepaliveEnabled(): Boolean = controlPorts().status().keepaliveEnabled
+    private fun keepaliveEnabled(): Boolean =
+        // A corrupt/unreadable control record disables the keepalive;
+        // it must not throw out of onStartCommand and kill Home.
+        runCatching { controlPorts().status().keepaliveEnabled }.getOrDefault(false)
 
     private fun persistKeepaliveEnabled(enabled: Boolean) {
         try {
@@ -133,24 +148,30 @@ internal class DikcizControlPlaneService : Service() {
         )
     }
 
-    private fun isDefaultHome(): Boolean {
+    private fun isDefaultHome(): Boolean = runCatching {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         val resolved = packageManager.resolveActivity(home, 0)
-        return resolved?.activityInfo?.packageName == packageName
-    }
+        resolved?.activityInfo?.packageName == packageName
+    }.getOrDefault(false)
 
     private fun startForegroundNotification(): Boolean {
+        // Every step (channel, build, promote, active-notification
+        // probe) is fail-safe: any RuntimeException means "not
+        // promoted", and the caller stops the service instead of
+        // letting the exception or the FGS deadline kill Home.
+        // A denied POST_NOTIFICATIONS permission does not throw here;
+        // the system still tracks the foreground notification.
         val notificationManager = getSystemService(NotificationManager::class.java)
             ?: return false
-        notificationManager.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_ID,
-                getString(R.string.dikciz_control_service_channel),
-                NotificationManager.IMPORTANCE_LOW,
-            ),
-        )
-        val notification = buildNotification()
         return try {
+            notificationManager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_ID,
+                    getString(R.string.dikciz_control_service_channel),
+                    NotificationManager.IMPORTANCE_LOW,
+                ),
+            )
+            val notification = buildNotification()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(
                     NOTIFICATION_ID,
@@ -161,12 +182,13 @@ internal class DikcizControlPlaneService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
             }
             true
-        } catch (exception: SecurityException) {
-            notificationManager.activeNotifications.any { it.id == NOTIFICATION_ID }
-        } catch (exception: IllegalStateException) {
+        } catch (exception: RuntimeException) {
             // ForegroundServiceStartNotAllowedException is an
-            // IllegalStateException; letting it escape kills the process.
-            notificationManager.activeNotifications.any { it.id == NOTIFICATION_ID }
+            // IllegalStateException; letting any of these escape
+            // kills the process.
+            runCatching {
+                notificationManager.activeNotifications.any { it.id == NOTIFICATION_ID }
+            }.getOrDefault(false)
         }
     }
 

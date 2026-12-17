@@ -1501,7 +1501,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandConfig",
+   "scriptGrant": "commandConfigDiff",
    "type": "configDiff",
    "widgetAllowed": false
   },
@@ -7052,7 +7052,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandConfig",
+   "scriptGrant": "commandUndo",
    "type": "undoApply",
    "widgetAllowed": false
   },
@@ -7065,7 +7065,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandConfig",
+   "scriptGrant": "commandUndo",
    "type": "undoList",
    "widgetAllowed": false
   },
@@ -7078,7 +7078,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandConfig",
+   "scriptGrant": "commandUndo",
    "type": "undoPreview",
    "widgetAllowed": false
   },

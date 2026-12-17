@@ -11,6 +11,17 @@ internal object DikcizClipboardMonitor {
 
     @Synchronized
     fun sync(context: Context, configuration: HomeConfiguration) {
+        // Called from configuration reload/startup: a clipboard or
+        // custom-app registry failure disables the monitor, it does
+        // not crash the launcher that was reloading.
+        try {
+            syncLocked(context, configuration)
+        } catch (_: RuntimeException) {
+            runCatching { stop() }
+        }
+    }
+
+    private fun syncLocked(context: Context, configuration: HomeConfiguration) {
         if (!hasEnabledSubscription(configuration) && DikcizCustomApps.subscriptions().none { it.event == DikcizAutomationEventType.ClipboardChanged }) {
             stop()
             return
@@ -28,7 +39,7 @@ internal object DikcizClipboardMonitor {
 
     @Synchronized
     fun stop() {
-        activeMonitor?.stop()
+        runCatching { activeMonitor?.stop() }
         activeMonitor = null
     }
 
@@ -68,13 +79,16 @@ internal object DikcizClipboardMonitor {
             }
             val clip = try {
                 clipboardManager.primaryClip
-            } catch (_: SecurityException) {
+            } catch (_: RuntimeException) {
                 return
             } ?: return
-            DikcizAutomationEventBus.enqueue(
-                application,
-                automationEvent(clip),
-            )
+            if (clip.itemCount <= 0) return
+            runCatching {
+                DikcizAutomationEventBus.enqueue(
+                    application,
+                    automationEvent(clip),
+                )
+            }
         }
 
         private fun automationEvent(clip: ClipData): DikcizAutomationEvent {

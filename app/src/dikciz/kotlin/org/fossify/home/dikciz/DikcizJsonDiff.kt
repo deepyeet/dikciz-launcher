@@ -239,18 +239,41 @@ internal object DikcizConfigDiff {
         return result.put("truncated", false)
     }
 
-    /** Whether restoring [to] over [from] touches privilege-bearing parts. */
-    fun touchesPrivilege(from: JSONObject, to: JSONObject): Boolean {
+    /**
+     * Whether restoring [to] over [from] touches privilege-bearing
+     * parts: scripts, automation, unknown namespaces, limits,
+     * logging, chrome, and the launcher home (pages, widgets, home
+     * page, style defaults). Structural documents already strip
+     * runtime state and the selected page, so any remaining
+     * difference in those sections is a real structural rollback,
+     * not navigation churn. A scoped actor may only roll such a
+     * change back over its own non-diverged entry (see undoApply);
+     * anything else needs owner or config authority.
+     */
+    fun touchesPrivilege(from: JSONObject, to: JSONObject): Boolean =
+        touchesHardPrivilege(from, to) || homeOrChromeDiffers(from, to)
+
+    /**
+     * The security-bearing subset: scripts, automation, unknown
+     * namespaces, limits and logging. Rolling these back needs
+     * owner or config authority even for the entry's own actor,
+     * diverged or not: limits/logging bound every other actor, and
+     * restored scripts/policies interact with activation pins.
+     */
+    fun touchesHardPrivilege(from: JSONObject, to: JSONObject): Boolean {
         val fromStructural = DikcizCanonicalJson.structuralDocument(from)
         val toStructural = DikcizCanonicalJson.structuralDocument(to)
         fun canonical(document: JSONObject, key: String): String =
             DikcizCanonicalJson.canonicalize(document.opt(key))
-        if (canonical(fromStructural, "scripts") != canonical(toStructural, "scripts")) return true
-        if (canonical(fromStructural, "automation") != canonical(toStructural, "automation")) return true
+        for (key in listOf("scripts", "automation", "limits", "logging", "version")) {
+            if (canonical(fromStructural, key) != canonical(toStructural, key)) return true
+        }
         val ownedRoot = setOf("version", "limits", "logging", "automation", "scripts", "launcher")
         val rootKeys = (fromStructural.keys().asSequence() + toStructural.keys().asSequence())
             .toSet() - ownedRoot
-        if (rootKeys.any { canonical(fromStructural, it) != canonical(toStructural, it) }) return true
+        if (rootKeys.any { canonical(fromStructural, it) != canonical(toStructural, it) }) {
+            return true
+        }
         val fromLauncher = fromStructural.optJSONObject("launcher") ?: JSONObject()
         val toLauncher = toStructural.optJSONObject("launcher") ?: JSONObject()
         val launcherKeys = (fromLauncher.keys().asSequence() + toLauncher.keys().asSequence())
@@ -258,6 +281,17 @@ internal object DikcizConfigDiff {
         return launcherKeys.any {
             DikcizCanonicalJson.canonicalize(fromLauncher.opt(it)) !=
                 DikcizCanonicalJson.canonicalize(toLauncher.opt(it))
+        }
+    }
+
+    private fun homeOrChromeDiffers(from: JSONObject, to: JSONObject): Boolean {
+        val fromLauncher = DikcizCanonicalJson.structuralDocument(from)
+            .optJSONObject("launcher") ?: JSONObject()
+        val toLauncher = DikcizCanonicalJson.structuralDocument(to)
+            .optJSONObject("launcher") ?: JSONObject()
+        return listOf("home", "chrome").any { key ->
+            DikcizCanonicalJson.canonicalize(fromLauncher.opt(key)) !=
+                DikcizCanonicalJson.canonicalize(toLauncher.opt(key))
         }
     }
 

@@ -19,10 +19,16 @@ class DikcizPackageUpdateReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) {
             return
         }
+        // Post-update recovery must never crash the fresh process:
+        // each step is isolated and failures only skip recovery.
+        runCatching { onPackageReplaced(context) }
+    }
+
+    private fun onPackageReplaced(context: Context) {
         val logger = DikcizLogger(LOG_TAG, HomeConfigStore(context).logDirectory)
         logger.info(EVENT_UPDATE_RECEIVED)
-        postRecoveryNotification(context, launcherIntent(context), logger)
-        rebindNotificationListener(context, logger)
+        runCatching { postRecoveryNotification(context, launcherIntent(context), logger) }
+        runCatching { rebindNotificationListener(context, logger) }
         val service = Intent(context, DikcizAutomationService::class.java)
             .setAction(ACTION_RECOVER_SERVICES)
         try {
@@ -35,7 +41,7 @@ class DikcizPackageUpdateReceiver : BroadcastReceiver() {
         } catch (exception: RuntimeException) {
             logger.warn(EVENT_SERVICE_FAILED, mapOf(FIELD_REASON to exception.javaClass.simpleName))
         }
-        resumeLauncher(context)
+        runCatching { resumeLauncher(context) }
     }
 
     companion object {
@@ -57,6 +63,10 @@ class DikcizPackageUpdateReceiver : BroadcastReceiver() {
         private const val EVENT_LISTENER_DISABLED = "package_update_notification_listener_disabled"
 
         internal fun resumeLauncher(context: Context) {
+            runCatching { resumeLauncherLocked(context) }
+        }
+
+        private fun resumeLauncherLocked(context: Context) {
             val logger = DikcizLogger(LOG_TAG, HomeConfigStore(context).logDirectory)
             val launch = launcherIntent(context)
             val home = context.packageManager.resolveActivity(
@@ -101,7 +111,7 @@ class DikcizPackageUpdateReceiver : BroadcastReceiver() {
         }
 
         private fun postRecoveryNotification(context: Context, launch: Intent, logger: DikcizLogger) {
-            val manager = context.getSystemService(NotificationManager::class.java)
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
             if (!manager.areNotificationsEnabled()) {
                 logger.warn(EVENT_NOTIFICATION_UNAVAILABLE)
                 return
@@ -135,7 +145,9 @@ class DikcizPackageUpdateReceiver : BroadcastReceiver() {
         }
 
         internal fun clearRecoveryNotification(context: Context) {
-            context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+            runCatching {
+                context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
+            }
         }
     }
 }

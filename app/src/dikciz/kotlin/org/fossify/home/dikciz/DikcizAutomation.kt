@@ -297,6 +297,11 @@ internal enum class DikcizAutomationActionCapability(
     CommandDataReadState("commandDataRead.state"),
     CommandDataReadPresence("commandDataRead.presence"),
     CommandWake("commandWake"),
+    // Undo/config-diff get their own grants: riding commandConfig
+    // would silently widen every existing config script to journal
+    // rollback and pre-image diffs.
+    CommandUndo("commandUndo"),
+    CommandConfigDiff("commandConfigDiff"),
     ;
 
     companion object {

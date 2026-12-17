@@ -23,24 +23,28 @@ internal class DikcizConnectionsService : Service() {
     private val refresh=object : Runnable {
         override fun run() {
             if (!running) return
-            if (!DikcizDeviceConnections.hasActive() && !DikcizWifiNetworks.hasActive()) { stopSelfResult(startId); return }
+            val active=runCatching { DikcizDeviceConnections.hasActive() || DikcizWifiNetworks.hasActive() }.getOrDefault(false)
+            if (!active) { stopSelfResult(startId); return }
             handler.postDelayed(this,1000)
         }
     }
     override fun onCreate() {
         super.onCreate()
         logger=DikcizLogger("DikcizConnections",HomeConfigStore(applicationContext).logDirectory)
-        getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL,"Device connections",NotificationManager.IMPORTANCE_LOW))
+        runCatching { getSystemService(NotificationManager::class.java)?.createNotificationChannel(NotificationChannel(CHANNEL,"Device connections",NotificationManager.IMPORTANCE_LOW)) }
     }
     override fun onStartCommand(intent: Intent?,flags: Int,startId: Int): Int {
         this.startId=startId
-        val stop=PendingIntent.getService(this,ID,Intent(this,javaClass).setAction(STOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val open=PendingIntent.getActivity(this,ID,Intent(this,DikcizHomeActivity::class.java),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val notification=Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_menu_share).setContentTitle("Frecency device connections")
-            .setContentText("Owner-started connections are active").setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
-            .addAction(Notification.Action.Builder(null,"Stop all",stop).build()).build()
         try {
-            if (Build.VERSION.SDK_INT>=Build.VERSION_CODES.Q) startForeground(ID,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            val stop=PendingIntent.getService(this,ID,Intent(this,javaClass).setAction(STOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val open=PendingIntent.getActivity(this,ID,Intent(this,DikcizHomeActivity::class.java),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val notification=Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_menu_share).setContentTitle("Frecency device connections")
+                .setContentText("Owner-started connections are active").setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
+                .addAction(Notification.Action.Builder(null,"Stop all",stop).build()).build()
+            // Manifest declares specialUse only; requesting an
+            // undeclared connectedDevice type is refused on Android
+            // 14+ and must not be the promotion path.
+            if (Build.VERSION.SDK_INT>=Build.VERSION_CODES.UPSIDE_DOWN_CAKE) startForeground(ID,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             else startForeground(ID,notification)
         } catch (exception: RuntimeException) {
             logger.warn("connection_foreground_rejected",mapOf("error_class" to exception.javaClass.simpleName))
@@ -53,8 +57,14 @@ internal class DikcizConnectionsService : Service() {
         return START_NOT_STICKY
     }
     private fun closeAll() {
-        DikcizDeviceConnections.closeAll(logger)
-        DikcizWifiNetworks.closeAll(applicationContext,logger)
+        runCatching { DikcizDeviceConnections.closeAll(logger) }
+        runCatching { DikcizWifiNetworks.closeAll(applicationContext,logger) }
+    }
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        running=false
+        worker.execute { closeAll() }
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        stopSelfResult(startId)
     }
     override fun onBind(intent: Intent?): IBinder?=null
     override fun onDestroy() {
