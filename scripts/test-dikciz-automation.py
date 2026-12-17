@@ -755,12 +755,12 @@ CONTROL_STATUS_COMMAND_FIELDS = {
     "displayScreenshot": (),
     "deviceInfo": (),
     "packageInfo": ("packageName",),
-    "restart": (),
+    "restart": ("safeMode",),
     TYPE_ACCESSIBILITY_ACTION: (KEY_ACTION, KEY_NODE_ID, KEY_SNAPSHOT_ID, KEY_TEXT),
     TYPE_ACCESSIBILITY_SNAPSHOT: (),
-    TYPE_ADD_WIDGET: (KEY_WIDGET_TYPE, KEY_PAGE_ID, KEY_TITLE, KEY_COMPONENTS),
+    TYPE_ADD_WIDGET: (KEY_WIDGET_TYPE, KEY_PAGE_ID, KEY_TITLE, KEY_COMPONENTS, "packageId"),
     TYPE_APP_ACTION: (KEY_ACTION, KEY_COMPONENT),
-    TYPE_APP_CATALOGUE: (KEY_QUERY,),
+    TYPE_APP_CATALOGUE: (KEY_QUERY, "offset", "limit", "sort", "windowDays"),
     TYPE_AUTOMATION_DISPATCH: (KEY_ACTIONS, KEY_SOURCE_WIDGET_ADDRESS),
     TYPE_AUTOMATION_SERVICE_SYNC: (),
     TYPE_AUTOMATION_STATUS: (),
@@ -797,6 +797,16 @@ CONTROL_STATUS_COMMAND_FIELDS = {
     TYPE_WIDGET_GET: (KEY_WIDGET_ADDRESS,),
     TYPE_WIDGET_MOVE: (KEY_CELL, KEY_WIDGET_ADDRESS),
     TYPE_WIDGET_RESIZE: (KEY_CELL, KEY_WIDGET_ADDRESS),
+    "pageManage": (KEY_ACTION, KEY_PAGE_ID, KEY_TITLE, "axis", "side", "direction", "locked", "confirm"),
+    "widgetManage": (
+        KEY_ACTION, KEY_WIDGET_ADDRESS, "confirm", KEY_TITLE, "enabled", "locked",
+        "style", KEY_COMPONENT, "displayStyle", KEY_COMPONENTS, "packageId",
+    ),
+    "themeApply": ("themeId",),
+    "launcherCatalogue": (),
+    "providerCatalogue": (KEY_QUERY, "offset", "limit"),
+    "providerManage": (KEY_ACTION, "provider", KEY_PAGE_ID, KEY_TITLE, KEY_WIDGET_ADDRESS),
+    "configValidate": (KEY_CONFIG,),
 } | FILE_COMMAND_FIELDS | NATIVE_COMMAND_FIELDS
 CONTROL_STATUS_DEVICE_COMMAND_TYPES = {
     "shellStream",
@@ -827,6 +837,9 @@ CONTROL_STATUS_READ_COMMAND_TYPES = {
     TYPE_UI_DUMP,
     TYPE_WAIT_FOR,
     TYPE_WIDGET_GET,
+    "launcherCatalogue",
+    "providerCatalogue",
+    "configValidate",
 } | FILE_READ_COMMAND_TYPES | NATIVE_READ_COMMANDS
 CONTROL_STATUS_SAFE_MODE_ALLOWED_COMMAND_TYPES = {
     "launcherHandoff",
@@ -847,6 +860,11 @@ CONTROL_STATUS_SAFE_MODE_ALLOWED_COMMAND_TYPES = {
     TYPE_SCRIPT_LOGS,
     TYPE_UI_DUMP,
     TYPE_WIDGET_GET,
+    "launcherCatalogue",
+    "providerCatalogue",
+    "configValidate",
+    TYPE_CONFIG_REPLACE,
+    TYPE_CONFIG_SEED,
 } | FILE_READ_COMMAND_TYPES | NATIVE_READ_COMMANDS
 CONTROL_STATUS_SAFE_MODE_ALLOWED_TAP_IDS = {"safeMode:exit", "safeMode:reset"}
 CONTROL_STATUS_MCP_TOOLS = {
@@ -898,6 +916,13 @@ CONTROL_STATUS_MCP_TOOLS = {
     TYPE_WIDGET_GET: "dikciz_widget_get",
     TYPE_WIDGET_MOVE: "dikciz_widget_move",
     TYPE_WIDGET_RESIZE: "dikciz_widget_resize",
+    "pageManage": "dikciz_page_manage",
+    "widgetManage": "dikciz_widget_manage",
+    "themeApply": "dikciz_theme_apply",
+    "launcherCatalogue": "dikciz_launcher_catalogue",
+    "providerCatalogue": "dikciz_provider_catalogue",
+    "providerManage": "dikciz_provider_manage",
+    "configValidate": "dikciz_config_validate",
 } | FILE_MCP_TOOLS | NATIVE_MCP_TOOLS
 SCRIPT_LOG_RECORD_KEYS = {
     KEY_SCRIPT_LOG_ACTION_TYPE,
