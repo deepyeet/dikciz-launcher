@@ -22,6 +22,7 @@ internal class DikcizDeviceFiles(
     private val writeLock = Any()
 
     init {
+        DikcizFileCommands.attach(context)
         // Android provisions app-specific external roots through Context, not mkdir.
         context.getExternalFilesDir(null)
     }
@@ -66,14 +67,20 @@ internal class DikcizDeviceFiles(
         val items = JSONArray()
         var hasMore: Boolean
         Files.newDirectoryStream(directory.toPath()).use { entries ->
-            val iterator = entries.iterator()
+            // Protected private roots (control/, state-snapshots/)
+            // are invisible to file commands, including listings of
+            // their parent directory.
+            val iterator = entries.iterator().asSequence()
+                .map { it.toFile() }
+                .filter { !DikcizFileCommands.isProtectedPath(it) }
+                .iterator()
             var skipped = 0L
             while (skipped < offset && iterator.hasNext()) {
                 iterator.next()
                 skipped++
             }
             while (items.length() < limit && iterator.hasNext()) {
-                val entry = iterator.next().toFile()
+                val entry = iterator.next()
                 try {
                     items.put(metadata(entry))
                 } catch (exception: IOException) {
@@ -311,11 +318,74 @@ internal object DikcizFileCommands {
         return listOf(record, File(record.path + ".bak"), File(record.path + ".new"), File(record.path + ".lock"))
     }
 
-    fun isCredentialPath(file: File): Boolean = DikcizBackups.isProtected(file) || credentialFiles().any { it == file.canonicalFile }
+    /**
+     * Private state roots file commands may never read, write,
+     * list, copy, move, delete or search: `filesDir/control`
+     * (policy document/key, confirmations, rate/dry-run records,
+     * audit keys, token lineage, private search/context state)
+     * and `filesDir/state-snapshots` (actor-bound snapshots).
+     * Registered at Application/policy/file attach; before attach
+     * a lexical fail-closed fallback denies any `files/control`
+     * or `files/state-snapshots` segment sequence.
+     */
+    @Volatile private var protectedRoots: List<File> = emptyList()
 
-    fun containsCredentials(file: File): Boolean = DikcizBackups.containsProtected(file) || credentialFiles().any { credential ->
-        credential.toPath().startsWith(file.canonicalFile.toPath())
+    fun attach(context: Context) {
+        val filesDir = context.applicationContext.filesDir
+        protectedRoots = listOf(
+            File(filesDir, "control"),
+            File(filesDir, "state-snapshots"),
+        ).map { it.canonicalFile }
     }
+
+    internal fun installProtectedRootsForTest(roots: List<File>) {
+        protectedRoots = roots.map { it.canonicalFile }
+    }
+
+    fun isProtectedPath(file: File): Boolean {
+        val canonical = runCatching { file.canonicalFile }
+            .getOrDefault(file.absoluteFile)
+        val roots = protectedRoots
+        if (roots.isNotEmpty()) {
+            return roots.any { root ->
+                canonical.path == root.path ||
+                    canonical.path.startsWith(root.path + File.separator)
+            }
+        }
+        val segments = canonical.path.split(File.separator)
+        return segments.zipWithNext().any { (parent, name) ->
+            parent == "files" &&
+                (name == "control" || name == "state-snapshots")
+        }
+    }
+
+    /** True when [file] is an ancestor of a protected root. */
+    fun containsProtectedPath(file: File): Boolean {
+        val canonical = runCatching { file.canonicalFile }
+            .getOrDefault(file.absoluteFile)
+        val roots = protectedRoots
+        if (roots.isNotEmpty()) {
+            return roots.any { root ->
+                root.path.startsWith(canonical.path + File.separator)
+            }
+        }
+        // Unattached: any ancestor of a lexical protected root.
+        val segments = canonical.path.split(File.separator)
+            .filter { it.isNotEmpty() }
+        return segments.lastOrNull() == "files" ||
+            isProtectedPath(canonical)
+    }
+
+    fun isCredentialPath(file: File): Boolean =
+        isProtectedPath(file) || DikcizBackups.isProtected(file) ||
+            credentialFiles().any { it == file.canonicalFile }
+
+    fun containsCredentials(file: File): Boolean =
+        containsProtectedPath(file) ||
+            DikcizBackups.containsProtected(file) ||
+            credentialFiles().any { credential ->
+                credential.toPath().startsWith(file.canonicalFile.toPath())
+            }
 
     fun failure(code: String, cause: Throwable? = null): DikcizAutomationRequestException {
         return DikcizAutomationRequestException(code, MESSAGE_OPERATION_FAILED).apply {

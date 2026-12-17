@@ -622,12 +622,16 @@ internal class DikcizAutomationControlPlane(
                 DikcizActorPipeline.ERROR_DENIED,
                 "Local command has no actor",
             )
-        // Pre-validation check probes policy (no commits on a
-        // request that may still fail exact-key validation); the
-        // post-validation check below executes and commits once.
+        // Pre-validation PRECHECK: creates a pending owner
+        // confirmation when that requirement blocks (the owner
+        // needs something to approve), but claims no rate slot or
+        // approval on a request that may still fail exact-key
+        // validation. The post-validation EXECUTE below is the one
+        // committing check; dispatch/handler re-checks carry the
+        // same requestId and recognise its claim.
         DikcizActorPipeline.requireCommand(
             effectiveActor, commandType, request,
-            recordAudit = false, policyMode = DikcizPolicy.Mode.PROBE,
+            recordAudit = false, policyMode = DikcizPolicy.Mode.PRECHECK,
         )
         if (readOnly) DikcizMcpControlPlane.requireReadOnlyCommand(commandType, rawRequest)
         if (commandType in setOf(DikcizShellStreams.TYPE_START, DikcizShellStreams.TYPE_STOP)) {
@@ -715,11 +719,12 @@ internal class DikcizAutomationControlPlane(
             )
         }
         // N1 pre-check: inner cell under originating actor, before
-        // acting. Probe: the inner dispatch below is the execution
-        // check that commits policy state.
+        // acting. PRECHECK creates the pending confirmation when
+        // required; the inner dispatch below is the committing
+        // EXECUTE (binding ignores the added requestId/type).
         DikcizActorPipeline.requireCommand(
             actor, innerType, innerRequest,
-            recordAudit = false, policyMode = DikcizPolicy.Mode.PROBE,
+            recordAudit = false, policyMode = DikcizPolicy.Mode.PRECHECK,
         )
         val context = target.hostContext()
         val revisionAtStart = context?.let {

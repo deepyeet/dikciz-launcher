@@ -7,6 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import org.junit.Before
 
 /**
  * T3 review blockers (0.43.1): one hidden-authority predicate,
@@ -15,6 +16,13 @@ import org.junit.Test
  * activity/view wiring is covered by the helpers these tests pin.
  */
 class DikcizT3ReviewTest {
+    @Before
+    fun installEmptyPolicy() {
+        // Policy fails closed unattached; production attaches in
+        // Application.onCreate, tests install the empty document.
+        DikcizPolicy.installForTest(DikcizPolicy.emptyDocument())
+    }
+
     private val now = 200L * DikcizFrecencyScoring.DAY_MILLISECONDS
 
     private fun access(vararg permissions: String) = DikcizRemoteAccess(

@@ -57,13 +57,14 @@
         </intent>
     </queries>
 
-    <application android:usesCleartextTraffic="false"
+    <application android:name=".dikciz.DikcizApplication"
+        android:usesCleartextTraffic="false"
         android:allowBackup="false"
         android:networkSecurityConfig="@xml/dikciz_network_security_config"
         android:icon="@mipmap/dikciz_launcher_icon"
         android:label="@string/dikciz_app_name"
         android:roundIcon="@mipmap/dikciz_launcher_icon"
-        tools:replace="android:icon,android:label,android:roundIcon,android:allowBackup,android:usesCleartextTraffic">
+        tools:replace="android:name,android:icon,android:label,android:roundIcon,android:allowBackup,android:usesCleartextTraffic">
         <activity android:name=".dikciz.DikcizCustomAppActivity" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="singleTop" android:theme="@style/LauncherTheme" android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".dikciz.DikcizCustomAppHostActivity"

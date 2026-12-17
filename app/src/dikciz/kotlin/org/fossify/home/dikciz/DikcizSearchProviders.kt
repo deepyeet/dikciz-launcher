@@ -593,7 +593,13 @@ internal object DikcizSearchProviders {
                     ) {
                         continue
                     }
-                    if (isCredentialPath(File(canonicalChild))) continue
+                    if (isCredentialPath(File(canonicalChild)) ||
+                        DikcizFileCommands.isProtectedPath(
+                            File(canonicalChild),
+                        )
+                    ) {
+                        continue
+                    }
                     if (child.name.lowercase().contains(needle)) {
                         val tier = DikcizSearchRanking.tier(
                             query, child.name, subtitle = canonicalChild,

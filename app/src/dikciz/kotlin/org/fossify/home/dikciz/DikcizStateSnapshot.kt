@@ -250,6 +250,7 @@ internal object DikcizStateSnapshot {
         val record = JSONObject()
             .put("snapshotId", id)
             .put("actor", actor?.effective?.label ?: "system:unknown")
+            .put("actorKey", actor?.policyKey ?: "system:unknown")
             .put("actorKind", actor?.effective?.kind?.label ?: "system")
             .put("at", at)
             .put("sections", filtered)
@@ -513,8 +514,11 @@ internal object DikcizStateSnapshot {
 
     // ---- storage ---------------------------------------------------
 
-    private fun directory(context: Context): File =
-        File(context.filesDir, "state-snapshots").apply { mkdirs() }
+    private fun directory(context: Context): File {
+        DikcizFileCommands.attach(context)
+        return File(context.filesDir, "state-snapshots")
+            .apply { mkdirs() }
+    }
 
     @Synchronized
     private fun store(context: Context, record: JSONObject) {
@@ -536,12 +540,24 @@ internal object DikcizStateSnapshot {
         val at: Long,
     )
 
-    internal fun partitionOf(actorKind: String, actorLabel: String): String =
-        if (actorKind == "ownerUi" || actorKind == "ownerToken") {
-            "owner"
-        } else {
-            "actor:$actorLabel"
-        }
+    /**
+     * Snapshot partition is the effective actor's policy key:
+     * owner-UI and owner-token are distinct actors for policy
+     * pre-satisfaction (a snapshot by one never satisfies the
+     * other's requirement), and wrappers partition under their
+     * origin. [actorKey] is the stored policy key when present;
+     * legacy records derive it from kind/label.
+     */
+    internal fun partitionOf(
+        actorKind: String,
+        actorLabel: String,
+        actorKey: String = "",
+    ): String = when {
+        actorKey.isNotEmpty() -> "actor:$actorKey"
+        actorKind == "ownerUi" -> "actor:ownerUi"
+        actorLabel.isNotEmpty() -> "actor:$actorLabel"
+        else -> "actor:$actorKind"
+    }
 
     /**
      * Per-actor eviction partitions, pure for tests: TTL first, then
@@ -555,7 +571,9 @@ internal object DikcizStateSnapshot {
             .forEach { evict += it.id }
         var remaining = metas.filter { it.id !in evict }
         for ((partition, group) in remaining.groupBy { it.partition }) {
-            val cap = if (partition == "owner") {
+            val cap = if (partition == "actor:ownerUi" ||
+                partition.startsWith("actor:ownerToken:")
+            ) {
                 MAXIMUM_OWNER_SNAPSHOTS
             } else {
                 MAXIMUM_ACTOR_SNAPSHOTS
@@ -569,7 +587,15 @@ internal object DikcizStateSnapshot {
         val globalExcess = remaining.size - MAXIMUM_SNAPSHOTS
         if (globalExcess > 0) {
             remaining
-                .sortedWith(compareBy({ it.partition == "owner" }, { it.at }))
+                .sortedWith(
+                    compareBy(
+                        {
+                            it.partition == "actor:ownerUi" ||
+                                it.partition.startsWith("actor:ownerToken:")
+                        },
+                        { it.at },
+                    ),
+                )
                 .take(globalExcess)
                 .forEach { evict += it.id }
         }
@@ -593,6 +619,7 @@ internal object DikcizStateSnapshot {
                 id = file.name.removeSuffix(".json"),
                 partition = partitionOf(
                     record.optString("actorKind"), record.optString("actor"),
+                    record.optString("actorKey"),
                 ),
                 at = record.optLong("at", file.lastModified()),
             )
@@ -652,6 +679,7 @@ internal object DikcizStateSnapshot {
             ?: return false
         val partition = partitionOf(
             actor.effective.kind.label, actor.effective.label,
+            actor.policyKey,
         )
         val currentRevision = currentConfigStructuralRevision(context)
         return files.any { file ->
@@ -664,6 +692,7 @@ internal object DikcizStateSnapshot {
             }
             if (partitionOf(
                     record.optString("actorKind"), record.optString("actor"),
+                    record.optString("actorKey"),
                 ) != partition
             ) {
                 return@any false

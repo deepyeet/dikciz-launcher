@@ -259,7 +259,7 @@ compartments as the primary surface.
   (read-only), aligning registry with docs; the security snapshot
   records these cell changes as the reviewed G1 record.
 
-## Policy core (T5, 0.45.0)
+## Policy core (T5, 0.45.0; review fixes 0.45.1)
 - Owner-authored declarative rules, restrict-only and fail-closed,
   evaluated in the actor pipeline after grant checks on every entry
   point (nested/wrapper inner commands and automation actions
@@ -281,6 +281,19 @@ compartments as the primary surface.
   config revision), single-use where applicable, short-lived.
   Denials audit with coalescing. No new Android permissions; merged
   total stays 22. Downgrade note: older builds enforce no policy.
+- Review hardening (0.45.1): policy dialog controls are
+  real-owner-touch only (semantic/accessibility/coordinate refusal
+  for every actor, stale views deregistered); `filesDir/control/`
+  and `filesDir/state-snapshots/` are refused by file commands;
+  pre-checks create pending confirmations without claiming, the
+  single execution check claims rate/approval atomically under the
+  policy lock and same-call re-checks recognise the claim; policy
+  attaches in Application.onCreate and fails closed unattached;
+  rate/binding/caps key on the effective actor and simulate
+  dry-run recording cannot pre-satisfy another actor; safe-mode
+  runtime state reaches policy context (unknown fails closed);
+  applied mode/profile targets are policy-checked (fresh trigger
+  target inside the lock, target selectors, action bindings).
 
 ## Bundled defaults
 - Starter home: one page, quick-apps search + most-used-apps.

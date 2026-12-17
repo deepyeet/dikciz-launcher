@@ -53,6 +53,24 @@ internal data class DikcizActor(
     /** The actor whose authority actually decides (wrappers delegate). */
     val effective: DikcizActor get() = origin?.effective ?: this
 
+    /**
+     * Stable policy identity of the effective actor: rate limits,
+     * confirmation/dry-run bindings and per-actor caps key on this,
+     * never on a wrapper label (a fresh job/playbook id per call
+     * would otherwise reset every budget and break every binding).
+     * Owner-UI surfaces are one principal, so the surface name is
+     * not part of the key; tokens key on their credential id.
+     */
+    val policyKey: String
+        get() {
+            val actor = effective
+            return if (actor.kind == DikcizActorKind.OwnerUi) {
+                "ownerUi"
+            } else {
+                actor.kind.label + ":" + actor.id
+            }
+        }
+
     companion object {
         fun ownerUi(surface: String) = DikcizActor(DikcizActorKind.OwnerUi, surface)
 
@@ -89,7 +107,8 @@ internal data class DikcizActor(
  * no path to widen a grant. Probes ([allowsCommand]/[allowsAction])
  * evaluate policy in PROBE mode: no commits, no confirmations, no
  * audit. Execution checks commit rate/confirmation/dry-run state at
- * most once per execution via the audit frame.
+ * once per execution: claims are atomic under the policy lock and
+ * re-checks of the same execution recognise their claim.
  *
  * Wrapper rule N1: any command carrying another command/action/operation
  * re-runs this pipeline for each inner type at execution time with the
@@ -103,10 +122,11 @@ internal object DikcizActorPipeline {
         actor: DikcizActor,
         type: String,
         request: JSONObject?,
-        safeMode: Boolean = false,
+        safeMode: Boolean? = DikcizRuntimeState.safeMode,
         recordAudit: Boolean = true,
         policyMode: DikcizPolicy.Mode =
             if (recordAudit) DikcizPolicy.Mode.EXECUTE else DikcizPolicy.Mode.PROBE,
+        executionId: String? = null,
     ): DikcizCommandCell? {
         val effective = actor.effective
         // autoRequestPermissions prompts the owner: placed content and
@@ -122,7 +142,9 @@ internal object DikcizActorPipeline {
             throw denied(type, "autoRequestPermissions is not available to ${effective.label}")
         }
         val cell = DikcizCommandRegistry.cellFor(type, DikcizCommandRegistry.selectors(type, request))
-        if (safeMode && cell?.safeModeAllowed != true && type != "tap") {
+        if (safeMode == true && cell?.safeModeAllowed != true &&
+            type != "tap"
+        ) {
             throw denied(type, "safe mode blocks this operation")
         }
         // Policy authoring is owner-only and cannot be delegated:
@@ -146,7 +168,7 @@ internal object DikcizActorPipeline {
             DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken -> {
                 effective.access?.requireCommand(type, request)
                 if (effective.readOnly) requireReadOnlyCell(type, cell)
-                enforcePolicy(actor, type, request, cell, safeMode, policyMode)
+                enforcePolicy(actor, type, request, cell, safeMode, policyMode, executionId)
                 if (recordAudit) recordAuthorized(effective, type, request, cell)
                 return cell
             }
@@ -154,7 +176,7 @@ internal object DikcizActorPipeline {
                 val access = effective.access ?: throw denied(type, "scoped token actor has no access")
                 access.requireCommand(type, request)
                 if (effective.readOnly) requireReadOnlyCell(type, cell)
-                enforcePolicy(actor, type, request, cell, safeMode, policyMode)
+                enforcePolicy(actor, type, request, cell, safeMode, policyMode, executionId)
                 if (recordAudit) recordAuthorized(effective, type, request, cell)
                 return cell
             }
@@ -199,7 +221,7 @@ internal object DikcizActorPipeline {
             else -> false
         }
         if (allowed) {
-            enforcePolicy(actor, type, request, required, safeMode, policyMode)
+            enforcePolicy(actor, type, request, required, safeMode, policyMode, executionId)
             if (recordAudit) recordAuthorized(effective, type, request, required)
         }
         if (!allowed) {
@@ -221,18 +243,22 @@ internal object DikcizActorPipeline {
         actor: DikcizActor,
         type: String,
         request: JSONObject?,
-        safeMode: Boolean = false,
+        safeMode: Boolean? = DikcizRuntimeState.safeMode,
         policyMode: DikcizPolicy.Mode = DikcizPolicy.Mode.EXECUTE,
-    ): DikcizCommandCell? =
-        requireCommand(actor, type, request, safeMode, policyMode = policyMode)
+        executionId: String? = null,
+    ): DikcizCommandCell? = requireCommand(
+        actor, type, request, safeMode,
+        policyMode = policyMode, executionId = executionId,
+    )
 
     private fun enforcePolicy(
         actor: DikcizActor,
         type: String,
         request: JSONObject?,
         cell: DikcizCommandCell?,
-        safeMode: Boolean,
+        safeMode: Boolean?,
         policyMode: DikcizPolicy.Mode,
+        executionId: String?,
     ) {
         DikcizPolicy.enforce(
             DikcizPolicy.Call(
@@ -242,8 +268,11 @@ internal object DikcizActorPipeline {
                 request = request,
                 readOnly = cell?.readOnly ?: false,
                 family = cell?.policyFamily,
-                selectors = DikcizCommandRegistry.selectors(type, request),
+                selectors = DikcizPolicy.selectorsFor(type, request),
                 safeMode = safeMode,
+                executionId = executionId
+                    ?: request?.optString("requestId")
+                        ?.takeIf { it.isNotEmpty() },
             ),
             policyMode,
         )
@@ -253,6 +282,7 @@ internal object DikcizActorPipeline {
         actor: DikcizActor,
         action: DikcizLuaAutomationAction,
         policyMode: DikcizPolicy.Mode = DikcizPolicy.Mode.EXECUTE,
+        executionId: String? = null,
     ): DikcizActionCell {
         val cell = DikcizActionRegistry.cellFor(action)
             ?: throw denied(DikcizAutomationActionDocument.type(action), "unclassified automation action")
@@ -289,12 +319,13 @@ internal object DikcizActorPipeline {
                 actor = actor,
                 commandType = null,
                 action = cell.action,
-                request = cell.remoteRequest(action)
-                    .put("discriminator", cell.discriminator ?: JSONObject.NULL),
+                request = cell.policyRequest(action),
                 readOnly = false,
                 family = cell.policyFamily,
                 selectors = emptyMap(),
-                safeMode = DikcizRuntimeState.safeMode == true,
+                safeMode = DikcizRuntimeState.safeMode,
+                executionId = executionId,
+                discriminator = cell.discriminator,
             ),
             policyMode,
         )
@@ -725,6 +756,50 @@ internal data class DikcizActionCell(
         is DikcizLuaAutomationAction.SendSms ->
             JSONObject().put("recipient", action.recipient)
         else -> JSONObject()
+    }
+
+    /**
+     * Policy binding request: the applied target of the action, so
+     * confirmation/dry-run bindings and target selectors check the
+     * mode/profile/page/app actually applied. Bodies, titles and
+     * payload values never enter the binding.
+     */
+    fun policyRequest(action: DikcizLuaAutomationAction): JSONObject {
+        val request = remoteRequest(action)
+        when (action) {
+            is DikcizLuaAutomationAction.SelectPage ->
+                request.put("pageId", action.pageID)
+            is DikcizLuaAutomationAction.PatchWidget ->
+                request.put("widgetAddress", action.widgetAddress)
+            is DikcizLuaAutomationAction.PatchDom ->
+                request.put("widgetAddress", action.widgetAddress)
+                    .put("selector", action.selector)
+            is DikcizLuaAutomationAction.LaunchApp ->
+                request.put("component", action.component)
+            is DikcizLuaAutomationAction.AppAction ->
+                request.put("component", action.component)
+            is DikcizLuaAutomationAction.ExplicitIntent ->
+                request.put("component", action.component)
+                    .put("intentType", action.intentType.persistedValue)
+                    .put("intentAction", action.action ?: JSONObject.NULL)
+            is DikcizLuaAutomationAction.MediaControl ->
+                request.put("packageName", action.packageName)
+                    .put("command", action.command.persistedValue)
+            is DikcizLuaAutomationAction.SetMediaVolume ->
+                request.put("levelPercent", action.levelPercent)
+            is DikcizLuaAutomationAction.EmitEvent ->
+                request.put("eventName", action.eventName)
+            is DikcizLuaAutomationAction.AccessibilityAction ->
+                request.put("nodeID", action.nodeID)
+            is DikcizLuaAutomationAction.AccessibilityGlobalAction ->
+                request.put("action", action.action.persistedValue)
+            is DikcizLuaAutomationAction.SwitchProfile ->
+                request.put("profileId", action.profileID)
+            is DikcizLuaAutomationAction.ActivateContextMode ->
+                request.put("modeId", action.modeID)
+            else -> Unit
+        }
+        return request
     }
 }
 

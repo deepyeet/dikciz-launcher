@@ -7,9 +7,17 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import org.junit.Before
 
 /** T2: verified actions, layout batch, change feed, catalogue, cards. */
 class DikcizT2Test {
+    @Before
+    fun installEmptyPolicy() {
+        // Policy fails closed unattached; production attaches in
+        // Application.onCreate, tests install the empty document.
+        DikcizPolicy.installForTest(DikcizPolicy.emptyDocument())
+    }
+
     private fun expectInvalid(block: () -> Unit) {
         try {
             block()

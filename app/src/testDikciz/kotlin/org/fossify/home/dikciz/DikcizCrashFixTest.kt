@@ -15,6 +15,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Before
 
 /**
  * 0.41.2 crash fix + T1b review blockers: broken-pipe worker
@@ -22,6 +23,13 @@ import org.junit.Test
  * authority, audit probe attribution, crash-handler bounds.
  */
 class DikcizCrashFixTest {
+    @Before
+    fun installEmptyPolicy() {
+        // Policy fails closed unattached; production attaches in
+        // Application.onCreate, tests install the empty document.
+        DikcizPolicy.installForTest(DikcizPolicy.emptyDocument())
+    }
+
 
     private fun logger(): DikcizLogger =
         DikcizLogger("test", Files.createTempDirectory("crash-fix-log").toFile())

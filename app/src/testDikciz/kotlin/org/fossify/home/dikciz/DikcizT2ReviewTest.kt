@@ -11,6 +11,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import org.junit.Before
 
 /**
  * T2 review blockers: card self-approval, G1 grant epochs, presence
@@ -18,6 +19,13 @@ import org.junit.Test
  * plus the cheap non-blocking fixes.
  */
 class DikcizT2ReviewTest {
+    @Before
+    fun installEmptyPolicy() {
+        // Policy fails closed unattached; production attaches in
+        // Application.onCreate, tests install the empty document.
+        DikcizPolicy.installForTest(DikcizPolicy.emptyDocument())
+    }
+
     private fun token(id: String, vararg permissions: String): DikcizActor =
         DikcizActor.token(
             DikcizRemoteAccess(

@@ -19,6 +19,7 @@ class DikcizT5Test {
     @After
     fun tearDown() {
         DikcizPolicy.resetForTest()
+        DikcizPolicy.installForTest(DikcizPolicy.emptyDocument())
     }
 
     private fun document(vararg rules: JSONObject): JSONObject =

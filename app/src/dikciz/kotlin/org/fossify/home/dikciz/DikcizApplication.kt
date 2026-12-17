@@ -1,0 +1,19 @@
+package org.fossify.home.dikciz
+
+import org.fossify.commons.FossifyApp
+
+/**
+ * Process entry point for every component (home, services,
+ * receivers, custom apps, alarms): policy and private-state
+ * protection attach here, before any component can dispatch a
+ * command, so no entry path runs with policy unattached.
+ * Evaluation additionally fails closed when unattached.
+ */
+internal class DikcizApplication : FossifyApp() {
+    override fun onCreate() {
+        super.onCreate()
+        DikcizFileCommands.attach(this)
+        DikcizBackups.attach(this)
+        DikcizPolicy.attach(this)
+    }
+}

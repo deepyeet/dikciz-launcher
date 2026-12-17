@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Before
 
 /**
  * Dock identity is usage data (ordered recents/frecents). Every
@@ -13,6 +14,13 @@ import org.junit.Test
  * long-press — gates on [DikcizActorPipeline.mayReadUsage].
  */
 class DikcizDockPrivacyTest {
+    @Before
+    fun installEmptyPolicy() {
+        // Policy fails closed unattached; production attaches in
+        // Application.onCreate, tests install the empty document.
+        DikcizPolicy.installForTest(DikcizPolicy.emptyDocument())
+    }
+
     @Test
     fun usageAuthorityIsExactlyTheForegroundCatalogueCell() {
         assertTrue(DikcizActorPipeline.mayReadUsage(DikcizActor.ownerUi("home")))

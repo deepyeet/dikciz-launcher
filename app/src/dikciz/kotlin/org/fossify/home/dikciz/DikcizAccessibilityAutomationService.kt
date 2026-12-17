@@ -381,10 +381,28 @@ internal object DikcizAccessibilityAutomation {
     @Volatile
     private var activeDialogReferencesHidden: Boolean = false
 
-    fun publishActiveDialog(bounds: Rect?, referencesHidden: Boolean) {
+    /**
+     * Policy dialog (T5 review): confirmations and the emergency
+     * toggle are real-owner-touch only, like agent cards. While it
+     * shows, accessibility actions and coordinate gestures inside
+     * its bounds are refused for every actor, and non-owners get
+     * its nodes redacted / pixels masked.
+     */
+    @Volatile
+    private var activeDialogIsPolicy: Boolean = false
+
+    fun publishActiveDialog(
+        bounds: Rect?,
+        referencesHidden: Boolean,
+        policyDialog: Boolean = false,
+    ) {
         activeDialogBoundsInScreen = bounds?.let { Rect(it) }
         activeDialogReferencesHidden = referencesHidden && bounds != null
+        activeDialogIsPolicy = policyDialog && bounds != null
     }
+
+    private fun policyDialogBounds(): Rect? =
+        if (activeDialogIsPolicy) activeDialogBoundsInScreen else null
 
     /** Whole-dialog rectangle to mask/gate for this actor, if any. */
     private fun hiddenDialogBounds(allowHidden: Boolean): Rect? =
@@ -551,6 +569,8 @@ internal object DikcizAccessibilityAutomation {
         val maskRects = listOfNotNull(
             if (maskDock) dockBoundsInScreen else null,
             if (maskAgentCards) agentCardBoundsInScreen else null,
+            // Policy dialog pixels mask for non-owners like cards.
+            if (maskAgentCards) policyDialogBounds() else null,
             // Whole hidden-referencing dialog (app actions /
             // destructive confirm): its title/message name the
             // hidden app but no registered view carries those
@@ -670,6 +690,16 @@ internal object DikcizAccessibilityAutomation {
                 "Agent card actions require a real owner touch",
             )
         }
+        if (isDikcizPackage(root.packageName?.toString()) &&
+            node.intersectsBounds(policyDialogBounds())
+        ) {
+            // Policy confirmations/emergency toggle require a real
+            // owner touch; refused for every actor.
+            throw DikcizAccessibilityAutomationException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Policy dialog actions require a real owner touch",
+            )
+        }
         if (!allowHidden && isDikcizPackage(root.packageName?.toString()) &&
             node.referencesHiddenApp()
         ) {
@@ -745,6 +775,23 @@ internal object DikcizAccessibilityAutomation {
             throw DikcizAccessibilityAutomationException(
                 DikcizActorPipeline.ERROR_DENIED,
                 "Agent card actions require a real owner touch",
+            )
+        }
+        if (dikcizAgentCardGestureDenied(
+                gesture = gesture,
+                foregroundIsFrecency = isDikcizPackage(root.packageName?.toString()),
+                cardBounds = policyDialogBounds()?.let { bounds ->
+                    intArrayOf(bounds.left, bounds.top, bounds.right, bounds.bottom)
+                },
+                pixelsPerMillimetre = dockGatePixelsPerMillimetre(
+                    metrics.xdpi,
+                    metrics.densityDpi,
+                ),
+            )
+        ) {
+            throw DikcizAccessibilityAutomationException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Policy dialog actions require a real owner touch",
             )
         }
         if (dikcizHiddenGestureDenied(
@@ -1104,6 +1151,15 @@ internal object DikcizAccessibilityAutomation {
         } else {
             null
         }
+        // Policy dialog nodes redact for non-owners
+        // (redactAgentCards is the non-owner on-screen flag).
+        val policyDialog = if (redactAgentCards &&
+            isDikcizPackage(root.packageName?.toString())
+        ) {
+            policyDialogBounds()
+        } else {
+            null
+        }
         val nodes = JSONArray()
         val nodeFingerprints = linkedMapOf<String, String>()
         val queue = ArrayDeque<AccessibilityPendingNode>()
@@ -1129,6 +1185,8 @@ internal object DikcizAccessibilityAutomation {
                     pending.node.viewIdResourceName,
                     pending.agentCardsRedacted,
                 )
+            val nodeInPolicyDialog = policyDialog != null &&
+                pending.node.intersectsBounds(policyDialog)
             val nodeInHiddenDialog = hiddenDialog != null && run {
                 val nodeBounds = Rect()
                 pending.node.getBoundsInScreen(nodeBounds)
@@ -1144,7 +1202,8 @@ internal object DikcizAccessibilityAutomation {
                 )
             }
             val hiddenRedacted = dikcizAccessibilityNodeHiddenRedacted(
-                ownTextReferencesHidden = nodeInHiddenDialog ||
+                ownTextReferencesHidden = nodeInPolicyDialog ||
+                    nodeInHiddenDialog ||
                     (hiddenTexts.isNotEmpty() &&
                         dikcizTextReferencesHidden(
                             listOfNotNull(
@@ -1330,6 +1389,21 @@ internal object DikcizAccessibilityAutomation {
     private fun AccessibilityNodeInfo.allowsClipboardAction(action: DikcizAccessibilityNodeAction): Boolean =
         isEnabled && isFocused && isVisibleToUser && !isPassword &&
             actionList.any { it.id == action.androidActionID }
+
+    private fun AccessibilityNodeInfo.intersectsBounds(
+        bounds: Rect?,
+    ): Boolean {
+        if (bounds == null) return false
+        val nodeBounds = Rect()
+        getBoundsInScreen(nodeBounds)
+        return dikcizBoundsIntersect(
+            intArrayOf(
+                nodeBounds.left, nodeBounds.top,
+                nodeBounds.right, nodeBounds.bottom,
+            ),
+            intArrayOf(bounds.left, bounds.top, bounds.right, bounds.bottom),
+        )
+    }
 
     /** True for the agent-card container and every node inside it. */
     private fun AccessibilityNodeInfo.isInAgentCardsSubtree(): Boolean {

@@ -7,12 +7,20 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import org.junit.Before
 
 /**
  * T3 frecency model, codec, grants (G1) and result filtering.
  * Pure-logic only.
  */
 class DikcizT3Test {
+    @Before
+    fun installEmptyPolicy() {
+        // Policy fails closed unattached; production attaches in
+        // Application.onCreate, tests install the empty document.
+        DikcizPolicy.installForTest(DikcizPolicy.emptyDocument())
+    }
+
     private val now = 200L * DikcizFrecencyScoring.DAY_MILLISECONDS
 
     private fun breakdown(

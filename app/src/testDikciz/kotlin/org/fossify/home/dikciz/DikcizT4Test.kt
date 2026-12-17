@@ -8,6 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import org.junit.Before
 
 /**
  * T4 launcher depth II: gestures, search providers, layout
@@ -15,6 +16,13 @@ import org.junit.Test
  * epochs. Pure-logic only.
  */
 class DikcizT4Test {
+    @Before
+    fun installEmptyPolicy() {
+        // Policy fails closed unattached; production attaches in
+        // Application.onCreate, tests install the empty document.
+        DikcizPolicy.installForTest(DikcizPolicy.emptyDocument())
+    }
+
     private fun page(id: String, column: Int = 0, row: Int = 0) =
         HomePage(id, id, PagePosition(column, row), emptyList())
 

@@ -241,7 +241,13 @@ internal object DikcizOperations {
                 ?: throw DikcizAutomationRequestException(
                     DikcizActorPipeline.ERROR_DENIED, "resourceControl has no actor",
                 )
-            DikcizActorPipeline.requireInnerCommand(origin, stopType, stopRequest)
+            // PRECHECK here (creates a pending confirmation when
+            // required); the local-command execution below is the
+            // one committing check for the inner stop.
+            DikcizActorPipeline.requireInnerCommand(
+                origin, stopType, stopRequest,
+                policyMode = DikcizPolicy.Mode.PRECHECK,
+            )
             val reply = DikcizLocalCommands.execute(origin, stopRequest)
             if (reply.response.optString("type") != "result") {
                 throw DikcizAutomationRequestException(

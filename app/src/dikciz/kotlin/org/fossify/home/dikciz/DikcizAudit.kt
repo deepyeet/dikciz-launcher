@@ -352,8 +352,6 @@ internal object DikcizAuditContext {
         val activityId: String,
         val commandType: String,
         var authorizedBy: String? = null,
-        /** T5 policy commit keys already applied in this execution. */
-        val policyCommits: MutableSet<String> = mutableSetOf(),
     )
 
     private val current = ThreadLocal<Frame?>()

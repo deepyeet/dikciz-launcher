@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import org.junit.Before
 
 /**
  * T4 review blockers (0.44.1): B1 DND/search authority tightening,
@@ -15,6 +16,13 @@ import org.junit.Test
  * profile, plus the cheap non-blocking items. Pure-logic only.
  */
 class DikcizT4ReviewTest {
+    @Before
+    fun installEmptyPolicy() {
+        // Policy fails closed unattached; production attaches in
+        // Application.onCreate, tests install the empty document.
+        DikcizPolicy.installForTest(DikcizPolicy.emptyDocument())
+    }
+
     private fun page(id: String, column: Int = 0) =
         HomePage(id, id, PagePosition(column, 0), emptyList())
 

@@ -88,10 +88,31 @@ internal object DikcizPolicy {
     private const val DRY_RUN_MILLISECONDS = 10 * 60 * 1000L
     private const val MAXIMUM_DRY_RUN_RECORDS = 64
     private const val MAXIMUM_RATE_EVENTS = 10000
+    private const val CLAIM_RECOGNITION_MILLISECONDS = 10 * 60 * 1000L
     private const val NOTIFICATION_CHANNEL = "dikciz-policy"
     const val EXTRA_CONFIRMATION_ID = "eu.psyb0t.dikciz.launcher.POLICY_CONFIRMATION_ID"
 
-    enum class Mode { EXECUTE, PROBE }
+    /**
+     * EXECUTE is the one committing check per call: rate slots and
+     * owner approvals are claimed atomically under [lock], and a
+     * re-check carrying the same execution identity recognises its
+     * own claim instead of claiming again. PRECHECK is the
+     * pre-validation/pre-dispatch check: it creates a pending owner
+     * confirmation when that requirement blocks (so the owner has
+     * something to approve) but never claims a rate slot or an
+     * approval. PROBE is a pure capability probe: no confirmation
+     * creation, no claims, no audit.
+     */
+    enum class Mode { EXECUTE, PRECHECK, PROBE }
+
+    /**
+     * Semantic IDs of the policy dialog controls (confirmations,
+     * emergency toggle). Like agent cards they require a real
+     * owner touch: semantic/accessibility/coordinate interaction
+     * is refused for every actor.
+     */
+    fun isPolicySemanticId(semanticId: String): Boolean =
+        semanticId.startsWith("policy:")
 
     /** Recovery surface policy can never take from the owner. */
     val PROTECTED_TYPES = setOf(
@@ -117,6 +138,45 @@ internal object DikcizPolicy {
         "t4PrivateState", "t4TriggerValues", "tokens", "uiControl",
         "wrapper", "mutation", "readOnly",
     )
+
+    /**
+     * Policy-only target selector fields beyond the registry's
+     * classification discriminators: the applied target of a call
+     * (which mode/profile/page/app), so a rule can narrow to one
+     * target instead of the whole command type. These never enter
+     * cell classification; they only narrow policy matching and
+     * are extracted by [selectorsFor] at every check site, so the
+     * checked target is the applied target.
+     */
+    val TARGET_SELECTOR_FIELDS: Map<String, List<String>> = mapOf(
+        "contextModeActivate" to listOf("modeId"),
+        "profileSwitch" to listOf("profileId"),
+        "selectPage" to listOf("pageId"),
+        "launchApp" to listOf("component"),
+        "automationTrigger" to listOf("scriptId"),
+        "dndSet" to listOf("filter"),
+        "widgetManage" to listOf("widgetId"),
+        "pageManage" to listOf("pageId"),
+    )
+
+    fun selectorFields(type: String): Set<String> =
+        DikcizCommandRegistry.SELECTOR_FIELDS[type].orEmpty().toSet() +
+            TARGET_SELECTOR_FIELDS[type].orEmpty()
+
+    /** Registry discriminators plus applied-target selectors. */
+    fun selectorsFor(type: String, request: JSONObject?): Map<String, String> {
+        val selectors = DikcizCommandRegistry.selectors(type, request)
+            .toMutableMap()
+        for (field in TARGET_SELECTOR_FIELDS[type].orEmpty()) {
+            val value = request?.opt(field)
+            selectors[field] = if (value == null || value == JSONObject.NULL) {
+                DikcizCommandRegistry.ABSENT
+            } else {
+                value.toString()
+            }
+        }
+        return selectors
+    }
 
     private fun normalizeFamily(family: String): String = when (family) {
         "device_control" -> "deviceControl"
@@ -208,6 +268,11 @@ internal object DikcizPolicy {
     private val dryRuns = mutableListOf<JSONObject>()
 
     fun attach(context: Context) {
+        // Private policy/snapshot storage is protected from file
+        // commands from the first attach (Application onCreate in
+        // production), before any listener can dispatch.
+        DikcizFileCommands.attach(context)
+        DikcizBackups.attach(context)
         synchronized(lock) {
             val first = applicationContext == null
             applicationContext = context.applicationContext
@@ -442,8 +507,7 @@ internal object DikcizPolicy {
                         } else if (selectorsJson == null) {
                             errors += "$label: target $type needs a selectors object"
                         } else {
-                            val fields = DikcizCommandRegistry.SELECTOR_FIELDS[type]
-                                .orEmpty().toSet()
+                            val fields = selectorFields(type)
                             val selectors = mutableMapOf<String, String>()
                             for (field in selectorsJson.keys()) {
                                 val value = selectorsJson.opt(field)
@@ -825,7 +889,19 @@ internal object DikcizPolicy {
         val readOnly: Boolean,
         val family: String?,
         val selectors: Map<String, String>,
-        val safeMode: Boolean,
+        /** Runtime safe-mode state; null is unknown and fails closed. */
+        val safeMode: Boolean?,
+        /**
+         * Identity of this one call across its pre-check, committing
+         * check and handler re-checks (the transport requestId, or a
+         * synthetic inner-operation id). Claims recognise their own
+         * execution by it; a distinct call carries a distinct id and
+         * can never ride another call's claimed approval or rate slot.
+         */
+        val executionId: String? = request?.optString("requestId")
+            ?.takeIf { it.isNotEmpty() },
+        /** Automation-action discriminator (appAction launch vs uninstall). */
+        val discriminator: String? = null,
     ) {
         val targetLabel: String get() = commandType ?: "action:$action"
         val mutating: Boolean get() = !readOnly
@@ -842,8 +918,8 @@ internal object DikcizPolicy {
         val emergencyDisabled: Boolean,
         val degraded: Boolean,
         val confirmationId: String?,
-        /** Commit actions to apply once, on EXECUTE, after allow. */
-        val commits: List<() -> Unit>,
+        /** True when this EXECUTE claimed (or recognised its claim). */
+        val claimed: Boolean,
         val commitKey: String,
     )
 
@@ -884,15 +960,18 @@ internal object DikcizPolicy {
     }
 
     private fun ruleActorMatches(rule: Rule, actor: DikcizActor): Boolean {
+        // Effective actor only: a wrapper (job/playbook) identity
+        // must neither evade a rule scoped to its origin nor satisfy
+        // an allow rule scoped to the wrapper kind.
         val effective = actor.effective
         if (rule.actorKinds != null &&
-            effective.kind.label !in rule.actorKinds &&
-            actor.kind.label !in rule.actorKinds
+            effective.kind.label !in rule.actorKinds
         ) {
             return false
         }
         if (rule.actorIds != null &&
-            effective.id !in rule.actorIds && actor.id !in rule.actorIds
+            effective.id !in rule.actorIds &&
+            actor.policyKey !in rule.actorIds
         ) {
             return false
         }
@@ -1152,7 +1231,7 @@ internal object DikcizPolicy {
     private fun actorHoldsGrant(actor: DikcizActor, grant: String): Boolean {
         val effective = actor.effective
         if (grant in effective.scriptGrants) return true
-        val access = effective.access ?: actor.access ?: return false
+        val access = effective.access ?: return false
         if (access.isOwner) return true
         if (grant in access.permissions) return true
         if (grant.startsWith("command.")) {
@@ -1164,13 +1243,36 @@ internal object DikcizPolicy {
         return false
     }
 
+    /** One rate requirement to check/claim. */
+    private data class RateSpec(
+        val ruleId: String,
+        val key: String,
+        val maxCalls: Int,
+        val windowSeconds: Int,
+    )
+
+    /** Requirements collected from matched require rules. */
+    private class RequirementPlan {
+        val unmet = mutableListOf<JSONObject>()
+        val rates = mutableListOf<RateSpec>()
+        var confirmationRule: Rule? = null
+        var confirmationDigest: String? = null
+        var confirmationId: String? = null
+    }
+
     /**
-     * Full policy decision for one call. Pure with respect to the
-     * outside world except confirmation creation, which happens
-     * only in EXECUTE mode when a confirmation requirement is the
-     * blocker; commits (rate event, confirmation consumption,
-     * dry-run recording) are returned for the caller to apply once
-     * per execution.
+     * Full policy decision for one call.
+     *
+     * EXECUTE claims rate slots and owner approvals atomically
+     * under [lock] (check-and-claim is one critical section, so
+     * concurrent calls cannot both spend the last slot or the same
+     * approval), keyed by the call's execution identity: a
+     * re-check of the same call recognises its claim and passes
+     * without claiming again, while a distinct call (distinct
+     * execution id) claims afresh. PRECHECK creates a pending
+     * confirmation when that requirement blocks but claims
+     * nothing. PROBE is pure. A dry-run preview records its
+     * binding only on EXECUTE and claims nothing.
      */
     internal fun evaluate(
         call: Call,
@@ -1192,23 +1294,33 @@ internal object DikcizPolicy {
             unmet: List<JSONObject> = emptyList(),
             context: JSONObject = JSONObject(),
             confirmationId: String? = null,
-            commits: List<() -> Unit> = emptyList(),
+            claimed: Boolean = false,
         ) = Decision(
             allowed, code, message, matched, unmet, context,
             protectedCall, emergency, state.degraded,
-            confirmationId, commits, commitKey,
+            confirmationId, claimed, commitKey,
         )
 
-        // Not attached (unit tests, early boot before attach): no
-        // policy exists yet. Production attaches before any
-        // listener or UI dispatch is reachable.
-        if (document == null && !state.attached) return base(true, null, null)
-        if (emergency) return base(true, null, null)
-        // Protected recovery is always available to the owner.
+        // Protected recovery is always available to the owner, and
+        // the phone-only emergency disable suspends enforcement.
         if (protectedCall && call.actor.isOwner) return base(true, null, null)
+        if (emergency) return base(true, null, null)
+        // Fail closed when unattached: production attaches in
+        // Application.onCreate before any component can dispatch,
+        // so reaching here unattached means the entry point missed
+        // attach and no rule set is known to enforce.
+        if (document == null && !state.attached) {
+            return base(
+                false, ERROR_DENIED,
+                "policy is not attached; failing closed until the " +
+                    "launcher process attaches policy state",
+            )
+        }
 
         if (document == null && storedUnreadable) {
-            if (call.mutating && call.actor.kind != DikcizActorKind.OwnerUi) {
+            if (call.mutating && call.actor.effective.kind !=
+                DikcizActorKind.OwnerUi
+            ) {
                 return base(
                     false, ERROR_DENIED,
                     "stored policy is unreadable; mutating calls are denied " +
@@ -1271,32 +1383,41 @@ internal object DikcizPolicy {
         // Require rules accumulate. A dry-run request is a preview,
         // not the mutation: deny/allow/context rules above still
         // apply, but requirements are reported, not enforced, and
-        // nothing commits. The dry run itself is what satisfies a
+        // nothing claims. The dry run itself is what satisfies a
         // later dryRunFirst requirement.
-        val unmet = mutableListOf<JSONObject>()
-        val commits = mutableListOf<() -> Unit>()
-        var confirmationId: String? = null
+        val plan = RequirementPlan()
         targeting.filter { it.effect == "require" }.forEach { rule ->
             val (tri, detail) = evaluateWhen(rule, call, context)
             if (tri == Tri.FALSE) return@forEach
             matched += matchedJson(rule, tri, detail)
             val requireClause = rule.requireClause ?: return@forEach
             if (dryRunRequest) {
-                unmet += JSONObject().put("ruleId", rule.id)
+                plan.unmet += JSONObject().put("ruleId", rule.id)
                     .put("requirement", "dryRunPreview")
                     .put("detail", "requirements not enforced for dry-run preview")
                 return@forEach
             }
             checkRequirements(
-                rule, requireClause, call, mode, nowMilliseconds,
-                unmet, commits,
-            )?.let { confirmationId = it }
+                rule, requireClause, call, mode, nowMilliseconds, plan,
+            )
         }
-        // Dry-run previews report would-be requirements as matched
-        // context, not as blockers.
-        val blocking = if (dryRunRequest) emptyList() else unmet
-        if (blocking.isNotEmpty()) {
-            val first = blocking.first()
+        if (dryRunRequest) {
+            if (mode == Mode.EXECUTE) recordDryRun(call, nowMilliseconds)
+            return base(
+                true, null, null, matched, plan.unmet, context.reported,
+            )
+        }
+        // Atomic claim: rate/confirmation check-and-claim under one
+        // lock. Non-claim requirements were checked above; if any
+        // is unmet, nothing claims.
+        var claimed = false
+        if (plan.unmet.isEmpty() &&
+            (plan.rates.isNotEmpty() || plan.confirmationDigest != null)
+        ) {
+            claimed = claimRequirements(call, mode, nowMilliseconds, plan)
+        }
+        if (plan.unmet.isNotEmpty()) {
+            val first = plan.unmet.first()
             return base(
                 false, ERROR_REQUIREMENT,
                 "policy requirement unmet for ${call.targetLabel}: " +
@@ -1304,17 +1425,12 @@ internal object DikcizPolicy {
                     "${first.optString("ruleId")})" +
                     first.optString("detail").takeIf { it.isNotEmpty() }
                         ?.let { " — $it" }.orEmpty(),
-                matched, blocking, context.reported, confirmationId,
+                matched, plan.unmet, context.reported, plan.confirmationId,
             )
         }
-        if (dryRunRequest && mode == Mode.EXECUTE) {
-            commits += { recordDryRun(call, nowMilliseconds) }
-        }
         return base(
-            true, null, null, matched,
-            if (dryRunRequest) unmet else emptyList(),
-            context.reported, confirmationId,
-            if (mode == Mode.EXECUTE) commits else emptyList(),
+            true, null, null, matched, emptyList(),
+            context.reported, plan.confirmationId, claimed,
         )
     }
 
@@ -1329,18 +1445,32 @@ internal object DikcizPolicy {
         .put("predicates", detail)
         .apply { rule.reason?.let { put("reason", it) } }
 
+    /**
+     * Claim identity for one call: execution id + commit key,
+     * hashed. A call with no execution identity gets a fresh one
+     * per EXECUTE, so it can never recognise (or be recognised by)
+     * another call's claim.
+     */
+    private fun claimKey(call: Call, mode: Mode): String {
+        val execution = call.executionId
+            ?: if (mode == Mode.EXECUTE) {
+                "fresh:" + UUID.randomUUID()
+            } else {
+                "probe"
+            }
+        return hmacHex("claim\n$execution\n${commitKey(call, state().document)}")
+    }
+
     private fun checkRequirements(
         rule: Rule,
         requireClause: JSONObject,
         call: Call,
         mode: Mode,
         nowMilliseconds: Long,
-        unmet: MutableList<JSONObject>,
-        commits: MutableList<() -> Unit>,
-    ): String? {
-        var confirmationId: String? = null
+        plan: RequirementPlan,
+    ) {
         fun miss(requirement: String, detail: String) {
-            unmet += JSONObject().put("ruleId", rule.id)
+            plan.unmet += JSONObject().put("ruleId", rule.id)
                 .put("requirement", requirement).put("detail", detail)
         }
         if (requireClause.has("snapshotWithinSeconds")) {
@@ -1371,83 +1501,165 @@ internal object DikcizPolicy {
                 miss(
                     "dryRunFirst",
                     "run the same call with dryRun=true (or policySimulate " +
-                        "with recordDryRun) first; the binding covers actor, " +
-                        "canonical arguments and config revision",
+                        "with recordDryRun as the same actor) first; the " +
+                        "binding covers effective actor, canonical " +
+                        "arguments and config revision",
                 )
             }
         }
         requireClause.optJSONObject("rateLimit")?.let { rate ->
-            val maxCalls = rate.getInt("maxCalls")
-            val windowSeconds = rate.getInt("windowSeconds")
-            val scope = rate.optString("scope", "actor")
-            val key = rateKey(rule.id, call, scope)
-            val count = synchronized(lock) {
-                pruneRateLocked(nowMilliseconds)
-                rateEvents.count {
-                    it.optString("key") == key &&
-                        it.optLong("at") > nowMilliseconds - windowSeconds * 1000L
-                }
-            }
-            if (count >= maxCalls) {
-                miss(
-                    "rateLimit",
-                    "$count calls in the last ${windowSeconds}s (max $maxCalls)",
-                )
-            } else {
-                commits += {
-                    synchronized(lock) {
-                        pruneRateLocked(System.currentTimeMillis())
-                        if (rateEvents.size < MAXIMUM_RATE_EVENTS) {
-                            rateEvents += JSONObject().put("key", key)
-                                .put("at", System.currentTimeMillis())
-                            persistRecordsLocked(
-                                "policy-rate.json", "events", rateEvents,
-                            )
-                        }
-                    }
-                }
-            }
+            plan.rates += RateSpec(
+                ruleId = rule.id,
+                key = rateKey(
+                    rule.id, call, rate.optString("scope", "actor"),
+                ),
+                maxCalls = rate.getInt("maxCalls"),
+                windowSeconds = rate.getInt("windowSeconds"),
+            )
         }
         if (requireClause.optBoolean("ownerConfirmation", false)) {
-            val digest = confirmationDigest(call)
-            val approved = synchronized(lock) {
-                pruneConfirmationsLocked(nowMilliseconds)
-                confirmations.firstOrNull {
-                    it.optString("digest") == digest &&
-                        it.optString("status") == "approved" &&
-                        it.optLong("approvedUntil") > nowMilliseconds
+            if (plan.confirmationDigest == null) {
+                plan.confirmationRule = rule
+                plan.confirmationDigest = confirmationDigest(call)
+            }
+        }
+    }
+
+    /**
+     * Check-and-claim rate slots and the owner approval under one
+     * lock. Returns true when this call holds the claim (freshly
+     * claimed on EXECUTE, or recognised as its own earlier claim
+     * on a re-check). PRECHECK/PROBE only verify availability;
+     * PRECHECK additionally creates the pending confirmation when
+     * approval is the blocker. Unmet requirements are appended to
+     * the plan; on any miss nothing is claimed.
+     */
+    private fun claimRequirements(
+        call: Call,
+        mode: Mode,
+        nowMilliseconds: Long,
+        plan: RequirementPlan,
+    ): Boolean {
+        val claimKey = claimKey(call, mode)
+        synchronized(lock) {
+            pruneRateLocked(nowMilliseconds)
+            pruneConfirmationsLocked(nowMilliseconds)
+            // Rate availability, excluding this execution's own
+            // already-claimed events so the last slot stays usable
+            // across the call's re-checks.
+            for (spec in plan.rates) {
+                val count = rateEvents.count { event ->
+                    event.optString("key") == spec.key &&
+                        event.optLong("at") >
+                        nowMilliseconds - spec.windowSeconds * 1000L &&
+                        !isOwnClaim(event, claimKey, nowMilliseconds)
+                }
+                if (count >= spec.maxCalls) {
+                    plan.unmet += JSONObject().put("ruleId", spec.ruleId)
+                        .put("requirement", "rateLimit")
+                        .put(
+                            "detail",
+                            "$count calls in the last ${spec.windowSeconds}s " +
+                                "(max ${spec.maxCalls})",
+                        )
                 }
             }
-            if (approved == null) {
-                confirmationId = if (mode == Mode.EXECUTE) {
-                    requestConfirmation(call, rule, digest, nowMilliseconds)
-                } else {
-                    null
+            var approved: JSONObject? = null
+            var ownClaim = false
+            val digest = plan.confirmationDigest
+            if (digest != null) {
+                ownClaim = confirmations.any { record ->
+                    record.optString("digest") == digest &&
+                        record.optString("status") == "claimed" &&
+                        record.optString("claimKey") == claimKey &&
+                        record.optLong("claimedUntil") > nowMilliseconds
                 }
-                miss(
-                    "ownerConfirmation",
-                    "owner confirmation required on the phone" +
-                        (confirmationId?.let { " (confirmationId $it)" }
-                            ?: " (probe: no confirmation created)"),
-                )
-            } else {
-                val id = approved.optString("id")
-                commits += {
-                    synchronized(lock) {
-                        confirmations.removeAll { it.optString("id") == id }
-                        persistRecordsLocked(
-                            "policy-confirmations.json", "confirmations",
-                            confirmations,
-                        )
+                if (!ownClaim) {
+                    approved = confirmations.firstOrNull { record ->
+                        record.optString("digest") == digest &&
+                            record.optString("status") == "approved" &&
+                            record.optLong("approvedUntil") > nowMilliseconds
+                    }
+                    if (approved == null) {
+                        val rule = plan.confirmationRule
+                        plan.confirmationId = if (
+                            mode != Mode.PROBE && rule != null
+                        ) {
+                            requestConfirmationLocked(
+                                call, rule, digest, nowMilliseconds,
+                            )
+                        } else {
+                            null
+                        }
+                        plan.unmet += JSONObject()
+                            .put("ruleId", rule?.id ?: "")
+                            .put("requirement", "ownerConfirmation")
+                            .put(
+                                "detail",
+                                "owner confirmation required on the phone" +
+                                    (plan.confirmationId?.let {
+                                        " (confirmationId $it)"
+                                    } ?: " (probe: no confirmation created)"),
+                            )
                     }
                 }
             }
+            if (plan.unmet.isNotEmpty()) return false
+            if (mode != Mode.EXECUTE) return ownClaim
+            // Claim: append rate events not already claimed by this
+            // execution, and mark the approval claimed by it. The
+            // claimed record stays for re-check recognition until
+            // the recognition window closes; it can never approve
+            // a distinct call.
+            var rateChanged = false
+            for (spec in plan.rates) {
+                val already = rateEvents.any { event ->
+                    event.optString("key") == spec.key &&
+                        isOwnClaim(event, claimKey, nowMilliseconds)
+                }
+                if (!already && rateEvents.size < MAXIMUM_RATE_EVENTS) {
+                    rateEvents += JSONObject().put("key", spec.key)
+                        .put("at", nowMilliseconds)
+                        .put("claimKey", claimKey)
+                    rateChanged = true
+                }
+            }
+            if (rateChanged) {
+                persistRecordsLocked(
+                    "policy-rate.json", "events", rateEvents,
+                )
+            }
+            if (approved != null) {
+                approved.put("status", "claimed")
+                    .put("claimKey", claimKey)
+                    .put(
+                        "claimedUntil",
+                        nowMilliseconds + CLAIM_RECOGNITION_MILLISECONDS,
+                    )
+                persistRecordsLocked(
+                    "policy-confirmations.json", "confirmations",
+                    confirmations,
+                )
+            }
+            return true
         }
-        return confirmationId
     }
 
+    private fun isOwnClaim(
+        event: JSONObject,
+        claimKey: String,
+        nowMilliseconds: Long,
+    ): Boolean =
+        event.optString("claimKey") == claimKey &&
+            nowMilliseconds - event.optLong("at") <=
+            CLAIM_RECOGNITION_MILLISECONDS
+
     private fun rateKey(ruleId: String, call: Call, scope: String): String =
-        if (scope == "global") ruleId else "$ruleId|${call.actor.label}"
+        if (scope == "global") {
+            ruleId
+        } else {
+            "$ruleId|${call.actor.policyKey}"
+        }
 
     private fun pruneRateLocked(nowMilliseconds: Long) {
         rateEvents.removeAll {
@@ -1459,6 +1671,7 @@ internal object DikcizPolicy {
         confirmations.removeAll {
             val expiry = maxOf(
                 it.optLong("expiresAt"), it.optLong("approvedUntil"),
+                it.optLong("claimedUntil"),
             )
             expiry <= nowMilliseconds
         }
@@ -1480,20 +1693,32 @@ internal object DikcizPolicy {
      * any argument, actor or the policy invalidates the binding.
      */
     private fun bindingText(call: Call, includePolicyRevision: Boolean): String {
-        val request = call.request?.let { JSONObject(it.toString()) }
-            ?: JSONObject()
-        request.remove("dryRun")
-        request.remove("requestId")
-        request.remove("autoRequestPermissions")
+        val canonical = call.request?.let { request ->
+            val copy = JSONObject(request.toString())
+            // Transport/preview shape is not part of the call: a
+            // policySimulate dry run (no type/requestId) must bind
+            // to the same call executed for real (with them), and
+            // the pipeline-injected discriminator is bound
+            // separately below so simulate and execution agree.
+            copy.remove("dryRun")
+            copy.remove("requestId")
+            copy.remove("autoRequestPermissions")
+            copy.remove("type")
+            copy.remove("discriminator")
+            DikcizCanonicalJson.canonicalize(copy)
+        } ?: "{}"
         val revision = if (includePolicyRevision) {
             state().document?.revision ?: "none"
         } else {
-            ""
+            "any"
         }
         return listOf(
-            call.actor.label, call.actor.effective.kind.label,
-            call.targetLabel, revision,
-            DikcizCanonicalJson.canonicalize(request),
+            call.actor.policyKey,
+            call.actor.effective.kind.label,
+            call.targetLabel,
+            call.discriminator ?: "",
+            revision,
+            canonical,
         ).joinToString("\n")
     }
 
@@ -1506,28 +1731,38 @@ internal object DikcizPolicy {
                 (document?.revision ?: "none"),
         )
 
-    private fun requestConfirmation(
+    /** Caller holds [lock] (claim path); creation dedupes by digest. */
+    private fun requestConfirmationLocked(
         call: Call,
         rule: Rule,
         digest: String,
         nowMilliseconds: Long,
-    ): String? = synchronized(lock) {
+    ): String? {
         pruneConfirmationsLocked(nowMilliseconds)
-        confirmations.firstOrNull { it.optString("digest") == digest }
-            ?.let { return@synchronized it.optString("id") }
-        if (confirmations.size >= MAXIMUM_PENDING_CONFIRMATIONS ||
-            confirmations.count {
-                it.optString("actor") == call.actor.label
+        confirmations.firstOrNull {
+            it.optString("digest") == digest &&
+                it.optString("status") == "pending"
+        }?.let { return it.optString("id") }
+        val live = confirmations.filter {
+            it.optString("status") == "pending" ||
+                it.optString("status") == "approved"
+        }
+        if (live.size >= MAXIMUM_PENDING_CONFIRMATIONS ||
+            live.count { record ->
+                record.optString("actorKey")
+                    .ifEmpty { record.optString("actor") } ==
+                    call.actor.policyKey
             } >= MAXIMUM_PENDING_PER_ACTOR
         ) {
-            return@synchronized null
+            return null
         }
         val id = UUID.randomUUID().toString()
         val record = JSONObject()
             .put("id", id)
             .put("digest", digest)
             .put("status", "pending")
-            .put("actor", call.actor.label)
+            .put("actor", call.actor.effective.label)
+            .put("actorKey", call.actor.policyKey)
             .put("actorKind", call.actor.effective.kind.label)
             .put("target", call.targetLabel)
             .put("ruleId", rule.id)
@@ -1539,7 +1774,7 @@ internal object DikcizPolicy {
             "policy-confirmations.json", "confirmations", confirmations,
         )
         applicationContext?.let { notifyConfirmation(it, record) }
-        id
+        return id
     }
 
     /**
@@ -1572,7 +1807,7 @@ internal object DikcizPolicy {
                 parts += "actions=${it.length()}"
             }
         }
-        parts += "by ${call.actor.label}"
+        parts += "by ${call.actor.effective.label}"
         return parts.joinToString(" ")
     }
 
@@ -1626,7 +1861,8 @@ internal object DikcizPolicy {
             }
             dryRuns += JSONObject()
                 .put("digest", digest)
-                .put("actor", call.actor.label)
+                .put("actor", call.actor.effective.label)
+                .put("actorKey", call.actor.policyKey)
                 .put("target", call.targetLabel)
                 .put("configRevision", configRevision ?: JSONObject.NULL)
                 .put("recordedAt", nowMilliseconds)
@@ -1679,7 +1915,9 @@ internal object DikcizPolicy {
     fun enforce(call: Call, mode: Mode) {
         val decision = evaluate(call, mode)
         if (!decision.allowed) {
-            if (mode == Mode.EXECUTE) {
+            // PRECHECK is a real call's first check, so its denial
+            // is audited like EXECUTE; PROBE is a capability query.
+            if (mode != Mode.PROBE) {
                 DikcizAudit.recordPolicyDenial(
                     call.actor, call.targetLabel,
                     decision.code ?: ERROR_DENIED,
@@ -1691,15 +1929,6 @@ internal object DikcizPolicy {
                 decision.message ?: "policy denied",
             )
         }
-        if (mode == Mode.EXECUTE && decision.commits.isNotEmpty()) {
-            val frame = DikcizAuditContext.current()
-            val already = frame?.policyCommits?.contains(decision.commitKey)
-                ?: false
-            if (!already) {
-                frame?.policyCommits?.add(decision.commitKey)
-                decision.commits.forEach { it() }
-            }
-        }
     }
 
     /** Policy-only check for direct configured-action sites (gestures). */
@@ -1707,7 +1936,8 @@ internal object DikcizPolicy {
         actor: DikcizActor,
         type: String,
         request: JSONObject? = null,
-        safeMode: Boolean = DikcizRuntimeState.safeMode == true,
+        safeMode: Boolean? = DikcizRuntimeState.safeMode,
+        executionId: String? = null,
     ) {
         val cell = DikcizCommandRegistry.cellFor(
             type, DikcizCommandRegistry.selectors(type, request),
@@ -1717,8 +1947,11 @@ internal object DikcizPolicy {
                 actor, type, null, request,
                 readOnly = cell?.readOnly ?: false,
                 family = cell?.policyFamily,
-                selectors = DikcizCommandRegistry.selectors(type, request),
+                selectors = selectorsFor(type, request),
                 safeMode = safeMode,
+                executionId = executionId
+                    ?: request?.optString("requestId")
+                        ?.takeIf { it.isNotEmpty() },
             ),
             Mode.EXECUTE,
         )
@@ -1728,6 +1961,7 @@ internal object DikcizPolicy {
         actor: DikcizActor,
         action: String,
         request: JSONObject? = null,
+        executionId: String? = null,
     ) {
         val cell = actionCellFor(action, request)
         enforce(
@@ -1736,7 +1970,9 @@ internal object DikcizPolicy {
                 readOnly = false,
                 family = cell?.policyFamily,
                 selectors = emptyMap(),
-                safeMode = DikcizRuntimeState.safeMode == true,
+                safeMode = DikcizRuntimeState.safeMode,
+                executionId = executionId,
+                discriminator = cell?.discriminator,
             ),
             Mode.EXECUTE,
         )
@@ -2117,7 +2353,7 @@ internal object DikcizPolicy {
         "activeContextModeId", "charging", "batteryPercent", "safeMode",
     )
 
-    private fun policySimulate(request: JSONObject, caller: DikcizActor): JSONObject {
+    internal fun policySimulate(request: JSONObject, caller: DikcizActor): JSONObject {
         val commandType = request.optString("commandType").takeIf { it.isNotEmpty() }
         val action = request.optString("action").takeIf { it.isNotEmpty() }
         if ((commandType == null) == (action == null)) {
@@ -2173,11 +2409,14 @@ internal object DikcizPolicy {
             readOnly = cell?.readOnly ?: false,
             family = cell?.policyFamily ?: actionCell?.policyFamily,
             selectors = commandType?.let {
-                DikcizCommandRegistry.selectors(it, innerRequest)
+                selectorsFor(it, innerRequest)
             } ?: emptyMap(),
-            safeMode = overrides?.optBoolean(
-                "safeMode", DikcizRuntimeState.safeMode == true,
-            ) ?: (DikcizRuntimeState.safeMode == true),
+            safeMode = if (overrides?.has("safeMode") == true) {
+                overrides.optBoolean("safeMode")
+            } else {
+                DikcizRuntimeState.safeMode
+            },
+            discriminator = actionCell?.discriminator,
         )
         // Grant verdict mirrored without recursing into policy:
         // probe the pipeline with policy temporarily not consulted
@@ -2200,10 +2439,32 @@ internal object DikcizPolicy {
                         "document or context overrides",
                 )
             }
-            if (!decision.allowed) {
+            // A recorded dry run pre-satisfies dryRunFirst for its
+            // bound effective actor, so it may only be recorded by
+            // that actor itself: simulating another actor explains,
+            // it never pre-satisfies their requirement.
+            if (actor.policyKey != caller.policyKey) {
+                throw DikcizAutomationRequestException(
+                    "invalid_request",
+                    "recordDryRun must be recorded by the actor that " +
+                        "will execute the call; simulating another " +
+                        "actor cannot pre-satisfy dryRunFirst",
+                )
+            }
+            // Recording is exactly how a dryRunFirst requirement
+            // gets satisfied, so that unmet requirement alone does
+            // not block recording; any deny or other unmet
+            // requirement does.
+            val onlyDryRunFirst = decision.unmet.all {
+                it.optString("requirement") == "dryRunFirst"
+            }
+            if (!grantAllowed ||
+                (!decision.allowed && !onlyDryRunFirst)
+            ) {
                 throw DikcizAutomationRequestException(
                     decision.code ?: ERROR_DENIED,
-                    "cannot record dry run: ${decision.message}",
+                    "cannot record dry run: " +
+                        (decision.message ?: "grant layer denies the call"),
                 )
             }
             recordDryRun(call, System.currentTimeMillis())

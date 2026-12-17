@@ -237,6 +237,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     /** Cached whole-dialog hidden flag; refreshed on every publish. */
     private var activeDialogReferencesHidden: Boolean = false
+
+    /** Active dialog is the policy dialog (real-owner-touch only). */
+    private var activeDialogIsPolicy: Boolean = false
     private var pendingWidgetMove: PendingWidgetMove? = null
     private var pageAutomationViewCapture: MutableMap<String, View>? = null
     private var pageBeingBuilt: HomePage? = null
@@ -534,6 +537,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // Safe mode is per-launch intent state: republish so the
+        // pipeline/policy context never carries a stale value.
+        DikcizRuntimeState.safeMode = isSafeMode
         mainHandler.post { if (!isFinishing && !isDestroyed) showPendingPermissionRequest() }
         hasPendingDefaultHomePageSelection = isLauncherHomeIntent()
         dikcizLogger.info(
@@ -572,8 +578,68 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      * owner tools; this dialog is the recovery/confirmation path
      * and works in safe mode.
      */
+    /**
+     * Policy dialog button: arms only on a qualifying real owner
+     * touch (same mechanism as agent cards), so semantic tap,
+     * accessibility clicks, keyboard activation and injected
+     * gestures cannot approve a confirmation or toggle emergency
+     * disable.
+     */
+    private fun policyDialogButton(
+        label: String,
+        semanticID: String,
+        action: () -> Unit,
+    ): Button {
+        var armedDownTime = -1L
+        return Button(this).apply {
+            text = label
+            contentDescription = label
+            setOnTouchListener { view, event ->
+                val pointer = event.actionIndex
+                val qualifies = DikcizAgentCards.isRealOwnerTouch(
+                    action = event.actionMasked,
+                    toolType = event.getToolType(pointer),
+                    deviceId = event.deviceId,
+                    source = event.source,
+                    downTime = event.downTime,
+                    eventTime = event.eventTime,
+                    x = event.getX(pointer),
+                    y = event.getY(pointer),
+                    width = view.width,
+                    height = view.height,
+                )
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN ->
+                        armedDownTime =
+                            if (qualifies) event.downTime else -1L
+                    MotionEvent.ACTION_UP -> {
+                        if (!qualifies || armedDownTime != event.downTime) {
+                            armedDownTime = -1L
+                        }
+                    }
+                    MotionEvent.ACTION_CANCEL -> armedDownTime = -1L
+                }
+                false
+            }
+            setOnClickListener {
+                val armed = armedDownTime
+                armedDownTime = -1L
+                if (armed < 0L ||
+                    SystemClock.uptimeMillis() - armed > 10_000L
+                ) {
+                    return@setOnClickListener
+                }
+                action()
+            }
+            registerAutomationView(semanticID, this)
+        }
+    }
+
     private fun showPolicySettings(focusConfirmationId: String? = null) {
         DikcizPolicy.attach(applicationContext)
+        // Re-render: stale confirmation buttons from the previous
+        // dialog must not stay reachable through automationViews.
+        deregisterPolicySemanticViews()
         val state = DikcizPolicy.policyGet()
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -606,10 +672,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             if (id == focusConfirmationId) " (opened from notification)" else ""
                         contentDescription = text
                     })
-                    addView(Button(this@DikcizHomeActivity).apply {
-                        text = "Approve once"
-                        contentDescription = text
-                        setOnClickListener {
+                    addView(
+                        policyDialogButton(
+                            "Approve once",
+                            SEMANTIC_POLICY_CONFIRM_PREFIX + id + ":approve",
+                        ) {
                             runCatching {
                                 DikcizPolicy.execute(
                                     applicationContext,
@@ -621,15 +688,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                 )
                             }
                             showPolicySettings()
-                        }
-                        registerAutomationView(
-                            SEMANTIC_POLICY_CONFIRM_PREFIX + id + ":approve", this,
-                        )
-                    })
-                    addView(Button(this@DikcizHomeActivity).apply {
-                        text = "Deny"
-                        contentDescription = text
-                        setOnClickListener {
+                        },
+                    )
+                    addView(
+                        policyDialogButton(
+                            "Deny",
+                            SEMANTIC_POLICY_CONFIRM_PREFIX + id + ":deny",
+                        ) {
                             runCatching {
                                 DikcizPolicy.execute(
                                     applicationContext,
@@ -641,21 +706,19 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                 )
                             }
                             showPolicySettings()
-                        }
-                        registerAutomationView(
-                            SEMANTIC_POLICY_CONFIRM_PREFIX + id + ":deny", this,
-                        )
-                    })
+                        },
+                    )
                 }
             }
-            addView(Button(this@DikcizHomeActivity).apply {
-                text = if (state.optBoolean("emergencyDisabled")) {
-                    "Re-enable policy enforcement"
-                } else {
-                    "Emergency disable policy"
-                }
-                contentDescription = text
-                setOnClickListener {
+            addView(
+                policyDialogButton(
+                    if (state.optBoolean("emergencyDisabled")) {
+                        "Re-enable policy enforcement"
+                    } else {
+                        "Emergency disable policy"
+                    },
+                    SEMANTIC_POLICY_EMERGENCY_TOGGLE,
+                ) {
                     val document = JSONObject(
                         state.optJSONObject("document")?.toString() ?: "{}",
                     )
@@ -683,16 +746,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         ).show()
                     }
                     showPolicySettings()
-                }
-                registerAutomationView(SEMANTIC_POLICY_EMERGENCY_TOGGLE, this)
-            })
+                },
+            )
         }
         val dialog = AlertDialog.Builder(this)
             .setTitle("Policy")
             .setView(form)
             .setNegativeButton(android.R.string.cancel, null)
             .create()
-        showActiveDialog(dialog)
+        showActiveDialog(dialog, policyDialog = true)
     }
 
     private fun openRequestedDeviceAccessSetup() {
@@ -5525,6 +5587,33 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
+    /**
+     * Agent-card and policy-dialog controls require a real owner
+     * touch: semantic tap/long-press/set-text/scroll-to is refused
+     * for every actor, owner token included.
+     */
+    private fun requireRealOwnerTouchSemantic(semanticID: String) {
+        if (DikcizAgentCards.isCardSemanticId(semanticID)) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Agent card actions require a real owner touch",
+            )
+        }
+        if (DikcizPolicy.isPolicySemanticId(semanticID)) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Policy dialog actions require a real owner touch",
+            )
+        }
+    }
+
+    /** Drop stale policy-dialog semantic views (dismiss/re-render). */
+    private fun deregisterPolicySemanticViews() {
+        automationViews.keys.removeAll {
+            DikcizPolicy.isPolicySemanticId(it)
+        }
+    }
+
     private fun requireHiddenTapAuthority(semanticID: String) {
         if (actorMaySeeHidden()) return
         // Live whole-dialog flag: an app hidden after its
@@ -5579,16 +5668,20 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             !actorMayReadUsage()
         val redactCard = DikcizAgentCards.isCardSemanticId(semanticID) &&
             !actorMayReadAgentCard(semanticID)
+        val redactPolicy = DikcizPolicy.isPolicySemanticId(semanticID) &&
+            DikcizActorContext.current()?.effective?.isOwner != true
         // Hidden apps: same treatment as dock labels. The semantic
         // ID itself embeds the component, so it is replaced too.
         val redactHidden = !actorMaySeeHidden() &&
             referencesHiddenApp(semanticID, view)
-        val redactLabel = redactDockLabel || redactCard || redactHidden
+        val redactLabel = redactDockLabel || redactCard || redactHidden ||
+            redactPolicy
         return JSONObject()
             .put(
                 KEY_SEMANTIC_ID,
                 when {
                     redactCard -> "launcher:agentCard:redacted"
+                    redactPolicy -> "policy:redacted"
                     redactHidden -> SEMANTIC_HIDDEN_REDACTED
                     else -> semanticID
                 },
@@ -6190,20 +6283,38 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val operations = command.request.getJSONArray("operations")
         val actor = command.actor
         val dryRun = command.request.optBoolean("dryRun", false)
+        // Inner operations are policy-checked as their existing
+        // single commands under the originating actor. Before the
+        // CAS/apply validation this is a PRECHECK (creates pending
+        // confirmations, claims nothing, so a revision conflict or
+        // invalid result spends no rate slot or approval); the
+        // committing EXECUTE per distinct inner operation runs
+        // inside the lock after validation, before save. Identical
+        // inner operations share one claim identity.
+        val innerChecks = mutableListOf<Triple<String, JSONObject, String>>()
         if (actor != null) {
+            val outerId = command.request.optString("requestId")
+                .takeIf { it.isNotEmpty() }
             for (index in 0 until operations.length()) {
                 val (innerType, innerRequest) =
                     DikcizLayoutApply.innerCommand(operations.getJSONObject(index))
-                // Dry-run previews probe inner policy; a real apply
-                // commits per distinct inner operation.
+                val executionId = outerId?.let {
+                    it + ":layout:" + DikcizCanonicalJson.sha256Hex(
+                        (innerType + "\n" +
+                            DikcizCanonicalJson.canonicalize(innerRequest))
+                            .toByteArray(Charsets.UTF_8),
+                    )
+                }
+                innerChecks += Triple(innerType, innerRequest, executionId ?: "")
                 DikcizActorPipeline.requireCommand(
                     actor, innerType, innerRequest,
-                    recordAudit = !dryRun,
+                    recordAudit = false,
                     policyMode = if (dryRun) {
                         DikcizPolicy.Mode.PROBE
                     } else {
-                        DikcizPolicy.Mode.EXECUTE
+                        DikcizPolicy.Mode.PRECHECK
                     },
+                    executionId = executionId,
                 )
             }
         }
@@ -6256,6 +6367,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             homeConfigStore.validateConfigurationDocument(afterDocument)
             val afterRevision = DikcizCanonicalJson.structuralRevision(afterDocument)
             val diff = DikcizConfigDiff.diff(beforeDocument, afterDocument, includeSource = false)
+            if (!dryRun && actor != null) {
+                // One committing check per distinct inner operation,
+                // after CAS and whole-result validation.
+                for ((innerType, innerRequest, executionId) in innerChecks) {
+                    DikcizActorPipeline.requireCommand(
+                        actor, innerType, innerRequest,
+                        executionId = executionId.takeIf { it.isNotEmpty() },
+                    )
+                }
+            }
             if (dryRun) {
                 return@withConfigurationLock JSONObject()
                     .put("state", "dry_run")
@@ -8454,6 +8575,24 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             var next = configuration.copy(profiles = profiles)
             if (patch.has("activeProfileId")) {
+                // Policy check on the applied profile target, not
+                // only on profilesUpdate as a whole.
+                val appliedProfileId = profiles.activeProfileId
+                    ?: DikcizProfiles.activeProfile(next).id
+                if (appliedProfileId !=
+                    DikcizProfiles.activeProfile(configuration).id
+                ) {
+                    DikcizPolicy.requireCommandTarget(
+                        command.actor ?: DikcizActor.ownerUi("home"),
+                        "profileSwitch",
+                        JSONObject().put("profileId", appliedProfileId),
+                        safeMode = isSafeMode,
+                        executionId = command.request
+                            .optString("requestId")
+                            .takeIf { it.isNotEmpty() }
+                            ?.let { "$it:profileSwitch:$appliedProfileId" },
+                    )
+                }
                 next = DikcizProfiles.applySwitch(
                     next, profiles.activeProfileId
                         ?: DikcizProfiles.activeProfile(next).id,
@@ -8566,6 +8705,28 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             // deactivation (240-minute override protection).
             val activeUpsert = saved.firstOrNull { it.id == activeId }
             if (activeId != null && activeUpsert != null) {
+                // Policy check on the applied mode target (reapply
+                // of the active mode, or deactivation when the
+                // upsert disables it), not only on the update.
+                val appliedModeId = if (activeUpsert.enabled) {
+                    activeId
+                } else {
+                    null
+                }
+                DikcizPolicy.requireCommandTarget(
+                    command.actor ?: DikcizActor.ownerUi("home"),
+                    "contextModeActivate",
+                    JSONObject().apply {
+                        appliedModeId?.let { put("modeId", it) }
+                    },
+                    safeMode = isSafeMode,
+                    executionId = command.request.optString("requestId")
+                        .takeIf { it.isNotEmpty() }
+                        ?.let {
+                            "$it:contextModeActivate:" +
+                                (appliedModeId ?: "none")
+                        },
+                )
                 val computed = if (!activeUpsert.enabled) {
                     planManual = true
                     DikcizContextModeActivation.plan(
@@ -9034,6 +9195,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             return JSONObject().put(KEY_FOUND, false)
                 .put(KEY_SEMANTIC_ID, SEMANTIC_HIDDEN_REDACTED)
         }
+        if (DikcizPolicy.isPolicySemanticId(semanticID) &&
+            DikcizActorContext.current()?.effective?.isOwner != true
+        ) {
+            return JSONObject().put(KEY_FOUND, false)
+                .put(KEY_SEMANTIC_ID, "policy:redacted")
+        }
         val view = automationViewForSemanticID(semanticID, refreshProviderViews = true)
         if (view == null) {
             return JSONObject().put(KEY_FOUND, false).put(KEY_SEMANTIC_ID, semanticID)
@@ -9044,15 +9211,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun tapAutomationView(command: DikcizAutomationCommand): JSONObject {
         val semanticID = command.request.getString(DikcizAutomationControlPlane.KEY_SEMANTIC_ID)
         requireHiddenTapAuthority(semanticID)
-        if (DikcizAgentCards.isCardSemanticId(semanticID)) {
-            // Card actions require a real owner touch; semantic tap
-            // (and verifiedAction's inner tap) is refused for every
-            // actor, owner token included.
-            throw DikcizAutomationRequestException(
-                DikcizActorPipeline.ERROR_DENIED,
-                "Agent card actions require a real owner touch",
-            )
-        }
+        requireRealOwnerTouchSemantic(semanticID)
         if (isSafeMode && semanticID !in SAFE_MODE_ACTION_SEMANTIC_IDS) {
             dikcizLogger.warn(
                 EVENT_SAFE_MODE_MUTATION_REJECTED,
@@ -9153,12 +9312,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 "Dock long-press requires usage authority",
             )
         }
-        if (DikcizAgentCards.isCardSemanticId(semanticID)) {
-            throw DikcizAutomationRequestException(
-                DikcizActorPipeline.ERROR_DENIED,
-                "Agent card actions require a real owner touch",
-            )
-        }
+        requireRealOwnerTouchSemantic(semanticID)
         val view = requireAutomationView(semanticID)
         val pageInsertionTarget = pageInsertionTargetForSemanticID(semanticID)
         if (pageInsertionTarget != null) {
@@ -9201,6 +9355,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun scrollToAutomationView(command: DikcizAutomationCommand): JSONObject {
         val semanticID = command.request.getString(DikcizAutomationControlPlane.KEY_SEMANTIC_ID)
+        requireRealOwnerTouchSemantic(semanticID)
         val view = requireAutomationView(semanticID)
         DikcizSosWarning.current()?.takeIf { it.visibleRoot() != null }?.let { it.scrollTo(view); return it.scrollState() }
         DikcizCustomAppActivity.current()?.let { it.scrollTo(view); return it.scrollState() }
@@ -9235,12 +9390,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun setAutomationText(command: DikcizAutomationCommand): JSONObject {
         val semanticID = command.request.getString(DikcizAutomationControlPlane.KEY_SEMANTIC_ID)
         requireHiddenTapAuthority(semanticID)
-        if (DikcizAgentCards.isCardSemanticId(semanticID)) {
-            throw DikcizAutomationRequestException(
-                DikcizActorPipeline.ERROR_DENIED,
-                "Agent card actions require a real owner touch",
-            )
-        }
+        requireRealOwnerTouchSemantic(semanticID)
         val text = command.request.getString(DikcizAutomationControlPlane.KEY_TEXT)
         val input = automationViewForSemanticID(semanticID) as? EditText
         if (input != null) {
@@ -10220,6 +10370,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
         DikcizAccessibilityAutomation.publishActiveDialog(
             dialogBounds, dialogReferencesHidden,
+            policyDialog = activeDialogIsPolicy &&
+                activeDialog?.isShowing == true,
         )
         if (hidden.isEmpty()) {
             DikcizAccessibilityAutomation.publishHiddenApps(
@@ -11902,20 +12054,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             else -> return
         }
         if (targetModeId == configuration.contextModes.activeModeId) return
-        // T5: system trigger activation passes policy as the system
-        // actor; a denial skips this evaluation (audited, coalesced).
-        try {
-            DikcizPolicy.requireCommandTarget(
-                DikcizActor.system("contextModes:$reason"),
-                "contextModeActivate",
-                JSONObject().apply {
-                    targetModeId?.let { put("modeId", it) }
-                },
-                safeMode = isSafeMode,
-            )
-        } catch (_: DikcizAutomationRequestException) {
-            return
-        }
+        // T5: policy is checked inside the lock on the fresh target
+        // actually applied (below), not on this pre-lock decision:
+        // a concurrent switch can change the applied mode.
         var plan: DikcizModeActivationPlan? = null
         val command = DikcizAutomationCommand(
             DikcizAutomationControlPlane.TYPE_CONTEXT_MODE_ACTIVATE,
@@ -11947,6 +12088,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         "context_no_change", "No context change",
                     )
                 } else {
+                    // Policy check on the applied target, as the
+                    // system actor; denial aborts without saving.
+                    DikcizPolicy.requireCommandTarget(
+                        DikcizActor.system("contextModes:$reason"),
+                        "contextModeActivate",
+                        JSONObject().apply {
+                            freshTarget?.let { put("modeId", it) }
+                        },
+                        safeMode = isSafeMode,
+                    )
                     val computed = DikcizContextModeActivation.plan(
                         applicationContext, current, freshTarget,
                         dndAuthorized = true,
@@ -15439,6 +15590,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun showActiveDialog(
         dialog: AlertDialog,
         hiddenPackage: String? = null,
+        policyDialog: Boolean = false,
         onShown: () -> Unit = {},
         onDismiss: () -> Unit = {},
     ) {
@@ -15446,15 +15598,23 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         activeDialog = dialog
         activeDialogHiddenPackage = hiddenPackage
         activeDialogReferencesHidden = false
+        activeDialogIsPolicy = policyDialog
+        if (!policyDialog) {
+            // A non-policy dialog replaces the policy dialog: its
+            // semantic views are stale from this moment.
+            deregisterPolicySemanticViews()
+        }
         dialog.setOnDismissListener {
             if (activeDialog === dialog) {
                 automationViews.remove(SEMANTIC_DIALOG_CLOSE)
+                deregisterPolicySemanticViews()
             }
             onDismiss()
             if (activeDialog === dialog) {
                 activeDialog = null
                 activeDialogHiddenPackage = null
                 activeDialogReferencesHidden = false
+                activeDialogIsPolicy = false
             }
             publishAutomationUIRendered()
         }
