@@ -296,6 +296,10 @@
   "PERMISSION_NOTIFICATIONS_READ": [
    "dikciz_notifications_list"
   ],
+  "PERMISSION_PRIVILEGED_READ": [
+   "dikciz_privileged_state",
+   "dikciz_shizuku_status"
+  ],
   "PERMISSION_SCREEN_CAPTURE": [
    "dikciz_display_screenshot",
    "dikciz_screenshot"
@@ -361,6 +365,7 @@
   "home-dashboard",
   "lock-screen",
   "most-used-apps",
+  "notifications-important",
   "quick-apps",
   "quick-note"
  ],
@@ -8853,6 +8858,669 @@
    "scriptGrant": "commandIntentTyped",
    "type": "intentTyped",
    "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.admin",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivilegedAdmin",
+   "type": "privilegedGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.admin",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivilegedAdmin",
+   "type": "privilegedUpdate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.read",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "shizukuStatus",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.read",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "kind=package",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedState",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.read",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "kind=permission",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedState",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.read",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "kind=appops",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedState",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.read",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "kind=role",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedState",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.read",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "kind=setting",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedState",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "action=disable",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedAppState",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "action=enable",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedAppState",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "action=forceStop",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedAppState",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "action=clearData",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedAppState",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "action=grant",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedPermission",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "action=revoke",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedPermission",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "op=runInBackground",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedAppops",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "op=runAnyInBackground",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedAppops",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "op=wakeLock",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedAppops",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "op=postNotification",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedAppops",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "op=pictureInPicture",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedAppops",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "op=startForeground",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedAppops",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "role=home",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedRole",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "role=sms",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedRole",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "role=browser",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedRole",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "role=dialer",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedRole",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "role=assistant",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedRole",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "settingId=headsUpNotificationsEnabled",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedSetting",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "settingId=windowAnimationScale",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedSetting",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "settingId=transitionAnimationScale",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedSetting",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "settingId=animatorDurationScale",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedSetting",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "settingId=stayOnWhilePluggedIn",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedSetting",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "settingId=wifiScanAlwaysEnabled",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedSetting",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PRIVILEGED.write",
+   "customAppAllowed": false,
+   "policyFamily": "privilegedWrite",
+   "predicate": "settingId=immersiveModeConfirmations",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPrivileged",
+   "type": "privilegedSetting",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "UI_CONTROL.gesture",
+   "customAppAllowed": false,
+   "policyFamily": "inputInjection",
+   "predicate": "gesture=tap",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAccessibilityGesture",
+   "type": "accessibilityGesture",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "UI_CONTROL.gesture",
+   "customAppAllowed": false,
+   "policyFamily": "inputInjection",
+   "predicate": "gesture=hold",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAccessibilityGesture",
+   "type": "accessibilityGesture",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "UI_CONTROL.gesture",
+   "customAppAllowed": false,
+   "policyFamily": "inputInjection",
+   "predicate": "gesture=doubleTap",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAccessibilityGesture",
+   "type": "accessibilityGesture",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "UI_CONTROL.gesture",
+   "customAppAllowed": false,
+   "policyFamily": "inputInjection",
+   "predicate": "gesture=swipe",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAccessibilityGesture",
+   "type": "accessibilityGesture",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "UI_CONTROL.gesture",
+   "customAppAllowed": false,
+   "policyFamily": "inputInjection",
+   "predicate": "gesture=twoFingerSwipe",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAccessibilityGesture",
+   "type": "accessibilityGesture",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "UI_CONTROL.global",
+   "customAppAllowed": false,
+   "policyFamily": "inputInjection",
+   "predicate": "action=back",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAccessibilityGlobal",
+   "type": "accessibilityGlobalAction",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "UI_CONTROL.global",
+   "customAppAllowed": false,
+   "policyFamily": "inputInjection",
+   "predicate": "action=home",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAccessibilityGlobal",
+   "type": "accessibilityGlobalAction",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "UI_CONTROL.global",
+   "customAppAllowed": false,
+   "policyFamily": "inputInjection",
+   "predicate": "action=recents",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAccessibilityGlobal",
+   "type": "accessibilityGlobalAction",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "UI_CONTROL.global",
+   "customAppAllowed": false,
+   "policyFamily": "inputInjection",
+   "predicate": "action=notifications",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAccessibilityGlobal",
+   "type": "accessibilityGlobalAction",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "UI_CONTROL.global",
+   "customAppAllowed": false,
+   "policyFamily": "inputInjection",
+   "predicate": "action=quickSettings",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAccessibilityGlobal",
+   "type": "accessibilityGlobalAction",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "UI_CONTROL.global",
+   "customAppAllowed": false,
+   "policyFamily": "inputInjection",
+   "predicate": "action=lockScreen",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAccessibilityGlobal",
+   "type": "accessibilityGlobalAction",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "UI_CONTROL.global",
+   "customAppAllowed": false,
+   "policyFamily": "inputInjection",
+   "predicate": "action=takeScreenshot",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAccessibilityGlobal",
+   "type": "accessibilityGlobalAction",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_READ.notificationsImportant",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.notificationsImportant",
+   "type": "notificationsImportant",
+   "widgetAllowed": true
+  },
+  {
+   "bucket": "DATA_WRITE.media",
+   "customAppAllowed": false,
+   "policyFamily": "notificationAct",
+   "predicate": "command=play",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataWrite.media",
+   "type": "mediaControl",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_WRITE.media",
+   "customAppAllowed": false,
+   "policyFamily": "notificationAct",
+   "predicate": "command=pause",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataWrite.media",
+   "type": "mediaControl",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_WRITE.media",
+   "customAppAllowed": false,
+   "policyFamily": "notificationAct",
+   "predicate": "command=playPause",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataWrite.media",
+   "type": "mediaControl",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_WRITE.media",
+   "customAppAllowed": false,
+   "policyFamily": "notificationAct",
+   "predicate": "command=skipNext",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataWrite.media",
+   "type": "mediaControl",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_WRITE.media",
+   "customAppAllowed": false,
+   "policyFamily": "notificationAct",
+   "predicate": "command=skipPrevious",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataWrite.media",
+   "type": "mediaControl",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_WRITE.media",
+   "customAppAllowed": false,
+   "policyFamily": "notificationAct",
+   "predicate": "command=seekTo",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataWrite.media",
+   "type": "mediaControl",
+   "widgetAllowed": false
   }
  ],
  "events": {
@@ -8958,6 +9626,24 @@
    "command.accessibilityAction.action.scrollForward",
    "command.accessibilityAction.action.select",
    "command.accessibilityAction.action.setText"
+  ],
+  "accessibilityGesture": [
+   "command.accessibilityGesture",
+   "command.accessibilityGesture.gesture.doubleTap",
+   "command.accessibilityGesture.gesture.hold",
+   "command.accessibilityGesture.gesture.swipe",
+   "command.accessibilityGesture.gesture.tap",
+   "command.accessibilityGesture.gesture.twoFingerSwipe"
+  ],
+  "accessibilityGlobalAction": [
+   "command.accessibilityGlobalAction",
+   "command.accessibilityGlobalAction.action.back",
+   "command.accessibilityGlobalAction.action.home",
+   "command.accessibilityGlobalAction.action.lockScreen",
+   "command.accessibilityGlobalAction.action.notifications",
+   "command.accessibilityGlobalAction.action.quickSettings",
+   "command.accessibilityGlobalAction.action.recents",
+   "command.accessibilityGlobalAction.action.takeScreenshot"
   ],
   "accessibilitySnapshot": [
    "command.accessibilitySnapshot"
@@ -9668,6 +10354,15 @@
   "longPress": [
    "command.longPress"
   ],
+  "mediaControl": [
+   "command.mediaControl",
+   "command.mediaControl.command.pause",
+   "command.mediaControl.command.play",
+   "command.mediaControl.command.playPause",
+   "command.mediaControl.command.seekTo",
+   "command.mediaControl.command.skipNext",
+   "command.mediaControl.command.skipPrevious"
+  ],
   "mediaSessionsList": [
    "command.mediaSessionsList"
   ],
@@ -9733,6 +10428,9 @@
    "command.notificationManage.action.reply",
    "command.notificationManage.action.snooze"
   ],
+  "notificationsImportant": [
+   "command.notificationsImportant"
+  ],
   "notificationsList": [
    "command.notificationsList"
   ],
@@ -9773,6 +10471,59 @@
   ],
   "presenceGet": [
    "command.presenceGet"
+  ],
+  "privilegedAppState": [
+   "command.privilegedAppState",
+   "command.privilegedAppState.action.clearData",
+   "command.privilegedAppState.action.disable",
+   "command.privilegedAppState.action.enable",
+   "command.privilegedAppState.action.forceStop"
+  ],
+  "privilegedAppops": [
+   "command.privilegedAppops",
+   "command.privilegedAppops.op.pictureInPicture",
+   "command.privilegedAppops.op.postNotification",
+   "command.privilegedAppops.op.runAnyInBackground",
+   "command.privilegedAppops.op.runInBackground",
+   "command.privilegedAppops.op.startForeground",
+   "command.privilegedAppops.op.wakeLock"
+  ],
+  "privilegedGet": [
+   "command.privilegedGet"
+  ],
+  "privilegedPermission": [
+   "command.privilegedPermission",
+   "command.privilegedPermission.action.grant",
+   "command.privilegedPermission.action.revoke"
+  ],
+  "privilegedRole": [
+   "command.privilegedRole",
+   "command.privilegedRole.role.assistant",
+   "command.privilegedRole.role.browser",
+   "command.privilegedRole.role.dialer",
+   "command.privilegedRole.role.home",
+   "command.privilegedRole.role.sms"
+  ],
+  "privilegedSetting": [
+   "command.privilegedSetting",
+   "command.privilegedSetting.settingId.animatorDurationScale",
+   "command.privilegedSetting.settingId.headsUpNotificationsEnabled",
+   "command.privilegedSetting.settingId.immersiveModeConfirmations",
+   "command.privilegedSetting.settingId.stayOnWhilePluggedIn",
+   "command.privilegedSetting.settingId.transitionAnimationScale",
+   "command.privilegedSetting.settingId.wifiScanAlwaysEnabled",
+   "command.privilegedSetting.settingId.windowAnimationScale"
+  ],
+  "privilegedState": [
+   "command.privilegedState",
+   "command.privilegedState.kind.appops",
+   "command.privilegedState.kind.package",
+   "command.privilegedState.kind.permission",
+   "command.privilegedState.kind.role",
+   "command.privilegedState.kind.setting"
+  ],
+  "privilegedUpdate": [
+   "command.privilegedUpdate"
   ],
   "profileSwitch": [
    "command.profileSwitch"
@@ -9938,6 +10689,9 @@
   ],
   "shellStreamStop": [
    "command.shellStreamStop"
+  ],
+  "shizukuStatus": [
+   "command.shizukuStatus"
   ],
   "shortcutLaunch": [
    "command.shortcutLaunch"
@@ -10513,6 +11267,13 @@
      "tag": "provider"
     },
     {
+     "authorities": "${applicationId}.shizuku",
+     "exported": "true",
+     "name": "rikka.shizuku.ShizukuProvider",
+     "permission": "android.permission.INTERACT_ACROSS_USERS_FULL",
+     "tag": "provider"
+    },
+    {
      "authorities": null,
      "exported": "false",
      "name": ".dikciz.DikcizApkInstallReceiver",
@@ -10598,6 +11359,13 @@
     },
     {
      "authorities": null,
+     "exported": "true",
+     "name": ".dikciz.DikcizAccessibilityAutomationService",
+     "permission": "android.permission.BIND_ACCESSIBILITY_SERVICE",
+     "tag": "service"
+    },
+    {
+     "authorities": null,
      "exported": "false",
      "name": ".dikciz.DikcizAutomationService",
      "permission": null,
@@ -10644,6 +11412,13 @@
      "name": ".dikciz.DikcizMicrophoneCaptureService",
      "permission": null,
      "tag": "service"
+    },
+    {
+     "authorities": null,
+     "exported": "true",
+     "name": ".dikciz.DikcizNotificationListenerService",
+     "permission": "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+     "tag": "service"
     }
    ],
    "permissions": [
@@ -10668,6 +11443,7 @@
     "android.permission.WAKE_LOCK",
     "android.permission.WRITE_EXTERNAL_STORAGE",
     "com.termux.permission.RUN_COMMAND",
+    "moe.shizuku.manager.permission.API_V23",
     "net.dinglisch.android.tasker.PERMISSION_RUN_TASKS"
    ]
   },
@@ -10932,6 +11708,27 @@
    },
    {
     "authorities": null,
+    "exported": "true",
+    "name": "org.fossify.home.dikciz.DikcizShareActivity",
+    "permission": null,
+    "tag": "activity"
+   },
+   {
+    "authorities": null,
+    "exported": "true",
+    "name": "org.fossify.home.dikciz.DikcizShortcutActivity",
+    "permission": null,
+    "tag": "activity"
+   },
+   {
+    "authorities": null,
+    "exported": "true",
+    "name": "org.fossify.home.dikciz.DikcizTaskerPluginEditActivity",
+    "permission": null,
+    "tag": "activity"
+   },
+   {
+    "authorities": null,
     "exported": "false",
     "name": "org.fossify.home.dikciz.DikcizWifiApprovalActivity",
     "permission": null,
@@ -10952,6 +11749,13 @@
     "tag": "activity-alias"
    },
    {
+    "authorities": "eu.psyb0t.dikciz.launcher.sharefiles",
+    "exported": "false",
+    "name": "androidx.core.content.FileProvider",
+    "permission": null,
+    "tag": "provider"
+   },
+   {
     "authorities": "eu.psyb0t.dikciz.launcher.androidx-startup",
     "exported": "false",
     "name": "androidx.startup.InitializationProvider",
@@ -10963,6 +11767,13 @@
     "exported": "false",
     "name": "com.google.mlkit.common.internal.MlKitInitProvider",
     "permission": null,
+    "tag": "provider"
+   },
+   {
+    "authorities": "eu.psyb0t.dikciz.launcher.shizuku",
+    "exported": "true",
+    "name": "rikka.shizuku.ShizukuProvider",
+    "permission": "android.permission.INTERACT_ACROSS_USERS_FULL",
     "tag": "provider"
    },
    {
@@ -11023,6 +11834,27 @@
    },
    {
     "authorities": null,
+    "exported": "true",
+    "name": "org.fossify.home.dikciz.DikcizTaskerInboundReceiver",
+    "permission": null,
+    "tag": "receiver"
+   },
+   {
+    "authorities": null,
+    "exported": "true",
+    "name": "org.fossify.home.dikciz.DikcizTaskerPluginFireReceiver",
+    "permission": null,
+    "tag": "receiver"
+   },
+   {
+    "authorities": null,
+    "exported": "false",
+    "name": "org.fossify.home.dikciz.DikcizTermuxResultReceiver",
+    "permission": null,
+    "tag": "receiver"
+   },
+   {
+    "authorities": null,
     "exported": "false",
     "name": "org.fossify.home.dikciz.DikcizUsbPermissionReceiver",
     "permission": null,
@@ -11061,6 +11893,13 @@
     "exported": "false",
     "name": "com.google.mlkit.common.internal.MlKitComponentDiscoveryService",
     "permission": null,
+    "tag": "service"
+   },
+   {
+    "authorities": null,
+    "exported": "true",
+    "name": "org.fossify.home.dikciz.DikcizAccessibilityAutomationService",
+    "permission": "android.permission.BIND_ACCESSIBILITY_SERVICE",
     "tag": "service"
    },
    {
@@ -11111,6 +11950,13 @@
     "name": "org.fossify.home.dikciz.DikcizMicrophoneCaptureService",
     "permission": null,
     "tag": "service"
+   },
+   {
+    "authorities": null,
+    "exported": "true",
+    "name": "org.fossify.home.dikciz.DikcizNotificationListenerService",
+    "permission": "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+    "tag": "service"
    }
   ],
   "permissions": [
@@ -11135,6 +11981,9 @@
    "android.permission.VIBRATE",
    "android.permission.WAKE_LOCK",
    "android.permission.WRITE_EXTERNAL_STORAGE",
+   "com.termux.permission.RUN_COMMAND",
+   "moe.shizuku.manager.permission.API_V23",
+   "net.dinglisch.android.tasker.PERMISSION_RUN_TASKS",
    "org.fossify.android.permission.WRITE_GLOBAL_SETTINGS"
   ]
  },
@@ -11181,6 +12030,26 @@
     "select",
     "copy",
     "paste"
+   ]
+  },
+  "dikciz_accessibility_gesture": {
+   "gesture": [
+    "tap",
+    "hold",
+    "doubleTap",
+    "swipe",
+    "twoFingerSwipe"
+   ]
+  },
+  "dikciz_accessibility_global_action": {
+   "action": [
+    "back",
+    "home",
+    "recents",
+    "notifications",
+    "quickSettings",
+    "lockScreen",
+    "takeScreenshot"
    ]
   },
   "dikciz_add_widget": {
@@ -11508,6 +12377,16 @@
     "stop"
    ]
   },
+  "dikciz_media_control": {
+   "command": [
+    "play",
+    "pause",
+    "playPause",
+    "skipNext",
+    "skipPrevious",
+    "seekTo"
+   ]
+  },
   "dikciz_microphone_session": {
    "action": [
     "start",
@@ -11562,6 +12441,59 @@
    "decision": [
     "approve",
     "deny"
+   ]
+  },
+  "dikciz_privileged_app_state": {
+   "action": [
+    "disable",
+    "enable",
+    "forceStop",
+    "clearData"
+   ]
+  },
+  "dikciz_privileged_appops": {
+   "op": [
+    "runInBackground",
+    "runAnyInBackground",
+    "wakeLock",
+    "postNotification",
+    "pictureInPicture",
+    "startForeground"
+   ]
+  },
+  "dikciz_privileged_permission": {
+   "action": [
+    "grant",
+    "revoke"
+   ]
+  },
+  "dikciz_privileged_role": {
+   "role": [
+    "home",
+    "sms",
+    "browser",
+    "dialer",
+    "assistant"
+   ]
+  },
+  "dikciz_privileged_setting": {
+   "settingId": [
+    "headsUpNotificationsEnabled",
+    "windowAnimationScale",
+    "transitionAnimationScale",
+    "animatorDurationScale",
+    "stayOnWhilePluggedIn",
+    "wifiScanAlwaysEnabled",
+    "immersiveModeConfirmations"
+   ]
+  },
+  "dikciz_privileged_state": {
+   "kind": [
+    "package",
+    "permission",
+    "appops",
+    "role",
+    "setting"
    ]
   },
   "dikciz_provider_manage": {
@@ -11732,7 +12664,7 @@
       "copy",
       "paste"
      ],
-     "maximum": 32,
+     "maxLength": 32,
      "type": "string"
     },
     "autoRequestPermissions": {
@@ -11742,23 +12674,148 @@
     },
     "nodeId": {
      "description": "Node ID from the same accessibility snapshot.",
-     "maximum": 128,
+     "maxLength": 128,
      "type": "string"
     },
     "snapshotId": {
      "description": "Opaque snapshot ID returned by dikciz_accessibility_snapshot.",
-     "maximum": 36,
+     "maxLength": 36,
      "type": "string"
     },
     "text": {
      "description": "Required only for setText. Omit for every other action.",
-     "maximum": 8192,
+     "maxLength": 8192,
      "type": "string"
     }
    },
    "required": [
     "snapshotId",
     "nodeId",
+    "action"
+   ],
+   "type": "object"
+  },
+  "dikciz_accessibility_gesture": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "durationMilliseconds": {
+     "maximum": 10000,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "endX": {
+     "maximum": 100000,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "endY": {
+     "maximum": 100000,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "gesture": {
+     "enum": [
+      "tap",
+      "hold",
+      "doubleTap",
+      "swipe",
+      "twoFingerSwipe"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    },
+    "humanize": {
+     "type": "boolean"
+    },
+    "secondEndX": {
+     "maximum": 100000,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "secondEndY": {
+     "maximum": 100000,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "secondStartX": {
+     "maximum": 100000,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "secondStartY": {
+     "maximum": 100000,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "snapshotId": {
+     "maxLength": 128,
+     "type": "string"
+    },
+    "startX": {
+     "maximum": 100000,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "startY": {
+     "maximum": 100000,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "targetHeight": {
+     "maximum": 100000,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "targetWidth": {
+     "maximum": 100000,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "x": {
+     "maximum": 100000,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "y": {
+     "maximum": 100000,
+     "minimum": 0,
+     "type": "integer"
+    }
+   },
+   "required": [
+    "snapshotId",
+    "gesture"
+   ],
+   "type": "object"
+  },
+  "dikciz_accessibility_global_action": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "enum": [
+      "back",
+      "home",
+      "recents",
+      "notifications",
+      "quickSettings",
+      "lockScreen",
+      "takeScreenshot"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [
     "action"
    ],
    "type": "object"
@@ -11893,7 +12950,7 @@
     },
     "pageId": {
      "description": "Stable Frecency page ID from dikciz_snapshot.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     },
     "title": {
@@ -11908,7 +12965,7 @@
       "appGroup",
       "scriptDashboard"
      ],
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     }
    },
@@ -12452,7 +13509,7 @@
       "uninstall",
       "forceStop"
      ],
-     "maximum": 32,
+     "maxLength": 32,
      "type": "string"
     },
     "autoRequestPermissions": {
@@ -12462,7 +13519,7 @@
     },
     "component": {
      "description": "Flattened Android component from dikciz_app_catalogue, such as com.example/com.example.MainActivity.",
-     "maximum": 512,
+     "maxLength": 512,
      "type": "string"
     }
    },
@@ -12773,7 +13830,7 @@
     },
     "sourceWidgetAddress": {
      "description": "Stable source HTML widget address in 1H2V-widget-id form.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     }
    },
@@ -12884,6 +13941,90 @@
          {
           "additionalProperties": false,
           "properties": {
+           "modeId": {
+            "maxLength": 80,
+            "type": "string"
+           },
+           "type": {
+            "const": "contextModeActivate",
+            "maxLength": 64,
+            "type": "string"
+           }
+          },
+          "required": [
+           "type"
+          ],
+          "type": "object"
+         },
+         {
+          "additionalProperties": false,
+          "properties": {
+           "action": {
+            "enum": [
+             "dismiss",
+             "snooze"
+            ],
+            "maxLength": 16,
+            "type": "string"
+           },
+           "durationMilliseconds": {
+            "maximum": 604800000,
+            "minimum": 1000,
+            "type": "integer"
+           },
+           "type": {
+            "const": "notificationManage",
+            "maxLength": 64,
+            "type": "string"
+           }
+          },
+          "required": [
+           "type",
+           "action"
+          ],
+          "type": "object"
+         },
+         {
+          "additionalProperties": false,
+          "properties": {
+           "profileId": {
+            "maxLength": 80,
+            "type": "string"
+           },
+           "type": {
+            "const": "profileSwitch",
+            "maxLength": 64,
+            "type": "string"
+           }
+          },
+          "required": [
+           "type",
+           "profileId"
+          ],
+          "type": "object"
+         },
+         {
+          "additionalProperties": false,
+          "properties": {
+           "pageId": {
+            "maxLength": 80,
+            "type": "string"
+           },
+           "type": {
+            "const": "selectPage",
+            "maxLength": 64,
+            "type": "string"
+           }
+          },
+          "required": [
+           "type",
+           "pageId"
+          ],
+          "type": "object"
+         },
+         {
+          "additionalProperties": false,
+          "properties": {
            "text": {
             "maxLength": 2000,
             "type": "string"
@@ -12897,6 +14038,25 @@
           "required": [
            "type",
            "text"
+          ],
+          "type": "object"
+         },
+         {
+          "additionalProperties": false,
+          "properties": {
+           "themeId": {
+            "maxLength": 80,
+            "type": "string"
+           },
+           "type": {
+            "const": "themeApply",
+            "maxLength": 64,
+            "type": "string"
+           }
+          },
+          "required": [
+           "type",
+           "themeId"
           ],
           "type": "object"
          },
@@ -13051,7 +14211,20 @@
         "charging",
         "alarm",
         "location",
-        "sensor"
+        "sensor",
+        "connectivity",
+        "screen",
+        "userPresent",
+        "packageChanged",
+        "interruptionFilter",
+        "bluetoothState",
+        "ringerMode",
+        "powerSaveMode",
+        "nightMode",
+        "profileChanged",
+        "contextModeChanged",
+        "notificationPosted",
+        "notificationRemoved"
        ],
        "maxLength": 32,
        "type": "string"
@@ -13118,6 +14291,90 @@
          {
           "additionalProperties": false,
           "properties": {
+           "modeId": {
+            "maxLength": 80,
+            "type": "string"
+           },
+           "type": {
+            "const": "contextModeActivate",
+            "maxLength": 64,
+            "type": "string"
+           }
+          },
+          "required": [
+           "type"
+          ],
+          "type": "object"
+         },
+         {
+          "additionalProperties": false,
+          "properties": {
+           "action": {
+            "enum": [
+             "dismiss",
+             "snooze"
+            ],
+            "maxLength": 16,
+            "type": "string"
+           },
+           "durationMilliseconds": {
+            "maximum": 604800000,
+            "minimum": 1000,
+            "type": "integer"
+           },
+           "type": {
+            "const": "notificationManage",
+            "maxLength": 64,
+            "type": "string"
+           }
+          },
+          "required": [
+           "type",
+           "action"
+          ],
+          "type": "object"
+         },
+         {
+          "additionalProperties": false,
+          "properties": {
+           "profileId": {
+            "maxLength": 80,
+            "type": "string"
+           },
+           "type": {
+            "const": "profileSwitch",
+            "maxLength": 64,
+            "type": "string"
+           }
+          },
+          "required": [
+           "type",
+           "profileId"
+          ],
+          "type": "object"
+         },
+         {
+          "additionalProperties": false,
+          "properties": {
+           "pageId": {
+            "maxLength": 80,
+            "type": "string"
+           },
+           "type": {
+            "const": "selectPage",
+            "maxLength": 64,
+            "type": "string"
+           }
+          },
+          "required": [
+           "type",
+           "pageId"
+          ],
+          "type": "object"
+         },
+         {
+          "additionalProperties": false,
+          "properties": {
            "text": {
             "maxLength": 2000,
             "type": "string"
@@ -13131,6 +14388,25 @@
           "required": [
            "type",
            "text"
+          ],
+          "type": "object"
+         },
+         {
+          "additionalProperties": false,
+          "properties": {
+           "themeId": {
+            "maxLength": 80,
+            "type": "string"
+           },
+           "type": {
+            "const": "themeApply",
+            "maxLength": 64,
+            "type": "string"
+           }
+          },
+          "required": [
+           "type",
+           "themeId"
           ],
           "type": "object"
          },
@@ -13285,7 +14561,20 @@
         "charging",
         "alarm",
         "location",
-        "sensor"
+        "sensor",
+        "connectivity",
+        "screen",
+        "userPresent",
+        "packageChanged",
+        "interruptionFilter",
+        "bluetoothState",
+        "ringerMode",
+        "powerSaveMode",
+        "nightMode",
+        "profileChanged",
+        "contextModeChanged",
+        "notificationPosted",
+        "notificationRemoved"
        ],
        "maxLength": 32,
        "type": "string"
@@ -13465,7 +14754,7 @@
     },
     "scriptId": {
      "description": "Stable configured Frecency script ID with a manual subscription.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     }
    },
@@ -14063,28 +15352,24 @@
      "type": "boolean"
     },
     "chromeShortcuts": {
-     "description": "Ordered bottom mini-shortcuts (0 to 8): {kind:\"app\",component:\"package/.Activity\",label?} or {kind:\"action\",action:\"appDrawer|pageSearch|assistant|launcherControl\",label?}. Replaces the whole row; empty hides it.",
+     "description": "Ordered mini-shortcuts replacing the bottom chrome row. Each item is an object: {kind:app, component, label?} or {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}.",
      "items": {
       "additionalProperties": false,
       "properties": {
        "action": {
-        "description": "appDrawer, pageSearch, assistant or launcherControl; required for kind action.",
-        "maxLength": 32,
+        "description": "Built-in action for kind action: appDrawer, pageSearch, assistant or launcherControl.",
         "type": "string"
        },
        "component": {
-        "description": "Flattened component, required for kind app.",
-        "maxLength": 512,
+        "description": "Launchable component for kind app, from dikciz_app_catalogue.",
         "type": "string"
        },
        "kind": {
         "description": "app or action.",
-        "maxLength": 16,
         "type": "string"
        },
        "label": {
-        "description": "Optional accessibility label override.",
-        "maxLength": 64,
+        "description": "Optional accessible label override.",
         "type": "string"
        }
       },
@@ -14098,18 +15383,18 @@
      "type": "array"
     },
     "dockCount": {
-     "description": "Maximum native dock entries, 1 to 8.",
+     "description": "Dock entries to show, 1 to 8.",
      "maximum": 8,
      "minimum": 1,
      "type": "integer"
     },
     "dockMode": {
-     "description": "Native dock row mode: static, recents (default) or frecency.",
+     "description": "Dock row mode: static, recents or frecency.",
      "maxLength": 32,
      "type": "string"
     },
     "pageIndicatorMode": {
-     "description": "Page rail mode: auto, compact, overlay, autoHide (default, floating overlay that fades after page changes and takes no layout space) or hidden. Both axes use the same mode; a rail appears only when its axis has at least two pages.",
+     "description": "Page indicator mode: auto, compact, overlay, autoHide or hidden.",
      "maxLength": 32,
      "type": "string"
     }
@@ -15662,7 +16947,7 @@
     },
     "semanticId": {
      "description": "Stable Frecency semantic ID from dikciz_snapshot.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     }
    },
@@ -16324,7 +17609,7 @@
     },
     "widgetAddress": {
      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     }
    },
@@ -16557,7 +17842,7 @@
    "properties": {
     "action": {
      "description": "Android intent action.",
-     "maximum": 2048,
+     "maxLength": 2048,
      "type": "string"
     },
     "autoRequestPermissions": {
@@ -16567,12 +17852,12 @@
     },
     "data": {
      "description": "Optional absolute Android intent data URI, such as an HTTPS browser destination.",
-     "maximum": 2048,
+     "maxLength": 2048,
      "type": "string"
     },
     "intentType": {
      "description": "Intent dispatch mode: activity or broadcast.",
-     "maximum": 32,
+     "maxLength": 32,
      "type": "string"
     }
    },
@@ -16935,7 +18220,7 @@
     },
     "semanticId": {
      "description": "Stable Frecency semantic ID from dikciz_snapshot.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     }
    },
@@ -17027,7 +18312,7 @@
      "type": "boolean"
     },
     "enabled": {
-     "description": "True keeps the control listeners reachable in the background with an ongoing notification; false stops the keepalive now and persists the opt-out.",
+     "description": "True to keep the listeners reachable in the background, false to opt out.",
      "type": "boolean"
     }
    },
@@ -17070,12 +18355,48 @@
     },
     "semanticId": {
      "description": "Stable Frecency semantic ID from dikciz_snapshot.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     }
    },
    "required": [
     "semanticId"
+   ],
+   "type": "object"
+  },
+  "dikciz_media_control": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "command": {
+     "enum": [
+      "play",
+      "pause",
+      "playPause",
+      "skipNext",
+      "skipPrevious",
+      "seekTo"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    },
+    "packageName": {
+     "maxLength": 255,
+     "type": "string"
+    },
+    "positionMilliseconds": {
+     "maximum": 86400000,
+     "minimum": 0,
+     "type": "integer"
+    }
+   },
+   "required": [
+    "packageName",
+    "command"
    ],
    "type": "object"
   },
@@ -17565,6 +18886,23 @@
    ],
    "type": "object"
   },
+  "dikciz_notifications_important": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "limit": {
+     "maximum": 50,
+     "minimum": 1,
+     "type": "integer"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
   "dikciz_notifications_list": {
    "additionalProperties": false,
    "properties": {
@@ -17680,7 +19018,7 @@
       "lock",
       "setHome"
      ],
-     "maximum": 32,
+     "maxLength": 32,
      "type": "string"
     },
     "autoRequestPermissions": {
@@ -17690,7 +19028,7 @@
     },
     "axis": {
      "description": "pageManage create axis: horizontal or vertical. Defaults to horizontal.",
-     "maximum": 32,
+     "maxLength": 32,
      "type": "string"
     },
     "confirm": {
@@ -17699,7 +19037,7 @@
     },
     "direction": {
      "description": "pageManage move direction: left, right, up, or down.",
-     "maximum": 32,
+     "maxLength": 32,
      "type": "string"
     },
     "locked": {
@@ -17708,12 +19046,12 @@
     },
     "pageId": {
      "description": "Stable Frecency page ID from dikciz_snapshot.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     },
     "side": {
      "description": "pageManage create side: before or after the rail extremity. Defaults to after.",
-     "maximum": 32,
+     "maxLength": 32,
      "type": "string"
     },
     "title": {
@@ -17732,7 +19070,7 @@
    "properties": {
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
      "type": "boolean"
     },
     "confirmationId": {
@@ -17760,7 +19098,7 @@
    "properties": {
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
      "type": "boolean"
     }
    },
@@ -17787,7 +19125,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
      "type": "boolean"
     },
     "commandType": {
@@ -17827,7 +19165,7 @@
    "properties": {
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
      "type": "boolean"
     },
     "document": {
@@ -17851,7 +19189,7 @@
    "properties": {
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
      "type": "boolean"
     },
     "document": {
@@ -17874,6 +19212,242 @@
     }
    },
    "required": [],
+   "type": "object"
+  },
+  "dikciz_privileged_app_state": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "enum": [
+      "disable",
+      "enable",
+      "forceStop",
+      "clearData"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "packageName": {
+     "maxLength": 255,
+     "type": "string"
+    }
+   },
+   "required": [
+    "packageName",
+    "action"
+   ],
+   "type": "object"
+  },
+  "dikciz_privileged_appops": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "mode": {
+     "maxLength": 16,
+     "type": "string"
+    },
+    "op": {
+     "enum": [
+      "runInBackground",
+      "runAnyInBackground",
+      "wakeLock",
+      "postNotification",
+      "pictureInPicture",
+      "startForeground"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    },
+    "packageName": {
+     "maxLength": 255,
+     "type": "string"
+    }
+   },
+   "required": [
+    "packageName",
+    "op",
+    "mode"
+   ],
+   "type": "object"
+  },
+  "dikciz_privileged_get": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_privileged_permission": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "enum": [
+      "grant",
+      "revoke"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "packageName": {
+     "maxLength": 255,
+     "type": "string"
+    },
+    "permission": {
+     "maxLength": 255,
+     "type": "string"
+    }
+   },
+   "required": [
+    "packageName",
+    "permission",
+    "action"
+   ],
+   "type": "object"
+  },
+  "dikciz_privileged_role": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "packageName": {
+     "maxLength": 255,
+     "type": "string"
+    },
+    "role": {
+     "enum": [
+      "home",
+      "sms",
+      "browser",
+      "dialer",
+      "assistant"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [
+    "role",
+    "packageName"
+   ],
+   "type": "object"
+  },
+  "dikciz_privileged_setting": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "settingId": {
+     "enum": [
+      "headsUpNotificationsEnabled",
+      "windowAnimationScale",
+      "transitionAnimationScale",
+      "animatorDurationScale",
+      "stayOnWhilePluggedIn",
+      "wifiScanAlwaysEnabled",
+      "immersiveModeConfirmations"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    },
+    "value": {
+     "description": "Typed value for the settingId."
+    }
+   },
+   "required": [
+    "settingId",
+    "value"
+   ],
+   "type": "object"
+  },
+  "dikciz_privileged_state": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "kind": {
+     "enum": [
+      "package",
+      "permission",
+      "appops",
+      "role",
+      "setting"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    },
+    "op": {
+     "maxLength": 64,
+     "type": "string"
+    },
+    "packageName": {
+     "maxLength": 255,
+     "type": "string"
+    },
+    "permission": {
+     "maxLength": 255,
+     "type": "string"
+    },
+    "role": {
+     "maxLength": 64,
+     "type": "string"
+    },
+    "settingId": {
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [
+    "kind"
+   ],
+   "type": "object"
+  },
+  "dikciz_privileged_update": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "maxLength": 80,
+     "type": "string"
+    },
+    "patch": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "patch"
+   ],
    "type": "object"
   },
   "dikciz_profile_switch": {
@@ -17962,7 +19536,7 @@
     },
     "query": {
      "description": "Case-insensitive filter matched against the app label and its package name.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     }
    },
@@ -17977,7 +19551,7 @@
       "add",
       "reconfigure"
      ],
-     "maximum": 32,
+     "maxLength": 32,
      "type": "string"
     },
     "autoRequestPermissions": {
@@ -17987,12 +19561,12 @@
     },
     "pageId": {
      "description": "Stable Frecency page ID from dikciz_snapshot.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     },
     "provider": {
      "description": "Provider component from dikciz_provider_catalogue, such as com.example/com.example.WidgetProvider.",
-     "maximum": 512,
+     "maxLength": 512,
      "type": "string"
     },
     "title": {
@@ -18002,7 +19576,7 @@
     },
     "widgetAddress": {
      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     }
    },
@@ -18307,7 +19881,7 @@
     },
     "semanticId": {
      "description": "Stable Frecency semantic ID from dikciz_snapshot.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     }
    },
@@ -18594,7 +20168,7 @@
     },
     "pageId": {
      "description": "Stable Frecency page ID from dikciz_snapshot.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     }
    },
@@ -18776,12 +20350,12 @@
     },
     "semanticId": {
      "description": "Stable Frecency semantic ID from dikciz_snapshot.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     },
     "text": {
      "description": "New editable input or text widget value.",
-     "maximum": 8192,
+     "maxLength": 8192,
      "type": "string"
     }
    },
@@ -18893,7 +20467,7 @@
     },
     "command": {
      "description": "Command run by Frecency. Root is requested by default.",
-     "maximum": 8192,
+     "maxLength": 8192,
      "type": "string"
     },
     "maxOutputBytes": {
@@ -19011,7 +20585,7 @@
      "type": "integer"
     },
     "root": {
-     "default": true,
+     "default": false,
      "type": "boolean"
     },
     "timeoutMilliseconds": {
@@ -19085,7 +20659,7 @@
     },
     "command": {
      "description": "Command run by Frecency. Root is requested by default.",
-     "maximum": 8192,
+     "maxLength": 8192,
      "type": "string"
     },
     "root": {
@@ -19122,6 +20696,18 @@
    "required": [
     "streamId"
    ],
+   "type": "object"
+  },
+  "dikciz_shizuku_status": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
    "type": "object"
   },
   "dikciz_shortcut_launch": {
@@ -19894,7 +21480,7 @@
     },
     "semanticId": {
      "description": "Stable Frecency semantic ID from dikciz_snapshot.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     }
    },
@@ -20015,7 +21601,7 @@
     },
     "themeId": {
      "description": "Theme ID from dikciz_launcher_catalogue.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     }
    },
@@ -20470,7 +22056,7 @@
     },
     "semanticId": {
      "description": "Stable Frecency semantic ID from dikciz_snapshot.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     },
     "timeoutMilliseconds": {
@@ -20513,7 +22099,7 @@
     },
     "widgetAddress": {
      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     }
    },
@@ -20532,7 +22118,7 @@
       "patch",
       "saveToLibrary"
      ],
-     "maximum": 32,
+     "maxLength": 32,
      "type": "string"
     },
     "autoRequestPermissions": {
@@ -20542,7 +22128,7 @@
     },
     "component": {
      "description": "Flattened Android component from dikciz_app_catalogue, such as com.example/com.example.MainActivity.",
-     "maximum": 512,
+     "maxLength": 512,
      "type": "string"
     },
     "components": {
@@ -20561,7 +22147,7 @@
     },
     "displayStyle": {
      "description": "App widget display style: iconLabel, button, or buttonIconLabel.",
-     "maximum": 32,
+     "maxLength": 32,
      "type": "string"
     },
     "enabled": {
@@ -20588,7 +22174,7 @@
     },
     "widgetAddress": {
      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     }
    },
@@ -20612,7 +22198,7 @@
     },
     "widgetAddress": {
      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     }
    },
@@ -20636,7 +22222,7 @@
     },
     "widgetAddress": {
      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
-     "maximum": 256,
+     "maxLength": 256,
      "type": "string"
     }
    },

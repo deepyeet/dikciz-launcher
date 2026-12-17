@@ -8,9 +8,9 @@ parent: "Remote control"
 
 # Command reference
 
-<!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. The launcher-management sections (page/widget/theme/provider/config-validate) and the addWidget/appCatalogue/restart and T1b foundations T2/agent-card, T3 frecency, T4, T5 policy and T6 bridge updates were hand-edited in generator format ahead of the next device capture; discovery from the installed build remains authoritative. -->
+<!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. -->
 
-This reference contains 289 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 302 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -19,6 +19,8 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | Ordinary command | MCP tool |
 | --- | --- |
 | [`accessibilityAction`](#dikciz_accessibility_action) | [`dikciz_accessibility_action`](#dikciz_accessibility_action) |
+| [`accessibilityGesture`](#dikciz_accessibility_gesture) | [`dikciz_accessibility_gesture`](#dikciz_accessibility_gesture) |
+| [`accessibilityGlobalAction`](#dikciz_accessibility_global_action) | [`dikciz_accessibility_global_action`](#dikciz_accessibility_global_action) |
 | [`accessibilitySnapshot`](#dikciz_accessibility_snapshot) | [`dikciz_accessibility_snapshot`](#dikciz_accessibility_snapshot) |
 | [`activityCancel`](#dikciz_activity_cancel) | [`dikciz_activity_cancel`](#dikciz_activity_cancel) |
 | [`activityConfigure`](#dikciz_activity_configure) | [`dikciz_activity_configure`](#dikciz_activity_configure) |
@@ -83,10 +85,6 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`configDiff`](#dikciz_config_diff) | [`dikciz_config_diff`](#dikciz_config_diff) |
 | [`configGet`](#dikciz_config_get) | [`dikciz_config_get`](#dikciz_config_get) |
 | [`configReplace`](#dikciz_config_replace) | [`dikciz_config_replace`](#dikciz_config_replace) |
-| [`intentTyped`](#dikciz_intent_typed) | [`dikciz_intent_typed`](#dikciz_intent_typed) |
-| [`museOpen`](#dikciz_muse_open) | [`dikciz_muse_open`](#dikciz_muse_open) |
-| [`museStatus`](#dikciz_muse_status) | [`dikciz_muse_status`](#dikciz_muse_status) |
-| [`ownShortcutsPublish`](#dikciz_own_shortcuts_publish) | [`dikciz_own_shortcuts_publish`](#dikciz_own_shortcuts_publish) |
 | [`reset`](#dikciz_config_reset) | [`dikciz_config_reset`](#dikciz_config_reset) |
 | [`configSeed`](#dikciz_config_seed) | [`dikciz_config_seed`](#dikciz_config_seed) |
 | [`configValidate`](#dikciz_config_validate) | [`dikciz_config_validate`](#dikciz_config_validate) |
@@ -158,6 +156,7 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`imageStreamsList`](#dikciz_image_streams_list) | [`dikciz_image_streams_list`](#dikciz_image_streams_list) |
 | [`intent`](#dikciz_intent) | [`dikciz_intent`](#dikciz_intent) |
 | [`intentCatalogue`](#dikciz_intent_catalogue) | [`dikciz_intent_catalogue`](#dikciz_intent_catalogue) |
+| [`intentTyped`](#dikciz_intent_typed) | [`dikciz_intent_typed`](#dikciz_intent_typed) |
 | [`jobCancel`](#dikciz_job_cancel) | [`dikciz_job_cancel`](#dikciz_job_cancel) |
 | [`jobStart`](#dikciz_job_start) | [`dikciz_job_start`](#dikciz_job_start) |
 | [`jobStatus`](#dikciz_job_status) | [`dikciz_job_status`](#dikciz_job_status) |
@@ -176,6 +175,7 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`listenerKeepaliveSet`](#dikciz_listener_keepalive_set) | [`dikciz_listener_keepalive_set`](#dikciz_listener_keepalive_set) |
 | [`locationGet`](#dikciz_location_get) | [`dikciz_location_get`](#dikciz_location_get) |
 | [`longPress`](#dikciz_long_press) | [`dikciz_long_press`](#dikciz_long_press) |
+| [`mediaControl`](#dikciz_media_control) | [`dikciz_media_control`](#dikciz_media_control) |
 | [`mediaSessionsList`](#dikciz_media_sessions_list) | [`dikciz_media_sessions_list`](#dikciz_media_sessions_list) |
 | [`microphoneRecord`](#dikciz_microphone_record) | [`dikciz_microphone_record`](#dikciz_microphone_record) |
 | [`microphoneSession`](#dikciz_microphone_session) | [`dikciz_microphone_session`](#dikciz_microphone_session) |
@@ -184,14 +184,18 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`microphoneStreamStart`](#dikciz_microphone_stream_start) | [`dikciz_microphone_stream_start`](#dikciz_microphone_stream_start) |
 | [`microphoneStreamStop`](#dikciz_microphone_stream_stop) | [`dikciz_microphone_stream_stop`](#dikciz_microphone_stream_stop) |
 | [`microphoneStreamsList`](#dikciz_microphone_streams_list) | [`dikciz_microphone_streams_list`](#dikciz_microphone_streams_list) |
+| [`museOpen`](#dikciz_muse_open) | [`dikciz_muse_open`](#dikciz_muse_open) |
+| [`museStatus`](#dikciz_muse_status) | [`dikciz_muse_status`](#dikciz_muse_status) |
 | [`nativeDataStatus`](#dikciz_native_data_status) | [`dikciz_native_data_status`](#dikciz_native_data_status) |
 | [`nfcRead`](#dikciz_nfc_read) | [`dikciz_nfc_read`](#dikciz_nfc_read) |
 | [`nfcStatus`](#dikciz_nfc_status) | [`dikciz_nfc_status`](#dikciz_nfc_status) |
 | [`nfcTransceive`](#dikciz_nfc_transceive) | [`dikciz_nfc_transceive`](#dikciz_nfc_transceive) |
 | [`nfcWrite`](#dikciz_nfc_write) | [`dikciz_nfc_write`](#dikciz_nfc_write) |
 | [`notificationManage`](#dikciz_notification_manage) | [`dikciz_notification_manage`](#dikciz_notification_manage) |
+| [`notificationsImportant`](#dikciz_notifications_important) | [`dikciz_notifications_important`](#dikciz_notifications_important) |
 | [`notificationsList`](#dikciz_notifications_list) | [`dikciz_notifications_list`](#dikciz_notifications_list) |
 | [`openAutomationSetup`](#dikciz_open_automation_setup) | [`dikciz_open_automation_setup`](#dikciz_open_automation_setup) |
+| [`ownShortcutsPublish`](#dikciz_own_shortcuts_publish) | [`dikciz_own_shortcuts_publish`](#dikciz_own_shortcuts_publish) |
 | [`packageInfo`](#dikciz_package_info) | [`dikciz_package_info`](#dikciz_package_info) |
 | [`pageManage`](#dikciz_page_manage) | [`dikciz_page_manage`](#dikciz_page_manage) |
 | [`policyConfirm`](#dikciz_policy_confirm) | [`dikciz_policy_confirm`](#dikciz_policy_confirm) |
@@ -200,6 +204,14 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`policyUpdate`](#dikciz_policy_update) | [`dikciz_policy_update`](#dikciz_policy_update) |
 | [`policyValidate`](#dikciz_policy_validate) | [`dikciz_policy_validate`](#dikciz_policy_validate) |
 | [`presenceGet`](#dikciz_presence_get) | [`dikciz_presence_get`](#dikciz_presence_get) |
+| [`privilegedAppState`](#dikciz_privileged_app_state) | [`dikciz_privileged_app_state`](#dikciz_privileged_app_state) |
+| [`privilegedAppops`](#dikciz_privileged_appops) | [`dikciz_privileged_appops`](#dikciz_privileged_appops) |
+| [`privilegedGet`](#dikciz_privileged_get) | [`dikciz_privileged_get`](#dikciz_privileged_get) |
+| [`privilegedPermission`](#dikciz_privileged_permission) | [`dikciz_privileged_permission`](#dikciz_privileged_permission) |
+| [`privilegedRole`](#dikciz_privileged_role) | [`dikciz_privileged_role`](#dikciz_privileged_role) |
+| [`privilegedSetting`](#dikciz_privileged_setting) | [`dikciz_privileged_setting`](#dikciz_privileged_setting) |
+| [`privilegedState`](#dikciz_privileged_state) | [`dikciz_privileged_state`](#dikciz_privileged_state) |
+| [`privilegedUpdate`](#dikciz_privileged_update) | [`dikciz_privileged_update`](#dikciz_privileged_update) |
 | [`profileSwitch`](#dikciz_profile_switch) | [`dikciz_profile_switch`](#dikciz_profile_switch) |
 | [`profilesList`](#dikciz_profiles_list) | [`dikciz_profiles_list`](#dikciz_profiles_list) |
 | [`profilesUpdate`](#dikciz_profiles_update) | [`dikciz_profiles_update`](#dikciz_profiles_update) |
@@ -246,6 +258,7 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`shellSessionsList`](#dikciz_shell_sessions_list) | [`dikciz_shell_sessions_list`](#dikciz_shell_sessions_list) |
 | [`shellStream`](#dikciz_shell_stream) | [`dikciz_shell_stream`](#dikciz_shell_stream) |
 | [`shellStreamStop`](#dikciz_shell_stream_stop) | [`dikciz_shell_stream_stop`](#dikciz_shell_stream_stop) |
+| [`shizukuStatus`](#dikciz_shizuku_status) | [`dikciz_shizuku_status`](#dikciz_shizuku_status) |
 | [`shortcutLaunch`](#dikciz_shortcut_launch) | [`dikciz_shortcut_launch`](#dikciz_shortcut_launch) |
 | [`shortcutPin`](#dikciz_shortcut_pin) | [`dikciz_shortcut_pin`](#dikciz_shortcut_pin) |
 | [`simList`](#dikciz_sim_list) | [`dikciz_sim_list`](#dikciz_sim_list) |
@@ -318,32 +331,28 @@ WebView invocation: `await dikciz.command("accessibilityAction", fields)`. Headl
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `action` | Yes | `string` | `Not declared` | Node action from the snapshot. Copy and paste use the Android clipboard and require a focused node. {"enum": ["click", "longClick", "focus", "clearFocus", "scrollForward", "scrollBackward", "setText", "select", "copy", "paste"], "maximum": 32} |
+| `action` | Yes | `string` | `Not declared` | Node action from the snapshot. Copy and paste use the Android clipboard and require a focused node. {"enum": ["click", "longClick", "focus", "clearFocus", "scrollForward", "scrollBackward", "setText", "select", "copy", "paste"], "maxLength": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `nodeId` | Yes | `string` | `Not declared` | Node ID from the same accessibility snapshot. {"maximum": 128} |
-| `snapshotId` | Yes | `string` | `Not declared` | Opaque snapshot ID returned by dikciz_accessibility_snapshot. {"maximum": 36} |
-| `text` | No | `string` | `Not declared` | Required only for setText. Omit for every other action. {"maximum": 8192} |
+| `nodeId` | Yes | `string` | `Not declared` | Node ID from the same accessibility snapshot. {"maxLength": 128} |
+| `snapshotId` | Yes | `string` | `Not declared` | Opaque snapshot ID returned by dikciz_accessibility_snapshot. {"maxLength": 36} |
+| `text` | No | `string` | `Not declared` | Required only for setText. Omit for every other action. {"maxLength": 8192} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "snapshotId": {
-      "type": "string",
       "description": "Opaque snapshot ID returned by dikciz_accessibility_snapshot.",
-      "maximum": 36
-    },
-    "nodeId": {
       "type": "string",
-      "description": "Node ID from the same accessibility snapshot.",
-      "maximum": 128
+      "maxLength": 36
     },
     "action": {
-      "type": "string",
       "description": "Node action from the snapshot. Copy and paste use the Android clipboard and require a focused node.",
-      "maximum": 32,
+      "type": "string",
+      "maxLength": 32,
       "enum": [
         "click",
         "longClick",
@@ -358,20 +367,200 @@ WebView invocation: `await dikciz.command("accessibilityAction", fields)`. Headl
       ]
     },
     "text": {
-      "type": "string",
       "description": "Required only for setText. Omit for every other action.",
-      "maximum": 8192
+      "type": "string",
+      "maxLength": 8192
+    },
+    "nodeId": {
+      "description": "Node ID from the same accessibility snapshot.",
+      "type": "string",
+      "maxLength": 128
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "snapshotId",
     "nodeId",
+    "action"
+  ]
+}
+```
+
+## dikciz_accessibility_gesture
+
+Perform one accessibility gesture (tap, hold, doubleTap, swipe, twoFingerSwipe) against an unexpired accessibility snapshot. Explicit per-gesture selector grant only; ui.control does not include gestures. Requires the owner to have enabled Frecency in Android Accessibility settings and the phone-only second gate in Privileged settings; presence-gated like other input injection.
+
+Ordinary command: `accessibilityGesture`. [Token scope definitions](token-permissions.md#accessibilitygesture). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("accessibilityGesture", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "accessibilityGesture"}))`. Lua: set `request.type = "accessibilityGesture"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `durationMilliseconds` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 1, "maximum": 10000} |
+| `endX` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 0, "maximum": 100000} |
+| `endY` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 0, "maximum": 100000} |
+| `gesture` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["tap", "hold", "doubleTap", "swipe", "twoFingerSwipe"], "maxLength": 64} |
+| `humanize` | No | `boolean` | `Not declared` | See the complete schema below. |
+| `secondEndX` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 0, "maximum": 100000} |
+| `secondEndY` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 0, "maximum": 100000} |
+| `secondStartX` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 0, "maximum": 100000} |
+| `secondStartY` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 0, "maximum": 100000} |
+| `snapshotId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+| `startX` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 0, "maximum": 100000} |
+| `startY` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 0, "maximum": 100000} |
+| `targetHeight` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 1, "maximum": 100000} |
+| `targetWidth` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 1, "maximum": 100000} |
+| `x` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 0, "maximum": 100000} |
+| `y` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 0, "maximum": 100000} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "snapshotId": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "secondEndX": {
+      "maximum": 100000,
+      "type": "integer",
+      "minimum": 0
+    },
+    "secondEndY": {
+      "maximum": 100000,
+      "type": "integer",
+      "minimum": 0
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "gesture": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "tap",
+        "hold",
+        "doubleTap",
+        "swipe",
+        "twoFingerSwipe"
+      ]
+    },
+    "endY": {
+      "maximum": 100000,
+      "type": "integer",
+      "minimum": 0
+    },
+    "durationMilliseconds": {
+      "maximum": 10000,
+      "type": "integer",
+      "minimum": 1
+    },
+    "endX": {
+      "maximum": 100000,
+      "type": "integer",
+      "minimum": 0
+    },
+    "targetHeight": {
+      "maximum": 100000,
+      "type": "integer",
+      "minimum": 1
+    },
+    "secondStartY": {
+      "maximum": 100000,
+      "type": "integer",
+      "minimum": 0
+    },
+    "secondStartX": {
+      "maximum": 100000,
+      "type": "integer",
+      "minimum": 0
+    },
+    "x": {
+      "maximum": 100000,
+      "type": "integer",
+      "minimum": 0
+    },
+    "y": {
+      "maximum": 100000,
+      "type": "integer",
+      "minimum": 0
+    },
+    "humanize": {
+      "type": "boolean"
+    },
+    "startY": {
+      "maximum": 100000,
+      "type": "integer",
+      "minimum": 0
+    },
+    "startX": {
+      "maximum": 100000,
+      "type": "integer",
+      "minimum": 0
+    },
+    "targetWidth": {
+      "maximum": 100000,
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "required": [
+    "snapshotId",
+    "gesture"
+  ]
+}
+```
+
+## dikciz_accessibility_global_action
+
+Perform one accessibility global action (back, home, recents, notifications, quickSettings, lockScreen, takeScreenshot). Explicit per-action selector grant only; lockScreen and takeScreenshot are never in any bundle, and ui.control does not include global actions. takeScreenshot triggers the system screenshot only; no image is returned. Requires Android accessibility enable plus the phone-only second gate; presence-gated.
+
+Ordinary command: `accessibilityGlobalAction`. [Token scope definitions](token-permissions.md#accessibilityglobalaction). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("accessibilityGlobalAction", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "accessibilityGlobalAction"}))`. Lua: set `request.type = "accessibilityGlobalAction"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["back", "home", "recents", "notifications", "quickSettings", "lockScreen", "takeScreenshot"], "maxLength": 64} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "back",
+        "home",
+        "recents",
+        "notifications",
+        "quickSettings",
+        "lockScreen",
+        "takeScreenshot"
+      ]
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
     "action"
   ]
 }
@@ -393,15 +582,15 @@ WebView invocation: `await dikciz.command("accessibilitySnapshot", fields)`. Hea
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -422,6 +611,7 @@ WebView invocation: `await dikciz.command("activityCancel", fields)`. Headless J
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "activityId": {
@@ -429,15 +619,14 @@ WebView invocation: `await dikciz.command("activityCancel", fields)`. Headless J
       "maxLength": 36
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "activityId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -576,58 +765,58 @@ WebView invocation: `await dikciz.command("addWidget", fields)`. Headless JavaSc
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `components` | No | `array` | `Not declared` | Required for appGroup. Unique Android component strings from dikciz_app_catalogue, in display order. {"minItems": 1, "maxItems": 32} |
 | `packageId` | No | `string` | `Not declared` | Widget-library template package ID from dikciz_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package. {"maxLength": 80} |
-| `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from dikciz_snapshot. {"maximum": 256} |
+| `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from dikciz_snapshot. {"maxLength": 256} |
 | `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
-| `widgetType` | Yes | `string` | `Not declared` | Item type to create: html, appGroup, or scriptDashboard. {"enum": ["html", "appGroup", "scriptDashboard"], "maximum": 256} |
+| `widgetType` | Yes | `string` | `Not declared` | Item type to create: html, appGroup, or scriptDashboard. {"enum": ["html", "appGroup", "scriptDashboard"], "maxLength": 256} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "widgetType": {
+    "components": {
+      "minItems": 1,
+      "maxItems": 32,
+      "description": "Required for appGroup. Unique Android component strings from dikciz_app_catalogue, in display order.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 512
+      }
+    },
+    "packageId": {
+      "description": "Widget-library template package ID from dikciz_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package.",
       "type": "string",
+      "maxLength": 80
+    },
+    "pageId": {
+      "description": "Stable Frecency page ID from dikciz_snapshot.",
+      "type": "string",
+      "maxLength": 256
+    },
+    "title": {
+      "description": "Optional appGroup label. Omit it to use the default label.",
+      "type": "string",
+      "maxLength": 8192
+    },
+    "widgetType": {
       "description": "Item type to create: html, appGroup, or scriptDashboard.",
+      "type": "string",
+      "maxLength": 256,
       "enum": [
         "html",
         "appGroup",
         "scriptDashboard"
-      ],
-      "maximum": 256
-    },
-    "pageId": {
-      "type": "string",
-      "description": "Stable Frecency page ID from dikciz_snapshot.",
-      "maximum": 256
-    },
-    "title": {
-      "type": "string",
-      "description": "Optional appGroup label. Omit it to use the default label.",
-      "maxLength": 8192
-    },
-    "components": {
-      "type": "array",
-      "description": "Required for appGroup. Unique Android component strings from dikciz_app_catalogue, in display order.",
-      "items": {
-        "type": "string",
-        "maxLength": 512
-      },
-      "minItems": 1,
-      "maxItems": 32
-    },
-    "packageId": {
-      "type": "string",
-      "description": "Widget-library template package ID from dikciz_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package.",
-      "maxLength": 80
+      ]
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "widgetType"
   ]
@@ -656,6 +845,10 @@ WebView invocation: `await dikciz.command("agentCardManage", fields)`. Headless 
   "additionalProperties": false,
   "type": "object",
   "properties": {
+    "cardId": {
+      "type": "string",
+      "maxLength": 64
+    },
     "action": {
       "type": "string",
       "enum": [
@@ -663,20 +856,16 @@ WebView invocation: `await dikciz.command("agentCardManage", fields)`. Headless 
         "snooze"
       ]
     },
-    "cardId": {
-      "type": "string",
-      "maxLength": 64
-    },
     "snoozeMinutes": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 60,
       "maximum": 10080,
-      "default": 60
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
@@ -688,7 +877,7 @@ WebView invocation: `await dikciz.command("agentCardManage", fields)`. Headless 
 
 ## dikciz_agent_card_post
 
-Post a structured proactive agent card to the home surface: kind briefing/alert/approval/status, priority low/normal/high/urgent, plain-text title/body, mandatory expiry, optional dedupeKey (re-posting updates your card), and at most 4 allowlisted actions (approve, decline, dismiss, snooze, openPage, launchApp, openUrl https, openMuse with museOpen authority). Cards are data, never HTML or arbitrary intents. Approval cards require approve+decline and only record the owner decision on the change feed. Subject to owner quiet hours, scoped priority cap and per-actor anti-spam rate limits. Explicit command.agentCardPost grant or agentCards.post.
+Post a structured proactive agent card to the home surface: kind briefing/alert/approval/status, priority low/normal/high/urgent, plain-text title/body, mandatory expiry, optional dedupeKey (re-posting updates your card; kind/actions and, for approvals, title/body cannot change on update), and at most 4 allowlisted actions (approve, decline, dismiss, snooze, openPage, launchApp, openUrl https, openMuse with museOpen authority). Cards are data, never HTML or arbitrary intents. Approval cards require approve+decline and only record the owner decision on the change feed; card actions require a real owner touch and cannot be tapped by automation. Subject to owner quiet hours, scoped priority cap and per-actor anti-spam rate limits. Explicit command.agentCardPost grant or agentCards.post.
 
 Ordinary command: `agentCardPost`. [Token scope definitions](token-permissions.md#agentcardpost). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -712,15 +901,25 @@ WebView invocation: `await dikciz.command("agentCardPost", fields)`. Headless Ja
   "additionalProperties": false,
   "type": "object",
   "properties": {
+    "expiresInMinutes": {
+      "default": 1440,
+      "maximum": 10080,
+      "type": "integer",
+      "minimum": 1
+    },
     "kind": {
+      "description": "briefing, alert, approval or status.",
       "type": "string",
-      "maxLength": 16,
-      "description": "briefing, alert, approval or status."
+      "maxLength": 16
+    },
+    "dedupeKey": {
+      "type": "string",
+      "maxLength": 64
     },
     "priority": {
+      "description": "low, normal (default), high or urgent.",
       "type": "string",
-      "maxLength": 8,
-      "description": "low, normal (default), high or urgent."
+      "maxLength": 8
     },
     "title": {
       "type": "string",
@@ -730,30 +929,24 @@ WebView invocation: `await dikciz.command("agentCardPost", fields)`. Headless Ja
       "type": "string",
       "maxLength": 600
     },
-    "dedupeKey": {
-      "type": "string",
-      "maxLength": 64
-    },
-    "expiresInMinutes": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 10080,
-      "default": 1440
-    },
     "actions": {
-      "type": "array",
       "maxItems": 4,
+      "type": "array",
       "items": {
-        "type": "object",
         "additionalProperties": false,
+        "type": "object",
         "properties": {
-          "actionId": {
+          "component": {
             "type": "string",
-            "maxLength": 32
+            "maxLength": 255
           },
           "kind": {
             "type": "string",
             "maxLength": 16
+          },
+          "actionId": {
+            "type": "string",
+            "maxLength": 32
           },
           "label": {
             "type": "string",
@@ -763,18 +956,14 @@ WebView invocation: `await dikciz.command("agentCardPost", fields)`. Headless Ja
             "type": "string",
             "maxLength": 64
           },
-          "component": {
-            "type": "string",
-            "maxLength": 255
-          },
           "url": {
             "type": "string",
             "maxLength": 512
           },
           "snoozeMinutes": {
+            "maximum": 10080,
             "type": "integer",
-            "minimum": 1,
-            "maximum": 10080
+            "minimum": 1
           }
         },
         "required": [
@@ -784,9 +973,9 @@ WebView invocation: `await dikciz.command("agentCardPost", fields)`. Headless Ja
       }
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
@@ -820,22 +1009,22 @@ WebView invocation: `await dikciz.command("agentCardsList", fields)`. Headless J
     "includeResolved": {
       "type": "boolean"
     },
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200,
-      "default": 50
-    },
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": []
@@ -844,7 +1033,7 @@ WebView invocation: `await dikciz.command("agentCardsList", fields)`. Headless J
 
 ## dikciz_agent_cards_policy
 
-Get or set the owner agent-card posting policy: quiet hours (device-local minutes), urgent during quiet hours, maximum active cards, per-actor hourly/daily post caps and the maximum priority scoped actors may post. Set is owner-only in the handler whatever grant is presented; policy is private state outside configuration, backup and sync.
+Get or set the owner agent-card posting policy: quiet hours (device-local minutes), urgent during quiet hours, maximum active cards, per-actor hourly/daily post caps and the maximum priority scoped actors may post. A corrupt policy fails closed and is reported as policyCorrupt; set repairs it. Set is owner-only in the handler whatever grant is presented; policy is private state outside configuration, backup and sync.
 
 Ordinary command: `agentCardsPolicy`. [Token scope definitions](token-permissions.md#agentcardspolicy). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -870,6 +1059,33 @@ WebView invocation: `await dikciz.command("agentCardsPolicy", fields)`. Headless
   "additionalProperties": false,
   "type": "object",
   "properties": {
+    "scopedMaximumPriority": {
+      "type": "string",
+      "maxLength": 8
+    },
+    "quietEndMinute": {
+      "maximum": 1439,
+      "type": "integer",
+      "minimum": 0
+    },
+    "maximumActiveCards": {
+      "maximum": 100,
+      "type": "integer",
+      "minimum": 1
+    },
+    "quietStartMinute": {
+      "maximum": 1439,
+      "type": "integer",
+      "minimum": 0
+    },
+    "maximumPostsPerDay": {
+      "maximum": 1440,
+      "type": "integer",
+      "minimum": 1
+    },
+    "urgentDuringQuietHours": {
+      "type": "boolean"
+    },
     "action": {
       "type": "string",
       "enum": [
@@ -880,42 +1096,15 @@ WebView invocation: `await dikciz.command("agentCardsPolicy", fields)`. Headless
     "quietHoursEnabled": {
       "type": "boolean"
     },
-    "quietStartMinute": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 1439
-    },
-    "quietEndMinute": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 1439
-    },
-    "urgentDuringQuietHours": {
-      "type": "boolean"
-    },
-    "maximumActiveCards": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 100
-    },
     "maximumPostsPerHour": {
+      "maximum": 240,
       "type": "integer",
-      "minimum": 1,
-      "maximum": 240
-    },
-    "maximumPostsPerDay": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 1440
-    },
-    "scopedMaximumPriority": {
-      "type": "string",
-      "maxLength": 8
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
@@ -944,37 +1133,37 @@ WebView invocation: `await dikciz.command("androidApiCallback", fields)`. Headle
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "className": {
+    "constructor": {
+      "description": "Exact SDK constructor id, defaults to new().",
       "type": "string",
-      "maxLength": 256,
-      "description": "Exact public className from androidApiDiscover."
+      "maxLength": 2048
+    },
+    "className": {
+      "description": "Exact public className from androidApiDiscover.",
+      "type": "string",
+      "maxLength": 256
     },
     "returns": {
       "type": "object"
     },
-    "constructor": {
-      "type": "string",
-      "maxLength": 2048,
-      "description": "Exact SDK constructor id, defaults to new()."
-    },
     "arguments": {
-      "type": "array",
       "maxItems": 64,
-      "items": {},
-      "description": "Required ordered arguments, including explicit nulls. Use {objectRef:ID}, {className:SDK_CLASS}, {bytesBase64:BASE64}, {long:DECIMAL} or {arrayType:SDK_TYPE,values:[...]}. No inferred overloads or nested calls."
+      "description": "Required ordered arguments, including explicit nulls. Use {objectRef:ID}, {className:SDK_CLASS}, {bytesBase64:BASE64}, {long:DECIMAL} or {arrayType:SDK_TYPE,values:[...]}. No inferred overloads or nested calls.",
+      "type": "array",
+      "items": {}
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "className"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -998,38 +1187,38 @@ WebView invocation: `await dikciz.command("androidApiDiscover", fields)`. Headle
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200,
-      "default": 50
-    },
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
-    },
-    "className": {
-      "type": "string",
-      "maxLength": 256,
-      "description": "Optional exact class, otherwise list classes."
+      "type": "integer",
+      "minimum": 0
     },
     "query": {
+      "description": "Case-insensitive literal class/member filter.",
       "type": "string",
-      "maxLength": 256,
-      "description": "Case-insensitive literal class/member filter."
+      "maxLength": 256
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
+    },
+    "className": {
+      "description": "Optional exact class, otherwise list classes.",
+      "type": "string",
+      "maxLength": 256
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -1056,49 +1245,50 @@ WebView invocation: `await dikciz.command("androidApiInvoke", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "className": {
+    "idempotencyKey": {
+      "description": "Unique process-scoped key. Same payload returns its original result; changed payload fails. For durable submission use jobStart.",
       "type": "string",
-      "maxLength": 256,
-      "description": "Exact public className from androidApiDiscover."
+      "maxLength": 80
     },
     "member": {
+      "description": "Exact discovered overload id, including parameter types. Constructors use new(...); fields use field:NAME.",
       "type": "string",
-      "maxLength": 2048,
-      "description": "Exact discovered overload id, including parameter types. Constructors use new(...); fields use field:NAME."
+      "maxLength": 2048
     },
-    "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 300000,
-      "default": 30000
-    },
-    "thread": {
+    "className": {
+      "description": "Exact public className from androidApiDiscover.",
       "type": "string",
-      "maxLength": 16,
-      "description": "auto, main or background. Auto follows SDK MainThread/UiThread annotations."
-    },
-    "target": {
-      "type": "string",
-      "maxLength": 256,
-      "description": "Omit for constructors and static members. Otherwise context, activity, service:NAME or an objectRef from a previous result."
+      "maxLength": 256
     },
     "arguments": {
-      "type": "array",
       "maxItems": 64,
-      "items": {},
-      "description": "Required ordered arguments, including explicit nulls. Use {objectRef:ID}, {className:SDK_CLASS}, {bytesBase64:BASE64}, {long:DECIMAL} or {arrayType:SDK_TYPE,values:[...]}. No inferred overloads or nested calls."
+      "description": "Required ordered arguments, including explicit nulls. Use {objectRef:ID}, {className:SDK_CLASS}, {bytesBase64:BASE64}, {long:DECIMAL} or {arrayType:SDK_TYPE,values:[...]}. No inferred overloads or nested calls.",
+      "type": "array",
+      "items": {}
     },
-    "idempotencyKey": {
+    "timeoutMilliseconds": {
+      "default": 30000,
+      "maximum": 300000,
+      "type": "integer",
+      "minimum": 1
+    },
+    "thread": {
+      "description": "auto, main or background. Auto follows SDK MainThread/UiThread annotations.",
       "type": "string",
-      "maxLength": 80,
-      "description": "Unique process-scoped key. Same payload returns its original result; changed payload fails. For durable submission use jobStart."
+      "maxLength": 16
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "target": {
+      "description": "Omit for constructors and static members. Otherwise context, activity, service:NAME or an objectRef from a previous result.",
+      "type": "string",
+      "maxLength": 256
     }
   },
   "required": [
@@ -1106,8 +1296,7 @@ WebView invocation: `await dikciz.command("androidApiInvoke", fields)`. Headless
     "member",
     "arguments",
     "idempotencyKey"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -1131,38 +1320,38 @@ WebView invocation: `await dikciz.command("androidApiObjects", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
+    "afterSequence": {
+      "maximum": 9007199254740991,
       "type": "integer",
-      "minimum": 1,
-      "maximum": 200,
-      "default": 50
-    },
-    "offset": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 1000000,
-      "default": 0
+      "minimum": 0
     },
     "objectRef": {
+      "description": "Optional callback handle.",
       "type": "string",
-      "maxLength": 256,
-      "description": "Optional callback handle."
+      "maxLength": 256
     },
-    "afterSequence": {
+    "offset": {
+      "default": 0,
+      "maximum": 1000000,
       "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991
+      "minimum": 0
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -1188,52 +1377,52 @@ WebView invocation: `await dikciz.command("androidApiRead", fields)`. Headless J
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "className": {
-      "type": "string",
-      "maxLength": 256,
-      "description": "Exact public className from androidApiDiscover."
-    },
     "member": {
+      "description": "Exact discovered overload id, including parameter types. Constructors use new(...); fields use field:NAME.",
       "type": "string",
-      "maxLength": 2048,
-      "description": "Exact discovered overload id, including parameter types. Constructors use new(...); fields use field:NAME."
+      "maxLength": 2048
     },
-    "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 300000,
-      "default": 30000
-    },
-    "thread": {
+    "className": {
+      "description": "Exact public className from androidApiDiscover.",
       "type": "string",
-      "maxLength": 16,
-      "description": "auto, main or background. Auto follows SDK MainThread/UiThread annotations."
-    },
-    "target": {
-      "type": "string",
-      "maxLength": 256,
-      "description": "Omit for constructors and static members. Otherwise context, activity, service:NAME or an objectRef from a previous result."
+      "maxLength": 256
     },
     "arguments": {
-      "type": "array",
       "maxItems": 64,
-      "items": {},
-      "description": "Required ordered arguments, including explicit nulls. Use {objectRef:ID}, {className:SDK_CLASS}, {bytesBase64:BASE64}, {long:DECIMAL} or {arrayType:SDK_TYPE,values:[...]}. No inferred overloads or nested calls."
+      "description": "Required ordered arguments, including explicit nulls. Use {objectRef:ID}, {className:SDK_CLASS}, {bytesBase64:BASE64}, {long:DECIMAL} or {arrayType:SDK_TYPE,values:[...]}. No inferred overloads or nested calls.",
+      "type": "array",
+      "items": {}
+    },
+    "timeoutMilliseconds": {
+      "default": 30000,
+      "maximum": 300000,
+      "type": "integer",
+      "minimum": 1
+    },
+    "thread": {
+      "description": "auto, main or background. Auto follows SDK MainThread/UiThread annotations.",
+      "type": "string",
+      "maxLength": 16
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "target": {
+      "description": "Omit for constructors and static members. Otherwise context, activity, service:NAME or an objectRef from a previous result.",
+      "type": "string",
+      "maxLength": 256
     }
   },
   "required": [
     "className",
     "member",
     "arguments"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -1255,27 +1444,27 @@ WebView invocation: `await dikciz.command("androidApiRelease", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "objectRef": {
+      "description": "Object handle.",
       "type": "string",
-      "maxLength": 256,
-      "description": "Object handle."
+      "maxLength": 256
     },
     "close": {
-      "type": "boolean",
-      "default": false
+      "default": false,
+      "type": "boolean"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "objectRef"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -1297,23 +1486,23 @@ WebView invocation: `await dikciz.command("apkInstall", fields)`. Headless JavaS
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "path": {
-      "type": "string",
-      "description": "Absolute filesystem path, using Android permissions granted to Frecency."
+      "description": "Absolute filesystem path, using Android permissions granted to Frecency.",
+      "type": "string"
     },
     "sha256": {
-      "type": "string",
-      "description": "Optional expected SHA-256 of the complete APK, exactly 64 hex digits."
+      "description": "Optional expected SHA-256 of the complete APK, exactly 64 hex digits.",
+      "type": "string"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "path"
   ]
@@ -1337,23 +1526,23 @@ WebView invocation: `await dikciz.command("apkInstallCancel", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "sessionId": {
+      "maximum": 2147483647,
       "type": "integer",
-      "minimum": 1,
-      "maximum": 2147483647
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "sessionId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -1374,42 +1563,42 @@ WebView invocation: `await dikciz.command("apkInstallSet", fields)`. Headless Ja
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "apks": {
-      "type": "array",
       "minItems": 1,
       "maxItems": 32,
+      "type": "array",
       "items": {
+        "additionalProperties": false,
         "type": "object",
         "properties": {
           "path": {
-            "type": "string",
             "minLength": 1,
+            "type": "string",
             "maxLength": 4096
           },
           "sha256": {
-            "type": "string",
             "minLength": 1,
+            "type": "string",
             "maxLength": 64
           }
         },
         "required": [
           "path"
-        ],
-        "additionalProperties": false
+        ]
       }
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "apks"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -1430,19 +1619,19 @@ WebView invocation: `await dikciz.command("apkInstallStatus", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "sessionId": {
-      "type": "integer",
-      "description": "Install session ID returned by dikciz_apk_install."
+      "description": "Install session ID returned by dikciz_apk_install.",
+      "type": "integer"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "sessionId"
   ]
@@ -1459,20 +1648,26 @@ WebView invocation: `await dikciz.command("appAction", fields)`. Headless JavaSc
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `action` | Yes | `string` | `Not declared` | One of launch, addShortcut, appInfo, uninstall, forceStop. {"enum": ["launch", "addShortcut", "appInfo", "uninstall", "forceStop"], "maximum": 32} |
+| `action` | Yes | `string` | `Not declared` | One of launch, addShortcut, appInfo, uninstall, forceStop. {"enum": ["launch", "addShortcut", "appInfo", "uninstall", "forceStop"], "maxLength": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `component` | Yes | `string` | `Not declared` | Flattened Android component from dikciz_app_catalogue, such as com.example/com.example.MainActivity. {"maximum": 512} |
+| `component` | Yes | `string` | `Not declared` | Flattened Android component from dikciz_app_catalogue, such as com.example/com.example.MainActivity. {"maxLength": 512} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "action": {
+    "component": {
+      "description": "Flattened Android component from dikciz_app_catalogue, such as com.example/com.example.MainActivity.",
       "type": "string",
+      "maxLength": 512
+    },
+    "action": {
       "description": "One of launch, addShortcut, appInfo, uninstall, forceStop.",
-      "maximum": 32,
+      "type": "string",
+      "maxLength": 32,
       "enum": [
         "launch",
         "addShortcut",
@@ -1481,18 +1676,12 @@ WebView invocation: `await dikciz.command("appAction", fields)`. Headless JavaSc
         "forceStop"
       ]
     },
-    "component": {
-      "type": "string",
-      "description": "Flattened Android component from dikciz_app_catalogue, such as com.example/com.example.MainActivity.",
-      "maximum": 512
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "action",
     "component"
@@ -1502,7 +1691,7 @@ WebView invocation: `await dikciz.command("appAction", fields)`. Headless JavaSc
 
 ## dikciz_app_catalogue
 
-List the launcher app catalogue with stable semantic IDs, human labels, package names, and components, plus the supported app actions. Optional query filters on label and package name; with usage authority, query matches rank by text-match quality then frecency. offset/limit page the result (follow nextOffset while hasMore); entryCount is the full match count. sort is label (default), foreground (descending foregroundMilliseconds over windowDays, default 7; falls back to label order with null values when usage access is missing) or frecency (model score with frecencyScore per entry; needs explicit command.appCatalogue.sort.frecency, command.appCatalogue, or apps.read.v3). Hidden apps are excluded unless includeHidden is true, which needs frecency/hidden authority (apps.read.v3, launcher.read.v3, launcher.edit.v4, command.frecencyGet or command.appCatalogue); entries then carry hidden flags. Hide is presentation, not access control.
+List the launcher app catalogue with stable semantic IDs, human labels, package names, and components, plus the supported app actions. Optional query filters on label and package name; with usage authority, query matches rank by text-match quality then frecency. offset/limit page the result (follow nextOffset while hasMore); entryCount is the full match count. sort is label (default), foreground (descending foregroundMilliseconds over windowDays, default 7; falls back to label order with null values when usage access is missing) or frecency (pins first in config order, then model score with frecencyScore per entry, excluded packages removed; needs explicit command.appCatalogue.sort.frecency, command.appCatalogue, or apps.read.v3; non-owner scores are rounded to two decimals). Hidden apps are excluded unless includeHidden is true, which needs frecency/hidden authority (apps.read.v3, launcher.read.v3, launcher.edit.v4, command.frecencyGet, command.appCatalogue or command.configGet); entries then carry hidden flags. Hide is presentation, not access control.
 
 Ordinary command: `appCatalogue`. [Token scope definitions](token-permissions.md#appcatalogue). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -1592,29 +1781,29 @@ WebView invocation: `await dikciz.command("appIcon", fields)`. Headless JavaScri
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "component": {
-      "type": "string",
       "description": "Exact launchable component from appCatalogue.",
+      "type": "string",
       "maxLength": 512
     },
     "sizePixels": {
-      "type": "integer",
-      "minimum": 16,
+      "default": 64,
       "maximum": 128,
-      "default": 64
+      "type": "integer",
+      "minimum": 16
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "component"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -1641,30 +1830,30 @@ WebView invocation: `await dikciz.command("appShortcuts", fields)`. Headless Jav
   "additionalProperties": false,
   "type": "object",
   "properties": {
-    "packageName": {
-      "type": "string",
-      "maxLength": 255
+    "offset": {
+      "default": 0,
+      "maximum": 1000000,
+      "type": "integer",
+      "minimum": 0
     },
     "query": {
       "type": "string",
       "maxLength": 128
     },
     "limit": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 50,
       "maximum": 200,
-      "default": 50
-    },
-    "offset": {
       "type": "integer",
-      "minimum": 0,
-      "maximum": 1000000,
-      "default": 0
+      "minimum": 1
+    },
+    "packageName": {
+      "type": "string",
+      "maxLength": 255
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": []
@@ -1673,7 +1862,7 @@ WebView invocation: `await dikciz.command("appShortcuts", fields)`. Headless Jav
 
 ## dikciz_assistant_library
 
-Discover owner and bundled skills, agents and rules. list returns metadata. loadSkill uses an exact enabled skill name and returns its Markdown, directory and revision. read uses a relative path for exact UTF-8 files. Instructions reload between chat rounds and cannot raise tool permissions.
+Discover owner and bundled skills, agents and rules. list returns metadata. loadSkill uses an exact enabled skill name and returns its Markdown, directory and revision. read uses a relative path for exact UTF-8 files. Instructions are read fresh by external agent sessions and cannot raise tool permissions.
 
 Ordinary command: `assistantLibrary`. [Token scope definitions](token-permissions.md#assistantlibrary). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -1690,8 +1879,18 @@ WebView invocation: `await dikciz.command("assistantLibrary", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "path": {
+      "type": "string",
+      "maxLength": 1024
+    },
+    "name": {
+      "description": "Exact skill name. Required for loadSkill.",
+      "type": "string",
+      "maxLength": 64
+    },
     "action": {
       "type": "string",
       "enum": [
@@ -1701,31 +1900,21 @@ WebView invocation: `await dikciz.command("assistantLibrary", fields)`. Headless
         "loadSkill"
       ]
     },
-    "name": {
-      "type": "string",
-      "maxLength": 64,
-      "description": "Exact skill name. Required for loadSkill."
-    },
-    "path": {
-      "type": "string",
-      "maxLength": 1024
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "action"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
 ## dikciz_assistant_library_manage
 
-Atomically save, enable, disable or delete one assistant instruction. Requires expectedRevision from assistantLibrary read; empty string means create only. save requires text; setEnabled requires enabled. Disabling renames to .disabled. Delete preserves support files. Bundled instructions are immutable; copy to an owner path to customize. Rule and skill catalogs reload between model rounds; named agents reload on their next turn. Instructions cannot elevate permissions.
+Atomically save, enable, disable or delete one assistant instruction. Requires expectedRevision from assistantLibrary read; empty string means create only. save requires text; setEnabled requires enabled. Disabling renames to .disabled. Delete preserves support files. Bundled instructions are immutable; copy to an owner path to customize. Rule and skill catalogs are read fresh by external agent sessions. Instructions cannot elevate permissions.
 
 Ordinary command: `assistantLibraryManage`. [Token scope definitions](token-permissions.md#assistantlibrarymanage). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -1744,8 +1933,13 @@ WebView invocation: `await dikciz.command("assistantLibraryManage", fields)`. He
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "path": {
+      "type": "string",
+      "maxLength": 1024
+    },
     "action": {
       "type": "string",
       "enum": [
@@ -1753,10 +1947,6 @@ WebView invocation: `await dikciz.command("assistantLibraryManage", fields)`. He
         "setEnabled",
         "delete"
       ]
-    },
-    "path": {
-      "type": "string",
-      "maxLength": 1024
     },
     "text": {
       "type": "string",
@@ -1770,17 +1960,16 @@ WebView invocation: `await dikciz.command("assistantLibraryManage", fields)`. He
       "type": "boolean"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "action",
     "path",
     "expectedRevision"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -1802,6 +1991,7 @@ WebView invocation: `await dikciz.command("assistantLibraryValidate", fields)`. 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "path": {
@@ -1813,16 +2003,15 @@ WebView invocation: `await dikciz.command("assistantLibraryValidate", fields)`. 
       "maxLength": 65536
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "path",
     "text"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -1844,28 +2033,28 @@ WebView invocation: `await dikciz.command("audioDevices", fields)`. Headless Jav
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200,
-      "default": 50
-    },
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -1893,8 +2082,28 @@ WebView invocation: `await dikciz.command("audioPlayback", fields)`. Headless Ja
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "path": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "outputDeviceId": {
+      "maximum": 2147483647,
+      "type": "integer",
+      "minimum": 0
+    },
+    "loop": {
+      "default": false,
+      "type": "boolean"
+    },
+    "maximumDurationMilliseconds": {
+      "default": 3600000,
+      "maximum": 86400000,
+      "type": "integer",
+      "minimum": 1
+    },
     "action": {
       "type": "string",
       "enum": [
@@ -1908,50 +2117,30 @@ WebView invocation: `await dikciz.command("audioPlayback", fields)`. Headless Ja
       ],
       "maxLength": 16
     },
+    "volumePercent": {
+      "default": 100,
+      "maximum": 100,
+      "type": "integer",
+      "minimum": 0
+    },
     "sessionId": {
       "type": "string",
       "maxLength": 36
     },
-    "path": {
-      "type": "string",
-      "maxLength": 4096
-    },
-    "volumePercent": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 100,
-      "default": 100
-    },
     "positionMilliseconds": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 86400000
-    },
-    "outputDeviceId": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 2147483647
-    },
-    "maximumDurationMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
       "maximum": 86400000,
-      "default": 3600000
-    },
-    "loop": {
-      "type": "boolean",
-      "default": false
+      "type": "integer",
+      "minimum": 0
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "action"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -1967,30 +2156,30 @@ WebView invocation: `await dikciz.command("automationDispatch", fields)`. Headle
 | --- | --- | --- | --- | --- |
 | `actions` | Yes | `array` | `Not declared` | Non-empty typed action array shared by Lua and HTML widgets. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `sourceWidgetAddress` | Yes | `string` | `Not declared` | Stable source HTML widget address in 1H2V-widget-id form. {"maximum": 256} |
+| `sourceWidgetAddress` | Yes | `string` | `Not declared` | Stable source HTML widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "sourceWidgetAddress": {
-      "type": "string",
-      "description": "Stable source HTML widget address in 1H2V-widget-id form.",
-      "maximum": 256
-    },
     "actions": {
-      "type": "array",
-      "description": "Non-empty typed action array shared by Lua and HTML widgets."
+      "description": "Non-empty typed action array shared by Lua and HTML widgets.",
+      "type": "array"
+    },
+    "sourceWidgetAddress": {
+      "description": "Stable source HTML widget address in 1H2V-widget-id form.",
+      "type": "string",
+      "maxLength": 256
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "sourceWidgetAddress",
     "actions"
@@ -2021,21 +2210,30 @@ WebView invocation: `await dikciz.command("automationHistory", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200
+    "traceId": {
+      "type": "string",
+      "maxLength": 36
+    },
+    "recordId": {
+      "type": "string",
+      "maxLength": 36
     },
     "offset": {
+      "maximum": 1000000,
       "type": "integer",
-      "minimum": 0,
-      "maximum": 1000000
+      "minimum": 0
     },
     "kind": {
       "type": "string",
       "maxLength": 160
+    },
+    "limit": {
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
     },
     "name": {
       "type": "string",
@@ -2045,22 +2243,13 @@ WebView invocation: `await dikciz.command("automationHistory", fields)`. Headles
       "type": "string",
       "maxLength": 160
     },
-    "traceId": {
-      "type": "string",
-      "maxLength": 36
-    },
-    "recordId": {
-      "type": "string",
-      "maxLength": 36
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -2081,6 +2270,7 @@ WebView invocation: `await dikciz.command("automationHistoryEvent", fields)`. He
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "recordId": {
@@ -2088,15 +2278,14 @@ WebView invocation: `await dikciz.command("automationHistoryEvent", fields)`. He
       "maxLength": 36
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "recordId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -2117,6 +2306,7 @@ WebView invocation: `await dikciz.command("automationRuleDelete", fields)`. Head
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "id": {
@@ -2124,15 +2314,14 @@ WebView invocation: `await dikciz.command("automationRuleDelete", fields)`. Head
       "maxLength": 80
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "id"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -2154,73 +2343,26 @@ WebView invocation: `await dikciz.command("automationRulePreview", fields)`. Hea
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "rule": {
-      "type": "object",
       "additionalProperties": false,
+      "type": "object",
       "required": [
         "title",
         "event",
         "commands"
       ],
       "properties": {
-        "id": {
-          "type": "string",
-          "maxLength": 80,
-          "description": "Omit to create. Existing visual rule ID to update."
-        },
-        "title": {
-          "type": "string",
-          "maxLength": 120,
-          "minLength": 1
-        },
-        "enabled": {
-          "type": "boolean",
-          "default": false
-        },
-        "event": {
-          "type": "string",
-          "maxLength": 32,
-          "enum": [
-            "custom",
-            "time",
-            "battery",
-            "charging",
-            "alarm",
-            "location",
-            "sensor"
-          ]
-        },
-        "customEventName": {
-          "type": "string",
-          "maxLength": 128,
-          "description": "Required for event=custom."
-        },
-        "minimumIntervalMilliseconds": {
-          "type": "integer",
-          "minimum": 1000,
-          "maximum": 86400000,
-          "default": 60000
-        },
-        "alarmIntervalMilliseconds": {
-          "type": "integer",
-          "minimum": 1000,
-          "maximum": 86400000,
-          "default": 60000
-        },
         "sensorType": {
-          "type": "integer",
-          "minimum": 1,
           "maximum": 2147483647,
-          "description": "Required for event=sensor. Android sensor type, not inventory ID."
-        },
-        "conditionField": {
-          "type": "string",
-          "maxLength": 64,
-          "description": "One top-level event payload key. Required unless conditionOperator=always."
+          "description": "Required for event=sensor. Android sensor type, not inventory ID.",
+          "type": "integer",
+          "minimum": 1
         },
         "conditionOperator": {
+          "default": "always",
           "type": "string",
           "maxLength": 16,
           "enum": [
@@ -2231,8 +2373,13 @@ WebView invocation: `await dikciz.command("automationRulePreview", fields)`. Hea
             "lt",
             "lte",
             "ne"
-          ],
-          "default": "always"
+          ]
+        },
+        "alarmIntervalMilliseconds": {
+          "default": 60000,
+          "maximum": 86400000,
+          "type": "integer",
+          "minimum": 1000
         },
         "conditionValue": {
           "oneOf": [
@@ -2248,62 +2395,107 @@ WebView invocation: `await dikciz.command("automationRulePreview", fields)`. Hea
             }
           ]
         },
+        "id": {
+          "description": "Omit to create. Existing visual rule ID to update.",
+          "type": "string",
+          "maxLength": 80
+        },
+        "customEventName": {
+          "description": "Required for event=custom.",
+          "type": "string",
+          "maxLength": 128
+        },
+        "title": {
+          "minLength": 1,
+          "type": "string",
+          "maxLength": 120
+        },
+        "event": {
+          "type": "string",
+          "maxLength": 32,
+          "enum": [
+            "custom",
+            "time",
+            "battery",
+            "charging",
+            "alarm",
+            "location",
+            "sensor",
+            "connectivity",
+            "screen",
+            "userPresent",
+            "packageChanged",
+            "interruptionFilter",
+            "bluetoothState",
+            "ringerMode",
+            "powerSaveMode",
+            "nightMode",
+            "profileChanged",
+            "contextModeChanged",
+            "notificationPosted",
+            "notificationRemoved"
+          ]
+        },
+        "enabled": {
+          "default": false,
+          "type": "boolean"
+        },
+        "minimumIntervalMilliseconds": {
+          "default": 60000,
+          "maximum": 86400000,
+          "type": "integer",
+          "minimum": 1000
+        },
+        "conditionField": {
+          "description": "One top-level event payload key. Required unless conditionOperator=always.",
+          "type": "string",
+          "maxLength": 64
+        },
         "commands": {
-          "type": "array",
           "minItems": 1,
           "maxItems": 8,
+          "type": "array",
           "items": {
             "oneOf": [
               {
-                "type": "object",
                 "additionalProperties": false,
+                "type": "object",
                 "properties": {
-                  "text": {
+                  "modeId": {
                     "type": "string",
-                    "maxLength": 2000
+                    "maxLength": 80
                   },
                   "type": {
+                    "const": "contextModeActivate",
                     "type": "string",
-                    "maxLength": 64,
-                    "const": "speechSpeak"
+                    "maxLength": 64
                   }
                 },
                 "required": [
-                  "type",
-                  "text"
+                  "type"
                 ]
               },
               {
-                "type": "object",
                 "additionalProperties": false,
+                "type": "object",
                 "properties": {
                   "durationMilliseconds": {
+                    "maximum": 604800000,
                     "type": "integer",
-                    "minimum": 1,
-                    "maximum": 5000,
-                    "description": "On only: automatically request torch off after this duration, independent of WebView timers."
+                    "minimum": 1000
                   },
                   "action": {
                     "type": "string",
                     "maxLength": 16,
-                    "description": "status, on or off."
-                  },
-                  "cameraId": {
-                    "type": "string",
-                    "maxLength": 128,
-                    "description": "Flash-capable camera ID; status defaults to all flash cameras."
-                  },
-                  "timeoutMilliseconds": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 5000,
-                    "default": 1000,
-                    "description": "Status callback wait only."
+                    "enum": [
+                      "dismiss",
+                      "snooze"
+                    ]
                   },
                   "type": {
+                    "const": "notificationManage",
                     "type": "string",
-                    "maxLength": 64,
-                    "const": "torchControl"
+                    "maxLength": 64
                   }
                 },
                 "required": [
@@ -2312,55 +2504,169 @@ WebView invocation: `await dikciz.command("automationRulePreview", fields)`. Hea
                 ]
               },
               {
-                "type": "object",
                 "additionalProperties": false,
+                "type": "object",
                 "properties": {
-                  "action": {
+                  "profileId": {
                     "type": "string",
-                    "maxLength": 16,
-                    "description": "status, vibrate, waveform, effect or cancel."
-                  },
-                  "durationMilliseconds": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 10000,
-                    "default": 250
-                  },
-                  "amplitude": {
-                    "type": "integer",
-                    "minimum": -1,
-                    "maximum": 255,
-                    "default": -1
-                  },
-                  "timingsMilliseconds": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 10000
-                    },
-                    "minItems": 1,
-                    "maxItems": 64
-                  },
-                  "amplitudes": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer",
-                      "minimum": -1,
-                      "maximum": 255
-                    },
-                    "minItems": 1,
-                    "maxItems": 64
-                  },
-                  "effect": {
-                    "type": "string",
-                    "maxLength": 16,
-                    "description": "click, doubleClick, heavyClick or tick. Android may use its predefined fallback."
+                    "maxLength": 80
                   },
                   "type": {
+                    "const": "profileSwitch",
                     "type": "string",
-                    "maxLength": 64,
-                    "const": "vibrationControl"
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "type",
+                  "profileId"
+                ]
+              },
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "properties": {
+                  "pageId": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "type": {
+                    "const": "selectPage",
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "type",
+                  "pageId"
+                ]
+              },
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "type": {
+                    "const": "speechSpeak",
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "type",
+                  "text"
+                ]
+              },
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "properties": {
+                  "themeId": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "type": {
+                    "const": "themeApply",
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "type",
+                  "themeId"
+                ]
+              },
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "properties": {
+                  "durationMilliseconds": {
+                    "maximum": 5000,
+                    "description": "On only: automatically request torch off after this duration, independent of WebView timers.",
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "cameraId": {
+                    "description": "Flash-capable camera ID; status defaults to all flash cameras.",
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "action": {
+                    "description": "status, on or off.",
+                    "type": "string",
+                    "maxLength": 16
+                  },
+                  "timeoutMilliseconds": {
+                    "default": 1000,
+                    "maximum": 5000,
+                    "description": "Status callback wait only.",
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "type": {
+                    "const": "torchControl",
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "type",
+                  "action"
+                ]
+              },
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "properties": {
+                  "durationMilliseconds": {
+                    "default": 250,
+                    "maximum": 10000,
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "amplitudes": {
+                    "minItems": 1,
+                    "maxItems": 64,
+                    "type": "array",
+                    "items": {
+                      "maximum": 255,
+                      "type": "integer",
+                      "minimum": -1
+                    }
+                  },
+                  "amplitude": {
+                    "default": -1,
+                    "maximum": 255,
+                    "type": "integer",
+                    "minimum": -1
+                  },
+                  "effect": {
+                    "description": "click, doubleClick, heavyClick or tick. Android may use its predefined fallback.",
+                    "type": "string",
+                    "maxLength": 16
+                  },
+                  "action": {
+                    "description": "status, vibrate, waveform, effect or cancel.",
+                    "type": "string",
+                    "maxLength": 16
+                  },
+                  "timingsMilliseconds": {
+                    "minItems": 1,
+                    "maxItems": 64,
+                    "type": "array",
+                    "items": {
+                      "maximum": 10000,
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "type": {
+                    "const": "vibrationControl",
+                    "type": "string",
+                    "maxLength": 64
                   }
                 },
                 "required": [
@@ -2377,15 +2683,14 @@ WebView invocation: `await dikciz.command("automationRulePreview", fields)`. Hea
       "type": "object"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "rule"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -2406,73 +2711,26 @@ WebView invocation: `await dikciz.command("automationRuleSave", fields)`. Headle
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "rule": {
-      "type": "object",
       "additionalProperties": false,
+      "type": "object",
       "required": [
         "title",
         "event",
         "commands"
       ],
       "properties": {
-        "id": {
-          "type": "string",
-          "maxLength": 80,
-          "description": "Omit to create. Existing visual rule ID to update."
-        },
-        "title": {
-          "type": "string",
-          "maxLength": 120,
-          "minLength": 1
-        },
-        "enabled": {
-          "type": "boolean",
-          "default": false
-        },
-        "event": {
-          "type": "string",
-          "maxLength": 32,
-          "enum": [
-            "custom",
-            "time",
-            "battery",
-            "charging",
-            "alarm",
-            "location",
-            "sensor"
-          ]
-        },
-        "customEventName": {
-          "type": "string",
-          "maxLength": 128,
-          "description": "Required for event=custom."
-        },
-        "minimumIntervalMilliseconds": {
-          "type": "integer",
-          "minimum": 1000,
-          "maximum": 86400000,
-          "default": 60000
-        },
-        "alarmIntervalMilliseconds": {
-          "type": "integer",
-          "minimum": 1000,
-          "maximum": 86400000,
-          "default": 60000
-        },
         "sensorType": {
-          "type": "integer",
-          "minimum": 1,
           "maximum": 2147483647,
-          "description": "Required for event=sensor. Android sensor type, not inventory ID."
-        },
-        "conditionField": {
-          "type": "string",
-          "maxLength": 64,
-          "description": "One top-level event payload key. Required unless conditionOperator=always."
+          "description": "Required for event=sensor. Android sensor type, not inventory ID.",
+          "type": "integer",
+          "minimum": 1
         },
         "conditionOperator": {
+          "default": "always",
           "type": "string",
           "maxLength": 16,
           "enum": [
@@ -2483,8 +2741,13 @@ WebView invocation: `await dikciz.command("automationRuleSave", fields)`. Headle
             "lt",
             "lte",
             "ne"
-          ],
-          "default": "always"
+          ]
+        },
+        "alarmIntervalMilliseconds": {
+          "default": 60000,
+          "maximum": 86400000,
+          "type": "integer",
+          "minimum": 1000
         },
         "conditionValue": {
           "oneOf": [
@@ -2500,62 +2763,107 @@ WebView invocation: `await dikciz.command("automationRuleSave", fields)`. Headle
             }
           ]
         },
+        "id": {
+          "description": "Omit to create. Existing visual rule ID to update.",
+          "type": "string",
+          "maxLength": 80
+        },
+        "customEventName": {
+          "description": "Required for event=custom.",
+          "type": "string",
+          "maxLength": 128
+        },
+        "title": {
+          "minLength": 1,
+          "type": "string",
+          "maxLength": 120
+        },
+        "event": {
+          "type": "string",
+          "maxLength": 32,
+          "enum": [
+            "custom",
+            "time",
+            "battery",
+            "charging",
+            "alarm",
+            "location",
+            "sensor",
+            "connectivity",
+            "screen",
+            "userPresent",
+            "packageChanged",
+            "interruptionFilter",
+            "bluetoothState",
+            "ringerMode",
+            "powerSaveMode",
+            "nightMode",
+            "profileChanged",
+            "contextModeChanged",
+            "notificationPosted",
+            "notificationRemoved"
+          ]
+        },
+        "enabled": {
+          "default": false,
+          "type": "boolean"
+        },
+        "minimumIntervalMilliseconds": {
+          "default": 60000,
+          "maximum": 86400000,
+          "type": "integer",
+          "minimum": 1000
+        },
+        "conditionField": {
+          "description": "One top-level event payload key. Required unless conditionOperator=always.",
+          "type": "string",
+          "maxLength": 64
+        },
         "commands": {
-          "type": "array",
           "minItems": 1,
           "maxItems": 8,
+          "type": "array",
           "items": {
             "oneOf": [
               {
-                "type": "object",
                 "additionalProperties": false,
+                "type": "object",
                 "properties": {
-                  "text": {
+                  "modeId": {
                     "type": "string",
-                    "maxLength": 2000
+                    "maxLength": 80
                   },
                   "type": {
+                    "const": "contextModeActivate",
                     "type": "string",
-                    "maxLength": 64,
-                    "const": "speechSpeak"
+                    "maxLength": 64
                   }
                 },
                 "required": [
-                  "type",
-                  "text"
+                  "type"
                 ]
               },
               {
-                "type": "object",
                 "additionalProperties": false,
+                "type": "object",
                 "properties": {
                   "durationMilliseconds": {
+                    "maximum": 604800000,
                     "type": "integer",
-                    "minimum": 1,
-                    "maximum": 5000,
-                    "description": "On only: automatically request torch off after this duration, independent of WebView timers."
+                    "minimum": 1000
                   },
                   "action": {
                     "type": "string",
                     "maxLength": 16,
-                    "description": "status, on or off."
-                  },
-                  "cameraId": {
-                    "type": "string",
-                    "maxLength": 128,
-                    "description": "Flash-capable camera ID; status defaults to all flash cameras."
-                  },
-                  "timeoutMilliseconds": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 5000,
-                    "default": 1000,
-                    "description": "Status callback wait only."
+                    "enum": [
+                      "dismiss",
+                      "snooze"
+                    ]
                   },
                   "type": {
+                    "const": "notificationManage",
                     "type": "string",
-                    "maxLength": 64,
-                    "const": "torchControl"
+                    "maxLength": 64
                   }
                 },
                 "required": [
@@ -2564,55 +2872,169 @@ WebView invocation: `await dikciz.command("automationRuleSave", fields)`. Headle
                 ]
               },
               {
-                "type": "object",
                 "additionalProperties": false,
+                "type": "object",
                 "properties": {
-                  "action": {
+                  "profileId": {
                     "type": "string",
-                    "maxLength": 16,
-                    "description": "status, vibrate, waveform, effect or cancel."
-                  },
-                  "durationMilliseconds": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 10000,
-                    "default": 250
-                  },
-                  "amplitude": {
-                    "type": "integer",
-                    "minimum": -1,
-                    "maximum": 255,
-                    "default": -1
-                  },
-                  "timingsMilliseconds": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 10000
-                    },
-                    "minItems": 1,
-                    "maxItems": 64
-                  },
-                  "amplitudes": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer",
-                      "minimum": -1,
-                      "maximum": 255
-                    },
-                    "minItems": 1,
-                    "maxItems": 64
-                  },
-                  "effect": {
-                    "type": "string",
-                    "maxLength": 16,
-                    "description": "click, doubleClick, heavyClick or tick. Android may use its predefined fallback."
+                    "maxLength": 80
                   },
                   "type": {
+                    "const": "profileSwitch",
                     "type": "string",
-                    "maxLength": 64,
-                    "const": "vibrationControl"
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "type",
+                  "profileId"
+                ]
+              },
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "properties": {
+                  "pageId": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "type": {
+                    "const": "selectPage",
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "type",
+                  "pageId"
+                ]
+              },
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "type": {
+                    "const": "speechSpeak",
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "type",
+                  "text"
+                ]
+              },
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "properties": {
+                  "themeId": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "type": {
+                    "const": "themeApply",
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "type",
+                  "themeId"
+                ]
+              },
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "properties": {
+                  "durationMilliseconds": {
+                    "maximum": 5000,
+                    "description": "On only: automatically request torch off after this duration, independent of WebView timers.",
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "cameraId": {
+                    "description": "Flash-capable camera ID; status defaults to all flash cameras.",
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "action": {
+                    "description": "status, on or off.",
+                    "type": "string",
+                    "maxLength": 16
+                  },
+                  "timeoutMilliseconds": {
+                    "default": 1000,
+                    "maximum": 5000,
+                    "description": "Status callback wait only.",
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "type": {
+                    "const": "torchControl",
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "type",
+                  "action"
+                ]
+              },
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "properties": {
+                  "durationMilliseconds": {
+                    "default": 250,
+                    "maximum": 10000,
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "amplitudes": {
+                    "minItems": 1,
+                    "maxItems": 64,
+                    "type": "array",
+                    "items": {
+                      "maximum": 255,
+                      "type": "integer",
+                      "minimum": -1
+                    }
+                  },
+                  "amplitude": {
+                    "default": -1,
+                    "maximum": 255,
+                    "type": "integer",
+                    "minimum": -1
+                  },
+                  "effect": {
+                    "description": "click, doubleClick, heavyClick or tick. Android may use its predefined fallback.",
+                    "type": "string",
+                    "maxLength": 16
+                  },
+                  "action": {
+                    "description": "status, vibrate, waveform, effect or cancel.",
+                    "type": "string",
+                    "maxLength": 16
+                  },
+                  "timingsMilliseconds": {
+                    "minItems": 1,
+                    "maxItems": 64,
+                    "type": "array",
+                    "items": {
+                      "maximum": 10000,
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "type": {
+                    "const": "vibrationControl",
+                    "type": "string",
+                    "maxLength": 64
                   }
                 },
                 "required": [
@@ -2626,15 +3048,14 @@ WebView invocation: `await dikciz.command("automationRuleSave", fields)`. Headle
       }
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "rule"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -2656,26 +3077,26 @@ WebView invocation: `await dikciz.command("automationRulesList", fields)`. Headl
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200
-    },
     "offset": {
+      "maximum": 1000000,
       "type": "integer",
-      "minimum": 0,
-      "maximum": 1000000
+      "minimum": 0
+    },
+    "limit": {
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -2695,15 +3116,15 @@ WebView invocation: `await dikciz.command("automationServiceSync", fields)`. Hea
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -2730,11 +3151,41 @@ WebView invocation: `await dikciz.command("automationSimulate", fields)`. Headle
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "source": {
+    "recordId": {
       "type": "string",
-      "maxLength": 65536
+      "maxLength": 36
+    },
+    "scriptId": {
+      "type": "string",
+      "maxLength": 160
+    },
+    "replies": {
+      "maxItems": 100,
+      "type": "array",
+      "items": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "type": {
+            "type": "string",
+            "maxLength": 160
+          }
+        }
+      }
+    },
+    "appId": {
+      "type": "string",
+      "maxLength": 160
     },
     "language": {
       "type": "string",
@@ -2743,28 +3194,19 @@ WebView invocation: `await dikciz.command("automationSimulate", fields)`. Headle
         "javascript"
       ]
     },
-    "scriptId": {
+    "source": {
       "type": "string",
-      "maxLength": 160
-    },
-    "appId": {
-      "type": "string",
-      "maxLength": 160
-    },
-    "recordId": {
-      "type": "string",
-      "maxLength": 36
+      "maxLength": 65536
     },
     "event": {
-      "type": "object",
       "additionalProperties": false,
+      "type": "object",
       "required": [
         "type"
       ],
       "properties": {
-        "type": {
-          "type": "string",
-          "maxLength": 160
+        "payload": {
+          "type": "object"
         },
         "source": {
           "type": "string",
@@ -2774,45 +3216,24 @@ WebView invocation: `await dikciz.command("automationSimulate", fields)`. Headle
           "type": "string",
           "maxLength": 160
         },
-        "payload": {
-          "type": "object"
+        "type": {
+          "type": "string",
+          "maxLength": 160
         },
         "timestampMilliseconds": {
+          "maximum": 9007199254740991,
           "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        }
-      }
-    },
-    "replies": {
-      "type": "array",
-      "maxItems": 100,
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "type",
-          "result"
-        ],
-        "properties": {
-          "type": {
-            "type": "string",
-            "maxLength": 160
-          },
-          "result": {
-            "type": "object"
-          }
+          "minimum": 0
         }
       }
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -2832,15 +3253,15 @@ WebView invocation: `await dikciz.command("automationStatus", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -2855,26 +3276,26 @@ WebView invocation: `await dikciz.command("automationTrigger", fields)`. Headles
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `scriptId` | Yes | `string` | `Not declared` | Stable configured Frecency script ID with a manual subscription. {"maximum": 256} |
+| `scriptId` | Yes | `string` | `Not declared` | Stable configured Frecency script ID with a manual subscription. {"maxLength": 256} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "scriptId": {
-      "type": "string",
       "description": "Stable configured Frecency script ID with a manual subscription.",
-      "maximum": 256
+      "type": "string",
+      "maxLength": 256
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "scriptId"
   ]
@@ -2898,24 +3319,24 @@ WebView invocation: `await dikciz.command("backupCreate", fields)`. Headless Jav
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "passphrase": {
-      "type": "string",
-      "maxLength": 1024,
       "minLength": 12,
-      "description": "Backup encryption passphrase. Never log or put it in prompts."
+      "description": "Backup encryption passphrase. Never log or put it in prompts.",
+      "type": "string",
+      "maxLength": 1024
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "passphrase"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -2937,6 +3358,7 @@ WebView invocation: `await dikciz.command("backupPreview", fields)`. Headless Ja
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "path": {
@@ -2944,22 +3366,21 @@ WebView invocation: `await dikciz.command("backupPreview", fields)`. Headless Ja
       "maxLength": 4096
     },
     "passphrase": {
-      "type": "string",
-      "maxLength": 1024,
       "minLength": 12,
-      "description": "Backup encryption passphrase. Never log or put it in prompts."
+      "description": "Backup encryption passphrase. Never log or put it in prompts.",
+      "type": "string",
+      "maxLength": 1024
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "path",
     "passphrase"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -3039,26 +3460,26 @@ WebView invocation: `await dikciz.command("backupsList", fields)`. Headless Java
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200
-    },
     "offset": {
+      "maximum": 1000000,
       "type": "integer",
-      "minimum": 0,
-      "maximum": 1000000
+      "minimum": 0
+    },
+    "limit": {
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -3080,28 +3501,28 @@ WebView invocation: `await dikciz.command("bluetoothDevices", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200,
-      "default": 50
-    },
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -3127,50 +3548,50 @@ WebView invocation: `await dikciz.command("bluetoothExchange", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "address": {
-      "type": "string",
       "description": "Explicit Bluetooth MAC address.",
+      "type": "string",
       "maxLength": 17
     },
-    "serviceUuid": {
-      "type": "string",
-      "description": "Canonical service UUID.",
-      "maxLength": 36
-    },
     "dataBase64": {
-      "type": "string",
       "description": "Optional Base64 output, at most 65536 decoded bytes.",
+      "type": "string",
       "maxLength": 87384
     },
     "readBytes": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 4096,
       "maximum": 65536,
-      "default": 4096
+      "type": "integer",
+      "minimum": 0
     },
     "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 30000,
       "maximum": 120000,
-      "default": 30000
+      "type": "integer",
+      "minimum": 1
     },
     "secure": {
-      "type": "boolean",
-      "default": true
+      "default": true,
+      "type": "boolean"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "serviceUuid": {
+      "description": "Canonical service UUID.",
+      "type": "string",
+      "maxLength": 36
     }
   },
   "required": [
     "address",
     "serviceUuid"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -3204,11 +3625,70 @@ WebView invocation: `await dikciz.command("bluetoothGatt", fields)`. Headless Ja
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "action": {
+    "address": {
+      "description": "Explicit Bluetooth MAC address.",
       "type": "string",
+      "maxLength": 17
+    },
+    "offset": {
+      "default": 0,
+      "maximum": 1000000,
+      "type": "integer",
+      "minimum": 0
+    },
+    "serviceInstanceId": {
+      "maximum": 65535,
+      "type": "integer",
+      "minimum": 0
+    },
+    "characteristicUuid": {
+      "description": "Canonical characteristic UUID.",
+      "type": "string",
+      "maxLength": 36
+    },
+    "descriptorUuid": {
+      "description": "Canonical descriptor UUID.",
+      "type": "string",
+      "maxLength": 36
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "mtu": {
+      "maximum": 517,
+      "type": "integer",
+      "minimum": 23
+    },
+    "writeType": {
+      "description": "Characteristic writes: default, noResponse or signed.",
+      "type": "string",
+      "maxLength": 16
+    },
+    "maximumEvents": {
+      "default": 1,
+      "maximum": 100,
+      "type": "integer",
+      "minimum": 1
+    },
+    "dataBase64": {
+      "description": "Base64 output, at most 512 decoded bytes.",
+      "type": "string",
+      "maxLength": 684
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
+    },
+    "action": {
       "description": "discover, read, write, readDescriptor, writeDescriptor or observe.",
+      "type": "string",
       "maxLength": 32,
       "enum": [
         "discover",
@@ -3219,86 +3699,27 @@ WebView invocation: `await dikciz.command("bluetoothGatt", fields)`. Headless Ja
         "observe"
       ]
     },
-    "address": {
-      "type": "string",
-      "description": "Explicit Bluetooth MAC address.",
-      "maxLength": 17
-    },
-    "serviceUuid": {
-      "type": "string",
-      "description": "Canonical service UUID.",
-      "maxLength": 36
-    },
-    "serviceInstanceId": {
+    "timeoutMilliseconds": {
+      "default": 30000,
+      "maximum": 120000,
       "type": "integer",
-      "minimum": 0,
-      "maximum": 65535
-    },
-    "characteristicUuid": {
-      "type": "string",
-      "description": "Canonical characteristic UUID.",
-      "maxLength": 36
+      "minimum": 1
     },
     "characteristicInstanceId": {
+      "maximum": 65535,
       "type": "integer",
-      "minimum": 0,
-      "maximum": 65535
+      "minimum": 0
     },
-    "descriptorUuid": {
+    "serviceUuid": {
+      "description": "Canonical service UUID.",
       "type": "string",
-      "description": "Canonical descriptor UUID.",
       "maxLength": 36
-    },
-    "dataBase64": {
-      "type": "string",
-      "description": "Base64 output, at most 512 decoded bytes.",
-      "maxLength": 684
-    },
-    "writeType": {
-      "type": "string",
-      "description": "Characteristic writes: default, noResponse or signed.",
-      "maxLength": 16
-    },
-    "maximumEvents": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 100,
-      "default": 1
-    },
-    "mtu": {
-      "type": "integer",
-      "minimum": 23,
-      "maximum": 517
-    },
-    "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 120000,
-      "default": 30000
-    },
-    "offset": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 1000000,
-      "default": 0
-    },
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200,
-      "default": 50
-    },
-    "autoRequestPermissions": {
-      "type": "boolean",
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
     }
   },
   "required": [
     "action",
     "address"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -3319,23 +3740,23 @@ WebView invocation: `await dikciz.command("bluetoothPair", fields)`. Headless Ja
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "address": {
-      "type": "string",
       "description": "Explicit Bluetooth MAC address.",
+      "type": "string",
       "maxLength": 17
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "address"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -3358,11 +3779,12 @@ WebView invocation: `await dikciz.command("bluetoothScan", fields)`. Headless Ja
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "mode": {
-      "type": "string",
       "description": "ble (default) or classic.",
+      "type": "string",
       "maxLength": 16,
       "enum": [
         "ble",
@@ -3370,25 +3792,24 @@ WebView invocation: `await dikciz.command("bluetoothScan", fields)`. Headless Ja
       ]
     },
     "durationMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 5000,
       "maximum": 120000,
-      "default": 5000
+      "type": "integer",
+      "minimum": 1
     },
     "maximumDevices": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 50,
       "maximum": 200,
-      "default": 50
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -3412,9 +3833,9 @@ WebView invocation: `await dikciz.command("bridgesGet", fields)`. Headless JavaS
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": []
@@ -3443,17 +3864,17 @@ WebView invocation: `await dikciz.command("bridgesUpdate", fields)`. Headless Ja
   "type": "object",
   "properties": {
     "patch": {
-      "type": "object",
-      "description": "Bridge patch document; unknown fields are rejected."
+      "description": "Bridge patch document; unknown fields are rejected.",
+      "type": "object"
     },
     "expectedRevision": {
       "type": "string",
       "maxLength": 128
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
@@ -3480,11 +3901,12 @@ WebView invocation: `await dikciz.command("callAudio", fields)`. Headless JavaSc
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "action": {
-      "type": "string",
       "description": "status, record or speak.",
+      "type": "string",
       "maxLength": 16,
       "enum": [
         "status",
@@ -3493,20 +3915,19 @@ WebView invocation: `await dikciz.command("callAudio", fields)`. Headless JavaSc
       ]
     },
     "text": {
-      "type": "string",
       "description": "Requested call speech.",
+      "type": "string",
       "maxLength": 2000
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "action"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -3528,11 +3949,17 @@ WebView invocation: `await dikciz.command("callControl", fields)`. Headless Java
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "action": {
+    "recipient": {
+      "description": "Dialable number for place only. Common formatting separators are normalized.",
       "type": "string",
+      "maxLength": 64
+    },
+    "action": {
       "description": "state, place, answer or end.",
+      "type": "string",
       "maxLength": 16,
       "enum": [
         "state",
@@ -3541,21 +3968,15 @@ WebView invocation: `await dikciz.command("callControl", fields)`. Headless Java
         "end"
       ]
     },
-    "recipient": {
-      "type": "string",
-      "description": "Dialable number for place only. Common formatting separators are normalized.",
-      "maxLength": 64
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "action"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -3576,23 +3997,23 @@ WebView invocation: `await dikciz.command("cameraCapabilities", fields)`. Headle
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "cameraId": {
-      "type": "string",
       "description": "Camera ID from cameraList.",
+      "type": "string",
       "maxLength": 128
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "cameraId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -3620,59 +4041,59 @@ WebView invocation: `await dikciz.command("cameraCapture", fields)`. Headless Ja
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "zoomPercent": {
+      "maximum": 10000,
+      "type": "integer",
+      "minimum": 100
+    },
+    "exposureCompensation": {
+      "maximum": 1000,
+      "type": "integer",
+      "minimum": -1000
+    },
+    "jpegOrientation": {
+      "maximum": 270,
+      "type": "integer",
+      "minimum": 0
+    },
+    "jpegQuality": {
+      "default": 95,
+      "maximum": 100,
+      "type": "integer",
+      "minimum": 1
+    },
+    "autofocusMode": {
+      "maximum": 5,
+      "type": "integer",
+      "minimum": 0
+    },
     "cameraId": {
-      "type": "string",
       "description": "Camera ID from cameraList; defaults to the first camera.",
+      "type": "string",
       "maxLength": 128
     },
     "maxDimension": {
-      "type": "integer",
-      "minimum": 320,
+      "default": 1280,
       "maximum": 4096,
-      "default": 1280
+      "type": "integer",
+      "minimum": 320
     },
     "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 30000,
       "maximum": 120000,
-      "default": 30000
-    },
-    "jpegQuality": {
       "type": "integer",
-      "minimum": 1,
-      "maximum": 100,
-      "default": 95
-    },
-    "jpegOrientation": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 270
-    },
-    "zoomPercent": {
-      "type": "integer",
-      "minimum": 100,
-      "maximum": 10000
-    },
-    "exposureCompensation": {
-      "type": "integer",
-      "minimum": -1000,
-      "maximum": 1000
-    },
-    "autofocusMode": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 5
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -3692,16 +4113,16 @@ WebView invocation: `await dikciz.command("cameraList", fields)`. Headless JavaS
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -3729,60 +4150,60 @@ WebView invocation: `await dikciz.command("cameraVideoRecord", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "withAudio": {
+      "default": false,
+      "type": "boolean"
+    },
+    "durationMilliseconds": {
+      "default": 3000,
+      "maximum": 120000,
+      "type": "integer",
+      "minimum": 1000
+    },
+    "frameRate": {
+      "default": 30,
+      "maximum": 60,
+      "type": "integer",
+      "minimum": 5
+    },
+    "orientation": {
+      "default": 0,
+      "maximum": 270,
+      "type": "integer",
+      "minimum": 0
+    },
     "cameraId": {
       "type": "string",
       "maxLength": 128
     },
-    "durationMilliseconds": {
+    "bitRate": {
+      "default": 4000000,
+      "maximum": 20000000,
       "type": "integer",
-      "minimum": 1000,
-      "maximum": 120000,
-      "default": 3000
-    },
-    "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 300000,
-      "default": 30000
+      "minimum": 500000
     },
     "maxDimension": {
-      "type": "integer",
-      "minimum": 320,
+      "default": 1280,
       "maximum": 1920,
-      "default": 1280
-    },
-    "frameRate": {
       "type": "integer",
-      "minimum": 5,
-      "maximum": 60,
-      "default": 30
+      "minimum": 320
     },
-    "bitRate": {
+    "timeoutMilliseconds": {
+      "default": 30000,
+      "maximum": 300000,
       "type": "integer",
-      "minimum": 500000,
-      "maximum": 20000000,
-      "default": 4000000
-    },
-    "orientation": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 270,
-      "default": 0
-    },
-    "withAudio": {
-      "type": "boolean",
-      "default": false
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -3817,7 +4238,7 @@ WebView invocation: `await dikciz.command("capabilities", fields)`. Headless Jav
 
 ## dikciz_chrome_get
 
-Read the native chrome configuration: dock mode and count, page-indicator mode, the ordered bottom mini-shortcut row, and whether Android Usage access is available for the recents/frecency dock. Returns configuration only, never the dock app list or usage data.
+Read the native chrome configuration: dockMode (static, recents or frecency), dockCount, pageIndicatorMode (auto, compact, overlay, autoHide or hidden), the ordered chromeShortcuts mini-shortcut row, and usageAccessAvailable for the recents/frecency dock. Returns configuration only, never the dock app list or usage data.
 
 Ordinary command: `chromeGet`. [Token scope definitions](token-permissions.md#chromeget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -3831,21 +4252,21 @@ WebView invocation: `await dikciz.command("chromeGet", fields)`. Headless JavaSc
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
 ## dikciz_chrome_set
 
-Partially update the native chrome configuration. At least one field is required; omitted fields keep their values and chromeShortcuts replaces the whole mini-shortcut row. Empty chromeShortcuts with pageIndicatorMode hidden renders one launcher-control pill anyway, so touch always keeps a path to the drawer and settings; the saved configuration is unchanged and the result warning says so. Builds before 0.40.0 preserve but ignore launcher.chrome.
+Partially update the native chrome configuration; at least one field is required and omitted fields keep their values. dockMode static hides the native dock row (page dock widgets only), recents shows most recently foregrounded apps, frecency ranks by frequency plus recency; both need Android usage access and exclude Frecency itself. dockCount is 1 to 8. pageIndicatorMode auto is the full rail, compact shrinks it in layout, overlay floats it over the page, autoHide (default) floats it over the page taking no layout space and fades it after page changes, hidden removes it. Both axes use the same mode; a rail appears only when its axis has at least two pages. chromeShortcuts replaces the whole bottom mini-shortcut row (0 to 8 entries; empty hides the row unless page indicators are also hidden, in which case one launcher-control pill stays as a touch path to settings): each entry is {kind:app, component, label?} with a component from dikciz_app_catalogue, or {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}. Saved under launcher.chrome; builds before 0.40.0 preserve but ignore it. Blocked in safe mode.
 
 Ordinary command: `chromeSet`. [Token scope definitions](token-permissions.md#chromeset). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -3854,75 +4275,71 @@ WebView invocation: `await dikciz.command("chromeSet", fields)`. Headless JavaSc
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `chromeShortcuts` | No | `array` | `Not declared` | Ordered bottom mini-shortcuts (0 to 8): {kind:"app",component:"package/.Activity",label?} or {kind:"action",action:"appDrawer\|pageSearch\|assistant\|launcherControl",label?}. Replaces the whole row; empty hides it. {"minItems": 0, "maxItems": 8} |
-| `dockCount` | No | `integer` | `Not declared` | Maximum native dock entries, 1 to 8. {"minimum": 1, "maximum": 8} |
-| `dockMode` | No | `string` | `Not declared` | Native dock row mode: static, recents (default) or frecency. {"maxLength": 32} |
-| `pageIndicatorMode` | No | `string` | `Not declared` | Page rail mode: auto, compact, overlay, autoHide (default, floating overlay that fades after page changes and takes no layout space) or hidden. Both axes use the same mode; a rail appears only when its axis has at least two pages. {"maxLength": 32} |
+| `chromeShortcuts` | No | `array` | `Not declared` | Ordered mini-shortcuts replacing the bottom chrome row. Each item is an object: {kind:app, component, label?} or {kind:action, action:appDrawer\|pageSearch\|assistant\|launcherControl, label?}. {"minItems": 0, "maxItems": 8} |
+| `dockCount` | No | `integer` | `Not declared` | Dock entries to show, 1 to 8. {"minimum": 1, "maximum": 8} |
+| `dockMode` | No | `string` | `Not declared` | Dock row mode: static, recents or frecency. {"maxLength": 32} |
+| `pageIndicatorMode` | No | `string` | `Not declared` | Page indicator mode: auto, compact, overlay, autoHide or hidden. {"maxLength": 32} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "dockMode": {
-      "type": "string",
-      "description": "Native dock row mode: static, recents (default) or frecency.",
-      "maxLength": 32
-    },
-    "dockCount": {
-      "type": "integer",
-      "description": "Maximum native dock entries, 1 to 8.",
-      "minimum": 1,
-      "maximum": 8
-    },
     "pageIndicatorMode": {
+      "description": "Page indicator mode: auto, compact, overlay, autoHide or hidden.",
       "type": "string",
-      "description": "Page rail mode: auto, compact, overlay, autoHide (default, floating overlay that fades after page changes and takes no layout space) or hidden. Both axes use the same mode; a rail appears only when its axis has at least two pages.",
       "maxLength": 32
     },
     "chromeShortcuts": {
+      "minItems": 0,
+      "maxItems": 8,
+      "description": "Ordered mini-shortcuts replacing the bottom chrome row. Each item is an object: {kind:app, component, label?} or {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}.",
       "type": "array",
-      "description": "Ordered bottom mini-shortcuts (0 to 8): {kind:\"app\",component:\"package/.Activity\",label?} or {kind:\"action\",action:\"appDrawer|pageSearch|assistant|launcherControl\",label?}. Replaces the whole row; empty hides it.",
       "items": {
+        "additionalProperties": false,
         "type": "object",
         "properties": {
-          "kind": {
-            "type": "string",
-            "description": "app or action.",
-            "maxLength": 16
-          },
           "component": {
-            "type": "string",
-            "description": "Flattened component, required for kind app.",
-            "maxLength": 512
+            "description": "Launchable component for kind app, from dikciz_app_catalogue.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "app or action.",
+            "type": "string"
           },
           "action": {
-            "type": "string",
-            "description": "appDrawer, pageSearch, assistant or launcherControl; required for kind action.",
-            "maxLength": 32
+            "description": "Built-in action for kind action: appDrawer, pageSearch, assistant or launcherControl.",
+            "type": "string"
           },
           "label": {
-            "type": "string",
-            "description": "Optional accessibility label override.",
-            "maxLength": 64
+            "description": "Optional accessible label override.",
+            "type": "string"
           }
         },
         "required": [
           "kind"
-        ],
-        "additionalProperties": false
-      },
-      "minItems": 0,
-      "maxItems": 8
+        ]
+      }
+    },
+    "dockMode": {
+      "description": "Dock row mode: static, recents or frecency.",
+      "type": "string",
+      "maxLength": 32
+    },
+    "dockCount": {
+      "description": "Dock entries to show, 1 to 8.",
+      "maximum": 8,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -3942,16 +4359,16 @@ WebView invocation: `await dikciz.command("clipboardGet", fields)`. Headless Jav
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -3972,29 +4389,29 @@ WebView invocation: `await dikciz.command("clipboardSet", fields)`. Headless Jav
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "text": {
-      "type": "string",
       "description": "Plain text, including an empty string.",
+      "type": "string",
       "maxLength": 4096
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "text"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
 ## dikciz_config_diff
 
-Diff configuration documents by stable ID (pages/widgets/scripts/automation matched by ID, so moves read as moves). from defaults to current; fromRevision resolves a retained undo pre-image; to defaults to current. An invalid to document returns valid=false with the validation error instead of throwing. Script/HTML sources diff as hash+line counts unless includeSource and the caller is owner or holds configGet. Explicit command.configDiff grant only; never part of launcher.read.
+Diff configuration documents by stable ID (pages/widgets/scripts/automation matched by ID, so moves read as moves). from defaults to current; fromRevision resolves a retained undo pre-image; to defaults to current. fromRevision resolves only pre-images visible to the caller (own entries, or any for the owner); another actor's pre-image reads as not-found. An invalid to document returns valid=false with the validation error instead of throwing. Script/HTML sources diff as hash+line counts unless includeSource and the caller is owner or holds configGet. Explicit command.configDiff grant only; never part of launcher.read.
 
 Ordinary command: `configDiff`. [Token scope definitions](token-permissions.md#configdiff). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -4055,15 +4472,15 @@ WebView invocation: `await dikciz.command("configGet", fields)`. Headless JavaSc
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -4086,28 +4503,28 @@ WebView invocation: `await dikciz.command("configReplace", fields)`. Headless Ja
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "config": {
-      "type": "object",
-      "description": "Complete Frecency configuration document."
-    },
     "expectedCurrentRevision": {
-      "type": "string",
       "description": "Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict.",
+      "type": "string",
       "maxLength": 80
     },
     "allowWithoutUndo": {
-      "type": "boolean",
-      "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap."
+      "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap.",
+      "type": "boolean"
+    },
+    "config": {
+      "description": "Complete Frecency configuration document.",
+      "type": "object"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "config"
   ]
@@ -4132,24 +4549,24 @@ WebView invocation: `await dikciz.command("reset", fields)`. Headless JavaScript
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "expectedCurrentRevision": {
-      "type": "string",
       "description": "Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict.",
+      "type": "string",
       "maxLength": 80
     },
     "allowWithoutUndo": {
-      "type": "boolean",
-      "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap."
+      "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap.",
+      "type": "boolean"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -4172,28 +4589,28 @@ WebView invocation: `await dikciz.command("configSeed", fields)`. Headless JavaS
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "config": {
-      "type": "object",
-      "description": "Complete Frecency configuration document."
-    },
     "expectedCurrentRevision": {
-      "type": "string",
       "description": "Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict.",
+      "type": "string",
       "maxLength": 80
     },
     "allowWithoutUndo": {
-      "type": "boolean",
-      "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap."
+      "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap.",
+      "type": "boolean"
+    },
+    "config": {
+      "description": "Complete Frecency configuration document.",
+      "type": "object"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "config"
   ]
@@ -4217,19 +4634,19 @@ WebView invocation: `await dikciz.command("configValidate", fields)`. Headless J
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "config": {
-      "type": "object",
-      "description": "Complete Frecency configuration document."
+      "description": "Complete Frecency configuration document.",
+      "type": "object"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "config"
   ]
@@ -4253,18 +4670,20 @@ WebView invocation: `await dikciz.command("contentBatch", fields)`. Headless Jav
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "operations": {
-      "type": "array",
       "minItems": 1,
       "maxItems": 32,
+      "type": "array",
       "items": {
+        "additionalProperties": false,
         "type": "object",
         "properties": {
           "resource": {
-            "type": "string",
             "description": "Resource from nativeDataStatus.resources.",
+            "type": "string",
             "maxLength": 64,
             "enum": [
               "rawContacts",
@@ -4273,47 +4692,45 @@ WebView invocation: `await dikciz.command("contentBatch", fields)`. Headless Jav
               "calendarReminders"
             ]
           },
+          "values": {
+            "description": "Allowlisted provider columns and primitive values. Unspecified columns remain unchanged.",
+            "type": "object"
+          },
+          "id": {
+            "maximum": 2147483647,
+            "type": "integer",
+            "minimum": 1
+          },
+          "backReferences": {
+            "description": "Batch-only foreign-key column to earlier create-operation index, within the same provider.",
+            "type": "object"
+          },
           "operation": {
-            "type": "string",
             "description": "create, update or delete. Updates and deletes require one positive row id.",
+            "type": "string",
             "maxLength": 16,
             "enum": [
               "create",
               "update",
               "delete"
             ]
-          },
-          "id": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 2147483647
-          },
-          "values": {
-            "type": "object",
-            "description": "Allowlisted provider columns and primitive values. Unspecified columns remain unchanged."
-          },
-          "backReferences": {
-            "type": "object",
-            "description": "Batch-only foreign-key column to earlier create-operation index, within the same provider."
           }
         },
         "required": [
           "resource",
           "operation"
-        ],
-        "additionalProperties": false
+        ]
       }
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "operations"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -4339,23 +4756,22 @@ WebView invocation: `await dikciz.command("contentQuery", fields)`. Headless Jav
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200,
-      "default": 50
+    "filter": {
+      "description": "Exact equality filters on allowlisted columns. Null matches SQL NULL.",
+      "type": "object"
     },
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
     },
     "resource": {
-      "type": "string",
       "description": "Resource from nativeDataStatus.resources.",
+      "type": "string",
       "maxLength": 64,
       "enum": [
         "contacts",
@@ -4374,35 +4790,36 @@ WebView invocation: `await dikciz.command("contentQuery", fields)`. Headless Jav
         "videos"
       ]
     },
-    "query": {
-      "type": "string",
-      "description": "Literal substring matched against the resource search columns.",
-      "maxLength": 256
-    },
-    "filter": {
-      "type": "object",
-      "description": "Exact equality filters on allowlisted columns. Null matches SQL NULL."
-    },
     "columns": {
-      "type": "array",
-      "maxItems": 32,
       "minItems": 1,
+      "maxItems": 32,
+      "type": "array",
       "items": {
-        "type": "string",
         "description": "Allowlisted column.",
+        "type": "string",
         "maxLength": 64
       }
     },
+    "query": {
+      "description": "Literal substring matched against the resource search columns.",
+      "type": "string",
+      "maxLength": 256
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
+    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "resource"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -4426,11 +4843,12 @@ WebView invocation: `await dikciz.command("contentWrite", fields)`. Headless Jav
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "resource": {
-      "type": "string",
       "description": "Resource from nativeDataStatus.resources.",
+      "type": "string",
       "maxLength": 64,
       "enum": [
         "rawContacts",
@@ -4439,9 +4857,18 @@ WebView invocation: `await dikciz.command("contentWrite", fields)`. Headless Jav
         "calendarReminders"
       ]
     },
+    "values": {
+      "description": "Allowlisted provider columns and primitive values. Unspecified columns remain unchanged.",
+      "type": "object"
+    },
+    "id": {
+      "maximum": 2147483647,
+      "type": "integer",
+      "minimum": 1
+    },
     "operation": {
-      "type": "string",
       "description": "create, update or delete. Updates and deletes require one positive row id.",
+      "type": "string",
       "maxLength": 16,
       "enum": [
         "create",
@@ -4449,26 +4876,16 @@ WebView invocation: `await dikciz.command("contentWrite", fields)`. Headless Jav
         "delete"
       ]
     },
-    "id": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 2147483647
-    },
-    "values": {
-      "type": "object",
-      "description": "Allowlisted provider columns and primitive values. Unspecified columns remain unchanged."
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "resource",
     "operation"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -4495,6 +4912,10 @@ WebView invocation: `await dikciz.command("contextModeActivate", fields)`. Headl
   "additionalProperties": false,
   "type": "object",
   "properties": {
+    "dryRun": {
+      "description": "Preview only: return plan, write nothing.",
+      "type": "boolean"
+    },
     "modeId": {
       "description": "Mode id to activate; omit or null to deactivate.",
       "type": "string",
@@ -4502,13 +4923,9 @@ WebView invocation: `await dikciz.command("contextModeActivate", fields)`. Headl
     },
     "overrideMinutes": {
       "description": "Manual override hold, 0 to 1440 minutes. Defaults to 240.",
+      "maximum": 1440,
       "type": "integer",
-      "minimum": 0,
-      "maximum": 1440
-    },
-    "dryRun": {
-      "description": "Preview only: return plan, write nothing.",
-      "type": "boolean"
+      "minimum": 0
     },
     "expectedConfigRevision": {
       "description": "Optional sha256: config revision CAS.",
@@ -4610,15 +5027,15 @@ WebView invocation: `await dikciz.command("controlStatus", fields)`. Headless Ja
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -4648,12 +5065,31 @@ WebView invocation: `await dikciz.command("customAppAlert", fields)`. Headless J
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "appId": {
+    "finalAnnouncement": {
       "type": "string",
-      "maxLength": 64,
-      "pattern": "[A-Za-z][A-Za-z0-9_-]{0,63}"
+      "maxLength": 2000
+    },
+    "durationMilliseconds": {
+      "maximum": 3600000,
+      "type": "integer",
+      "minimum": 1000
+    },
+    "cancelLabel": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "cancelEvent": {
+      "pattern": "[A-Za-z][A-Za-z0-9_.-]{0,95}",
+      "type": "string",
+      "maxLength": 96
+    },
+    "appId": {
+      "pattern": "[A-Za-z][A-Za-z0-9_-]{0,63}",
+      "type": "string",
+      "maxLength": 64
     },
     "action": {
       "type": "string",
@@ -4663,51 +5099,32 @@ WebView invocation: `await dikciz.command("customAppAlert", fields)`. Headless J
         "close"
       ]
     },
+    "detail": {
+      "type": "string",
+      "maxLength": 2000
+    },
     "episodeId": {
       "type": "string",
       "maxLength": 120
-    },
-    "durationMilliseconds": {
-      "type": "integer",
-      "minimum": 1000,
-      "maximum": 3600000
     },
     "title": {
       "type": "string",
       "maxLength": 120
     },
-    "detail": {
-      "type": "string",
-      "maxLength": 2000
-    },
-    "cancelLabel": {
-      "type": "string",
-      "maxLength": 80
-    },
-    "cancelEvent": {
-      "type": "string",
-      "maxLength": 96,
-      "pattern": "[A-Za-z][A-Za-z0-9_.-]{0,95}"
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     },
     "announcement": {
       "type": "string",
       "maxLength": 2000
-    },
-    "finalAnnouncement": {
-      "type": "string",
-      "maxLength": 2000
-    },
-    "autoRequestPermissions": {
-      "type": "boolean",
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
     }
   },
   "required": [
     "appId",
     "action"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -4731,12 +5148,20 @@ WebView invocation: `await dikciz.command("customAppControl", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "appId": {
+    "confirm": {
+      "type": "boolean"
+    },
+    "path": {
       "type": "string",
-      "maxLength": 64,
-      "pattern": "[A-Za-z][A-Za-z0-9_-]{0,63}"
+      "maxLength": 4096
+    },
+    "appId": {
+      "pattern": "[A-Za-z][A-Za-z0-9_-]{0,63}",
+      "type": "string",
+      "maxLength": 64
     },
     "action": {
       "type": "string",
@@ -4750,23 +5175,15 @@ WebView invocation: `await dikciz.command("customAppControl", fields)`. Headless
         "import"
       ]
     },
-    "path": {
-      "type": "string",
-      "maxLength": 4096
-    },
-    "confirm": {
-      "type": "boolean"
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "action"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -4790,36 +5207,36 @@ WebView invocation: `await dikciz.command("customAppEvent", fields)`. Headless J
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "appId": {
-      "type": "string",
-      "maxLength": 64,
-      "pattern": "[A-Za-z][A-Za-z0-9_-]{0,63}"
-    },
-    "event": {
-      "type": "string",
-      "maxLength": 96,
-      "pattern": "[A-Za-z][A-Za-z0-9_.-]{0,95}"
-    },
     "payload": {
       "type": "object"
     },
+    "appId": {
+      "pattern": "[A-Za-z][A-Za-z0-9_-]{0,63}",
+      "type": "string",
+      "maxLength": 64
+    },
+    "event": {
+      "pattern": "[A-Za-z][A-Za-z0-9_.-]{0,95}",
+      "type": "string",
+      "maxLength": 96
+    },
     "interruptRunning": {
-      "type": "boolean",
-      "description": "Immediately refuse further mutating host calls from the running handler before queuing this event, for cancellation controls."
+      "description": "Immediately refuse further mutating host calls from the running handler before queuing this event, for cancellation controls.",
+      "type": "boolean"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "appId",
     "event"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -4846,31 +5263,31 @@ WebView invocation: `await dikciz.command("customAppInstall", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "confirm": {
+      "type": "boolean"
+    },
+    "backgroundSource": {
+      "type": "string",
+      "maxLength": 262144
+    },
+    "css": {
+      "type": "string",
+      "maxLength": 262144
+    },
     "manifest": {
-      "type": "object",
       "additionalProperties": false,
+      "type": "object",
       "properties": {
-        "version": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 1
-        },
-        "id": {
-          "type": "string",
-          "maxLength": 64,
-          "pattern": "[A-Za-z][A-Za-z0-9_-]{0,63}"
-        },
-        "title": {
-          "type": "string",
-          "maxLength": 120,
-          "minLength": 1
+        "locationMonitoring": {
+          "type": "boolean"
         },
         "description": {
+          "minLength": 1,
           "type": "string",
-          "maxLength": 2000,
-          "minLength": 1
+          "maxLength": 2000
         },
         "language": {
           "type": "string",
@@ -4880,43 +5297,55 @@ WebView invocation: `await dikciz.command("customAppInstall", fields)`. Headless
             "javascript"
           ]
         },
+        "id": {
+          "pattern": "[A-Za-z][A-Za-z0-9_-]{0,63}",
+          "type": "string",
+          "maxLength": 64
+        },
+        "locationWhileStreaming": {
+          "pattern": "[A-Za-z][A-Za-z0-9_-]{0,63}",
+          "description": "Gate native location subscriptions on this Boolean state key and an active background sensor stream owned by the app.",
+          "type": "string",
+          "maxLength": 64
+        },
+        "title": {
+          "minLength": 1,
+          "type": "string",
+          "maxLength": 120
+        },
+        "version": {
+          "maximum": 1,
+          "type": "integer",
+          "minimum": 1
+        },
         "commands": {
-          "description": "Optional legacy metadata; apps inherit Frecency Android access without command restrictions.",
-          "type": "array",
           "maxItems": 128,
           "uniqueItems": true,
+          "description": "Optional legacy metadata; apps inherit Frecency Android access without command restrictions.",
+          "type": "array",
           "items": {
+            "pattern": "[A-Za-z][A-Za-z0-9_.-]{0,95}",
             "type": "string",
-            "maxLength": 96,
-            "pattern": "[A-Za-z][A-Za-z0-9_.-]{0,95}"
+            "maxLength": 96
           }
         },
         "events": {
-          "type": "array",
           "maxItems": 128,
           "uniqueItems": true,
+          "type": "array",
           "items": {
+            "pattern": "[A-Za-z][A-Za-z0-9_.-]{0,95}",
             "type": "string",
-            "maxLength": 96,
-            "pattern": "[A-Za-z][A-Za-z0-9_.-]{0,95}"
+            "maxLength": 96
           }
         },
         "eventSubscriptions": {
-          "type": "array",
           "maxItems": 128,
+          "description": "Canonical event subscription objects, as in HTML widget eventSubscriptions. Use event, minimumIntervalMilliseconds and event-specific sensorTypes/samplingPeriodMicroseconds/locationPrecision/alarmIntervalMilliseconds/healthRefreshIntervalMilliseconds/packageNames. See the event recipe.",
+          "type": "array",
           "items": {
             "type": "object"
-          },
-          "description": "Canonical event subscription objects, as in HTML widget eventSubscriptions. Use event, minimumIntervalMilliseconds and event-specific sensorTypes/samplingPeriodMicroseconds/locationPrecision/alarmIntervalMilliseconds/healthRefreshIntervalMilliseconds/packageNames. See the event recipe."
-        },
-        "locationWhileStreaming": {
-          "type": "string",
-          "maxLength": 64,
-          "pattern": "[A-Za-z][A-Za-z0-9_-]{0,63}",
-          "description": "Gate native location subscriptions on this Boolean state key and an active background sensor stream owned by the app."
-        },
-        "locationMonitoring": {
-          "type": "boolean"
+          }
         }
       },
       "required": [
@@ -4932,39 +5361,27 @@ WebView invocation: `await dikciz.command("customAppInstall", fields)`. Headless
       "type": "string",
       "maxLength": 262144
     },
-    "css": {
+    "expectedRevision": {
+      "pattern": "^(?:[0-9a-f]{64})?$",
+      "description": "Observed sourceRevision for replacement. Empty means create only.",
       "type": "string",
-      "maxLength": 262144
+      "maxLength": 64
     },
     "javascript": {
       "type": "string",
       "maxLength": 262144
     },
-    "backgroundSource": {
-      "type": "string",
-      "maxLength": 262144
-    },
-    "expectedRevision": {
-      "type": "string",
-      "maxLength": 64,
-      "pattern": "^(?:[0-9a-f]{64})?$",
-      "description": "Observed sourceRevision for replacement. Empty means create only."
-    },
-    "confirm": {
-      "type": "boolean"
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "manifest",
     "html",
     "confirm"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -4985,23 +5402,23 @@ WebView invocation: `await dikciz.command("customAppRead", fields)`. Headless Ja
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "appId": {
+      "pattern": "[A-Za-z][A-Za-z0-9_-]{0,63}",
       "type": "string",
-      "maxLength": 64,
-      "pattern": "[A-Za-z][A-Za-z0-9_-]{0,63}"
+      "maxLength": 64
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "appId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -5021,16 +5438,16 @@ WebView invocation: `await dikciz.command("customAppRuntime", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -5056,12 +5473,16 @@ WebView invocation: `await dikciz.command("customAppSchedule", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "payload": {
+      "type": "object"
+    },
     "appId": {
+      "pattern": "[A-Za-z][A-Za-z0-9_-]{0,63}",
       "type": "string",
-      "maxLength": 64,
-      "pattern": "[A-Za-z][A-Za-z0-9_-]{0,63}"
+      "maxLength": 64
     },
     "action": {
       "type": "string",
@@ -5072,35 +5493,31 @@ WebView invocation: `await dikciz.command("customAppSchedule", fields)`. Headles
         "cancelAll"
       ]
     },
-    "timerId": {
-      "type": "string",
-      "maxLength": 64,
-      "pattern": "[A-Za-z][A-Za-z0-9_-]{0,63}"
-    },
     "delayMilliseconds": {
+      "maximum": 604800000,
       "type": "integer",
-      "minimum": 1000,
-      "maximum": 604800000
+      "minimum": 1000
     },
     "event": {
+      "pattern": "[A-Za-z][A-Za-z0-9_.-]{0,95}",
       "type": "string",
-      "maxLength": 96,
-      "pattern": "[A-Za-z][A-Za-z0-9_.-]{0,95}"
-    },
-    "payload": {
-      "type": "object"
+      "maxLength": 96
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "timerId": {
+      "pattern": "[A-Za-z][A-Za-z0-9_-]{0,63}",
+      "type": "string",
+      "maxLength": 64
     }
   },
   "required": [
     "appId",
     "action"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -5123,12 +5540,13 @@ WebView invocation: `await dikciz.command("customAppState", fields)`. Headless J
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "appId": {
+      "pattern": "[A-Za-z][A-Za-z0-9_-]{0,63}",
       "type": "string",
-      "maxLength": 64,
-      "pattern": "[A-Za-z][A-Za-z0-9_-]{0,63}"
+      "maxLength": 64
     },
     "action": {
       "type": "string",
@@ -5142,16 +5560,15 @@ WebView invocation: `await dikciz.command("customAppState", fields)`. Headless J
       "type": "object"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "appId",
     "action"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -5173,26 +5590,26 @@ WebView invocation: `await dikciz.command("customAppsList", fields)`. Headless J
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "offset": {
+      "maximum": 1000000,
       "type": "integer",
-      "minimum": 0,
-      "maximum": 1000000
+      "minimum": 0
     },
     "limit": {
+      "maximum": 200,
       "type": "integer",
-      "minimum": 1,
-      "maximum": 200
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -5213,23 +5630,23 @@ WebView invocation: `await dikciz.command("deviceConnectionClose", fields)`. Hea
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "id": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 80
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "id"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -5264,16 +5681,58 @@ WebView invocation: `await dikciz.command("deviceConnectionExchange", fields)`. 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "id": {
-      "type": "string",
+    "cursor": {
+      "default": 0,
+      "maximum": 9223372036854775807,
+      "type": "integer",
+      "minimum": 0
+    },
+    "request": {
+      "maximum": 255,
+      "type": "integer",
+      "minimum": 0
+    },
+    "requestType": {
+      "maximum": 255,
+      "type": "integer",
+      "minimum": 0
+    },
+    "index": {
+      "maximum": 65535,
+      "type": "integer",
+      "minimum": 0
+    },
+    "serviceInstanceId": {
+      "maximum": 2147483647,
+      "type": "integer",
+      "minimum": 0
+    },
+    "characteristicUuid": {
       "minLength": 1,
-      "maxLength": 80
+      "type": "string",
+      "maxLength": 40
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "endpointAddress": {
+      "maximum": 255,
+      "type": "integer",
+      "minimum": 0
+    },
+    "dataBase64": {
+      "minLength": 0,
+      "type": "string",
+      "maxLength": 87384
     },
     "action": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 32,
       "enum": [
         "control",
@@ -5290,84 +5749,42 @@ WebView invocation: `await dikciz.command("deviceConnectionExchange", fields)`. 
         "notifications"
       ]
     },
-    "dataBase64": {
-      "type": "string",
-      "minLength": 0,
-      "maxLength": 87384
-    },
     "readBytes": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 4096,
       "maximum": 65536,
-      "default": 4096
+      "type": "integer",
+      "minimum": 0
+    },
+    "id": {
+      "minLength": 1,
+      "type": "string",
+      "maxLength": 80
     },
     "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 30000,
       "maximum": 120000,
-      "default": 30000
-    },
-    "endpointAddress": {
       "type": "integer",
-      "minimum": 0,
-      "maximum": 255
-    },
-    "requestType": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 255
-    },
-    "request": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 255
+      "minimum": 1
     },
     "value": {
+      "maximum": 65535,
       "type": "integer",
-      "minimum": 0,
-      "maximum": 65535
-    },
-    "index": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 65535
-    },
-    "serviceUuid": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 40
-    },
-    "characteristicUuid": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 40
-    },
-    "serviceInstanceId": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 2147483647
+      "minimum": 0
     },
     "characteristicInstanceId": {
+      "maximum": 2147483647,
       "type": "integer",
-      "minimum": 0,
-      "maximum": 2147483647
+      "minimum": 0
     },
-    "cursor": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 9223372036854775807,
-      "default": 0
-    },
-    "autoRequestPermissions": {
-      "type": "boolean",
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    "serviceUuid": {
+      "minLength": 1,
+      "type": "string",
+      "maxLength": 40
     }
   },
   "required": [
     "id"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -5396,11 +5813,17 @@ WebView invocation: `await dikciz.command("deviceConnectionOpen", fields)`. Head
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "kind": {
-      "type": "string",
+    "address": {
       "minLength": 1,
+      "type": "string",
+      "maxLength": 32
+    },
+    "kind": {
+      "minLength": 1,
+      "type": "string",
       "maxLength": 16,
       "enum": [
         "rfcomm",
@@ -5409,32 +5832,20 @@ WebView invocation: `await dikciz.command("deviceConnectionOpen", fields)`. Head
         "nfc"
       ]
     },
-    "address": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 32
-    },
-    "serviceUuid": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 40
-    },
-    "secure": {
-      "type": "boolean"
-    },
-    "deviceId": {
+    "maximumDurationMilliseconds": {
+      "default": 300000,
+      "maximum": 3600000,
       "type": "integer",
-      "minimum": 0,
-      "maximum": 2147483647
+      "minimum": 1000
     },
     "interfaceIndex": {
+      "maximum": 255,
       "type": "integer",
-      "minimum": 0,
-      "maximum": 255
+      "minimum": 0
     },
     "technology": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 32,
       "enum": [
         "IsoDep",
@@ -5448,27 +5859,33 @@ WebView invocation: `await dikciz.command("deviceConnectionOpen", fields)`. Head
       ]
     },
     "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 30000,
       "maximum": 120000,
-      "default": 30000
-    },
-    "maximumDurationMilliseconds": {
       "type": "integer",
-      "minimum": 1000,
-      "maximum": 3600000,
-      "default": 300000
+      "minimum": 1
+    },
+    "secure": {
+      "type": "boolean"
+    },
+    "deviceId": {
+      "maximum": 2147483647,
+      "type": "integer",
+      "minimum": 0
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "serviceUuid": {
+      "minLength": 1,
+      "type": "string",
+      "maxLength": 40
     }
   },
   "required": [
     "kind"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -5489,23 +5906,23 @@ WebView invocation: `await dikciz.command("deviceConnectionRead", fields)`. Head
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "id": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 80
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "id"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -5527,28 +5944,28 @@ WebView invocation: `await dikciz.command("deviceConnectionsList", fields)`. Hea
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
     },
     "limit": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 50,
       "maximum": 200,
-      "default": 50
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -5568,15 +5985,15 @@ WebView invocation: `await dikciz.command("deviceInfo", fields)`. Headless JavaS
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -5596,16 +6013,16 @@ WebView invocation: `await dikciz.command("deviceState", fields)`. Headless Java
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -5625,15 +6042,15 @@ WebView invocation: `await dikciz.command("diagnostics", fields)`. Headless Java
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -5653,15 +6070,15 @@ WebView invocation: `await dikciz.command("displayScreenshot", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -5749,78 +6166,78 @@ WebView invocation: `await dikciz.command("documentScan", fields)`. Headless Jav
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "pages": {
-      "type": "array",
       "minItems": 1,
       "maxItems": 20,
+      "type": "array",
       "items": {
+        "additionalProperties": false,
         "type": "object",
         "properties": {
           "path": {
-            "type": "string",
             "minLength": 1,
+            "type": "string",
             "maxLength": 4096
           },
           "corners": {
-            "type": "array",
             "minItems": 4,
             "maxItems": 4,
+            "type": "array",
             "items": {
+              "additionalProperties": false,
               "type": "object",
               "properties": {
                 "x": {
+                  "maximum": 1,
                   "type": "number",
-                  "minimum": 0,
-                  "maximum": 1
+                  "minimum": 0
                 },
                 "y": {
+                  "maximum": 1,
                   "type": "number",
-                  "minimum": 0,
-                  "maximum": 1
+                  "minimum": 0
                 }
               },
               "required": [
                 "x",
                 "y"
-              ],
-              "additionalProperties": false
+              ]
             }
           }
         },
         "required": [
           "path"
-        ],
-        "additionalProperties": false
+        ]
       }
     },
-    "grayscale": {
-      "type": "boolean",
-      "default": true
-    },
     "maxDimension": {
-      "type": "integer",
-      "minimum": 320,
+      "default": 2048,
       "maximum": 4096,
-      "default": 2048
+      "type": "integer",
+      "minimum": 320
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "grayscale": {
+      "default": true,
+      "type": "boolean"
     }
   },
   "required": [
     "pages"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
 ## dikciz_event_consumer_ack
 
-Persist a named consumer cursor after successful handling. Cursor must not move backwards or beyond the last dispatched event. Does not run actions. Requires the matching explicit operation grant for scoped remote clients.
+Persist your actor-namespaced named consumer cursor after successful handling. Cursor must not move backwards or beyond the last dispatched event. Does not run actions. Requires the matching explicit operation grant, events.read.v2, or a script journal bucket for scoped clients.
 
 Ordinary command: `eventConsumerAck`. [Token scope definitions](token-permissions.md#eventconsumerack). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -5836,34 +6253,34 @@ WebView invocation: `await dikciz.command("eventConsumerAck", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "cursor": {
+      "maximum": 9007199254740991,
+      "type": "integer",
+      "minimum": 0
+    },
     "name": {
       "type": "string",
       "maxLength": 80
     },
-    "cursor": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "name",
     "cursor"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
 ## dikciz_event_consumer_forget
 
-Delete one consumer's acknowledgement. A subsequent read starts at zero and may report an expired history gap. Requires the matching explicit operation grant for scoped remote clients.
+Delete one of your actor-namespaced consumers' acknowledgements. A subsequent read starts at zero and may report an expired history gap. Requires the matching explicit operation grant, events.read.v2, or a script journal bucket for scoped clients.
 
 Ordinary command: `eventConsumerForget`. [Token scope definitions](token-permissions.md#eventconsumerforget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -5878,6 +6295,7 @@ WebView invocation: `await dikciz.command("eventConsumerForget", fields)`. Headl
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "name": {
@@ -5885,21 +6303,20 @@ WebView invocation: `await dikciz.command("eventConsumerForget", fields)`. Headl
       "maxLength": 80
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "name"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
 ## dikciz_event_consumer_read
 
-Read durable events after a named consumer's last acknowledged cursor. Reading never acknowledges. Reconnects and process restarts retain the epoch and cursor. Inspect historyGap before continuing. Requires the matching explicit operation grant for scoped remote clients.
+Read durable events after a named consumer's last acknowledged cursor. Reading never acknowledges. Consumers are actor-namespaced for every non-owner. Feed types are filtered by grant epoch: legacy events.read/explicit/commandAudit holders never receive T2 change-feed types, events.read.v2/commandChangeFeed alone sees only journal-always metadata, both epochs see the full journal. Inspect historyGap before continuing.
 
 Ordinary command: `eventConsumerRead`. [Token scope definitions](token-permissions.md#eventconsumerread). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -5917,48 +6334,48 @@ WebView invocation: `await dikciz.command("eventConsumerRead", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "waitMilliseconds": {
+      "maximum": 30000,
+      "type": "integer",
+      "minimum": 0
+    },
     "name": {
       "type": "string",
       "maxLength": 80
     },
     "limit": {
+      "maximum": 200,
       "type": "integer",
-      "minimum": 1,
-      "maximum": 200
-    },
-    "waitMilliseconds": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 30000
+      "minimum": 1
     },
     "eventTypes": {
-      "type": "array",
       "minItems": 1,
       "maxItems": 32,
       "uniqueItems": true,
+      "type": "array",
       "items": {
         "type": "string",
         "maxLength": 128
       }
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "name"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
 ## dikciz_event_consumers_list
 
-List durable named event consumer cursors. Requires the matching explicit operation grant for scoped remote clients.
+List your actor-namespaced durable named event consumer cursors (owner sees all). Requires the matching explicit operation grant, events.read.v2, or a script journal bucket for scoped clients.
 
 Ordinary command: `eventConsumersList`. [Token scope definitions](token-permissions.md#eventconsumerslist). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -5974,26 +6391,26 @@ WebView invocation: `await dikciz.command("eventConsumersList", fields)`. Headle
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200
-    },
     "offset": {
+      "maximum": 1000000,
       "type": "integer",
-      "minimum": 0,
-      "maximum": 1000000
+      "minimum": 0
+    },
+    "limit": {
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -6016,37 +6433,37 @@ WebView invocation: `await dikciz.command("eventJournalConfigure", fields)`. Hea
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "maximumEvents": {
+      "maximum": 16384,
       "type": "integer",
-      "minimum": 1,
-      "maximum": 16384
+      "minimum": 1
     },
     "bufferBytes": {
+      "maximum": 33554432,
       "type": "integer",
-      "minimum": 65536,
-      "maximum": 33554432
+      "minimum": 65536
     },
     "retentionMinutes": {
+      "maximum": 1440,
       "type": "integer",
-      "minimum": 1,
-      "maximum": 1440
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
 ## dikciz_event_journal_read
 
-Replay actual automation events after cursor in the required journalId epoch. Optional exact eventTypes filters, bounded long polling and pagination work across every ordinary binding. Inspect historyGap/lostEvents and per-event omitted markers. Current Android source access is rechecked before returning retained payloads.
+Replay actual automation events after cursor in the required journalId epoch, filtered by grant epoch (legacy holders never receive T2 change-feed types; change-feed-only holders see journal-always metadata only). Optional exact eventTypes filters, bounded long polling and pagination work across every ordinary binding. Known content fields and location coordinates are stripped recursively before journaling. Inspect historyGap/lostEvents and per-event omitted markers. Current Android source access is rechecked before returning retained payloads.
 
 Ordinary command: `eventJournalRead`. [Token scope definitions](token-permissions.md#eventjournalread). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -6065,50 +6482,50 @@ WebView invocation: `await dikciz.command("eventJournalRead", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "cursor": {
+      "default": 0,
+      "maximum": 9007199254740991,
+      "type": "integer",
+      "minimum": 0
+    },
+    "waitMilliseconds": {
+      "default": 0,
+      "maximum": 30000,
+      "type": "integer",
+      "minimum": 0
+    },
     "journalId": {
       "type": "string",
       "maxLength": 36
     },
-    "cursor": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991,
-      "default": 0
-    },
     "limit": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 50,
       "maximum": 200,
-      "default": 50
-    },
-    "waitMilliseconds": {
       "type": "integer",
-      "minimum": 0,
-      "maximum": 30000,
-      "default": 0
+      "minimum": 1
     },
     "eventTypes": {
-      "type": "array",
       "minItems": 1,
       "maxItems": 32,
       "uniqueItems": true,
+      "type": "array",
       "items": {
         "type": "string",
         "maxLength": 128
       }
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "journalId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -6128,16 +6545,16 @@ WebView invocation: `await dikciz.command("eventJournalStatus", fields)`. Headle
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -6160,27 +6577,27 @@ WebView invocation: `await dikciz.command("fileList", fields)`. Headless JavaScr
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "description": "Maximum directory entries (1 to 500) or file bytes (1 to 262144)."
+    "path": {
+      "description": "Absolute filesystem path, using Android permissions granted to Frecency.",
+      "type": "string"
     },
     "offset": {
-      "type": "integer",
-      "description": "Nonnegative byte offset, or directory entry offset. Defaults to zero."
+      "description": "Nonnegative byte offset, or directory entry offset. Defaults to zero.",
+      "type": "integer"
     },
-    "path": {
-      "type": "string",
-      "description": "Absolute filesystem path, using Android permissions granted to Frecency."
+    "limit": {
+      "description": "Maximum directory entries (1 to 500) or file bytes (1 to 262144).",
+      "type": "integer"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "path"
   ]
@@ -6211,11 +6628,39 @@ WebView invocation: `await dikciz.command("fileManage", fields)`. Headless JavaS
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "action": {
+    "path": {
+      "description": "Absolute source file or directory path.",
       "type": "string",
+      "maxLength": 4096
+    },
+    "offset": {
+      "default": 0,
+      "maximum": 1000000,
+      "type": "integer",
+      "minimum": 0
+    },
+    "query": {
+      "description": "Literal case-insensitive name substring, search only.",
+      "type": "string",
+      "maxLength": 256
+    },
+    "destination": {
+      "description": "New absolute path, copy/move only. Existing destinations are never overwritten.",
+      "type": "string",
+      "maxLength": 4096
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
+    },
+    "action": {
       "description": "stat, copy, move, delete or search.",
+      "type": "string",
       "maxLength": 16,
       "enum": [
         "stat",
@@ -6225,54 +6670,26 @@ WebView invocation: `await dikciz.command("fileManage", fields)`. Headless JavaS
         "search"
       ]
     },
-    "path": {
-      "type": "string",
-      "description": "Absolute source file or directory path.",
-      "maxLength": 4096
-    },
-    "destination": {
-      "type": "string",
-      "description": "New absolute path, copy/move only. Existing destinations are never overwritten.",
-      "maxLength": 4096
-    },
     "recursive": {
-      "type": "boolean",
-      "default": false
-    },
-    "query": {
-      "type": "string",
-      "description": "Literal case-insensitive name substring, search only.",
-      "maxLength": 256
+      "default": false,
+      "type": "boolean"
     },
     "maximumEntries": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 10000,
       "maximum": 100000,
-      "default": 10000
-    },
-    "offset": {
       "type": "integer",
-      "minimum": 0,
-      "maximum": 1000000,
-      "default": 0
-    },
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200,
-      "default": 50
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "action",
     "path"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -6294,23 +6711,23 @@ WebView invocation: `await dikciz.command("fileMkdir", fields)`. Headless JavaSc
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "parents": {
-      "type": "boolean",
-      "description": "Create missing parent directories. Defaults to false."
-    },
     "path": {
-      "type": "string",
-      "description": "Absolute filesystem path, using Android permissions granted to Frecency."
+      "description": "Absolute filesystem path, using Android permissions granted to Frecency.",
+      "type": "string"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
+    },
+    "parents": {
+      "description": "Create missing parent directories. Defaults to false.",
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "path"
   ]
@@ -6336,27 +6753,27 @@ WebView invocation: `await dikciz.command("fileRead", fields)`. Headless JavaScr
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "description": "Maximum directory entries (1 to 500) or file bytes (1 to 262144)."
+    "path": {
+      "description": "Absolute filesystem path, using Android permissions granted to Frecency.",
+      "type": "string"
     },
     "offset": {
-      "type": "integer",
-      "description": "Nonnegative byte offset, or directory entry offset. Defaults to zero."
+      "description": "Nonnegative byte offset, or directory entry offset. Defaults to zero.",
+      "type": "integer"
     },
-    "path": {
-      "type": "string",
-      "description": "Absolute filesystem path, using Android permissions granted to Frecency."
+    "limit": {
+      "description": "Maximum directory entries (1 to 500) or file bytes (1 to 262144).",
+      "type": "integer"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "path"
   ]
@@ -6383,31 +6800,31 @@ WebView invocation: `await dikciz.command("fileWrite", fields)`. Headless JavaSc
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "dataBase64": {
-      "type": "string",
-      "description": "Strict base64 file bytes, at most 262144 decoded bytes per chunk."
+    "path": {
+      "description": "Absolute filesystem path, using Android permissions granted to Frecency.",
+      "type": "string"
     },
     "offset": {
-      "type": "integer",
-      "description": "Nonnegative byte offset, or directory entry offset. Defaults to zero."
+      "description": "Nonnegative byte offset, or directory entry offset. Defaults to zero.",
+      "type": "integer"
+    },
+    "dataBase64": {
+      "description": "Strict base64 file bytes, at most 262144 decoded bytes per chunk.",
+      "type": "string"
     },
     "overwrite": {
-      "type": "boolean",
-      "description": "Allow replacing an existing file at offset zero. Defaults to false."
-    },
-    "path": {
-      "type": "string",
-      "description": "Absolute filesystem path, using Android permissions granted to Frecency."
+      "description": "Allow replacing an existing file at offset zero. Defaults to false.",
+      "type": "boolean"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "dataBase64",
     "path"
@@ -6426,26 +6843,26 @@ WebView invocation: `await dikciz.command("find", fields)`. Headless JavaScript:
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maximum": 256} |
+| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maxLength": 256} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "semanticId": {
-      "type": "string",
       "description": "Stable Frecency semantic ID from dikciz_snapshot.",
-      "maximum": 256
+      "type": "string",
+      "maxLength": 256
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "semanticId"
   ]
@@ -6454,7 +6871,7 @@ WebView invocation: `await dikciz.command("find", fields)`. Headless JavaScript:
 
 ## dikciz_frecency_explain
 
-Ranked launchable apps with the per-app score breakdown: score, rank, and components (launches, decayedLaunches, daysSinceLastUsed, foregroundMinutes, searchSelections, notifications, freqScore, recencyScore, fgScore, searchScore, notificationScore, boost, pinned, excluded, hidden). Launch counts derive from activity-resumed usage events over the configured window; without usage access scores fall back to pins/boosts/label with usageAvailable false. Optional query filters label/package. Hidden apps are excluded unless includeHidden is true with frecency/hidden authority. Needs explicit command.frecencyExplain or apps.read.v3.
+Ranked launchable apps with the per-app score breakdown: score, rank, and components (launches, decayedLaunches, daysSinceLastUsed, foregroundMinutes, searchSelections, notifications, freqScore, recencyScore, fgScore, searchScore, notificationScore, boost, pinned, excluded, hidden). Launch counts derive from activity-resumed usage events over the configured window; without usage access scores fall back to pins/boosts/label with usageAvailable false. Eligible apps rank first (pins, then score); excluded apps follow, flagged. Optional query filters label/package. Non-owner daysSinceLastUsed/foregroundMinutes are whole units and scores are rounded to two decimals. Hidden apps are excluded unless includeHidden is true with frecency/hidden authority. Needs explicit command.frecencyExplain or apps.read.v3.
 
 Ordinary command: `frecencyExplain`. [Token scope definitions](token-permissions.md#frecencyexplain). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -6594,59 +7011,59 @@ WebView invocation: `await dikciz.command("geocode", fields)`. Headless JavaScri
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "action": {
+    "query": {
+      "description": "Place/address for forward lookup.",
       "type": "string",
+      "maxLength": 1024
+    },
+    "latitude": {
+      "maximum": 90,
+      "type": "number",
+      "minimum": -90
+    },
+    "limit": {
+      "default": 5,
+      "maximum": 10,
+      "type": "integer",
+      "minimum": 1
+    },
+    "action": {
       "description": "forward or reverse.",
+      "type": "string",
       "maxLength": 16,
       "enum": [
         "forward",
         "reverse"
       ]
     },
-    "query": {
-      "type": "string",
-      "description": "Place/address for forward lookup.",
-      "maxLength": 1024
-    },
-    "latitude": {
-      "type": "number",
-      "minimum": -90,
-      "maximum": 90
-    },
-    "longitude": {
-      "type": "number",
-      "minimum": -180,
-      "maximum": 180
-    },
     "language": {
-      "type": "string",
       "description": "Optional BCP-47 language.",
+      "type": "string",
       "maxLength": 64
     },
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 10,
-      "default": 5
-    },
     "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 30000,
       "maximum": 120000,
-      "default": 30000
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "longitude": {
+      "maximum": 180,
+      "type": "number",
+      "minimum": -180
     }
   },
   "required": [
     "action"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -6667,23 +7084,23 @@ WebView invocation: `await dikciz.command("geofenceDelete", fields)`. Headless J
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "id": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 80
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "id"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -6710,46 +7127,47 @@ WebView invocation: `await dikciz.command("geofenceSave", fields)`. Headless Jav
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "dwellMilliseconds": {
+      "default": 0,
+      "maximum": 3600000,
+      "type": "integer",
+      "minimum": 0
+    },
+    "latitude": {
+      "maximum": 90,
+      "type": "number",
+      "minimum": -90
+    },
+    "radiusMeters": {
+      "maximum": 1000000,
+      "type": "number",
+      "minimum": 100
+    },
     "id": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 80
     },
     "title": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 120
-    },
-    "latitude": {
-      "type": "number",
-      "minimum": -90,
-      "maximum": 90
-    },
-    "longitude": {
-      "type": "number",
-      "minimum": -180,
-      "maximum": 180
-    },
-    "radiusMeters": {
-      "type": "number",
-      "minimum": 100,
-      "maximum": 1000000
     },
     "enabled": {
       "type": "boolean"
     },
-    "dwellMilliseconds": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 3600000,
-      "default": 0
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "longitude": {
+      "maximum": 180,
+      "type": "number",
+      "minimum": -180
     }
   },
   "required": [
@@ -6757,8 +7175,7 @@ WebView invocation: `await dikciz.command("geofenceSave", fields)`. Headless Jav
     "latitude",
     "longitude",
     "radiusMeters"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -6780,28 +7197,28 @@ WebView invocation: `await dikciz.command("geofencesList", fields)`. Headless Ja
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
     },
     "limit": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 50,
       "maximum": 200,
-      "default": 50
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -6894,34 +7311,34 @@ WebView invocation: `await dikciz.command("gnssStatus", fields)`. Headless JavaS
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200,
-      "default": 50
-    },
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
     },
     "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 1000,
       "maximum": 5000,
-      "default": 1000
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -6945,39 +7362,39 @@ WebView invocation: `await dikciz.command("gridSet", fields)`. Headless JavaScri
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "columns": {
-      "type": "integer",
       "description": "Grid columns for every page.",
-      "minimum": 1,
-      "maximum": 12
-    },
-    "rows": {
+      "maximum": 12,
       "type": "integer",
-      "description": "Grid rows for every page.",
-      "minimum": 1,
-      "maximum": 12
+      "minimum": 1
     },
     "gapDp": {
-      "type": "integer",
       "description": "Gap between cells in density pixels.",
-      "minimum": 0,
-      "maximum": 64
-    },
-    "outerPaddingDp": {
+      "maximum": 64,
       "type": "integer",
-      "description": "Padding between the page edge and the grid in density pixels.",
-      "minimum": 0,
-      "maximum": 64
+      "minimum": 0
+    },
+    "rows": {
+      "description": "Grid rows for every page.",
+      "maximum": 12,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
+    },
+    "outerPaddingDp": {
+      "description": "Padding between the page edge and the grid in density pixels.",
+      "maximum": 64,
+      "type": "integer",
+      "minimum": 0
     }
   },
-  "additionalProperties": false,
   "required": [
     "columns",
     "rows",
@@ -7007,16 +7424,33 @@ WebView invocation: `await dikciz.command("healthPermissionsRequest", fields)`. 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "includeHistory": {
+      "type": "boolean"
+    },
+    "access": {
+      "minLength": 1,
+      "type": "string",
+      "maxLength": 16,
+      "enum": [
+        "read",
+        "write",
+        "readWrite"
+      ]
+    },
+    "includeBackground": {
+      "type": "boolean"
+    },
     "kinds": {
-      "type": "array",
       "minItems": 1,
       "maxItems": 16,
       "uniqueItems": true,
+      "type": "array",
       "items": {
-        "type": "string",
         "minLength": 1,
+        "type": "string",
         "maxLength": 32,
         "enum": [
           "steps",
@@ -7038,33 +7472,16 @@ WebView invocation: `await dikciz.command("healthPermissionsRequest", fields)`. 
         ]
       }
     },
-    "access": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 16,
-      "enum": [
-        "read",
-        "write",
-        "readWrite"
-      ]
-    },
-    "includeBackground": {
-      "type": "boolean"
-    },
-    "includeHistory": {
-      "type": "boolean"
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "kinds",
     "access"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -7087,11 +7504,17 @@ WebView invocation: `await dikciz.command("healthRecordsAggregate", fields)`. He
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "startTimeMilliseconds": {
+      "maximum": 9223372036854775807,
+      "type": "integer",
+      "minimum": 0
+    },
     "kind": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 32,
       "enum": [
         "steps",
@@ -7112,28 +7535,22 @@ WebView invocation: `await dikciz.command("healthRecordsAggregate", fields)`. He
         "floors"
       ]
     },
-    "startTimeMilliseconds": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 9223372036854775807
-    },
     "endTimeMilliseconds": {
+      "maximum": 9223372036854775807,
       "type": "integer",
-      "minimum": 1,
-      "maximum": 9223372036854775807
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "kind",
     "startTimeMilliseconds",
     "endTimeMilliseconds"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -7153,16 +7570,16 @@ WebView invocation: `await dikciz.command("healthRecordsCatalogue", fields)`. He
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -7185,11 +7602,15 @@ WebView invocation: `await dikciz.command("healthRecordsDelete", fields)`. Headl
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "confirm": {
+      "type": "boolean"
+    },
     "kind": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 32,
       "enum": [
         "steps",
@@ -7210,32 +7631,28 @@ WebView invocation: `await dikciz.command("healthRecordsDelete", fields)`. Headl
         "floors"
       ]
     },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
     "recordIds": {
-      "type": "array",
       "minItems": 1,
       "maxItems": 50,
       "uniqueItems": true,
+      "type": "array",
       "items": {
-        "type": "string",
         "minLength": 1,
+        "type": "string",
         "maxLength": 256
       }
-    },
-    "confirm": {
-      "type": "boolean"
-    },
-    "autoRequestPermissions": {
-      "type": "boolean",
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
     }
   },
   "required": [
     "kind",
     "recordIds",
     "confirm"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -7260,11 +7677,17 @@ WebView invocation: `await dikciz.command("healthRecordsRead", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "startTimeMilliseconds": {
+      "maximum": 9223372036854775807,
+      "type": "integer",
+      "minimum": 0
+    },
     "kind": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 32,
       "enum": [
         "steps",
@@ -7285,39 +7708,33 @@ WebView invocation: `await dikciz.command("healthRecordsRead", fields)`. Headles
         "floors"
       ]
     },
-    "startTimeMilliseconds": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 9223372036854775807
-    },
     "endTimeMilliseconds": {
+      "maximum": 9223372036854775807,
       "type": "integer",
-      "minimum": 1,
-      "maximum": 9223372036854775807
+      "minimum": 1
     },
     "limit": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 50,
       "maximum": 200,
-      "default": 50
+      "type": "integer",
+      "minimum": 1
     },
     "pageToken": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 4096
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "kind",
     "startTimeMilliseconds",
     "endTimeMilliseconds"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -7339,11 +7756,55 @@ WebView invocation: `await dikciz.command("healthRecordsWrite", fields)`. Headle
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "records": {
+      "minItems": 1,
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "startTimeMilliseconds": {
+            "maximum": 9223372036854775807,
+            "type": "integer",
+            "minimum": 0
+          },
+          "endTimeMilliseconds": {
+            "maximum": 9223372036854775807,
+            "type": "integer",
+            "minimum": 1
+          },
+          "values": {
+            "type": "object"
+          },
+          "timeMilliseconds": {
+            "maximum": 9223372036854775807,
+            "type": "integer",
+            "minimum": 0
+          },
+          "clientRecordId": {
+            "minLength": 1,
+            "type": "string",
+            "maxLength": 80
+          },
+          "clientRecordVersion": {
+            "maximum": 9223372036854775807,
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "clientRecordId",
+          "values"
+        ]
+      }
+    },
     "kind": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 32,
       "enum": [
         "steps",
@@ -7364,60 +7825,16 @@ WebView invocation: `await dikciz.command("healthRecordsWrite", fields)`. Headle
         "floors"
       ]
     },
-    "records": {
-      "type": "array",
-      "minItems": 1,
-      "maxItems": 50,
-      "items": {
-        "type": "object",
-        "properties": {
-          "clientRecordId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
-          },
-          "clientRecordVersion": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9223372036854775807
-          },
-          "timeMilliseconds": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9223372036854775807
-          },
-          "startTimeMilliseconds": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9223372036854775807
-          },
-          "endTimeMilliseconds": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9223372036854775807
-          },
-          "values": {
-            "type": "object"
-          }
-        },
-        "required": [
-          "clientRecordId",
-          "values"
-        ],
-        "additionalProperties": false
-      }
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "kind",
     "records"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -7437,15 +7854,15 @@ WebView invocation: `await dikciz.command("homeGet", fields)`. Headless JavaScri
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -7460,26 +7877,26 @@ WebView invocation: `await dikciz.command("htmlWidgetRendererCrash", fields)`. H
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maximum": 256} |
+| `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "widgetAddress": {
-      "type": "string",
-      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
-      "maximum": 256
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
+    },
+    "widgetAddress": {
+      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
+      "type": "string",
+      "maxLength": 256
     }
   },
-  "additionalProperties": false,
   "required": [
     "widgetAddress"
   ]
@@ -7509,16 +7926,12 @@ WebView invocation: `await dikciz.command("imageRecognize", fields)`. Headless J
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "path": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 4096
-    },
     "mode": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 16,
       "enum": [
         "text",
@@ -7526,11 +7939,22 @@ WebView invocation: `await dikciz.command("imageRecognize", fields)`. Headless J
         "both"
       ]
     },
+    "maximumResults": {
+      "default": 200,
+      "maximum": 1000,
+      "type": "integer",
+      "minimum": 1
+    },
+    "path": {
+      "minLength": 1,
+      "type": "string",
+      "maxLength": 4096
+    },
     "rotationDegrees": {
+      "default": 0,
+      "maximum": 270,
       "type": "integer",
       "minimum": 0,
-      "maximum": 270,
-      "default": 0,
       "enum": [
         0,
         90,
@@ -7539,39 +7963,32 @@ WebView invocation: `await dikciz.command("imageRecognize", fields)`. Headless J
       ]
     },
     "maxDimension": {
-      "type": "integer",
-      "minimum": 320,
+      "default": 2048,
       "maximum": 4096,
-      "default": 2048
-    },
-    "maximumResults": {
       "type": "integer",
-      "minimum": 1,
-      "maximum": 1000,
-      "default": 200
+      "minimum": 320
     },
     "maximumTextCharacters": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 65536,
       "maximum": 262144,
-      "default": 65536
+      "type": "integer",
+      "minimum": 1
     },
     "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 30000,
       "maximum": 120000,
-      "default": 30000
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "path"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -7592,6 +8009,7 @@ WebView invocation: `await dikciz.command("imageStreamForget", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "streamId": {
@@ -7599,15 +8017,14 @@ WebView invocation: `await dikciz.command("imageStreamForget", fields)`. Headles
       "maxLength": 36
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "streamId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -7631,38 +8048,38 @@ WebView invocation: `await dikciz.command("imageStreamRead", fields)`. Headless 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "cursor": {
+      "maximum": 9007199254740991,
+      "type": "integer",
+      "minimum": 0
+    },
+    "waitMilliseconds": {
+      "maximum": 30000,
+      "type": "integer",
+      "minimum": 0
+    },
     "streamId": {
       "type": "string",
       "maxLength": 36
     },
-    "cursor": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991
-    },
     "limit": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 1,
       "maximum": 200,
-      "default": 1
-    },
-    "waitMilliseconds": {
       "type": "integer",
-      "minimum": 0,
-      "maximum": 30000
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "streamId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -7690,8 +8107,43 @@ WebView invocation: `await dikciz.command("imageStreamStart", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "frameIntervalMilliseconds": {
+      "default": 1000,
+      "maximum": 10000,
+      "type": "integer",
+      "minimum": 500
+    },
+    "maximumEvents": {
+      "default": 16,
+      "maximum": 64,
+      "type": "integer",
+      "minimum": 1
+    },
+    "cameraId": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "maxDimension": {
+      "default": 640,
+      "maximum": 1280,
+      "type": "integer",
+      "minimum": 320
+    },
+    "maximumDurationMilliseconds": {
+      "default": 60000,
+      "maximum": 3600000,
+      "type": "integer",
+      "minimum": 1000
+    },
+    "bufferBytes": {
+      "default": 1048576,
+      "maximum": 8388608,
+      "type": "integer",
+      "minimum": 262144
+    },
     "source": {
       "type": "string",
       "maxLength": 16,
@@ -7700,56 +8152,21 @@ WebView invocation: `await dikciz.command("imageStreamStart", fields)`. Headless
         "display"
       ]
     },
-    "cameraId": {
-      "type": "string",
-      "maxLength": 128
-    },
-    "maxDimension": {
-      "type": "integer",
-      "minimum": 320,
-      "maximum": 1280,
-      "default": 640
-    },
-    "frameIntervalMilliseconds": {
-      "type": "integer",
-      "minimum": 500,
-      "maximum": 10000,
-      "default": 1000
-    },
-    "maximumDurationMilliseconds": {
-      "type": "integer",
-      "minimum": 1000,
-      "maximum": 3600000,
-      "default": 60000
-    },
-    "bufferBytes": {
-      "type": "integer",
-      "minimum": 262144,
-      "maximum": 8388608,
-      "default": 1048576
-    },
-    "maximumEvents": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 64,
-      "default": 16
-    },
     "startupTimeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1000,
+      "default": 10000,
       "maximum": 30000,
-      "default": 10000
+      "type": "integer",
+      "minimum": 1000
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "source"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -7770,6 +8187,7 @@ WebView invocation: `await dikciz.command("imageStreamStop", fields)`. Headless 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "streamId": {
@@ -7777,15 +8195,14 @@ WebView invocation: `await dikciz.command("imageStreamStop", fields)`. Headless 
       "maxLength": 36
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "streamId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -7807,26 +8224,26 @@ WebView invocation: `await dikciz.command("imageStreamsList", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200
-    },
     "offset": {
+      "maximum": 1000000,
       "type": "integer",
-      "minimum": 0,
-      "maximum": 1000000
+      "minimum": 0
+    },
+    "limit": {
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -7840,39 +8257,39 @@ WebView invocation: `await dikciz.command("intent", fields)`. Headless JavaScrip
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `action` | Yes | `string` | `Not declared` | Android intent action. {"maximum": 2048} |
+| `action` | Yes | `string` | `Not declared` | Android intent action. {"maxLength": 2048} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `data` | No | `string` | `Not declared` | Optional absolute Android intent data URI, such as an HTTPS browser destination. {"maximum": 2048} |
-| `intentType` | Yes | `string` | `Not declared` | Intent dispatch mode: activity or broadcast. {"maximum": 32} |
+| `data` | No | `string` | `Not declared` | Optional absolute Android intent data URI, such as an HTTPS browser destination. {"maxLength": 2048} |
+| `intentType` | Yes | `string` | `Not declared` | Intent dispatch mode: activity or broadcast. {"maxLength": 32} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "intentType": {
-      "type": "string",
       "description": "Intent dispatch mode: activity or broadcast.",
-      "maximum": 32
-    },
-    "action": {
       "type": "string",
-      "description": "Android intent action.",
-      "maximum": 2048
+      "maxLength": 32
     },
     "data": {
-      "type": "string",
       "description": "Optional absolute Android intent data URI, such as an HTTPS browser destination.",
-      "maximum": 2048
+      "type": "string",
+      "maxLength": 2048
+    },
+    "action": {
+      "description": "Android intent action.",
+      "type": "string",
+      "maxLength": 2048
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "intentType",
     "action"
@@ -7904,35 +8321,35 @@ WebView invocation: `await dikciz.command("intentCatalogue", fields)`. Headless 
   "additionalProperties": false,
   "type": "object",
   "properties": {
-    "kind": {
-      "type": "string",
-      "maxLength": 32,
-      "description": "exportedActivities (default), deepLinks or shortcuts."
+    "offset": {
+      "default": 0,
+      "maximum": 1000000,
+      "type": "integer",
+      "minimum": 0
     },
-    "packageName": {
+    "kind": {
+      "description": "exportedActivities (default), deepLinks or shortcuts.",
       "type": "string",
-      "maxLength": 255
+      "maxLength": 32
     },
     "query": {
       "type": "string",
       "maxLength": 128
     },
     "limit": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 50,
       "maximum": 200,
-      "default": 50
-    },
-    "offset": {
       "type": "integer",
-      "minimum": 0,
-      "maximum": 1000000,
-      "default": 0
+      "minimum": 1
+    },
+    "packageName": {
+      "type": "string",
+      "maxLength": 255
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": []
@@ -7955,7 +8372,7 @@ WebView invocation: `await dikciz.command("intentTyped", fields)`. Headless Java
 | `dataUri` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 2048} |
 | `extras` | No | `object` | `Not declared` | At most 16 typed extras: string (<=4096), number, boolean, or string array (<=16 x 512). |
 | `flags` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 3} |
-| `kind` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 64, "enum": ["activity", "broadcast"]} |
+| `kind` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["activity", "broadcast"], "maxLength": 64} |
 | `mimeType` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
 
 
@@ -7965,6 +8382,10 @@ WebView invocation: `await dikciz.command("intentTyped", fields)`. Headless Java
   "additionalProperties": false,
   "type": "object",
   "properties": {
+    "component": {
+      "type": "string",
+      "maxLength": 512
+    },
     "kind": {
       "type": "string",
       "maxLength": 64,
@@ -7973,38 +8394,34 @@ WebView invocation: `await dikciz.command("intentTyped", fields)`. Headless Java
         "broadcast"
       ]
     },
-    "component": {
-      "type": "string",
-      "maxLength": 512
-    },
-    "action": {
-      "type": "string",
-      "maxLength": 256
-    },
     "dataUri": {
       "type": "string",
       "maxLength": 2048
     },
-    "mimeType": {
-      "type": "string",
-      "maxLength": 128
-    },
-    "extras": {
-      "type": "object",
-      "description": "At most 16 typed extras: string (<=4096), number, boolean, or string array (<=16 x 512)."
-    },
     "flags": {
-      "type": "array",
       "maxItems": 3,
+      "type": "array",
       "items": {
         "type": "string",
         "maxLength": 32
       }
     },
+    "action": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "extras": {
+      "description": "At most 16 typed extras: string (<=4096), number, boolean, or string array (<=16 x 512).",
+      "type": "object"
+    },
+    "mimeType": {
+      "type": "string",
+      "maxLength": 128
+    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
@@ -8032,23 +8449,23 @@ WebView invocation: `await dikciz.command("jobCancel", fields)`. Headless JavaSc
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "jobId": {
-      "type": "string",
       "description": "Job ID from jobStart.",
+      "type": "string",
       "maxLength": 36
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "jobId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -8071,34 +8488,34 @@ WebView invocation: `await dikciz.command("jobStart", fields)`. Headless JavaScr
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "command": {
-      "type": "object",
-      "description": "Full ordinary command with type and its fields, optionally autoRequestPermissions."
-    },
     "idempotencyKey": {
-      "type": "string",
       "description": "Unique caller key; changed content with the same key conflicts.",
+      "type": "string",
       "maxLength": 80
     },
-    "retentionHours": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 720,
-      "default": 168
+    "command": {
+      "description": "Full ordinary command with type and its fields, optionally autoRequestPermissions.",
+      "type": "object"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "retentionHours": {
+      "default": 168,
+      "maximum": 720,
+      "type": "integer",
+      "minimum": 1
     }
   },
   "required": [
     "command",
     "idempotencyKey"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -8119,23 +8536,23 @@ WebView invocation: `await dikciz.command("jobStatus", fields)`. Headless JavaSc
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "jobId": {
-      "type": "string",
       "description": "Job ID from jobStart.",
+      "type": "string",
       "maxLength": 36
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "jobId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -8157,28 +8574,28 @@ WebView invocation: `await dikciz.command("jobsList", fields)`. Headless JavaScr
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
     },
     "limit": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 50,
       "maximum": 200,
-      "default": 50
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -8202,11 +8619,18 @@ WebView invocation: `await dikciz.command("journeyControl", fields)`. Headless J
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "sampleIntervalMilliseconds": {
+      "default": 10000,
+      "maximum": 60000,
+      "type": "integer",
+      "minimum": 1000
+    },
     "action": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 16,
       "enum": [
         "start",
@@ -8214,31 +8638,24 @@ WebView invocation: `await dikciz.command("journeyControl", fields)`. Headless J
       ]
     },
     "id": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 80
     },
     "title": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 120
     },
-    "sampleIntervalMilliseconds": {
-      "type": "integer",
-      "minimum": 1000,
-      "maximum": 60000,
-      "default": 10000
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "action"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -8260,27 +8677,27 @@ WebView invocation: `await dikciz.command("journeyDelete", fields)`. Headless Ja
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "id": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 80
-    },
     "confirm": {
       "type": "boolean"
     },
+    "id": {
+      "minLength": 1,
+      "type": "string",
+      "maxLength": 80
+    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "id",
     "confirm"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -8303,35 +8720,35 @@ WebView invocation: `await dikciz.command("journeyRead", fields)`. Headless Java
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
     },
     "limit": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 50,
       "maximum": 200,
-      "default": 50
+      "type": "integer",
+      "minimum": 1
     },
     "id": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 80
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "id"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -8353,28 +8770,28 @@ WebView invocation: `await dikciz.command("journeysList", fields)`. Headless Jav
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
     },
     "limit": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 50,
       "maximum": 200,
-      "default": 50
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -8472,26 +8889,26 @@ WebView invocation: `await dikciz.command("launchApp", fields)`. Headless JavaSc
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maximum": 256} |
+| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maxLength": 256} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "semanticId": {
-      "type": "string",
       "description": "Stable Frecency semantic ID from dikciz_snapshot.",
-      "maximum": 256
+      "type": "string",
+      "maxLength": 256
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "semanticId"
   ]
@@ -8514,15 +8931,15 @@ WebView invocation: `await dikciz.command("launcherCatalogue", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -8543,20 +8960,20 @@ WebView invocation: `await dikciz.command("launcherHandoff", fields)`. Headless 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "packageName": {
-      "type": "string",
       "description": "Installed Android package name.",
+      "type": "string",
       "maxLength": 255
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "packageName"
   ]
@@ -8586,27 +9003,27 @@ WebView invocation: `await dikciz.command("layoutApply", fields)`. Headless Java
   "type": "object",
   "properties": {
     "operations": {
-      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
       "description": "Layout operation objects, each {op, ...fields of the equivalent single command}.",
+      "type": "array",
       "items": {
         "type": "object"
-      },
-      "minItems": 1,
-      "maxItems": 64
-    },
-    "expectedConfigRevision": {
-      "type": "string",
-      "description": "Mandatory CAS: structural configRevision the batch was planned against.",
-      "maxLength": 128
+      }
     },
     "dryRun": {
-      "type": "boolean",
-      "description": "Preview only: return diff, write nothing. Defaults to false."
+      "description": "Preview only: return diff, write nothing. Defaults to false.",
+      "type": "boolean"
+    },
+    "expectedConfigRevision": {
+      "description": "Mandatory CAS: structural configRevision the batch was planned against.",
+      "type": "string",
+      "maxLength": 128
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
   "required": [
@@ -8618,7 +9035,7 @@ WebView invocation: `await dikciz.command("layoutApply", fields)`. Headless Java
 
 ## dikciz_listener_keepalive_get
 
-Read whether the control-listener keepalive foreground service is enabled, whether it is running, and whether the MCP and WebSocket listeners are running. The keepalive only protects the process; the listeners live in the home activity.
+Read whether the foreground-service keepalive that holds Frecency at foreground importance for the MCP and WebSocket listeners is enabled, whether it is running, and whether the listeners themselves are up. The keepalive only protects the process; the listeners live in the home activity.
 
 Ordinary command: `listenerKeepaliveGet`. [Token scope definitions](token-permissions.md#listenerkeepaliveget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -8632,21 +9049,21 @@ WebView invocation: `await dikciz.command("listenerKeepaliveGet", fields)`. Head
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
 ## dikciz_listener_keepalive_set
 
-Enable or disable the control-listener keepalive foreground service. Disabling stops it immediately and persists; Android may then kill the listeners while Frecency is backgrounded until Home is reopened. Also available in control settings and as the notification Stop action.
+Enable or disable the foreground-service keepalive (ongoing notification) that keeps the MCP and WebSocket listeners reachable while other apps are foreground. Disabling stops the service immediately and persists; Android may then kill the listeners until Home is reopened. Enabling starts it while the listeners are up. Also available in control settings and from the notification Stop action.
 
 Ordinary command: `listenerKeepaliveSet`. [Token scope definitions](token-permissions.md#listenerkeepaliveset). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -8655,25 +9072,25 @@ WebView invocation: `await dikciz.command("listenerKeepaliveSet", fields)`. Head
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `enabled` | Yes | `boolean` | `Not declared` | True keeps the control listeners reachable in the background with an ongoing notification; false stops the keepalive now and persists the opt-out. |
+| `enabled` | Yes | `boolean` | `Not declared` | True to keep the listeners reachable in the background, false to opt out. |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "enabled": {
-      "type": "boolean",
-      "description": "True keeps the control listeners reachable in the background with an ongoing notification; false stops the keepalive now and persists the opt-out."
+      "description": "True to keep the listeners reachable in the background, false to opt out.",
+      "type": "boolean"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "enabled"
   ]
@@ -8698,28 +9115,28 @@ WebView invocation: `await dikciz.command("locationGet", fields)`. Headless Java
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "maxAgeMilliseconds": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 300000,
       "maximum": 2147483647,
-      "default": 300000
+      "type": "integer",
+      "minimum": 0
     },
     "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 10000,
       "maximum": 120000,
-      "default": 10000
+      "type": "integer",
+      "minimum": 0
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -8734,28 +9151,84 @@ WebView invocation: `await dikciz.command("longPress", fields)`. Headless JavaSc
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maximum": 256} |
+| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maxLength": 256} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "semanticId": {
-      "type": "string",
       "description": "Stable Frecency semantic ID from dikciz_snapshot.",
-      "maximum": 256
+      "type": "string",
+      "maxLength": 256
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "semanticId"
+  ]
+}
+```
+
+## dikciz_media_control
+
+Control one media session (play, pause, playPause, skipNext, skipPrevious, seekTo) for a media-allowed app. Explicit per-command selector grant only; media.read does not include control. Requires Android listener access, the phone-only notification gate and the app in mediaAllowedApps.
+
+Ordinary command: `mediaControl`. [Token scope definitions](token-permissions.md#mediacontrol). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("mediaControl", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "mediaControl"}))`. Lua: set `request.type = "mediaControl"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `command` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["play", "pause", "playPause", "skipNext", "skipPrevious", "seekTo"], "maxLength": 64} |
+| `packageName` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
+| `positionMilliseconds` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 0, "maximum": 86400000} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "packageName": {
+      "type": "string",
+      "maxLength": 255
+    },
+    "positionMilliseconds": {
+      "maximum": 86400000,
+      "type": "integer",
+      "minimum": 0
+    },
+    "command": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "play",
+        "pause",
+        "playPause",
+        "skipNext",
+        "skipPrevious",
+        "seekTo"
+      ]
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "packageName",
+    "command"
   ]
 }
 ```
@@ -8778,28 +9251,28 @@ WebView invocation: `await dikciz.command("mediaSessionsList", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200,
-      "default": 50
-    },
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -8820,22 +9293,22 @@ WebView invocation: `await dikciz.command("microphoneRecord", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "durationMilliseconds": {
-      "type": "integer",
-      "minimum": 1000,
+      "default": 3000,
       "maximum": 120000,
-      "default": 3000
+      "type": "integer",
+      "minimum": 1000
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -8863,8 +9336,49 @@ WebView invocation: `await dikciz.command("microphoneSession", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "inputDeviceId": {
+      "maximum": 2147483647,
+      "type": "integer",
+      "minimum": 0
+    },
+    "channels": {
+      "default": 1,
+      "maximum": 2,
+      "type": "integer",
+      "minimum": 1
+    },
+    "sampleRateHz": {
+      "default": 44100,
+      "type": "integer",
+      "enum": [
+        8000,
+        16000,
+        22050,
+        44100,
+        48000
+      ]
+    },
+    "bitRate": {
+      "default": 128000,
+      "maximum": 320000,
+      "type": "integer",
+      "minimum": 8000
+    },
+    "maximumBytes": {
+      "default": 67108864,
+      "maximum": 1073741824,
+      "type": "integer",
+      "minimum": 4096
+    },
+    "maximumDurationMilliseconds": {
+      "default": 60000,
+      "maximum": 86400000,
+      "type": "integer",
+      "minimum": 1
+    },
     "action": {
       "type": "string",
       "enum": [
@@ -8879,56 +9393,15 @@ WebView invocation: `await dikciz.command("microphoneSession", fields)`. Headles
       "type": "string",
       "maxLength": 36
     },
-    "maximumDurationMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 86400000,
-      "default": 60000
-    },
-    "maximumBytes": {
-      "type": "integer",
-      "minimum": 4096,
-      "maximum": 1073741824,
-      "default": 67108864
-    },
-    "inputDeviceId": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 2147483647
-    },
-    "sampleRateHz": {
-      "type": "integer",
-      "enum": [
-        8000,
-        16000,
-        22050,
-        44100,
-        48000
-      ],
-      "default": 44100
-    },
-    "bitRate": {
-      "type": "integer",
-      "minimum": 8000,
-      "maximum": 320000,
-      "default": 128000
-    },
-    "channels": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 2,
-      "default": 1
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "action"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -8949,6 +9422,7 @@ WebView invocation: `await dikciz.command("microphoneStreamForget", fields)`. He
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "streamId": {
@@ -8956,15 +9430,14 @@ WebView invocation: `await dikciz.command("microphoneStreamForget", fields)`. He
       "maxLength": 36
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "streamId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -8988,40 +9461,40 @@ WebView invocation: `await dikciz.command("microphoneStreamRead", fields)`. Head
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "cursor": {
+      "default": 0,
+      "maximum": 9007199254740991,
+      "type": "integer",
+      "minimum": 0
+    },
+    "waitMilliseconds": {
+      "default": 0,
+      "maximum": 30000,
+      "type": "integer",
+      "minimum": 0
+    },
     "streamId": {
       "type": "string",
       "maxLength": 36
     },
-    "cursor": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991,
-      "default": 0
-    },
     "limit": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 50,
       "maximum": 200,
-      "default": 50
-    },
-    "waitMilliseconds": {
       "type": "integer",
-      "minimum": 0,
-      "maximum": 30000,
-      "default": 0
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "streamId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -9050,70 +9523,70 @@ WebView invocation: `await dikciz.command("microphoneStreamStart", fields)`. Hea
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "sampleRateHz": {
+    "inputDeviceId": {
+      "maximum": 2147483647,
+      "description": "Preferred audio input ID from audioDevices; inspect the actual routed input.",
       "type": "integer",
-      "minimum": 4000,
-      "maximum": 192000,
-      "default": 16000
+      "minimum": 0
     },
     "channels": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 1,
       "maximum": 2,
-      "default": 1
-    },
-    "chunkMilliseconds": {
       "type": "integer",
-      "minimum": 20,
-      "maximum": 1000,
-      "default": 100
-    },
-    "maximumDurationMilliseconds": {
-      "type": "integer",
-      "minimum": 100,
-      "maximum": 2147483647,
-      "default": 30000
-    },
-    "startupTimeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 120000,
-      "default": 30000
-    },
-    "bufferBytes": {
-      "type": "integer",
-      "minimum": 65536,
-      "maximum": 8388608,
-      "default": 2097152
+      "minimum": 1
     },
     "maximumEvents": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 1024,
       "maximum": 4096,
-      "default": 1024
+      "type": "integer",
+      "minimum": 1
+    },
+    "sampleRateHz": {
+      "default": 16000,
+      "maximum": 192000,
+      "type": "integer",
+      "minimum": 4000
+    },
+    "chunkMilliseconds": {
+      "default": 100,
+      "maximum": 1000,
+      "type": "integer",
+      "minimum": 20
+    },
+    "maximumDurationMilliseconds": {
+      "default": 30000,
+      "maximum": 2147483647,
+      "type": "integer",
+      "minimum": 100
+    },
+    "bufferBytes": {
+      "default": 2097152,
+      "maximum": 8388608,
+      "type": "integer",
+      "minimum": 65536
     },
     "retentionMinutes": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 60,
       "maximum": 1440,
-      "default": 60
-    },
-    "inputDeviceId": {
       "type": "integer",
-      "minimum": 0,
-      "maximum": 2147483647,
-      "description": "Preferred audio input ID from audioDevices; inspect the actual routed input."
+      "minimum": 1
+    },
+    "startupTimeoutMilliseconds": {
+      "default": 30000,
+      "maximum": 120000,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -9134,6 +9607,7 @@ WebView invocation: `await dikciz.command("microphoneStreamStop", fields)`. Head
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "streamId": {
@@ -9141,15 +9615,14 @@ WebView invocation: `await dikciz.command("microphoneStreamStop", fields)`. Head
       "maxLength": 36
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "streamId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -9171,28 +9644,28 @@ WebView invocation: `await dikciz.command("microphoneStreamsList", fields)`. Hea
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200,
-      "default": 50
-    },
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -9206,7 +9679,7 @@ WebView invocation: `await dikciz.command("museOpen", fields)`. Headless JavaScr
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 64, "enum": ["launch", "shareText", "processText"]} |
+| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["launch", "shareText", "processText"], "maxLength": 64} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
 | `text` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 8192} |
 
@@ -9231,9 +9704,9 @@ WebView invocation: `await dikciz.command("museOpen", fields)`. Headless JavaScr
       "maxLength": 8192
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
@@ -9262,9 +9735,9 @@ WebView invocation: `await dikciz.command("museStatus", fields)`. Headless JavaS
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": []
@@ -9287,16 +9760,16 @@ WebView invocation: `await dikciz.command("nativeDataStatus", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -9318,27 +9791,27 @@ WebView invocation: `await dikciz.command("nfcRead", fields)`. Headless JavaScri
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 30000,
       "maximum": 120000,
-      "default": 30000
+      "type": "integer",
+      "minimum": 1
     },
     "expectedTagIdBase64": {
+      "description": "Optional exact tag ID from nfcRead. Other tags are ignored until the deadline. Tag IDs are not authentication credentials.",
       "type": "string",
-      "maxLength": 88,
-      "description": "Optional exact tag ID from nfcRead. Other tags are ignored until the deadline. Tag IDs are not authentication credentials."
+      "maxLength": 88
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -9358,16 +9831,16 @@ WebView invocation: `await dikciz.command("nfcStatus", fields)`. Headless JavaSc
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -9392,23 +9865,25 @@ WebView invocation: `await dikciz.command("nfcTransceive", fields)`. Headless Ja
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 120000,
-      "default": 30000
-    },
-    "expectedTagIdBase64": {
-      "type": "string",
-      "maxLength": 88,
-      "description": "Optional exact tag ID from nfcRead. Other tags are ignored until the deadline. Tag IDs are not authentication credentials."
-    },
     "dataBase64": {
+      "description": "Base64 bytes, at most 32768 decoded bytes.",
       "type": "string",
-      "maxLength": 43692,
-      "description": "Base64 bytes, at most 32768 decoded bytes."
+      "maxLength": 43692
+    },
+    "ioTimeoutMilliseconds": {
+      "default": 5000,
+      "maximum": 60000,
+      "type": "integer",
+      "minimum": 1
+    },
+    "timeoutMilliseconds": {
+      "default": 30000,
+      "maximum": 120000,
+      "type": "integer",
+      "minimum": 1
     },
     "technology": {
       "type": "string",
@@ -9423,23 +9898,21 @@ WebView invocation: `await dikciz.command("nfcTransceive", fields)`. Headless Ja
       ],
       "maxLength": 32
     },
-    "ioTimeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 60000,
-      "default": 5000
+    "expectedTagIdBase64": {
+      "description": "Optional exact tag ID from nfcRead. Other tags are ignored until the deadline. Tag IDs are not authentication credentials.",
+      "type": "string",
+      "maxLength": 88
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "technology",
     "dataBase64"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -9463,44 +9936,44 @@ WebView invocation: `await dikciz.command("nfcWrite", fields)`. Headless JavaScr
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 120000,
-      "default": 30000
-    },
-    "expectedTagIdBase64": {
-      "type": "string",
-      "maxLength": 88,
-      "description": "Optional exact tag ID from nfcRead. Other tags are ignored until the deadline. Tag IDs are not authentication credentials."
-    },
     "dataBase64": {
+      "description": "Base64 bytes, at most 32768 decoded bytes.",
       "type": "string",
-      "maxLength": 43692,
-      "description": "Base64 bytes, at most 32768 decoded bytes."
+      "maxLength": 43692
     },
     "format": {
-      "type": "boolean",
-      "default": false
+      "default": false,
+      "type": "boolean"
+    },
+    "timeoutMilliseconds": {
+      "default": 30000,
+      "maximum": 120000,
+      "type": "integer",
+      "minimum": 1
+    },
+    "expectedTagIdBase64": {
+      "description": "Optional exact tag ID from nfcRead. Other tags are ignored until the deadline. Tag IDs are not authentication credentials.",
+      "type": "string",
+      "maxLength": 88
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "dataBase64"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
 ## dikciz_notification_manage
 
-Dismiss or snooze an active notification, or submit a free-form inline reply through a short-lived action token from notificationsList.actions. Submission does not confirm remote delivery. Android listener access is required.
+Dismiss or snooze an active notification, or submit a free-form inline reply (messaging: the reply is sent as the owner) through a short-lived bound action token from notificationsList.actions. Dismiss/snooze require the app to be action-allowed and reply requires it to be reply-allowed in the private per-app notification policy, plus the phone-only second gate; Android listener access alone is not sufficient. Submission does not confirm remote delivery.
 
 Ordinary command: `notificationManage`. [Token scope definitions](token-permissions.md#notificationmanage). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -9519,11 +9992,22 @@ WebView invocation: `await dikciz.command("notificationManage", fields)`. Headle
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "action": {
+    "notificationKey": {
+      "description": "Exact key from notificationsList; dismiss/snooze only.",
       "type": "string",
+      "maxLength": 4096
+    },
+    "durationMilliseconds": {
+      "maximum": 604800000,
+      "type": "integer",
+      "minimum": 1000
+    },
+    "action": {
       "description": "dismiss, snooze or reply.",
+      "type": "string",
       "maxLength": 16,
       "enum": [
         "dismiss",
@@ -9531,36 +10015,60 @@ WebView invocation: `await dikciz.command("notificationManage", fields)`. Headle
         "reply"
       ]
     },
-    "notificationKey": {
-      "type": "string",
-      "description": "Exact key from notificationsList; dismiss/snooze only.",
-      "maxLength": 4096
-    },
     "actionToken": {
-      "type": "string",
       "description": "Single-use action token supporting inline reply; reply only.",
+      "type": "string",
       "maxLength": 128
     },
     "text": {
-      "type": "string",
       "description": "Nonblank reply text; reply only.",
+      "type": "string",
       "maxLength": 4096
     },
-    "durationMilliseconds": {
-      "type": "integer",
-      "minimum": 1000,
-      "maximum": 604800000
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "action"
-  ],
-  "additionalProperties": false
+  ]
+}
+```
+
+## dikciz_notifications_important
+
+Narrow important-notifications projection: policy-filtered (metadata-only by default, full only for owner-opted apps, hidden apps excluded), no action tokens. Placed widgets may call it only when their widget address is owner-enrolled in Privileged settings; other actors need the explicit command.notificationsImportant grant. Requires the phone-only notification gate.
+
+Ordinary command: `notificationsImportant`. [Token scope definitions](token-permissions.md#notificationsimportant). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("notificationsImportant", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "notificationsImportant"}))`. Lua: set `request.type = "notificationsImportant"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `limit` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 1, "maximum": 50} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "limit": {
+      "maximum": 50,
+      "type": "integer",
+      "minimum": 1
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
 }
 ```
 
@@ -9582,28 +10090,28 @@ WebView invocation: `await dikciz.command("notificationsList", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200,
-      "default": 50
-    },
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -9623,15 +10131,15 @@ WebView invocation: `await dikciz.command("openAutomationSetup", fields)`. Headl
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -9656,15 +10164,12 @@ WebView invocation: `await dikciz.command("ownShortcutsPublish", fields)`. Headl
   "type": "object",
   "properties": {
     "shortcuts": {
-      "type": "array",
       "maxItems": 8,
+      "type": "array",
       "items": {
+        "additionalProperties": false,
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "maxLength": 64
-          },
           "kind": {
             "type": "string",
             "maxLength": 64,
@@ -9676,6 +10181,10 @@ WebView invocation: `await dikciz.command("ownShortcutsPublish", fields)`. Headl
               "bridges"
             ]
           },
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
           "label": {
             "type": "string",
             "maxLength": 48
@@ -9685,14 +10194,13 @@ WebView invocation: `await dikciz.command("ownShortcutsPublish", fields)`. Headl
           "id",
           "kind",
           "label"
-        ],
-        "additionalProperties": false
+        ]
       }
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
@@ -9718,20 +10226,20 @@ WebView invocation: `await dikciz.command("packageInfo", fields)`. Headless Java
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "packageName": {
-      "type": "string",
       "description": "Installed Android package name.",
+      "type": "string",
       "maxLength": 255
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "packageName"
   ]
@@ -9748,25 +10256,36 @@ WebView invocation: `await dikciz.command("pageManage", fields)`. Headless JavaS
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `action` | Yes | `string` | `Not declared` | One of create, delete, rename, move, lock, or setHome. {"enum": ["create", "delete", "rename", "move", "lock", "setHome"], "maximum": 32} |
+| `action` | Yes | `string` | `Not declared` | One of create, delete, rename, move, lock, or setHome. {"enum": ["create", "delete", "rename", "move", "lock", "setHome"], "maxLength": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `axis` | No | `string` | `Not declared` | pageManage create axis: horizontal or vertical. Defaults to horizontal. {"maximum": 32} |
+| `axis` | No | `string` | `Not declared` | pageManage create axis: horizontal or vertical. Defaults to horizontal. {"maxLength": 32} |
 | `confirm` | No | `boolean` | `Not declared` | Must be true for destructive actions (page/widget delete, replacing a library package). |
-| `direction` | No | `string` | `Not declared` | pageManage move direction: left, right, up, or down. {"maximum": 32} |
+| `direction` | No | `string` | `Not declared` | pageManage move direction: left, right, up, or down. {"maxLength": 32} |
 | `locked` | No | `boolean` | `Not declared` | New lock state. Required for pageManage lock; optional patch field for widgetManage. |
-| `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from dikciz_snapshot. {"maximum": 256} |
-| `side` | No | `string` | `Not declared` | pageManage create side: before or after the rail extremity. Defaults to after. {"maximum": 32} |
+| `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from dikciz_snapshot. {"maxLength": 256} |
+| `side` | No | `string` | `Not declared` | pageManage create side: before or after the rail extremity. Defaults to after. {"maxLength": 32} |
 | `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "action": {
+    "confirm": {
+      "description": "Must be true for destructive actions (page/widget delete, replacing a library package).",
+      "type": "boolean"
+    },
+    "side": {
+      "description": "pageManage create side: before or after the rail extremity. Defaults to after.",
       "type": "string",
+      "maxLength": 32
+    },
+    "action": {
       "description": "One of create, delete, rename, move, lock, or setHome.",
+      "type": "string",
+      "maxLength": 32,
       "enum": [
         "create",
         "delete",
@@ -9774,49 +10293,38 @@ WebView invocation: `await dikciz.command("pageManage", fields)`. Headless JavaS
         "move",
         "lock",
         "setHome"
-      ],
-      "maximum": 32
+      ]
     },
     "pageId": {
-      "type": "string",
       "description": "Stable Frecency page ID from dikciz_snapshot.",
-      "maximum": 256
+      "type": "string",
+      "maxLength": 256
     },
     "title": {
-      "type": "string",
       "description": "Optional appGroup label. Omit it to use the default label.",
+      "type": "string",
       "maxLength": 8192
     },
     "axis": {
-      "type": "string",
       "description": "pageManage create axis: horizontal or vertical. Defaults to horizontal.",
-      "maximum": 32
-    },
-    "side": {
       "type": "string",
-      "description": "pageManage create side: before or after the rail extremity. Defaults to after.",
-      "maximum": 32
-    },
-    "direction": {
-      "type": "string",
-      "description": "pageManage move direction: left, right, up, or down.",
-      "maximum": 32
+      "maxLength": 32
     },
     "locked": {
-      "type": "boolean",
-      "description": "New lock state. Required for pageManage lock; optional patch field for widgetManage."
-    },
-    "confirm": {
-      "type": "boolean",
-      "description": "Must be true for destructive actions (page/widget delete, replacing a library package)."
+      "description": "New lock state. Required for pageManage lock; optional patch field for widgetManage.",
+      "type": "boolean"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
+    },
+    "direction": {
+      "description": "pageManage move direction: left, right, up, or down.",
+      "type": "string",
+      "maxLength": 32
     }
   },
-  "additionalProperties": false,
   "required": [
     "action"
   ]
@@ -9833,7 +10341,7 @@ WebView invocation: `await dikciz.command("policyConfirm", fields)`. Headless Ja
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
 | `confirmationId` | Yes | `string` | `Not declared` | Pending confirmation id. {"maxLength": 64} |
 | `decision` | Yes | `string` | `Not declared` | approve or deny. {"enum": ["approve", "deny"]} |
 
@@ -9844,11 +10352,6 @@ WebView invocation: `await dikciz.command("policyConfirm", fields)`. Headless Ja
   "additionalProperties": false,
   "type": "object",
   "properties": {
-    "confirmationId": {
-      "description": "Pending confirmation id.",
-      "type": "string",
-      "maxLength": 64
-    },
     "decision": {
       "description": "approve or deny.",
       "type": "string",
@@ -9857,9 +10360,14 @@ WebView invocation: `await dikciz.command("policyConfirm", fields)`. Headless Ja
         "deny"
       ]
     },
+    "confirmationId": {
+      "description": "Pending confirmation id.",
+      "type": "string",
+      "maxLength": 64
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
       "type": "boolean"
     }
   },
@@ -9880,7 +10388,7 @@ WebView invocation: `await dikciz.command("policyGet", fields)`. Headless JavaSc
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
 
 
 
@@ -9891,7 +10399,7 @@ WebView invocation: `await dikciz.command("policyGet", fields)`. Headless JavaSc
   "properties": {
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
       "type": "boolean"
     }
   },
@@ -9912,7 +10420,7 @@ WebView invocation: `await dikciz.command("policySimulate", fields)`. Headless J
 | `action` | No | `string` | `Not declared` | Automation action to simulate. {"maxLength": 80} |
 | `actorId` | No | `string` | `Not declared` | Actor id to simulate as. {"maxLength": 128} |
 | `actorKind` | No | `string` | `Not declared` | Actor kind to simulate as (closed enum); default caller. {"maxLength": 40} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
 | `commandType` | No | `string` | `Not declared` | Command type to simulate. {"maxLength": 80} |
 | `contextOverrides` | No | `object` | `Not declared` | Hypothetical context: minutesOfDay, dayOfWeek, screenOn, keyguardLocked, phoneInHand, foregroundPackage, activeProfileId, activeContextModeId, charging, batteryPercent, safeMode. |
 | `document` | No | `object` | `Not declared` | Hypothetical policy document instead of the stored one. |
@@ -9927,24 +10435,19 @@ WebView invocation: `await dikciz.command("policySimulate", fields)`. Headless J
   "additionalProperties": false,
   "type": "object",
   "properties": {
-    "commandType": {
-      "description": "Command type to simulate.",
+    "actorKind": {
+      "description": "Actor kind to simulate as (closed enum); default caller.",
       "type": "string",
-      "maxLength": 80
-    },
-    "action": {
-      "description": "Automation action to simulate.",
-      "type": "string",
-      "maxLength": 80
+      "maxLength": 40
     },
     "request": {
       "description": "Request arguments for selector and binding checks.",
       "type": "object"
     },
-    "actorKind": {
-      "description": "Actor kind to simulate as (closed enum); default caller.",
+    "commandType": {
+      "description": "Command type to simulate.",
       "type": "string",
-      "maxLength": 40
+      "maxLength": 80
     },
     "actorId": {
       "description": "Actor id to simulate as.",
@@ -9958,10 +10461,6 @@ WebView invocation: `await dikciz.command("policySimulate", fields)`. Headless J
         "type": "string"
       }
     },
-    "contextOverrides": {
-      "description": "Hypothetical context: minutesOfDay, dayOfWeek, screenOn, keyguardLocked, phoneInHand, foregroundPackage, activeProfileId, activeContextModeId, charging, batteryPercent, safeMode.",
-      "type": "object"
-    },
     "document": {
       "description": "Hypothetical policy document instead of the stored one.",
       "type": "object"
@@ -9970,10 +10469,19 @@ WebView invocation: `await dikciz.command("policySimulate", fields)`. Headless J
       "description": "Record this simulation as the bound dry run for a later dryRunFirst requirement (same actor/arguments).",
       "type": "boolean"
     },
+    "action": {
+      "description": "Automation action to simulate.",
+      "type": "string",
+      "maxLength": 80
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
       "type": "boolean"
+    },
+    "contextOverrides": {
+      "description": "Hypothetical context: minutesOfDay, dayOfWeek, screenOn, keyguardLocked, phoneInHand, foregroundPackage, activeProfileId, activeContextModeId, charging, batteryPercent, safeMode.",
+      "type": "object"
     }
   },
   "required": []
@@ -9990,7 +10498,7 @@ WebView invocation: `await dikciz.command("policyUpdate", fields)`. Headless Jav
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
 | `document` | Yes | `object` | `Not declared` | {version:1, emergencyDisabled?, rules:[{id, effect:deny\|require\|allow, enabled?, commands?, families?, actions?, actors?{kinds,ids}, when?, require?, reason?}]}. Closed vocabularies; at most 64 rules. |
 | `expectedRevision` | Yes | `string` | `Not declared` | Current policy revision (sha256:...) for CAS. {"maxLength": 80} |
 
@@ -10012,7 +10520,7 @@ WebView invocation: `await dikciz.command("policyUpdate", fields)`. Headless Jav
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
       "type": "boolean"
     }
   },
@@ -10033,7 +10541,7 @@ WebView invocation: `await dikciz.command("policyValidate", fields)`. Headless J
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
 | `document` | Yes | `object` | `Not declared` | Candidate policy document. |
 
 
@@ -10049,7 +10557,7 @@ WebView invocation: `await dikciz.command("policyValidate", fields)`. Headless J
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
       "type": "boolean"
     }
   },
@@ -10088,6 +10596,398 @@ WebView invocation: `await dikciz.command("presenceGet", fields)`. Headless Java
 }
 ```
 
+## dikciz_privileged_app_state
+
+Disable, enable, force-stop or clear data of an enrolled package through the allowlisted Shizuku facade (no generic shell). Explicit per-action selector grant only; there is no privileged write bundle. clearData and disabling a launcher/IME/telephony package need per-call phone confirmation; destructive caps apply. Critical packages and Frecency itself are refused. disable/enable are CAS-undoable; forceStop and clearData are not.
+
+Ordinary command: `privilegedAppState`. [Token scope definitions](token-permissions.md#privilegedappstate). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("privilegedAppState", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "privilegedAppState"}))`. Lua: set `request.type = "privilegedAppState"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["disable", "enable", "forceStop", "clearData"], "maxLength": 64} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `packageName` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "disable",
+        "enable",
+        "forceStop",
+        "clearData"
+      ]
+    },
+    "packageName": {
+      "type": "string",
+      "maxLength": 255
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "packageName",
+    "action"
+  ]
+}
+```
+
+## dikciz_privileged_appops
+
+Set one allowlisted app-op mode (runInBackground, runAnyInBackground, wakeLock, postNotification, pictureInPicture, startForeground) for an enrolled package through the Shizuku facade. Explicit per-op selector grant only. CAS-undoable.
+
+Ordinary command: `privilegedAppops`. [Token scope definitions](token-permissions.md#privilegedappops). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("privilegedAppops", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "privilegedAppops"}))`. Lua: set `request.type = "privilegedAppops"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `mode` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 16} |
+| `op` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["runInBackground", "runAnyInBackground", "wakeLock", "postNotification", "pictureInPicture", "startForeground"], "maxLength": 64} |
+| `packageName` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "mode": {
+      "type": "string",
+      "maxLength": 16
+    },
+    "op": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "runInBackground",
+        "runAnyInBackground",
+        "wakeLock",
+        "postNotification",
+        "pictureInPicture",
+        "startForeground"
+      ]
+    },
+    "packageName": {
+      "type": "string",
+      "maxLength": 255
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "packageName",
+    "op",
+    "mode"
+  ]
+}
+```
+
+## dikciz_privileged_get
+
+Read privileged bridge state: Shizuku/accessibility/notification gates and epochs, dormant-holder suspension, target enrolments, destructive caps and usage, pending phone confirmations, and the per-app notification policy with migration proposals. Owner-only and non-delegable: explicit command.privilegedGet grants are inert. Works in safe mode.
+
+Ordinary command: `privilegedGet`. [Token scope definitions](token-permissions.md#privilegedget). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("privilegedGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "privilegedGet"}))`. Lua: set `request.type = "privilegedGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
+}
+```
+
+## dikciz_privileged_permission
+
+Grant or revoke one runtime permission the enrolled target declares, through the allowlisted Shizuku facade. Enrolment is dimensional (package x permission). Explicit per-action selector grant only. Grants need per-call phone confirmation and count against the daily cap. CAS-undoable.
+
+Ordinary command: `privilegedPermission`. [Token scope definitions](token-permissions.md#privilegedpermission). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("privilegedPermission", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "privilegedPermission"}))`. Lua: set `request.type = "privilegedPermission"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["grant", "revoke"], "maxLength": 64} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `packageName` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
+| `permission` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "grant",
+        "revoke"
+      ]
+    },
+    "permission": {
+      "type": "string",
+      "maxLength": 255
+    },
+    "packageName": {
+      "type": "string",
+      "maxLength": 255
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "packageName",
+    "permission",
+    "action"
+  ]
+}
+```
+
+## dikciz_privileged_role
+
+Assign an enrolled package as holder of an allowlisted role (home, sms, browser, dialer, assistant) through the Shizuku facade, with holder read-back. Explicit per-role selector grant only. The home role needs per-call phone confirmation. CAS-undoable when a single previous holder can be restored.
+
+Ordinary command: `privilegedRole`. [Token scope definitions](token-permissions.md#privilegedrole). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("privilegedRole", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "privilegedRole"}))`. Lua: set `request.type = "privilegedRole"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `packageName` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
+| `role` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["home", "sms", "browser", "dialer", "assistant"], "maxLength": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "role": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "home",
+        "sms",
+        "browser",
+        "dialer",
+        "assistant"
+      ]
+    },
+    "packageName": {
+      "type": "string",
+      "maxLength": 255
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "role",
+    "packageName"
+  ]
+}
+```
+
+## dikciz_privileged_setting
+
+Write one enumerated setting through the Shizuku facade: headsUpNotificationsEnabled and wifiScanAlwaysEnabled (boolean), windowAnimationScale/transitionAnimationScale/animatorDurationScale (discrete 0..5 steps), stayOnWhilePluggedIn (bitmask 0..7), immersiveModeConfirmations (confirmed|prompt). Explicit per-setting selector grant only. Enabled-accessibility-services, enabled-notification-listeners, package verifier and location mode are permanently excluded. CAS-undoable.
+
+Ordinary command: `privilegedSetting`. [Token scope definitions](token-permissions.md#privilegedsetting). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("privilegedSetting", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "privilegedSetting"}))`. Lua: set `request.type = "privilegedSetting"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `settingId` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["headsUpNotificationsEnabled", "windowAnimationScale", "transitionAnimationScale", "animatorDurationScale", "stayOnWhilePluggedIn", "wifiScanAlwaysEnabled", "immersiveModeConfirmations"], "maxLength": 64} |
+| `value` | Yes | `JSON value` | `Not declared` | Typed value for the settingId. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "value": {
+      "description": "Typed value for the settingId."
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "settingId": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "headsUpNotificationsEnabled",
+        "windowAnimationScale",
+        "transitionAnimationScale",
+        "animatorDurationScale",
+        "stayOnWhilePluggedIn",
+        "wifiScanAlwaysEnabled",
+        "immersiveModeConfirmations"
+      ]
+    }
+  },
+  "required": [
+    "settingId",
+    "value"
+  ]
+}
+```
+
+## dikciz_privileged_state
+
+Read enrolled-target state through the Shizuku facade: package enabled state, permission grant, app-op mode, role holders or an allowlisted setting value. Reads are enrolment-gated per target (setting reads need no enrolment). Needs privileged.read or an explicit command.privilegedState selector grant, and the bridge owner-enabled on the phone. Works in safe mode.
+
+Ordinary command: `privilegedState`. [Token scope definitions](token-permissions.md#privilegedstate). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("privilegedState", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "privilegedState"}))`. Lua: set `request.type = "privilegedState"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `kind` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["package", "permission", "appops", "role", "setting"], "maxLength": 64} |
+| `op` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
+| `packageName` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
+| `permission` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
+| `role` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
+| `settingId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "op": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "role": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "kind": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "package",
+        "permission",
+        "appops",
+        "role",
+        "setting"
+      ]
+    },
+    "permission": {
+      "type": "string",
+      "maxLength": 255
+    },
+    "packageName": {
+      "type": "string",
+      "maxLength": 255
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "settingId": {
+      "type": "string",
+      "maxLength": 64
+    }
+  },
+  "required": [
+    "kind"
+  ]
+}
+```
+
+## dikciz_privileged_update
+
+Update privileged bridge state. Owner-only, and every mutation is phone-only (owner UI): gate enablement, target enrolment, root-server opt-in, caps, notification policy, confirmation approval and dormant-holder reaffirmation are refused for owner tokens and jobs. patch fields: reset, shizuku{enabled}, rootServerAllowed, enrolments[{packageName,operationClass,subTarget}], caps{clearDataPerDay,disablePerDay,permissionGrantPerDay,writesPerHour}, accessibility{enabled}, notification{enabled}, notificationPolicy{defaultMode,apps,replyAllowedApps,actionAllowedApps,mediaAllowedApps,importantWidgetAddresses}, reaffirmHolders (feature:holder ids), confirmations{approve,deny}. Optional expectedRevision CAS from privilegedGet. Enabling a gate bumps its dormant-grant epoch: pre-existing scoped/script holders are suspended until reaffirmed on the phone.
+
+Ordinary command: `privilegedUpdate`. [Token scope definitions](token-permissions.md#privilegedupdate). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("privilegedUpdate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "privilegedUpdate"}))`. Lua: set `request.type = "privilegedUpdate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `expectedRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
+| `patch` | Yes | `object` | `Not declared` | See the complete schema below. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "patch": {
+      "type": "object"
+    },
+    "expectedRevision": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "patch"
+  ]
+}
+```
+
 ## dikciz_profile_switch
 
 Switch the active profile in one journaled config revision: active profile, its selected/home page and its theme apply together. dryRun returns the diff and writes nothing. Optional expectedConfigRevision CAS. Emits profileChanged. Blocked in safe mode unless dryRun. Needs explicit command.profileSwitch or launcher.edit.v5.
@@ -10110,14 +11010,14 @@ WebView invocation: `await dikciz.command("profileSwitch", fields)`. Headless Ja
   "additionalProperties": false,
   "type": "object",
   "properties": {
+    "dryRun": {
+      "description": "Preview only: return diff, write nothing.",
+      "type": "boolean"
+    },
     "profileId": {
       "description": "Profile id to activate.",
       "type": "string",
       "maxLength": 80
-    },
-    "dryRun": {
-      "description": "Preview only: return diff, write nothing.",
-      "type": "boolean"
     },
     "expectedConfigRevision": {
       "description": "Optional sha256: config revision CAS.",
@@ -10219,46 +11119,46 @@ WebView invocation: `await dikciz.command("providerCatalogue", fields)`. Headles
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `limit` | No | `integer` | `512` | Maximum entries to return. Defaults to 512. {"minimum": 1, "maximum": 512} |
 | `offset` | No | `integer` | `0` | Entries to skip. Defaults to 0; follow nextOffset while hasMore. {"minimum": 0, "maximum": 100000} |
-| `query` | No | `string` | `Not declared` | Case-insensitive filter matched against the app label and its package name. {"maximum": 256} |
+| `query` | No | `string` | `Not declared` | Case-insensitive filter matched against the app label and its package name. {"maxLength": 256} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "query": {
-      "type": "string",
-      "description": "Case-insensitive filter matched against the app label and its package name.",
-      "maximum": 256
-    },
     "offset": {
-      "type": "integer",
+      "default": 0,
       "description": "Entries to skip. Defaults to 0; follow nextOffset while hasMore.",
-      "minimum": 0,
       "maximum": 100000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
+    },
+    "query": {
+      "description": "Case-insensitive filter matched against the app label and its package name.",
+      "type": "string",
+      "maxLength": 256
     },
     "limit": {
-      "type": "integer",
+      "default": 512,
       "description": "Maximum entries to return. Defaults to 512.",
-      "minimum": 1,
       "maximum": 512,
-      "default": 512
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
 ## dikciz_provider_manage
 
-action add: provider component from dikciz_provider_catalogue, optional pageId (default selected) and title. Binding or provider configuration may need the phone owner's approval, so the result state is added, bind_approval_pending or configuration_pending; verify with dikciz_home_get before claiming the widget exists. Only one provider add may be pending. action reconfigure: widgetAddress of a provider widget with a configuration activity; opens it on the phone and reports configuration_pending. Locked pages/widgets refuse. Blocked in safe mode.
+action add: provider component from dikciz_provider_catalogue, optional pageId (default selected) and title. Binding or provider configuration may need the phone owner's approval, so the result state is added, bind_approval_pending or configuration_pending; verify with dikciz_home_get before claiming the widget exists. Only one provider add may be pending. action reconfigure: widgetAddress of a provider widget with a configuration activity; opens it on the phone and reports configuration_pending. Locked pages/widgets refuse. The echoed provider component (and default title on add) is null for a hidden provider without hidden authority. Blocked in safe mode.
 
 Ordinary command: `providerManage`. [Token scope definitions](token-permissions.md#providermanage). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -10266,55 +11166,55 @@ WebView invocation: `await dikciz.command("providerManage", fields)`. Headless J
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `action` | Yes | `string` | `Not declared` | One of add or reconfigure. {"enum": ["add", "reconfigure"], "maximum": 32} |
+| `action` | Yes | `string` | `Not declared` | One of add or reconfigure. {"enum": ["add", "reconfigure"], "maxLength": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from dikciz_snapshot. {"maximum": 256} |
-| `provider` | No | `string` | `Not declared` | Provider component from dikciz_provider_catalogue, such as com.example/com.example.WidgetProvider. {"maximum": 512} |
+| `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from dikciz_snapshot. {"maxLength": 256} |
+| `provider` | No | `string` | `Not declared` | Provider component from dikciz_provider_catalogue, such as com.example/com.example.WidgetProvider. {"maxLength": 512} |
 | `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
-| `widgetAddress` | No | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maximum": 256} |
+| `widgetAddress` | No | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "action": {
+    "provider": {
+      "description": "Provider component from dikciz_provider_catalogue, such as com.example/com.example.WidgetProvider.",
       "type": "string",
+      "maxLength": 512
+    },
+    "action": {
       "description": "One of add or reconfigure.",
+      "type": "string",
+      "maxLength": 32,
       "enum": [
         "add",
         "reconfigure"
-      ],
-      "maximum": 32
-    },
-    "provider": {
-      "type": "string",
-      "description": "Provider component from dikciz_provider_catalogue, such as com.example/com.example.WidgetProvider.",
-      "maximum": 512
+      ]
     },
     "pageId": {
-      "type": "string",
       "description": "Stable Frecency page ID from dikciz_snapshot.",
-      "maximum": 256
+      "type": "string",
+      "maxLength": 256
     },
     "title": {
-      "type": "string",
       "description": "Optional appGroup label. Omit it to use the default label.",
+      "type": "string",
       "maxLength": 8192
     },
-    "widgetAddress": {
-      "type": "string",
-      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
-      "maximum": 256
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
+    },
+    "widgetAddress": {
+      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
+      "type": "string",
+      "maxLength": 256
     }
   },
-  "additionalProperties": false,
   "required": [
     "action"
   ]
@@ -10337,16 +11237,16 @@ WebView invocation: `await dikciz.command("remoteAccessInfo", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -10366,15 +11266,15 @@ WebView invocation: `await dikciz.command("remoteAuthDisable", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -10394,15 +11294,15 @@ WebView invocation: `await dikciz.command("remoteAuthEnable", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -10422,15 +11322,15 @@ WebView invocation: `await dikciz.command("remoteAuthStatus", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -10458,8 +11358,35 @@ WebView invocation: `await dikciz.command("remoteTokens", fields)`. Headless Jav
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "smsAddresses": {
+      "maxItems": 64,
+      "uniqueItems": true,
+      "description": "Optional exact SMS addresses. Restricted reads require filter.address; sending requires an exact recipient. Empty permits all addresses.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 64
+      }
+    },
+    "permissions": {
+      "minItems": 1,
+      "maxItems": 4096,
+      "uniqueItems": true,
+      "type": "array",
+      "items": {
+        "description": "Exact known grant ID from remoteTokens catalog.",
+        "type": "string",
+        "maxLength": 256
+      }
+    },
+    "name": {
+      "minLength": 1,
+      "type": "string",
+      "maxLength": 80
+    },
     "action": {
       "type": "string",
       "maxLength": 16,
@@ -10473,61 +11400,34 @@ WebView invocation: `await dikciz.command("remoteTokens", fields)`. Headless Jav
       ]
     },
     "id": {
+      "pattern": "^[a-f0-9]{16}$",
       "type": "string",
-      "maxLength": 16,
-      "pattern": "^[a-f0-9]{16}$"
+      "maxLength": 16
     },
-    "name": {
-      "type": "string",
-      "maxLength": 80,
-      "minLength": 1
-    },
-    "permissions": {
-      "type": "array",
-      "minItems": 1,
-      "maxItems": 4096,
-      "uniqueItems": true,
-      "items": {
-        "type": "string",
-        "maxLength": 256,
-        "description": "Exact known grant ID from remoteTokens catalog."
-      }
+    "requestsPerMinute": {
+      "maximum": 10000,
+      "description": "Accepted commands per rolling minute across all entrypoints. Zero means unlimited.",
+      "type": "integer",
+      "minimum": 0
     },
     "enabled": {
       "type": "boolean"
     },
     "expiresAt": {
-      "type": "integer",
-      "minimum": 0,
       "maximum": 9223372036854775807,
-      "description": "Expiry in epoch milliseconds. Zero means no expiry."
-    },
-    "requestsPerMinute": {
+      "description": "Expiry in epoch milliseconds. Zero means no expiry.",
       "type": "integer",
-      "minimum": 0,
-      "maximum": 10000,
-      "description": "Accepted commands per rolling minute across all entrypoints. Zero means unlimited."
-    },
-    "smsAddresses": {
-      "type": "array",
-      "maxItems": 64,
-      "uniqueItems": true,
-      "items": {
-        "type": "string",
-        "maxLength": 64
-      },
-      "description": "Optional exact SMS addresses. Restricted reads require filter.address; sending requires an exact recipient. Empty permits all addresses."
+      "minimum": 0
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "action"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -10548,20 +11448,20 @@ WebView invocation: `await dikciz.command("requestDeviceAccess", fields)`. Headl
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "requirementId": {
-      "type": "string",
       "description": "Exact requirement ID from automationStatus.deviceAccess.requirements.",
+      "type": "string",
       "maxLength": 64
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "requirementId"
   ]
@@ -10589,6 +11489,7 @@ WebView invocation: `await dikciz.command("resourceControl", fields)`. Headless 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "scriptId": {
@@ -10599,9 +11500,24 @@ WebView invocation: `await dikciz.command("resourceControl", fields)`. Headless 
       "type": "string",
       "maxLength": 160
     },
+    "units": {
+      "minItems": 1,
+      "maxItems": 512,
+      "uniqueItems": true,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 160
+      }
+    },
     "pageId": {
       "type": "string",
       "maxLength": 80
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     },
     "target": {
       "type": "string",
@@ -10612,25 +11528,9 @@ WebView invocation: `await dikciz.command("resourceControl", fields)`. Headless 
         "speechStream",
         "activation"
       ]
-    },
-    "units": {
-      "type": "array",
-      "minItems": 1,
-      "maxItems": 512,
-      "uniqueItems": true,
-      "items": {
-        "type": "string",
-        "maxLength": 160
-      }
-    },
-    "autoRequestPermissions": {
-      "type": "boolean",
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -10650,16 +11550,16 @@ WebView invocation: `await dikciz.command("resourceUsage", fields)`. Headless Ja
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -10680,19 +11580,19 @@ WebView invocation: `await dikciz.command("restart", fields)`. Headless JavaScri
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "safeMode": {
-      "type": "boolean",
-      "description": "Restart into safe mode. Defaults to false. Entering safe mode needs the launcher.safeMode grant; leaving it needs command.restart."
+      "description": "Restart into safe mode. Defaults to false. Entering safe mode needs the launcher.safeMode grant; leaving it needs command.restart.",
+      "type": "boolean"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -10707,7 +11607,7 @@ WebView invocation: `await dikciz.command("roleRequest", fields)`. Headless Java
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
-| `role` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 64, "enum": ["home", "sms", "browser", "dialer", "assistant"]} |
+| `role` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["home", "sms", "browser", "dialer", "assistant"], "maxLength": 64} |
 
 
 
@@ -10728,9 +11628,9 @@ WebView invocation: `await dikciz.command("roleRequest", fields)`. Headless Java
       ]
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
@@ -10759,9 +11659,9 @@ WebView invocation: `await dikciz.command("rolesList", fields)`. Headless JavaSc
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": []
@@ -10784,15 +11684,15 @@ WebView invocation: `await dikciz.command("screenshot", fields)`. Headless JavaS
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -10812,15 +11712,15 @@ WebView invocation: `await dikciz.command("scriptLogs", fields)`. Headless JavaS
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -10841,21 +11741,21 @@ WebView invocation: `await dikciz.command("scrollBy", fields)`. Headless JavaScr
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "deltaY": {
-      "type": "integer",
       "description": "Vertical pixel delta. Positive moves down.",
-      "minimum": -10000,
-      "maximum": 10000
+      "maximum": 10000,
+      "type": "integer",
+      "minimum": -10000
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "deltaY"
   ]
@@ -10873,26 +11773,26 @@ WebView invocation: `await dikciz.command("scrollTo", fields)`. Headless JavaScr
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maximum": 256} |
+| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maxLength": 256} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "semanticId": {
-      "type": "string",
       "description": "Stable Frecency semantic ID from dikciz_snapshot.",
-      "maximum": 256
+      "type": "string",
+      "maxLength": 256
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "semanticId"
   ]
@@ -10917,28 +11817,28 @@ WebView invocation: `await dikciz.command("searchCollections", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 20,
-      "default": 5
-    },
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 10000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
+    },
+    "limit": {
+      "default": 5,
+      "maximum": 20,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -10962,13 +11862,52 @@ WebView invocation: `await dikciz.command("searchIndex", fields)`. Headless Java
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "collection": {
-      "type": "string",
-      "maxLength": 64,
-      "pattern": "^[a-z][a-z0-9_.-]{0,63}$",
-      "description": "Lowercase collection name. docs and tools are protected built-ins; other names scope explicitly indexed owner text."
+    "documents": {
+      "minItems": 1,
+      "maxItems": 32,
+      "type": "array",
+      "items": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "aliases": {
+            "description": "Optional synonyms and alternative task descriptions.",
+            "type": "string",
+            "maxLength": 8192
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/#-]{0,255}$",
+            "description": "Exact opaque document ID. It is a database key, never a file path.",
+            "type": "string",
+            "maxLength": 256
+          },
+          "text": {
+            "minLength": 1,
+            "description": "Nonempty searchable document text.",
+            "type": "string",
+            "maxLength": 32768
+          },
+          "title": {
+            "minLength": 1,
+            "description": "Human-readable document title.",
+            "type": "string",
+            "maxLength": 512
+          },
+          "uri": {
+            "description": "Optional source reference, never fetched automatically.",
+            "type": "string",
+            "maxLength": 1024
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "text"
+        ]
+      }
     },
     "action": {
       "type": "string",
@@ -10979,72 +11918,33 @@ WebView invocation: `await dikciz.command("searchIndex", fields)`. Headless Java
         "clear"
       ]
     },
-    "documents": {
-      "type": "array",
+    "ids": {
       "minItems": 1,
       "maxItems": 32,
+      "type": "array",
       "items": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "maxLength": 256,
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/#-]{0,255}$",
-            "description": "Exact opaque document ID. It is a database key, never a file path."
-          },
-          "title": {
-            "type": "string",
-            "maxLength": 512,
-            "minLength": 1,
-            "description": "Human-readable document title."
-          },
-          "text": {
-            "type": "string",
-            "maxLength": 32768,
-            "minLength": 1,
-            "description": "Nonempty searchable document text."
-          },
-          "aliases": {
-            "type": "string",
-            "maxLength": 8192,
-            "description": "Optional synonyms and alternative task descriptions."
-          },
-          "uri": {
-            "type": "string",
-            "maxLength": 1024,
-            "description": "Optional source reference, never fetched automatically."
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "text"
-        ],
-        "additionalProperties": false
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/#-]{0,255}$",
+        "description": "Exact opaque document ID. It is a database key, never a file path.",
+        "type": "string",
+        "maxLength": 256
       }
     },
-    "ids": {
-      "type": "array",
-      "minItems": 1,
-      "maxItems": 32,
-      "items": {
-        "type": "string",
-        "maxLength": 256,
-        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/#-]{0,255}$",
-        "description": "Exact opaque document ID. It is a database key, never a file path."
-      }
+    "collection": {
+      "pattern": "^[a-z][a-z0-9_.-]{0,63}$",
+      "description": "Lowercase collection name. docs and tools are protected built-ins; other names scope explicitly indexed owner text.",
+      "type": "string",
+      "maxLength": 64
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "collection",
     "action"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -11075,15 +11975,15 @@ WebView invocation: `await dikciz.command("searchProviderExecute", fields)`. Hea
       "type": "string",
       "maxLength": 80
     },
-    "actionId": {
-      "description": "Action id from the query result.",
-      "type": "string",
-      "maxLength": 512
-    },
     "query": {
       "description": "Original query; required for the web provider.",
       "type": "string",
       "maxLength": 128
+    },
+    "actionId": {
+      "description": "Action id from the query result.",
+      "type": "string",
+      "maxLength": 512
     },
     "autoRequestPermissions": {
       "default": false,
@@ -11154,9 +12054,9 @@ WebView invocation: `await dikciz.command("searchProvidersQuery", fields)`. Head
     },
     "limit": {
       "description": "Maximum results, 1 to 100. Defaults to 30.",
+      "maximum": 100,
       "type": "integer",
-      "minimum": 1,
-      "maximum": 100
+      "minimum": 1
     },
     "autoRequestPermissions": {
       "default": false,
@@ -11233,47 +12133,47 @@ WebView invocation: `await dikciz.command("searchQuery", fields)`. Headless Java
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 20,
-      "default": 5
-    },
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 10000,
-      "default": 0
-    },
-    "collection": {
-      "type": "string",
-      "maxLength": 64,
-      "pattern": "^[a-z][a-z0-9_.-]{0,63}$",
-      "description": "Lowercase collection name. docs and tools are protected built-ins; other names scope explicitly indexed owner text.",
-      "default": "docs"
+      "type": "integer",
+      "minimum": 0
     },
     "query": {
-      "type": "string",
-      "maxLength": 512,
       "minLength": 1,
-      "description": "Plain text task, identifier or keywords, up to 16 normalized terms."
+      "description": "Plain text task, identifier or keywords, up to 16 normalized terms.",
+      "type": "string",
+      "maxLength": 512
+    },
+    "limit": {
+      "default": 5,
+      "maximum": 20,
+      "type": "integer",
+      "minimum": 1
+    },
+    "collection": {
+      "default": "docs",
+      "pattern": "^[a-z][a-z0-9_.-]{0,63}$",
+      "description": "Lowercase collection name. docs and tools are protected built-ins; other names scope explicitly indexed owner text.",
+      "type": "string",
+      "maxLength": 64
     },
     "fuzzy": {
-      "type": "boolean",
-      "default": true
+      "default": true,
+      "type": "boolean"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "query"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -11295,31 +12195,31 @@ WebView invocation: `await dikciz.command("searchRead", fields)`. Headless JavaS
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "collection": {
-      "type": "string",
-      "maxLength": 64,
+      "default": "docs",
       "pattern": "^[a-z][a-z0-9_.-]{0,63}$",
       "description": "Lowercase collection name. docs and tools are protected built-ins; other names scope explicitly indexed owner text.",
-      "default": "docs"
+      "type": "string",
+      "maxLength": 64
     },
     "id": {
-      "type": "string",
-      "maxLength": 256,
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/#-]{0,255}$",
-      "description": "Exact opaque document ID. It is a database key, never a file path."
+      "description": "Exact opaque document ID. It is a database key, never a file path.",
+      "type": "string",
+      "maxLength": 256
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "id"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -11334,26 +12234,26 @@ WebView invocation: `await dikciz.command("selectPage", fields)`. Headless JavaS
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `pageId` | Yes | `string` | `Not declared` | Stable Frecency page ID from dikciz_snapshot. {"maximum": 256} |
+| `pageId` | Yes | `string` | `Not declared` | Stable Frecency page ID from dikciz_snapshot. {"maxLength": 256} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "pageId": {
-      "type": "string",
       "description": "Stable Frecency page ID from dikciz_snapshot.",
-      "maximum": 256
+      "type": "string",
+      "maxLength": 256
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "pageId"
   ]
@@ -11380,39 +12280,39 @@ WebView invocation: `await dikciz.command("sensorReadings", fields)`. Headless J
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200,
-      "default": 50
-    },
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
-    },
-    "sensorId": {
       "type": "integer",
-      "minimum": 0,
-      "maximum": 2147483647
+      "minimum": 0
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
     },
     "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 1000,
       "maximum": 5000,
-      "default": 1000
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "sensorId": {
+      "maximum": 2147483647,
+      "type": "integer",
+      "minimum": 0
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -11435,35 +12335,35 @@ WebView invocation: `await dikciz.command("sensorStreamRead", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "sessionId": {
-      "type": "string",
-      "description": "ID returned by sensorStreamStart. The session belongs to the caller.",
-      "maxLength": 36
-    },
     "afterSequence": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 2147483647,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
     },
     "limit": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 64,
       "maximum": 128,
-      "default": 64
+      "type": "integer",
+      "minimum": 1
+    },
+    "sessionId": {
+      "description": "ID returned by sensorStreamStart. The session belongs to the caller.",
+      "type": "string",
+      "maxLength": 36
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "sessionId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -11491,63 +12391,63 @@ WebView invocation: `await dikciz.command("sensorStreamStart", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "sensorId": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 2147483647
-    },
-    "samplingPeriodMicroseconds": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 10000000,
-      "default": 20000
-    },
-    "batchLatencyMilliseconds": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 10000,
-      "default": 0
-    },
-    "historyMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 60000,
-      "default": 2000
-    },
-    "capacity": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 4096,
-      "default": 400
-    },
     "durationMilliseconds": {
-      "type": "integer",
-      "minimum": 1000,
+      "default": 60000,
       "maximum": 7200000,
-      "default": 60000
+      "type": "integer",
+      "minimum": 1000
     },
     "background": {
-      "type": "boolean",
-      "default": false
+      "default": false,
+      "type": "boolean"
+    },
+    "batchLatencyMilliseconds": {
+      "default": 0,
+      "maximum": 10000,
+      "type": "integer",
+      "minimum": 0
     },
     "deliveryIntervalMilliseconds": {
-      "type": "integer",
-      "minimum": 50,
       "maximum": 5000,
-      "description": "Optional live batches for the calling custom app or the owning token's WebSocket connections. Remote delivery also requires sensorStreamRead."
+      "description": "Optional live batches for the calling custom app or the owning token's WebSocket connections. Remote delivery also requires sensorStreamRead.",
+      "type": "integer",
+      "minimum": 50
+    },
+    "historyMilliseconds": {
+      "default": 2000,
+      "maximum": 60000,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "sensorId": {
+      "maximum": 2147483647,
+      "type": "integer",
+      "minimum": 0
+    },
+    "samplingPeriodMicroseconds": {
+      "default": 20000,
+      "maximum": 10000000,
+      "type": "integer",
+      "minimum": 0
+    },
+    "capacity": {
+      "default": 400,
+      "maximum": 4096,
+      "type": "integer",
+      "minimum": 1
     }
   },
   "required": [
     "sensorId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -11568,23 +12468,23 @@ WebView invocation: `await dikciz.command("sensorStreamStatus", fields)`. Headle
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "sessionId": {
-      "type": "string",
       "description": "ID returned by sensorStreamStart. The session belongs to the caller.",
+      "type": "string",
       "maxLength": 36
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "sessionId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -11605,23 +12505,23 @@ WebView invocation: `await dikciz.command("sensorStreamStop", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "sessionId": {
-      "type": "string",
       "description": "ID returned by sensorStreamStart. The session belongs to the caller.",
+      "type": "string",
       "maxLength": 36
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "sessionId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -11636,32 +12536,32 @@ WebView invocation: `await dikciz.command("setText", fields)`. Headless JavaScri
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maximum": 256} |
-| `text` | Yes | `string` | `Not declared` | New editable input or text widget value. {"maximum": 8192} |
+| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maxLength": 256} |
+| `text` | Yes | `string` | `Not declared` | New editable input or text widget value. {"maxLength": 8192} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "semanticId": {
-      "type": "string",
       "description": "Stable Frecency semantic ID from dikciz_snapshot.",
-      "maximum": 256
+      "type": "string",
+      "maxLength": 256
     },
     "text": {
-      "type": "string",
       "description": "New editable input or text widget value.",
-      "maximum": 8192
+      "type": "string",
+      "maxLength": 8192
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "semanticId",
     "text"
@@ -11689,9 +12589,9 @@ WebView invocation: `await dikciz.command("shareInboxList", fields)`. Headless J
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": []
@@ -11708,7 +12608,7 @@ WebView invocation: `await dikciz.command("shareInboxManage", fields)`. Headless
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 64, "enum": ["forward", "discard", "saveNote"]} |
+| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["forward", "discard", "saveNote"], "maxLength": 64} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
 | `destinationId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
 | `id` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
@@ -11720,10 +12620,6 @@ WebView invocation: `await dikciz.command("shareInboxManage", fields)`. Headless
   "additionalProperties": false,
   "type": "object",
   "properties": {
-    "id": {
-      "type": "string",
-      "maxLength": 64
-    },
     "action": {
       "type": "string",
       "maxLength": 64,
@@ -11733,14 +12629,18 @@ WebView invocation: `await dikciz.command("shareInboxManage", fields)`. Headless
         "saveNote"
       ]
     },
+    "id": {
+      "type": "string",
+      "maxLength": 64
+    },
     "destinationId": {
       "type": "string",
       "maxLength": 64
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
@@ -11777,21 +12677,29 @@ WebView invocation: `await dikciz.command("shareSend", fields)`. Headless JavaSc
   "additionalProperties": false,
   "type": "object",
   "properties": {
-    "text": {
-      "type": "string",
-      "maxLength": 16384
+    "uris": {
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 2048
+      }
     },
     "subject": {
       "type": "string",
       "maxLength": 512
     },
-    "uris": {
-      "type": "array",
-      "maxItems": 8,
-      "items": {
-        "type": "string",
-        "maxLength": 2048
-      }
+    "targetComponent": {
+      "type": "string",
+      "maxLength": 512
+    },
+    "chooserTitle": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "text": {
+      "type": "string",
+      "maxLength": 16384
     },
     "mimeType": {
       "type": "string",
@@ -11805,18 +12713,10 @@ WebView invocation: `await dikciz.command("shareSend", fields)`. Headless JavaSc
       "type": "string",
       "maxLength": 255
     },
-    "targetComponent": {
-      "type": "string",
-      "maxLength": 512
-    },
-    "chooserTitle": {
-      "type": "string",
-      "maxLength": 120
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": []
@@ -11834,7 +12734,7 @@ WebView invocation: `await dikciz.command("shell", fields)`. Headless JavaScript
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `command` | Yes | `string` | `Not declared` | Command run by Frecency. Root is requested by default. {"maximum": 8192} |
+| `command` | Yes | `string` | `Not declared` | Command run by Frecency. Root is requested by default. {"maxLength": 8192} |
 | `maxOutputBytes` | No | `integer` | `65536` | Maximum combined stdout and stderr bytes. Defaults to 65536; maximum 1048576. {"minimum": 1, "maximum": 1048576} |
 | `root` | No | `boolean` | `Not declared` | Run through su. Defaults to true. False runs as the launcher app user. |
 | `timeoutMilliseconds` | No | `integer` | `30000` | Command timeout in milliseconds. Defaults to 30000. {"minimum": 1, "maximum": 2147483647} |
@@ -11843,38 +12743,38 @@ WebView invocation: `await dikciz.command("shell", fields)`. Headless JavaScript
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "command": {
-      "type": "string",
-      "description": "Command run by Frecency. Root is requested by default.",
-      "maximum": 8192
-    },
     "root": {
-      "type": "boolean",
-      "description": "Run through su. Defaults to true. False runs as the launcher app user."
+      "description": "Run through su. Defaults to true. False runs as the launcher app user.",
+      "type": "boolean"
     },
     "timeoutMilliseconds": {
-      "type": "integer",
+      "default": 30000,
       "description": "Command timeout in milliseconds. Defaults to 30000.",
-      "minimum": 1,
       "maximum": 2147483647,
-      "default": 30000
-    },
-    "maxOutputBytes": {
       "type": "integer",
-      "description": "Maximum combined stdout and stderr bytes. Defaults to 65536; maximum 1048576.",
-      "minimum": 1,
-      "maximum": 1048576,
-      "default": 65536
+      "minimum": 1
+    },
+    "command": {
+      "description": "Command run by Frecency. Root is requested by default.",
+      "type": "string",
+      "maxLength": 8192
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
+    },
+    "maxOutputBytes": {
+      "default": 65536,
+      "description": "Maximum combined stdout and stderr bytes. Defaults to 65536; maximum 1048576.",
+      "maximum": 1048576,
+      "type": "integer",
+      "minimum": 1
     }
   },
-  "additionalProperties": false,
   "required": [
     "command"
   ]
@@ -11898,6 +12798,7 @@ WebView invocation: `await dikciz.command("shellSessionForget", fields)`. Headle
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "streamId": {
@@ -11905,15 +12806,14 @@ WebView invocation: `await dikciz.command("shellSessionForget", fields)`. Headle
       "maxLength": 36
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "streamId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -11937,46 +12837,46 @@ WebView invocation: `await dikciz.command("shellSessionRead", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "cursor": {
+      "default": 0,
+      "maximum": 9223372036854775807,
+      "type": "integer",
+      "minimum": 0
+    },
+    "waitMilliseconds": {
+      "default": 0,
+      "maximum": 30000,
+      "type": "integer",
+      "minimum": 0
+    },
     "streamId": {
       "type": "string",
       "maxLength": 36
     },
-    "cursor": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 9223372036854775807,
-      "default": 0
-    },
-    "waitMilliseconds": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 30000,
-      "default": 0
-    },
     "limit": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 50,
       "maximum": 200,
-      "default": 50
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "streamId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
 ## dikciz_shell_session_start
 
-Start a process-owned shell session using the existing shell-stream runner. Read incremental events from any ordinary binding, including HTML/Lua, after transport disconnects. root defaults true; use false for the app sandbox. Output history is bounded and gaps are explicit. Sessions end with the app process.
+Start a process-owned shell session using the existing shell-stream runner. Read incremental events from any ordinary binding, including HTML/Lua, after transport disconnects. root defaults false (app sandbox); set true only for explicit root. Output history is bounded and gaps are explicit. Sessions end with the app process.
 
 Ordinary command: `shellSessionStart`. [Token scope definitions](token-permissions.md#shellsessionstart). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -11990,63 +12890,63 @@ WebView invocation: `await dikciz.command("shellSessionStart", fields)`. Headles
 | `command` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 8192} |
 | `maximumEvents` | No | `integer` | `1024` | See the complete schema below. {"minimum": 1, "maximum": 4096} |
 | `retentionMinutes` | No | `integer` | `60` | See the complete schema below. {"minimum": 1, "maximum": 1440} |
-| `root` | No | `boolean` | `true` | See the complete schema below. |
+| `root` | No | `boolean` | `false` | See the complete schema below. |
 | `timeoutMilliseconds` | No | `integer` | `30000` | See the complete schema below. {"minimum": 0, "maximum": 2147483647} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "chunkBytes": {
+      "default": 4096,
+      "maximum": 65536,
+      "type": "integer",
+      "minimum": 1
+    },
+    "maximumEvents": {
+      "default": 1024,
+      "maximum": 4096,
+      "type": "integer",
+      "minimum": 1
+    },
+    "root": {
+      "default": false,
+      "type": "boolean"
+    },
+    "bufferBytes": {
+      "default": 1048576,
+      "maximum": 8388608,
+      "type": "integer",
+      "minimum": 65536
+    },
+    "retentionMinutes": {
+      "default": 60,
+      "maximum": 1440,
+      "type": "integer",
+      "minimum": 1
+    },
+    "timeoutMilliseconds": {
+      "default": 30000,
+      "maximum": 2147483647,
+      "type": "integer",
+      "minimum": 0
+    },
     "command": {
       "type": "string",
       "maxLength": 8192
     },
-    "root": {
-      "type": "boolean",
-      "default": true
-    },
-    "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 2147483647,
-      "default": 30000
-    },
-    "chunkBytes": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 65536,
-      "default": 4096
-    },
-    "bufferBytes": {
-      "type": "integer",
-      "minimum": 65536,
-      "maximum": 8388608,
-      "default": 1048576
-    },
-    "maximumEvents": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 4096,
-      "default": 1024
-    },
-    "retentionMinutes": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 1440,
-      "default": 60
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "command"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -12067,6 +12967,7 @@ WebView invocation: `await dikciz.command("shellSessionStop", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "streamId": {
@@ -12074,15 +12975,14 @@ WebView invocation: `await dikciz.command("shellSessionStop", fields)`. Headless
       "maxLength": 36
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "streamId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -12104,28 +13004,28 @@ WebView invocation: `await dikciz.command("shellSessionsList", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
     },
     "limit": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 50,
       "maximum": 200,
-      "default": 50
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -12141,7 +13041,7 @@ WebView invocation: `await dikciz.command("shellStream", fields)`. Headless Java
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `chunkBytes` | No | `integer` | `4096` | Maximum bytes per output chunk. Output is base64 encoded without a total output limit. {"minimum": 1, "maximum": 65536} |
-| `command` | Yes | `string` | `Not declared` | Command run by Frecency. Root is requested by default. {"maximum": 8192} |
+| `command` | Yes | `string` | `Not declared` | Command run by Frecency. Root is requested by default. {"maxLength": 8192} |
 | `root` | No | `boolean` | `Not declared` | Run through su. Defaults to true. False runs as the launcher app user. |
 | `timeoutMilliseconds` | No | `integer` | `0` | Deadline in milliseconds. Zero, the default, keeps streaming until stopped or disconnected. {"minimum": 0, "maximum": 2147483647} |
 
@@ -12149,38 +13049,38 @@ WebView invocation: `await dikciz.command("shellStream", fields)`. Headless Java
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "command": {
-      "type": "string",
-      "description": "Command run by Frecency. Root is requested by default.",
-      "maximum": 8192
+    "chunkBytes": {
+      "default": 4096,
+      "description": "Maximum bytes per output chunk. Output is base64 encoded without a total output limit.",
+      "maximum": 65536,
+      "type": "integer",
+      "minimum": 1
     },
     "root": {
-      "type": "boolean",
-      "description": "Run through su. Defaults to true. False runs as the launcher app user."
+      "description": "Run through su. Defaults to true. False runs as the launcher app user.",
+      "type": "boolean"
     },
     "timeoutMilliseconds": {
-      "type": "integer",
+      "default": 0,
       "description": "Deadline in milliseconds. Zero, the default, keeps streaming until stopped or disconnected.",
-      "minimum": 0,
       "maximum": 2147483647,
-      "default": 0
-    },
-    "chunkBytes": {
       "type": "integer",
-      "description": "Maximum bytes per output chunk. Output is base64 encoded without a total output limit.",
-      "minimum": 1,
-      "maximum": 65536,
-      "default": 4096
+      "minimum": 0
+    },
+    "command": {
+      "description": "Command run by Frecency. Root is requested by default.",
+      "type": "string",
+      "maxLength": 8192
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "command"
   ]
@@ -12204,23 +13104,52 @@ WebView invocation: `await dikciz.command("shellStreamStop", fields)`. Headless 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "streamId": {
-      "type": "string",
       "description": "Stream UUID from the started notification.",
+      "type": "string",
       "maxLength": 36
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "streamId"
   ]
+}
+```
+
+## dikciz_shizuku_status
+
+Read Shizuku bridge status: not_installed, not_running, permission_required, ready, disabled_by_owner, version_unsupported or root_server_refused, with server uid/mode for owner and privileged.read holders. Shizuku is never auto-started; not running after a reboot is normal. Needs privileged.read or the explicit command.shizukuStatus grant. Works in safe mode.
+
+Ordinary command: `shizukuStatus`. [Token scope definitions](token-permissions.md#shizukustatus). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("shizukuStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "shizukuStatus"}))`. Lua: set `request.type = "shizukuStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
 }
 ```
 
@@ -12254,9 +13183,9 @@ WebView invocation: `await dikciz.command("shortcutLaunch", fields)`. Headless J
       "maxLength": 256
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
@@ -12288,6 +13217,10 @@ WebView invocation: `await dikciz.command("shortcutPin", fields)`. Headless Java
   "additionalProperties": false,
   "type": "object",
   "properties": {
+    "pinned": {
+      "default": true,
+      "type": "boolean"
+    },
     "packageName": {
       "type": "string",
       "maxLength": 255
@@ -12296,14 +13229,10 @@ WebView invocation: `await dikciz.command("shortcutPin", fields)`. Headless Java
       "type": "string",
       "maxLength": 256
     },
-    "pinned": {
-      "type": "boolean",
-      "default": true
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
@@ -12331,28 +13260,28 @@ WebView invocation: `await dikciz.command("simList", fields)`. Headless JavaScri
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200,
-      "default": 50
-    },
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -12376,40 +13305,40 @@ WebView invocation: `await dikciz.command("smsSend", fields)`. Headless JavaScri
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "idempotencyKey": {
-      "type": "string",
       "description": "Unique caller key. Reusing it with different content fails. Retained until app data is cleared.",
+      "type": "string",
       "maxLength": 80
     },
     "recipient": {
-      "type": "string",
       "description": "Dialable phone number. Spaces, parentheses, dots and hyphens are normalized.",
+      "type": "string",
       "maxLength": 64
     },
     "body": {
-      "type": "string",
       "description": "SMS body. Android splits multipart messages.",
+      "type": "string",
       "maxLength": 4096
     },
     "subscriptionId": {
+      "maximum": 2147483647,
       "type": "integer",
-      "minimum": 0,
-      "maximum": 2147483647
+      "minimum": 0
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "idempotencyKey",
     "recipient",
     "body"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -12430,23 +13359,23 @@ WebView invocation: `await dikciz.command("smsStatus", fields)`. Headless JavaSc
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "idempotencyKey": {
-      "type": "string",
       "description": "Key from smsSend.",
+      "type": "string",
       "maxLength": 80
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "idempotencyKey"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -12466,15 +13395,15 @@ WebView invocation: `await dikciz.command("snapshot", fields)`. Headless JavaScr
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -12496,11 +13425,15 @@ WebView invocation: `await dikciz.command("sosControl", fields)`. Headless JavaS
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "confirm": {
+      "type": "boolean"
+    },
     "action": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 16,
       "enum": [
         "arm",
@@ -12509,19 +13442,15 @@ WebView invocation: `await dikciz.command("sosControl", fields)`. Headless JavaS
         "cancel"
       ]
     },
-    "confirm": {
-      "type": "boolean"
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "action"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -12548,76 +13477,76 @@ WebView invocation: `await dikciz.command("sosPlanSave", fields)`. Headless Java
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "updateSeconds": {
+      "default": 600,
+      "maximum": 86400,
+      "type": "integer",
+      "minimum": 60
+    },
+    "checkInSeconds": {
+      "default": 3600,
+      "maximum": 604800,
+      "type": "integer",
+      "minimum": 60
+    },
+    "maximumUpdates": {
+      "default": 3,
+      "maximum": 24,
+      "type": "integer",
+      "minimum": 1
+    },
+    "message": {
+      "minLength": 1,
+      "type": "string",
+      "maxLength": 1200
+    },
+    "subscriptionId": {
+      "maximum": 2147483647,
+      "type": "integer",
+      "minimum": 0
+    },
     "contacts": {
-      "type": "array",
       "minItems": 1,
       "maxItems": 10,
+      "type": "array",
       "items": {
+        "additionalProperties": false,
         "type": "object",
         "properties": {
           "address": {
-            "type": "string",
             "minLength": 1,
+            "type": "string",
             "maxLength": 64
           },
           "label": {
-            "type": "string",
             "minLength": 1,
+            "type": "string",
             "maxLength": 80
           }
         },
         "required": [
           "address"
-        ],
-        "additionalProperties": false
+        ]
       }
     },
-    "message": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 1200
-    },
-    "checkInSeconds": {
-      "type": "integer",
-      "minimum": 60,
-      "maximum": 604800,
-      "default": 3600
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     },
     "graceSeconds": {
-      "type": "integer",
-      "minimum": 5,
+      "default": 60,
       "maximum": 3600,
-      "default": 60
-    },
-    "updateSeconds": {
       "type": "integer",
-      "minimum": 60,
-      "maximum": 86400,
-      "default": 600
-    },
-    "maximumUpdates": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 24,
-      "default": 3
-    },
-    "subscriptionId": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 2147483647
-    },
-    "autoRequestPermissions": {
-      "type": "boolean",
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "minimum": 5
     }
   },
   "required": [
     "contacts"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -12637,16 +13566,16 @@ WebView invocation: `await dikciz.command("sosPreview", fields)`. Headless JavaS
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -12666,16 +13595,16 @@ WebView invocation: `await dikciz.command("sosStatus", fields)`. Headless JavaSc
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -12700,48 +13629,48 @@ WebView invocation: `await dikciz.command("speechLanguages", fields)`. Headless 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "mode": {
+      "description": "onDevice by default; system explicitly selects the installed system provider.",
       "type": "string",
       "maxLength": 16,
-      "description": "onDevice by default; system explicitly selects the installed system provider.",
       "enum": [
         "onDevice",
         "system"
       ]
     },
-    "language": {
-      "type": "string",
-      "maxLength": 64,
-      "description": "BCP-47 recognition language; inventory can depend on this request."
-    },
-    "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 120000,
-      "default": 30000
-    },
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
     },
     "limit": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 50,
       "maximum": 200,
-      "default": 50
+      "type": "integer",
+      "minimum": 1
+    },
+    "language": {
+      "description": "BCP-47 recognition language; inventory can depend on this request.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "timeoutMilliseconds": {
+      "default": 30000,
+      "maximum": 120000,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -12764,38 +13693,38 @@ WebView invocation: `await dikciz.command("speechModelDownload", fields)`. Headl
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "mode": {
+      "description": "onDevice by default; system explicitly selects the installed system provider.",
       "type": "string",
       "maxLength": 16,
-      "description": "onDevice by default; system explicitly selects the installed system provider.",
       "enum": [
         "onDevice",
         "system"
       ]
     },
     "language": {
+      "description": "BCP-47 recognition language; inventory can depend on this request.",
       "type": "string",
-      "maxLength": 64,
-      "description": "BCP-47 recognition language; inventory can depend on this request."
+      "maxLength": 64
     },
     "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 30000,
       "maximum": 120000,
-      "default": 30000
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "language"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -12816,6 +13745,7 @@ WebView invocation: `await dikciz.command("speechModelStatus", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "sessionId": {
@@ -12823,13 +13753,12 @@ WebView invocation: `await dikciz.command("speechModelStatus", fields)`. Headles
       "maxLength": 36
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -12849,16 +13778,16 @@ WebView invocation: `await dikciz.command("speechRecognitionStatus", fields)`. H
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -12878,16 +13807,16 @@ WebView invocation: `await dikciz.command("speechRecognitionStop", fields)`. Hea
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -12910,36 +13839,36 @@ WebView invocation: `await dikciz.command("speechRecognize", fields)`. Headless 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "language": {
-      "type": "string",
-      "description": "BCP-47 language tag, for example en-US; defaults to device language.",
-      "maxLength": 64
-    },
     "mode": {
-      "type": "string",
       "description": "onDevice or system.",
+      "type": "string",
       "maxLength": 16,
       "enum": [
         "onDevice",
         "system"
       ]
     },
+    "language": {
+      "description": "BCP-47 language tag, for example en-US; defaults to device language.",
+      "type": "string",
+      "maxLength": 64
+    },
     "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 30000,
       "maximum": 120000,
-      "default": 30000
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -12965,51 +13894,51 @@ WebView invocation: `await dikciz.command("speechSpeak", fields)`. Headless Java
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "text": {
+    "ratePercent": {
+      "default": 100,
+      "maximum": 400,
+      "type": "integer",
+      "minimum": 25
+    },
+    "voiceName": {
+      "description": "Exact name from speechVoices. Voice selection takes precedence over language.",
       "type": "string",
+      "maxLength": 256
+    },
+    "language": {
+      "description": "BCP-47 language; defaults to engine selection.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "pitchPercent": {
+      "default": 100,
+      "maximum": 400,
+      "type": "integer",
+      "minimum": 25
+    },
+    "text": {
       "description": "Text spoken by the phone.",
+      "type": "string",
       "maxLength": 2000
     },
     "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 30000,
       "maximum": 120000,
-      "default": 30000
-    },
-    "language": {
-      "type": "string",
-      "description": "BCP-47 language; defaults to engine selection.",
-      "maxLength": 64
-    },
-    "voiceName": {
-      "type": "string",
-      "description": "Exact name from speechVoices. Voice selection takes precedence over language.",
-      "maxLength": 256
-    },
-    "ratePercent": {
       "type": "integer",
-      "minimum": 25,
-      "maximum": 400,
-      "default": 100
-    },
-    "pitchPercent": {
-      "type": "integer",
-      "minimum": 25,
-      "maximum": 400,
-      "default": 100
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "text"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -13029,16 +13958,16 @@ WebView invocation: `await dikciz.command("speechStop", fields)`. Headless JavaS
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -13059,6 +13988,7 @@ WebView invocation: `await dikciz.command("speechStreamForget", fields)`. Headle
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "streamId": {
@@ -13066,15 +13996,14 @@ WebView invocation: `await dikciz.command("speechStreamForget", fields)`. Headle
       "maxLength": 36
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "streamId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -13098,37 +14027,37 @@ WebView invocation: `await dikciz.command("speechStreamRead", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "cursor": {
+      "maximum": 9007199254740991,
+      "type": "integer",
+      "minimum": 0
+    },
+    "waitMilliseconds": {
+      "maximum": 30000,
+      "type": "integer",
+      "minimum": 0
+    },
     "streamId": {
       "type": "string",
       "maxLength": 36
     },
-    "cursor": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991
-    },
     "limit": {
+      "maximum": 200,
       "type": "integer",
-      "minimum": 1,
-      "maximum": 200
-    },
-    "waitMilliseconds": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 30000
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "streamId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -13151,35 +14080,35 @@ WebView invocation: `await dikciz.command("speechStreamStart", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "mode": {
+      "default": "onDevice",
       "type": "string",
       "maxLength": 16,
       "enum": [
         "onDevice",
         "system"
-      ],
-      "default": "onDevice"
+      ]
     },
     "language": {
       "type": "string",
       "maxLength": 64
     },
     "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1000,
+      "default": 30000,
       "maximum": 120000,
-      "default": 30000
+      "type": "integer",
+      "minimum": 1000
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -13200,6 +14129,7 @@ WebView invocation: `await dikciz.command("speechStreamStop", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "streamId": {
@@ -13207,15 +14137,14 @@ WebView invocation: `await dikciz.command("speechStreamStop", fields)`. Headless
       "maxLength": 36
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "streamId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -13237,26 +14166,26 @@ WebView invocation: `await dikciz.command("speechStreamsList", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200
-    },
     "offset": {
+      "maximum": 1000000,
       "type": "integer",
-      "minimum": 0,
-      "maximum": 1000000
+      "minimum": 0
+    },
+    "limit": {
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -13282,51 +14211,51 @@ WebView invocation: `await dikciz.command("speechSynthesize", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "text": {
+    "ratePercent": {
+      "default": 100,
+      "maximum": 400,
+      "type": "integer",
+      "minimum": 25
+    },
+    "voiceName": {
+      "description": "Exact name from speechVoices. Voice selection takes precedence over language.",
       "type": "string",
+      "maxLength": 256
+    },
+    "language": {
+      "description": "BCP-47 language; defaults to engine selection.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "pitchPercent": {
+      "default": 100,
+      "maximum": 400,
+      "type": "integer",
+      "minimum": 25
+    },
+    "text": {
       "description": "Text spoken by the phone.",
+      "type": "string",
       "maxLength": 2000
     },
     "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 30000,
       "maximum": 120000,
-      "default": 30000
-    },
-    "language": {
-      "type": "string",
-      "description": "BCP-47 language; defaults to engine selection.",
-      "maxLength": 64
-    },
-    "voiceName": {
-      "type": "string",
-      "description": "Exact name from speechVoices. Voice selection takes precedence over language.",
-      "maxLength": 256
-    },
-    "ratePercent": {
       "type": "integer",
-      "minimum": 25,
-      "maximum": 400,
-      "default": 100
-    },
-    "pitchPercent": {
-      "type": "integer",
-      "minimum": 25,
-      "maximum": 400,
-      "default": 100
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "text"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -13348,34 +14277,34 @@ WebView invocation: `await dikciz.command("speechVoices", fields)`. Headless Jav
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200,
-      "default": 50
-    },
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
 ## dikciz_state_diff
 
-Diff two of your state snapshots (fromId/toId) or two client-supplied documents (from/to, each capped at 256 KiB). Stored snapshots are re-filtered under your current authority before diffing. Output is capped and reports truncated plus per-cap counts. Explicit command.stateDiff grant only.
+Diff two of your state snapshots (fromId/toId) or two client-supplied documents (from/to, each capped at 256 KiB). Stored snapshots are re-filtered under your current authority before diffing; without hidden authority, aggregate apps/notifications counts in stored snapshots null out when a hide list applies (truncated per-package detail cannot subtract a hidden package exactly). Output is capped and reports truncated plus per-cap counts. Explicit command.stateDiff grant only.
 
 Ordinary command: `stateDiff`. [Token scope definitions](token-permissions.md#statediff). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -13485,20 +14414,31 @@ WebView invocation: `await dikciz.command("systemSetting", fields)`. Headless Ja
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "action": {
-      "type": "string",
       "description": "get or set.",
+      "type": "string",
       "maxLength": 16,
       "enum": [
         "get",
         "set"
       ]
     },
+    "value": {
+      "maximum": 2147483647,
+      "type": "integer",
+      "minimum": 0
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
     "setting": {
-      "type": "string",
       "description": "brightness, automaticBrightness, automaticRotation, rotation or screenTimeoutMilliseconds.",
+      "type": "string",
       "maxLength": 64,
       "enum": [
         "brightness",
@@ -13507,23 +14447,12 @@ WebView invocation: `await dikciz.command("systemSetting", fields)`. Headless Ja
         "rotation",
         "screenTimeoutMilliseconds"
       ]
-    },
-    "value": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 2147483647
-    },
-    "autoRequestPermissions": {
-      "type": "boolean",
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
     }
   },
   "required": [
     "action",
     "setting"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -13538,26 +14467,26 @@ WebView invocation: `await dikciz.command("tap", fields)`. Headless JavaScript: 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maximum": 256} |
+| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maxLength": 256} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "semanticId": {
-      "type": "string",
       "description": "Stable Frecency semantic ID from dikciz_snapshot.",
-      "maximum": 256
+      "type": "string",
+      "maxLength": 256
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "semanticId"
   ]
@@ -13587,31 +14516,31 @@ WebView invocation: `await dikciz.command("taskerRun", fields)`. Headless JavaSc
   "additionalProperties": false,
   "type": "object",
   "properties": {
+    "variables": {
+      "description": "Lowercase local variable name to string value, at most 16.",
+      "type": "object"
+    },
     "taskName": {
       "type": "string",
       "maxLength": 128
     },
-    "variables": {
-      "type": "object",
-      "description": "Lowercase local variable name to string value, at most 16."
+    "priority": {
+      "maximum": 10,
+      "type": "integer",
+      "minimum": 0
     },
     "parameters": {
-      "type": "array",
       "maxItems": 8,
+      "type": "array",
       "items": {
         "type": "string",
         "maxLength": 1024
       }
     },
-    "priority": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 10
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
@@ -13634,7 +14563,7 @@ WebView invocation: `await dikciz.command("termuxRun", fields)`. Headless JavaSc
 | `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
 | `background` | No | `boolean` | `true` | See the complete schema below. |
 | `path` | Yes | `string` | `Not declared` | Absolute executable/script path under an allowlisted root. {"maxLength": 1024} |
-| `sessionAction` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64, "enum": ["switchToNewSessionAndOpenActivity", "keepCurrentSessionAndOpenActivity", "switchToNewSessionAndDontOpenActivity", "keepCurrentSessionAndDontOpenActivity"]} |
+| `sessionAction` | No | `string` | `Not declared` | See the complete schema below. {"enum": ["switchToNewSessionAndOpenActivity", "keepCurrentSessionAndOpenActivity", "switchToNewSessionAndDontOpenActivity", "keepCurrentSessionAndDontOpenActivity"], "maxLength": 64} |
 | `timeoutMilliseconds` | No | `integer` | `30000` | See the complete schema below. {"minimum": 1000, "maximum": 120000} |
 | `waitForResult` | No | `boolean` | `true` | See the complete schema below. |
 | `workdir` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 1024} |
@@ -13646,26 +14575,32 @@ WebView invocation: `await dikciz.command("termuxRun", fields)`. Headless JavaSc
   "additionalProperties": false,
   "type": "object",
   "properties": {
-    "path": {
-      "type": "string",
-      "maxLength": 1024,
-      "description": "Absolute executable/script path under an allowlisted root."
-    },
     "args": {
-      "type": "array",
       "maxItems": 64,
+      "type": "array",
       "items": {
         "type": "string",
         "maxLength": 4096
       }
+    },
+    "path": {
+      "description": "Absolute executable/script path under an allowlisted root.",
+      "type": "string",
+      "maxLength": 1024
     },
     "workdir": {
       "type": "string",
       "maxLength": 1024
     },
     "background": {
-      "type": "boolean",
-      "default": true
+      "default": true,
+      "type": "boolean"
+    },
+    "timeoutMilliseconds": {
+      "default": 30000,
+      "maximum": 120000,
+      "type": "integer",
+      "minimum": 1000
     },
     "sessionAction": {
       "type": "string",
@@ -13677,20 +14612,14 @@ WebView invocation: `await dikciz.command("termuxRun", fields)`. Headless JavaSc
         "keepCurrentSessionAndDontOpenActivity"
       ]
     },
-    "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1000,
-      "maximum": 120000,
-      "default": 30000
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     },
     "waitForResult": {
-      "type": "boolean",
-      "default": true
-    },
-    "autoRequestPermissions": {
-      "type": "boolean",
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "default": true,
+      "type": "boolean"
     }
   },
   "required": [
@@ -13719,9 +14648,9 @@ WebView invocation: `await dikciz.command("termuxStatus", fields)`. Headless Jav
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": []
@@ -13739,26 +14668,26 @@ WebView invocation: `await dikciz.command("themeApply", fields)`. Headless JavaS
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `themeId` | Yes | `string` | `Not declared` | Theme ID from dikciz_launcher_catalogue. {"maximum": 256} |
+| `themeId` | Yes | `string` | `Not declared` | Theme ID from dikciz_launcher_catalogue. {"maxLength": 256} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "themeId": {
-      "type": "string",
       "description": "Theme ID from dikciz_launcher_catalogue.",
-      "maximum": 256
+      "type": "string",
+      "maxLength": 256
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "themeId"
   ]
@@ -13785,46 +14714,46 @@ WebView invocation: `await dikciz.command("torchControl", fields)`. Headless Jav
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "durationMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
       "maximum": 5000,
-      "description": "On only: automatically request torch off after this duration, independent of WebView timers."
+      "description": "On only: automatically request torch off after this duration, independent of WebView timers.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "cameraId": {
+      "description": "Flash-capable camera ID; status defaults to all flash cameras.",
+      "type": "string",
+      "maxLength": 128
     },
     "action": {
+      "description": "status, on or off.",
       "type": "string",
       "maxLength": 16,
-      "description": "status, on or off.",
       "enum": [
         "status",
         "on",
         "off"
       ]
     },
-    "cameraId": {
-      "type": "string",
-      "maxLength": 128,
-      "description": "Flash-capable camera ID; status defaults to all flash cameras."
-    },
     "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 5000,
       "default": 1000,
-      "description": "Status callback wait only."
+      "maximum": 5000,
+      "description": "Status callback wait only.",
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "action"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -13844,15 +14773,15 @@ WebView invocation: `await dikciz.command("uiDump", fields)`. Headless JavaScrip
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
-  },
-  "additionalProperties": false
+  }
 }
 ```
 
@@ -13911,7 +14840,7 @@ WebView invocation: `await dikciz.command("undoApply", fields)`. Headless JavaSc
 
 ## dikciz_undo_list
 
-List undo journal entries (metadata only, never documents). Non-owners see only their own entries; the owner sees all. Includes per-partition evicted counts so lost history is visible. Explicit command.undoList grant only.
+List undo journal entries (metadata only, never documents), including privileged-domain (Shizuku facade) entries. Non-owners see only their own entries; the owner sees all. Includes per-partition evicted counts so lost history is visible. Explicit command.undoList grant only.
 
 Ordinary command: `undoList`. [Token scope definitions](token-permissions.md#undolist). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -13998,7 +14927,7 @@ WebView invocation: `await dikciz.command("undoPreview", fields)`. Headless Java
 
 ## dikciz_usage_analytics
 
-Aggregate per-package usage over windowDays (default: configured frecency window): launches (derived from activity-resumed events), foregroundMinutes, lastUsedAt, activeDays, firstInstallTime, and trend versus the previous equal window (compareWindowDays defaults to windowDays). Totals cover only apps visible to the caller. Aggregates only: no raw usage events, and scoped callers get day-coarsened lastUsedAt. unusedSinceDays keeps only apps not used for at least that many days (never-used included). Hidden apps are excluded unless includeHidden is true with frecency/hidden authority. Needs explicit command.usageAnalytics or apps.read.v3.
+Aggregate per-package usage over windowDays (default: configured frecency window): launches (derived from activity-resumed events), foregroundMinutes, lastUsedAt, activeDays, firstInstallTime, and trend versus the previous equal window (compareWindowDays defaults to windowDays). One row per package. Totals cover caller-visible packages before the unusedSinceDays filter (entryCount is the filtered count). Aggregates only: no raw usage events, and non-owner callers get day-coarsened lastUsedAt and firstInstallTime. unusedSinceDays keeps only apps not used for at least that many days (never-used included), with last-used known over max(windowDays, unusedSinceDays). Hidden apps are excluded unless includeHidden is true with frecency/hidden authority. Needs explicit command.usageAnalytics or apps.read.v3.
 
 Ordinary command: `usageAnalytics`. [Token scope definitions](token-permissions.md#usageanalytics). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -14084,28 +15013,28 @@ WebView invocation: `await dikciz.command("usbDevices", fields)`. Headless JavaS
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200,
-      "default": 50
-    },
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -14126,23 +15055,23 @@ WebView invocation: `await dikciz.command("usbRequestAccess", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "deviceId": {
+      "maximum": 2147483647,
       "type": "integer",
-      "minimum": 0,
-      "maximum": 2147483647
+      "minimum": 0
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "deviceId"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -14173,79 +15102,79 @@ WebView invocation: `await dikciz.command("usbTransfer", fields)`. Headless Java
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "deviceId": {
+    "request": {
+      "maximum": 255,
       "type": "integer",
-      "minimum": 0,
-      "maximum": 2147483647
+      "minimum": 0
+    },
+    "endpointAddress": {
+      "maximum": 255,
+      "type": "integer",
+      "minimum": 0
+    },
+    "requestType": {
+      "maximum": 255,
+      "type": "integer",
+      "minimum": 0
     },
     "kind": {
-      "type": "string",
       "description": "control or bulk.",
+      "type": "string",
       "maxLength": 16,
       "enum": [
         "control",
         "bulk"
       ]
     },
-    "interfaceIndex": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 255
-    },
-    "endpointAddress": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 255
-    },
-    "requestType": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 255
-    },
-    "request": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 255
-    },
-    "value": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 65535
-    },
-    "index": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 65535
-    },
-    "length": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 65536
-    },
     "dataBase64": {
-      "type": "string",
       "description": "Base64 bytes for an output transfer, at most 65536 decoded bytes.",
+      "type": "string",
       "maxLength": 87384
     },
-    "timeoutMilliseconds": {
+    "length": {
+      "maximum": 65536,
       "type": "integer",
-      "minimum": 1,
+      "minimum": 0
+    },
+    "index": {
+      "maximum": 65535,
+      "type": "integer",
+      "minimum": 0
+    },
+    "interfaceIndex": {
+      "maximum": 255,
+      "type": "integer",
+      "minimum": 0
+    },
+    "timeoutMilliseconds": {
+      "default": 30000,
       "maximum": 120000,
-      "default": 30000
+      "type": "integer",
+      "minimum": 1
+    },
+    "deviceId": {
+      "maximum": 2147483647,
+      "type": "integer",
+      "minimum": 0
+    },
+    "value": {
+      "maximum": 65535,
+      "type": "integer",
+      "minimum": 0
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "deviceId",
     "kind"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -14269,42 +15198,42 @@ WebView invocation: `await dikciz.command("ussdRequest", fields)`. Headless Java
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "code": {
-      "type": "string",
       "minLength": 2,
-      "maxLength": 182,
-      "description": "Full USSD code beginning with star/hash and ending with hash; digits, star, hash and plus only."
-    },
-    "subscriptionId": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 2147483647
+      "description": "Full USSD code beginning with star/hash and ending with hash; digits, star, hash and plus only.",
+      "type": "string",
+      "maxLength": 182
     },
     "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 30000,
       "maximum": 120000,
-      "default": 30000
+      "type": "integer",
+      "minimum": 1
+    },
+    "subscriptionId": {
+      "maximum": 2147483647,
+      "type": "integer",
+      "minimum": 0
     },
     "maximumResponseCharacters": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 65536,
       "default": 4096,
-      "description": "Maximum returned Unicode code points; responseTruncated reports shortening."
+      "maximum": 65536,
+      "description": "Maximum returned Unicode code points; responseTruncated reports shortening.",
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "code"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -14331,32 +15260,32 @@ WebView invocation: `await dikciz.command("verifiedAction", fields)`. Headless J
   "additionalProperties": false,
   "type": "object",
   "properties": {
-    "action": {
-      "type": "object",
-      "description": "Inner action object: {type, request} with the inner command type and its fields."
+    "pollIntervalMilliseconds": {
+      "default": 250,
+      "description": "Postcondition poll interval, 50 to 5000 ms. Defaults to 250.",
+      "maximum": 5000,
+      "type": "integer",
+      "minimum": 50
     },
-    "postcondition": {
-      "type": "object",
-      "description": "Postcondition object: {kind, packageName?, pageId?, semanticId?, text?, revision?, changedFromActionStart?, field?, value?}."
+    "action": {
+      "description": "Inner action object: {type, request} with the inner command type and its fields.",
+      "type": "object"
     },
     "timeoutMilliseconds": {
-      "type": "integer",
+      "default": 5000,
       "description": "Postcondition timeout, 100 to 60000 ms. Defaults to 5000.",
-      "minimum": 100,
       "maximum": 60000,
-      "default": 5000
-    },
-    "pollIntervalMilliseconds": {
       "type": "integer",
-      "description": "Postcondition poll interval, 50 to 5000 ms. Defaults to 250.",
-      "minimum": 50,
-      "maximum": 5000,
-      "default": 250
+      "minimum": 100
+    },
+    "postcondition": {
+      "description": "Postcondition object: {kind, packageName?, pageId?, semanticId?, text?, revision?, changedFromActionStart?, field?, value?}.",
+      "type": "object"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
   "required": [
@@ -14388,12 +15317,40 @@ WebView invocation: `await dikciz.command("vibrationControl", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
+    "durationMilliseconds": {
+      "default": 250,
+      "maximum": 10000,
+      "type": "integer",
+      "minimum": 1
+    },
+    "amplitudes": {
+      "minItems": 1,
+      "maxItems": 64,
+      "type": "array",
+      "items": {
+        "maximum": 255,
+        "type": "integer",
+        "minimum": -1
+      }
+    },
+    "amplitude": {
+      "default": -1,
+      "maximum": 255,
+      "type": "integer",
+      "minimum": -1
+    },
+    "effect": {
+      "description": "click, doubleClick, heavyClick or tick. Android may use its predefined fallback.",
+      "type": "string",
+      "maxLength": 16
+    },
     "action": {
+      "description": "status, vibrate, waveform, effect or cancel.",
       "type": "string",
       "maxLength": 16,
-      "description": "status, vibrate, waveform, effect or cancel.",
       "enum": [
         "status",
         "vibrate",
@@ -14402,53 +15359,25 @@ WebView invocation: `await dikciz.command("vibrationControl", fields)`. Headless
         "cancel"
       ]
     },
-    "durationMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 10000,
-      "default": 250
-    },
-    "amplitude": {
-      "type": "integer",
-      "minimum": -1,
-      "maximum": 255,
-      "default": -1
-    },
     "timingsMilliseconds": {
+      "minItems": 1,
+      "maxItems": 64,
       "type": "array",
       "items": {
+        "maximum": 10000,
         "type": "integer",
-        "minimum": 0,
-        "maximum": 10000
-      },
-      "minItems": 1,
-      "maxItems": 64
-    },
-    "amplitudes": {
-      "type": "array",
-      "items": {
-        "type": "integer",
-        "minimum": -1,
-        "maximum": 255
-      },
-      "minItems": 1,
-      "maxItems": 64
-    },
-    "effect": {
-      "type": "string",
-      "maxLength": 16,
-      "description": "click, doubleClick, heavyClick or tick. Android may use its predefined fallback."
+        "minimum": 0
+      }
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "action"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -14463,33 +15392,33 @@ WebView invocation: `await dikciz.command("waitFor", fields)`. Headless JavaScri
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maximum": 256} |
+| `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from dikciz_snapshot. {"maxLength": 256} |
 | `timeoutMilliseconds` | Yes | `integer` | `Not declared` | Maximum time to wait for the semantic ID, in milliseconds. {"minimum": 1, "maximum": 5000} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "semanticId": {
-      "type": "string",
       "description": "Stable Frecency semantic ID from dikciz_snapshot.",
-      "maximum": 256
+      "type": "string",
+      "maxLength": 256
     },
     "timeoutMilliseconds": {
-      "type": "integer",
       "description": "Maximum time to wait for the semantic ID, in milliseconds.",
-      "minimum": 1,
-      "maximum": 5000
+      "maximum": 5000,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
     }
   },
-  "additionalProperties": false,
   "required": [
     "semanticId",
     "timeoutMilliseconds"
@@ -14543,26 +15472,26 @@ WebView invocation: `await dikciz.command("widgetGet", fields)`. Headless JavaSc
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maximum": 256} |
+| `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "widgetAddress": {
-      "type": "string",
-      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
-      "maximum": 256
-    },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
+    },
+    "widgetAddress": {
+      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
+      "type": "string",
+      "maxLength": 256
     }
   },
-  "additionalProperties": false,
   "required": [
     "widgetAddress"
   ]
@@ -14571,7 +15500,7 @@ WebView invocation: `await dikciz.command("widgetGet", fields)`. Headless JavaSc
 
 ## dikciz_widget_manage
 
-Widget structure management by widgetAddress from dikciz_home_get or dikciz_widget_get. action delete: confirm true; provider widgets release their appWidgetId. action patch: at least one of title, enabled, locked, style (object, or null to clear the override), component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), components (appGroup only: 1 to 32 unique components in display order). Title patch also renames provider widgets. Fields invalid for the widget type are rejected. action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. A locked page or widget refuses delete and patch, except a patch whose only field is locked false. Blocked in safe mode.
+Widget structure management by widgetAddress from dikciz_home_get or dikciz_widget_get. action delete: confirm true; provider widgets release their appWidgetId; the echoed title is null for a hidden placed app/provider widget without hidden authority. action patch: at least one of title, enabled, locked, style (object, or null to clear the override), component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), components (appGroup only: 1 to 32 unique components in display order). Title patch also renames provider widgets. Fields invalid for the widget type are rejected. action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. A locked page or widget refuses delete and patch, except a patch whose only field is locked false. Blocked in safe mode.
 
 Ordinary command: `widgetManage`. [Token scope definitions](token-permissions.md#widgetmanage). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -14579,93 +15508,93 @@ WebView invocation: `await dikciz.command("widgetManage", fields)`. Headless Jav
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `action` | Yes | `string` | `Not declared` | One of delete, patch, or saveToLibrary. {"enum": ["delete", "patch", "saveToLibrary"], "maximum": 32} |
+| `action` | Yes | `string` | `Not declared` | One of delete, patch, or saveToLibrary. {"enum": ["delete", "patch", "saveToLibrary"], "maxLength": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `component` | No | `string` | `Not declared` | Flattened Android component from dikciz_app_catalogue, such as com.example/com.example.MainActivity. {"maximum": 512} |
+| `component` | No | `string` | `Not declared` | Flattened Android component from dikciz_app_catalogue, such as com.example/com.example.MainActivity. {"maxLength": 512} |
 | `components` | No | `array` | `Not declared` | Required for appGroup. Unique Android component strings from dikciz_app_catalogue, in display order. {"minItems": 1, "maxItems": 32} |
 | `confirm` | No | `boolean` | `Not declared` | Must be true for destructive actions (page/widget delete, replacing a library package). |
-| `displayStyle` | No | `string` | `Not declared` | App widget display style: iconLabel, button, or buttonIconLabel. {"maximum": 32} |
+| `displayStyle` | No | `string` | `Not declared` | App widget display style: iconLabel, button, or buttonIconLabel. {"maxLength": 32} |
 | `enabled` | No | `boolean` | `Not declared` | New enabled state for widgetManage patch. |
 | `locked` | No | `boolean` | `Not declared` | New lock state. Required for pageManage lock; optional patch field for widgetManage. |
 | `packageId` | No | `string` | `Not declared` | Widget-library template package ID from dikciz_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package. {"maxLength": 80} |
 | `style` | No | `object` | `Not declared` | Widget style override object in configuration style shape, or null to clear it. See dikciz_widget_get style output. |
 | `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
-| `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maximum": 256} |
+| `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "action": {
+    "confirm": {
+      "description": "Must be true for destructive actions (page/widget delete, replacing a library package).",
+      "type": "boolean"
+    },
+    "displayStyle": {
+      "description": "App widget display style: iconLabel, button, or buttonIconLabel.",
       "type": "string",
+      "maxLength": 32
+    },
+    "component": {
+      "description": "Flattened Android component from dikciz_app_catalogue, such as com.example/com.example.MainActivity.",
+      "type": "string",
+      "maxLength": 512
+    },
+    "components": {
+      "minItems": 1,
+      "maxItems": 32,
+      "description": "Required for appGroup. Unique Android component strings from dikciz_app_catalogue, in display order.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 512
+      }
+    },
+    "packageId": {
+      "description": "Widget-library template package ID from dikciz_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package.",
+      "type": "string",
+      "maxLength": 80
+    },
+    "action": {
       "description": "One of delete, patch, or saveToLibrary.",
+      "type": "string",
+      "maxLength": 32,
       "enum": [
         "delete",
         "patch",
         "saveToLibrary"
-      ],
-      "maximum": 32
-    },
-    "widgetAddress": {
-      "type": "string",
-      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
-      "maximum": 256
-    },
-    "confirm": {
-      "type": "boolean",
-      "description": "Must be true for destructive actions (page/widget delete, replacing a library package)."
-    },
-    "title": {
-      "type": "string",
-      "description": "Optional appGroup label. Omit it to use the default label.",
-      "maxLength": 8192
-    },
-    "enabled": {
-      "type": "boolean",
-      "description": "New enabled state for widgetManage patch."
-    },
-    "locked": {
-      "type": "boolean",
-      "description": "New lock state. Required for pageManage lock; optional patch field for widgetManage."
+      ]
     },
     "style": {
-      "type": "object",
-      "description": "Widget style override object in configuration style shape, or null to clear it. See dikciz_widget_get style output."
+      "description": "Widget style override object in configuration style shape, or null to clear it. See dikciz_widget_get style output.",
+      "type": "object"
     },
-    "component": {
+    "title": {
+      "description": "Optional appGroup label. Omit it to use the default label.",
       "type": "string",
-      "description": "Flattened Android component from dikciz_app_catalogue, such as com.example/com.example.MainActivity.",
-      "maximum": 512
+      "maxLength": 8192
     },
-    "displayStyle": {
-      "type": "string",
-      "description": "App widget display style: iconLabel, button, or buttonIconLabel.",
-      "maximum": 32
+    "locked": {
+      "description": "New lock state. Required for pageManage lock; optional patch field for widgetManage.",
+      "type": "boolean"
     },
-    "components": {
-      "type": "array",
-      "description": "Required for appGroup. Unique Android component strings from dikciz_app_catalogue, in display order.",
-      "items": {
-        "type": "string",
-        "maxLength": 512
-      },
-      "minItems": 1,
-      "maxItems": 32
-    },
-    "packageId": {
-      "type": "string",
-      "description": "Widget-library template package ID from dikciz_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package.",
-      "maxLength": 80
+    "enabled": {
+      "description": "New enabled state for widgetManage patch.",
+      "type": "boolean"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
+    },
+    "widgetAddress": {
+      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
+      "type": "string",
+      "maxLength": 256
     }
   },
-  "additionalProperties": false,
   "required": [
     "action",
     "widgetAddress"
@@ -14685,30 +15614,30 @@ WebView invocation: `await dikciz.command("widgetMove", fields)`. Headless JavaS
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `cell` | Yes | `object` | `Not declared` | Grid rectangle with column, row, columnSpan, and rowSpan. |
-| `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maximum": 256} |
+| `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "widgetAddress": {
-      "type": "string",
-      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
-      "maximum": 256
-    },
     "cell": {
-      "type": "object",
-      "description": "Grid rectangle with column, row, columnSpan, and rowSpan."
+      "description": "Grid rectangle with column, row, columnSpan, and rowSpan.",
+      "type": "object"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
+    },
+    "widgetAddress": {
+      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
+      "type": "string",
+      "maxLength": 256
     }
   },
-  "additionalProperties": false,
   "required": [
     "widgetAddress",
     "cell"
@@ -14728,30 +15657,30 @@ WebView invocation: `await dikciz.command("widgetResize", fields)`. Headless Jav
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `cell` | Yes | `object` | `Not declared` | Grid rectangle with column, row, columnSpan, and rowSpan. |
-| `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maximum": 256} |
+| `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "widgetAddress": {
-      "type": "string",
-      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
-      "maximum": 256
-    },
     "cell": {
-      "type": "object",
-      "description": "Grid rectangle with column, row, columnSpan, and rowSpan."
+      "description": "Grid rectangle with column, row, columnSpan, and rowSpan.",
+      "type": "object"
     },
     "autoRequestPermissions": {
-      "type": "boolean",
+      "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
+      "type": "boolean"
+    },
+    "widgetAddress": {
+      "description": "Stable Frecency widget address in 1H2V-widget-id form.",
+      "type": "string",
+      "maxLength": 256
     }
   },
-  "additionalProperties": false,
   "required": [
     "widgetAddress",
     "cell"
@@ -14780,16 +15709,12 @@ WebView invocation: `await dikciz.command("wifiConnectionStart", fields)`. Headl
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "ssid": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 32
-    },
     "security": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 16,
       "enum": [
         "open",
@@ -14797,33 +15722,37 @@ WebView invocation: `await dikciz.command("wifiConnectionStart", fields)`. Headl
         "wpa3"
       ]
     },
+    "maximumDurationMilliseconds": {
+      "default": 300000,
+      "maximum": 3600000,
+      "type": "integer",
+      "minimum": 1000
+    },
     "passphrase": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 63
     },
-    "maximumDurationMilliseconds": {
-      "type": "integer",
-      "minimum": 1000,
-      "maximum": 3600000,
-      "default": 300000
-    },
     "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1000,
+      "default": 30000,
       "maximum": 120000,
-      "default": 30000
+      "type": "integer",
+      "minimum": 1000
+    },
+    "ssid": {
+      "minLength": 1,
+      "type": "string",
+      "maxLength": 32
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "ssid"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -14844,23 +15773,23 @@ WebView invocation: `await dikciz.command("wifiConnectionStatus", fields)`. Head
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "id": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 80
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "id"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -14881,23 +15810,23 @@ WebView invocation: `await dikciz.command("wifiConnectionStop", fields)`. Headle
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "id": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 80
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "id"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -14919,28 +15848,28 @@ WebView invocation: `await dikciz.command("wifiConnectionsList", fields)`. Headl
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
     },
     "limit": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 50,
       "maximum": 200,
-      "default": 50
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -14962,28 +15891,28 @@ WebView invocation: `await dikciz.command("wifiHotspotStart", fields)`. Headless
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "maximumDurationMilliseconds": {
-      "type": "integer",
-      "minimum": 1000,
+      "default": 300000,
       "maximum": 3600000,
-      "default": 300000
+      "type": "integer",
+      "minimum": 1000
     },
     "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1000,
+      "default": 30000,
       "maximum": 120000,
-      "default": 30000
+      "type": "integer",
+      "minimum": 1000
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -15003,16 +15932,16 @@ WebView invocation: `await dikciz.command("wifiHotspotStatus", fields)`. Headles
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -15033,23 +15962,23 @@ WebView invocation: `await dikciz.command("wifiHotspotStop", fields)`. Headless 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
     "id": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 80
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "id"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -15073,16 +16002,12 @@ WebView invocation: `await dikciz.command("wifiNetworksConfigure", fields)`. Hea
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "ssid": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 32
-    },
     "security": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 16,
       "enum": [
         "open",
@@ -15090,14 +16015,9 @@ WebView invocation: `await dikciz.command("wifiNetworksConfigure", fields)`. Hea
         "wpa3"
       ]
     },
-    "passphrase": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 63
-    },
     "action": {
-      "type": "string",
       "minLength": 1,
+      "type": "string",
       "maxLength": 32,
       "enum": [
         "suggest",
@@ -15105,17 +16025,26 @@ WebView invocation: `await dikciz.command("wifiNetworksConfigure", fields)`. Hea
         "save"
       ]
     },
+    "passphrase": {
+      "minLength": 1,
+      "type": "string",
+      "maxLength": 63
+    },
+    "ssid": {
+      "minLength": 1,
+      "type": "string",
+      "maxLength": 32
+    },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
   "required": [
     "action",
     "ssid"
-  ],
-  "additionalProperties": false
+  ]
 }
 ```
 
@@ -15138,34 +16067,34 @@ WebView invocation: `await dikciz.command("wifiScan", fields)`. Headless JavaScr
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "timeoutMilliseconds": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 120000,
-      "default": 30000
-    },
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
     },
     "limit": {
-      "type": "integer",
-      "minimum": 1,
+      "default": 50,
       "maximum": 200,
-      "default": 50
+      "type": "integer",
+      "minimum": 1
+    },
+    "timeoutMilliseconds": {
+      "default": 30000,
+      "maximum": 120000,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```
 
@@ -15187,27 +16116,27 @@ WebView invocation: `await dikciz.command("wifiScanResults", fields)`. Headless 
 
 ```json
 {
+  "additionalProperties": false,
   "type": "object",
   "properties": {
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200,
-      "default": 50
-    },
     "offset": {
-      "type": "integer",
-      "minimum": 0,
+      "default": 0,
       "maximum": 1000000,
-      "default": 0
+      "type": "integer",
+      "minimum": 0
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "type": "integer",
+      "minimum": 1
     },
     "autoRequestPermissions": {
-      "type": "boolean",
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
     }
   },
-  "required": [],
-  "additionalProperties": false
+  "required": []
 }
 ```

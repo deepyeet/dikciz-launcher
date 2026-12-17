@@ -127,6 +127,13 @@
    "tag": "provider"
   },
   {
+   "authorities": "eu.psyb0t.dikciz.launcher.shizuku",
+   "exported": "true",
+   "name": "rikka.shizuku.ShizukuProvider",
+   "permission": "android.permission.INTERACT_ACROSS_USERS_FULL",
+   "tag": "provider"
+  },
+  {
    "authorities": null,
    "exported": "true",
    "name": "androidx.profileinstaller.ProfileInstallReceiver",
@@ -247,6 +254,13 @@
   },
   {
    "authorities": null,
+   "exported": "true",
+   "name": "org.fossify.home.dikciz.DikcizAccessibilityAutomationService",
+   "permission": "android.permission.BIND_ACCESSIBILITY_SERVICE",
+   "tag": "service"
+  },
+  {
+   "authorities": null,
    "exported": "false",
    "name": "org.fossify.home.dikciz.DikcizAutomationService",
    "permission": null,
@@ -293,6 +307,13 @@
    "name": "org.fossify.home.dikciz.DikcizMicrophoneCaptureService",
    "permission": null,
    "tag": "service"
+  },
+  {
+   "authorities": null,
+   "exported": "true",
+   "name": "org.fossify.home.dikciz.DikcizNotificationListenerService",
+   "permission": "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+   "tag": "service"
   }
  ],
  "permissions": [
@@ -318,6 +339,7 @@
   "android.permission.WAKE_LOCK",
   "android.permission.WRITE_EXTERNAL_STORAGE",
   "com.termux.permission.RUN_COMMAND",
+  "moe.shizuku.manager.permission.API_V23",
   "net.dinglisch.android.tasker.PERMISSION_RUN_TASKS",
   "org.fossify.android.permission.WRITE_GLOBAL_SETTINGS"
  ]
