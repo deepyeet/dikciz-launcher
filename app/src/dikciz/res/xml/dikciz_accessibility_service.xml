@@ -6,6 +6,6 @@
     android:canTakeScreenshot="true"
     android:canPerformGestures="true"
     android:canRetrieveWindowContent="true"
-    android:canFilterKeyEvents="false"
+    android:canRequestFilterKeyEvents="false"
     android:description="@string/dikciz_accessibility_service_description"
     android:notificationTimeout="100" />
