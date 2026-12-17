@@ -994,7 +994,7 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
         if (hasContextTriggerModes()) {
             configurationHandler.postDelayed(
                 contextModeEvaluation,
-                CONTEXT_MODE_EVALUATION_INTERVAL_MILLISECONDS,
+                60_000L, // CONTEXT_MODE_EVALUATION_INTERVAL
             )
         }
     }
@@ -2399,6 +2399,5 @@ internal class DikcizAutomationAlarmReceiver : BroadcastReceiver() {
         const val EVENT_ALARM_SERVICE_START_REJECTED = "automation_alarm_service_start_rejected"
         const val FIELD_ERROR_CLASS = "error_class"
         const val LOG_TAG = "DikcizAutomationAlarm"
-        const val CONTEXT_MODE_EVALUATION_INTERVAL_MILLISECONDS = 60_000L
     }
 }
