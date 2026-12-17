@@ -51,6 +51,19 @@ internal class DikcizAutomationRequestException(
     val permissionRequest: JSONObject? = null,
 ) : IllegalArgumentException(message)
 
+/**
+ * Restart request shape: safeMode is optional, so it is allowed but not
+ * required. Kept as a pure object so the shape is unit-testable without
+ * initialising the control plane companion (which builds JSON schemas).
+ */
+internal object DikcizRestartCommandKeys {
+    val REQUIRED: Set<String> = setOf(
+        DikcizAutomationControlPlane.KEY_REQUEST_ID,
+        DikcizAutomationControlPlane.KEY_TYPE,
+    )
+    val ALLOWED: Set<String> = REQUIRED + DikcizAutomationControlPlane.KEY_SAFE_MODE
+}
+
 internal class DikcizAutomationControlPlane(
     private val mainHandler: Handler,
     private val target: DikcizAutomationTarget,
@@ -1656,7 +1669,7 @@ internal class DikcizAutomationControlPlane(
             TYPE_LAUNCHER_CATALOGUE to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_PROVIDER_CATALOGUE to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_CONFIG_VALIDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_CONFIG),
-            DikcizDeviceInspection.TYPE_RESTART to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_SAFE_MODE),
+            DikcizDeviceInspection.TYPE_RESTART to DikcizRestartCommandKeys.REQUIRED,
             DikcizShellStreams.TYPE_START to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_COMMAND),
             DikcizShellStreams.TYPE_STOP to setOf(KEY_REQUEST_ID, KEY_TYPE, DikcizShellStreams.KEY_STREAM_ID),
             TYPE_SHELL to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_COMMAND),
@@ -1666,7 +1679,7 @@ internal class DikcizAutomationControlPlane(
             DikcizDeviceInspection.TYPE_DEVICE_INFO to setOf(KEY_REQUEST_ID, KEY_TYPE),
             DikcizDeviceInspection.TYPE_DISPLAY_SCREENSHOT to setOf(KEY_REQUEST_ID, KEY_TYPE),
             DikcizDeviceInspection.TYPE_PACKAGE_INFO to setOf(KEY_REQUEST_ID, KEY_TYPE, DikcizDeviceInspection.KEY_PACKAGE_NAME),
-            DikcizDeviceInspection.TYPE_RESTART to setOf(KEY_REQUEST_ID, KEY_TYPE),
+            DikcizDeviceInspection.TYPE_RESTART to DikcizRestartCommandKeys.ALLOWED,
             DikcizDeviceInspection.TYPE_LAUNCHER_HANDOFF to setOf(KEY_REQUEST_ID, KEY_TYPE, DikcizDeviceInspection.KEY_PACKAGE_NAME),
             TYPE_ACCESSIBILITY_SNAPSHOT to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_APP_CATALOGUE to APP_CATALOGUE_REQUIRED_KEYS + setOf(KEY_QUERY, KEY_OFFSET, KEY_LIMIT, KEY_SORT, KEY_WINDOW_DAYS),

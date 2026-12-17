@@ -20,40 +20,55 @@ internal object DikcizLegacyChatCleanup {
             return
         }
         val application = context.applicationContext
+        // A step counts only when its deletions are confirmed gone, not
+        // merely attempted: otherwise the marker would suppress a retry
+        // after a delete that silently failed.
         val succeeded = listOf(
             { deleteDatabase(application) },
-            { application.deleteSharedPreferences(DRAFT_PREFERENCES) },
+            { deleteDraftPreferences(application) },
             { deleteKeystoreEntry() },
             { deleteNotifications(application) },
-        ).map { step -> runCatching(step).isSuccess }
+        ).map { step -> runCatching(step).getOrDefault(false) }
         if (succeeded.all { it }) {
             preferences.edit().putBoolean(MARKER_KEY, true).apply()
         }
     }
 
-    private fun deleteDatabase(context: Context) {
-        context.deleteDatabase(DATABASE_NAME)
-        // deleteDatabase does not reliably remove journal sidecars.
+    private fun deleteDatabase(context: Context): Boolean {
         val database = context.getDatabasePath(DATABASE_NAME)
-        listOf("-wal", "-shm", "-journal").forEach { suffix ->
-            File(database.path + suffix).delete()
+        val databaseDeleted = context.deleteDatabase(DATABASE_NAME) || !database.exists()
+        // deleteDatabase does not reliably remove journal sidecars.
+        val sidecarsDeleted = listOf("-wal", "-shm", "-journal").all { suffix ->
+            val sidecar = File(database.path + suffix)
+            !sidecar.exists() || sidecar.delete()
         }
+        return databaseDeleted && sidecarsDeleted && !database.exists()
     }
 
-    private fun deleteKeystoreEntry() {
+    private fun deleteDraftPreferences(context: Context): Boolean {
+        // deleteSharedPreferences reports false when the file was already
+        // absent, so confirm absence on disk instead of trusting its result.
+        val file = File(context.applicationInfo.dataDir, "shared_prefs/$DRAFT_PREFERENCES.xml")
+        context.deleteSharedPreferences(DRAFT_PREFERENCES)
+        return !file.exists() && !File(file.path + ".bak").exists()
+    }
+
+    private fun deleteKeystoreEntry(): Boolean {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         if (keyStore.containsAlias(KEY_ALIAS)) {
             keyStore.deleteEntry(KEY_ALIAS)
         }
+        return !keyStore.containsAlias(KEY_ALIAS)
     }
 
-    private fun deleteNotifications(context: Context) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+    private fun deleteNotifications(context: Context): Boolean {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return false
         NOTIFICATION_IDS.forEach(manager::cancel)
         // Reply notifications were tagged per conversation, so their tags are
         // unknowable here; deleting the channels removes anything still
         // posted to them. Unrelated Frecency notifications are untouched.
         CHANNEL_IDS.forEach(manager::deleteNotificationChannel)
+        return CHANNEL_IDS.none { manager.getNotificationChannel(it) != null }
     }
 
     private const val MARKER_PREFERENCES = "frecency_migrations"

@@ -1766,7 +1766,7 @@ internal class DikcizMcpControlPlane(
             "One of $actions.",
             SCHEMA_TYPE_STRING,
             true,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_ACTION_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_ACTION_CHARACTERS,
         )
 
         private fun confirmArgument(): ToolArgument = ToolArgument(
@@ -1795,7 +1795,7 @@ internal class DikcizMcpControlPlane(
             "pageManage create axis: horizontal or vertical. Defaults to horizontal.",
             SCHEMA_TYPE_STRING,
             false,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_ACTION_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_ACTION_CHARACTERS,
         )
 
         private fun pageSideArgument(): ToolArgument = ToolArgument(
@@ -1803,7 +1803,7 @@ internal class DikcizMcpControlPlane(
             "pageManage create side: before or after the rail extremity. Defaults to after.",
             SCHEMA_TYPE_STRING,
             false,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_ACTION_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_ACTION_CHARACTERS,
         )
 
         private fun pageDirectionArgument(): ToolArgument = ToolArgument(
@@ -1811,7 +1811,7 @@ internal class DikcizMcpControlPlane(
             "pageManage move direction: left, right, up, or down.",
             SCHEMA_TYPE_STRING,
             false,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_ACTION_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_ACTION_CHARACTERS,
         )
 
         private fun styleArgument(): ToolArgument = ToolArgument(
@@ -1826,7 +1826,7 @@ internal class DikcizMcpControlPlane(
             "App widget display style: iconLabel, button, or buttonIconLabel.",
             SCHEMA_TYPE_STRING,
             false,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_ACTION_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_ACTION_CHARACTERS,
         )
 
         private fun packageIDArgument(): ToolArgument = ToolArgument(
@@ -1842,7 +1842,7 @@ internal class DikcizMcpControlPlane(
             "Theme ID from dikciz_launcher_catalogue.",
             SCHEMA_TYPE_STRING,
             true,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
         )
 
         private fun providerArgument(): ToolArgument = ToolArgument(
@@ -1850,7 +1850,7 @@ internal class DikcizMcpControlPlane(
             "Provider component from dikciz_provider_catalogue, such as com.example/com.example.WidgetProvider.",
             SCHEMA_TYPE_STRING,
             false,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_COMPONENT_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_COMPONENT_CHARACTERS,
         )
 
         private fun catalogueOffsetArgument(): ToolArgument = ToolArgument(
@@ -1878,7 +1878,7 @@ internal class DikcizMcpControlPlane(
             "Sort order: label (default) or foreground (descending foregroundMilliseconds).",
             SCHEMA_TYPE_STRING,
             false,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_ACTION_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_ACTION_CHARACTERS,
         )
 
         private fun usageWindowDaysArgument(): ToolArgument = ToolArgument(
@@ -1896,7 +1896,7 @@ internal class DikcizMcpControlPlane(
             "Case-insensitive filter matched against the app label and its package name.",
             SCHEMA_TYPE_STRING,
             false,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_APP_QUERY_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_APP_QUERY_CHARACTERS,
         )
 
         private fun appActionArgument(): ToolArgument = ToolArgument(
@@ -1904,7 +1904,7 @@ internal class DikcizMcpControlPlane(
             "One of launch, addShortcut, appInfo, uninstall, forceStop.",
             SCHEMA_TYPE_STRING,
             true,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_APP_ACTION_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_APP_ACTION_CHARACTERS,
         )
 
         private fun appComponentArgument(): ToolArgument = ToolArgument(
@@ -1912,7 +1912,7 @@ internal class DikcizMcpControlPlane(
             "Flattened Android component from dikciz_app_catalogue, such as com.example/com.example.MainActivity.",
             SCHEMA_TYPE_STRING,
             true,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_COMPONENT_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_COMPONENT_CHARACTERS,
         )
 
         private fun streamTimeoutArgument(): ToolArgument = ToolArgument(
@@ -1940,7 +1940,7 @@ internal class DikcizMcpControlPlane(
             "Stable Frecency semantic ID from dikciz_snapshot.",
             SCHEMA_TYPE_STRING,
             true,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
         )
 
         private fun accessibilitySnapshotIDArgument(): ToolArgument = ToolArgument(
@@ -1948,7 +1948,7 @@ internal class DikcizMcpControlPlane(
             "Opaque snapshot ID returned by dikciz_accessibility_snapshot.",
             SCHEMA_TYPE_STRING,
             true,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_ACCESSIBILITY_SNAPSHOT_ID_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_ACCESSIBILITY_SNAPSHOT_ID_CHARACTERS,
         )
 
         private fun accessibilityNodeIDArgument(): ToolArgument = ToolArgument(
@@ -1956,7 +1956,7 @@ internal class DikcizMcpControlPlane(
             "Node ID from the same accessibility snapshot.",
             SCHEMA_TYPE_STRING,
             true,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_ACCESSIBILITY_NODE_ID_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_ACCESSIBILITY_NODE_ID_CHARACTERS,
         )
 
         private fun accessibilityActionArgument(): ToolArgument = ToolArgument(
@@ -1964,7 +1964,7 @@ internal class DikcizMcpControlPlane(
             "Node action from the snapshot. Copy and paste use the Android clipboard and require a focused node.",
             SCHEMA_TYPE_STRING,
             true,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_ACCESSIBILITY_ACTION_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_ACCESSIBILITY_ACTION_CHARACTERS,
         )
 
         private fun optionalAccessibilityTextArgument(): ToolArgument = ToolArgument(
@@ -1972,7 +1972,7 @@ internal class DikcizMcpControlPlane(
             "Required only for setText. Omit for every other action.",
             SCHEMA_TYPE_STRING,
             false,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_TEXT_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_TEXT_CHARACTERS,
         )
 
         private fun pageIDArgument(): ToolArgument = ToolArgument(
@@ -1980,7 +1980,7 @@ internal class DikcizMcpControlPlane(
             "Stable Frecency page ID from dikciz_snapshot.",
             SCHEMA_TYPE_STRING,
             true,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
         )
 
         private fun scriptIDArgument(): ToolArgument = ToolArgument(
@@ -1988,7 +1988,7 @@ internal class DikcizMcpControlPlane(
             "Stable configured Frecency script ID with a manual subscription.",
             SCHEMA_TYPE_STRING,
             true,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
         )
 
         private fun sourceWidgetAddressArgument(): ToolArgument = ToolArgument(
@@ -1996,7 +1996,7 @@ internal class DikcizMcpControlPlane(
             "Stable source HTML widget address in 1H2V-widget-id form.",
             SCHEMA_TYPE_STRING,
             true,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
         )
 
         private fun actionsArgument(): ToolArgument = ToolArgument(
@@ -2011,7 +2011,7 @@ internal class DikcizMcpControlPlane(
             "Stable Frecency widget address in 1H2V-widget-id form.",
             SCHEMA_TYPE_STRING,
             true,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
         )
 
         private fun gridColumnsArgument(): ToolArgument = ToolArgument(
@@ -2055,7 +2055,7 @@ internal class DikcizMcpControlPlane(
             "Item type to create: html, appGroup, or scriptDashboard.",
             SCHEMA_TYPE_STRING,
             true,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
         )
 
         private fun groupTitleArgument(): ToolArgument = ToolArgument(
@@ -2097,7 +2097,7 @@ internal class DikcizMcpControlPlane(
             "New editable input or text widget value.",
             SCHEMA_TYPE_STRING,
             true,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_TEXT_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_TEXT_CHARACTERS,
         )
 
         private fun configArgument(): ToolArgument = ToolArgument(
@@ -2129,7 +2129,7 @@ internal class DikcizMcpControlPlane(
             "Command run by Frecency. Root is requested by default.",
             SCHEMA_TYPE_STRING,
             true,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_SHELL_COMMAND_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_SHELL_COMMAND_CHARACTERS,
         )
 
         private fun shellTimeoutArgument(): ToolArgument = ToolArgument(
@@ -2164,7 +2164,7 @@ internal class DikcizMcpControlPlane(
             "Intent dispatch mode: activity or broadcast.",
             SCHEMA_TYPE_STRING,
             true,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_INTENT_TYPE_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_INTENT_TYPE_CHARACTERS,
         )
 
         private fun intentDataArgument(): ToolArgument = ToolArgument(
@@ -2172,7 +2172,7 @@ internal class DikcizMcpControlPlane(
             "Optional absolute Android intent data URI, such as an HTTPS browser destination.",
             SCHEMA_TYPE_STRING,
             false,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_INTENT_ACTION_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_INTENT_ACTION_CHARACTERS,
         )
 
         private fun actionArgument(): ToolArgument = ToolArgument(
@@ -2180,7 +2180,7 @@ internal class DikcizMcpControlPlane(
             "Android intent action.",
             SCHEMA_TYPE_STRING,
             true,
-            maximum = DikcizAutomationControlPlane.MAXIMUM_INTENT_ACTION_CHARACTERS,
+            maximumLength = DikcizAutomationControlPlane.MAXIMUM_INTENT_ACTION_CHARACTERS,
         )
     }
 }

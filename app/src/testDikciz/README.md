@@ -11,6 +11,8 @@ The test files live in `kotlin/org/fossify/home/dikciz/`:
 | `DikcizUssdResponseTest.kt` | Empty/exact/shortened response budgets, complete supplementary characters, combining code points and numeric boundaries. |
 | `DikcizSmsReceiptTest.kt` | Multipart sent/delivery callbacks, uncertain and failed reports, duplicate parts and invalid segment counts. |
 | `DikcizGridSettingsTest.kt` | Conflicts after grid changes, the first offending widget, and persisted grid-setting names and values. |
+| `DikcizRestartCommandKeysTest.kt` | Restart request shape: safeMode allowed but not required, so plain and safe-mode restarts both validate. |
+| `DikcizConfigurationDirectoryTest.kt` | On-disk configuration directory keeps the legacy `Dikciz` name under the Frecency display name. |
 
 Run these tests from the repository root with `make gradle GRADLE_TASK=:app:testDikcizDebugUnitTest`. `make app-test` selects the Fossify-compatible core tests instead.
 

@@ -3284,7 +3284,10 @@ internal class HomeConfigStore(
 
     companion object {
         private val CONFIGURATION_LOCK = Any()
-        const val CONFIGURATION_DIRECTORY_NAME = "Frecency"
+        // Display name is Frecency, but on-disk state stays under /sdcard/Dikciz:
+        // renaming this directory would orphan the existing home, backups,
+        // custom apps, assistant library and legacy control migration.
+        const val CONFIGURATION_DIRECTORY_NAME = "Dikciz"
         const val STARTER_IDENTITY_FILE_NAME = ".bundled-starter"
         const val CONFIGURATION_FILE_NAME = "config.json"
         const val LOGS_DIRECTORY_NAME = "logs"
