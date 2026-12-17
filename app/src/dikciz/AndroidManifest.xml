@@ -235,5 +235,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+
+        <!-- Hardened fork: drop Fossify's device-admin lock receiver too. -->
+        <receiver
+            android:name=".receivers.LockDeviceAdminReceiver"
+            tools:node="remove" />
     </application>
 </manifest>
