@@ -6,12 +6,12 @@
 package org.fossify.home.dikciz;
 
 interface IDikcizPrivilegedService {
-    int version();
-    String appState(String packageName, String action);
-    String permission(String packageName, String permission, String action);
-    String appops(String packageName, String op, String mode);
-    String role(String role, String packageName);
-    String setting(String settingId, String storedValue);
-    String readState(String kind, String packageName, String subTarget);
+    int version( = 1;
+    String appState(String packageName, String action = 2;
+    String permission(String packageName, String permission, String action = 3;
+    String appops(String packageName, String op, String mode = 4;
+    String role(String role, String packageName = 5;
+    String setting(String settingId, String storedValue = 6;
+    String readState(String kind, String packageName, String subTarget = 7;
     void destroy() = 16777114;
 }
