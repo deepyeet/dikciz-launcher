@@ -248,6 +248,7 @@
  ],
  "permissions": [
   "android.permission.ACCESS_NETWORK_STATE",
+  "android.permission.ACCESS_NOTIFICATION_POLICY",
   "android.permission.ACCESS_WIFI_STATE",
   "android.permission.BIND_APPWIDGET",
   "android.permission.EXPAND_STATUS_BAR",
