@@ -340,11 +340,6 @@ def test_documentation_screens_voice_saved(websocket_control):
     test_custom_apps_voice_note_stops_when_ui_closes(websocket_control)
 
 
-def test_documentation_screens_startup():
-    from .test_launcher_regressions import test_launcher_regression_splash_displays_running_version_at_bottom
-    test_launcher_regression_splash_displays_running_version_at_bottom()
-
-
 def capture_scan(websocket_control):
     path = "/sdcard/Download/dikciz-document.png"
     image = (LAB_ROOT / "tests/fixtures/companion-vision-text.png").read_bytes()

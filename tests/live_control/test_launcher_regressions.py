@@ -1,4 +1,4 @@
-"""External app tasks and startup build identification."""
+"""External app tasks and launcher regressions."""
 
 import re
 
@@ -16,7 +16,6 @@ from .test_remote_device_control import remote_call
 
 
 LAUNCH_ROUTES = ("drawer", "shortcut", "api")
-STARTUP_VERSION = "startup:version"
 HOME_ACTIVITY = "org.fossify.home.dikciz.DikcizHomeActivity"
 CLOCK_PACKAGE = CLOCK_COMPONENT.split("/", 1)[0]
 
@@ -96,27 +95,6 @@ def test_launcher_regression_app_survives_home_in_recents(websocket_control, rou
         assert recent_task(CLOCK_COMPONENT) == task
     finally:
         restore_system_home()
-
-
-def test_launcher_regression_splash_displays_running_version_at_bottom():
-    expected_version = remote_call("http", "deviceInfo")["application"]["versionName"]
-    run_device_operation("app-stop", PACKAGE_NAME=DIKCIZ_DEBUG_PACKAGE)
-    run_device_operation("app-start", PACKAGE_NAME=DIKCIZ_DEBUG_PACKAGE, ACTIVITY=HOME_ACTIVITY)
-    connection = wait_for_restarted_websocket_control()
-    try:
-        snapshot = wait_for_snapshot_node(connection, STARTUP_VERSION)
-        version = AUTOMATION.require_node(snapshot, STARTUP_VERSION)
-        assert expected_version in version["text"]
-        assert any(kind in version["text"] for kind in ("debug", "minified", "release"))
-        message = AUTOMATION.require_node(snapshot, "startup:message")
-        assert version["bounds"]["top"] > message["bounds"]["bottom"]
-        run_device_operation("screenshot")
-        screenshot = ARTIFACT_DIRECTORY / "screenshot.png"
-        (ARTIFACT_DIRECTORY / "startup-version.png").write_bytes(screenshot.read_bytes())
-        AUTOMATION.request(connection, AUTOMATION.TYPE_TAP, semanticId=STARTUP_DISMISS_SEMANTIC_ID)
-        wait_for_snapshot_node(connection, STARTUP_VERSION, should_exist=False)
-    finally:
-        connection.close()
 
 
 def test_launcher_regression_standard_activity_retains_task_and_state(

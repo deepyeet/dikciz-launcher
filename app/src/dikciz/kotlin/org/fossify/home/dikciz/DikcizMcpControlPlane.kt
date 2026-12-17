@@ -728,12 +728,16 @@ internal class DikcizMcpControlPlane(
 
     private fun requireAccess(authorization: String?): DikcizRemoteAccess =
         remoteAccessAuth.resolve(authorization)
-            ?: throw McpHttpException(HTTP_STATUS_UNAUTHORIZED, REASON_AUTHORIZATION, MESSAGE_REMOTE_AUTH_REQUIRED, REMOTE_AUTH_CHALLENGE_HEADER)
+            ?: run {
+                DikcizAudit.noteUnauthenticated("mcp")
+                throw McpHttpException(HTTP_STATUS_UNAUTHORIZED, REASON_AUTHORIZATION, MESSAGE_REMOTE_AUTH_REQUIRED, REMOTE_AUTH_CHALLENGE_HEADER)
+            }
 
     private fun validateRemoteAuthorization(headers: Map<String, String>) {
         if (remoteAccessAuth.acceptsAuthorization(headers[HEADER_AUTHORIZATION])) {
             return
         }
+        DikcizAudit.noteUnauthenticated("mcp")
         throw McpHttpException(
             HTTP_STATUS_UNAUTHORIZED,
             REASON_AUTHORIZATION,
@@ -1676,9 +1680,9 @@ internal class DikcizMcpControlPlane(
             ToolDefinition("dikciz_accessibility_snapshot", "Read current Android app", "Read a bounded snapshot of the active Android accessibility tree. The owner must first enable Frecency cross-app automation in Android Accessibility settings.", emptyList(), true),
             ToolDefinition("dikciz_accessibility_action", "Act on current Android app", "Run one supported action on a node from an unexpired accessibility snapshot.", listOf(accessibilitySnapshotIDArgument(), accessibilityNodeIDArgument(), accessibilityActionArgument(), optionalAccessibilityTextArgument()), false),
             ToolDefinition("dikciz_snapshot", "Frecency UI snapshot", "Read the current semantic launcher UI tree.", emptyList(), true),
-            ToolDefinition("dikciz_config_get", "Read Frecency configuration", "Read the complete validated Frecency configuration document.", emptyList(), true),
-            ToolDefinition("dikciz_config_replace", "Replace Frecency configuration", "Validate, atomically save, and reload a complete Frecency configuration document.", listOf(configArgument()), false),
-            ToolDefinition("dikciz_config_seed", "Seed Frecency configuration", "Validate, atomically save, and reload a complete Frecency configuration document before scripted launcher use.", listOf(configArgument()), false),
+            ToolDefinition("dikciz_config_get", "Read Frecency configuration", "Read the complete validated Frecency configuration document with its structural configRevision and configFullRevision.", emptyList(), true),
+            ToolDefinition("dikciz_config_replace", "Replace Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision is a CAS guard against concurrent edits; allowWithoutUndo (owner only) proceeds when the undo pre-image exceeds the journal cap.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument()), false),
+            ToolDefinition("dikciz_config_seed", "Seed Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document before scripted launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument()), false),
             ToolDefinition("dikciz_config_validate", "Validate Frecency configuration", "Dry-run the strict configuration parse and validation used by configReplace, without saving, rendering or activating anything. Returns valid with page/widget/script counts, or a configuration_invalid error. Works in safe mode and while storage access blocks the saved configuration.", listOf(configArgument()), true),
             ToolDefinition("dikciz_automation_service_sync", "Sync Frecency automation service", "Re-evaluate the current automation policy and ask the private Android service to reload its public configuration.", emptyList(), false),
             ToolDefinition("dikciz_automation_status", "Read Frecency automation status", "Read typed automation capabilities, event requirements, available sensors, and relevant Android access state.", emptyList(), true),
@@ -1689,7 +1693,7 @@ internal class DikcizMcpControlPlane(
             ToolDefinition(TOOL_REMOTE_AUTH_ENABLE, "Enable remote bearer auth", "Require the existing phone-configured remote bearer credential on both remote control planes.", emptyList(), false),
             ToolDefinition(TOOL_REMOTE_AUTH_DISABLE, "Disable remote bearer auth", "Allow headerless local-tunnel control while retaining the existing phone-configured verifier.", emptyList(), false),
             ToolDefinition(TOOL_SCRIPT_LOGS, "Read Frecency script logs", "Read the bounded, sanitized script-log snapshot.", emptyList(), true),
-            ToolDefinition("dikciz_config_reset", "Reset Frecency configuration", "Restore the bundled Frecency configuration while retaining permitted unknown root namespaces.", emptyList(), false),
+            ToolDefinition("dikciz_config_reset", "Reset Frecency configuration", "Restore the bundled Frecency configuration while retaining permitted unknown root namespaces. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace.", listOf(expectedRevisionArgument(), allowWithoutUndoArgument()), false),
             ToolDefinition("dikciz_wait_for", "Wait for Frecency node", "Wait up to a bounded interval for one semantic ID to appear in the launcher snapshot.", listOf(semanticIDArgument(), timeoutArgument()), true),
             ToolDefinition("dikciz_find", "Find Frecency node", "Find one node by its stable semantic ID.", listOf(semanticIDArgument()), true),
             ToolDefinition("dikciz_home_get", "Read Frecency page map", "Read pages keyed by home alias, stable page ID, and H/V address, with each page's widget map.", emptyList(), true),
@@ -1736,8 +1740,8 @@ internal class DikcizMcpControlPlane(
                 "Partially update the native chrome configuration; at least one field is required and omitted fields keep their values. " +
                     "dockMode static hides the native dock row (page dock widgets only), recents shows most recently foregrounded apps, " +
                     "frecency ranks by frequency plus recency; both need Android usage access and exclude Frecency itself. " +
-                    "dockCount is 1 to 8. pageIndicatorMode auto is the full rail, compact shrinks it, overlay floats it over the page, " +
-                    "autoHide fades it after page changes, hidden removes it. chromeShortcuts replaces the whole bottom mini-shortcut row " +
+                    "dockCount is 1 to 8. pageIndicatorMode auto is the full rail, compact shrinks it in layout, overlay floats it over the page, " +
+                    "autoHide (default) floats it over the page taking no layout space and fades it after page changes, hidden removes it. Both axes use the same mode; a rail appears only when its axis has at least two pages. chromeShortcuts replaces the whole bottom mini-shortcut row " +
                     "(0 to 8 entries; empty hides the row unless page indicators are also hidden, in which case one launcher-control pill stays as a touch path to settings): each entry is {kind:app, component, label?} with a component from " +
                     "dikciz_app_catalogue, or {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}. " +
                     "Saved under launcher.chrome; builds before 0.40.0 preserve but ignore it. Blocked in safe mode.",
@@ -2261,6 +2265,21 @@ internal class DikcizMcpControlPlane(
             SCHEMA_TYPE_STRING,
             true,
             maximumLength = DikcizAutomationControlPlane.MAXIMUM_TEXT_CHARACTERS,
+        )
+
+        private fun expectedRevisionArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_EXPECTED_REVISION,
+            "Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict.",
+            SCHEMA_TYPE_STRING,
+            false,
+            maximumLength = 80,
+        )
+
+        private fun allowWithoutUndoArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_ALLOW_WITHOUT_UNDO,
+            "Owner only: proceed even when the undo pre-image exceeds the journal cap.",
+            SCHEMA_TYPE_BOOLEAN,
+            false,
         )
 
         private fun configArgument(): ToolArgument = ToolArgument(

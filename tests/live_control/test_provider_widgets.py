@@ -721,18 +721,6 @@ def test_direct_unavailable_provider_recovers_without_corrupting_configuration(
     run_device_operation("home-start")
     restarted_control = wait_for_restarted_websocket_control()
     try:
-        # A cold start shows the startup brand, and the first touch only dismisses it.
-        restarted_snapshot = AUTOMATION.request(restarted_control, AUTOMATION.TYPE_SNAPSHOT)
-        if any(
-            node.get("semanticId") == STARTUP_DISMISS_SEMANTIC_ID
-            for node in restarted_snapshot["nodes"]
-        ):
-            AUTOMATION.request(
-                restarted_control,
-                AUTOMATION.TYPE_TAP,
-                semanticId=STARTUP_DISMISS_SEMANTIC_ID,
-            )
-        wait_for_snapshot_node(restarted_control, STARTUP_DISMISS_SEMANTIC_ID, should_exist=False)
         direct_select_notes_page(restarted_control)
         wait_for_snapshot_node(restarted_control, provider_semantic_id)
         physical_widget_bounds_for_title(UNAVAILABLE_PROVIDER_TITLE)

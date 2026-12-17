@@ -2,8 +2,7 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/dikciz_home_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/dikciz_background">
+    android:layout_height="match_parent">
 
     <ImageView
         android:id="@+id/dikciz_launcher_wallpaper"
@@ -132,52 +131,4 @@
         android:fitsSystemWindows="true"
         android:visibility="gone" />
 
-    <FrameLayout
-        android:id="@+id/dikciz_startup_overlay"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@color/dikciz_brand_background"
-        android:clickable="true"
-        android:contentDescription="@string/dikciz_startup_content_description"
-        android:focusable="true">
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:gravity="center"
-            android:orientation="vertical">
-
-            <ImageView
-                android:id="@+id/dikciz_startup_brand_mark"
-                android:layout_width="172dp"
-                android:layout_height="172dp"
-                android:contentDescription="@null"
-                android:importantForAccessibility="no"
-                android:src="@drawable/dikciz_brand_mark" />
-
-            <TextView
-                android:id="@+id/dikciz_startup_message"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:maxWidth="320dp"
-                android:minLines="2"
-                android:fontFamily="monospace"
-                android:gravity="center"
-                android:textColor="@color/dikciz_foreground"
-                android:textSize="14sp" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/dikciz_startup_version"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="bottom|center_horizontal"
-            android:layout_marginBottom="64dp"
-            android:fontFamily="monospace"
-            android:padding="8dp"
-            android:textColor="@color/dikciz_muted_foreground"
-            android:textSize="12sp" />
-    </FrameLayout>
 </FrameLayout>

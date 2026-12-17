@@ -1,4 +1,4 @@
-"""T1a security contracts: registry completeness, denial matrix, snapshots."""
+"""T1a/T1b security contracts: registry completeness, denial matrix, snapshots."""
 
 import importlib.util
 import json
@@ -27,7 +27,7 @@ for cell in CELLS:
 def test_registry_covers_every_documented_command_type():
     docs = (ROOT / "docs/command-reference.md").read_text()
     documented = set(re.findall(r"Ordinary command: `(\w+)`", docs))
-    assert len(documented) == 230
+    assert len(documented) == 242
     assert documented <= set(BY_TYPE)
     assert set(BY_TYPE) - documented == {"customAppMotion", "customAppLog"}
 
@@ -49,7 +49,7 @@ def test_denial_matrix_widget_and_custom():
     sensitive = {"SHELL", "INSTALL", "TOKENS", "CONFIG", "LAUNCHER",
                  "LAUNCHER.chrome", "CONTROL_KEEPALIVE", "BACKUP",
                  "AUDIT", "CLIPBOARD", "COMMS", "AUTOMATION", "INTENT",
-                 "CUSTOM_APPS"}
+                 "CUSTOM_APPS", "CAPABILITIES", "DEVICE_CONTROL.wake"}
     for cell in CELLS:
         data_denied = cell["bucket"].startswith("DATA_") and cell["bucket"] not in WIDGET_DATA_CARVE_OUT
         intent_denied = cell["bucket"] == "INTENT" and cell["predicate"] != INTENT_VIEW_PREDICATE
@@ -72,6 +72,29 @@ def test_denial_matrix_widget_and_custom():
     assert len(activation) == 1
     assert not activation[0]["widgetAllowed"] and not activation[0]["customAppAllowed"]
     assert not activation[0]["safeModeAllowed"]
+    # T1b foundations: every new cell denies widget/custom and names a
+    # script grant; capabilities/state/presence/wake grants are new
+    # buckets, never widened legacy grants.
+    t1b = {
+        "capabilities": ("CAPABILITIES", "commandCapabilities"),
+        "stateSnapshot": ("DATA_READ.state", "commandDataRead.state"),
+        "stateDiff": ("DATA_READ.state", "commandDataRead.state"),
+        "configDiff": ("CONFIG", "commandConfig"),
+        "undoList": ("CONFIG", "commandConfig"),
+        "undoPreview": ("CONFIG", "commandConfig"),
+        "undoApply": ("CONFIG", "commandConfig"),
+        "activityConfigure": ("AUDIT", "commandAudit"),
+        "presenceGet": ("DATA_READ.presence", "commandDataRead.presence"),
+        "wake": ("DEVICE_CONTROL.wake", "commandWake"),
+        "keepAwake": ("DEVICE_CONTROL.wake", "commandWake"),
+        "keepAwakeRelease": ("DEVICE_CONTROL.wake", "commandWake"),
+    }
+    for type_, (bucket, grant) in t1b.items():
+        cells = BY_TYPE[type_]
+        assert len(cells) == 1, type_
+        assert cells[0]["bucket"] == bucket, cells[0]
+        assert cells[0]["scriptGrant"] == grant, cells[0]
+        assert not cells[0]["widgetAllowed"] and not cells[0]["customAppAllowed"]
 
 
 def test_denial_matrix_nested_wrappers():

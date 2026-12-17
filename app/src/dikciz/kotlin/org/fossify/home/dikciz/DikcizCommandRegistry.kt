@@ -41,7 +41,7 @@ internal object DikcizCommandRegistry {
     const val OWNER_COLLECTION = "<owner>"
     const val RESERVED_COLLECTION = "<reserved>"
 
-    /** Local-only command types registered alongside the 230 ordinary types. */
+    /** Local-only command types registered alongside the 242 ordinary types. */
     val LOCAL_TYPES = setOf("customAppMotion", "customAppLog")
 
     // Buckets split out of an older bucket so existing script grants do
@@ -160,6 +160,7 @@ internal object DikcizCommandRegistry {
         cell("accessibilityAction", "action=paste", "UI_CONTROL", "commandUiControl", false, false, false, false, "standard", "accessibilityClipboard", "inputInjection"),
         cell("accessibilitySnapshot", "", "UI_CONTROL", "commandUiControl", false, false, true, true, "standard", "standard", "ui_control"),
         cell("activityCancel", "", "AUDIT", "commandAudit", false, false, false, false, "standard", "standard", "audit"),
+        cell("activityConfigure", "", "AUDIT", "commandAudit", false, false, false, false, "standard", "standard", "audit"),
         cell("activityRead", "", "AUDIT", "commandAudit", false, false, false, true, "standard", "standard", "audit"),
         cell("addWidget", "widgetType=html", "LAUNCHER", "commandLauncher", false, false, false, false, "standard", "standard", "layoutMutation"),
         cell("addWidget", "widgetType=appGroup", "LAUNCHER", "commandLauncher", false, false, false, false, "standard", "standard", "layoutMutation"),
@@ -241,10 +242,12 @@ internal object DikcizCommandRegistry {
         cell("cameraCapture", "", "DEVICE_CONTROL", "commandDeviceControl", false, false, false, false, "standard", "standard", "device_control"),
         cell("cameraList", "", "DATA_READ.deviceTelemetry", "commandDataRead.deviceTelemetry", false, false, true, true, "standard", "standard", "dataRead"),
         cell("cameraVideoRecord", "", "DEVICE_CONTROL", "commandDeviceControl", false, false, false, false, "standard", "standard", "device_control"),
+        cell("capabilities", "", "CAPABILITIES", "commandCapabilities", false, false, true, true, "standard", "standard", "capabilities"),
         cell("clipboardGet", "", "CLIPBOARD", "commandClipboard", false, false, false, true, "standard", "standard", "clipboard"),
         cell("clipboardSet", "", "CLIPBOARD", "commandClipboard", false, false, false, false, "standard", "standard", "clipboard"),
         cell("chromeGet", "", "LAUNCHER.chrome", "commandLauncherChrome", false, false, true, true, "standard", "standard", "layoutMutation"),
         cell("chromeSet", "", "LAUNCHER.chrome", "commandLauncherChrome", false, false, false, false, "standard", "standard", "layoutMutation"),
+        cell("configDiff", "", "CONFIG", "commandConfig", false, false, true, true, "standard", "standard", "config"),
         cell("configGet", "", "CONFIG", "commandConfig", false, false, true, true, "standard", "standard", "config"),
         cell("configReplace", "", "CONFIG", "commandConfig", false, false, true, false, "standard", "standard", "config"),
         cell("configSeed", "", "CONFIG", "commandConfig", false, false, true, false, "standard", "standard", "config"),
@@ -490,6 +493,8 @@ internal object DikcizCommandRegistry {
         cell("journeyDelete", "", "DATA_WRITE.location", "commandDataWrite.location", false, false, false, false, "standard", "standard", "contentWrite"),
         cell("journeyRead", "", "DATA_READ.location", "commandDataRead.location", false, false, false, true, "standard", "standard", "dataRead"),
         cell("journeysList", "", "DATA_READ.location", "commandDataRead.location", false, false, false, true, "standard", "standard", "dataRead"),
+        cell("keepAwake", "", "DEVICE_CONTROL.wake", "commandWake", false, false, false, false, "standard", "standard", "device_control"),
+        cell("keepAwakeRelease", "", "DEVICE_CONTROL.wake", "commandWake", false, false, false, false, "standard", "standard", "device_control"),
         cell("launchApp", "", "APPS", "commandApps", true, true, false, false, "standard", "standard", "apps"),
         cell("launcherCatalogue", "", "DATA_READ.appInventory", "commandDataRead.appInventory", true, true, true, true, "standard", "standard", "dataRead"),
         cell("launcherHandoff", "", "LAUNCHER", "commandLauncher", false, false, true, false, "standard", "standard", "layoutMutation"),
@@ -551,6 +556,7 @@ internal object DikcizCommandRegistry {
         cell("pageManage", "action=move", "LAUNCHER", "commandLauncher", false, false, false, false, "standard", "standard", "layoutMutation"),
         cell("pageManage", "action=lock", "LAUNCHER", "commandLauncher", false, false, false, false, "standard", "standard", "layoutMutation"),
         cell("pageManage", "action=setHome", "LAUNCHER", "commandLauncher", false, false, false, false, "standard", "standard", "layoutMutation"),
+        cell("presenceGet", "", "DATA_READ.presence", "commandDataRead.presence", false, false, true, true, "standard", "standard", "dataRead"),
         cell("providerCatalogue", "", "DATA_READ.appInventory", "commandDataRead.appInventory", true, true, true, true, "standard", "standard", "dataRead"),
         cell("providerManage", "action=add", "LAUNCHER", "commandLauncher", false, false, false, false, "standard", "standard", "layoutMutation"),
         cell("providerManage", "action=reconfigure", "LAUNCHER", "commandLauncher", false, false, false, false, "standard", "standard", "layoutMutation"),
@@ -653,6 +659,8 @@ internal object DikcizCommandRegistry {
         cell("speechStreamsList", "", "DATA_READ.deviceTelemetry", "commandDataRead.deviceTelemetry", false, false, false, true, "standard", "standard", "dataRead"),
         cell("speechSynthesize", "", "DEVICE_CONTROL", "commandDeviceControl", false, false, false, false, "standard", "standard", "device_control"),
         cell("speechVoices", "", "DATA_READ.deviceTelemetry", "commandDataRead.deviceTelemetry", true, true, true, true, "standard", "standard", "dataRead"),
+        cell("stateDiff", "", "DATA_READ.state", "commandDataRead.state", false, false, true, true, "standard", "standard", "dataRead"),
+        cell("stateSnapshot", "", "DATA_READ.state", "commandDataRead.state", false, false, true, false, "standard", "standard", "dataRead"),
         cell("systemSetting", "action=get|setting=brightness", "DATA_READ.deviceTelemetry", "commandDataRead.deviceTelemetry", true, true, false, true, "standard", "standard", "dataRead"),
         cell("systemSetting", "action=get|setting=automaticBrightness", "DATA_READ.deviceTelemetry", "commandDataRead.deviceTelemetry", true, true, false, true, "standard", "standard", "dataRead"),
         cell("systemSetting", "action=get|setting=automaticRotation", "DATA_READ.deviceTelemetry", "commandDataRead.deviceTelemetry", true, true, false, true, "standard", "standard", "dataRead"),
@@ -669,6 +677,9 @@ internal object DikcizCommandRegistry {
         cell("torchControl", "action=on", "DEVICE_CONTROL", "commandDeviceControl", false, false, false, false, "standard", "standard", "device_control"),
         cell("torchControl", "action=off", "DEVICE_CONTROL", "commandDeviceControl", false, false, false, false, "standard", "standard", "device_control"),
         cell("uiDump", "", "UI_CONTROL", "commandUiControl", false, false, true, true, "standard", "standard", "ui_control"),
+        cell("undoApply", "", "CONFIG", "commandConfig", false, false, true, false, "standard", "standard", "config"),
+        cell("undoList", "", "CONFIG", "commandConfig", false, false, true, true, "standard", "standard", "config"),
+        cell("undoPreview", "", "CONFIG", "commandConfig", false, false, true, true, "standard", "standard", "config"),
         cell("usbDevices", "", "DATA_READ.deviceTelemetry", "commandDataRead.deviceTelemetry", false, false, true, true, "standard", "standard", "dataRead"),
         cell("usbRequestAccess", "", "DEVICE_CONTROL", "commandDeviceControl", false, false, false, false, "standard", "standard", "device_control"),
         cell("usbTransfer", "kind=control", "DEVICE_CONTROL", "commandDeviceControl", false, false, false, false, "standard", "standard", "device_control"),
@@ -680,6 +691,7 @@ internal object DikcizCommandRegistry {
         cell("vibrationControl", "action=effect", "DEVICE_CONTROL", "commandDeviceControl", false, false, false, false, "standard", "standard", "device_control"),
         cell("vibrationControl", "action=cancel", "DEVICE_CONTROL", "commandDeviceControl", false, false, false, false, "standard", "standard", "device_control"),
         cell("waitFor", "", "UI_CONTROL", "commandUiControl", false, false, true, true, "standard", "standard", "ui_control"),
+        cell("wake", "", "DEVICE_CONTROL.wake", "commandWake", false, false, false, false, "standard", "standard", "device_control"),
         cell("widgetGet", "", "LAUNCHER", "commandLauncher", false, false, true, true, "standard", "standard", "layoutMutation"),
         cell("widgetManage", "action=delete", "LAUNCHER", "commandLauncher", false, false, false, false, "standard", "standard", "layoutMutation"),
         cell("widgetManage", "action=patch", "LAUNCHER", "commandLauncher", false, false, false, false, "standard", "standard", "layoutMutation"),

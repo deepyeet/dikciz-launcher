@@ -1,4 +1,4 @@
-"""The app icon opens the Dikciz home, and the cold-start brand shows five lines."""
+"""The app icon opens the Dikciz home, with no startup splash overlay."""
 
 from . import *
 
@@ -25,13 +25,6 @@ REMOVED_FOSSIFY_ACTIVITIES = (
     f"{FOSSIFY_COMMONS_ACTIVITY_PREFIX}DonationActivity",
     f"{FOSSIFY_COMMONS_ACTIVITY_PREFIX}AppLockActivity",
 )
-STARTUP_MESSAGE_SEMANTIC_ID = "startup:message"
-STARTUP_MESSAGE_COUNT = 5
-# Five one-second lines, the exit fade, and room for a slow emulator frame.
-STARTUP_BRAND_MAXIMUM_SECONDS = 8
-STARTUP_MESSAGE_POLL_SECONDS = 0.1
-
-
 def cold_start_home() -> socket.socket:
     run_device_operation("app-stop", PACKAGE_NAME=DIKCIZ_DEBUG_PACKAGE)
     run_device_operation("home-start", PACKAGE_NAME=DIKCIZ_DEBUG_PACKAGE)
@@ -64,28 +57,11 @@ def test_app_icon_opens_the_dikciz_home_and_no_fossify_screen_is_installed() -> 
     restore_system_home()
 
 
-def test_cold_start_brand_shows_five_different_lines_and_leaves_within_five_seconds() -> None:
+def test_cold_start_shows_home_without_startup_overlay() -> None:
     control = cold_start_home()
     try:
-        seen: list[str] = []
-        deadline = time.monotonic() + STARTUP_BRAND_MAXIMUM_SECONDS
-        while time.monotonic() < deadline:
-            nodes = AUTOMATION.request(control, AUTOMATION.TYPE_SNAPSHOT)["nodes"]
-            semantic_ids = {node.get("semanticId") for node in nodes}
-            if STARTUP_DISMISS_SEMANTIC_ID not in semantic_ids and seen:
-                break
-            message = next(
-                (node.get("text") for node in nodes if node.get("semanticId") == STARTUP_MESSAGE_SEMANTIC_ID),
-                None,
-            )
-            if message and (not seen or seen[-1] != message):
-                seen.append(message)
-            time.sleep(STARTUP_MESSAGE_POLL_SECONDS)
-        else:
-            raise AssertionError(f"startup brand stayed past {STARTUP_BRAND_MAXIMUM_SECONDS}s: {seen!r}")
-        # The control plane starts a moment after the brand, so the first line can be
-        # missed. The lines seen must change and never repeat.
-        assert 2 <= len(seen) <= STARTUP_MESSAGE_COUNT, seen
-        assert len(seen) == len(set(seen)), seen
+        nodes = AUTOMATION.request(control, AUTOMATION.TYPE_SNAPSHOT)["nodes"]
+        semantic_ids = {node.get("semanticId") or "" for node in nodes}
+        assert not any(identifier.startswith("startup:") for identifier in semantic_ids)
     finally:
         control.close()

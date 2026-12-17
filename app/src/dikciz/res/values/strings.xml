@@ -3,7 +3,6 @@
     <string name="app_launcher_name">Frecency</string>
     <!-- Fossify translates app_launcher_name to "Launcher" in many locales; this name never changes. -->
     <string name="dikciz_app_name" translatable="false">Frecency</string>
-    <string name="dikciz_startup_content_description">Frecency is starting.</string>
     <string name="dikciz_page_menu_widgets">Widgets</string>
     <string name="dikciz_page_menu_html_widgets">HTML widgets</string>
     <string name="dikciz_page_menu_rename">Rename page</string>
@@ -483,7 +482,6 @@
     <string name="dikciz_update_channel">App updates</string>
     <string name="dikciz_update_title">Frecency updated</string>
     <string name="dikciz_update_open">Tap to reopen the launcher and remote controls.</string>
-    <string name="dikciz_startup_version">v%1$s (%2$s)</string>
     <string name="dikciz_permission_channel">Remote access requests</string>
     <string name="dikciz_permission_title">Frecency needs your permission</string>
     <string name="dikciz_permission_message">A remote operation needs %1$s. Tap Allow access to review the Android permission screen. You choose whether to grant it. The original operation will not run automatically.</string>

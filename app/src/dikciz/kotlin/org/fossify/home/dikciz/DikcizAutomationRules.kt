@@ -39,7 +39,8 @@ internal object DikcizAutomationRules {
                     policies = configuration.automation.policies.filterNot { it.id == id },
                     scripts = configuration.automation.scripts.filterNot { it.scriptID == id },
                 ),
-            ))
+            ), DikcizUndoContext.fromActor(actor ?: DikcizActorContext.current(), TYPE_DELETE),
+                knownBefore = configuration)
             JSONObject().put("id", id).put("deleted", true)
         }
         val rule = request.getJSONObject("rule")
@@ -105,7 +106,11 @@ internal object DikcizAutomationRules {
                         DikcizAutomationScript(id, id, true, listOf(subscription)),
                 ),
             )
-            store.save(updated)
+            store.save(
+                updated,
+                DikcizUndoContext.fromActor(actor ?: DikcizActorContext.current(), TYPE_SAVE),
+                knownBefore = configuration,
+            )
             // Saving a rule is an explicit action on exactly this unit:
             // an owner actor pins it; a scoped/script actor never does,
             // and no other unit is pinned as a side effect.

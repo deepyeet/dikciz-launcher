@@ -11,9 +11,9 @@ import org.junit.Test
  */
 class DikcizSecurityRegistryTest {
     @Test
-    fun registryCovers230CommandTypesPlusLocalCells() {
+    fun registryCovers242CommandTypesPlusLocalCells() {
         val types = DikcizCommandRegistry.CELLS.map { it.type }.toSet()
-        assertEquals(232, types.size)
+        assertEquals(244, types.size)
         assertEquals(
             setOf("customAppMotion", "customAppLog"),
             types.intersect(DikcizCommandRegistry.LOCAL_TYPES),
@@ -133,6 +133,7 @@ class DikcizSecurityRegistryTest {
             "SHELL", "INSTALL", "TOKENS", "CONFIG", "LAUNCHER", "LAUNCHER.chrome",
             "CONTROL_KEEPALIVE", "BACKUP",
             "AUDIT", "CLIPBOARD", "COMMS", "CUSTOM_APPS", "AUTOMATION", "INTENT",
+            "CAPABILITIES", "DEVICE_CONTROL.wake",
         )
         for (cell in DikcizCommandRegistry.CELLS) {
             // Carve-out (coordinator decision): DATA_READ.appInventory and
@@ -459,6 +460,90 @@ class DikcizSecurityRegistryTest {
         assertFalse(activation.widgetAllowed)
         assertFalse(activation.customAppAllowed)
         assertFalse(activation.safeModeAllowed)
+    }
+
+    @Test
+    fun t1bFoundationsDenialMatrix() {
+        // T1b: every new cell denies widget/custom, names its own
+        // script grant (no silent widening of existing grants), and
+        // safe-mode/read-only flags match the design table.
+        val expected = mapOf(
+            // type -> (bucket, scriptGrant, safeMode, readOnly)
+            "capabilities" to listOf("CAPABILITIES", "commandCapabilities", true, true),
+            "stateSnapshot" to listOf("DATA_READ.state", "commandDataRead.state", true, false),
+            "stateDiff" to listOf("DATA_READ.state", "commandDataRead.state", true, true),
+            "configDiff" to listOf("CONFIG", "commandConfig", true, true),
+            "undoList" to listOf("CONFIG", "commandConfig", true, true),
+            "undoPreview" to listOf("CONFIG", "commandConfig", true, true),
+            "undoApply" to listOf("CONFIG", "commandConfig", true, false),
+            "activityConfigure" to listOf("AUDIT", "commandAudit", false, false),
+            "presenceGet" to listOf("DATA_READ.presence", "commandDataRead.presence", true, true),
+            "wake" to listOf("DEVICE_CONTROL.wake", "commandWake", false, false),
+            "keepAwake" to listOf("DEVICE_CONTROL.wake", "commandWake", false, false),
+            "keepAwakeRelease" to listOf("DEVICE_CONTROL.wake", "commandWake", false, false),
+        )
+        for ((type, want) in expected) {
+            val cell = DikcizCommandRegistry.CELLS.single { it.type == type }
+            assertEquals(type, want[0], cell.bucket)
+            assertEquals(type, want[1], cell.scriptGrant)
+            assertEquals(type, want[2], cell.safeModeAllowed)
+            assertEquals(type, want[3], cell.readOnly)
+            assertFalse("$type widget", cell.widgetAllowed)
+            assertFalse("$type custom", cell.customAppAllowed)
+            // A script with only legacy grants gains nothing.
+            val legacy = DikcizActor.script(
+                "legacy",
+                setOf("commandLauncher", "commandDeviceControl", "commandDataRead.deviceTelemetry"),
+            )
+            assertFalse(
+                "$type legacy script",
+                DikcizActorPipeline.allowsCommand(legacy, type, org.json.JSONObject()),
+            )
+            // The named grant does run it.
+            val granted = DikcizActor.script("granted", setOf(want[1] as String))
+            assertTrue(
+                "$type granted script",
+                DikcizActorPipeline.allowsCommand(granted, type, org.json.JSONObject()),
+            )
+            // Placed content never runs it.
+            assertFalse(
+                "$type widget actor",
+                DikcizActorPipeline.allowsCommand(
+                    DikcizActor.htmlWidget("1H1V-w"), type, org.json.JSONObject(),
+                ),
+            )
+            assertFalse(
+                "$type custom actor",
+                DikcizActorPipeline.allowsCommand(
+                    DikcizActor.customApp("app"), type, org.json.JSONObject(),
+                ),
+            )
+        }
+        // Capabilities is explicit-grant only, never a base tool: a
+        // scoped token with no grants cannot call it, one with the
+        // explicit grant can.
+        val bare = DikcizRemoteAccess("aaaaaaaaaaaaaaaa", "bare", emptySet()) { true }
+        assertFalse(DikcizRemotePolicy.permits(bare, "capabilities", org.json.JSONObject()))
+        val explicit = DikcizRemoteAccess(
+            "bbbbbbbbbbbbbbbb", "explicit", setOf("command.capabilities"),
+        ) { true }
+        assertTrue(DikcizRemotePolicy.permits(explicit, "capabilities", org.json.JSONObject()))
+        assertEquals(
+            "command.capabilities",
+            DikcizRemotePolicy.authorize(explicit, "capabilities", org.json.JSONObject()),
+        )
+        // No bundle gained the new tools.
+        for (grant in DikcizRemotePolicy.GRANTS) {
+            if (grant.id.startsWith("command.")) continue
+            for (tool in listOf(
+                "dikciz_capabilities", "dikciz_state_snapshot", "dikciz_state_diff",
+                "dikciz_config_diff", "dikciz_undo_list", "dikciz_undo_preview",
+                "dikciz_undo_apply", "dikciz_activity_configure", "dikciz_presence_get",
+                "dikciz_wake", "dikciz_keep_awake", "dikciz_keep_awake_release",
+            )) {
+                assertFalse("${grant.id} must not contain $tool", tool in grant.tools)
+            }
+        }
     }
 
     private companion object {

@@ -50,13 +50,7 @@ def test_app_drawer_opens_from_the_visible_control_and_the_upward_home_gesture(
     reentered_control = wait_for_restarted_websocket_control()
     try:
         # Android can create a warm Activity instance after clearing the launcher task.
-        # Home must return to the rendered launcher instead of replaying its cold-start brand.
-        wait_for_snapshot_node(
-            reentered_control,
-            STARTUP_DISMISS_SEMANTIC_ID,
-            should_exist=False,
-        )
-
+        # Home must return straight to the rendered launcher.
         open_drawer_through_control()
         title_x, title_y = center(wait_for_physical_text_bounds(APP_DRAWER_TITLE))
         direct_swipe((title_x, title_y), (title_x, title_y + HOME_GESTURE_TRAVEL_PIXELS))

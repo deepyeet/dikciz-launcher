@@ -1095,11 +1095,19 @@ internal class DikcizAutomationRuntime(
         updatedConfiguration: HomeConfiguration,
     ): AutomationActionExecution {
         return try {
-            homeConfigStore.save(updatedConfiguration)
+            homeConfigStore.save(
+                updatedConfiguration,
+                DikcizUndoContext.fromActor(
+                    DikcizActorContext.current(), "automationAction",
+                ),
+                knownBefore = previousConfiguration,
+            )
             acceptConfiguration(updatedConfiguration)
             DikcizAutomationEventBus.notifyConfigurationChanged(context)
             AutomationActionExecution(updatedConfiguration, OUTCOME_EXECUTED)
         } catch (_: HomeConfigException) {
+            AutomationActionExecution(previousConfiguration, REASON_CONFIGURATION_REJECTED)
+        } catch (_: DikcizUndoException) {
             AutomationActionExecution(previousConfiguration, REASON_CONFIGURATION_REJECTED)
         }
     }

@@ -1,0 +1,479 @@
+package org.fossify.home.dikciz
+
+import android.app.KeyguardManager
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.BatteryManager
+import android.os.PowerManager
+import java.io.File
+import java.util.UUID
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * State snapshot + diff (design §3.2). A snapshot is the caller's
+ * filtered view, captured under the caller's authority: sections the
+ * caller may not read are absent or explicitly unavailable at capture
+ * time, and re-filtered on every read/diff so revoking a grant
+ * shrinks stored views. Snapshots are actor-bound private records
+ * (another actor's ID reads as not-found, never forbidden), bounded
+ * in count/size/age. Diffs are capped (DikcizJsonDiff) and report
+ * truncation with per-cap counts.
+ */
+internal object DikcizStateSnapshot {
+    const val TYPE_SNAPSHOT = "stateSnapshot"
+    const val TYPE_DIFF = "stateDiff"
+    val TYPES = setOf(TYPE_SNAPSHOT, TYPE_DIFF)
+    const val MAXIMUM_SNAPSHOTS = 64
+    const val MAXIMUM_SNAPSHOT_BYTES = 256 * 1024
+    const val RETENTION_MILLISECONDS = 24L * 60 * 60 * 1000
+    private val SECTIONS = listOf("device", "launcher", "foreground", "notifications", "apps")
+    private const val MAXIMUM_RECENT_APPS = 20
+    private const val MAXIMUM_PACKAGE_SCAN = 500
+
+    private fun text(maximum: Int) = JSONObject().put("type", "string").put("maxLength", maximum)
+
+    val DEFINITIONS = listOf(
+        DikcizNativeCommands.Definition(
+            TYPE_SNAPSHOT, "dikciz_state_snapshot",
+            "Capture a bounded, actor-bound state snapshot (device, launcher, foreground, notifications " +
+                "counts, apps) filtered by the caller's authority at capture time and re-filtered on read. " +
+                "Returns snapshotId and the captured sections; pass baselineId to also diff against an earlier " +
+                "snapshot of yours. Stored privately, capped and expiring. Explicit command.stateSnapshot grant only.",
+            mapOf(
+                "sections" to JSONObject().put("type", "array").put("maxItems", SECTIONS.size)
+                    .put("uniqueItems", true).put("items", text(32))
+                    .put("description", "Subset of device, launcher, foreground, notifications, apps."),
+                "baselineId" to text(36).put("description", "Earlier snapshotId of yours to diff against."),
+            ),
+            readOnly = false,
+        ),
+        DikcizNativeCommands.Definition(
+            TYPE_DIFF, "dikciz_state_diff",
+            "Diff two of your state snapshots (fromId/toId) or two client-supplied documents (from/to, each " +
+                "capped at 256 KiB). Stored snapshots are re-filtered under your current authority before " +
+                "diffing. Output is capped and reports truncated plus per-cap counts. Explicit command.stateDiff grant only.",
+            mapOf(
+                "fromId" to text(36),
+                "toId" to text(36),
+                "from" to JSONObject().put("type", "object"),
+                "to" to JSONObject().put("type", "object"),
+            ),
+        ),
+    )
+
+    fun validate(type: String, request: JSONObject) {
+        when (type) {
+            TYPE_SNAPSHOT -> request.optJSONArray("sections")?.let { sections ->
+                for (index in 0 until sections.length()) {
+                    val section = sections.opt(index) as? String
+                        ?: DikcizNativeCommands.invalid("sections must be strings")
+                    if (section !in SECTIONS) {
+                        DikcizNativeCommands.invalid("Unknown state section: $section")
+                    }
+                }
+            }
+            TYPE_DIFF -> {
+                val byId = request.has("fromId") || request.has("toId")
+                val byDocument = request.has("from") || request.has("to")
+                if (byId == byDocument ||
+                    (byId && !(request.has("fromId") && request.has("toId"))) ||
+                    (byDocument && !(request.has("from") && request.has("to")))
+                ) {
+                    DikcizNativeCommands.invalid(
+                        "Provide exactly fromId+toId or from+to",
+                    )
+                }
+            }
+        }
+    }
+
+    fun execute(context: Context, type: String, request: JSONObject, actor: DikcizActor?): JSONObject =
+        when (type) {
+            TYPE_SNAPSHOT -> snapshot(context, request, actor)
+            TYPE_DIFF -> diff(context, request, actor)
+            else -> DikcizNativeCommands.invalid()
+        }
+
+    // ---- authority -------------------------------------------------
+
+    private fun mayRead(actor: DikcizActor?, type: String, probe: JSONObject? = null): Boolean {
+        val effective = actor?.effective ?: return false
+        if (effective.isOwner) return true
+        return DikcizActorPipeline.allowsCommand(effective, type, probe)
+    }
+
+    private fun mayReadNotifications(actor: DikcizActor?) =
+        mayRead(actor, DikcizNativeCommands.TYPE_NOTIFICATIONS)
+
+    private fun mayReadApps(actor: DikcizActor?) = mayRead(
+        actor,
+        DikcizAutomationControlPlane.TYPE_APP_CATALOGUE,
+        JSONObject().put(DikcizAutomationControlPlane.KEY_SORT, "label"),
+    )
+
+    private fun mayReadLauncher(actor: DikcizActor?) =
+        mayRead(actor, DikcizAutomationControlPlane.TYPE_HOME_GET) ||
+            mayRead(actor, "configGet")
+
+    private fun mayReadForeground(actor: DikcizActor?) =
+        actor?.effective?.isOwner == true || DikcizActorPipeline.mayReadUsage(actor)
+
+    /**
+     * Re-filter a captured sections document under current authority.
+     * Sections the caller may no longer read collapse to the same
+     * unavailable shape capture would have produced.
+     */
+    internal fun filterSections(sections: JSONObject, actor: DikcizActor?): JSONObject {
+        val result = JSONObject(sections.toString())
+        if (result.has("notifications") && !mayReadNotifications(actor)) {
+            result.put(
+                "notifications",
+                JSONObject().put("available", false).put("reason", "grant_required"),
+            )
+        }
+        if (result.has("foreground") && !mayReadForeground(actor)) {
+            result.put(
+                "foreground",
+                JSONObject().put("package", JSONObject.NULL).put("source", "unknown")
+                    .put("confidence", "unknown").put("reason", "grant_required"),
+            )
+        }
+        if (result.has("apps") && !mayReadApps(actor)) {
+            result.put(
+                "apps",
+                JSONObject().put("available", false).put("reason", "grant_required"),
+            )
+        }
+        if (result.has("launcher") && !mayReadLauncher(actor)) {
+            result.put(
+                "launcher",
+                JSONObject().put("available", false).put("reason", "grant_required"),
+            )
+        }
+        return result
+    }
+
+    // ---- capture ---------------------------------------------------
+
+    private fun snapshot(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject {
+        val requested = request.optJSONArray("sections")?.let { array ->
+            (0 until array.length()).map { array.getString(it) }
+        } ?: SECTIONS
+        val sections = JSONObject()
+        for (section in requested) {
+            sections.put(
+                section,
+                when (section) {
+                    "device" -> deviceSection(context)
+                    "launcher" -> launcherSection(context, actor)
+                    "foreground" -> foregroundSection(context, actor)
+                    "notifications" -> notificationsSection(context, actor)
+                    "apps" -> appsSection(context, actor)
+                    else -> DikcizNativeCommands.invalid("Unknown state section")
+                },
+            )
+        }
+        val filtered = filterSections(sections, actor)
+        val id = UUID.randomUUID().toString()
+        val at = System.currentTimeMillis()
+        val record = JSONObject()
+            .put("snapshotId", id)
+            .put("actor", actor?.effective?.label ?: "system:unknown")
+            .put("actorKind", actor?.effective?.kind?.label ?: "system")
+            .put("at", at)
+            .put("sections", filtered)
+        store(context, record)
+        val result = JSONObject()
+            .put("snapshotId", id).put("at", at).put("sections", filtered)
+        request.optString("baselineId").takeIf { it.isNotEmpty() }?.let { baselineId ->
+            val baseline = load(context, baselineId, actor)
+                ?: DikcizNativeCommands.failure(
+                    DikcizNativeCommands.ERROR_NOT_FOUND, "Snapshot not found",
+                )
+            result.put(
+                "diffFromBaseline",
+                DikcizJsonDiff.diff(
+                    filterSections(baseline.getJSONObject("sections"), actor),
+                    filtered,
+                ),
+            )
+        }
+        return result
+    }
+
+    private fun deviceSection(context: Context): JSONObject {
+        val power = context.getSystemService(PowerManager::class.java)
+        val keyguard = context.getSystemService(KeyguardManager::class.java)
+        val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val status = battery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        val network = connectivity?.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
+        val audio = context.getSystemService(AudioManager::class.java)
+        val notifications = context.getSystemService(NotificationManager::class.java)
+        val interruption = notifications?.currentInterruptionFilter
+        return JSONObject()
+            .put("screenOn", power.isInteractive)
+            .put("keyguardLocked", keyguard.isKeyguardLocked)
+            .put(
+                "batteryPercent",
+                if (level >= 0 && scale > 0) level * 100 / scale else JSONObject.NULL,
+            )
+            .put(
+                "charging",
+                status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                    status == BatteryManager.BATTERY_STATUS_FULL,
+            )
+            .put(
+                "network",
+                JSONObject()
+                    .put("available", network != null)
+                    .put(
+                        "validated",
+                        network?.hasCapability(
+                            NetworkCapabilities.NET_CAPABILITY_VALIDATED,
+                        ) ?: false,
+                    )
+                    .put("metered", network?.hasCapability(
+                        NetworkCapabilities.NET_CAPABILITY_NOT_METERED,
+                    ) == false)
+                    .put("wifi", network?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ?: false)
+                    .put(
+                        "cellular",
+                        network?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ?: false,
+                    )
+                    .put("vpn", network?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ?: false),
+            )
+            .put(
+                "ringerMode",
+                when (audio?.ringerMode) {
+                    AudioManager.RINGER_MODE_SILENT -> "silent"
+                    AudioManager.RINGER_MODE_VIBRATE -> "vibrate"
+                    AudioManager.RINGER_MODE_NORMAL -> "normal"
+                    else -> JSONObject.NULL
+                },
+            )
+            .put(
+                "interruptionFilter",
+                when (interruption) {
+                    NotificationManager.INTERRUPTION_FILTER_ALL -> "all"
+                    NotificationManager.INTERRUPTION_FILTER_PRIORITY -> "priority"
+                    NotificationManager.INTERRUPTION_FILTER_NONE -> "none"
+                    NotificationManager.INTERRUPTION_FILTER_ALARMS -> "alarms"
+                    else -> JSONObject.NULL
+                },
+            )
+    }
+
+    private fun launcherSection(context: Context, actor: DikcizActor?): JSONObject {
+        if (!mayReadLauncher(actor)) {
+            return JSONObject().put("available", false).put("reason", "grant_required")
+        }
+        val store = HomeConfigStore(context)
+        val document = runCatching {
+            if (!store.hasSharedStorageAccess()) null
+            else store.configurationDocument(store.loadOrCreate())
+        }.getOrNull()
+        return JSONObject()
+            .put("available", document != null)
+            .put("selectedPageId", DikcizRuntimeState.selectedPageId ?: JSONObject.NULL)
+            .put("homePageId", DikcizRuntimeState.homePageId ?: JSONObject.NULL)
+            .put("profileId", JSONObject.NULL)
+            .put("safeMode", DikcizRuntimeState.safeMode ?: JSONObject.NULL)
+            .put(
+                "configRevision",
+                document?.let { DikcizCanonicalJson.structuralRevision(it) } ?: JSONObject.NULL,
+            )
+            .put(
+                "configFullRevision",
+                document?.let { DikcizCanonicalJson.fullRevision(it) } ?: JSONObject.NULL,
+            )
+    }
+
+    private fun foregroundSection(context: Context, actor: DikcizActor?): JSONObject {
+        if (!mayReadForeground(actor)) {
+            return JSONObject().put("package", JSONObject.NULL).put("source", "unknown")
+                .put("confidence", "unknown").put("reason", "grant_required")
+        }
+        val accessibilityPackage = runCatching {
+            if (DikcizAccessibilityAutomation.isEnabled(context)) {
+                DikcizAccessibilityAutomation.foregroundPackage()
+            } else {
+                null
+            }
+        }.getOrNull()
+        if (accessibilityPackage != null) {
+            return JSONObject().put("package", accessibilityPackage)
+                .put("source", "accessibility").put("confidence", "exact")
+        }
+        // Usage-derived foreground is coarse: most recent resume in a
+        // bounded window, never presented as exact.
+        val usagePackage = runCatching {
+            if (DikcizDeviceAccess.state(
+                    context, DikcizDeviceAccessRequirement.UsageAccess,
+                ) != DikcizDeviceAccessState.Granted
+            ) {
+                null
+            } else {
+                val manager = context.getSystemService(
+                    android.app.usage.UsageStatsManager::class.java,
+                )
+                val now = System.currentTimeMillis()
+                val events = manager?.queryEvents(now - 10 * 60 * 1000, now)
+                var latest: String? = null
+                var latestAt = 0L
+                val event = android.app.usage.UsageEvents.Event()
+                while (events?.hasNextEvent() == true) {
+                    events.getNextEvent(event)
+                    if (event.eventType ==
+                        android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED &&
+                        event.timeStamp >= latestAt
+                    ) {
+                        latestAt = event.timeStamp
+                        latest = event.packageName
+                    }
+                }
+                latest
+            }
+        }.getOrNull()
+        return if (usagePackage != null) {
+            JSONObject().put("package", usagePackage).put("source", "usage")
+                .put("confidence", "coarse")
+        } else {
+            JSONObject().put("package", JSONObject.NULL).put("source", "unknown")
+                .put("confidence", "unknown")
+        }
+    }
+
+    private fun notificationsSection(context: Context, actor: DikcizActor?): JSONObject {
+        if (!mayReadNotifications(actor)) {
+            return JSONObject().put("available", false).put("reason", "grant_required")
+        }
+        if (!DikcizAutomationStatus.hasNotificationListenerAccess(context)) {
+            return JSONObject().put("available", false)
+                .put("reason", "notification_listener_not_enabled")
+        }
+        val current = DikcizNotificationListenerService.currentNotifications()
+            ?: return JSONObject().put("available", false)
+                .put("reason", "notification_listener_unavailable")
+        val byPackage = current.groupingBy { it.packageName }.eachCount()
+        return JSONObject()
+            .put("available", true)
+            .put("count", current.size)
+            .put(
+                "byPackage",
+                JSONObject().apply {
+                    byPackage.entries.sortedByDescending { it.value }.take(50)
+                        .forEach { put(it.key, it.value) }
+                },
+            )
+    }
+
+    private fun appsSection(context: Context, actor: DikcizActor?): JSONObject {
+        if (!mayReadApps(actor)) {
+            return JSONObject().put("available", false).put("reason", "grant_required")
+        }
+        val launchable = DikcizAppCatalogue.load(context.packageManager, context.packageName)
+        val packages = launchable.map { it.component.packageName }.distinct()
+        val recent = packages.take(MAXIMUM_PACKAGE_SCAN).mapNotNull { packageName ->
+            runCatching {
+                packageName to context.packageManager
+                    .getPackageInfo(packageName, 0).firstInstallTime
+            }.getOrNull()
+        }.sortedByDescending { it.second }.take(MAXIMUM_RECENT_APPS)
+        return JSONObject()
+            .put("available", true)
+            .put("launchableCount", launchable.size)
+            .put(
+                "recentlyInstalled",
+                JSONArray(recent.map { (packageName, installedAt) ->
+                    JSONObject().put("package", packageName)
+                        .put("firstInstallTime", installedAt)
+                }),
+            )
+    }
+
+    // ---- storage ---------------------------------------------------
+
+    private fun directory(context: Context): File =
+        File(context.filesDir, "state-snapshots").apply { mkdirs() }
+
+    @Synchronized
+    private fun store(context: Context, record: JSONObject) {
+        val bytes = record.toString().toByteArray(Charsets.UTF_8)
+        if (bytes.size > MAXIMUM_SNAPSHOT_BYTES) {
+            DikcizNativeCommands.failure(
+                "snapshot_too_large", "State snapshot exceeds the $MAXIMUM_SNAPSHOT_BYTES-byte cap",
+            )
+        }
+        val dir = directory(context)
+        prune(dir)
+        File(dir, record.getString("snapshotId") + ".json").writeBytes(bytes)
+        prune(dir)
+    }
+
+    private fun prune(dir: File) {
+        val now = System.currentTimeMillis()
+        val files = dir.listFiles { file -> file.name.endsWith(".json") }
+            ?.sortedBy { it.lastModified() } ?: return
+        for (file in files) {
+            if (now - file.lastModified() > RETENTION_MILLISECONDS) file.delete()
+        }
+        val remaining = dir.listFiles { file -> file.name.endsWith(".json") }
+            ?.sortedBy { it.lastModified() } ?: return
+        remaining.dropLast(MAXIMUM_SNAPSHOTS).forEach { it.delete() }
+    }
+
+    @Synchronized
+    private fun load(context: Context, id: String, actor: DikcizActor?): JSONObject? {
+        if (!Regex("[a-f0-9-]{36}").matches(id)) return null
+        val dir = directory(context)
+        prune(dir)
+        val file = File(dir, "$id.json")
+        if (!file.isFile || file.length() > MAXIMUM_SNAPSHOT_BYTES) return null
+        val record = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return null
+        val owner = actor?.effective?.isOwner == true
+        if (!owner && record.optString("actor") != actor?.effective?.label) return null
+        return record
+    }
+
+    // ---- diff ------------------------------------------------------
+
+    private fun diff(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject {
+        val from: JSONObject
+        val to: JSONObject
+        if (request.has("fromId")) {
+            val fromRecord = load(context, request.getString("fromId"), actor)
+                ?: DikcizNativeCommands.failure(
+                    DikcizNativeCommands.ERROR_NOT_FOUND, "Snapshot not found",
+                )
+            val toRecord = load(context, request.getString("toId"), actor)
+                ?: DikcizNativeCommands.failure(
+                    DikcizNativeCommands.ERROR_NOT_FOUND, "Snapshot not found",
+                )
+            from = filterSections(fromRecord.getJSONObject("sections"), actor)
+            to = filterSections(toRecord.getJSONObject("sections"), actor)
+        } else {
+            from = clientDocument(request.getJSONObject("from"))
+            to = clientDocument(request.getJSONObject("to"))
+        }
+        return DikcizJsonDiff.diff(from, to)
+    }
+
+    private fun clientDocument(document: JSONObject): JSONObject {
+        val bytes = DikcizCanonicalJson.canonicalize(document).toByteArray(Charsets.UTF_8)
+        if (bytes.size > DikcizJsonDiff.MAXIMUM_CLIENT_DOCUMENT_BYTES) {
+            DikcizNativeCommands.invalid(
+                "Client document exceeds the ${DikcizJsonDiff.MAXIMUM_CLIENT_DOCUMENT_BYTES}-byte cap",
+            )
+        }
+        return document
+    }
+}

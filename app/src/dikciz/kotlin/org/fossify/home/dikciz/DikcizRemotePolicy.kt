@@ -270,6 +270,87 @@ internal object DikcizRemotePolicy {
         }
     }
 
+    /**
+     * Which grant authorised this call, for audit `authorizedBy`
+     * (design §3.3): deterministic precedence explicit `command.*`
+     * selector grant, then bundle grant, then BASE_TOOLS, then owner.
+     * Returns null exactly when [permits] is false.
+     */
+    fun authorize(access: DikcizRemoteAccess, type: String, request: JSONObject?): String? {
+        if (!permits(access, type, request)) return null
+        if (access.isOwner) return OWNER
+        val explicit = DikcizRemoteCapabilities.authorizingGrants(access, type, request)
+        if (explicit.isNotEmpty()) return explicit.joinToString("+")
+        val tool = DikcizMcpControlPlane.toolNameForCommand(type)
+        // Bundle special cases permitsSingle cannot see from tool lists.
+        val special = when (tool) {
+            "dikciz_restart" ->
+                if (request?.optBoolean("safeMode") == true &&
+                    PERMISSION_LAUNCHER_SAFE_MODE in access.permissions
+                ) PERMISSION_LAUNCHER_SAFE_MODE else null
+            "dikciz_content_query" -> resourceBundle(access, request?.optString("resource"), false)
+            "dikciz_content_write" -> resourceBundle(access, request?.optString("resource"), true)
+            "dikciz_content_batch" -> {
+                val operations = request?.optJSONArray("operations")
+                val bundles = sortedSetOf<String>()
+                var complete = operations != null && operations.length() > 0
+                if (operations != null) {
+                    for (index in 0 until operations.length()) {
+                        val bundle = resourceBundle(
+                            access, operations.optJSONObject(index)?.optString("resource"), true,
+                        )
+                        if (bundle == null) complete = false else bundles += bundle
+                    }
+                }
+                if (complete) bundles.joinToString("+") else null
+            }
+            "dikciz_call_control" -> when {
+                PERMISSION_CALLS_CONTROL in access.permissions -> PERMISSION_CALLS_CONTROL
+                PERMISSION_CALLS_READ in access.permissions -> PERMISSION_CALLS_READ
+                else -> null
+            }
+            "dikciz_app_action" ->
+                if (PERMISSION_APPS_LAUNCH in access.permissions) PERMISSION_APPS_LAUNCH else null
+            "dikciz_file_manage" ->
+                if (PERMISSION_FILES_READ in access.permissions) PERMISSION_FILES_READ else null
+            "dikciz_search_query", "dikciz_search_read" ->
+                if (request != null &&
+                    request.optString("collection", DOCS_COLLECTION) !in
+                    setOf(DOCS_COLLECTION, TOOLS_COLLECTION) &&
+                    SEARCH_READ in access.permissions
+                ) SEARCH_READ else null
+            else -> null
+        }
+        if (special != null) return special
+        val bundle = BASE_GRANTS.filter { it.id in access.permissions && tool in it.tools }
+            .minByOrNull { it.id }
+        if (bundle != null) return bundle.id
+        if (tool in BASE_TOOLS) return "base"
+        // permits() said yes but no named grant matched: report that
+        // honestly rather than a null authorizedBy on a success.
+        return "permitted"
+    }
+
+    private fun resourceBundle(
+        access: DikcizRemoteAccess,
+        resource: String?,
+        write: Boolean,
+    ): String? {
+        val candidates = listOf(
+            (if (write) PERMISSION_CONTACTS_WRITE else PERMISSION_CONTACTS_READ) to
+                if (write) setOf("rawContacts", "contactData") else CONTACT_RESOURCES,
+            (if (write) PERMISSION_CALENDAR_WRITE else PERMISSION_CALENDAR_READ) to
+                CALENDAR_RESOURCES,
+            PERMISSION_SMS_READ to setOf("sms"),
+            PERMISSION_CALLS_READ to setOf("callLog"),
+            PERMISSION_MEDIA_READ to MEDIA_RESOURCES,
+        )
+        return candidates.firstOrNull { (id, resources) ->
+            id in access.permissions && (resource == null || resource in resources) &&
+                (!write || id.endsWith(".write"))
+        }?.first
+    }
+
     fun filterCatalogue(document: JSONObject, access: DikcizRemoteAccess?): JSONObject {
         if (access == null || access.isOwner) return document
         access.requireCurrent()

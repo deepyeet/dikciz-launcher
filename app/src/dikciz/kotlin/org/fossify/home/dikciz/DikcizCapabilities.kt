@@ -1,0 +1,253 @@
+package org.fossify.home.dikciz
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Process-wide runtime facts the home activity owns (instance ID,
+ * safe mode, selected/home page, transport endpoints) for handlers
+ * that run off the activity. Unknown stays unknown: fields are null
+ * until the activity publishes them, and capabilities reports null
+ * rather than inventing `safeMode:false` or a listening claim.
+ */
+internal object DikcizRuntimeState {
+    @Volatile var instanceId: String? = null
+    @Volatile var safeMode: Boolean? = null
+    @Volatile var selectedPageId: String? = null
+    @Volatile var homePageId: String? = null
+    @Volatile var transports: JSONObject? = null
+
+    fun publishSelection(selectedPageId: String?, homePageId: String?) {
+        this.selectedPageId = selectedPageId
+        this.homePageId = homePageId
+    }
+}
+
+/**
+ * Capabilities endpoint (design §3.1): one call to learn what this
+ * build can do, what is blocked and by what, and what the caller may
+ * use. The result is built from explicit per-actor field allowlists —
+ * never a full owner document with fields deleted for scoped callers
+ * (fail-closed: a field not listed for the actor class does not
+ * exist in their result).
+ *
+ * Grant decision (§14.1 unresolved in the design): explicit
+ * `command.capabilities` only, NOT a BASE_TOOLS addition. Every
+ * existing token keeps exactly its current surface.
+ */
+internal object DikcizCapabilities {
+    const val TYPE = "capabilities"
+
+    private data class Feature(
+        val id: String,
+        val tools: List<String>,
+        val requirements: List<String> = emptyList(),
+        val bridge: String? = null,
+    )
+
+    /**
+     * Static feature registry: stable append-only IDs mapped to the
+     * tools that exercise the feature and the device-access
+     * requirements that block it.
+     */
+    private val FEATURES = listOf(
+        Feature(
+            "launcher.structure",
+            listOf("homeGet", "widgetGet", "pageManage", "widgetManage", "addWidget"),
+            listOf("sharedStorage"),
+        ),
+        Feature(
+            "configuration",
+            listOf("configGet", "configReplace", "configSeed", "configValidate", "reset"),
+            listOf("sharedStorage"),
+        ),
+        Feature("configuration.diff", listOf("configDiff"), listOf("sharedStorage")),
+        Feature(
+            "configuration.undo",
+            listOf("undoList", "undoPreview", "undoApply"),
+            listOf("sharedStorage"),
+        ),
+        Feature(
+            "audit",
+            listOf("activityRead", "activityConfigure", "resourceUsage"),
+        ),
+        Feature("state.snapshot", listOf("stateSnapshot", "stateDiff")),
+        Feature("presence", listOf("presenceGet")),
+        Feature("wake", listOf("wake", "keepAwake", "keepAwakeRelease")),
+        Feature(
+            "apps.catalogue",
+            listOf("appCatalogue", "appIcon", "packageInfo"),
+        ),
+        Feature(
+            "apps.usage",
+            listOf("appCatalogue"),
+            listOf("usageAccess"),
+        ),
+        Feature(
+            "notifications",
+            listOf("notificationsList", "notificationManage", "mediaSessionsList"),
+            listOf("notificationListener"),
+        ),
+        Feature(
+            "ui.accessibility",
+            listOf("accessibilitySnapshot", "accessibilityAction"),
+            listOf("accessibility"),
+        ),
+        Feature(
+            "content.providers",
+            listOf("contentQuery", "contentWrite", "contentBatch", "nativeDataStatus"),
+        ),
+        Feature("bridge.shizuku", emptyList(), bridge = "shizuku"),
+        Feature("bridge.termux", emptyList(), bridge = "termux"),
+        Feature("bridge.tasker", emptyList(), bridge = "tasker"),
+    )
+
+    val DEFINITION = DikcizNativeCommands.Definition(
+        TYPE, "dikciz_capabilities",
+        "Discover what this build can do, what is blocked and by what, and what the caller may use: " +
+            "build identity, caller grants, feature registry with state/blockedBy/tools, and (owner only) " +
+            "transports, device access, bridges, limits and audit chain head. Scoped callers receive a " +
+            "fail-closed allowlisted view: only their own caller block, features whose tools they can call, " +
+            "and blockers for those features. Explicit command.capabilities grant only; not a base tool.",
+        emptyMap(),
+    )
+
+    fun execute(context: Context, actor: DikcizActor?): JSONObject {
+        val effective = actor?.effective
+        val owner = effective?.isOwner == true
+        val access = effective?.access
+        val deviceAccess = DikcizDeviceAccess.entries(context)
+            .associate { it.requirement.persistedValue to it.state.persistedValue }
+        val callable = { type: String ->
+            effective != null && DikcizActorPipeline.allowsCommand(effective, type, null)
+        }
+        val features = JSONArray()
+        for (feature in FEATURES) {
+            val callableTools = feature.tools.filter(callable)
+            if (!owner && callableTools.isEmpty()) continue
+            val blockedBy = feature.requirements.filter { requirement ->
+                deviceAccess[requirement] !in setOf("granted", "onDemand")
+            }
+            val state = when {
+                feature.bridge != null -> "not_implemented"
+                blockedBy.isNotEmpty() -> "blocked"
+                else -> "available"
+            }
+            features.put(
+                JSONObject().put("id", feature.id).put("state", state)
+                    .put("blockedBy", JSONArray(blockedBy))
+                    .put(
+                        "tools",
+                        JSONArray(
+                            (if (owner) feature.tools else callableTools)
+                                .mapNotNull { DikcizMcpControlPlane.toolNameForCommand(it) }
+                                .sorted(),
+                        ),
+                    ),
+            )
+        }
+        val packageInfo = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        }.getOrNull()
+        val build = JSONObject()
+            .put("package", context.packageName)
+            .put("version", packageInfo?.versionName ?: JSONObject.NULL)
+            .put("safeMode", DikcizRuntimeState.safeMode ?: JSONObject.NULL)
+        if (owner) {
+            build.put("versionCode", packageInfo?.longVersionCode ?: JSONObject.NULL)
+                .put("instanceId", DikcizRuntimeState.instanceId ?: JSONObject.NULL)
+        }
+        val caller = JSONObject()
+            .put("actor", effective?.label ?: JSONObject.NULL)
+            .put("actorKind", effective?.kind?.label ?: JSONObject.NULL)
+            .put("owner", owner)
+        if (access != null) {
+            caller.put("grants", JSONArray(access.permissions.sorted()))
+            if (!owner) {
+                caller.put("expiresAt", access.rules.expiresAt)
+                    .put("requestsPerMinute", access.rules.requestsPerMinute)
+            }
+        } else if (effective != null &&
+            effective.kind in setOf(DikcizActorKind.Script, DikcizActorKind.Rule)
+        ) {
+            caller.put("grants", JSONArray(effective.scriptGrants.sorted()))
+        }
+        val result = JSONObject()
+            .put("build", build)
+            .put("caller", caller)
+            .put("features", features)
+            .put(
+                "keepAwakeLeases",
+                DikcizPresence.leasesDocument(if (owner) null else effective?.label ?: ""),
+            )
+        if (!owner) return result
+        // Owner-only allowlist below this line.
+        result.put("transports", DikcizRuntimeState.transports ?: JSONObject.NULL)
+        result.put("deviceAccess", DikcizDeviceAccess.document(context))
+        result.put(
+            "bridges",
+            JSONObject()
+                .put("shizuku", JSONObject().put("state", "not_implemented"))
+                .put("termux", JSONObject().put("state", "not_implemented"))
+                .put("tasker", JSONObject().put("state", "not_implemented"))
+                .put(
+                    "accessibility",
+                    JSONObject().put("state", deviceAccess["accessibility"] ?: "unavailable"),
+                )
+                .put(
+                    "notificationListener",
+                    JSONObject().put(
+                        "state", deviceAccess["notificationListener"] ?: "unavailable",
+                    ),
+                ),
+        )
+        val retention = DikcizAudit.retention()
+        result.put(
+            "limits",
+            JSONObject()
+                .put(
+                    "audit",
+                    JSONObject().put("retentionDays", retention.retentionDays)
+                        .put("maximumRecords", retention.maximumRecords)
+                        .put("digestEpoch", DikcizAudit.digestEpoch())
+                        .put("keyStorage", DikcizAudit.keyStorage()),
+                )
+                .put(
+                    "undo",
+                    JSONObject()
+                        .put("maximumEntries", DikcizUndoJournal.MAXIMUM_ENTRIES)
+                        .put("maximumPreimageBytes", DikcizUndoJournal.MAXIMUM_PREIMAGE_BYTES)
+                        .put("maximumTotalBytes", DikcizUndoJournal.MAXIMUM_TOTAL_BYTES)
+                        .put("retentionMilliseconds", DikcizUndoJournal.RETENTION_MILLISECONDS),
+                )
+                .put(
+                    "stateSnapshots",
+                    JSONObject()
+                        .put("maximumSnapshots", DikcizStateSnapshot.MAXIMUM_SNAPSHOTS)
+                        .put("maximumBytes", DikcizStateSnapshot.MAXIMUM_SNAPSHOT_BYTES)
+                        .put("retentionMilliseconds", DikcizStateSnapshot.RETENTION_MILLISECONDS),
+                )
+                .put(
+                    "diff",
+                    JSONObject()
+                        .put("maximumChanges", DikcizJsonDiff.MAXIMUM_CHANGES)
+                        .put("maximumDiffBytes", DikcizJsonDiff.MAXIMUM_DIFF_BYTES)
+                        .put(
+                            "maximumClientDocumentBytes",
+                            DikcizJsonDiff.MAXIMUM_CLIENT_DOCUMENT_BYTES,
+                        ),
+                ),
+        )
+        result.put(
+            "audit",
+            JSONObject()
+                .put("available", DikcizAudit.available())
+                .put("chainHead", DikcizAudit.chainHead())
+                .put("checkpoint", DikcizAudit.checkpoint() ?: JSONObject.NULL)
+                .put("unauthenticated", DikcizAudit.unauthenticatedCounters()),
+        )
+        DikcizUndo.recoveryNotice?.let { result.put("undoRecoveryNotice", it) }
+        return result
+    }
+}

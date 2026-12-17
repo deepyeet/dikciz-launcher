@@ -274,7 +274,10 @@ internal object DikcizBackups {
             val configuration = stagedStore.loadOrCreate()
             if (stagedStore.configurationDocument(configuration).toString() != snapshot.getJSONObject("configuration").toString()) {
                 // JSON key order is not significant; compare a normalized round trip through the existing parser.
-                val normalized = stagedStore.replaceConfigurationDocument(snapshot.getJSONObject("configuration"))
+                val normalized = stagedStore.replaceConfigurationDocument(
+                    snapshot.getJSONObject("configuration"),
+                    DikcizUndoContext.system("backupPreview", skipJournalReason = "staging"),
+                )
                 if (!stagedStore.hasSameSerializedConfiguration(configuration, normalized)) DikcizNativeCommands.invalid("Backup manifest and assembled home disagree")
             }
             val appStore = DikcizCustomAppStore(context, public)
@@ -336,7 +339,48 @@ internal object DikcizBackups {
                 val stagedStore = HomeConfigStore(context, File(stage, "root"))
                 val configuration = stagedStore.loadOrCreate()
                 if (!request.optBoolean("activateAutomation", false)) {
-                    stagedStore.save(configuration.copy(scripts = configuration.scripts.map { it.copy(enabled = false) }))
+                    stagedStore.save(
+                        configuration.copy(scripts = configuration.scripts.map { it.copy(enabled = false) }),
+                        DikcizUndoContext.system("backupRestoreStage", skipJournalReason = "staging"),
+                    )
+                }
+                // Journal the pre-restore configuration document before
+                // replacing the public tree (§3.4). Scope is partial:
+                // themes/fonts/wallpapers/widget-library/custom-app
+                // runtime changed by the restore are not in the
+                // pre-image and undo reports that.
+                val undoActor = actor ?: DikcizActorContext.current()
+                val undoContext = DikcizUndoContext.fromActor(
+                    undoActor, TYPE_RESTORE,
+                    summary = "Backup restore",
+                    allowWithoutUndo = request.optBoolean("allowWithoutUndo", false),
+                )
+                val beforeDocument = store.currentDocumentOrNull()
+                val afterDocument = stagedStore.configurationDocument(
+                    stagedStore.loadOrCreate(),
+                )
+                val undoEntry = if (beforeDocument != null &&
+                    DikcizCanonicalJson.structuralRevision(beforeDocument) !=
+                    DikcizCanonicalJson.structuralRevision(afterDocument)
+                ) {
+                    try {
+                        DikcizUndo.attach(context.filesDir).prepare(
+                            undoContext, beforeDocument,
+                            DikcizCanonicalJson.structuralRevision(afterDocument),
+                        )
+                    } catch (exception: DikcizUndoException) {
+                        if (exception.code == "undo_unavailable" && undoContext.owner &&
+                            undoContext.allowWithoutUndo
+                        ) {
+                            null
+                        } else {
+                            throw DikcizAutomationRequestException(
+                                exception.code, exception.message.orEmpty(),
+                            )
+                        }
+                    }
+                } else {
+                    null
                 }
                 withRestoreOwner {
                     replacePublic(context, File(stage, "root/Dikciz"), roots)
@@ -347,6 +391,11 @@ internal object DikcizBackups {
                 // Commit point: after this atomic marker lands, recovery
                 // treats the restore as committed and never rolls back.
                 atomicWrite(committedMarker, JSONObject().put("id", id).toString().toByteArray(Charsets.UTF_8))
+                undoEntry?.let {
+                    DikcizUndo.attach(context.filesDir)
+                        .mark(it, DikcizUndoJournal.STATE_COMMITTED)
+                    DikcizUndo.suppressedExternalRevision = it.afterRevision
+                }
                 AtomicFile(checkpoint).delete()
                 AtomicFile(committedMarker).delete()
                 DikcizCustomApps.refreshAfterBackup(context)
@@ -371,8 +420,27 @@ internal object DikcizBackups {
                 JSONObject().put("state", "restored").put("sha256", metadata.getString("sha256"))
                     .put("automationActivated", activateAutomation)
                     .put("activatedUnits", JSONArray(activatedUnits))
+                    .put("undoId", undoEntry?.undoId ?: JSONObject.NULL)
+                    .put(
+                        "undoScope",
+                        "configuration document only; themes/fonts/wallpapers/" +
+                            "widget-library/custom-app runtime are not restored by undo",
+                    )
             } catch (exception: Exception) {
                 recoverLocked(context)
+                runCatching {
+                    // Rollback restored the previous tree: the prepared
+                    // entry never landed.
+                    DikcizUndo.attach(context.filesDir).entries()
+                        .filter {
+                            it.state == DikcizUndoJournal.STATE_PREPARED &&
+                                it.commandType == TYPE_RESTORE
+                        }
+                        .forEach {
+                            DikcizUndo.attach(context.filesDir)
+                                .mark(it, DikcizUndoJournal.STATE_ABORTED)
+                        }
+                }
                 throw exception
             }
         } }
@@ -475,8 +543,8 @@ internal object DikcizBackups {
             mapOf("passphrase" to PASSWORD), setOf("passphrase"), readOnly = false),
         DikcizNativeCommands.Definition(TYPE_PREVIEW, "dikciz_backup_preview", "Decrypt and validate an archive into protected staging without replacing current state. Returns counts, previewId and sha256 for explicit restore confirmation. Preview expires after 15 minutes. Requires the matching explicit operation grant for scoped remote clients.",
             mapOf("path" to text(4096), "passphrase" to PASSWORD), setOf("path", "passphrase"), readOnly = false),
-        DikcizNativeCommands.Definition(TYPE_RESTORE, "dikciz_backup_restore", "Replace home from a validated preview, with rollback recovery. A legacy chat section in an older archive is ignored. Requires previewId, exact sha256 and confirm=true. Future automation remains disabled unless activateAutomation=true. Imported pending or claimed app timers always require review; active alerts and native sessions are not resumed. Remote auth and ports remain.",
-            mapOf("previewId" to text(36), "sha256" to text(64), "confirm" to BOOLEAN, "activateAutomation" to BOOLEAN),
+        DikcizNativeCommands.Definition(TYPE_RESTORE, "dikciz_backup_restore", "Replace home from a validated preview, with rollback recovery and an undo-journal entry for the previous configuration document (partial scope: assets and custom-app runtime are not in the undo pre-image; owner allowWithoutUndo proceeds when the pre-image exceeds the journal cap). A legacy chat section in an older archive is ignored. Requires previewId, exact sha256 and confirm=true. Future automation remains disabled unless activateAutomation=true. Imported pending or claimed app timers always require review; active alerts and native sessions are not resumed. Remote auth and ports remain.",
+            mapOf("previewId" to text(36), "sha256" to text(64), "confirm" to BOOLEAN, "activateAutomation" to BOOLEAN, "allowWithoutUndo" to BOOLEAN),
             setOf("previewId", "sha256", "confirm"), readOnly = false),
         DikcizNativeCommands.Definition(TYPE_LIST, "dikciz_backups_list", "List encrypted archive paths and metadata without reading contents. Requires the matching explicit operation grant for scoped remote clients.",
             mapOf("limit" to JSONObject().put("type", "integer").put("minimum", 1).put("maximum", 200),

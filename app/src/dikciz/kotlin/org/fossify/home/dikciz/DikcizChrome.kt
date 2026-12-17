@@ -97,7 +97,7 @@ internal data class DikcizChromeShortcut(
 internal data class DikcizChromeConfiguration(
     val dockMode: DikcizDockMode = DikcizDockMode.Recents,
     val dockCount: Int = DEFAULT_DOCK_COUNT,
-    val pageIndicatorMode: DikcizPageIndicatorMode = DikcizPageIndicatorMode.Compact,
+    val pageIndicatorMode: DikcizPageIndicatorMode = DikcizPageIndicatorMode.AutoHide,
     val chromeShortcuts: List<DikcizChromeShortcut> = DEFAULT_SHORTCUTS,
 ) {
     companion object {

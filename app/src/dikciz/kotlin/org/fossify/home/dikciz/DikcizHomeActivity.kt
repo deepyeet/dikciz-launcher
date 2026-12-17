@@ -158,10 +158,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private lateinit var safeModeControls: LinearLayout
     private lateinit var safeModeExitButton: Button
     private lateinit var safeModeResetButton: Button
-    private lateinit var startupBrandMark: ImageView
-    private lateinit var startupMessage: TextView
-    private lateinit var startupVersion: TextView
-    private lateinit var startupOverlay: FrameLayout
     private lateinit var widgetContainer: DikcizPageGridLayout
     private lateinit var verticalPageIndicator: DikcizPageIndicatorView
 
@@ -228,16 +224,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private var controlPlaneStartAttemptsRemaining = CONTROL_PLANE_START_ATTEMPTS
     private var isControlPlaneStartRetryScheduled = false
     private var isConfigurationErrorVisible = false
-    private var isStartupBrandVisible = false
     private var systemBackCallback: OnBackInvokedCallback? = null
     private var hasPendingDefaultHomePageSelection = false
     private var hasPendingRenderingAssetChange = false
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val startupBrandInterpolator = DecelerateInterpolator()
-    private val hideStartupBrandRunnable = Runnable(::hideStartupBrand)
-    private val showNextStartupMessageRunnable = Runnable(::showNextStartupMessage)
-    private var startupMessages: List<String> = emptyList()
-    private var startupMessageIndex = 0
+    private val decelerateInterpolator = DecelerateInterpolator()
     private val reloadConfigurationRunnable = Runnable { reloadConfiguration(false) }
     private val pollConfigurationTreeRunnable = Runnable(::pollConfigurationTree)
     private val cacheNeighborPageRunnable = Runnable(::cacheNextNeighborPage)
@@ -283,7 +274,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         DikcizLegacyChatCleanup.runOnce(applicationContext)
         setContentView(R.layout.activity_dikciz_home)
         bindViews()
-        prepareStartupBrand(savedInstanceState)
         DikcizForegroundActivity.attach(application)
         DikcizBackups.attach(applicationContext)
         DikcizOperations.attach(applicationContext)
@@ -301,6 +291,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             dikcizLogger,
         )
         controlPorts = DikcizControlPorts(filesDir, configurationDirectory, dikcizLogger)
+        DikcizRuntimeState.instanceId = automationInstanceID
+        DikcizRuntimeState.safeMode = isSafeMode
         dikcizStyleRenderer = DikcizStyleRenderer(
             context = this,
             fontDirectory = File(
@@ -427,7 +419,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             automationTarget,
             dikcizLogger,
             remoteAccessAuth,
-            { request, authorization, readOnly, remote -> automationControlPlane.executeLocalCommand(request, authorization, readOnly, remote) },
+            { request, authorization, readOnly, remote -> automationControlPlane.executeLocalCommand(request, authorization, readOnly, remote, transport = "mcp") },
             DikcizMcpResources(assets, dikcizLogger),
         )
         val healOnAcceptFailure: () -> Unit = {
@@ -531,7 +523,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     override fun onStop() {
         isActivityStarted = false
         mainHandler.removeCallbacks(cacheNeighborPageRunnable)
-        dismissStartupBrand()
         DikcizClipboardMonitor.stop()
         appWidgetHost.stopListening()
         DikcizAutomationEventBus.setConfigurationChangeListener(applicationContext, null)
@@ -545,7 +536,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         unregisterReceiver(appGroupPackageReceiver)
         DikcizDeviceAccessActivity.detachHost(automationInstanceID)
         DikcizLocalCommands.detach(automationInstanceID)
-        dismissStartupBrand()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             systemBackCallback?.let(onBackInvokedDispatcher::unregisterOnBackInvokedCallback)
             systemBackCallback = null
@@ -616,9 +606,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (dismissStartupBrandOnTouch(event)) {
-            return true
-        }
+        DikcizPresence.noteInteraction()
         if (routeArmedWidgetMoveTouch(event)) {
             return true
         }
@@ -653,10 +641,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun handleLauncherBack(): Boolean {
-        if (isStartupBrandVisible) {
-            dismissStartupBrand()
-            return true
-        }
         if (appDrawer.isOpen) {
             closeAppDrawer()
             return true
@@ -670,7 +654,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         systemBackCallback?.let(onBackInvokedDispatcher::unregisterOnBackInvokedCallback)
         systemBackCallback = null
-        if (!isStartupBrandVisible && !appDrawer.isOpen) {
+        if (!appDrawer.isOpen) {
             return
         }
         val callback = OnBackInvokedCallback { handleLauncherBack() }
@@ -699,15 +683,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         safeModeControls = findViewById(R.id.dikciz_safe_mode_controls)
         safeModeExitButton = findViewById(R.id.dikciz_safe_mode_exit)
         safeModeResetButton = findViewById(R.id.dikciz_safe_mode_reset)
-        startupBrandMark = findViewById(R.id.dikciz_startup_brand_mark)
-        startupMessage = findViewById(R.id.dikciz_startup_message)
-        startupVersion = findViewById(R.id.dikciz_startup_version)
-        startupVersion.text = getString(
-            R.string.dikciz_startup_version,
-            BuildConfig.VERSION_NAME,
-            BuildConfig.BUILD_TYPE,
-        )
-        startupOverlay = findViewById(R.id.dikciz_startup_overlay)
         widgetContainer = findViewById(R.id.dikciz_widget_container)
         verticalPageIndicator = findViewById(R.id.dikciz_vertical_page_indicator)
         appDrawer = findViewById(R.id.dikciz_app_drawer)
@@ -725,99 +700,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             false
         }
-    }
-
-    private fun prepareStartupBrand(savedInstanceState: Bundle?) {
-        if (savedInstanceState != null || hasShownStartupBrandInCurrentProcess) {
-            startupOverlay.visibility = View.GONE
-            return
-        }
-        hasShownStartupBrandInCurrentProcess = true
-        isStartupBrandVisible = true
-        refreshSystemBackCallback()
-        startupOverlay.alpha = ENABLED_WIDGET_ALPHA
-        startupOverlay.visibility = View.VISIBLE
-        startupOverlay.setOnClickListener { dismissStartupBrand() }
-        registerStartupDismissIfVisible()
-        startupBrandMark.alpha = TRANSPARENT_OPACITY
-        startupBrandMark.scaleX = STARTUP_BRAND_INITIAL_SCALE
-        startupBrandMark.scaleY = STARTUP_BRAND_INITIAL_SCALE
-        // Five different lines per launch, picked up front so none repeats.
-        startupMessages = resources.getStringArray(R.array.dikciz_startup_messages)
-            .toList()
-            .shuffled()
-            .take(STARTUP_MESSAGE_COUNT)
-        startupMessageIndex = 0
-        showNextStartupMessage()
-        startupOverlay.post {
-            if (!isStartupBrandVisible) {
-                return@post
-            }
-            startupBrandMark.animate()
-                .alpha(ENABLED_WIDGET_ALPHA)
-                .scaleX(ENABLED_WIDGET_ALPHA)
-                .scaleY(ENABLED_WIDGET_ALPHA)
-                .setDuration(STARTUP_BRAND_ENTER_DURATION_MILLISECONDS)
-                .setInterpolator(startupBrandInterpolator)
-                .start()
-            mainHandler.postDelayed(
-                hideStartupBrandRunnable,
-                STARTUP_BRAND_VISIBLE_DURATION_MILLISECONDS,
-            )
-        }
-    }
-
-    // The startup brand covers the first screen, so it stays reachable for a control client.
-    private fun registerStartupDismissIfVisible() {
-        if (isStartupBrandVisible) {
-            registerAutomationView(SEMANTIC_STARTUP_DISMISS, startupOverlay)
-            registerAutomationView(SEMANTIC_STARTUP_MESSAGE, startupMessage)
-            registerAutomationView(SEMANTIC_STARTUP_VERSION, startupVersion)
-        }
-    }
-
-    private fun showNextStartupMessage() {
-        if (!isStartupBrandVisible || startupMessageIndex >= startupMessages.size) {
-            return
-        }
-        startupMessage.text = startupMessages[startupMessageIndex]
-        startupMessageIndex++
-        mainHandler.postDelayed(showNextStartupMessageRunnable, STARTUP_MESSAGE_INTERVAL_MILLISECONDS)
-    }
-
-    private fun hideStartupBrand() {
-        if (!isStartupBrandVisible) {
-            return
-        }
-        isStartupBrandVisible = false
-        refreshSystemBackCallback()
-        mainHandler.removeCallbacks(showNextStartupMessageRunnable)
-        automationViews.remove(SEMANTIC_STARTUP_DISMISS)
-        automationViews.remove(SEMANTIC_STARTUP_MESSAGE)
-        automationViews.remove(SEMANTIC_STARTUP_VERSION)
-        startupOverlay.animate()
-            .alpha(TRANSPARENT_OPACITY)
-            .setDuration(STARTUP_BRAND_EXIT_DURATION_MILLISECONDS)
-            .setInterpolator(startupBrandInterpolator)
-            .withEndAction {
-                startupOverlay.alpha = ENABLED_WIDGET_ALPHA
-                startupOverlay.visibility = View.GONE
-            }
-            .start()
-    }
-
-    private fun dismissStartupBrand() {
-        mainHandler.removeCallbacks(hideStartupBrandRunnable)
-        mainHandler.removeCallbacks(showNextStartupMessageRunnable)
-        isStartupBrandVisible = false
-        refreshSystemBackCallback()
-        automationViews.remove(SEMANTIC_STARTUP_DISMISS)
-        automationViews.remove(SEMANTIC_STARTUP_MESSAGE)
-        automationViews.remove(SEMANTIC_STARTUP_VERSION)
-        startupOverlay.animate().cancel()
-        startupBrandMark.animate().cancel()
-        startupOverlay.alpha = ENABLED_WIDGET_ALPHA
-        startupOverlay.visibility = View.GONE
     }
 
     private fun configurePageIndicators(
@@ -867,7 +749,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     ) {
         indicator.axis = axis.indicatorAxis
         indicator.isCompact = mode != DikcizPageIndicatorMode.Auto
-        indicator.isOverlay = mode == DikcizPageIndicatorMode.Overlay
+        // Overlay and auto-hide rails both float over the canvas and
+        // take no layout space, identically on both axes; auto-hide
+        // additionally fades out after each page change.
+        indicator.isOverlay = mode == DikcizPageIndicatorMode.Overlay ||
+            mode == DikcizPageIndicatorMode.AutoHide
         // Collapse the rail when its axis has fewer than two pages: no dot is
         // drawn and the space returns to the grid. Page creation stays
         // reachable through the launcher control sheet (Add page actions),
@@ -886,7 +772,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // Only an in-layout rail earns the grid's outer-padding credit.
         // Overlay rails float over the canvas and hidden rails are gone, so
         // the grid keeps the full area in both modes.
-        val railInLayout = eligible && mode != DikcizPageIndicatorMode.Overlay
+        val railInLayout = eligible && mode != DikcizPageIndicatorMode.Overlay &&
+            mode != DikcizPageIndicatorMode.AutoHide
         (cachedPageCanvases.values + widgetContainer).forEach { canvas ->
             when (axis) {
                 PageNavigationAxis.Horizontal -> canvas.isHorizontalRailVisible = railInLayout
@@ -954,7 +841,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 COMPACT_PAGE_INDICATOR_THICKNESS_DP
             },
         )
-        if (mode == DikcizPageIndicatorMode.Overlay) {
+        if (mode == DikcizPageIndicatorMode.Overlay ||
+            mode == DikcizPageIndicatorMode.AutoHide
+        ) {
             if (indicator.parent !== pageArea) {
                 (indicator.parent as? ViewGroup)?.removeView(indicator)
                 pageArea.addView(indicator)
@@ -1022,8 +911,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         if (homeConfiguration?.chrome?.pageIndicatorMode != DikcizPageIndicatorMode.AutoHide) {
             return
         }
-        // Fade to INVISIBLE, not GONE: the compact rail keeps its layout
-        // space so the grid does not jump when the dots disappear.
+        // Fade to INVISIBLE, not GONE: the overlay rail takes no layout
+        // space either way, and INVISIBLE keeps its bounds stable for
+        // the next show.
         listOf(horizontalPageIndicator, verticalPageIndicator).forEach { indicator ->
             if (indicator.visibility == View.VISIBLE) {
                 indicator.animate()
@@ -1163,6 +1053,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             ::publishAutomationEvent,
         )
         controlPlanesStarted = true
+        DikcizRuntimeState.transports = JSONObject()
+            .put("listenAddress", listenerConfiguration.listenAddress)
+            .put("websocketPort", listenerConfiguration.websocketPort)
+            .put("mcpPort", listenerConfiguration.mcpPort)
+            .put("authEnabled", authStatus.enabled)
+            .put("authConfigured", authStatus.configured)
+            .put("listening", true)
         controlPlanesStartedAtElapsed = SystemClock.elapsedRealtime()
         controlPlaneStartAttemptsRemaining = CONTROL_PLANE_START_ATTEMPTS
         DikcizControlPlaneService.setListenersRunning(this, true)
@@ -1271,6 +1168,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         mcpControlPlane.stop()
         automationControlPlane.stop()
         controlPlanesStarted = false
+        DikcizRuntimeState.transports = null
         controlPlaneStartAttemptsRemaining = CONTROL_PLANE_START_ATTEMPTS
         startControlPlanesIfNeeded()
     }
@@ -1638,8 +1536,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         previousConfiguration?.let { previous ->
             cleanupRemovedProviderWidgets(previous, configuration)
+            if (!isSafeMode) {
+                runCatching { homeConfigStore.journalExternalEdit(previous, configuration) }
+            }
         }
         homeConfiguration = configuration
+        DikcizRuntimeState.publishSelection(configuration.selectedPageID, configuration.homePageID)
         syncAutomationService(configuration)
         if (configurationFileObservers.isNotEmpty()) {
             replaceConfigurationObservers(configuration)
@@ -1691,6 +1593,21 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             dikcizLogger.error("backup_recovery_failed", mapOf("error_class" to exception.javaClass.simpleName))
             throw HomeConfigException("Restore recovery needs attention. Current configuration has not been loaded.")
         }
+        if (homeConfigStore.hasSharedStorageAccess()) {
+            try {
+                homeConfigStore.recoverUndoJournal()?.let { notice ->
+                    dikcizLogger.warn("undo_recovery", mapOf("notice" to notice))
+                }
+            } catch (exception: Exception) {
+                dikcizLogger.error(
+                    "undo_recovery_failed",
+                    mapOf("error_class" to exception.javaClass.simpleName),
+                )
+                throw HomeConfigException(
+                    "Undo journal recovery needs attention. Current configuration has not been loaded.",
+                )
+            }
+        }
         val configuration = if (isSafeMode) {
             safeModeConfiguration(homeConfigStore.loadBundledConfiguration())
         } else {
@@ -1716,6 +1633,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      * rendered for this start.
      */
     private fun persistDefaultHomePageSelection(configuration: HomeConfiguration) {
+        DikcizRuntimeState.publishSelection(
+            configuration.selectedPageID, configuration.homePageID,
+        )
         if (isSafeMode) {
             return
         }
@@ -1783,15 +1703,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         configurePageIndicators(configuration, selectedPage)
         if (replaceSurfaces || previous?.launcherBackground != configuration.launcherBackground) {
             applyLauncherBackground(
-                configuration.launcherBackground
-                    ?: activeTheme?.launcherBackground
-                    ?: DikcizLauncherBackground(),
+                configuration.launcherBackground ?: DikcizLauncherBackground(),
+                explicit = configuration.launcherBackground != null,
             )
         }
         registerAutomationView(SEMANTIC_ID_HORIZONTAL_PAGE_INDICATOR, horizontalPageIndicator)
         registerAutomationView(SEMANTIC_ID_VERTICAL_PAGE_INDICATOR, verticalPageIndicator)
         registerAutomationView(SEMANTIC_ID_PAGE_SCROLL, pageScrollView)
-        registerStartupDismissIfVisible()
         showCachedPage(configuration, selectedPage)
         refreshDock()
         scheduleNeighborPageCache()
@@ -2074,17 +1992,30 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
-    private fun applyLauncherBackground(background: DikcizLauncherBackground) {
+    /**
+     * The home surface is transparent over the system wallpaper by
+     * default. Only an explicit configuration background paints it: a
+     * custom wallpaper file renders in the wallpaper layer, and an
+     * explicit colour (no wallpaper file) paints content and window.
+     * Theme background colours never paint the home surface; they
+     * belong to sheets, dialogs and widgets.
+     */
+    private fun applyLauncherBackground(
+        background: DikcizLauncherBackground,
+        explicit: Boolean = false,
+    ) {
         configurePageCanvas(widgetContainer)
-        // The window background is what shows before the first frame and
-        // while returning from another app. Matching it to the theme
-        // colour removes the black flash the inherited transparent
-        // LauncherTheme produced.
-        window.setBackgroundDrawable(ColorDrawable(Color.parseColor(background.color)))
-        launcherContent.setBackgroundColor(Color.parseColor(background.color))
-        val wallpaper = background.wallpaper ?: run {
+        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        launcherContent.setBackgroundColor(Color.TRANSPARENT)
+        val wallpaper = background.wallpaper
+        if (wallpaper == null) {
             launcherWallpaper.setImageDrawable(null)
             launcherWallpaper.visibility = View.GONE
+            if (explicit) {
+                val color = Color.parseColor(background.color)
+                window.setBackgroundDrawable(ColorDrawable(color))
+                launcherContent.setBackgroundColor(color)
+            }
             return
         }
         val wallpaperFile = File(homeConfigStore.wallpaperDirectory, wallpaper)
@@ -2098,7 +2029,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             )
             return
         }
-        launcherContent.setBackgroundColor(Color.TRANSPARENT)
         launcherWallpaper.setImageBitmap(bitmap)
         launcherWallpaper.visibility = View.VISIBLE
         dikcizLogger.debug(EVENT_LAUNCHER_BACKGROUND_RENDERED)
@@ -4133,7 +4063,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         decor.scaleY = APP_GROUP_PANEL_OPEN_SCALE
         decor.animate().scaleX(1f).scaleY(1f)
             .setDuration(APP_GROUP_PANEL_ANIMATION_MS)
-            .setInterpolator(startupBrandInterpolator)
+            .setInterpolator(decelerateInterpolator)
             .start()
     }
 
@@ -5036,7 +4966,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizAutomationControlPlane.TYPE_CONFIG_REPLACE -> replaceAutomationConfiguration(command)
             DikcizAutomationControlPlane.TYPE_CONFIG_SEED -> replaceAutomationConfiguration(command)
             DikcizAutomationControlPlane.TYPE_AUTOMATION_SERVICE_SYNC -> syncAutomationServiceThroughAutomation()
-            DikcizAutomationControlPlane.TYPE_RESET -> resetAutomationConfiguration()
+            DikcizAutomationControlPlane.TYPE_RESET -> resetAutomationConfiguration(command)
             DikcizAutomationControlPlane.TYPE_FIND -> findAutomationView(command)
             DikcizAutomationControlPlane.TYPE_HOME_GET -> automationHomeMap()
             DikcizAutomationControlPlane.TYPE_HTML_WIDGET_RENDERER_CRASH -> {
@@ -6826,8 +6756,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .put(KEY_TEXT, boundedAutomationText(text))
     }
 
-    private fun automationConfigurationDocument(): JSONObject =
-        JSONObject().put(KEY_CONFIG, homeConfigStore.configurationDocument(loadAutomationConfiguration()))
+    private fun automationConfigurationDocument(): JSONObject {
+        val document = homeConfigStore.configurationDocument(loadAutomationConfiguration())
+        return JSONObject().put(KEY_CONFIG, document)
+            .put("configRevision", DikcizCanonicalJson.structuralRevision(document))
+            .put("configFullRevision", DikcizCanonicalJson.fullRevision(document))
+    }
 
     private fun loadAutomationConfiguration(): HomeConfiguration {
         return try {
@@ -6850,7 +6784,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun replaceAutomationConfiguration(command: DikcizAutomationCommand): JSONObject {
         val document = command.request.getJSONObject(DikcizAutomationControlPlane.KEY_CONFIG)
         val configuration = try {
-            homeConfigStore.replaceConfigurationDocument(document)
+            homeConfigStore.replaceConfigurationDocument(
+                document,
+                DikcizUndoContext.fromActor(
+                    command.actor ?: DikcizActorContext.current(),
+                    command.type,
+                    expectedRevision = command.request.optString("expectedCurrentRevision")
+                        .takeIf { it.isNotEmpty() },
+                    allowWithoutUndo = command.request.optBoolean("allowWithoutUndo", false),
+                ),
+            )
+        } catch (exception: DikcizUndoException) {
+            throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty())
         } catch (exception: HomeConfigException) {
             dikcizLogger.warn(
                 EVENT_AUTOMATION_CONFIGURATION_REPLACE_REJECTED,
@@ -6869,10 +6814,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 EVENT_AUTOMATION_CONFIGURATION_REPLACED,
                 mapOf(FIELD_PAGE_COUNT to configuration.pages.size, FIELD_SAFE_MODE to true),
             )
+            val savedDocument = homeConfigStore.configurationDocument(configuration)
             return JSONObject()
                 .put("state", "saved_pending_restart")
                 .put(DikcizAutomationControlPlane.KEY_SAFE_MODE, true)
-                .put(KEY_CONFIG, homeConfigStore.configurationDocument(configuration))
+                .put(KEY_CONFIG, savedDocument)
+                .put("configRevision", DikcizCanonicalJson.structuralRevision(savedDocument))
+                .put("configFullRevision", DikcizCanonicalJson.fullRevision(savedDocument))
                 .put("inactiveUnitDetails", inactiveUnitDetails(configuration))
         }
         dikcizLogger.configure(configuration.logging)
@@ -6888,8 +6836,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
         // Saving never pins: replaced content that differs from its pin
         // is reported inactive for explicit owner activation.
+        val savedDocument = homeConfigStore.configurationDocument(configuration)
         return JSONObject()
-            .put(KEY_CONFIG, homeConfigStore.configurationDocument(configuration))
+            .put(KEY_CONFIG, savedDocument)
+            .put("configRevision", DikcizCanonicalJson.structuralRevision(savedDocument))
+            .put("configFullRevision", DikcizCanonicalJson.fullRevision(savedDocument))
             .put(DikcizAutomationControlPlane.KEY_SNAPSHOT, automationSnapshot())
             .put("inactiveUnitDetails", inactiveUnitDetails(configuration))
     }
@@ -6905,14 +6856,27 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         return JSONArray(details.map { it.toJson() })
     }
 
-    private fun resetAutomationConfiguration(): JSONObject {
+    private fun resetAutomationConfiguration(command: DikcizAutomationCommand): JSONObject {
         val configuration = try {
-            resetToBundledConfiguration()
+            resetToBundledConfiguration(
+                DikcizUndoContext.fromActor(
+                    command.actor ?: DikcizActorContext.current(),
+                    command.type,
+                    expectedRevision = command.request.optString("expectedCurrentRevision")
+                        .takeIf { it.isNotEmpty() },
+                    allowWithoutUndo = command.request.optBoolean("allowWithoutUndo", false),
+                ),
+            )
+        } catch (exception: DikcizUndoException) {
+            throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty())
         } catch (exception: HomeConfigException) {
             throw automationFailure(exception.message.orEmpty())
         }
+        val savedDocument = homeConfigStore.configurationDocument(configuration)
         return JSONObject()
-            .put(KEY_CONFIG, homeConfigStore.configurationDocument(configuration))
+            .put(KEY_CONFIG, savedDocument)
+            .put("configRevision", DikcizCanonicalJson.structuralRevision(savedDocument))
+            .put("configFullRevision", DikcizCanonicalJson.fullRevision(savedDocument))
             .put(DikcizAutomationControlPlane.KEY_SNAPSHOT, automationSnapshot())
     }
 
@@ -7743,6 +7707,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             mapOf(FIELD_PAGE_COUNT to updatedConfiguration.pages.size),
         )
         homeConfiguration = updatedConfiguration
+        DikcizRuntimeState.publishSelection(
+            updatedConfiguration.selectedPageID, updatedConfiguration.homePageID,
+        )
         val selectedPage = updatedConfiguration.selectedPage() ?: return false
         showCachedPage(updatedConfiguration, selectedPage)
         scheduleNeighborPageCache()
@@ -8712,7 +8679,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun isHomeGestureEnabled(): Boolean {
-        if (isSafeMode || isStartupBrandVisible || isConfigurationErrorVisible) {
+        if (isSafeMode || isConfigurationErrorVisible) {
             return false
         }
         if (homeConfiguration == null || appDrawer.isOpen) {
@@ -8735,18 +8702,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         cancellation.action = MotionEvent.ACTION_CANCEL
         super.dispatchTouchEvent(cancellation)
         cancellation.recycle()
-    }
-
-    private fun dismissStartupBrandOnTouch(event: MotionEvent): Boolean {
-        if (!isStartupBrandVisible || event.actionMasked != MotionEvent.ACTION_DOWN) {
-            return false
-        }
-        dismissStartupBrand()
-        dikcizLogger.info(
-            EVENT_STARTUP_BRAND_DISMISSED,
-            mapOf(FIELD_SOURCE to STARTUP_DISMISS_SOURCE_TOUCH),
-        )
-        return true
     }
 
     /**
@@ -10248,7 +10203,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun showFullDeviceAccessSetup() {
-        dismissStartupBrand()
         activeDialog?.dismiss()
         startTrackedActivity(DikcizDeviceAccessActivity.intent(this))
     }
@@ -10261,7 +10215,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             permissionRequests.clearPending(requirement)
             return
         }
-        dismissStartupBrand()
         val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.dikciz_permission_title)
             .setMessage(getString(R.string.dikciz_permission_message, getString(requirement.titleResourceID)))
@@ -11353,13 +11306,17 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun resetDikcizHome() {
         try {
-            resetToBundledConfiguration()
+            resetToBundledConfiguration(
+                DikcizUndoContext.fromActor(DikcizActor.ownerUi("settings"), "reset"),
+            )
+        } catch (exception: DikcizUndoException) {
+            Toast.makeText(this, exception.message, Toast.LENGTH_LONG).show()
         } catch (exception: HomeConfigException) {
             Toast.makeText(this, exception.message, Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun resetToBundledConfiguration(): HomeConfiguration {
+    private fun resetToBundledConfiguration(undo: DikcizUndoContext): HomeConfiguration {
         val previousConfiguration = try {
             homeConfigStore.loadOrCreate()
         } catch (exception: HomeConfigException) {
@@ -11371,7 +11328,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         dikcizLogger.info(EVENT_CONFIGURATION_RESET_STARTED)
         val resetConfiguration = try {
-            homeConfigStore.resetToBundledConfiguration(previousConfiguration)
+            homeConfigStore.resetToBundledConfiguration(previousConfiguration, undo)
         } catch (exception: HomeConfigException) {
             dikcizLogger.error(
                 EVENT_CONFIGURATION_RESET_FAILED,
@@ -13549,7 +13506,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         else -> currentPage.moveWidget(source.id, activeMove.targetCell)
                     }
                     val updated = current.replacePage(page.id) { updatedPage }
-                    homeConfigStore.save(updated)
+                    homeConfigStore.save(
+                        updated,
+                        DikcizUndoContext.fromActor(
+                            DikcizActor.ownerUi("widgetMove"), "widgetMove",
+                        ),
+                        knownBefore = current,
+                    )
                     val event = when {
                         swapID != null -> EVENT_WIDGET_CELLS_SWAPPED
                         components != null && combineTarget is AppGroupHomeWidget -> EVENT_APP_GROUP_MEMBER_ADDED
@@ -13688,9 +13651,27 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     EVENT_CONFIGURATION_SAVE_STARTED,
                     mapOf(FIELD_PAGE_COUNT to updated.pages.size),
                 )
-                homeConfigStore.save(updated)
+                homeConfigStore.save(
+                    updated,
+                    DikcizUndoContext.fromActor(
+                        DikcizActorContext.current()
+                            ?: DikcizActor.ownerUi("home"),
+                        DikcizAuditContext.current()?.commandType ?: "uiEdit",
+                    ),
+                    knownBefore = currentConfiguration,
+                )
                 updated
             }
+        } catch (exception: DikcizUndoException) {
+            dikcizLogger.error(
+                EVENT_CONFIGURATION_SAVE_FAILED,
+                mapOf(
+                    FIELD_ERROR_CLASS to exception.javaClass.simpleName,
+                    FIELD_ERROR_SUMMARY to exception.message.orEmpty(),
+                ),
+            )
+            Toast.makeText(this, exception.message, Toast.LENGTH_LONG).show()
+            return false
         } catch (exception: HomeConfigException) {
             dikcizLogger.error(
                 EVENT_CONFIGURATION_SAVE_FAILED,
@@ -13704,6 +13685,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         cleanupRemovedProviderWidgets(currentConfiguration, updatedConfiguration)
         homeConfiguration = updatedConfiguration
+        DikcizRuntimeState.publishSelection(
+            updatedConfiguration.selectedPageID, updatedConfiguration.homePageID,
+        )
         syncAutomationService(updatedConfiguration)
         if (configurationFileObservers.isNotEmpty()) {
             replaceConfigurationObservers(updatedConfiguration)
@@ -13861,7 +13845,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         isConfigurationErrorVisible = false
         automationViews.clear()
         providerAutomationViews.clear()
-        registerStartupDismissIfVisible()
         val bundledTheme = try {
             dikcizThemeStore.loadDefaultBundledTheme()
         } catch (exception: HomeConfigException) {
@@ -13872,7 +13855,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             null
         }
         val messageStyle = bundledTheme?.widgetStyle ?: DikcizStyle()
-        applyLauncherBackground(bundledTheme?.launcherBackground ?: DikcizLauncherBackground())
+        applyLauncherBackground(DikcizLauncherBackground())
         widgetContainer.removeAllViews()
         widgetContainer.addView(createThemedMessagePanel(messageStyle).apply {
             layoutParams = wholeGridLayoutParams()
@@ -14210,7 +14193,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private companion object {
-        private var hasShownStartupBrandInCurrentProcess = false
 
         const val APP_WIDGET_BIND_REQUEST_CODE = 2
         const val APP_WIDGET_CONFIGURATION_REQUEST_CODE = 3
@@ -14552,7 +14534,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val ASSISTANT_PACKAGE = "com.facebook.aura"
         const val DRAWER_SOURCE_CONTROL = "launcher_control"
         const val DRAWER_SOURCE_GESTURE = "home_gesture"
-        const val STARTUP_DISMISS_SOURCE_TOUCH = "touch"
         const val MAXIMUM_APP_CATALOGUE_ENTRIES = 512
         const val MAXIMUM_CATALOGUE_FILES = 512
         const val EVENT_PAGE_MANAGED = "page_managed"
@@ -14595,7 +14576,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val FIELD_DOCK_MODE = "dock_mode"
         const val FIELD_PAGE_INDICATOR_MODE = "page_indicator_mode"
         const val KEY_DOWNGRADE_WARNING = "downgradeWarning"
-        const val EVENT_STARTUP_BRAND_DISMISSED = "startup_brand_dismissed"
         const val EVENT_WIDGET_MOVE_ARMED = "widget_move_armed"
         const val MESSAGE_UNSUPPORTED_APP_ACTION = "app action is unsupported"
         const val SEMANTIC_ACTION_MOVE = "move"
@@ -14626,9 +14606,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val SEMANTIC_PAGE_SEARCH_QUERY = "launcher:page-search:query"
         const val SEMANTIC_PAGE_SEARCH_EMPTY = "launcher:page-search:empty"
         const val SEMANTIC_PAGE_SEARCH_PAGE_PREFIX = "launcher:page-search:page:"
-        const val SEMANTIC_STARTUP_DISMISS = "startup:dismiss"
-        const val SEMANTIC_STARTUP_MESSAGE = "startup:message"
-        const val SEMANTIC_STARTUP_VERSION = "startup:version"
         const val APP_SHORTCUT_BUTTON_ICON_GAP_DP = 8
         const val APP_SHORTCUT_ICON_LABEL_GAP_DP = 4
         const val APP_SHORTCUT_ICON_MAXIMUM_DP = 48
@@ -14654,12 +14631,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val COMMAND_SHEET_APP_ICON_GAP_DP = 8
         const val COMMAND_SHEET_APP_ICON_SIZE_DP = 32
         const val PAGE_ID_PREFIX = "page"
-        const val STARTUP_BRAND_ENTER_DURATION_MILLISECONDS = 360L
-        const val STARTUP_BRAND_EXIT_DURATION_MILLISECONDS = 280L
-        const val STARTUP_MESSAGE_COUNT = 5
-        const val STARTUP_MESSAGE_INTERVAL_MILLISECONDS = 1_000L
-        const val STARTUP_BRAND_VISIBLE_DURATION_MILLISECONDS = STARTUP_MESSAGE_COUNT * STARTUP_MESSAGE_INTERVAL_MILLISECONDS
-        const val STARTUP_BRAND_INITIAL_SCALE = 0.82F
         const val TRANSPARENT_OPACITY = 0F
         const val REASON_ACTIVITY_UNAVAILABLE = "activity_unavailable"
         const val REASON_COMPONENT_TOO_LONG = "component_too_long"

@@ -129,7 +129,10 @@ internal class HomeConfigStore(
                 htmlWidgetStates.needsMigration(page.id, widget.id)
             } }
         ) {
-            save(configuration)
+            save(
+                configuration,
+                DikcizUndoContext.system("htmlWidgetStateMigration", skipJournalReason = "migration"),
+            )
         }
         return configuration
     }
@@ -176,7 +179,10 @@ internal class HomeConfigStore(
                 )
             },
         )
-        save(migrated)
+        save(
+            migrated,
+            DikcizUndoContext.system("legacyWidgetMigration", skipJournalReason = "migration"),
+        )
         return migrated
     }
 
@@ -221,7 +227,10 @@ internal class HomeConfigStore(
     }
 
     private fun saveBundledStarter() {
-        save(loadBundledConfiguration())
+        save(
+            loadBundledConfiguration(),
+            DikcizUndoContext.system("bundledStarterSeed", skipJournalReason = "seed"),
+        )
         writeStarterIdentity(bundledStarterDigest(), isPristine = true)
     }
 
@@ -287,6 +296,7 @@ internal class HomeConfigStore(
 
     fun resetToBundledConfiguration(
         currentConfiguration: HomeConfiguration?,
+        undo: DikcizUndoContext,
     ): HomeConfiguration {
         requireSharedStorageAccess()
         val bundledConfiguration = loadBundledConfiguration()
@@ -309,7 +319,7 @@ internal class HomeConfigStore(
                 bundledAutomation = bundledConfiguration.automation,
             ),
         ) ?: bundledConfiguration
-        save(configuration)
+        save(configuration, undo, knownBefore = currentConfiguration)
         htmlWidgetLibrary.installBundledPackages()
         return configuration
     }
@@ -361,19 +371,32 @@ internal class HomeConfigStore(
         )
     }
 
-    fun save(configuration: HomeConfiguration) = withConfigurationLock {
-        // Saving never pins activation units (B1): an owner save must not
-        // silently activate units planted by another writer, and a
-        // scoped/script/widget/custom/migration save must never pin.
-        // Pinning is the explicit owner activation action naming units
-        // (DikcizActivationPins.activate via resourceControl
-        // target=activation, owner rule save, owner custom-app
-        // install/enable/open, or owner restore with
-        // activateAutomation=true).
-        saveStoredConfiguration(configuration)
+    /**
+     * The one structural-mutation choke point. [undo] is required with
+     * no default so every call site names its actor/command/origin
+     * (design §3.4): structural changes are journal-first two-phase
+     * (prepared pre-image fsynced before the tree write, then marked
+     * committed), CAS-checked when the context carries an expected
+     * revision, and refused with `undo_unavailable` when the
+     * pre-image exceeds the journal cap unless the owner explicitly
+     * allows proceeding without undo. Pure runtime-state churn
+     * (structural revision unchanged) writes without an entry.
+     * Seed/migration/staging saves pass a skip reason and never
+     * journal. Saving never pins activation units (B1).
+     */
+    fun save(
+        configuration: HomeConfiguration,
+        undo: DikcizUndoContext,
+        knownBefore: HomeConfiguration? = null,
+    ) = withConfigurationLock {
+        saveStoredConfiguration(configuration, undo, knownBefore)
     }
 
-    private fun saveStoredConfiguration(configuration: HomeConfiguration) {
+    private fun saveStoredConfiguration(
+        configuration: HomeConfiguration,
+        undo: DikcizUndoContext,
+        knownBefore: HomeConfiguration?,
+    ) {
         requireSharedStorageAccess()
         validateConfiguration(configuration)
         val serializedConfiguration = serializeConfiguration(configuration)
@@ -384,8 +407,178 @@ internal class HomeConfigStore(
             )
         }
         ensureConfigurationDirectory()
-        writeConfigurationTree(configuration)
+        if (storageRootOverride != null || undo.skipJournalReason != null) {
+            writeConfigurationTree(configuration)
+            markStarterSuperseded()
+            return
+        }
+        val afterDocument = JSONObject(serializedConfiguration)
+        val afterRevision = DikcizCanonicalJson.structuralRevision(afterDocument)
+        // Runtime churn fast path: caller knows the previous model and
+        // structure is unchanged, so no entry and no tree re-read.
+        if (knownBefore != null && undo.expectedRevision == null &&
+            DikcizCanonicalJson.structuralRevision(configurationDocument(knownBefore)) ==
+            afterRevision
+        ) {
+            writeConfigurationTree(configuration)
+            markStarterSuperseded()
+            DikcizUndo.suppressedExternalRevision = afterRevision
+            return
+        }
+        val beforeDocument = currentDocumentOrNull()
+        if (beforeDocument == null) {
+            if (undo.expectedRevision != null) {
+                throw DikcizUndoException(
+                    "revision_conflict",
+                    "Current configuration is unreadable; expected revision cannot be verified",
+                )
+            }
+            // First save, or a recovery save over an unreadable tree:
+            // no pre-image exists to journal. Proceed (recovery must
+            // not be blocked) and leave an audit trace of the gap.
+            val existedBefore = configurationFile.exists()
+            writeConfigurationTree(configuration)
+            markStarterSuperseded()
+            DikcizUndo.suppressedExternalRevision = afterRevision
+            if (existedBefore) {
+                DikcizAudit.recordSystemEvent("undoPreimageUnavailable", undo.commandType)
+            }
+            return
+        }
+        val beforeRevision = DikcizCanonicalJson.structuralRevision(beforeDocument)
+        if (undo.expectedRevision != null && undo.expectedRevision != beforeRevision) {
+            throw DikcizUndoException(
+                "revision_conflict",
+                "Configuration changed since the expected revision; re-read and retry",
+            )
+        }
+        if (beforeRevision == afterRevision) {
+            writeConfigurationTree(configuration)
+            markStarterSuperseded()
+            DikcizUndo.suppressedExternalRevision = afterRevision
+            return
+        }
+        val journal = DikcizUndo.attach(context.filesDir)
+        val entry = try {
+            journal.prepare(undo, beforeDocument, afterRevision)
+        } catch (exception: DikcizUndoException) {
+            if (exception.code == "undo_unavailable" && undo.owner && undo.allowWithoutUndo) {
+                null
+            } else {
+                throw exception
+            }
+        }
+        try {
+            writeConfigurationTree(configuration)
+        } catch (failure: Exception) {
+            // Partial tree possible: restore the pre-image immediately
+            // and mark recovered; if that fails, leave the prepared
+            // entry for startup recovery and surface the failure.
+            if (entry != null) {
+                val restored = runCatching {
+                    writeConfigurationTree(
+                        parseConfiguration(beforeDocument.toString(JSON_INDENTATION_SPACES)),
+                    )
+                }.isSuccess
+                if (restored) {
+                    runCatching {
+                        journal.mark(entry, DikcizUndoJournal.STATE_RECOVERED)
+                    }
+                    DikcizUndo.suppressedExternalRevision = beforeRevision
+                }
+            }
+            throw failure
+        }
         markStarterSuperseded()
+        DikcizUndo.suppressedExternalRevision = afterRevision
+        entry?.let { journal.mark(it, DikcizUndoJournal.STATE_COMMITTED) }
+    }
+
+    /** Expanded current document, or null when absent/unreadable. */
+    fun currentDocumentOrNull(): JSONObject? {
+        if (!configurationFile.isFile) return null
+        return runCatching {
+            configurationDocument(loadConfigurationTree())
+        }.getOrNull()
+    }
+
+    /**
+     * Startup crash recovery for prepared undo entries (design §3.4).
+     * Runs before the home renders: current == after marks committed,
+     * current == before marks aborted, anything else (including an
+     * unreadable mixed tree) restores the pre-image, marks recovered,
+     * sets the recovery notice and writes a system audit event. A
+     * failed restore throws so the caller enters its configuration
+     * error path instead of rendering a mixed tree.
+     */
+    fun recoverUndoJournal(): String? = withConfigurationLock {
+        if (storageRootOverride != null) return@withConfigurationLock null
+        val journal = DikcizUndo.attach(context.filesDir)
+        val prepared = journal.entries()
+            .filter { it.state == DikcizUndoJournal.STATE_PREPARED }
+            .sortedBy { it.at }
+        if (prepared.isEmpty()) return@withConfigurationLock null
+        var notice: String? = null
+        for (entry in prepared) {
+            val currentRevision = currentDocumentOrNull()
+                ?.let { DikcizCanonicalJson.structuralRevision(it) }
+            val decision = if (currentRevision == null) {
+                DikcizUndoJournal.STATE_RECOVERED
+            } else {
+                DikcizUndoJournal.recoveryDecision(entry, currentRevision)
+            }
+            when (decision) {
+                DikcizUndoJournal.STATE_COMMITTED ->
+                    journal.mark(entry, DikcizUndoJournal.STATE_COMMITTED)
+                DikcizUndoJournal.STATE_ABORTED ->
+                    journal.mark(entry, DikcizUndoJournal.STATE_ABORTED)
+                else -> {
+                    val preimage = journal.preimage(entry)
+                    val restored = parseConfiguration(
+                        preimage.toString(JSON_INDENTATION_SPACES),
+                    )
+                    writeConfigurationTree(restored)
+                    journal.mark(entry, DikcizUndoJournal.STATE_RECOVERED)
+                    DikcizUndo.suppressedExternalRevision = entry.beforeRevision
+                    notice = "Recovered configuration from undo journal entry " +
+                        entry.undoId + " (" + entry.commandType + " by " +
+                        entry.actorLabel + "); the interrupted change was rolled back."
+                    DikcizAudit.recordSystemEvent("undoRecovery", entry.commandType)
+                }
+            }
+        }
+        if (notice != null) DikcizUndo.recoveryNotice = notice
+        notice
+    }
+
+    /**
+     * Journal an external-file edit observed on reload: the previously
+     * loaded configuration is the pre-image. Internal saves set the
+     * suppressed revision so their own reload is not double-journaled.
+     * Activation pins are untouched: journaling never reactivates.
+     */
+    fun journalExternalEdit(
+        previous: HomeConfiguration,
+        current: HomeConfiguration,
+    ) {
+        if (storageRootOverride != null) return
+        val beforeDocument = configurationDocument(previous)
+        val afterRevision = DikcizCanonicalJson.structuralRevision(
+            configurationDocument(current),
+        )
+        val beforeRevision = DikcizCanonicalJson.structuralRevision(beforeDocument)
+        if (beforeRevision == afterRevision) return
+        if (afterRevision == DikcizUndo.suppressedExternalRevision) return
+        DikcizUndo.attach(context.filesDir).appendCommitted(
+            DikcizUndoContext(
+                actorLabel = "externalFile:config",
+                actorKind = "externalFile",
+                commandType = "externalEdit",
+                summary = "External configuration file edit",
+            ),
+            beforeDocument,
+            afterRevision,
+        )
     }
 
     /**
@@ -505,7 +698,10 @@ internal class HomeConfigStore(
         return configuration
     }
 
-    fun replaceConfigurationDocument(document: JSONObject): HomeConfiguration {
+    fun replaceConfigurationDocument(
+        document: JSONObject,
+        undo: DikcizUndoContext,
+    ): HomeConfiguration {
         requireSharedStorageAccess()
         val serializedConfiguration = document.toString(JSON_INDENTATION_SPACES)
         if (serializedConfiguration.toByteArray(StandardCharsets.UTF_8).size > MAXIMUM_CONFIGURATION_DOCUMENT_BYTES) {
@@ -514,7 +710,7 @@ internal class HomeConfigStore(
             )
         }
         val configuration = parseConfiguration(serializedConfiguration)
-        save(configuration)
+        save(configuration, undo)
         return configuration
     }
 

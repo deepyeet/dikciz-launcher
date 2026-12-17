@@ -291,6 +291,12 @@ internal enum class DikcizAutomationActionCapability(
     CommandDataWriteLocation("commandDataWrite.location"),
     CommandDataWriteNotifications("commandDataWrite.notifications"),
     CommandDataWriteSearchOwner("commandDataWrite.searchOwner"),
+    // T1b foundations: new buckets get their own grants so no existing
+    // script grant silently widens (G1).
+    CommandCapabilities("commandCapabilities"),
+    CommandDataReadState("commandDataRead.state"),
+    CommandDataReadPresence("commandDataRead.presence"),
+    CommandWake("commandWake"),
     ;
 
     companion object {

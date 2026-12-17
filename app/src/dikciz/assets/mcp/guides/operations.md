@@ -1,6 +1,6 @@
 # Activity and recovery
 
-Use dikciz_activity_read for persistent command metadata. Filter by exact actor or outcome and follow offset/hasMore. The problem outcome filter includes rejected, failed and interrupted work. Interrupted work has an unknown outcome; never replay uncertain writes automatically.
+Use dikciz_activity_read for persistent command metadata joined with audit digest, authorizedBy and hash-chain fields. Filter by exact actor, outcome, command or since/until and follow offset/hasMore; verifyChain=true verifies the returned page and prune checkpoint. Denied attempts coalesce into chained summaries plus live unfinalised aggregates. The problem outcome filter includes rejected, failed and interrupted work. Interrupted work has an unknown outcome; never replay uncertain writes automatically.
 
 The dikciz_resource_usage tool reports process measurements and executor-thread CPU by caller, with explicit attribution limits. The dikciz_resource_control tool disables future Lua deliveries by scriptId. Use dedicated chat, recording, shell or job stop operations where possible. The dikciz_activity_cancel tool requests best-effort interruption by activityId and never rolls back effects.
 

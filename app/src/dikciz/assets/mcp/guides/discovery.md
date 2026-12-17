@@ -11,3 +11,5 @@ WebSocket and plain HTTP use `{ "requestId": "<UUID>", "type": "<command>", ...f
 Use fresh `snapshot` results after UI changes. Semantic IDs and Accessibility snapshots describe a particular screen. Verify a resulting state before continuing a dependent operation. For delayed operations such as APK installation and restart, poll the documented completion signal.
 
 [UI guide](dikciz://docs/guides/ui). [Permissions](dikciz://docs/guides/permissions).
+
+With an explicit `command.capabilities` grant, `dikciz_capabilities` reports the caller's own grants, callable feature registry and tools from a per-actor allowlist; it is not a baseline tool. `dikciz_state_snapshot`/`dikciz_state_diff` capture grant-filtered, actor-bound state sections for change detection. Configuration carries structural/full canonical revisions; `dikciz_config_diff` previews document changes by stable ID, and `dikciz_undo_list`/`dikciz_undo_preview`/`dikciz_undo_apply` expose the journaled pre-images (apply needs confirm plus mandatory expectedCurrentRevision CAS).

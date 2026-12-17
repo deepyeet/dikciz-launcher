@@ -85,6 +85,34 @@ internal object DikcizRemoteCapabilities {
         return allowed.any { it.matches(request) }
     }
 
+    /**
+     * The explicit grant that authorises this request, for audit
+     * `authorizedBy`: the most specific matching entry (most
+     * selectors, then lowest ID) so the answer is deterministic.
+     * Content batches may need several entries; all are named.
+     */
+    fun authorizingGrants(access: DikcizRemoteAccess, type: String, request: JSONObject?): List<String> {
+        val allowed = byCommand[type].orEmpty().filter { it.id in access.permissions }
+        if (allowed.isEmpty()) return emptyList()
+        val operations = request?.optJSONArray("operations")
+        if (operations != null && type == "contentBatch" && operations.length() > 0) {
+            val grants = sortedSetOf<String>()
+            for (position in 0 until operations.length()) {
+                val single = JSONObject(request.toString())
+                    .put("operations", JSONArray().put(operations.get(position)))
+                val match = allowed.filter { it.matches(single) }
+                    .sortedWith(compareByDescending<Entry> { it.selectors.size }.thenBy { it.id })
+                    .firstOrNull() ?: return emptyList()
+                grants += match.id
+            }
+            return grants.toList()
+        }
+        val match = allowed.filter { it.matches(request) }
+            .sortedWith(compareByDescending<Entry> { it.selectors.size }.thenBy { it.id })
+            .firstOrNull() ?: return emptyList()
+        return listOf(match.id)
+    }
+
     fun forCommand(type: String) = JSONArray(byCommand[type].orEmpty().map(Entry::document))
 
     fun filterSchema(type: String, schema: JSONObject, access: DikcizRemoteAccess) {

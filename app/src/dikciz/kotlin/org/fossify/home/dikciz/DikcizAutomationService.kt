@@ -208,6 +208,9 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
         DikcizOperations.attach(applicationContext)
         DikcizEventJournal.attach(applicationContext)
         DikcizBackups.attach(applicationContext)
+        if (homeConfigStore.hasSharedStorageAccess()) {
+            runCatching { homeConfigStore.recoverUndoJournal() }
+        }
         if (recoveringPackageUpdate) {
             // Promote before Home queues heavy startup on this same main thread.
             logger.info(EVENT_PACKAGE_UPDATE_FOREGROUND_READY)

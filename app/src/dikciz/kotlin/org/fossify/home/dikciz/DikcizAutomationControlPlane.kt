@@ -340,6 +340,7 @@ internal class DikcizAutomationControlPlane(
             return
         }
         if (!remoteAccessAuth.acceptsAuthorization(client.authorization)) {
+            DikcizAudit.noteUnauthenticated("websocket")
             logger.warn(
                 EVENT_COMMAND_REJECTED,
                 mapOf(FIELD_CLIENT_ID to client.id, FIELD_REASON to ERROR_REMOTE_AUTH_REQUIRED),
@@ -360,7 +361,7 @@ internal class DikcizAutomationControlPlane(
             val response = if (!client.hasCompletedHello) {
                 handleHello(client, request, requestID)
             } else {
-                handleCommand(request, requestID, client.authorization, remote = true)
+                handleCommand(request, requestID, client.authorization, remote = true, transport = "websocket")
             }
             val afterWrite: (() -> Unit)? = if (isEstablishedCommand &&
                 request.optString(KEY_TYPE) in DikcizDeviceInspection.RESPONSE_COMMAND_TYPES
@@ -406,7 +407,7 @@ internal class DikcizAutomationControlPlane(
     }
 
     private fun handleShellStream(client: ClientConnection, rawRequest: JSONObject, requestID: String) {
-        DikcizOperations.trace(rawRequest, client.access, remote = true) {
+        DikcizOperations.trace(rawRequest, client.access, remote = true, transport = "websocket") {
             handleTrackedShellStream(client, rawRequest, requestID)
         }
     }
@@ -511,7 +512,7 @@ internal class DikcizAutomationControlPlane(
             .toString()
     }
 
-    internal fun executeLocalCommand(request: JSONObject, authorization: String? = null, readOnly: Boolean = false, remote: Boolean = false, verifiedAccess: DikcizRemoteAccess? = null, actor: DikcizActor? = null): String {
+    internal fun executeLocalCommand(request: JSONObject, authorization: String? = null, readOnly: Boolean = false, remote: Boolean = false, verifiedAccess: DikcizRemoteAccess? = null, actor: DikcizActor? = null, transport: String = if (remote) "remote" else "local"): String {
         val requestID = request.opt(KEY_REQUEST_ID) as? String
         if (requestID == null || !isValidRequestID(requestID)) {
             return errorResponse(null, ERROR_VALIDATION_FAILED, MESSAGE_INVALID_REQUEST_ID)
@@ -522,7 +523,7 @@ internal class DikcizAutomationControlPlane(
         )
         logger.debug(EVENT_COMMAND_RECEIVED, fields)
         return try {
-            val response = handleCommand(request, requestID, authorization, readOnly, remote, verifiedAccess, actor)
+            val response = handleCommand(request, requestID, authorization, readOnly, remote, verifiedAccess, actor, transport)
             publishCommandCompletion(requestID, request, OUTCOME_SUCCEEDED)
             logger.info(EVENT_COMMAND_COMPLETED, fields)
             response
@@ -545,9 +546,10 @@ internal class DikcizAutomationControlPlane(
         remote: Boolean = false,
         verifiedAccess: DikcizRemoteAccess? = null,
         actor: DikcizActor? = null,
+        transport: String = if (remote) "remote" else "local",
     ): String {
         val access = verifiedAccess ?: if (remote) remoteAccessAuth.resolve(authorization) else null
-        return DikcizOperations.trace(rawRequest, access, remote) {
+        return DikcizOperations.trace(rawRequest, access, remote, transport) {
             // Explicit actor propagation: remote callers get their token
             // actor here, not whatever a previous thread-local held.
             DikcizActorContext.withActor(actor ?: access?.let(DikcizActor::token)) {
@@ -904,6 +906,24 @@ internal class DikcizAutomationControlPlane(
         }
     }
 
+    private fun validateRevisionFields(request: JSONObject) {
+        if (request.has(KEY_EXPECTED_REVISION) &&
+            !DikcizCanonicalJson.isRevision(request.optString(KEY_EXPECTED_REVISION))
+        ) {
+            throw DikcizAutomationRequestException(
+                ERROR_VALIDATION_FAILED,
+                "expectedCurrentRevision must be a sha256: revision",
+            )
+        }
+        if (request.has(KEY_ALLOW_WITHOUT_UNDO) &&
+            request.opt(KEY_ALLOW_WITHOUT_UNDO) !is Boolean
+        ) {
+            throw DikcizAutomationRequestException(
+                ERROR_VALIDATION_FAILED, "allowWithoutUndo must be boolean",
+            )
+        }
+    }
+
     private fun validateCommand(request: JSONObject, commandType: String) {
         if (commandType in DikcizNativeCommands.FIELDS) {
             DikcizNativeCommands.validate(commandType, request, true)
@@ -976,7 +996,12 @@ internal class DikcizAutomationControlPlane(
 
             TYPE_CONFIG_REPLACE,
             TYPE_CONFIG_SEED,
-            -> request.requireObject(KEY_CONFIG)
+            -> {
+                request.requireObject(KEY_CONFIG)
+                validateRevisionFields(request)
+            }
+
+            TYPE_RESET -> validateRevisionFields(request)
 
             TYPE_WAIT_FOR -> {
                 request.requireBoundedString(KEY_SEMANTIC_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
@@ -1211,6 +1236,7 @@ internal class DikcizAutomationControlPlane(
             if (parsedHeaders.hasDuplicateAuthorization ||
                 !remoteAccessAuth.acceptsAuthorization(headers[HEADER_AUTHORIZATION])
             ) {
+                DikcizAudit.noteUnauthenticated("websocket")
                 writeUnauthorizedResponse()
                 throw DikcizAutomationRequestException(ERROR_REMOTE_AUTH_REQUIRED, MESSAGE_REMOTE_AUTH_REQUIRED)
             }
@@ -1645,6 +1671,8 @@ internal class DikcizAutomationControlPlane(
         const val KEY_CODE = "code"
         const val KEY_COMMAND = "command"
         const val KEY_CONFIG = "config"
+        const val KEY_EXPECTED_REVISION = "expectedCurrentRevision"
+        const val KEY_ALLOW_WITHOUT_UNDO = "allowWithoutUndo"
         const val KEY_DELTA_Y = "deltaY"
         const val KEY_EVENT = "event"
         const val KEY_FIELDS = "fields"
@@ -1873,8 +1901,8 @@ internal class DikcizAutomationControlPlane(
             TYPE_ACCESSIBILITY_ACTION to ACCESSIBILITY_ACTION_REQUIRED_KEYS + KEY_TEXT,
             TYPE_SNAPSHOT to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_CONFIG_GET to setOf(KEY_REQUEST_ID, KEY_TYPE),
-            TYPE_CONFIG_REPLACE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_CONFIG),
-            TYPE_CONFIG_SEED to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_CONFIG),
+            TYPE_CONFIG_REPLACE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_CONFIG, KEY_EXPECTED_REVISION, KEY_ALLOW_WITHOUT_UNDO),
+            TYPE_CONFIG_SEED to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_CONFIG, KEY_EXPECTED_REVISION, KEY_ALLOW_WITHOUT_UNDO),
             TYPE_AUTOMATION_SERVICE_SYNC to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_AUTOMATION_STATUS to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_AUTOMATION_TRIGGER to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_SCRIPT_ID),
@@ -1890,7 +1918,7 @@ internal class DikcizAutomationControlPlane(
             TYPE_REMOTE_AUTH_ENABLE to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_REMOTE_AUTH_DISABLE to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_SCRIPT_LOGS to setOf(KEY_REQUEST_ID, KEY_TYPE),
-            TYPE_RESET to setOf(KEY_REQUEST_ID, KEY_TYPE),
+            TYPE_RESET to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_EXPECTED_REVISION, KEY_ALLOW_WITHOUT_UNDO),
             TYPE_FIND to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_SEMANTIC_ID),
             TYPE_TAP to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_SEMANTIC_ID),
             TYPE_LONG_PRESS to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_SEMANTIC_ID),

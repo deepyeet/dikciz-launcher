@@ -22,8 +22,6 @@ internal object DikcizOperations {
     const val TYPE_CANCEL = "activityCancel"
     const val TYPE_CONTROL = "resourceControl"
     private var application: android.app.Application? = null
-    private const val MAXIMUM_ROWS = 10000
-    private const val RETENTION_MILLISECONDS = 7L * 24 * 60 * 60 * 1000
     private const val MINUTE_MILLISECONDS = 60000L
     private const val NANOS_PER_MILLISECOND = 1000000L
     private var store: Store? = null
@@ -39,7 +37,18 @@ internal object DikcizOperations {
         store = Store(context.applicationContext)
         metrics = DikcizSystemMetrics(context.applicationContext)
         DikcizAutomationDebugger.attach(context)
-        database().execSQL("UPDATE activity SET outcome = 'interrupted', outcome_known = 0 WHERE outcome = 'running'")
+        DikcizAudit.attach(context)
+        DikcizUndo.attach(context.filesDir)
+        DikcizPresence.attach(context)
+        if (DikcizAudit.available()) {
+            // R5 reconciliation replaces the blind running-row update:
+            // audit-finalised outcomes apply first, crashed commands
+            // finalise interrupted into the chain in start order, and
+            // pre-audit rows get one chained gap record.
+            runCatching { DikcizAudit.reconcile(database()) }
+        } else {
+            database().execSQL("UPDATE activity SET outcome = 'interrupted', outcome_known = 0 WHERE outcome = 'running'")
+        }
     }
 
     fun currentActor(): String? = actor.get()
@@ -53,7 +62,13 @@ internal object DikcizOperations {
         return try { action() } finally { actor.set(previous) }
     }
 
-    fun <T> trace(request: JSONObject, access: DikcizRemoteAccess?, remote: Boolean, action: () -> T): T {
+    fun <T> trace(
+        request: JSONObject,
+        access: DikcizRemoteAccess?,
+        remote: Boolean,
+        transport: String = if (remote) "remote" else "local",
+        action: () -> T,
+    ): T {
         if (store == null) return action()
         val type = request.optString("type")
         if ((type !in DikcizAutomationControlPlane.COMMAND_KEYS && type !in setOf(DikcizShellStreams.TYPE_START, DikcizShellStreams.TYPE_STOP)) ||
@@ -61,23 +76,35 @@ internal object DikcizOperations {
         val id = UUID.randomUUID().toString()
         val source = access?.id ?: actor.get() ?: if (remote) "remote-owner" else "local-owner"
         val started = SystemClock.elapsedRealtime()
+        val startedAt = System.currentTimeMillis()
         val cpu = Debug.threadCpuTimeNanos()
+        val mutating = isMutation(type, request)
+        val parent = DikcizAuditContext.current()
         synchronized(this) {
             prune()
             database().insertOrThrow("activity", null, ContentValues().apply {
                 put("id", id); put("request_id", request.optString("requestId").take(MAXIMUM_ACTOR))
                 put("actor", source); put("actor_name", access?.name ?: source); put("command", type)
-                put("mutating", if (isMutation(type, request)) 1 else 0); put("started", System.currentTimeMillis())
+                put("mutating", if (mutating) 1 else 0); put("started", startedAt)
                 put("duration", 0); put("cpu", 0); put("outcome", "running"); put("outcome_known", 0)
             })
+            // Audit intent at command start (R5 ordering): intent,
+            // then finalisation, then the operations outcome update,
+            // then the opsApplied marker.
+            DikcizAudit.intent(
+                id, source, type, request,
+                parent?.activityId ?: DikcizActorContext.current()?.parent,
+                mutating, startedAt,
+            )
         }
         val span = DikcizAutomationDebugger.begin("command", type)
         running[id] = Thread.currentThread()
         var outcome = "failed"
         var code: String? = null
         var known = false
+        val frame = DikcizAuditContext.Frame(id, type)
         try {
-            val result = action()
+            val result = DikcizAuditContext.withFrame(frame, action)
             outcome = "completed"
             known = true
             return result
@@ -89,13 +116,37 @@ internal object DikcizOperations {
         } finally {
             synchronized(this) {
                 val cancelled = cancellationRequested.remove(id)
-                database().update("activity", ContentValues().apply {
-                    put("duration", (SystemClock.elapsedRealtime() - started).coerceAtLeast(0))
-                    put("cpu", ((Debug.threadCpuTimeNanos() - cpu) / NANOS_PER_MILLISECOND).coerceAtLeast(0))
-                    put("outcome", if (cancelled && !known) "interrupted" else outcome)
-                    put("outcome_known", if (known) 1 else 0)
-                    put("code", code)
-                }, "id = ?", arrayOf(id))
+                val finalOutcome = if (cancelled && !known) "interrupted" else outcome
+                val duration = (SystemClock.elapsedRealtime() - started).coerceAtLeast(0)
+                if (finalOutcome == "rejected" && code == "remote_auth_required" &&
+                    access == null
+                ) {
+                    // Unauthenticated attempts never get per-request
+                    // rows: aggregate counter only (§3.3).
+                    DikcizAudit.discardIntent(id)
+                    DikcizAudit.noteUnauthenticated(transport)
+                    database().delete("activity", "id = ?", arrayOf(id))
+                } else {
+                    val chained = DikcizAudit.finalise(
+                        id, finalOutcome, known, code,
+                        if (finalOutcome == "rejected") null else frame.authorizedBy,
+                        duration,
+                    )
+                    if (!chained) {
+                        // Coalesced denial repeat: the aggregate carries
+                        // the count; no per-request operations row.
+                        database().delete("activity", "id = ?", arrayOf(id))
+                    } else {
+                        database().update("activity", ContentValues().apply {
+                            put("duration", duration)
+                            put("cpu", ((Debug.threadCpuTimeNanos() - cpu) / NANOS_PER_MILLISECOND).coerceAtLeast(0))
+                            put("outcome", finalOutcome)
+                            put("outcome_known", if (known) 1 else 0)
+                            put("code", code)
+                        }, "id = ?", arrayOf(id))
+                        DikcizAudit.markOpsApplied(id)
+                    }
+                }
                 running.remove(id)
             }
             DikcizAutomationDebugger.finish(span, outcome, code)
@@ -208,9 +259,15 @@ internal object DikcizOperations {
                 if (configuration.scripts.none { it.id == id }) {
                     DikcizNativeCommands.failure("native_record_not_found", "Script not found")
                 }
-                configStore.save(configuration.copy(scripts = configuration.scripts.map {
-                    if (it.id == id) it.copy(enabled = false) else it
-                }))
+                configStore.save(
+                    configuration.copy(scripts = configuration.scripts.map {
+                        if (it.id == id) it.copy(enabled = false) else it
+                    }),
+                    DikcizUndoContext.fromActor(
+                        actor ?: DikcizActorContext.current(), TYPE_CONTROL,
+                    ),
+                    knownBefore = configuration,
+                )
             } else {
                 val pageId = request.optString("pageId")
                 if (pageId.isBlank()) DikcizNativeCommands.invalid("Widget control requires pageId")
@@ -219,11 +276,17 @@ internal object DikcizOperations {
                 if (page.widgets.none { it.id == id && it is HtmlHomeWidget }) {
                     DikcizNativeCommands.failure("native_record_not_found", "HTML widget not found on this page")
                 }
-                configStore.save(configuration.copy(pages = configuration.pages.map { existing ->
-                    if (existing.id != pageId) existing else existing.copy(widgets = existing.widgets.map {
-                        if (it.id == id && it is HtmlHomeWidget) it.copy(enabled = false) else it
-                    })
-                }))
+                configStore.save(
+                    configuration.copy(pages = configuration.pages.map { existing ->
+                        if (existing.id != pageId) existing else existing.copy(widgets = existing.widgets.map {
+                            if (it.id == id && it is HtmlHomeWidget) it.copy(enabled = false) else it
+                        })
+                    }),
+                    DikcizUndoContext.fromActor(
+                        actor ?: DikcizActorContext.current(), TYPE_CONTROL,
+                    ),
+                    knownBefore = configuration,
+                )
             }
         }
         return JSONObject().put("target", target).put("id", id).put("enabled", false).put("state", "disabled")
@@ -305,33 +368,82 @@ internal object DikcizOperations {
         prune()
         val clauses = mutableListOf<String>()
         val args = mutableListOf<String>()
-        for ((key, column) in mapOf("actor" to "actor", "outcome" to "outcome")) {
+        for ((key, column) in mapOf("actor" to "actor", "outcome" to "outcome", "command" to "command")) {
             if (request.has(key)) {
                 if (key == "outcome" && request.getString(key) == "problem") {
                     clauses.add("outcome IN ('failed', 'rejected', 'interrupted')")
                 } else { clauses.add("$column = ?"); args.add(request.getString(key)) }
             }
         }
+        if (request.has("since")) {
+            clauses.add("started >= ?")
+            args.add(request.getLong("since").toString())
+        }
+        if (request.has("until")) {
+            clauses.add("started <= ?")
+            args.add(request.getLong("until").toString())
+        }
         if (request.optBoolean("mutatingOnly", false)) clauses.add("mutating = 1")
         val where = if (clauses.isEmpty()) "" else " WHERE " + clauses.joinToString(" AND ")
         val db = database()
-        val total = db.rawQuery("SELECT COUNT(*) FROM activity$where", args.toTypedArray()).use { it.moveToFirst(); it.getInt(0) }
+        val opsTotal = db.rawQuery("SELECT COUNT(*) FROM activity$where", args.toTypedArray()).use { it.moveToFirst(); it.getInt(0) }
         val limit = request.optInt("limit", DikcizNativeCommands.DEFAULT_LIMIT)
         val offset = request.optInt("offset", 0)
-        val rows = JSONArray()
-        db.rawQuery("SELECT id, request_id, actor, command, started, duration, cpu, outcome, outcome_known, code, actor_name, mutating FROM activity$where ORDER BY started DESC, rowid DESC LIMIT ? OFFSET ?",
-            (args + listOf(limit.toString(), offset.toString())).toTypedArray()).use { cursor ->
-            while (cursor.moveToNext()) rows.put(JSONObject()
+        val items = mutableListOf<JSONObject>()
+        // Fetch enough ops rows to merge denial summaries/aggregates
+        // into the same ordering before paging.
+        db.rawQuery("SELECT id, request_id, actor, command, started, duration, cpu, outcome, outcome_known, code, actor_name, mutating FROM activity$where ORDER BY started DESC, rowid DESC LIMIT ?",
+            (args + listOf((offset + limit).toString())).toTypedArray()).use { cursor ->
+            while (cursor.moveToNext()) items += JSONObject()
                 .put("id", cursor.getString(0)).put("requestId", cursor.getString(1))
                 .put("actor", cursor.getString(2)).put("command", cursor.getString(3))
                 .put("startedAt", cursor.getLong(4)).put("durationMilliseconds", cursor.getLong(5))
                 .put("executorThreadCpuMilliseconds", cursor.getLong(6)).put("outcome", cursor.getString(7))
                 .put("outcomeKnown", cursor.getInt(8) == 1).put("code", cursor.getString(9) ?: JSONObject.NULL)
                 .put("actorName", cursor.getString(10)).put("mutating", cursor.getInt(11) == 1)
-                .put("cancellationRequested", cursor.getString(0) in cancellationRequested))
+                .put("cancellationRequested", cursor.getString(0) in cancellationRequested)
         }
-        return JSONObject().put("items", rows).put("total", total).put("offset", offset).put("limit", limit)
-            .put("hasMore", offset.toLong() + limit < total).put("retentionDays", 7).put("maximumRecords", MAXIMUM_ROWS)
+        val auditRows = DikcizAudit.rowsFor(items.map { it.getString("id") })
+        for (item in items) {
+            val audit = auditRows[item.getString("id")]
+            if (audit == null) {
+                item.put("auditAvailable", false)
+            } else {
+                val fields = audit.auditFields()
+                fields.keys().forEach { key -> item.put(key, fields.get(key)) }
+            }
+        }
+        val outcomeFilter = request.optString("outcome")
+        val denialItems = if (outcomeFilter.isEmpty() || outcomeFilter in setOf("rejected", "problem")) {
+            DikcizAudit.denialItems(
+                actor = request.optString("actor").takeIf { it.isNotEmpty() },
+                command = request.optString("command").takeIf { it.isNotEmpty() },
+                since = if (request.has("since")) request.getLong("since") else null,
+                until = if (request.has("until")) request.getLong("until") else null,
+            ).filter { !request.optBoolean("mutatingOnly", false) || it.optBoolean("mutating") }
+        } else {
+            emptyList()
+        }
+        val merged = (items + denialItems)
+            .sortedByDescending { it.optLong("startedAt") }
+        val page = merged.drop(offset).take(limit)
+        val total = opsTotal + denialItems.size
+        val retention = DikcizAudit.retention()
+        val result = JSONObject().put("items", JSONArray(page)).put("total", total)
+            .put("offset", offset).put("limit", limit)
+            .put("hasMore", offset.toLong() + limit < total)
+            .put("retentionDays", retention.retentionDays)
+            .put("maximumRecords", retention.maximumRecords)
+            .put("auditAvailable", DikcizAudit.available())
+            .put("chainHead", DikcizAudit.chainHead())
+            .put("checkpoint", DikcizAudit.checkpoint() ?: JSONObject.NULL)
+        if (request.optBoolean("verifyChain", false)) {
+            val pageIds = page.mapNotNull { it.optString("id").takeIf { id -> id.isNotEmpty() } }
+            result.put("chainVerification", DikcizAudit.verify(
+                DikcizAudit.rowsFor(pageIds).values,
+            ))
+        }
+        return result
     }
 
     private fun resources(): JSONObject {
@@ -380,8 +492,34 @@ internal object DikcizOperations {
     }
 
     private fun prune() {
-        database().delete("activity", "started < ? AND outcome != 'running'", arrayOf((System.currentTimeMillis() - RETENTION_MILLISECONDS).toString()))
-        database().execSQL("DELETE FROM activity WHERE rowid IN (SELECT rowid FROM activity WHERE outcome != 'running' ORDER BY started DESC, rowid DESC LIMIT -1 OFFSET ?)", arrayOf(MAXIMUM_ROWS))
+        val retention = DikcizAudit.retention()
+        val cutoff = System.currentTimeMillis() -
+            retention.retentionDays * 24L * 60 * 60 * 1000
+        if (DikcizAudit.available()) {
+            // Coordinated prune (§3.3): audit prefix + checkpoint
+            // first, then the matching operations rows. Operations
+            // rows with no audit row (pre-audit history) prune by age.
+            val prunedIds = DikcizAudit.prune()
+            for (chunk in prunedIds.chunked(400)) {
+                val placeholders = chunk.joinToString(",") { "?" }
+                database().delete("activity", "id IN ($placeholders)", chunk.toTypedArray())
+            }
+            val expired = mutableListOf<String>()
+            database().rawQuery(
+                "SELECT id FROM activity WHERE started < ? AND outcome != 'running' " +
+                    "ORDER BY started LIMIT 5000",
+                arrayOf(cutoff.toString()),
+            ).use { cursor -> while (cursor.moveToNext()) expired += cursor.getString(0) }
+            val audited = DikcizAudit.rowsFor(expired).keys
+            val unaudited = expired.filter { it !in audited }
+            for (chunk in unaudited.chunked(400)) {
+                val placeholders = chunk.joinToString(",") { "?" }
+                database().delete("activity", "id IN ($placeholders)", chunk.toTypedArray())
+            }
+            return
+        }
+        database().delete("activity", "started < ? AND outcome != 'running'", arrayOf(cutoff.toString()))
+        database().execSQL("DELETE FROM activity WHERE rowid IN (SELECT rowid FROM activity WHERE outcome != 'running' ORDER BY started DESC, rowid DESC LIMIT -1 OFFSET ?)", arrayOf(retention.maximumRecords))
     }
 
     private fun database() = requireNotNull(store) { "Activity storage is not attached" }.writableDatabase
@@ -414,8 +552,23 @@ internal object DikcizOperations {
     private fun integer(minimum: Int, maximum: Int) = JSONObject().put("type", "integer").put("minimum", minimum).put("maximum", maximum)
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(TYPE_READ, "dikciz_activity_read",
-            "Read persistent command metadata without arguments or payloads. Requires the matching explicit operation grant for scoped remote clients. Includes actor, request ID, duration and completed/rejected/failed/interrupted/running state. Interrupted outcomes may be unknown. Seven-day retention and bounded pagination.",
-            mapOf("limit" to integer(1, 200), "offset" to integer(0, 1000000), "actor" to text(MAXIMUM_ACTOR), "outcome" to text(32), "mutatingOnly" to JSONObject().put("type", "boolean").put("default", false))),
+            "Read persistent command metadata without arguments or payloads, joined with audit fields " +
+                "(argumentsDigest, digestEpoch, authorizedBy, parentActivityId, seq/prevHash/rowHash, auditKind) " +
+                "when available. Filters: actor, outcome, command, since/until epoch milliseconds, mutatingOnly. " +
+                "Denied attempts coalesce per minute window into chained summaries plus live aggregates flagged " +
+                "unfinalised. Every response carries the audit chain head and prune checkpoint; verifyChain=true " +
+                "verifies the returned page plus checkpoint continuity. Retention is configurable with " +
+                "activityConfigure (default 7 days / 10000 records). Requires the matching explicit operation " +
+                "grant for scoped remote clients.",
+            mapOf(
+                "limit" to integer(1, 200), "offset" to integer(0, 1000000),
+                "actor" to text(MAXIMUM_ACTOR), "outcome" to text(32),
+                "command" to text(64),
+                "since" to JSONObject().put("type", "integer").put("minimum", 0),
+                "until" to JSONObject().put("type", "integer").put("minimum", 0),
+                "mutatingOnly" to JSONObject().put("type", "boolean").put("default", false),
+                "verifyChain" to JSONObject().put("type", "boolean").put("default", false),
+            )),
         DikcizNativeCommands.Definition(TYPE_RESOURCES, "dikciz_resource_usage",
             "Read measured process CPU/RAM/storage, UID network counters and command executor CPU grouped by actor. Explicitly excludes unmeasurable per-widget battery and WebView CPU attribution. Requires the matching explicit operation grant for scoped remote clients.", emptyMap()),
         DikcizNativeCommands.Definition(TYPE_CONTROL, "dikciz_resource_control",

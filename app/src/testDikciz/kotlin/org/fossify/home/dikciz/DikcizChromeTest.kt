@@ -14,7 +14,7 @@ class DikcizChromeTest {
         val configuration = DikcizChromeCodec.parseOptional(JSONObject(), "launcher")
         assertEquals(DikcizDockMode.Recents, configuration.dockMode)
         assertEquals(DikcizChromeConfiguration.DEFAULT_DOCK_COUNT, configuration.dockCount)
-        assertEquals(DikcizPageIndicatorMode.Compact, configuration.pageIndicatorMode)
+        assertEquals(DikcizPageIndicatorMode.AutoHide, configuration.pageIndicatorMode)
         assertEquals(
             listOf(
                 DikcizChromeAction.AppDrawer,

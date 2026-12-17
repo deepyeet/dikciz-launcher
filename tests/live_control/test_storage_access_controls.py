@@ -112,17 +112,7 @@ def test_storage_access_handoff_is_semantic_and_configuration_is_still_gated() -
             ARTIFACT_DIRECTORY / STORAGE_ACCESS_ARTIFACT_NAME,
         )
         # A semantic tap reaches a clipped button, so the proof is a real tap on the
-        # button's visible bounds after the cold-start brand is gone.
-        if any(
-            node.get("semanticId") == STARTUP_DISMISS_SEMANTIC_ID
-            for node in AUTOMATION.request(storage_control, AUTOMATION.TYPE_SNAPSHOT)["nodes"]
-        ):
-            AUTOMATION.request(
-                storage_control,
-                AUTOMATION.TYPE_TAP,
-                semanticId=STARTUP_DISMISS_SEMANTIC_ID,
-            )
-        wait_for_snapshot_node(storage_control, STARTUP_DISMISS_SEMANTIC_ID, should_exist=False)
+        # button's visible bounds.
         run_device_operation("screenshot")
         shutil.copyfile(ARTIFACT_DIRECTORY / "screenshot.png", ARTIFACT_DIRECTORY / "first-run-storage.png")
         grant_bounds = wait_for_physical_button_bounds(STORAGE_ACCESS_GRANT_LABEL)

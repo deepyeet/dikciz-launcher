@@ -122,12 +122,14 @@ internal object DikcizActorPipeline {
             DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken -> {
                 effective.access?.requireCommand(type, request)
                 if (effective.readOnly) requireReadOnlyCell(type, cell)
+                recordAuthorized(effective, type, request, cell)
                 return cell
             }
             DikcizActorKind.ScopedToken -> {
                 val access = effective.access ?: throw denied(type, "scoped token actor has no access")
                 access.requireCommand(type, request)
                 if (effective.readOnly) requireReadOnlyCell(type, cell)
+                recordAuthorized(effective, type, request, cell)
                 return cell
             }
             else -> Unit
@@ -153,6 +155,7 @@ internal object DikcizActorPipeline {
             // originating actor.
             else -> false
         }
+        if (allowed) recordAuthorized(effective, type, request, required)
         if (!allowed) {
             val grant = required.scriptGrant
             throw denied(
@@ -240,6 +243,31 @@ internal object DikcizActorPipeline {
             DikcizAutomationControlPlane.TYPE_APP_CATALOGUE,
             JSONObject().put(DikcizAutomationControlPlane.KEY_SORT, "foreground"),
         )
+    }
+
+    /**
+     * Audit `authorizedBy` capture (§3.3): remote actors name the
+     * grant that authorised the call; local actors name their kind
+     * and, for scripts/rules, the bucket grant. Only the traced
+     * command's own check records (see DikcizAuditContext), so
+     * capability probes inside a handler cannot overwrite it.
+     */
+    private fun recordAuthorized(
+        effective: DikcizActor,
+        type: String,
+        request: JSONObject?,
+        cell: DikcizCommandCell?,
+    ) {
+        val authorizedBy = when (effective.kind) {
+            DikcizActorKind.OwnerToken, DikcizActorKind.ScopedToken ->
+                effective.access?.let { DikcizRemotePolicy.authorize(it, type, request) }
+                    ?: "owner"
+            DikcizActorKind.Script, DikcizActorKind.Rule ->
+                "local:" + effective.kind.label +
+                    (cell?.scriptGrant?.let { ":$it" } ?: "")
+            else -> "local:" + effective.kind.label
+        }
+        DikcizAuditContext.recordAuthorized(type, authorizedBy)
     }
 
     private fun requireReadOnlyCell(type: String, cell: DikcizCommandCell?) {

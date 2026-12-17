@@ -25,18 +25,20 @@
     </style>
 
     <!--
-        The inherited LauncherTheme is transparent with the system wallpaper
-        showing through, so returning home could flash black or the raw
-        wallpaper before the first Dikciz frame drew. The home activity
-        paints its own opaque background; naming the startup brand colour
-        as the window background makes the cold-start window match the
-        startup overlay instead of flashing a different shade before it.
-        The activity recolours the window background to the selected
-        theme colour at runtime once configuration loads.
+        The home surface is transparent over the system wallpaper: an
+        opaque theme background going black over the wallpaper on every
+        return home is more jarring than the wallpaper itself. The
+        window background is transparent and the wallpaper shows
+        through, so the starting window and resume frames are the
+        wallpaper, never a black flash (there is no startup splash to
+        match either). Theme background colours apply only where a
+        surface intends them: sheets, dialogs and widgets. An explicit
+        launcher background colour in configuration still paints the
+        home surface at runtime, as an owner choice.
     -->
     <style name="DikcizHomeTheme" parent="@style/LauncherTheme">
-        <item name="android:windowBackground">@color/dikciz_brand_background</item>
-        <item name="android:windowShowWallpaper">false</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowShowWallpaper">true</item>
     </style>
 
 </resources>
