@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -35,5 +36,33 @@ class DikcizTsnetNodeTest {
         assertFalse(DikcizTsnetNode.isValidTags("tag:"))
         assertFalse(DikcizTsnetNode.isValidTags("tag:Frecency"))
         assertFalse(DikcizTsnetNode.isValidTags("tag:frecency,"))
+    }
+
+    @Test
+    fun configParseIsStrictAndFailsClosed() {
+        val valid = DikcizTsnetNode.parseConfig(
+            JSONObject("""{"enabled":true,"hostname":"frecency-2","tags":"tag:frecency"}"""),
+        )
+        assertTrue(valid.enabled)
+        assertEquals("frecency-2", valid.hostname)
+
+        // Missing fields default, still disabled.
+        assertFalse(DikcizTsnetNode.parseConfig(JSONObject("{}")).enabled)
+
+        // No coercion, no unknown keys, no per-field fallback while
+        // enabled: any malformed record is disabled with defaults.
+        for (raw in listOf(
+            """{"enabled":"true"}""",
+            """{"enabled":true,"authKey":"tskey-auth-x"}""",
+            """{"enabled":true,"hostname":"Frecency"}""",
+            """{"enabled":true,"hostname":42}""",
+            """{"enabled":true,"tags":"frecency"}""",
+            """{"enabled":true,"tags":""}""",
+        )) {
+            val parsed = DikcizTsnetNode.parseConfig(JSONObject(raw))
+            assertFalse(raw, parsed.enabled)
+            assertEquals(raw, "frecency", parsed.hostname)
+            assertEquals(raw, "tag:frecency", parsed.tags)
+        }
     }
 }

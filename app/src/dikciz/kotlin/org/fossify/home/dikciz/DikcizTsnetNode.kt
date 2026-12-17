@@ -2,7 +2,9 @@ package org.fossify.home.dikciz
 
 import android.content.Context
 import android.os.Build
+import android.util.AtomicFile
 import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.Executors
 import org.json.JSONObject
 
@@ -25,10 +27,17 @@ import org.json.JSONObject
  * - The Go AAR is a build artifact (scripts/build-tsnet-aar.sh), not
  *   committed. Builds without it compile and run identically with the
  *   feature absent; the bridge is reflection so there is no compile-time
- *   dependency. [isCompiledIn] distinguishes the two.
- * - Enabling requires remote bearer auth to be enabled and valid, the
- *   same interlock as binding a non-loopback address: the tailnet must
- *   never reach an unauthenticated control plane.
+ *   dependency. [isCompiledIn] distinguishes the two without
+ *   initializing the bridge class, so a disabled feature never loads
+ *   the Go runtime.
+ * - Every start requires remote bearer auth to be enabled and valid,
+ *   the same interlock as binding a non-loopback address: the tailnet
+ *   must never reach an unauthenticated control plane. The caller
+ *   re-checks auth status at each start, not only at enrollment.
+ * - Auto-start requires a completed enrollment (marker written after
+ *   the first successful start), so a failed first enrollment cannot
+ *   make every restart retry an interactive login. The phone dialog
+ *   may always attempt a start explicitly.
  */
 internal object DikcizTsnetNode {
 
@@ -44,7 +53,9 @@ internal object DikcizTsnetNode {
     private const val CONFIG_DIRECTORY = "control"
     private const val CONFIG_FILE = "tsnet.json"
     private const val STATE_DIRECTORY = "tsnet"
+    private const val ENROLLED_MARKER = ".dikciz-enrolled"
     private const val BRIDGE_CLASS = "eu.psyb0t.dikciz.tsnetmobile.Tsnetmobile"
+    private val CONFIG_KEYS = setOf("enabled", "hostname", "tags")
 
     // Start/stop are serialized: a control-plane restart stops the node
     // (proxy target ports may have changed) and immediately starts it
@@ -52,6 +63,15 @@ internal object DikcizTsnetNode {
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "dikciz-tsnet").apply { isDaemon = true }
     }
+
+    /**
+     * True once a start has been dispatched to the bridge and not yet
+     * stopped. Gates stop/status so neither touches the bridge class
+     * (whose static init loads libgojni and starts the Go runtime)
+     * while the feature has never run in this process.
+     */
+    @Volatile
+    private var bridgeStarted = false
 
     private val hostnamePattern = Regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
     private val tagPattern = Regex("^tag:[a-z0-9][a-z0-9-]*$")
@@ -68,7 +88,10 @@ internal object DikcizTsnetNode {
         Build.SUPPORTED_ABIS?.firstOrNull() == "arm64-v8a"
 
     fun isCompiledIn(): Boolean = try {
-        Class.forName(BRIDGE_CLASS)
+        // initialize=false: presence check only. Initializing the
+        // gomobile bridge loads libgojni.so and starts the Go runtime,
+        // which a default-off feature must not do.
+        Class.forName(BRIDGE_CLASS, false, javaClass.classLoader)
         true
     } catch (_: ClassNotFoundException) {
         false
@@ -80,37 +103,75 @@ internal object DikcizTsnetNode {
         val file = configFile(context)
         if (!file.isFile) return Config()
         return try {
-            val json = JSONObject(file.readText())
-            Config(
-                enabled = json.optBoolean("enabled", false),
-                hostname = json.optString("hostname", DEFAULT_HOSTNAME)
-                    .takeIf { isValidHostname(it) } ?: DEFAULT_HOSTNAME,
-                tags = json.optString("tags", DEFAULT_TAGS)
-                    .takeIf { isValidTags(it) } ?: DEFAULT_TAGS,
-            )
+            parseConfig(JSONObject(file.readText()))
         } catch (_: Exception) {
             // A corrupt record must fail closed: disabled, defaults.
             Config()
         }
     }
 
+    /**
+     * Strict shape, like the other private control records: unknown
+     * keys, a non-boolean enabled flag, or an invalid hostname/tags
+     * value invalidates the whole record (disabled) instead of
+     * coercing or falling back per-field while staying enabled.
+     */
+    internal fun parseConfig(json: JSONObject): Config {
+        if (!CONFIG_KEYS.containsAll(json.keys().asSequence().toSet())) return Config()
+        val enabled = if (json.has("enabled")) {
+            json.opt("enabled") as? Boolean ?: return Config()
+        } else {
+            false
+        }
+        val hostname = if (json.has("hostname")) {
+            (json.opt("hostname") as? String)
+                ?.takeIf { isValidHostname(it) } ?: return Config()
+        } else {
+            DEFAULT_HOSTNAME
+        }
+        val tags = if (json.has("tags")) {
+            (json.opt("tags") as? String)
+                ?.takeIf { isValidTags(it) } ?: return Config()
+        } else {
+            DEFAULT_TAGS
+        }
+        return Config(enabled = enabled, hostname = hostname, tags = tags)
+    }
+
     fun saveConfig(context: Context, config: Config) {
         require(isValidHostname(config.hostname)) { "invalid tsnet hostname" }
         require(isValidTags(config.tags)) { "invalid tsnet tags" }
         val file = configFile(context)
-        file.parentFile?.mkdirs()
+        val parent = file.parentFile
+        check(parent != null && (parent.exists() || parent.mkdirs())) {
+            "could not persist tsnet config"
+        }
         val json = JSONObject()
             .put("enabled", config.enabled)
             .put("hostname", config.hostname)
             .put("tags", config.tags)
-        val tmp = File(file.parentFile, "$CONFIG_FILE.tmp")
-        tmp.writeText(json.toString())
-        check(tmp.renameTo(file)) { "could not persist tsnet config" }
+        val atomicFile = AtomicFile(file)
+        var output: FileOutputStream? = null
+        try {
+            output = atomicFile.startWrite()
+            output.write(json.toString().toByteArray(Charsets.UTF_8))
+            output.fd.sync()
+            atomicFile.finishWrite(output)
+        } catch (exception: Exception) {
+            output?.let(atomicFile::failWrite)
+            throw IllegalStateException("could not persist tsnet config", exception)
+        }
     }
 
-    /** True once enrollment state exists; later starts need no auth key. */
+    /**
+     * True once a start has completed successfully (enrollment state
+     * plus bound TLS listeners); later starts need no auth key. The
+     * marker is ours, not tsnet's state file: tsnet creates
+     * tailscaled.state before enrollment succeeds, so its existence
+     * must not authorize auto-start retries of an interactive login.
+     */
     fun isEnrolled(context: Context): Boolean =
-        File(stateDir(context), "tailscaled.state").isFile
+        File(stateDir(context), ENROLLED_MARKER).isFile
 
     fun stateDir(context: Context): File = File(context.filesDir, STATE_DIRECTORY)
 
@@ -119,20 +180,30 @@ internal object DikcizTsnetNode {
 
     /**
      * Starts the node on a background thread if (and only if) it is
-     * enabled, compiled in, on a supported ABI, and either enrolled or
-     * given a one-time [authKey]. [onResult] receives null on success or
-     * a short error string; it is called on the background thread.
+     * enabled, [remoteAuthValid] (re-checked by the caller at every
+     * start), compiled in, on a supported ABI, and either enrolled,
+     * given a one-time [authKey], or explicitly attempted from the
+     * phone dialog ([allowEnrollmentAttempt]). [onResult] receives
+     * null on success or a short error string; it is called on the
+     * background thread, except for pre-dispatch rejections which call
+     * it synchronously.
      */
     fun startAsync(
         context: Context,
         mcpPort: Int,
         wsPort: Int,
         authKey: String = "",
+        remoteAuthValid: Boolean = false,
+        allowEnrollmentAttempt: Boolean = false,
         onResult: (String?) -> Unit = {},
     ) {
         val config = config(context)
         if (!config.enabled) {
             onResult("disabled")
+            return
+        }
+        if (!remoteAuthValid) {
+            onResult("remote_auth_required")
             return
         }
         if (!isSupportedAbi()) {
@@ -143,12 +214,19 @@ internal object DikcizTsnetNode {
             onResult("not_compiled_in")
             return
         }
-        if (authKey.isEmpty() && !isEnrolled(context)) {
+        if (authKey.isEmpty() && !allowEnrollmentAttempt && !isEnrolled(context)) {
             onResult("not_enrolled")
             return
         }
         val appContext = context.applicationContext
+        bridgeStarted = true
         executor.execute {
+            // Re-read config at execution time: a disable pressed while
+            // this start sat in the queue must not bring the node up.
+            if (!config(appContext).enabled) {
+                onResult("disabled")
+                return@execute
+            }
             val error = try {
                 val bridge = Class.forName(BRIDGE_CLASS)
                 bridge.getMethod(
@@ -165,18 +243,31 @@ internal object DikcizTsnetNode {
                     mcpPort.toLong(),
                     wsPort.toLong(),
                 )
+                // First successful start completes enrollment; mark it
+                // so later auto-starts need no key and no dialog.
+                runCatching {
+                    val dir = stateDir(appContext)
+                    dir.mkdirs()
+                    File(dir, ENROLLED_MARKER).writeText("enrolled\n")
+                }
                 null
-            } catch (exception: Exception) {
+            } catch (throwable: Throwable) {
                 // InvocationTargetException wraps the Go error; its cause
-                // message is diagnostic, never the auth key.
-                (exception.cause ?: exception).message ?: exception.javaClass.simpleName
+                // message is diagnostic, never the auth key. Throwable,
+                // not Exception: a LinkageError loading libgojni must
+                // still report instead of silently killing the task.
+                (throwable.cause ?: throwable).message
+                    ?: throwable.javaClass.simpleName
             }
             onResult(error)
         }
     }
 
     fun stopAsync() {
-        if (!isCompiledIn()) return
+        // Never touch the bridge unless a start was dispatched: loading
+        // it starts the Go runtime even when the feature is disabled.
+        if (!bridgeStarted) return
+        bridgeStarted = false
         executor.execute {
             runCatching {
                 Class.forName(BRIDGE_CLASS).getMethod("stop").invoke(null)
@@ -186,10 +277,10 @@ internal object DikcizTsnetNode {
 
     /** JSON status from the Go node, or a local stub when absent/off. */
     fun statusJson(context: Context): String {
-        if (!isCompiledIn()) {
+        if (!bridgeStarted || !isSupportedAbi() || !isCompiledIn()) {
             return JSONObject()
                 .put("running", false)
-                .put("compiledIn", false)
+                .put("compiledIn", isCompiledIn())
                 .put("enabled", config(context).enabled)
                 .put("enrolled", isEnrolled(context))
                 .toString()
@@ -202,11 +293,11 @@ internal object DikcizTsnetNode {
                 .put("enabled", config(context).enabled)
                 .put("enrolled", isEnrolled(context))
                 .toString()
-        } catch (exception: Exception) {
+        } catch (throwable: Throwable) {
             JSONObject()
                 .put("running", false)
                 .put("compiledIn", true)
-                .put("lastError", exception.javaClass.simpleName)
+                .put("lastError", throwable.javaClass.simpleName)
                 .toString()
         }
     }

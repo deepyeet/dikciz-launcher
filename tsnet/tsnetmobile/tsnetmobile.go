@@ -54,13 +54,53 @@ type node struct {
 	done      chan struct{}
 }
 
+// mu guards only the fields below and is never held across Up or
+// ListenTLS: Status is called from the Android UI thread and must not
+// block behind a start that can take upTimeout.
 var (
 	mu       sync.Mutex
 	current  *node
+	starting bool
 	lastErr  string
 	authURL  string
 	hostname string
 )
+
+func setLastErr(err error) {
+	mu.Lock()
+	defer mu.Unlock()
+	if err == nil {
+		lastErr = ""
+	} else {
+		lastErr = err.Error()
+	}
+}
+
+// validateStartArgs is defense in depth behind the Kotlin caller,
+// which already validates hostname/tags and reads ports from its own
+// strict record: an untagged node would join as a user identity with
+// key expiry, and a bad port would proxy to the wrong loopback service.
+func validateStartArgs(stateDir, host, tagsCSV string, mcpPort, wsPort int64) ([]string, error) {
+	if stateDir == "" || host == "" {
+		return nil, errors.New("tsnetmobile: stateDir and hostname are required")
+	}
+	if mcpPort < 1 || mcpPort > 65535 || wsPort < 1 || wsPort > 65535 || mcpPort == wsPort {
+		return nil, errors.New("tsnetmobile: invalid loopback ports")
+	}
+	var tags []string
+	for _, t := range strings.Split(tagsCSV, ",") {
+		if t = strings.TrimSpace(t); t != "" {
+			if !strings.HasPrefix(t, "tag:") || len(t) == len("tag:") {
+				return nil, errors.New("tsnetmobile: tags must be tag:<name>")
+			}
+			tags = append(tags, t)
+		}
+	}
+	if len(tags) == 0 {
+		return nil, errors.New("tsnetmobile: at least one tag is required")
+	}
+	return tags, nil
+}
 
 // Start brings the embedded node up and begins proxying. It blocks until
 // the node is running and both TLS listeners are bound, or upTimeout
@@ -71,16 +111,31 @@ var (
 // the auth key must carry the same tags. mcpPort/wsPort are the loopback
 // ports of the existing Kotlin listeners.
 func Start(stateDir, host, authKey, tagsCSV string, mcpPort, wsPort int64) error {
+	tags, err := validateStartArgs(stateDir, host, tagsCSV, mcpPort, wsPort)
+	if err != nil {
+		return err
+	}
 	mu.Lock()
-	defer mu.Unlock()
 	if current != nil {
+		mu.Unlock()
 		return errors.New("tsnetmobile: already running")
 	}
-	if stateDir == "" || host == "" {
-		return errors.New("tsnetmobile: stateDir and hostname are required")
+	if starting {
+		mu.Unlock()
+		return errors.New("tsnetmobile: start already in progress")
 	}
+	starting = true
+	hostname = host
+	mu.Unlock()
+	defer func() {
+		mu.Lock()
+		starting = false
+		mu.Unlock()
+	}()
 	if err := os.MkdirAll(stateDir, 0o700); err != nil {
-		return fmt.Errorf("tsnetmobile: state dir: %w", err)
+		err = fmt.Errorf("tsnetmobile: state dir: %w", err)
+		setLastErr(err)
+		return err
 	}
 	// Go and parts of tsnet consult HOME/TMPDIR, which Android apps do
 	// not get. Point both at private storage before constructing Server.
@@ -91,12 +146,6 @@ func Start(stateDir, host, authKey, tagsCSV string, mcpPort, wsPort int64) error
 		tmp := filepath.Join(stateDir, "tmp")
 		_ = os.MkdirAll(tmp, 0o700)
 		_ = os.Setenv("TMPDIR", tmp)
-	}
-	var tags []string
-	for _, t := range strings.Split(tagsCSV, ",") {
-		if t = strings.TrimSpace(t); t != "" {
-			tags = append(tags, t)
-		}
 	}
 	srv := &tsnet.Server{
 		Dir:           stateDir,
@@ -110,16 +159,25 @@ func Start(stateDir, host, authKey, tagsCSV string, mcpPort, wsPort int64) error
 			// enrollment is by auth key entered on the phone.
 			msg := fmt.Sprintf(format, args...)
 			if i := strings.Index(msg, "https://login.tailscale.com/"); i >= 0 {
+				mu.Lock()
 				authURL = strings.Fields(msg[i:])[0]
+				mu.Unlock()
 			}
 		},
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), upTimeout)
 	defer cancel()
-	if _, err := srv.Up(ctx); err != nil {
+	_, upErr := srv.Up(ctx)
+	// Drop our copy of the auth key as soon as enrollment has been
+	// attempted. (Upstream's control client retains its own copy in
+	// memory for re-login; a one-off key is consumed/expired by then,
+	// which is why enrollment must never use a reusable key.)
+	srv.AuthKey = ""
+	if upErr != nil {
 		_ = srv.Close()
-		lastErr = err.Error()
-		return fmt.Errorf("tsnetmobile: up: %w", err)
+		err := fmt.Errorf("tsnetmobile: up: %w", upErr)
+		setLastErr(err)
+		return err
 	}
 	n := &node{srv: srv, sem: make(chan struct{}, maxConcurrentConns), done: make(chan struct{})}
 	for _, p := range []struct{ tlsPort, loopbackPort int64 }{
@@ -131,34 +189,44 @@ func Start(stateDir, host, authKey, tagsCSV string, mcpPort, wsPort int64) error
 			// ListenTLS fails fast when MagicDNS or HTTPS certs are not
 			// enabled in the admin console; say so instead of proxying
 			// plaintext as a fallback. There is no plaintext fallback.
-			n.closeLocked()
-			lastErr = err.Error()
-			return fmt.Errorf("tsnetmobile: listen tls :%d: %w", p.tlsPort, err)
+			_ = n.close()
+			err = fmt.Errorf("tsnetmobile: listen tls :%d: %w", p.tlsPort, err)
+			setLastErr(err)
+			return err
 		}
 		n.listeners = append(n.listeners, ln)
 		go n.acceptLoop(ln, int(p.loopbackPort))
 	}
+	mu.Lock()
 	current = n
-	hostname = host
 	lastErr = ""
+	authURL = ""
+	mu.Unlock()
 	go n.prewarmCert()
 	return nil
 }
 
 // Stop closes the listeners and the node. State stays on disk, so a later
-// Start re-enrolls as the same node without an auth key.
+// Start re-enrolls as the same node without an auth key. The Kotlin
+// caller serializes stop behind any in-flight start; a stop that still
+// races a start fails instead of reporting success while the node is
+// about to come up.
 func Stop() error {
 	mu.Lock()
-	defer mu.Unlock()
-	if current == nil {
+	if starting {
+		mu.Unlock()
+		return errors.New("tsnetmobile: start in progress")
+	}
+	n := current
+	current = nil
+	mu.Unlock()
+	if n == nil {
 		return nil
 	}
-	err := current.closeLocked()
-	current = nil
-	return err
+	return n.close()
 }
 
-func (n *node) closeLocked() error {
+func (n *node) close() error {
 	close(n.done)
 	for _, ln := range n.listeners {
 		_ = ln.Close()
@@ -239,6 +307,7 @@ func (n *node) prewarmCert() {
 
 type status struct {
 	Running     bool     `json:"running"`
+	Starting    bool     `json:"starting,omitempty"`
 	Hostname    string   `json:"hostname,omitempty"`
 	FQDN        string   `json:"fqdn,omitempty"`
 	IPv4        string   `json:"ipv4,omitempty"`
@@ -250,11 +319,19 @@ type status struct {
 }
 
 // Status returns a JSON snapshot for the settings screen and diagnostics.
-// It never includes the auth key or node key.
+// It never includes the auth key or node key, and never blocks behind an
+// in-flight Start: shared fields are copied under mu, then the server is
+// queried unlocked.
 func Status() string {
 	mu.Lock()
-	defer mu.Unlock()
-	st := status{Hostname: hostname, AuthURL: authURL, LastError: lastErr}
+	st := status{
+		Starting:  starting,
+		Hostname:  hostname,
+		AuthURL:   authURL,
+		LastError: lastErr,
+	}
+	n := current
+	mu.Unlock()
 	if info, ok := debug.ReadBuildInfo(); ok {
 		for _, dep := range info.Deps {
 			if dep.Path == "tailscale.com" {
@@ -262,13 +339,13 @@ func Status() string {
 			}
 		}
 	}
-	if current != nil {
+	if n != nil {
 		st.Running = true
-		st.CertDomains = current.srv.CertDomains()
+		st.CertDomains = n.srv.CertDomains()
 		if len(st.CertDomains) > 0 {
 			st.FQDN = st.CertDomains[0]
 		}
-		ip4, ip6 := current.srv.TailscaleIPs()
+		ip4, ip6 := n.srv.TailscaleIPs()
 		if ip4.IsValid() {
 			st.IPv4 = ip4.String()
 		}

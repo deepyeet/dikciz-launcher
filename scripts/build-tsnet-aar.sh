@@ -26,8 +26,23 @@ GO="${GO:-go}"
 export PATH="$(dirname "$(command -v "$GO")"):$HOME/go/bin:$JAVA_HOME/bin:$PATH"
 
 "$GO" version
+# Pinned toolchain: refuse to build the node with a different Go or NDK
+# than the one the spike was measured and reviewed with.
+"$GO" version | grep -q 'go1\.27\.5 ' || {
+    echo "error: need Go 1.27.5 (see header)" >&2
+    exit 1
+}
+[ "$(basename "$ANDROID_NDK_HOME")" = "28.2.13676358" ] || {
+    echo "error: need NDK 28.2.13676358 (see header)" >&2
+    exit 1
+}
+[ -x "$JAVA_HOME/bin/javac" ] || {
+    echo "error: JAVA_HOME must be a JDK 17 with javac" >&2
+    exit 1
+}
 cd tsnet
 "$GO" vet ./...
+"$GO" test ./...
 # gomobile init installs gobind into GOPATH/bin from the pinned module.
 "$GO" tool gomobile init
 mkdir -p ../app/libs

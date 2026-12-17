@@ -78,20 +78,33 @@ arm64-only or split release is the eventual answer if size matters.
    node does not need re-authentication every 180 days. Never reusable:
    a reusable key is a standing invitation to join the tailnet.
 4. On the phone: Settings → Automation → Embedded tailnet node, enter
-   hostname/tags/auth key, Enable. The dialog is not in the semantic
-   automation snapshot, the key field is a password field cleared on
-   dismiss, and the key is passed straight to Go — never persisted,
-   never logged, never accepted over MCP/WebSocket/config files.
-   Config lives in private storage (`filesDir/control/tsnet.json`),
-   not `/sdcard/Dikciz`, so no remote file tool can enable it.
-5. Enabling requires remote bearer auth enabled and valid (same
-   interlock as a non-loopback bind).
+   hostname/tags/auth key, Enable. The dialog is a policy dialog (same
+   gating as Bridges): accessibility actions and coordinate gestures
+   inside it are refused for every actor, Enable/Disable require a
+   real owner touch, and non-owners get its nodes/pixels redacted.
+   The key field is a password field cleared on dismiss, and the key
+   is passed straight to Go — never persisted, never logged, never
+   accepted over MCP/WebSocket/config files. (Upstream's control
+   client retains its copy in process memory for re-login, another
+   reason the key must be one-off.) Config lives in private storage
+   (`filesDir/control/tsnet.json`), not `/sdcard/Dikciz`, so no remote
+   file tool can enable it.
+5. Every start — enrollment and each auto-start — requires remote bearer auth enabled and valid (same
+   interlock as a non-loopback bind, re-checked, not only at
+   enrollment). Both listeners also reject every request when auth is
+   disabled or missing, so a node left running across an auth change
+   exposes only TLS plus 401s until the next restart refuses to
+   start it.
 
-Node state (node key, cert) lives in `filesDir/tsnet`. `allowBackup`
-is false, so it cannot be restored onto another device and clone the
-identity. Disable keeps state (re-enable needs no key); to revoke,
-delete the node in the admin console and clear app data / delete the
-state directory. First TLS handshake may pay Let's Encrypt DNS-01
+Node state (node key, cert) lives in `filesDir/tsnet` (0700, state
+file 0600). `allowBackup` is false, so it cannot be restored onto
+another device and clone the identity. Auto-start requires the
+enrollment marker written after the first fully successful start, so
+a failed first enrollment (bad key, HTTPS certs not yet enabled)
+does not make every restart retry an interactive login — fix the
+cause and press Enable again in the dialog. Disable keeps state
+(re-enable needs no key); to revoke, delete the node in the admin
+console and clear app data / delete the state directory. First TLS handshake may pay Let's Encrypt DNS-01
 latency; the node pre-warms the certificate at startup.
 
 Certificates are Let's Encrypt, 90-day, auto-renewed by tsnet's

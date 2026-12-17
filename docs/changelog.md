@@ -7,6 +7,12 @@ nav_order: 10
 
 # Changelog
 
+## [0.46.5] - 2026-12-17
+
+### Fixed
+
+- Embedded tailnet node review fixes (still default off, no new commands or Android permissions). Enrollment dialog is now a policy dialog like Bridges — accessibility actions and coordinate gestures inside it are refused for every actor, Enable/Disable require a real owner touch, non-owners get it redacted — closing a scoped-actor path that could semantic-tap it open and coordinate-tap Enable/Disable. A disabled feature no longer loads the Go runtime: the bridge presence check does not initialize the gomobile class and stop/status are no-ops until a start was dispatched. Go `Status` no longer blocks behind an in-flight start (it is called from the UI thread; start can take 120 s). The bearer-auth interlock is re-checked at every auto-start, not only enrollment; auto-start requires the marker from a first fully successful start so a failed enrollment cannot retry interactive login on every restart; the Go side drops its auth-key copy after enrollment, validates tags/ports, and the config record parses strictly (malformed = disabled) with atomic fsynced writes. The AAR build script now refuses a non-pinned Go/NDK and runs `go test`.
+
 ## [0.46.4] - 2026-12-17
 
 ### Added

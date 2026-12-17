@@ -1686,13 +1686,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             dikcizLogger.warn(EVENT_CONTROL_PLANE_SERVICE_START_FAILED)
         }
         // Embedded tailnet node: no-op unless the owner enabled it on
-        // the phone (default off), the AAR is compiled in, and enrollment
-        // state exists. It proxies tailnet TLS to these loopback
-        // listeners; the existing ingress path is untouched.
+        // the phone (default off), the AAR is compiled in, enrollment
+        // completed, and remote bearer auth is still enabled and valid
+        // (interlock re-checked at every start, not only enrollment).
+        // It proxies tailnet TLS to these loopback listeners; the
+        // existing ingress path is untouched.
         DikcizTsnetNode.startAsync(
             this,
             listenerConfiguration.mcpPort,
             listenerConfiguration.websocketPort,
+            remoteAuthValid = authStatus.enabled && authStatus.valid,
         ) { error ->
             if (error != null && error != "disabled") {
                 dikcizLogger.warn(
@@ -14026,11 +14029,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
 
     /**
-     * Embedded tailnet node enrollment, phone-only by construction: the
-     * dialog views are deliberately NOT registered in the semantic
-     * automation snapshot, the auth-key field is a password field cleared
-     * on dismiss, and the key is passed straight to the Go node without
-     * being persisted or logged. No remote tool can enable this.
+     * Embedded tailnet node enrollment, phone-only like the bridges
+     * dialog: shown as a policy dialog, so accessibility actions and
+     * coordinate gestures inside it are refused for every actor and
+     * non-owners get its nodes/pixels redacted; Enable/Disable reuse
+     * the policy buttons' real-touch arming with `policy:` semantic
+     * IDs, so semantic tap/set-text is refused too. The auth-key field
+     * is a password field cleared on dismiss, and the key is passed
+     * straight to the Go node without being persisted or logged. No
+     * remote tool can enable this.
      */
     private fun showTsnetSettings() {
         val config = DikcizTsnetNode.config(this)
@@ -14067,64 +14074,64 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             addView(tagsInput)
             addView(authKeyInput)
         }
-        val enableButton = Button(this).apply {
-            text = getString(R.string.dikciz_tsnet_enable)
-            contentDescription = text
-            setOnClickListener {
-                val hostname = hostnameInput.text.toString().trim()
-                val tags = tagsInput.text.toString().trim()
-                if (!DikcizTsnetNode.isValidHostname(hostname)) {
-                    hostnameInput.error = getString(R.string.dikciz_tsnet_invalid_hostname)
-                    return@setOnClickListener
-                }
-                if (!DikcizTsnetNode.isValidTags(tags)) {
-                    tagsInput.error = getString(R.string.dikciz_tsnet_invalid_tags)
-                    return@setOnClickListener
-                }
-                val authStatus = remoteAccessAuth.status()
-                if (!(authStatus.enabled && authStatus.valid)) {
-                    Toast.makeText(
-                        this@DikcizHomeActivity,
-                        R.string.dikciz_tsnet_requires_auth,
-                        Toast.LENGTH_LONG,
-                    ).show()
-                    return@setOnClickListener
-                }
-                DikcizTsnetNode.saveConfig(
+        val enableButton = policyDialogButton(
+            getString(R.string.dikciz_tsnet_enable),
+            "policy:tsnet:enable",
+        ) {
+            val hostname = hostnameInput.text.toString().trim()
+            val tags = tagsInput.text.toString().trim()
+            if (!DikcizTsnetNode.isValidHostname(hostname)) {
+                hostnameInput.error = getString(R.string.dikciz_tsnet_invalid_hostname)
+                return@policyDialogButton
+            }
+            if (!DikcizTsnetNode.isValidTags(tags)) {
+                tagsInput.error = getString(R.string.dikciz_tsnet_invalid_tags)
+                return@policyDialogButton
+            }
+            val authStatus = remoteAccessAuth.status()
+            if (!(authStatus.enabled && authStatus.valid)) {
+                Toast.makeText(
                     this@DikcizHomeActivity,
-                    DikcizTsnetNode.Config(enabled = true, hostname = hostname, tags = tags),
-                )
-                val ports = controlPorts.status()
-                val authKey = authKeyInput.text.toString().trim()
-                authKeyInput.text.clear()
-                status.text = getString(R.string.dikciz_tsnet_starting)
-                DikcizTsnetNode.startAsync(
-                    this@DikcizHomeActivity,
-                    ports.mcpPort,
-                    ports.websocketPort,
-                    authKey,
-                ) { error ->
-                    runOnUiThread {
-                        status.text = error
-                            ?: DikcizTsnetNode.statusJson(this@DikcizHomeActivity)
-                        status.contentDescription = status.text
-                    }
+                    R.string.dikciz_tsnet_requires_auth,
+                    Toast.LENGTH_LONG,
+                ).show()
+                return@policyDialogButton
+            }
+            DikcizTsnetNode.saveConfig(
+                this@DikcizHomeActivity,
+                DikcizTsnetNode.Config(enabled = true, hostname = hostname, tags = tags),
+            )
+            val ports = controlPorts.status()
+            val authKey = authKeyInput.text.toString().trim()
+            authKeyInput.text.clear()
+            status.text = getString(R.string.dikciz_tsnet_starting)
+            DikcizTsnetNode.startAsync(
+                this@DikcizHomeActivity,
+                ports.mcpPort,
+                ports.websocketPort,
+                authKey,
+                remoteAuthValid = true,
+                allowEnrollmentAttempt = true,
+            ) { error ->
+                runOnUiThread {
+                    status.text = error
+                        ?: DikcizTsnetNode.statusJson(this@DikcizHomeActivity)
+                    status.contentDescription = status.text
                 }
             }
         }
-        val disableButton = Button(this).apply {
-            text = getString(R.string.dikciz_tsnet_disable)
-            contentDescription = text
-            setOnClickListener {
-                val current = DikcizTsnetNode.config(this@DikcizHomeActivity)
-                DikcizTsnetNode.saveConfig(
-                    this@DikcizHomeActivity,
-                    current.copy(enabled = false),
-                )
-                DikcizTsnetNode.stopAsync()
-                status.text = getString(R.string.dikciz_tsnet_disabled)
-                status.contentDescription = status.text
-            }
+        val disableButton = policyDialogButton(
+            getString(R.string.dikciz_tsnet_disable),
+            "policy:tsnet:disable",
+        ) {
+            val current = DikcizTsnetNode.config(this@DikcizHomeActivity)
+            DikcizTsnetNode.saveConfig(
+                this@DikcizHomeActivity,
+                current.copy(enabled = false),
+            )
+            DikcizTsnetNode.stopAsync()
+            status.text = getString(R.string.dikciz_tsnet_disabled)
+            status.contentDescription = status.text
         }
         form.addView(enableButton)
         form.addView(disableButton)
@@ -14133,7 +14140,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .setView(form)
             .setNegativeButton(R.string.dikciz_dialog_close, null)
             .create()
-        showActiveDialog(dialog, onDismiss = { authKeyInput.text.clear() })
+        showActiveDialog(
+            dialog,
+            policyDialog = true,
+            onDismiss = { authKeyInput.text.clear() },
+        )
     }
 
     private fun showControlPortsSettings() {
