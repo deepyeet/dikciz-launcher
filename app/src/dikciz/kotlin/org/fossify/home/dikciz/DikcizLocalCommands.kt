@@ -58,7 +58,7 @@ internal object DikcizLocalCommands {
             ERROR_UNAVAILABLE,
             MESSAGE_UNAVAILABLE,
         )
-        val response = JSONObject(serving.execute(command, actor, access, readOnly))
+        val response = JSONObject(DikcizActorContext.withActor(actor) { serving.execute(command, actor, access, readOnly) })
         val commandType = command.optString(DikcizAutomationControlPlane.KEY_TYPE)
         return Reply(response, commandType) {
             if (endpoint === serving && response.optString(DikcizAutomationControlPlane.KEY_TYPE) ==

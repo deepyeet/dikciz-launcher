@@ -330,6 +330,24 @@ internal object DikcizBackups {
                 AtomicFile(checkpoint).delete()
                 AtomicFile(committedMarker).delete()
                 DikcizCustomApps.refreshAfterBackup(context)
+                if (request.optBoolean("activateAutomation", false) && DikcizActorContext.mayActivate()) {
+                    // Explicit owner activation after restore: pin the
+                    // restored units. Without the flag, restored content
+                    // stays inactive pending re-activation.
+                    DikcizActivationPins.activate(
+                        context,
+                        DikcizActivationPins.configurationUnits(store.loadOrCreate()),
+                    )
+                    val appStore = DikcizCustomAppStore(context)
+                    DikcizActivationPins.activate(
+                        context,
+                        appStore.ids().mapNotNull { appId ->
+                            runCatching { appStore.read(appId) }.getOrNull()?.let { app ->
+                                DikcizActivationPins.customAppKey(app.id) to DikcizActivationPins.customAppHash(app)
+                            }
+                        }.toMap(),
+                    )
+                }
                 rollback.deleteRecursively()
                 stage.deleteRecursively()
                 JSONObject().put("state", "restored").put("sha256", metadata.getString("sha256"))

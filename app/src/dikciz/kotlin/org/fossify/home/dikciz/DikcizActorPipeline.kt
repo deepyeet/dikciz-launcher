@@ -321,3 +321,27 @@ internal object DikcizActionRegistry {
     /** Action names with at least one cell; completeness is test-asserted. */
     val ACTIONS: Set<String> get() = CELLS.map(DikcizActionCell::action).toSet()
 }
+
+/**
+ * Thread-local originating actor for in-process saves and dispatch.
+ * Config saves under an owner actor (or no actor: direct owner-UI
+ * gestures and settings editors) re-activate pinned units; saves under
+ * script/widget/custom/scoped actors never do.
+ */
+internal object DikcizActorContext {
+    private val current = ThreadLocal<DikcizActor?>()
+    fun current(): DikcizActor? = current.get()
+    fun <T> withActor(actor: DikcizActor?, block: () -> T): T {
+        val previous = current.get()
+        current.set(actor)
+        try {
+            return block()
+        } finally {
+            current.set(previous)
+        }
+    }
+    fun mayActivate(): Boolean {
+        val actor = current.get() ?: return true
+        return actor.effective.kind in setOf(DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken)
+    }
+}

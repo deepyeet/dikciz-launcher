@@ -360,7 +360,16 @@ internal class HomeConfigStore(
         )
     }
 
-    fun save(configuration: HomeConfiguration) = withConfigurationLock { saveStoredConfiguration(configuration) }
+    fun save(configuration: HomeConfiguration) = withConfigurationLock {
+        saveStoredConfiguration(configuration)
+        // T1a activation: an owner-actor save pins every unit in the
+        // saved configuration. Scoped/script/widget/custom saves and
+        // external-file reloads (which never save) leave pins untouched,
+        // so changed units stay inactive until owner re-activation.
+        if (DikcizActorContext.mayActivate()) {
+            DikcizActivationPins.activate(context, DikcizActivationPins.configurationUnits(configuration))
+        }
+    }
 
     private fun saveStoredConfiguration(configuration: HomeConfiguration) {
         requireSharedStorageAccess()

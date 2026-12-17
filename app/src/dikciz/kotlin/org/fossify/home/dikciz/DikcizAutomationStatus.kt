@@ -42,6 +42,9 @@ internal object DikcizAutomationStatus {
             .put(KEY_ACTIVE_MEDIA_SESSION_COUNT, activeMediaSessionCount)
             .put(KEY_ACTIVE_MEDIA_SESSION_LIMIT, MAXIMUM_ACTIVE_MEDIA_SESSION_COUNT)
             .put(KEY_ACTIVE_MEDIA_SESSIONS_TRUNCATED, activeMediaSessionCount > MAXIMUM_ACTIVE_MEDIA_SESSION_COUNT)
+            .put("inactiveUnits", JSONArray(runCatching {
+                DikcizActivationPins.inactiveUnits(context, HomeConfigStore(context).loadOrCreate())
+            }.getOrDefault(emptyList())))
     }
 
     private fun availableSensors(context: Context): List<Sensor> {

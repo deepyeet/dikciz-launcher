@@ -2967,6 +2967,21 @@ class DikcizHomeActivity : Activity() {
     ) {
         val configuration = homeConfiguration ?: return
         val page = pageBeingBuilt ?: configuration.selectedPage() ?: return
+        if (!DikcizActivationPins.isWidgetActive(applicationContext, widget)) {
+            // Inactive owner content is preserved but its JavaScript never
+            // runs until an owner re-activation save.
+            container.addView(
+                android.widget.TextView(this).apply {
+                    text = widget.title + "\nInactive until re-activated by the owner"
+                    gravity = android.view.Gravity.CENTER
+                },
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            return
+        }
         val widgetAddress = page.scriptWidgetAddress(widget).persistedValue
         val widgetContext = DikcizWebWidgetContext.selfWidget(configuration, page, widget)
         container.addView(
@@ -3012,6 +3027,17 @@ class DikcizHomeActivity : Activity() {
             DikcizAutomationControlPlane.TYPE_AUTOMATION_DISPATCH
         ) {
             request.put(DikcizAutomationControlPlane.KEY_SOURCE_WIDGET_ADDRESS, sourceWidgetAddress)
+        }
+        val widget = homeConfiguration?.scriptWidgetTarget(sourceWidgetAddress)?.let { target ->
+            homeConfiguration?.pages?.firstOrNull { it.id == target.pageID }
+                ?.widgets?.firstOrNull { it.id == target.widgetID }
+        }
+        if (widget == null || !DikcizActivationPins.isWidgetActive(applicationContext, widget)) {
+            return DikcizLocalCommands.failure(
+                request.opt(DikcizAutomationControlPlane.KEY_REQUEST_ID),
+                "activation_required",
+                "This widget is inactive until the owner re-activates it",
+            )
         }
         return DikcizLocalCommands.execute(DikcizActor.htmlWidget(sourceWidgetAddress), request)
     }

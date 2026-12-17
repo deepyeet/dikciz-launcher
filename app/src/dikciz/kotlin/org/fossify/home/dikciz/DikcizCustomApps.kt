@@ -253,6 +253,7 @@ internal object DikcizCustomApps {
             val enabled = isEnabled(context, app)
             val expectedRevision = DikcizCustomAppCommands.EXPECTED_REVISION.takeIf(request::has)?.let(request::getString)
             store.write(app, expectedRevision = expectedRevision)
+            activateIfOwner(context, app)
             database(context).use { it.put(INSTALL_KIND, app.id, JSONObject().put("enabled", enabled)) }
             changed(context, app.id, true)
             return JSONObject().put("appId", app.id).put("state", "installed").put("enabled", enabled)
@@ -265,6 +266,7 @@ internal object DikcizCustomApps {
             DikcizCustomAppCommands.CONTROL -> when (request.getString("action")) {
                 "enable" -> {
                     parseSubscriptions(context, app.manifest, HomeConfigStore(context).loadOrCreate().limits)
+                    activateIfOwner(context, app)
                     database(context).use { it.put(INSTALL_KIND, id, JSONObject().put("enabled", true)) }
                     changed(context, id, true); JSONObject().put("enabled", true).put("appId", id)
                 }
@@ -293,6 +295,7 @@ internal object DikcizCustomApps {
                 "export" -> store.export(id)
                 "open" -> {
                     parseSubscriptions(context, app.manifest, HomeConfigStore(context).loadOrCreate().limits)
+                    activateIfOwner(context, app)
                     database(context).use { it.put(INSTALL_KIND, id, JSONObject().put("enabled", true)) }
                     changed(context, id, true)
                     context.startActivity(DikcizCustomAppHostActivity.intent(context, id))
@@ -343,6 +346,21 @@ internal object DikcizCustomApps {
 
     private fun requireEnabled(context: Context, app: DikcizCustomApp) {
         if (!isEnabled(context, app)) DikcizNativeCommands.failure("custom_app_disabled", "This app is stopped. Open or start it to resume execution")
+        if (!DikcizActivationPins.isCustomAppActive(context, app)) {
+            DikcizNativeCommands.failure(
+                "activation_required",
+                "This app bundle is inactive until the owner re-activates it (install, enable or open as owner)",
+            )
+        }
+    }
+
+    private fun activateIfOwner(context: Context, app: DikcizCustomApp) {
+        if (DikcizActorContext.mayActivate()) {
+            DikcizActivationPins.activate(
+                context,
+                mapOf(DikcizActivationPins.customAppKey(app.id) to DikcizActivationPins.customAppHash(app)),
+            )
+        }
     }
 
     @Synchronized fun query(context: Context, id: String, event: String, payload: JSONObject): JSONObject =

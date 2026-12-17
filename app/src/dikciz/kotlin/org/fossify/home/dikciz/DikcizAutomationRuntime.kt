@@ -435,6 +435,12 @@ internal class DikcizAutomationRuntime(
         if (script == null || !script.enabled) {
             return configuration
         }
+        if (!DikcizActivationPins.isScriptActive(context, configuration, script.id)) {
+            val rejected = DikcizAutomationDebugger.begin("script", script.id, DikcizAutomationDebugger.revision(script.source), trigger = event.name)
+            DikcizAutomationDebugger.finish(rejected, "rejected", REASON_ACTIVATION_REQUIRED)
+            logDeliveryRejected(script.id, policy?.id, event.name, REASON_ACTIVATION_REQUIRED, null)
+            return configuration
+        }
         val matchingSubscriptions = automationScript.subscriptions.filter { subscription ->
             subscription.matches(event) && isDeliveryDue(automationScript, subscription, event)
         }
@@ -474,7 +480,8 @@ internal class DikcizAutomationRuntime(
                         ?.let { automation -> current.automation.policy(automation.policyID) }
                         ?.takeIf(DikcizAutomationPolicy::enabled)
                     val reply = when {
-                        current == null || !ownerScriptEnabled(current, script.id) || currentPolicy == null ->
+                        current == null || !ownerScriptEnabled(current, script.id) || currentPolicy == null ||
+                            !DikcizActivationPins.isScriptActive(context, current, script.id) ->
                             DikcizLocalCommands.failure(null, REASON_SCRIPT_DISABLED, MESSAGE_OWNER_SCRIPT_DISABLED)
                         else -> DikcizLocalCommands.executeJson(
                             DikcizActor.script(
@@ -1523,6 +1530,7 @@ internal class DikcizAutomationRuntime(
         const val REASON_ANDROID_PERMISSION_DENIED = "android_permission_denied"
         const val REASON_ANDROID_REJECTED = "android_rejected"
         const val REASON_CAPABILITY_DENIED = "capability_denied"
+        const val REASON_ACTIVATION_REQUIRED = "activation_required"
         const val REASON_CONFIGURATION_REJECTED = "configuration_rejected"
         const val REASON_CONFIGURATION_UNAVAILABLE = "configuration_unavailable"
         const val REASON_MINIMUM_INTERVAL = "minimum_interval"
