@@ -106,10 +106,41 @@ def test_no_widening_against_snapshot():
 
 def test_snapshot_matches_current_surface():
     old = json.loads((ROOT / "tests/security/snapshot.json").read_text())
-    new = SNAPSHOT.build()
-    assert old["cells"] == new["cells"]
-    assert old["baseTools"] == new["baseTools"]
-    assert old["manifests"] == new["manifests"]
+    assert old == SNAPSHOT.build()
+
+
+def test_widening_covers_new_cells_components_enums_and_bounds():
+    import copy
+    snap = SNAPSHOT.build()
+    assert SNAPSHOT.widening(snap, copy.deepcopy(snap)) == []
+    new = copy.deepcopy(snap)
+    new["cells"].append(dict(new["cells"][0], predicate="target=newcell"))
+    assert any("new cell" in p for p in SNAPSHOT.widening(snap, new))
+    new = copy.deepcopy(snap)
+    new["cells"][0]["resultFilterClass"] = "simNumbers"
+    assert any("resultFilterClass" in p for p in SNAPSHOT.widening(snap, new))
+    new = copy.deepcopy(snap)
+    new["manifests"]["dikciz"]["components"].append({
+        "tag": "activity", "name": ".New", "exported": "true",
+        "permission": None, "authorities": None})
+    assert any("new component" in p for p in SNAPSHOT.widening(snap, new))
+    new = copy.deepcopy(snap)
+    for schema in new["schemas"].values():
+        for spec in schema.get("properties", {}).values():
+            if isinstance(spec, dict) and "maximum" in spec:
+                spec["maximum"] += 1
+                break
+        else:
+            continue
+        break
+    assert any("maximum widened" in p for p in SNAPSHOT.widening(snap, new))
+    new = copy.deepcopy(snap)
+    new["events"]["types"]["newEvent"] = "Time"
+    assert any("new event" in p for p in SNAPSHOT.widening(snap, new))
+    new = copy.deepcopy(snap)
+    new["explicitGrants"]["resourceControl"].append(
+        "command.resourceControl.target.newthing")
+    assert any("explicit grants" in p for p in SNAPSHOT.widening(snap, new))
 
 
 def test_bundled_widget_ids_match_assets_and_activation_list():

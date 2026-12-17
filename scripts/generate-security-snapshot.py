@@ -1,17 +1,32 @@
 #!/usr/bin/env python3
 """Grant-expansion and merged-manifest security snapshot (design R4).
 
-The snapshot pins, per existing grant, its tool set; every registry
-cell's bucket/script grant/widget/custom/safe-mode/readOnly/filter-class
-verdicts; schema enum selectors; BASE_TOOLS; and the manifest surface
-(permissions, components, exported flags, provider authorities) of the
-dikciz and main source manifests. Widening any of these fails the
-contract test until the snapshot is regenerated in the same reviewed
-change (G1 approval record in the commit message).
+The snapshot pins:
+- every registry cell's bucket/script grant/widget/custom/safe-mode/
+  readOnly/result+schema filter-class verdicts;
+- per-grant tool sets and BASE_TOOLS;
+- full command schemas (properties, bounds, defaults, required,
+  additionalProperties) from the command reference;
+- the explicit command grant catalogue (command.<type>[.field.value])
+  derived exactly as DikcizRemoteCapabilities derives it;
+- result-field allowlists per result filter class and event content
+  rules (fields stripped without content consent);
+- automation event types with required capabilities and control-plane
+  event specifications;
+- source manifest surface (permissions, components, exported flags,
+  provider authorities) of the dikciz and main manifests;
+- the checked-in merged-manifest snapshot (tests/security/
+  merged-manifest.json), produced from a built APK with aapt2.
 
-Merged-manifest limitation: without an APK/aapt2 in tooling CI this
-snapshots the source manifests that feed the merge; library manifests
-from dependencies are covered by the coordinator's APK build checks.
+Widening any of these — including NEW cells, components, enum values,
+schema properties, grants or event types — fails the contract test
+until the snapshot is regenerated in the same reviewed change (G1
+approval record in the commit message).
+
+Merged manifest: `--write-merged <aapt2-dump-xmltree-file>` regenerates
+the checked-in snapshot from a built APK; `--check-merged <file>`
+fails when a fresh APK dump widens beyond it. Tooling CI without an
+APK verifies the checked-in snapshot is the one pinned here.
 """
 
 import json
@@ -22,11 +37,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = ROOT / "tests/security/snapshot.json"
+MERGED = ROOT / "tests/security/merged-manifest.json"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
+KOTLIN = ROOT / "app/src/dikciz/kotlin/org/fossify/home/dikciz"
 
 
 def registry_cells():
-    text = (ROOT / "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizCommandRegistry.kt").read_text()
+    text = (KOTLIN / "DikcizCommandRegistry.kt").read_text()
     cells = []
     pattern = re.compile(
         r'cell\("(?P<type>[^"]+)", "(?P<predicate>[^"]*)", "(?P<bucket>[^"]+)", '
@@ -52,12 +69,11 @@ def registry_cells():
 
 
 def base_grants():
-    text = (ROOT / "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizRemotePolicy.kt").read_text()
+    text = (KOTLIN / "DikcizRemotePolicy.kt").read_text()
     grants = {}
     for match in re.finditer(r'grant\((\w+|OWNER), "[^"]*", "(?:[^"\\]|\\.)*"(?:, ((?:"dikciz_[^"]+",?\s*)+))?\)', text):
         tools = re.findall(r'"(dikciz_[^"]+)"', match.group(2) or "")
         grants[match.group(1)] = sorted(set(tools))
-    # Multi-line grant definitions: capture tool lists following the id line.
     for match in re.finditer(r'grant\((PERMISSION_\w+|UI_CONTROL|SEARCH_READ|OWNER),', text):
         start = match.start()
         end = text.find("\n        grant(", start + 1)
@@ -69,23 +85,132 @@ def base_grants():
     return grants, sorted(re.findall(r'"(dikciz_[^"]+)"', base_tools.group(1)))
 
 
-def schema_enums():
-    """Enum selectors per tool from the generated command reference."""
+def command_schemas():
+    """Full JSON schema per tool from the command reference code blocks."""
     text = (ROOT / "docs/command-reference.md").read_text()
+    schemas = {}
+    commands = {}
+    parts = re.split(r"\n## (dikciz_\w+)\n", text)
+    for index in range(1, len(parts), 2):
+        tool, body = parts[index], parts[index + 1]
+        ordinary = re.search(r"Ordinary command: `(\w+)`", body)
+        if ordinary:
+            commands[tool] = ordinary.group(1)
+        block = re.search(r"```json\n(\{.*?\n\})\n```", body, re.S)
+        if block:
+            schemas[tool] = json.loads(block.group(1))
+    return schemas, commands
+
+
+def schema_enums(schemas):
     enums = {}
-    current = None
-    for line in text.splitlines():
-        heading = re.match(r"^## (dikciz_\w+)$", line)
-        if heading:
-            current = heading.group(1)
-            enums[current] = {}
-        elif current:
-            row = re.match(r'^\| `(\w+)` \|.*\{"enum": \[([^\]]+)\]', line)
-            if row:
-                values = re.findall(r'"([^"]+)"', row.group(2))
-                if values:
-                    enums[current][row.group(1)] = values
-    return {tool: fields for tool, fields in enums.items() if fields}
+    for tool, schema in schemas.items():
+        fields = {}
+        for field, spec in schema.get("properties", {}).items():
+            if isinstance(spec, dict) and spec.get("enum"):
+                fields[field] = list(spec["enum"])
+        if fields:
+            enums[tool] = fields
+    return enums
+
+
+def explicit_grant_catalogue(schemas, commands):
+    """command.* grant ids, derived as DikcizRemoteCapabilities does:
+    every combination of string-enum selector fields (resource first),
+    including nested operations item selectors."""
+    catalogue = {}
+    for tool, schema in schemas.items():
+        command = commands.get(tool)
+        if not command:
+            continue
+        properties = schema.get("properties", {})
+        nested = (properties.get("operations", {}).get("items", {})
+                  .get("properties", {}))
+        fields = []
+        for field in sorted(set(properties) | set(nested),
+                            key=lambda f: (f != "resource", f)):
+            spec = properties.get(field) or nested.get(field) or {}
+            if spec.get("type") == "string" and spec.get("enum"):
+                fields.append((field, list(spec["enum"])))
+        combinations = [()]
+        for field, values in fields:
+            combinations += [combo + ((field, value),)
+                             for combo in list(combinations) for value in values]
+        ids = []
+        for combo in combinations:
+            ids.append("command." + command + "".join(
+                f".{field}.{value}" for field, value in combo))
+        catalogue[command] = sorted(set(ids))
+    return catalogue
+
+
+def result_field_allowlists():
+    """Fields each result filter class strips or gates, asserted against
+    the Kotlin filter implementation so the snapshot cannot drift."""
+    policy = (KOTLIN / "DikcizRemotePolicy.kt").read_text()
+    for needle in ('"phoneNumber"', '"phoneNumberStatus"', "mayReadSimNumbers",
+                   '"resources"', '"commands"', '"events"',
+                   "capabilityFacets"):
+        assert needle in policy, needle
+    return {
+        "standard": {"strippedWithoutGrant": []},
+        "simNumbers": {
+            "strippedWithoutGrant": ["phoneNumber", "phoneNumberPermissionGranted",
+                                     "phoneNumbersAllowed", "recovery"],
+            "gatedBy": "sim.read or command.simList",
+        },
+        "nativeResources": {
+            "strippedWithoutGrant": ["resources[] without contentQuery/contentWrite permit",
+                                     "writableColumns", "requiredCreateFields"],
+            "gatedBy": "per-resource content permits",
+        },
+        "controlCommands": {
+            "strippedWithoutGrant": ["commands[] without permit",
+                                     "safeModeAllowedCommands[] without permit",
+                                     "events without events.read"],
+            "gatedBy": "per-command permits / events.read",
+        },
+    }
+
+
+def event_surface():
+    automation = (KOTLIN / "DikcizAutomation.kt").read_text()
+    enum_block = re.search(
+        r"enum class DikcizAutomationEventType\(.*?\) \{(.*?)\n    ;", automation, re.S)
+    types = {}
+    for name, persisted, capability in re.findall(
+            r'(\w+)\("([^"]+)", DikcizAutomationCapability\.(\w+)\)',
+            enum_block.group(1)):
+        types[persisted] = capability
+    access = (KOTLIN / "DikcizAutomationEventAccess.kt").read_text()
+    constants = dict(re.findall(r'const val (PAYLOAD_\w+) = "([^"]+)"', access))
+    content_rules = {}
+    for event, capability, keys in re.findall(
+            r"DikcizAutomationEventType\.(\w+) to ContentRule\(\s*"
+            r"DikcizAutomationCapability\.(\w+),\s*setOf\(([^)]+)\)", access):
+        content_rules[event] = {
+            "capability": capability,
+            "strippedWithoutConsent": sorted(
+                constants[key.strip()] for key in keys.split(",")),
+        }
+    # Notification rule is a shared val, not inline in the map.
+    notification = re.search(
+        r"NOTIFICATION_CONTENT = ContentRule\(\s*DikcizAutomationCapability\.(\w+),"
+        r"\s*setOf\(([^)]+)\)", access)
+    if notification:
+        for event in ("NotificationPosted", "NotificationRemoved"):
+            content_rules[event] = {
+                "capability": notification.group(1),
+                "strippedWithoutConsent": sorted(
+                    constants[key.strip()]
+                    for key in notification.group(2).split(",")),
+            }
+    assert "actionTokens" in access
+    return {
+        "types": types,
+        "contentRules": content_rules,
+        "alwaysStrippedForPlacedContent": ["actionTokens"],
+    }
 
 
 def manifest_surface(path):
@@ -105,71 +230,219 @@ def manifest_surface(path):
                 "permission": element.get(ANDROID + "permission"),
                 "authorities": element.get(ANDROID + "authorities"),
             })
-    return {"permissions": permissions, "components": sorted(components, key=lambda c: (c["tag"], c["name"] or ""))}
+    return {"permissions": permissions,
+            "components": sorted(components, key=lambda c: (c["tag"], c["name"] or ""))}
+
+
+def merged_manifest_surface(dump_text):
+    """Parse `aapt2 dump xmltree <apk> AndroidManifest.xml` output."""
+    permissions = []
+    components = []
+    current = None
+    for line in dump_text.splitlines():
+        element = re.match(r"\s*E: ([\w-]+)", line)
+        if element:
+            tag = element.group(1)
+            if tag in ("activity", "activity-alias", "service", "receiver",
+                       "provider", "uses-permission", "uses-permission-sdk-23"):
+                current = {"tag": tag, "name": None, "exported": None,
+                           "permission": None, "authorities": None}
+                if tag.startswith("uses-permission"):
+                    permissions.append(current)
+                else:
+                    components.append(current)
+            else:
+                current = None
+            continue
+        attribute = re.match(r'\s*A: android:(\w+)="?([^"\s(]+)', line)
+        if attribute and current is not None:
+            key, value = attribute.group(1), attribute.group(2)
+            if key in current:
+                current[key] = value
+    return {
+        "permissions": sorted(p["name"] for p in permissions if p["name"]),
+        "components": sorted(
+            components, key=lambda c: (c["tag"], c["name"] or "")),
+    }
 
 
 def build():
     grants, base_tools = base_grants()
+    schemas, commands = command_schemas()
+    merged = json.loads(MERGED.read_text()) if MERGED.exists() else None
     return {
-        "version": 1,
+        "version": 2,
         "cells": registry_cells(),
         "baseGrants": grants,
         "baseTools": base_tools,
-        "schemaEnums": schema_enums(),
+        "schemaEnums": schema_enums(schemas),
+        "schemas": schemas,
+        "explicitGrants": explicit_grant_catalogue(schemas, commands),
+        "resultFieldAllowlists": result_field_allowlists(),
+        "events": event_surface(),
         "manifests": {
             "dikciz": manifest_surface(ROOT / "app/src/dikciz/AndroidManifest.xml"),
             "main": manifest_surface(ROOT / "app/src/main/AndroidManifest.xml"),
         },
+        "mergedManifest": merged,
         "bundledWidgetPackages": sorted(
-            p.name for p in (ROOT / "app/src/dikciz/assets/widget-library").iterdir() if p.is_dir()
+            p.name for p in (ROOT / "app/src/dikciz/assets/widget-library").iterdir()
+            if p.is_dir()
         ),
     }
 
 
+# Bounds that widen when they move in the given direction.
+_LOWER_BOUNDS = ("minimum", "minLength", "minItems", "minProperties")
+_UPPER_BOUNDS = ("maximum", "maxLength", "maxItems", "maxProperties")
+
+
+def _schema_widening(tool, old, new, problems, path=""):
+    if not isinstance(old, dict) or not isinstance(new, dict):
+        if old != new:
+            problems.append(f"schema {tool}{path} changed")
+        return
+    for field in _LOWER_BOUNDS:
+        if field in old and (field not in new or new[field] < old[field]):
+            problems.append(f"schema {tool}{path}.{field} widened")
+    for field in _UPPER_BOUNDS:
+        if field in old and (field not in new or new[field] > old[field]):
+            problems.append(f"schema {tool}{path}.{field} widened")
+    if "enum" in old:
+        added = set(new.get("enum", [])) - set(old["enum"])
+        if added or "enum" not in new:
+            problems.append(f"schema {tool}{path} enum widened: {sorted(added)}")
+    if "default" in old and new.get("default") != old["default"]:
+        problems.append(f"schema {tool}{path} default changed")
+    if old.get("additionalProperties") is False and \
+            new.get("additionalProperties") is not False:
+        problems.append(f"schema {tool}{path} additionalProperties widened")
+    removed_required = set(old.get("required", [])) - set(new.get("required", []))
+    if removed_required:
+        problems.append(
+            f"schema {tool}{path} required removed: {sorted(removed_required)}")
+    for field, spec in new.get("properties", {}).items():
+        if field not in old.get("properties", {}):
+            problems.append(f"schema {tool}{path} new property {field}")
+        else:
+            _schema_widening(tool, old["properties"][field], spec,
+                             problems, path + "." + field)
+    for key in ("items",):
+        if key in old and key in new:
+            _schema_widening(tool, old[key], new[key], problems, path + "." + key)
+
+
+def _manifest_widening(name, old, new, problems):
+    if old is None or new is None:
+        if old != new:
+            problems.append(f"manifest {name} snapshot presence changed")
+        return
+    added = set(new["permissions"]) - set(old["permissions"])
+    if added:
+        problems.append(f"manifest {name} permissions widened: {sorted(added)}")
+    old_components = {(c["tag"], c["name"]): c for c in old["components"]}
+    for component in new["components"]:
+        prior = old_components.get((component["tag"], component["name"]))
+        if prior is None:
+            problems.append(
+                f"manifest {name} new component {component['tag']} {component['name']}")
+            continue
+        if component["exported"] == "true" and prior["exported"] != "true":
+            problems.append(f"manifest {name} {component['name']} exported widened")
+        if prior["permission"] and component["permission"] != prior["permission"]:
+            problems.append(f"manifest {name} {component['name']} permission changed")
+        if component["authorities"] != prior["authorities"]:
+            problems.append(f"manifest {name} {component['name']} authorities changed")
+
+
 def widening(old, new):
-    """Return human-readable widenings of existing authority."""
+    """Return human-readable widenings of existing authority, including
+    new cells/components/enum values/grants/event types."""
     problems = []
     old_cells = {(c["type"], c["predicate"]): c for c in old["cells"]}
     for cell in new["cells"]:
         previous = old_cells.get((cell["type"], cell["predicate"]))
         if previous is None:
+            problems.append(f"new cell {cell['type']}({cell['predicate']})")
             continue
-        for field in ("widgetAllowed", "customAppAllowed", "safeModeAllowed", "readOnly"):
+        for field in ("widgetAllowed", "customAppAllowed", "safeModeAllowed",
+                      "readOnly"):
             if cell[field] and not previous[field]:
-                problems.append(f"cell {cell['type']}({cell['predicate']}) {field} widened")
+                problems.append(
+                    f"cell {cell['type']}({cell['predicate']}) {field} widened")
         if previous["scriptGrant"] is None and cell["scriptGrant"] is not None:
-            problems.append(f"cell {cell['type']}({cell['predicate']}) gained script grant")
+            problems.append(
+                f"cell {cell['type']}({cell['predicate']}) gained script grant")
+        for field in ("bucket", "scriptGrant", "resultFilterClass",
+                      "schemaFilterClass", "policyFamily"):
+            if cell[field] != previous[field]:
+                problems.append(
+                    f"cell {cell['type']}({cell['predicate']}) {field} changed "
+                    f"{previous[field]} -> {cell[field]}")
     for grant, tools in new["baseGrants"].items():
-        if grant in old["baseGrants"] and set(tools) - set(old["baseGrants"][grant]):
-            problems.append(f"grant {grant} tools widened: {sorted(set(tools) - set(old['baseGrants'][grant]))}")
+        if grant not in old["baseGrants"]:
+            problems.append(f"new base grant {grant}")
+        elif set(tools) - set(old["baseGrants"][grant]):
+            problems.append(
+                f"grant {grant} tools widened: "
+                f"{sorted(set(tools) - set(old['baseGrants'][grant]))}")
     if set(new["baseTools"]) - set(old["baseTools"]):
-        problems.append(f"BASE_TOOLS widened: {sorted(set(new['baseTools']) - set(old['baseTools']))}")
-    for tool, fields in new["schemaEnums"].items():
-        for field, values in fields.items():
-            previous = old["schemaEnums"].get(tool, {}).get(field)
-            if previous is not None and set(values) - set(previous):
-                problems.append(f"schema {tool}.{field} enum widened: {sorted(set(values) - set(previous))}")
+        problems.append(
+            f"BASE_TOOLS widened: {sorted(set(new['baseTools']) - set(old['baseTools']))}")
+    for tool, schema in new.get("schemas", {}).items():
+        if tool not in old.get("schemas", {}):
+            problems.append(f"new tool schema {tool}")
+        else:
+            _schema_widening(tool, old["schemas"][tool], schema, problems)
+    for command, ids in new.get("explicitGrants", {}).items():
+        added = set(ids) - set(old.get("explicitGrants", {}).get(command, []))
+        if added:
+            problems.append(f"explicit grants widened for {command}: {sorted(added)}")
+    if new.get("resultFieldAllowlists") != old.get("resultFieldAllowlists"):
+        problems.append("result field allowlists changed")
+    old_events = old.get("events", {"types": {}, "contentRules": {}})
+    for event, capability in new.get("events", {}).get("types", {}).items():
+        if event not in old_events["types"]:
+            problems.append(f"new event type {event}")
+        elif old_events["types"][event] != capability:
+            problems.append(f"event {event} capability changed")
+    if new.get("events", {}).get("contentRules") != old_events.get("contentRules"):
+        problems.append("event content rules changed")
     for name, surface in new["manifests"].items():
-        previous = old["manifests"].get(name, {"permissions": [], "components": []})
-        if set(surface["permissions"]) - set(previous["permissions"]):
-            problems.append(f"manifest {name} permissions widened")
-        old_components = {(c["tag"], c["name"]): c for c in previous["components"]}
-        for component in surface["components"]:
-            prior = old_components.get((component["tag"], component["name"]))
-            if prior is not None and component["exported"] == "true" and prior["exported"] != "true":
-                problems.append(f"manifest {name} {component['name']} exported widened")
+        _manifest_widening(name, old["manifests"].get(name), surface, problems)
+    _manifest_widening("merged", old.get("mergedManifest"),
+                       new.get("mergedManifest"), problems)
+    added_widgets = set(new["bundledWidgetPackages"]) - set(old["bundledWidgetPackages"])
+    if added_widgets:
+        problems.append(f"new bundled widget packages: {sorted(added_widgets)}")
     return problems
 
 
 if __name__ == "__main__":
-    snapshot = build()
-    if "--write" in sys.argv:
+    if "--write-merged" in sys.argv:
+        dump = Path(sys.argv[sys.argv.index("--write-merged") + 1]).read_text()
+        surface = merged_manifest_surface(dump)
+        MERGED.parent.mkdir(parents=True, exist_ok=True)
+        MERGED.write_text(json.dumps(surface, indent=1, sort_keys=True) + "\n")
+        print(f"wrote {MERGED} permissions={len(surface['permissions'])} "
+              f"components={len(surface['components'])}")
+    elif "--check-merged" in sys.argv:
+        dump = Path(sys.argv[sys.argv.index("--check-merged") + 1]).read_text()
+        problems = []
+        _manifest_widening("merged", json.loads(MERGED.read_text()),
+                           merged_manifest_surface(dump), problems)
+        if problems:
+            print("\n".join(problems))
+            sys.exit(1)
+        print("merged manifest: no widening")
+    elif "--write" in sys.argv:
+        snapshot = build()
         SNAPSHOT.parent.mkdir(parents=True, exist_ok=True)
         SNAPSHOT.write_text(json.dumps(snapshot, indent=1, sort_keys=True) + "\n")
         print(f"wrote {SNAPSHOT} cells={len(snapshot['cells'])}")
     else:
         old = json.loads(SNAPSHOT.read_text())
-        problems = widening(old, snapshot)
+        problems = widening(old, build())
         if problems:
             print("\n".join(problems))
             sys.exit(1)

@@ -29,7 +29,7 @@ compartments as the primary surface.
 
 ## Classification, actors, activation (T1a)
 - Every command is classified by cell `(commandType, selectorPredicate)`:
-  a total disjoint partition over all 226 command types (557 cells with
+  a total disjoint partition over all 226 command types (562 cells with
   the local `customAppMotion`/`customAppLog` cells), each with a bucket
   (data read/write split by resource domain, no umbrella grant), script
   bucket grant, HTML-widget and custom-app verdicts, safe-mode status,
@@ -59,8 +59,10 @@ compartments as the primary surface.
   until the owner adds the named bucket grant to the policy; visual
   rules save with `commandDeviceControl`. HTML widgets keep only the
   allowlisted projection cells (app catalogue/icon, device state/info,
-  launch, selectPage, own state/DOM patch, docs search, activity
-  intent, speech inventories, torch/vibration status, systemSetting
+  launch, selectPage, own state/DOM patch, docs search, narrow
+  activity VIEW intent (http/https data only; settings actions, custom
+  schemes and broadcasts denied), speech inventories, torch/vibration
+  status, systemSetting
   get); custom apps add own-scope state/schedule/alert/event/motion/log
   and own sensor streams. Everything else denies immediately. The
   appInventory/deviceTelemetry widget/custom cells are the intended
@@ -75,7 +77,10 @@ compartments as the primary surface.
   `mediaSessionPackages` (empty allows no package).
 - Token attenuation: a token delegates only authority it holds, proven
   by probing `permits()` over the cell corpus (bundles are never
-  expanded); `owner` is ungrantable by non-owners; self-update never
+  expanded) plus catalogue-visibility and result/schema filter-facet
+  subsetting per cell, so `sms.send` cannot delegate `command.simList`
+  phone-number exposure; `owner` is ungrantable by non-owners;
+  self-update never
   widens. `smsAddresses` empty means unrestricted, so a restricted
   parent's child must carry a non-empty subset (checked on create and
   every update). Lineage is private (`filesDir/control/token-lineage.json`,
@@ -85,29 +90,49 @@ compartments as the primary surface.
   rotate/revoke still work). Stored enabled is not effective-enabled:
   parent disable/narrowing/revocation effectively disables descendants
   with a reason in token list metadata; an owner update beyond the
-  parent adopts (re-parents). A lineage subtree shares its nearest
-  finite ancestor's `requestsPerMinute` as an aggregate cap.
+  parent adopts (re-parents). Siblings share one aggregate cap: the
+  shared set is the whole subtree of the nearest finite ancestor.
+  Non-owner rotate is self-only (ancestor rotate would impersonate the
+  descendant); revoke/disable of descendants remains.
 - Activation pins are private (`filesDir/control/activation-pins.json`,
   excluded from backup/sync/undo): canonical hashes over whole units
   (script+policy+subscriptions+flags+rule definition, HTML widget
   source+subscriptions, script-dashboard, custom app bundle). Any
-  component change deactivates until an owner-actor save re-activates;
-  content is preserved. Grandfathering is bundled-only (widget source
-  still equal to an APK library package, inert dashboard); owner
-  scripts/rules/widgets/custom apps are inactive after upgrade until
-  one owner save (custom apps: owner install/enable/open; restore only
-  with `activateAutomation=true` under an owner actor). Inactive HTML
-  widgets render a placeholder and their JavaScript never runs.
-  `automationStatus` lists `inactiveUnits`. Downgrading ignores pins
+  component change deactivates; content is preserved. Saving
+  configuration never pins, and a null/unknown actor never activates:
+  pinning happens only through explicit owner actions naming units —
+  `resourceControl target=activation` with exact unit keys (ownerUi/
+  ownerToken only, unknown keys fail the request), owner rule save or
+  widget insert or custom-app install/enable/open (that unit only),
+  restore with `activateAutomation=true` under an owner actor (denied
+  pre-restore for anyone else). Grandfathering is bundled-only (widget
+  source still equal to an APK library package with no subscriptions
+  beyond packageChanged, inert dashboard). Inactive HTML widgets
+  render a placeholder and their JavaScript never runs.
+  `automationStatus`/`resourceUsage` list `inactiveUnits` with
+  `inactiveUnitDetails` diff summaries (new/changed, changed
+  components); Operations > Resources offers per-unit activation.
+  Widget/custom event delivery strips content fields and notification
+  action tokens (no content consent); a widget's JS context exposes
+  other widgets as metadata only, and DOM storage is disabled on the
+  shared origin. Downgrading ignores pins
   (residual risk); on re-upgrade unchanged units still match, units
   changed while downgraded are inactive, and tokens created while
   downgraded hit the missing-lineage fail-closed rule. New script
   bucket grants in a saved policy are rejected by older builds' strict
   parser, so remove them before downgrading.
 - Grant-expansion and manifest snapshots (`tests/security/snapshot.json`,
-  `scripts/generate-security-snapshot.py`) fail CI on widening of an
-  existing grant, cell verdict, schema enum, BASE_TOOLS, permission or
-  exported component without a reviewed snapshot regeneration.
+  `tests/security/merged-manifest.json`,
+  `scripts/generate-security-snapshot.py`) fail CI on widening —
+  including new cells, components, enum values, schema
+  properties/bounds/defaults/required changes, explicit `command.*`
+  grants, result-field allowlists, filter-class changes, event types
+  or content rules, BASE_TOOLS, permissions or exported components —
+  without a reviewed snapshot regeneration. The merged-manifest
+  snapshot is produced from a built APK via aapt2
+  (`--write-merged`/`--check-merged`). Dikciz JVM unit tests
+  (`testDikcizDebugUnitTest`) run in `make app-test` and CI
+  `test-tooling`.
 - Device-access reporting is honest about the stripped manifest:
   requirements whose permission or component is not declared in this
   build report `unavailable` with reason `not_declared_in_build` instead

@@ -7,6 +7,11 @@ nav_order: 10
 
 # Changelog
 
+## [0.39.1] - 2026-12-17
+
+- T1a review blockers: activation is explicit and fail-closed (saving never pins, null/unknown actors never activate, `resourceControl target=activation` pins exact listed units, `inactiveUnitDetails` diffs in `automationStatus`/`resourceUsage` and Operations > Resources); sibling tokens share the nearest finite ancestor aggregate rate cap; attenuation includes result/schema filter facets (`sms.send` cannot delegate SIM numbers); denial matrix bucket-exact with Dikciz unit tests in CI; placed-content intent narrowed to activity VIEW over http/https, widget/custom events strip content and action tokens, widget JS state isolated; security snapshot completed (schemas, explicit grants, result allowlists, events, merged manifest).
+- Bundled app-launcher/brightness widgets open Settings via the app catalogue instead of a settings intent; installed old-source copies stay inactive until owner re-activation.
+
 ## [0.39.0] - 2026-12-17
 
 - Security classification (T1a): every command and automation action is classified by selector cell with script bucket grants, HTML-widget/custom-app verdicts and safe-mode status, enforced through one actor pipeline at every entry point. HTML widgets and custom apps immediately lose every non-allowlisted command; scripts lose command access outside their policy bucket grants until the owner adds the named grant (`commandDataRead.<domain>`, `commandDataWrite.<domain>`, `commandAudit`, `commandDeviceControl`, and peers). Visual rules save with `commandDeviceControl`; re-save existing rules to restore them.
