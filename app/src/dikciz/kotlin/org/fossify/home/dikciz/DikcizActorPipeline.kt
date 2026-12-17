@@ -100,6 +100,7 @@ internal object DikcizActorPipeline {
         type: String,
         request: JSONObject?,
         safeMode: Boolean = false,
+        recordAudit: Boolean = true,
     ): DikcizCommandCell? {
         val effective = actor.effective
         // autoRequestPermissions prompts the owner: placed content and
@@ -122,14 +123,14 @@ internal object DikcizActorPipeline {
             DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken -> {
                 effective.access?.requireCommand(type, request)
                 if (effective.readOnly) requireReadOnlyCell(type, cell)
-                recordAuthorized(effective, type, request, cell)
+                if (recordAudit) recordAuthorized(effective, type, request, cell)
                 return cell
             }
             DikcizActorKind.ScopedToken -> {
                 val access = effective.access ?: throw denied(type, "scoped token actor has no access")
                 access.requireCommand(type, request)
                 if (effective.readOnly) requireReadOnlyCell(type, cell)
-                recordAuthorized(effective, type, request, cell)
+                if (recordAudit) recordAuthorized(effective, type, request, cell)
                 return cell
             }
             else -> Unit
@@ -155,7 +156,7 @@ internal object DikcizActorPipeline {
             // originating actor.
             else -> false
         }
-        if (allowed) recordAuthorized(effective, type, request, required)
+        if (allowed && recordAudit) recordAuthorized(effective, type, request, required)
         if (!allowed) {
             val grant = required.scriptGrant
             throw denied(
@@ -212,8 +213,16 @@ internal object DikcizActorPipeline {
         return cell
     }
 
+    /**
+     * Capability probe only. A probe is not the traced command's
+     * execution-time check, so it must never record audit
+     * `authorizedBy` — probing the traced type itself (or a type a
+     * handler checks for authority, e.g. configReplace inside
+     * undoApply) would otherwise misattribute the outer row to the
+     * probed grant.
+     */
     fun allowsCommand(actor: DikcizActor, type: String, request: JSONObject?): Boolean = try {
-        requireCommand(actor, type, request)
+        requireCommand(actor, type, request, recordAudit = false)
         true
     } catch (_: DikcizAutomationRequestException) {
         false

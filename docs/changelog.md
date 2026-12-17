@@ -7,6 +7,32 @@ nav_order: 10
 
 # Changelog
 
+## [0.41.2] - 2026-12-17
+
+### Fixed
+
+- MCP/automation worker crash loop: a client disconnect or timeout
+  mid-response (broken pipe on socket write/flush) no longer escapes
+  the worker thread and kills the launcher. All MCP, HTTP-command,
+  shell-stream and WebSocket write paths close the session/socket
+  and keep serving, with a worker-thread exception handler as
+  backstop.
+- Grant-full-access crash: `canRequestPackageInstalls()` is guarded
+  when `REQUEST_INSTALL_PACKAGES` is not declared in this build;
+  install-packages access reports unavailable instead of throwing
+  `SecurityException`.
+- Known-before config saves journal the diverged disk document
+  itself as the undo pre-image (suppressed internal saves included)
+  instead of destroying it and keeping only its hash.
+- Scoped undo authority requires a config write grant
+  (configReplace class), not the configGet read grant; capability
+  probes no longer misattribute audit `authorizedBy`.
+- Presence/wake main-thread wait capped at 2 s, and a timed-out
+  caller abandons the work so no keep-awake lease is created after
+  the timeout. Crash handler install is fail-safe with a
+  private-storage fallback, bounded stack building and redacted
+  exception messages.
+
 ## [0.41.1] - 2026-12-17
 
 - In-app crash handler writes bounded stack traces (newest 10, 64 KiB each; stack/thread/app version/device/Android only) to `/sdcard/Dikciz/logs/crash-*.log` before delegating to the previous handler, so a crash loop is diagnosable from brief uptime. Crash hardening (no new commands or Android permissions; merged total stays 21). Foreground services promote only with manifest-declared types (`specialUse` on Android 14+, `dataSync|specialUse` for automation) instead of undeclared location/camera/microphone/connected-device types the platform refuses; every service handles the foreground-service timeout by stopping cleanly instead of being killed, and post-promotion work, source registration, receivers, observers and destroy paths are individually fail-safe — a failure disables that feature, never the launcher. The keepalive watchdog always reschedules its poll, dock refresh failures hide/keep the row and clear the in-flight flag, usage-stats queries degrade to unavailable on any binder failure, icon rasterisation is size-capped and OOM-safe, and logging itself never throws into its caller.

@@ -45,7 +45,12 @@ internal object DikcizPresence {
     val TYPES = setOf(TYPE_GET, TYPE_WAKE, TYPE_KEEP_AWAKE, TYPE_KEEP_AWAKE_RELEASE)
 
     private const val SAMPLE_MILLISECONDS = 350L
-    private const val EXECUTE_TIMEOUT_MILLISECONDS = 10000L
+    // Main-thread callers wait at most this long: the work itself
+    // is bounded (350 ms sample, 1.5 s wake poll), so 2 s covers
+    // it without approaching ANR territory. The old 10 s wait
+    // could freeze the UI, and a lease created after that timeout
+    // was a side effect the caller was told had failed.
+    private const val EXECUTE_TIMEOUT_MILLISECONDS = 2000L
     private const val MAXIMUM_LEASE_SECONDS = 1800
     private const val MAXIMUM_LEASES_PER_ACTOR = 4
     private const val MAXIMUM_LEASES = 16
@@ -157,22 +162,34 @@ internal object DikcizPresence {
             // called: sensor sampling waits and the wake poll would
             // block (and, for main-looper sensor callbacks, starve)
             // the UI thread. Bounded wait for the bounded work.
-            val future = worker.submit<JSONObject> { executeOffMain(context, type, request, actor) }
+            // On timeout/interrupt the work is abandoned: the
+            // worker checks the flag before any wake/lease side
+            // effect, so a caller told "timed out" never finds a
+            // lease created behind its back. cancel(true) alone
+            // cannot promise that (interrupt does not stop a
+            // synchronized lease creation already queued).
+            val abandoned = java.util.concurrent.atomic.AtomicBoolean()
+            val future = worker.submit<JSONObject> {
+                executeOffMain(context, type, request, actor) { abandoned.get() }
+            }
             return try {
                 future.get(EXECUTE_TIMEOUT_MILLISECONDS, TimeUnit.MILLISECONDS)
             } catch (exception: java.util.concurrent.ExecutionException) {
                 throw exception.cause ?: exception
             } catch (_: java.util.concurrent.TimeoutException) {
+                abandoned.set(true)
                 future.cancel(true)
                 DikcizNativeCommands.failure(
                     "presence_timeout", "Presence/wake work did not finish in time",
                 )
             } catch (_: InterruptedException) {
+                abandoned.set(true)
+                future.cancel(true)
                 Thread.currentThread().interrupt()
                 DikcizNativeCommands.failure("interrupted", "Presence/wake wait was interrupted")
             }
         }
-        return executeOffMain(context, type, request, actor)
+        return executeOffMain(context, type, request, actor) { false }
     }
 
     private fun executeOffMain(
@@ -180,12 +197,26 @@ internal object DikcizPresence {
         type: String,
         request: JSONObject,
         actor: DikcizActor?,
+        abandoned: () -> Boolean,
     ): JSONObject = when (type) {
         TYPE_GET -> presence(context, actor)
-        TYPE_WAKE -> wake(context, request)
-        TYPE_KEEP_AWAKE -> keepAwake(context, request, actor)
+        TYPE_WAKE -> {
+            requireNotAbandoned(abandoned)
+            wake(context, request)
+        }
+        TYPE_KEEP_AWAKE -> keepAwake(context, request, actor, abandoned)
+        // Release is the safe direction: honour it even if the
+        // caller stopped waiting.
         TYPE_KEEP_AWAKE_RELEASE -> release(context, request, actor)
         else -> DikcizNativeCommands.invalid()
+    }
+
+    private fun requireNotAbandoned(abandoned: () -> Boolean) {
+        if (abandoned()) {
+            DikcizNativeCommands.failure(
+                "presence_timeout", "Presence/wake work was abandoned by its caller",
+            )
+        }
     }
 
     fun presence(context: Context, actor: DikcizActor?): JSONObject {
@@ -344,8 +375,17 @@ internal object DikcizPresence {
         effectiveOwner: Boolean,
     ): Boolean = leaseActorLabel == actorLabel || effectiveOwner
 
-    private fun keepAwake(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject =
+    private fun keepAwake(
+        context: Context,
+        request: JSONObject,
+        actor: DikcizActor?,
+        abandoned: () -> Boolean,
+    ): JSONObject =
         synchronized(lock) {
+            // Checked inside the lock, immediately before any wake
+            // lock is acquired: if the caller already timed out,
+            // no lease is created or renewed.
+            requireNotAbandoned(abandoned)
             pruneLeasesLocked(context)
             val actorLabel = actor?.effective?.label ?: "system:unknown"
             val effectiveOwner = actor?.effective?.isOwner == true
@@ -463,10 +503,12 @@ internal object DikcizPresence {
         val delay = (earliest - System.currentTimeMillis()).coerceAtLeast(0)
         expiryFuture = timer.schedule(
             {
-                synchronized(lock) {
-                    applicationContext?.let { context ->
-                        pruneLeasesLocked(context)
-                        scheduleExpiryLocked()
+                runCatching {
+                    synchronized(lock) {
+                        applicationContext?.let { context ->
+                            pruneLeasesLocked(context)
+                            scheduleExpiryLocked()
+                        }
                     }
                 }
             },

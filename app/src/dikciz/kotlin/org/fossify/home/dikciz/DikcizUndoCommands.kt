@@ -164,6 +164,19 @@ internal object DikcizUndoCommands {
             DikcizActorPipeline.allowsCommand(effective, "configGet", null)
     }
 
+    /**
+     * Config authority for undo: a write grant (configReplace
+     * class), never the configGet read grant. mayIncludeSource
+     * gates source disclosure only; reusing it here let a
+     * read-only config holder roll back diverged/hard-privilege
+     * entries it could never have written.
+     */
+    internal fun hasConfigWriteAuthority(actor: DikcizActor?): Boolean {
+        val effective = actor?.effective ?: return false
+        return effective.isOwner ||
+            DikcizActorPipeline.allowsCommand(effective, "configReplace", null)
+    }
+
     private fun visible(entry: DikcizUndoEntry, actor: DikcizActor?): Boolean =
         isOwner(actor) || entry.actorLabel == actor?.effective?.label
 
@@ -332,7 +345,7 @@ internal object DikcizUndoCommands {
                 "mayApply",
                 mayApplyUndo(
                     owner = isOwner(actor),
-                    configAuthority = mayIncludeSource(actor),
+                    configAuthority = hasConfigWriteAuthority(actor),
                     diverged = currentRevision != entry.afterRevision,
                     hardPrivilege = DikcizConfigDiff.touchesHardPrivilege(current, preimage),
                 ),
@@ -360,7 +373,7 @@ internal object DikcizUndoCommands {
         val hardPrivilege = DikcizConfigDiff.touchesHardPrivilege(current, preimage)
         if (!mayApplyUndo(
                 owner = isOwner(actor),
-                configAuthority = mayIncludeSource(actor),
+                configAuthority = hasConfigWriteAuthority(actor),
                 diverged = diverged,
                 hardPrivilege = hardPrivilege,
             )

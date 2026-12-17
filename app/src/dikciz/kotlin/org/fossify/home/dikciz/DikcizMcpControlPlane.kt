@@ -89,9 +89,12 @@ internal class DikcizMcpControlPlane(
             listenAddress = endpoint.address.hostAddress ?: DikcizControlPorts.DEFAULT_LISTEN_ADDRESS
             serverSocket = ServerSocket().apply { reuseAddress = true }
             serverSocket?.bind(endpoint)
-            workerPool = Executors.newFixedThreadPool(MAXIMUM_CONNECTION_COUNT) { runnable ->
-                Thread(runnable, THREAD_NAME_PREFIX + UUID.randomUUID()).apply { isDaemon = true }
-            }
+            workerPool = Executors.newFixedThreadPool(
+                MAXIMUM_CONNECTION_COUNT,
+                DikcizWorkerGuard.threadFactory(
+                    THREAD_NAME_PREFIX, logger, EVENT_MCP_WORKER_FAILED,
+                ),
+            )
             val generation = ++listenerGeneration
             val socket = serverSocket
             val pool = workerPool
@@ -106,7 +109,7 @@ internal class DikcizMcpControlPlane(
             return true
         } catch (exception: Exception) {
             isRunning.set(false)
-            serverSocket?.close()
+            DikcizWorkerGuard.closeQuietly(serverSocket)
             serverSocket = null
             workerPool?.shutdownNow()
             workerPool = null
@@ -125,10 +128,10 @@ internal class DikcizMcpControlPlane(
         }
         listenerGeneration += 1
         acceptThread = null
-        serverSocket?.close()
+        DikcizWorkerGuard.closeQuietly(serverSocket)
         serverSocket = null
         shellStreams.close()
-        streamingSockets.forEach { it.close() }
+        streamingSockets.forEach { DikcizWorkerGuard.closeQuietly(it) }
         sessions.clear()
         workerPool?.shutdownNow()
         workerPool = null
@@ -164,7 +167,7 @@ internal class DikcizMcpControlPlane(
                     mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
                 )
                 if (consecutiveFailures >= MAXIMUM_ACCEPT_FAILURES) {
-                    onAcceptFailure?.invoke()
+                    runCatching { onAcceptFailure?.invoke() }
                     return
                 }
                 try {
@@ -177,9 +180,13 @@ internal class DikcizMcpControlPlane(
             }
             consecutiveFailures = 0
             try {
-                pool.execute { handleConnection(socket) }
+                pool.execute {
+                    DikcizWorkerGuard.runGuarded(logger, EVENT_MCP_WORKER_FAILED) {
+                        handleConnection(socket)
+                    }
+                }
             } catch (exception: RuntimeException) {
-                socket.close()
+                DikcizWorkerGuard.closeQuietly(socket)
             }
         }
     }
@@ -191,35 +198,76 @@ internal class DikcizMcpControlPlane(
         )
 
     private fun handleConnection(socket: Socket) {
-        socket.use { connection ->
-            connection.soTimeout = SOCKET_TIMEOUT_MILLISECONDS
-            val input = BufferedInputStream(connection.getInputStream())
-            val output = BufferedOutputStream(connection.getOutputStream())
+        // Every write/flush below can throw IOException when the
+        // client disconnects or times out mid-response (broken
+        // pipe). That must close this connection/session and end
+        // this worker task — never escape the pool thread, where
+        // Android's uncaught handler would kill the launcher and
+        // the restart would make the next client time out too.
+        var request: HttpRequest? = null
+        try {
+            socket.soTimeout = SOCKET_TIMEOUT_MILLISECONDS
+            val input = BufferedInputStream(socket.getInputStream())
+            val output = BufferedOutputStream(socket.getOutputStream())
             try {
-                val request = readRequest(input)
-                validateOrigin(request.headers)
-                validateRemoteAuthorization(request.headers)
-                handleRequest(request, output, connection)
+                val parsed = readRequest(input)
+                request = parsed
+                validateOrigin(parsed.headers)
+                validateRemoteAuthorization(parsed.headers)
+                handleRequest(parsed, output, socket)
             } catch (exception: McpHttpException) {
                 logger.warn(
                     EVENT_MCP_REQUEST_REJECTED,
                     mapOf(FIELD_REASON to exception.reason, FIELD_STATUS_CODE to exception.statusCode),
                 )
-                writeError(
+                writeErrorQuietly(
                     output,
                     exception.statusCode,
                     exception.message.orEmpty(),
                     exception.responseHeaders,
                 )
+            } catch (exception: IOException) {
+                onClientDisconnected(request, exception)
             } catch (exception: Exception) {
                 logger.error(
                     EVENT_MCP_REQUEST_FAILED,
                     mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
                 )
-                if (connection !in streamingSockets) writeError(output, HTTP_STATUS_INTERNAL_SERVER_ERROR, MESSAGE_INTERNAL_ERROR)
-            } finally {
-                streamingSockets.remove(connection)
+                if (socket !in streamingSockets) {
+                    writeErrorQuietly(output, HTTP_STATUS_INTERNAL_SERVER_ERROR, MESSAGE_INTERNAL_ERROR)
+                }
             }
+        } catch (exception: IOException) {
+            onClientDisconnected(request, exception)
+        } finally {
+            streamingSockets.remove(socket)
+            DikcizWorkerGuard.closeQuietly(socket)
+        }
+    }
+
+    /** Broken pipe / reset: drop the session, keep serving. */
+    private fun onClientDisconnected(request: HttpRequest?, exception: IOException) {
+        logger.warn(
+            EVENT_MCP_CLIENT_DISCONNECTED,
+            mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+        )
+        val sessionID = request?.headers?.get(HEADER_MCP_SESSION_ID) ?: return
+        if (sessions.remove(sessionID) != null) {
+            shellStreams.closeOwner(MCP_STREAM_OWNER_PREFIX + sessionID)
+        }
+    }
+
+    /** Error responses are best-effort: the client may already be gone. */
+    private fun writeErrorQuietly(
+        output: BufferedOutputStream,
+        statusCode: Int,
+        message: String,
+        headers: Map<String, String> = emptyMap(),
+    ) {
+        try {
+            writeError(output, statusCode, message, headers)
+        } catch (_: IOException) {
+            // Client disconnected before the error could be sent.
         }
     }
 
@@ -370,7 +418,7 @@ internal class DikcizMcpControlPlane(
                 writeStreamMessage(output, streamEnvelope(requestID, stream.description(), false))
                 val completed = stream.consume(
                     isAllowed = { isRunning.get() && isAuthorized() },
-                    abortConnection = { connection.close() },
+                    abortConnection = { DikcizWorkerGuard.closeQuietly(connection) },
                 ) { event -> writeStreamMessage(output, streamEnvelope(requestID, event, true)) }
                 writeStreamMessage(output, streamEnvelope(requestID, completed, true))
             } finally {
@@ -419,7 +467,7 @@ internal class DikcizMcpControlPlane(
                         session.touch()
                         isRunning.get() && (sessionID == null || sessions[sessionID] === session) && isAuthorized()
                     },
-                    abortConnection = { connection.close() },
+                    abortConnection = { DikcizWorkerGuard.closeQuietly(connection) },
                 ) { event ->
                     if (event.getString(DikcizShellStreams.KEY_EVENT) == DikcizShellStreams.EVENT_HEARTBEAT) {
                         writeStreamHeartbeat(output)
@@ -502,11 +550,18 @@ internal class DikcizMcpControlPlane(
             .put(KEY_INSTRUCTIONS, DikcizMcpResources.INSTRUCTIONS)
             .put(KEY_SERVER_INFO, JSONObject().put(KEY_NAME, SERVER_NAME).put(KEY_VERSION, SERVER_VERSION))
             .put(KEY_RESULT_TYPE, RESULT_TYPE_COMPLETE)
-        writeJson(
-            output,
-            jsonRpcSuccess(requestID, result),
-            mapOf(HEADER_MCP_SESSION_ID_RESPONSE to sessionID),
-        )
+        try {
+            writeJson(
+                output,
+                jsonRpcSuccess(requestID, result),
+                mapOf(HEADER_MCP_SESSION_ID_RESPONSE to sessionID),
+            )
+        } catch (exception: IOException) {
+            // Client never learned the session ID; do not leak it
+            // until expiry.
+            sessions.remove(sessionID)
+            throw exception
+        }
     }
 
     private fun resourceResponse(message: JSONObject, method: String): JSONObject {
@@ -1204,7 +1259,9 @@ internal class DikcizMcpControlPlane(
         const val EVENT_MCP_CONTROL_PLANE_STARTED = "mcp_control_plane_started"
         const val EVENT_MCP_CONTROL_PLANE_START_FAILED = "mcp_control_plane_start_failed"
         const val EVENT_MCP_CONTROL_PLANE_STOPPED = "mcp_control_plane_stopped"
+        const val EVENT_MCP_CLIENT_DISCONNECTED = "mcp_client_disconnected"
         const val EVENT_MCP_REQUEST_FAILED = "mcp_request_failed"
+        const val EVENT_MCP_WORKER_FAILED = "mcp_worker_failed"
         const val EVENT_MCP_REQUEST_REJECTED = "mcp_request_rejected"
         const val EVENT_MCP_SESSION_CREATED = "mcp_session_created"
         const val EVENT_MCP_SESSION_DELETED = "mcp_session_deleted"

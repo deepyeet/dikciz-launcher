@@ -36,6 +36,15 @@ internal class HomeConfigStore(
         sharedStorageRoot(),
         "$CONFIGURATION_DIRECTORY_NAME/$LOGS_DIRECTORY_NAME",
     )
+
+    init {
+        // Crash capture with a private-storage fallback: shared
+        // storage may be unavailable exactly when the launcher is
+        // crash-looping. Fail-safe; never blocks store creation.
+        runCatching {
+            DikcizCrashHandler.install(logDirectory, File(context.filesDir, "logs"))
+        }
+    }
     val scriptDirectory: File = File(
         sharedStorageRoot(),
         "$CONFIGURATION_DIRECTORY_NAME/$SCRIPTS_DIRECTORY_NAME",
@@ -416,15 +425,19 @@ internal class HomeConfigStore(
         val afterRevision = DikcizCanonicalJson.structuralRevision(afterDocument)
         // Runtime churn fast path: caller knows the previous model and
         // structure is unchanged, so no journal entry for this save.
-        // The disk is still checked first: an external edit that
-        // landed after the caller loaded knownBefore must be
-        // journaled before this write overwrites it, never silently
-        // destroyed by runtime-state churn.
+        // The disk is still checked first: if it diverged from
+        // knownBefore (external edit, or an internal save this model
+        // missed), this write would destroy that disk document, and
+        // no main journal entry follows to preserve it. The disk
+        // document itself is therefore journaled as the pre-image
+        // (after-revision = this save) before overwriting, so the
+        // divergence stays undoable instead of surviving only as a
+        // hash in a knownBefore -> disk history entry.
         if (knownBefore != null && undo.expectedRevision == null &&
             DikcizCanonicalJson.structuralRevision(configurationDocument(knownBefore)) ==
             afterRevision
         ) {
-            journalExternalEditBeforeOverwrite(knownBefore, undo)
+            journalExternalEditBeforeOverwrite(knownBefore, undo, overwritingRevision = afterRevision)
             writeConfigurationTree(configuration)
             markStarterSuperseded()
             DikcizUndo.suppressedExternalRevision = afterRevision
@@ -527,11 +540,15 @@ internal class HomeConfigStore(
      * an unjournaled external edit is not an option. A disk revision
      * matching the single-use internal-save suppression is our own
      * write, not an external edit, and consumes the suppression.
+     * When [overwritingRevision] is set no main journal entry
+     * follows, so the disk document itself becomes the pre-image
+     * (suppression included) instead of only its hash surviving.
      */
     private fun journalExternalEditBeforeOverwrite(
         knownBefore: HomeConfiguration,
         undo: DikcizUndoContext,
         diskDocument: JSONObject? = currentDocumentOrNull(),
+        overwritingRevision: String? = null,
     ) {
         val knownDocument = configurationDocument(knownBefore)
         val knownRevision = DikcizCanonicalJson.structuralRevision(knownDocument)
@@ -548,7 +565,53 @@ internal class HomeConfigStore(
         }
         val diskRevision = DikcizCanonicalJson.structuralRevision(diskDocument)
         if (diskRevision == knownRevision) return
-        if (DikcizUndo.consumeSuppressedExternalRevision(diskRevision)) return
+        val suppressedInternalSave =
+            DikcizUndo.consumeSuppressedExternalRevision(diskRevision)
+        if (overwritingRevision != null) {
+            // No main entry will preserve the disk document, and
+            // the suppression branch is no exception: a suppressed
+            // internal save overwritten by a stale model is just as
+            // destroyed as an external edit. Journal the disk
+            // document as pre-image either way; only attribution
+            // differs.
+            if (!DikcizUndo.shouldJournalDiskBeforeOverwrite(
+                    diskRevision, overwritingRevision,
+                )
+            ) {
+                return
+            }
+            val preserved = DikcizUndo.attach(context.filesDir).appendCommitted(
+                if (suppressedInternalSave) {
+                    DikcizUndoContext(
+                        actorLabel = "system:configOverwrite",
+                        actorKind = "system",
+                        commandType = "externalEdit",
+                        summary = "Internal configuration save overwritten " +
+                            "by a stale-model save; disk document preserved",
+                    )
+                } else {
+                    DikcizUndoContext(
+                        actorLabel = "externalFile:config",
+                        actorKind = "externalFile",
+                        commandType = "externalEdit",
+                        summary = "External configuration edit overwritten " +
+                            "by a stale-model save; disk document preserved",
+                    )
+                },
+                diskDocument,
+                overwritingRevision,
+            )
+            if (preserved == null && !(undo.owner && undo.allowWithoutUndo)) {
+                throw DikcizUndoException(
+                    "undo_unavailable",
+                    "Diverged configuration on disk could not be journaled; " +
+                        "refusing to overwrite it. The owner may retry with " +
+                        "allowWithoutUndo=true.",
+                )
+            }
+            return
+        }
+        if (suppressedInternalSave) return
         val entry = DikcizUndo.attach(context.filesDir).appendCommitted(
             DikcizUndoContext(
                 actorLabel = "externalFile:config",

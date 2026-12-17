@@ -312,10 +312,20 @@ internal object DikcizDeviceAccess {
         if (requirement.kind == DikcizDeviceAccessKind.RuntimePermission) {
             return permissionState(context, permissions(requirement))
         }
-        return if (hasSpecialAccess(context, requirement)) {
-            DikcizDeviceAccessState.Granted
-        } else {
-            DikcizDeviceAccessState.NeedsSetup
+        // Some platform probes throw SecurityException when the
+        // permission they inspect is not declared in this build
+        // (canRequestPackageInstalls without
+        // REQUEST_INSTALL_PACKAGES after the permission trim).
+        // That is "unavailable in this build", never a crash in
+        // the grant-full-access flow.
+        return try {
+            if (hasSpecialAccess(context, requirement)) {
+                DikcizDeviceAccessState.Granted
+            } else {
+                DikcizDeviceAccessState.NeedsSetup
+            }
+        } catch (_: SecurityException) {
+            DikcizDeviceAccessState.Unavailable
         }
     }
 
@@ -574,7 +584,7 @@ internal object DikcizDeviceAccess {
                     )?.activityInfo?.packageName == context.packageName
                 }
             }
-            DikcizDeviceAccessRequirement.InstallPackages -> context.packageManager.canRequestPackageInstalls()
+            DikcizDeviceAccessRequirement.InstallPackages -> canRequestPackageInstalls(context)
             DikcizDeviceAccessRequirement.SharedStorage -> hasSharedStorageAccess(context)
             DikcizDeviceAccessRequirement.ExactAlarms -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -607,6 +617,17 @@ internal object DikcizDeviceAccess {
 
             else -> false
         }
+    }
+
+    /**
+     * Guarded install-source probe, shared with the APK installer:
+     * false (unavailable) instead of SecurityException when
+     * REQUEST_INSTALL_PACKAGES is not declared in this build.
+     */
+    fun canRequestPackageInstalls(context: Context): Boolean = try {
+        context.packageManager.canRequestPackageInstalls()
+    } catch (_: SecurityException) {
+        false
     }
 
     private fun hasSharedStorageAccess(context: Context): Boolean {

@@ -39,7 +39,7 @@ internal class DikcizApkInstaller(
         }
         val packageInfo = context.packageManager.getPackageArchiveInfo(file.path, 0)
             ?: throw failure(ERROR_INVALID_APK)
-        if (!context.packageManager.canRequestPackageInstalls()) {
+        if (!DikcizDeviceAccess.canRequestPackageInstalls(context)) {
             logger.info(EVENT_PERMISSION_REQUESTED)
             return JSONObject()
                 .put(KEY_STATE, STATE_PERMISSION_REQUIRED)
@@ -100,7 +100,7 @@ internal class DikcizApkInstaller(
             val sameVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode == base.longVersionCode else info.versionCode == base.versionCode
             if (info.packageName != base.packageName || !sameVersion || signing(info) != signatures) throw failure(ERROR_INVALID_APK)
         }
-        if (!context.packageManager.canRequestPackageInstalls()) return JSONObject().put(KEY_STATE,STATE_PERMISSION_REQUIRED).put(KEY_PACKAGE_NAME,base.packageName).put(KEY_SETTINGS_OPENED,false)
+        if (!DikcizDeviceAccess.canRequestPackageInstalls(context)) return JSONObject().put(KEY_STATE,STATE_PERMISSION_REQUIRED).put(KEY_PACKAGE_NAME,base.packageName).put(KEY_SETTINGS_OPENED,false)
         val installer = context.packageManager.packageInstaller
         if (installer.mySessions.size >= MAXIMUM_ACTIVE_SESSIONS) throw failure(ERROR_INSTALL_BUSY)
         val parameters = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {

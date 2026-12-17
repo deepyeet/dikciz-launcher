@@ -129,9 +129,11 @@ internal class DikcizAutomationControlPlane(
             listenAddress = endpoint.address.hostAddress ?: DikcizControlPorts.DEFAULT_LISTEN_ADDRESS
             serverSocket = ServerSocket().apply { reuseAddress = true }
             serverSocket?.bind(endpoint)
-            workerPool = Executors.newCachedThreadPool { runnable ->
-                Thread(runnable, THREAD_NAME_PREFIX + UUID.randomUUID()).apply { isDaemon = true }
-            }
+            workerPool = Executors.newCachedThreadPool(
+                DikcizWorkerGuard.threadFactory(
+                    THREAD_NAME_PREFIX, logger, EVENT_WORKER_FAILED,
+                ),
+            )
             val generation = ++listenerGeneration
             val socket = serverSocket
             val pool = workerPool
@@ -147,7 +149,7 @@ internal class DikcizAutomationControlPlane(
             return true
         } catch (exception: Exception) {
             isRunning.set(false)
-            serverSocket?.close()
+            DikcizWorkerGuard.closeQuietly(serverSocket)
             serverSocket = null
             workerPool?.shutdownNow()
             workerPool = null
@@ -168,9 +170,9 @@ internal class DikcizAutomationControlPlane(
         acceptThread = null
         DikcizSensorStreams.detachSocket(this)
         shellStreams.close()
-        serverSocket?.close()
+        DikcizWorkerGuard.closeQuietly(serverSocket)
         serverSocket = null
-        clients.forEach { client -> client.close() }
+        clients.forEach { client -> runCatching { client.close() } }
         clients.clear()
         workerPool?.shutdownNow()
         workerPool = null
@@ -188,11 +190,16 @@ internal class DikcizAutomationControlPlane(
             .put(KEY_FIELDS, JSONObject(fields))
             .toString()
         clients.forEach { client ->
-            val access = client.access ?: return@forEach
-            if (!access.isCurrent()) return@forEach
-            if (!access.isOwner && "events.read" !in access.permissions) return@forEach
-            if (!client.sendText(message)) {
-                logger.warn(EVENT_CLIENT_BACKPRESSURE, mapOf(FIELD_CLIENT_ID to client.id))
+            // A dead client must never throw into the publisher
+            // (often the main thread): sendText only enqueues, and
+            // the writer thread owns the socket write/flush.
+            runCatching {
+                val access = client.access ?: return@runCatching
+                if (!access.isCurrent()) return@runCatching
+                if (!access.isOwner && "events.read" !in access.permissions) return@runCatching
+                if (!client.sendText(message)) {
+                    logger.warn(EVENT_CLIENT_BACKPRESSURE, mapOf(FIELD_CLIENT_ID to client.id))
+                }
             }
         }
     }
@@ -214,7 +221,7 @@ internal class DikcizAutomationControlPlane(
             .put(KEY_REVISION, revision.incrementAndGet()).put(KEY_FIELDS, page).toString()
         var accepted = false
         for (client in authorized) {
-            if (client.sendText(message)) accepted = true
+            if (runCatching { client.sendText(message) }.getOrDefault(false)) accepted = true
         }
         return accepted
     }
@@ -248,7 +255,7 @@ internal class DikcizAutomationControlPlane(
                     mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
                 )
                 if (consecutiveFailures >= MAXIMUM_ACCEPT_FAILURES) {
-                    onAcceptFailure?.invoke()
+                    runCatching { onAcceptFailure?.invoke() }
                     return
                 }
                 try {
@@ -261,14 +268,18 @@ internal class DikcizAutomationControlPlane(
             }
             consecutiveFailures = 0
             if (clients.size >= MAXIMUM_CLIENT_COUNT) {
-                socket.close()
+                DikcizWorkerGuard.closeQuietly(socket)
                 logger.warn(EVENT_CLIENT_REJECTED, mapOf(FIELD_REASON to REASON_CLIENT_LIMIT))
                 continue
             }
             try {
-                pool.execute { handleClient(socket) }
+                pool.execute {
+                    DikcizWorkerGuard.runGuarded(logger, EVENT_WORKER_FAILED) {
+                        handleClient(socket)
+                    }
+                }
             } catch (exception: RuntimeException) {
-                socket.close()
+                DikcizWorkerGuard.closeQuietly(socket)
             }
         }
     }
@@ -280,7 +291,23 @@ internal class DikcizAutomationControlPlane(
         )
 
     private fun handleClient(socket: Socket) {
-        val client = ClientConnection(socket, remoteAccessAuth)
+        // ClientConnection grabs the socket streams in its
+        // constructor; that, the handshake writes and every frame
+        // read can throw IOException on a vanished client. All of
+        // it stays inside this try (and the runGuarded wrapper at
+        // dispatch) so nothing escapes the worker thread.
+        val client = try {
+            ClientConnection(socket, remoteAccessAuth)
+        } catch (exception: Exception) {
+            DikcizWorkerGuard.closeQuietly(socket)
+            if (isRunning.get()) {
+                logger.warn(
+                    EVENT_CLIENT_DISCONNECTED,
+                    mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+                )
+            }
+            return
+        }
         try {
             client.performHandshake()
             clients.add(client)
@@ -307,9 +334,9 @@ internal class DikcizAutomationControlPlane(
                 )
             }
         } finally {
-            shellStreams.closeOwner(client.id)
+            runCatching { shellStreams.closeOwner(client.id) }
             clients.remove(client)
-            client.close()
+            runCatching { client.close() }
         }
     }
 
@@ -430,6 +457,7 @@ internal class DikcizAutomationControlPlane(
         val isAuthorized = remoteAccessAuth.authorizationMonitor(client.authorization)
         val accepted = client.sendText(streamResult(requestID, stream.description())) {
             workerPool?.execute {
+                DikcizWorkerGuard.runGuarded(logger, EVENT_WORKER_FAILED) {
                 val completed = stream.consume(
                     isAllowed = { client.isOpen() && isAuthorized() },
                     abortConnection = { client.close() },
@@ -437,6 +465,7 @@ internal class DikcizAutomationControlPlane(
                     client.sendText(streamEvent(requestID, event))
                 }
                 client.sendText(streamEvent(requestID, completed))
+                }
             } ?: stream.cancel(DikcizShellStreams.STATE_CANCELLED)
         }
         if (!accepted) stream.cancel(DikcizShellStreams.STATE_CANCELLED)
@@ -1277,7 +1306,9 @@ internal class DikcizAutomationControlPlane(
                         writeFrame(frame.opcode, frame.payload)
                         frame.afterWrite?.invoke()
                     } catch (_: Exception) {
-                        close()
+                        // Broken pipe: this client only, writer ends.
+                        runCatching { close() }
+                        return@writer
                     }
                 }
             }
@@ -1327,7 +1358,7 @@ internal class DikcizAutomationControlPlane(
             if (!isClosed.compareAndSet(false, true)) {
                 return
             }
-            socket.close()
+            DikcizWorkerGuard.closeQuietly(socket)
             outgoingFrames.clear()
             authorization = null
         }
@@ -1642,6 +1673,7 @@ internal class DikcizAutomationControlPlane(
         const val EVENT_CLIENT_BACKPRESSURE = "automation_client_backpressure"
         const val EVENT_CLIENT_CONNECTED = "automation_client_connected"
         const val EVENT_CLIENT_DISCONNECTED = "automation_client_disconnected"
+        const val EVENT_WORKER_FAILED = "automation_worker_failed"
         const val EVENT_CLIENT_REJECTED = "automation_client_rejected"
         const val EVENT_COMMAND_COMPLETED = "automation_command_completed"
         const val EVENT_COMMAND_FAILED = "automation_command_failed"

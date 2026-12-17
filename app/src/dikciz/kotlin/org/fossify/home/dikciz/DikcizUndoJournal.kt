@@ -512,6 +512,17 @@ internal object DikcizUndo {
      * happens to land on the same revision, so observing any other
      * revision clears it too.
      */
+    /**
+     * Whether overwriting the disk document would destroy content
+     * no other journal entry preserves: true whenever the disk
+     * revision differs from the overwriting revision, including
+     * the suppressed-internal-save branch. Pure for tests.
+     */
+    fun shouldJournalDiskBeforeOverwrite(
+        diskRevision: String,
+        overwritingRevision: String,
+    ): Boolean = diskRevision != overwritingRevision
+
     @Synchronized
     fun consumeSuppressedExternalRevision(revision: String): Boolean {
         val suppressed = suppressedExternalRevision ?: return false
