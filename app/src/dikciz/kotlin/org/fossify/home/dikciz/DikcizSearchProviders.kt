@@ -906,8 +906,27 @@ internal object DikcizSearchProviders {
         ) {
             return null
         }
-        val canonical = runCatching { File(root).canonicalPath }
-            .getOrNull() ?: return null
+        // Lexical normalization first and last: canonicalPath on a
+        // path whose intermediates do not exist can keep a leading
+        // `/..` segment, which must never reach the prefix check
+        // (or storage) uncollapsed.
+        fun normalize(path: String): String {
+            val segments = mutableListOf<String>()
+            for (segment in path.split('/')) {
+                when (segment) {
+                    "", "." -> Unit
+                    ".." -> if (segments.isNotEmpty()) {
+                        segments.removeAt(segments.lastIndex)
+                    }
+                    else -> segments += segment
+                }
+            }
+            return "/" + segments.joinToString("/")
+        }
+        val canonical = normalize(
+            runCatching { File(normalize(root)).canonicalPath }
+                .getOrNull() ?: return null,
+        )
         val blockedPrefixes = listOf(
             "/proc", "/sys", "/dev", "/data/data", "/data/user",
             "/data/user_de", "/data/misc", "/data/system",
