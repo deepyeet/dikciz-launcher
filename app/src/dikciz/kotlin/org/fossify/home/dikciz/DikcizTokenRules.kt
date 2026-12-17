@@ -33,15 +33,20 @@ internal data class DikcizTokenRules(
         const val MAXIMUM_RATE = 10000
         const val MAXIMUM_ADDRESSES = 64
         val KEYS = setOf(KEY_EXPIRES, KEY_RATE, KEY_SMS)
-        val FIELDS = mapOf(
-            KEY_EXPIRES to JSONObject().put("type", "integer").put("minimum", 0).put("maximum", Long.MAX_VALUE)
-                .put("description", "Expiry in epoch milliseconds. Zero means no expiry."),
-            KEY_RATE to JSONObject().put("type", "integer").put("minimum", 0).put("maximum", MAXIMUM_RATE)
-                .put("description", "Accepted commands per rolling minute across all entrypoints. Zero means unlimited."),
-            KEY_SMS to JSONObject().put("type", "array").put("maxItems", MAXIMUM_ADDRESSES).put("uniqueItems", true)
-                .put("items", JSONObject().put("type", "string").put("maxLength", 64))
-                .put("description", "Optional exact SMS addresses. Restricted reads require filter.address; sending requires an exact recipient. Empty permits all addresses."),
-        )
+        // Lazy: building the schema constructs JSONObjects, which must not
+        // happen at companion class-init (JVM unit tests run against the
+        // android stub, where JSONObject construction throws).
+        val FIELDS: Map<String, JSONObject> by lazy {
+            mapOf(
+                KEY_EXPIRES to JSONObject().put("type", "integer").put("minimum", 0).put("maximum", Long.MAX_VALUE)
+                    .put("description", "Expiry in epoch milliseconds. Zero means no expiry."),
+                KEY_RATE to JSONObject().put("type", "integer").put("minimum", 0).put("maximum", MAXIMUM_RATE)
+                    .put("description", "Accepted commands per rolling minute across all entrypoints. Zero means unlimited."),
+                KEY_SMS to JSONObject().put("type", "array").put("maxItems", MAXIMUM_ADDRESSES).put("uniqueItems", true)
+                    .put("items", JSONObject().put("type", "string").put("maxLength", 64))
+                    .put("description", "Optional exact SMS addresses. Restricted reads require filter.address; sending requires an exact recipient. Empty permits all addresses."),
+            )
+        }
 
         fun parse(document: JSONObject, previous: DikcizTokenRules = DikcizTokenRules()): DikcizTokenRules {
             val expires = if (document.has(KEY_EXPIRES)) {

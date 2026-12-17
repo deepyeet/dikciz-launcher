@@ -6408,7 +6408,23 @@ class DikcizHomeActivity : Activity() {
                 application.component.packageName,
             )
         }
-        val usage = DikcizAppUsage.read(this, windowDays)
+        // DATA_READ.usage (foreground time) is not widget/custom access and
+        // is separate from appInventory: actors that could not run the
+        // sort=foreground cell (widgets, custom apps, appInventory-only
+        // scripts) get null foregroundMilliseconds here too, not the values
+        // embedded in a label-sorted catalogue.
+        val usageAllowed = command.actor?.let { actor ->
+            DikcizActorPipeline.allowsCommand(
+                actor,
+                DikcizAutomationControlPlane.TYPE_APP_CATALOGUE,
+                JSONObject().put(DikcizAutomationControlPlane.KEY_SORT, "foreground"),
+            )
+        } == true
+        val usage = if (usageAllowed) {
+            DikcizAppUsage.read(this, windowDays)
+        } else {
+            DikcizAppUsage(false, "usage_not_granted_for_actor", emptyMap())
+        }
         val applications = if (sort == "foreground" && usage.available) {
             matching.sortedWith(
                 compareByDescending<DikcizLaunchableApp> { application ->

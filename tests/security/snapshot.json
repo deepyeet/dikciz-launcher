@@ -595,7 +595,7 @@
   },
   {
    "bucket": "DATA_READ.usage",
-   "customAppAllowed": true,
+   "customAppAllowed": false,
    "policyFamily": "dataRead",
    "predicate": "sort=foreground",
    "readOnly": true,
@@ -604,7 +604,7 @@
    "schemaFilterClass": "standard",
    "scriptGrant": "commandDataRead.usage",
    "type": "appCatalogue",
-   "widgetAllowed": true
+   "widgetAllowed": false
   },
   {
    "bucket": "DATA_READ.appInventory",

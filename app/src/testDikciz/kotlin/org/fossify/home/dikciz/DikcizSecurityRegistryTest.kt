@@ -47,7 +47,13 @@ class DikcizSecurityRegistryTest {
                 "commandDataWrite.$domain"
             }
             assertEquals(expected, cell.scriptGrant)
-            assertFalse(cell.widgetAllowed)
+            // Carve-out (coordinator decision): DATA_READ.appInventory and
+            // DATA_READ.deviceTelemetry are intended widget/custom access —
+            // launcher widgets need the app list/icons and device status.
+            // Every other data bucket, usage included, denies widgets.
+            if (cell.bucket !in WIDGET_DATA_CARVE_OUT) {
+                assertFalse("${cell.id} widget", cell.widgetAllowed)
+            }
         }
     }
 
@@ -58,12 +64,27 @@ class DikcizSecurityRegistryTest {
             "AUDIT", "CLIPBOARD", "COMMS", "CUSTOM_APPS", "AUTOMATION",
         )
         for (cell in DikcizCommandRegistry.CELLS) {
-            if (cell.bucket in sensitive || cell.bucket.startsWith("DATA_")) {
+            // Carve-out (coordinator decision): DATA_READ.appInventory and
+            // DATA_READ.deviceTelemetry are intended widget/custom access —
+            // launcher widgets need the app list/icons and device status.
+            // That exemption is bucket-exact: DATA_READ.usage (foreground
+            // time) is not carved out and stays denied below.
+            val dataDenied = cell.bucket.startsWith("DATA_") && cell.bucket !in WIDGET_DATA_CARVE_OUT
+            if (cell.bucket in sensitive || dataDenied) {
                 assertFalse("${cell.id} widget", cell.widgetAllowed)
             }
-            if (cell.bucket in sensitive - "CUSTOM_APPS") {
+            if (cell.bucket in sensitive - "CUSTOM_APPS" || dataDenied) {
                 assertFalse("${cell.id} custom", cell.customAppAllowed)
             }
+        }
+        // Usage (foreground time) is never widget/custom, however reached:
+        // sort=foreground is denied outright, and the appInventory cells
+        // strip foregroundMilliseconds for actors without usage authority.
+        val usageCells = DikcizCommandRegistry.CELLS.filter { it.bucket == "DATA_READ.usage" }
+        assertTrue(usageCells.isNotEmpty())
+        for (cell in usageCells) {
+            assertFalse("${cell.id} widget", cell.widgetAllowed)
+            assertFalse("${cell.id} custom", cell.customAppAllowed)
         }
         // Own-scope custom-app cells are the only CUSTOM_APPS exception.
         val customAllowed = DikcizCommandRegistry.CELLS
@@ -197,5 +218,14 @@ class DikcizSecurityRegistryTest {
             DikcizTokenAttenuation.aggregateRate("child", rows, mapOf("parent" to 10, "child" to 5)),
         )
         assertEquals(0, DikcizTokenAttenuation.aggregateRate("parent", rows, mapOf("parent" to 10)))
+    }
+
+    private companion object {
+        /**
+         * The only DATA buckets with intended widget/custom cells:
+         * appInventory (app list/icons for launcher widgets) and
+         * deviceTelemetry (device status). Usage is deliberately absent.
+         */
+        val WIDGET_DATA_CARVE_OUT = setOf("DATA_READ.appInventory", "DATA_READ.deviceTelemetry")
     }
 }

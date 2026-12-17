@@ -13,12 +13,12 @@ SNAPSHOT = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SNAPSHOT)
 
 CELLS = SNAPSHOT.registry_cells()
-WIDGET_DATA_PROJECTIONS = {
-    "appCatalogue", "appIcon", "deviceInfo", "deviceState", "launcherCatalogue",
-    "nfcStatus", "packageInfo", "providerCatalogue", "speechLanguages",
-    "speechModelStatus", "speechRecognitionStatus", "speechVoices",
-    "systemSetting", "torchControl", "vibrationControl",
-}
+# Carve-out (coordinator decision): DATA_READ.appInventory and
+# DATA_READ.deviceTelemetry are intended widget/custom access — launcher
+# widgets need the app list/icons and device status. Bucket-exact, so
+# DATA_READ.usage (foreground time, appCatalogue sort=foreground) is denied
+# even though other appCatalogue cells are appInventory projections.
+WIDGET_DATA_CARVE_OUT = {"DATA_READ.appInventory", "DATA_READ.deviceTelemetry"}
 BY_TYPE = {}
 for cell in CELLS:
     BY_TYPE.setdefault(cell["type"], []).append(cell)
@@ -41,13 +41,16 @@ def test_denial_matrix_widget_and_custom():
     sensitive = {"SHELL", "INSTALL", "TOKENS", "CONFIG", "LAUNCHER", "BACKUP",
                  "AUDIT", "CLIPBOARD", "COMMS", "AUTOMATION"}
     for cell in CELLS:
-        if cell["bucket"] in sensitive or (
-            cell["bucket"].startswith("DATA_") and cell["type"] not in WIDGET_DATA_PROJECTIONS
-        ):
-            # Documented widget projections only; every other data cell denies.
+        data_denied = cell["bucket"].startswith("DATA_") and cell["bucket"] not in WIDGET_DATA_CARVE_OUT
+        if cell["bucket"] in sensitive or data_denied:
+            # Carved-out appInventory/deviceTelemetry only; every other
+            # data cell (usage included) denies widget and custom.
             assert not cell["widgetAllowed"], cell
-        if cell["bucket"] in sensitive:
+        if cell["bucket"] in sensitive or data_denied:
             assert not cell["customAppAllowed"], cell
+    usage = [c for c in CELLS if c["bucket"] == "DATA_READ.usage"]
+    assert usage
+    assert all(not c["widgetAllowed"] and not c["customAppAllowed"] for c in usage)
 
 
 def test_denial_matrix_nested_wrappers():

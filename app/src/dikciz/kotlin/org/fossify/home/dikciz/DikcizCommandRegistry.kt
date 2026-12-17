@@ -173,7 +173,7 @@ internal object DikcizCommandRegistry {
         cell("appAction", "action=uninstall", "DEVICE_CONTROL", "commandDeviceControl", false, false, false, false, "standard", "appActionSubset", "device_control"),
         cell("appAction", "action=forceStop", "DEVICE_CONTROL", "commandDeviceControl", false, false, false, false, "standard", "appActionSubset", "device_control"),
         cell("appCatalogue", "sort=label", "DATA_READ.appInventory", "commandDataRead.appInventory", true, true, true, true, "standard", "standard", "dataRead"),
-        cell("appCatalogue", "sort=foreground", "DATA_READ.usage", "commandDataRead.usage", true, true, true, true, "standard", "standard", "dataRead"),
+        cell("appCatalogue", "sort=foreground", "DATA_READ.usage", "commandDataRead.usage", false, false, true, true, "standard", "standard", "dataRead"),
         cell("appCatalogue", "sort=<absent>", "DATA_READ.appInventory", "commandDataRead.appInventory", true, true, true, true, "standard", "standard", "dataRead"),
         cell("appIcon", "", "DATA_READ.appInventory", "commandDataRead.appInventory", true, true, true, true, "standard", "standard", "dataRead"),
         cell("assistantLibrary", "action=list", "AUTOMATION", "commandAutomation", false, false, false, false, "standard", "standard", "automation"),

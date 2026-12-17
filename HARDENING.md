@@ -62,7 +62,12 @@ compartments as the primary surface.
   launch, selectPage, own state/DOM patch, docs search, activity
   intent, speech inventories, torch/vibration status, systemSetting
   get); custom apps add own-scope state/schedule/alert/event/motion/log
-  and own sensor streams. Everything else denies immediately.
+  and own sensor streams. Everything else denies immediately. The
+  appInventory/deviceTelemetry widget/custom cells are the intended
+  carve-out (app list/icons, device status); `DATA_READ.usage`
+  (foreground time) is not carved out: `appCatalogue sort=foreground`
+  denies widget/custom, and actors without usage authority get null
+  `foregroundMilliseconds` in label-sorted catalogues too.
 - Notification redeem is bound to the redeeming actor: scripts consume
   action tokens only for packages in `notificationActionPackages`, live
   tokens are stripped from metadata-only event delivery and from the
