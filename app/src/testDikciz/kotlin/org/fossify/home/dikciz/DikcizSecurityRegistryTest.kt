@@ -1,0 +1,201 @@
+package org.fossify.home.dikciz
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * T1a registry completeness, denial matrix, attenuation and cascade.
+ * Pure-logic only: no JSONObject construction (android stub in JVM tests).
+ */
+class DikcizSecurityRegistryTest {
+    @Test
+    fun registryCovers226CommandTypesPlusLocalCells() {
+        val types = DikcizCommandRegistry.CELLS.map { it.type }.toSet()
+        assertEquals(228, types.size)
+        assertEquals(
+            setOf("customAppMotion", "customAppLog"),
+            types.intersect(DikcizCommandRegistry.LOCAL_TYPES),
+        )
+        assertTrue(DikcizCommandRegistry.CELLS.size >= 550)
+    }
+
+    @Test
+    fun partitionIsDisjointAndSelectorFieldsMatch() {
+        val ids = DikcizCommandRegistry.CELLS.map { it.id }
+        assertEquals(ids.size, ids.distinct().size)
+        for (cell in DikcizCommandRegistry.CELLS) {
+            assertEquals(
+                DikcizCommandRegistry.SELECTOR_FIELDS[cell.type].orEmpty().toSet(),
+                cell.predicate.keys,
+            )
+        }
+    }
+
+    @Test
+    fun dataBucketsSplitByResourceWithOwnGrants() {
+        val dataCells = DikcizCommandRegistry.CELLS.filter {
+            it.bucket.startsWith("DATA_READ.") || it.bucket.startsWith("DATA_WRITE.")
+        }
+        assertTrue(dataCells.isNotEmpty())
+        for (cell in dataCells) {
+            val domain = cell.bucket.substringAfter('.')
+            val expected = if (cell.bucket.startsWith("DATA_READ")) {
+                "commandDataRead.$domain"
+            } else {
+                "commandDataWrite.$domain"
+            }
+            assertEquals(expected, cell.scriptGrant)
+            assertFalse(cell.widgetAllowed)
+        }
+    }
+
+    @Test
+    fun denialMatrixSensitiveBucketsNeverWidgetOrCustom() {
+        val sensitive = setOf(
+            "SHELL", "INSTALL", "TOKENS", "CONFIG", "LAUNCHER", "BACKUP",
+            "AUDIT", "CLIPBOARD", "COMMS", "CUSTOM_APPS", "AUTOMATION",
+        )
+        for (cell in DikcizCommandRegistry.CELLS) {
+            if (cell.bucket in sensitive || cell.bucket.startsWith("DATA_")) {
+                assertFalse("${cell.id} widget", cell.widgetAllowed)
+            }
+            if (cell.bucket in sensitive - "CUSTOM_APPS") {
+                assertFalse("${cell.id} custom", cell.customAppAllowed)
+            }
+        }
+        // Own-scope custom-app cells are the only CUSTOM_APPS exception.
+        val customAllowed = DikcizCommandRegistry.CELLS
+            .filter { it.bucket == "CUSTOM_APPS" && it.customAppAllowed }
+            .map { it.type }.toSet()
+        assertTrue(customAllowed.all { it in DikcizCommandRegistry.OWN_SCOPE_TYPES })
+    }
+
+    @Test
+    fun safeModeExcludesContentReads() {
+        val safeTypes = DikcizCommandRegistry.SAFE_MODE_TYPES
+        for (type in listOf(
+            "contentQuery", "notificationsList", "clipboardGet", "locationGet",
+            "fileRead", "simList", "eventJournalRead", "backupList",
+        )) {
+            assertFalse(type, type in safeTypes)
+        }
+        for (type in listOf("configReplace", "configSeed", "reset", "restart", "configValidate")) {
+            assertTrue(type, type in safeTypes)
+        }
+    }
+
+    @Test
+    fun actionRegistryCovers17ActionsWithWidgetDenials() {
+        assertEquals(17, DikcizActionRegistry.CELLS.map { it.action }.distinct().size)
+        val widget = DikcizActor.htmlWidget("1H1V-w")
+        assertTrue(DikcizActorPipeline.allowsAction(widget, DikcizLuaAutomationAction.LaunchApp("a/b")))
+        assertTrue(DikcizActorPipeline.allowsAction(widget, DikcizLuaAutomationAction.LockDevice))
+        assertFalse(
+            DikcizActorPipeline.allowsAction(
+                widget,
+                DikcizLuaAutomationAction.SendSms("+1", "hi"),
+            ),
+        )
+        assertFalse(
+            DikcizActorPipeline.allowsAction(
+                widget,
+                DikcizLuaAutomationAction.ExplicitIntent(
+                    DikcizAutomationIntentType.Activity, "a/b", null,
+                ),
+            ),
+        )
+        val scriptNoGrants = DikcizActor.script("s", emptySet())
+        assertFalse(DikcizActorPipeline.allowsAction(scriptNoGrants, DikcizLuaAutomationAction.LockDevice))
+        val scriptLock = DikcizActor.script("s", setOf("lockDevice"))
+        assertTrue(DikcizActorPipeline.allowsAction(scriptLock, DikcizLuaAutomationAction.LockDevice))
+        val custom = DikcizActor.customApp("app")
+        assertFalse(DikcizActorPipeline.allowsAction(custom, DikcizLuaAutomationAction.LaunchApp("a/b")))
+    }
+
+    @Test
+    fun smsEmptyInversionAttenuation() {
+        val unrestricted = DikcizTokenRules()
+        val restricted = DikcizTokenRules(smsAddresses = setOf("+1", "+2"))
+        // Restricted parent: empty child is unrestricted, must deny.
+        assertFalse(DikcizTokenAttenuation.rulesAttenuated(restricted, unrestricted))
+        assertTrue(
+            DikcizTokenAttenuation.rulesAttenuated(
+                restricted,
+                DikcizTokenRules(smsAddresses = setOf("+1")),
+            ),
+        )
+        assertFalse(
+            DikcizTokenAttenuation.rulesAttenuated(
+                restricted,
+                DikcizTokenRules(smsAddresses = setOf("+3")),
+            ),
+        )
+        // Unrestricted parent: empty or any subset child is fine.
+        assertTrue(DikcizTokenAttenuation.rulesAttenuated(unrestricted, unrestricted))
+        assertTrue(DikcizTokenAttenuation.rulesAttenuated(unrestricted, restricted))
+    }
+
+    @Test
+    fun expiryAndRateAttenuation() {
+        val parent = DikcizTokenRules(expiresAt = 1000, requestsPerMinute = 10)
+        assertFalse(DikcizTokenAttenuation.rulesAttenuated(parent, DikcizTokenRules()))
+        assertTrue(
+            DikcizTokenAttenuation.rulesAttenuated(
+                parent,
+                DikcizTokenRules(expiresAt = 500, requestsPerMinute = 5),
+            ),
+        )
+        assertFalse(
+            DikcizTokenAttenuation.rulesAttenuated(
+                parent,
+                DikcizTokenRules(expiresAt = 2000, requestsPerMinute = 5),
+            ),
+        )
+        assertTrue(DikcizTokenAttenuation.rulesAttenuated(DikcizTokenRules(), parent))
+    }
+
+    @Test
+    fun cascadeDisableNarrowRevoke() {
+        val rows = listOf(
+            DikcizTokenLineageRow("parent", null, true, 1),
+            DikcizTokenLineageRow("child", "parent", true, 2),
+            DikcizTokenLineageRow("grandchild", "child", true, 3),
+        )
+        val enabled = mapOf("parent" to true, "child" to true, "grandchild" to true)
+        assertTrue(
+            DikcizTokenAttenuation.effectiveState("grandchild", enabled, rows) { _, _ -> true }.enabled,
+        )
+        // Parent disabled: subtree effectively disabled, stored unchanged.
+        val parentOff = enabled + ("parent" to false)
+        val state = DikcizTokenAttenuation.effectiveState("grandchild", parentOff, rows) { _, _ -> true }
+        assertFalse(state.enabled)
+        assertEquals(DikcizTokenAttenuation.REASON_PARENT_DISABLED, state.reason)
+        // Narrowed parent: link no longer attenuated.
+        val narrowed = DikcizTokenAttenuation.effectiveState("child", enabled, rows) { _, _ -> false }
+        assertEquals(DikcizTokenAttenuation.REASON_EXCEEDS_PARENT, narrowed.reason)
+        // Revoked parent: row remains, token gone.
+        val revoked = DikcizTokenAttenuation.effectiveState(
+            "child",
+            mapOf("child" to true, "grandchild" to true),
+            rows,
+        ) { _, _ -> true }
+        assertEquals(DikcizTokenAttenuation.REASON_PARENT_REVOKED, revoked.reason)
+        assertEquals(setOf("child", "grandchild"), DikcizTokenAttenuation.descendants(rows, "parent"))
+        assertEquals(listOf("child", "parent"), DikcizTokenAttenuation.ancestors(rows, "grandchild"))
+    }
+
+    @Test
+    fun aggregateRateIsNearestFiniteAncestor() {
+        val rows = listOf(
+            DikcizTokenLineageRow("parent", null, true, 1),
+            DikcizTokenLineageRow("child", "parent", true, 2),
+        )
+        assertEquals(
+            10,
+            DikcizTokenAttenuation.aggregateRate("child", rows, mapOf("parent" to 10, "child" to 5)),
+        )
+        assertEquals(0, DikcizTokenAttenuation.aggregateRate("parent", rows, mapOf("parent" to 10)))
+    }
+}

@@ -177,13 +177,13 @@ internal object DikcizActorPipeline {
             DikcizActorKind.Script, DikcizActorKind.Rule ->
                 cell.scriptCapability in effective.scriptGrants
             DikcizActorKind.HtmlWidget, DikcizActorKind.Gesture ->
-                cell.widgetAllowed ||
-                    // Own-widget state/DOM patching: patchState arrives as
-                    // PatchWidget(source, {state}); a widget may patch only
-                    // itself, never another placed widget.
-                    (action is DikcizLuaAutomationAction.PatchWidget && action.widgetAddress == effective.id) ||
-                    (action is DikcizLuaAutomationAction.PatchDom && action.widgetAddress == effective.id) &&
-                ownWidgetTargetSatisfied(effective, action)
+                // Own-widget state/DOM patching: patchState arrives as
+                // PatchWidget(source, {state}); a widget may patch only
+                // itself, never another placed widget.
+                (cell.widgetAllowed ||
+                    action is DikcizLuaAutomationAction.PatchWidget ||
+                    action is DikcizLuaAutomationAction.PatchDom) &&
+                    ownWidgetTargetSatisfied(effective, action)
             DikcizActorKind.CustomApp -> cell.customAppAllowed
             DikcizActorKind.System -> false
             else -> false
@@ -300,7 +300,7 @@ internal object DikcizActionRegistry {
         cell("explicitIntent", null, "INTENT", "explicitIntent", widget = false, remote = "intent", family = "bridgeRun"),
         cell("emitEvent", null, "WRAPPER", "emitEvent", widget = false, custom = true, remote = null, family = "wrapper"),
         cell("mediaControl", null, "DEVICE_CONTROL", "mediaControl", widget = true, remote = null, family = "deviceControl"),
-        cell("mediaVolume", null, "DEVICE_CONTROL", "mediaVolume", widget = true, remote = null, undo = "inverse", family = "deviceControl"),
+        cell("setMediaVolume", null, "DEVICE_CONTROL", "mediaVolume", widget = true, remote = null, undo = "inverse", family = "deviceControl"),
         cell("notificationControl", null, "DATA_WRITE.notifications", "notificationControl", widget = false, remote = "notificationManage", undo = "nonUndoable", family = "notificationAct"),
         cell("lockDevice", null, "DEVICE_CONTROL", "lockDevice", widget = true, remote = null, family = "deviceControl"),
         cell("accessibilityAction", null, "UI_CONTROL", "accessibilityAction", widget = false, remote = "accessibilityAction", family = "inputInjection"),

@@ -7,6 +7,13 @@ nav_order: 10
 
 # Changelog
 
+## [0.39.0] - 2026-12-17
+
+- Security classification (T1a): every command and automation action is classified by selector cell with script bucket grants, HTML-widget/custom-app verdicts and safe-mode status, enforced through one actor pipeline at every entry point. HTML widgets and custom apps immediately lose every non-allowlisted command; scripts lose command access outside their policy bucket grants until the owner adds the named grant (`commandDataRead.<domain>`, `commandDataWrite.<domain>`, `commandAudit`, `commandDeviceControl`, and peers). Visual rules save with `commandDeviceControl`; re-save existing rules to restore them.
+- Owner scripts, visual rules, HTML widgets and custom apps are preserved but inactive after upgrade until one owner re-activation save (custom apps: owner install/enable/open). Bundled widgets keep working. `automationStatus` lists `inactiveUnits`; inactive widgets show a placeholder and run no JavaScript.
+- Token delegation is attenuated: tokens mint only authority they hold, `owner` is ungrantable by non-owners, restricted SMS address lists require non-empty subset children, parent disable/narrowing/revocation effectively disables descendants, and subtrees share the nearest finite ancestor rate cap. Existing `command.remoteTokens.*` holders lose owner-minting immediately.
+- Safe mode no longer includes content-bearing reads (content, notifications, files, health, location, audit); recovery commands remain. Notification action tokens are bound to policy package allowlists and stripped from metadata-only events and the journal; `mediaControl` requires a `mediaSessionPackages` entry.
+
 ## [0.38.4] - 2026-12-08
 
 - Chat compacts older tool results as the active turn approaches its context limit, then continues with the results that fit. The full transcript stays available.

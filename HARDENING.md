@@ -27,33 +27,82 @@ compartments as the primary surface.
 - `allowBackup=false`. Cleartext traffic only to localhost/127.0.0.1 via
   network security config; AI providers must use HTTPS.
 
-## Script/widget bridge
-- New policy action grants: `commandShell`, `commandInstall`,
-  `commandTokens`, `commandConfig`. Automation scripts reaching shell,
-  apkInstall, remoteTokens/auth or configReplace/seed/reset through
-  `context.request` are denied without the matching grant.
-- HTML widgets and custom apps have no grant mechanism; those command types
-  are denied outright on their bridges.
-- Launcher structure is in the same sensitive class: `pageManage`,
-  `widgetManage`, `themeApply`, `providerManage` and `restart` require the
-  `commandLauncher` policy grant from scripts and are denied outright on
-  the HTML-widget and custom-app bridges. Placed content cannot delete
-  pages/widgets, apply themes, bind provider widgets or restart the
-  launcher (including into safe mode) with owner authority. The older
-  placement commands (`addWidget`, `gridSet`, `widgetMove`, `widgetResize`,
-  `selectPage`) keep their existing bridge behaviour.
-- Token grant bundles `launcher.read` / `launcher.edit` cover launcher
-  discovery and structure edits only. They deliberately exclude
-  configReplace/configSeed/reset, tap/UI injection, shell, app
-  actions/uninstall and restart. Entering safe mode needs the explicit
-  `launcher.safeMode` grant; leaving it (plain restart) needs explicit
-  `command.restart`. Neither is implied by `launcher.edit`.
-- Safe-mode recovery: `configReplace`/`configSeed` in safe mode are
-  save-only. The document is strictly validated (`configValidate` is the
-  dry-run form) and atomically written, but nothing from it is rendered,
-  synced or executed while safe mode is active; it takes effect on the
-  next normal restart. Page/widget/theme/provider management stays
-  blocked in safe mode.
+## Classification, actors, activation (T1a)
+- Every command is classified by cell `(commandType, selectorPredicate)`:
+  a total disjoint partition over all 226 command types (557 cells with
+  the local `customAppMotion`/`customAppLog` cells), each with a bucket
+  (data read/write split by resource domain, no umbrella grant), script
+  bucket grant, HTML-widget and custom-app verdicts, safe-mode status,
+  honest readOnly, result/schema filter class and policy family. The 17
+  automation actions have the same treatment. Unknown types and invalid
+  selectors deny non-owner actors. The old sensitive-command denylist is
+  gone.
+- One actor pipeline for every entry point: ownerUi (enumerated phone
+  surfaces), ownerToken, scopedToken, script, htmlWidget, customApp,
+  rule, gesture, job/playbook (originating actor propagated, inner
+  command re-checked at execution), bridge, externalFile, system.
+  `access == null` no longer means unrestricted local authority; a tap
+  on placed content is not owner authorisation for a script-chosen
+  action (`dispatchDirectActions` runs as `htmlWidget:<address>`).
+  Custom-app motion/log/native/file shortcuts are classified cells
+  bound to the app's own id. Safe mode is a registry property:
+  content-bearing reads no longer join via `readOnly=true`; recovery
+  commands (configReplace/Seed/Validate, reset, restart, handoff) stay.
+- Script grants are bucket grants: `commandShell/Install/Tokens/Config/
+  Launcher` (existing) plus `commandUiControl`, `commandDeviceControl`,
+  `commandComms`, `commandAudit`, `commandWrapper`, `commandAutomation`,
+  `commandBackup`, `commandCustomApps`, `commandIntent`, `commandApps`,
+  `commandClipboard`, `commandDataRead.<domain>` and
+  `commandDataWrite.<domain>` (contacts, calendar, sms, callLog, media,
+  files, health, location, notifications, usage, searchOwner,
+  appInventory, deviceTelemetry). Scripts deny outside their grants
+  until the owner adds the named bucket grant to the policy; visual
+  rules save with `commandDeviceControl`. HTML widgets keep only the
+  allowlisted projection cells (app catalogue/icon, device state/info,
+  launch, selectPage, own state/DOM patch, docs search, activity
+  intent, speech inventories, torch/vibration status, systemSetting
+  get); custom apps add own-scope state/schedule/alert/event/motion/log
+  and own sensor streams. Everything else denies immediately.
+- Notification redeem is bound to the redeeming actor: scripts consume
+  action tokens only for packages in `notificationActionPackages`, live
+  tokens are stripped from metadata-only event delivery and from the
+  durable event journal, and `mediaControl` is bound to
+  `mediaSessionPackages` (empty allows no package).
+- Token attenuation: a token delegates only authority it holds, proven
+  by probing `permits()` over the cell corpus (bundles are never
+  expanded); `owner` is ungrantable by non-owners; self-update never
+  widens. `smsAddresses` empty means unrestricted, so a restricted
+  parent's child must carry a non-empty subset (checked on create and
+  every update). Lineage is private (`filesDir/control/token-lineage.json`,
+  never in backup/sync): pre-existing tokens are stamped owner-created
+  at upgrade, creation is ordered prepared -> record -> committed, and
+  missing-lineage holders fail closed for administering others (self
+  rotate/revoke still work). Stored enabled is not effective-enabled:
+  parent disable/narrowing/revocation effectively disables descendants
+  with a reason in token list metadata; an owner update beyond the
+  parent adopts (re-parents). A lineage subtree shares its nearest
+  finite ancestor's `requestsPerMinute` as an aggregate cap.
+- Activation pins are private (`filesDir/control/activation-pins.json`,
+  excluded from backup/sync/undo): canonical hashes over whole units
+  (script+policy+subscriptions+flags+rule definition, HTML widget
+  source+subscriptions, script-dashboard, custom app bundle). Any
+  component change deactivates until an owner-actor save re-activates;
+  content is preserved. Grandfathering is bundled-only (widget source
+  still equal to an APK library package, inert dashboard); owner
+  scripts/rules/widgets/custom apps are inactive after upgrade until
+  one owner save (custom apps: owner install/enable/open; restore only
+  with `activateAutomation=true` under an owner actor). Inactive HTML
+  widgets render a placeholder and their JavaScript never runs.
+  `automationStatus` lists `inactiveUnits`. Downgrading ignores pins
+  (residual risk); on re-upgrade unchanged units still match, units
+  changed while downgraded are inactive, and tokens created while
+  downgraded hit the missing-lineage fail-closed rule. New script
+  bucket grants in a saved policy are rejected by older builds' strict
+  parser, so remove them before downgrading.
+- Grant-expansion and manifest snapshots (`tests/security/snapshot.json`,
+  `scripts/generate-security-snapshot.py`) fail CI on widening of an
+  existing grant, cell verdict, schema enum, BASE_TOOLS, permission or
+  exported component without a reviewed snapshot regeneration.
 - Device-access reporting is honest about the stripped manifest:
   requirements whose permission or component is not declared in this
   build report `unavailable` with reason `not_declared_in_build` instead
@@ -69,6 +118,14 @@ compartments as the primary surface.
 - HTML widgets: restrictive CSP (`connect-src 'none'`, no remote
   subresources) plus `shouldInterceptRequest` blocking non-local http(s).
   Widgets that fetched remote data (e.g. weather) no longer work.
+- Token grant bundles `launcher.read` / `launcher.edit` cover launcher
+  discovery and structure edits only. Entering safe mode needs the
+  explicit `launcher.safeMode` grant; leaving it (plain restart) needs
+  explicit `command.restart`. Neither is implied by `launcher.edit`.
+- Safe-mode recovery: `configReplace`/`configSeed` in safe mode are
+  save-only, strictly validated and atomically written, but nothing
+  from the document is rendered, synced or executed until a normal
+  restart.
 
 ## Bundled defaults
 - Starter home: one page, quick-apps search + most-used-apps.
