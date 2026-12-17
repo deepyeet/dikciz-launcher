@@ -228,6 +228,32 @@ An `app` widget stores one flattened Android `component` and one `displayStyle`:
 
 The native drawer and the `appCatalogue` and `appAction` commands share the same installed-app catalogue and action runtime. Command calls use a flattened component. `addShortcut` needs a selected native page and is rejected from Lua's returned typed actions, which have no selected-page context. Lua owner command calls use the serving launcher's selected page.
 
+## Native chrome: dock, page indicators and mini-shortcuts
+
+`launcher.chrome` is a convenience configuration namespace beside the strict `launcher.home` object. It is optional; absent fields take the defaults below, unknown keys and values reject the document, and builds before 0.40.0 preserve the object verbatim while rendering their fixed chrome.
+
+```json
+"chrome": {
+  "dockMode": "recents",
+  "dockCount": 6,
+  "pageIndicatorMode": "compact",
+  "chromeShortcuts": [
+    { "kind": "action", "action": "appDrawer" },
+    { "kind": "action", "action": "pageSearch" },
+    { "kind": "action", "action": "assistant" },
+    { "kind": "action", "action": "launcherControl" }
+  ]
+}
+```
+
+`dockMode` controls the native dock row above the bottom chrome. `static` hides it, leaving any dock as ordinary page widgets. `recents` (default) shows the most recently foregrounded apps first and `frecency` ranks by a frequency-plus-recency score (log-scaled resumes and foreground minutes, 72-hour half-life) over a 14-day usage window. Both need Android Usage access, exclude Frecency itself, hide the row when usage access is missing or nothing has resumed, and are native first-party UI: usage data is never exposed to HTML widgets or custom apps. Tap a dock entry to resume the app; long-press opens its app actions. `dockCount` is 1 to 8. Existing static dock widgets are not removed automatically; delete them or set `dockMode` to `static` to avoid two dock rows.
+
+`pageIndicatorMode` controls both page rails, which still collapse when an axis has fewer than two pages. `auto` is the full 48dp rail, `compact` (default) is a 24dp rail with smaller dots, `overlay` floats the compact rails over the page canvas taking no layout space, `autoHide` fades the compact rails out shortly after each page change while keeping their space, and `hidden` removes them. Page creation stays reachable from the launcher control sheet in every mode.
+
+`chromeShortcuts` replaces the bottom mini-shortcut row with 0 to 8 ordered entries. Each entry is `{ "kind": "app", "component": "package/.Activity", "label": "optional" }` or `{ "kind": "action", "action": "appDrawer|pageSearch|assistant|launcherControl", "label": "optional" }`. An empty list hides the row; restore it through `chromeSet` or by editing this file. The row is hidden in safe mode regardless.
+
+Edit it here or through the `chromeGet`/`chromeSet` commands (MCP `dikciz_chrome_get`/`dikciz_chrome_set`); see [automation control](automation-control.md). `chromeGet` returns configuration plus `usageAccessAvailable`, never the dock app list.
+
 ## HTML widgets
 
 The assembled HTML widget record returned by `configGet` is a normal, resizable home widget:
@@ -272,6 +298,8 @@ The device and system templates draw a battery ring, RAM/storage bars, bounded p
 Frecency installs a bundled package only when that package ID has no public directory yet. It never overwrites an existing package during an app update, so a user-edited starter remains the user's version. Save an edited widget to replace that package deliberately, or delete that one package directory before the next fresh installation if the bundled version is wanted again.
 
 The JavaScript bridge and event model are documented in [Automation control](automation-control.md#html-widget-javascript).
+
+Each placed HTML widget, custom app and package preview loads from its own hashed `https://w<hash>.invalid` origin, so IndexedDB, Cache Storage and BroadcastChannel are isolated per instance; cookies are refused and DOM storage stays off. Documented state is the config `state`/`itemStates` and instance files below. Data a widget stored in the pre-0.40.0 shared origin's IndexedDB or Cache Storage is orphaned, not migrated.
 
 ## Lua scripts and automation
 

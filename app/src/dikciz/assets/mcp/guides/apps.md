@@ -4,7 +4,7 @@ Use app catalogue discovery or open the app drawer and inspect its semantic node
 
 App launch results distinguish an attempted launch from verified foreground state. Check the returned outcome and a fresh Accessibility snapshot or display screenshot. A backgrounded Home screen does not prove a launch worked. Apps can reject intents, be disabled, crash immediately, or be unavailable in the current Android profile.
 
-The native recent-app strip tracks resumable tasks. Pressing Home should leave a task available to resume, but Android task history, app flags and manufacturer restrictions still determine which tasks exist. Resume the reported task rather than inventing a component. Inspect current controls and the resulting foreground app.
+The native dock row (`launcher:dock`, entries `launcher:dock:app:<package>`) shows recent or frecent apps from usage access; it is first-party UI and usage data stays denied to placed widgets. Configure it with `chromeGet`/`chromeSet` (MCP `dikciz_chrome_get`/`dikciz_chrome_set`): dockMode static|recents|frecency, dockCount, pageIndicatorMode, and the chromeShortcuts mini-shortcut row. chromeGet returns configuration only, never the dock list. Token access needs launcher.read.v2/launcher.edit.v2 or explicit command.chromeGet/command.chromeSet; launcher.read/edit do not include chrome.
 
 An ordinary Frecency process cannot silently force-stop every app or inspect another app's private data. Optional root shell execution has a separate access boundary. A reachable socket is not evidence that Accessibility, overlay or usage access is enabled.
 

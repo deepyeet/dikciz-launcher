@@ -135,7 +135,7 @@ python3 scripts/dikciz-control.py websocket automationStatus --port 19101 --pret
 python3 scripts/dikciz-control.py mcp-tools --port 19102 --pretty
 ```
 
-`controlStatus.transports` reports `websocket`, `mcp` and `http` endpoints with their current `listenAddress`, `port` and `path`. HTTP shares the MCP listener. File edits restart the affected listeners automatically. The file watcher handles changes as they arrive. Its fallback scan runs every two seconds while Home is started and every ten seconds while Home is stopped. `controlStatus` lists the protocol version, commands, fields, matching MCP tools, input limits, safe-mode state, and persistent event schema. `automationStatus` lists current Android access, policy vocabulary, event subscription fields, and available sensors. Treat these responses as the source of truth for a running build.
+`controlStatus.transports` reports `websocket`, `mcp` and `http` endpoints with their current `listenAddress`, `port` and `path`. HTTP shares the MCP listener. File edits restart the affected listeners automatically. The file watcher handles changes as they arrive. Its fallback scan runs every five seconds while Home is started and every ten seconds while Home is stopped. `controlStatus` lists the protocol version, commands, fields, matching MCP tools, input limits, safe-mode state, and persistent event schema. `automationStatus` lists current Android access, policy vocabulary, event subscription fields, and available sensors. Treat these responses as the source of truth for a running build.
 
 The `automationStatus.deviceAccess` inventory contains ordinary SMS runtime permissions, without a default SMS role or a `role` kind.
 
@@ -191,6 +191,7 @@ Each later request has a UUID `requestId` and a `type`. Replies carry that same 
 | Semantic UI | `tap`, `longPress`, `selectPage`, `scrollBy`, `scrollTo`, `setText`, `launchApp` | Matching tool listed by `controlStatus`. |
 | Placement | `addWidget`, `widgetMove`, `widgetResize` | `dikciz_add_widget`, `dikciz_widget_move`, `dikciz_widget_resize`. |
 | Page grid | `gridSet` | `dikciz_grid_set`. |
+| Chrome | `chromeGet`, `chromeSet` | `dikciz_chrome_get`, `dikciz_chrome_set`. |
 | Launcher apps | `appCatalogue`, `appAction` | `dikciz_app_catalogue`, `dikciz_app_action`. |
 | Automation | `automationTrigger`, `automationDispatch`, `automationServiceSync`, `openAutomationSetup` | Matching tool listed by `controlStatus`. |
 | Renderer diagnostic | `htmlWidgetRendererCrash` | `dikciz_html_widget_renderer_crash`. |
@@ -427,6 +428,12 @@ All three return the widget document, including its saved `cell`. A rejection re
 
 `controlStatus` publishes the same finite list as `placementFailures`. The WebSocket error envelope carries the value in `code`. The matching MCP tools `dikciz_add_widget`, `dikciz_widget_move`, and `dikciz_widget_resize` return `isError` with the same value in `structuredContent.code`, so both planes report one taxonomy.
 
+## Chrome settings
+
+`chromeGet` (MCP `dikciz_chrome_get`) reads the native chrome configuration — `dockMode`, `dockCount`, `pageIndicatorMode`, ordered `chromeShortcuts` — plus `usageAccessAvailable`. It returns configuration only, never the dock app list or usage data. `chromeSet` (MCP `dikciz_chrome_set`) partially updates it: at least one field is required, omitted fields keep their values, and `chromeShortcuts` replaces the whole mini-shortcut row. Values and bounds are defined in [configuration](dikciz-configuration.md#native-chrome-dock-page-indicators-and-mini-shortcuts). The saved result carries a `downgradeWarning`: builds before 0.40.0 preserve `launcher.chrome` but ignore it. Both commands are `LAUNCHER`-bucket registry cells denied to HTML widgets and custom apps; scripts need `commandLauncher`. Token access is through the `launcher.read.v2`/`launcher.edit.v2` superset bundles or explicit `command.chromeGet`/`command.chromeSet` grants — `launcher.read` and `launcher.edit` are unchanged and do not include chrome. `chromeGet` works in safe mode; `chromeSet` is blocked there.
+
+The listeners themselves are kept reachable by a `specialUse` foreground service with an ongoing low-importance notification, using the existing foreground-service permission. Accept loops survive transient failures with backoff, and a watchdog rebinds a dead listener without reopening Home, so using other apps no longer leaves the MCP backend answering 502 until Home is reopened.
+
 ## Page grid
 
 `gridSet` replaces the grid used by every page. It takes `columns`, `rows`, `gapDp`, and `outerPaddingDp`, and returns the saved grid. The MCP form is `dikciz_grid_set`.
@@ -580,7 +587,7 @@ Background scripts accept `language: "javascript"` through the existing configur
 
 ## Classification, actors and activation (0.39.0)
 
-Every command type is classified by selector cell `(commandType, selectorPredicate)` over all 226 types, and the 17 automation actions likewise. Each cell carries a bucket (data read/write split by resource domain), a script bucket grant, HTML-widget and custom-app verdicts, safe-mode status and honest readOnly. One actor pipeline enforces the classification at every entry point (MCP/HTTP/WebSocket, local commands, owner-UI surfaces, HTML bridge, custom-app scoped commands, script `context.request` and returned actions, visual rules, simulate/preview, jobs and other wrappers with inner re-check at execution, notification redeem, restore/sync/external-file). Unknown types and invalid selectors deny non-owner actors with `capability_denied`; a tap on placed content is not owner authorisation for a script-chosen action.
+Every command type is classified by selector cell `(commandType, selectorPredicate)` over all 228 types, and the 17 automation actions likewise. Each cell carries a bucket (data read/write split by resource domain), a script bucket grant, HTML-widget and custom-app verdicts, safe-mode status and honest readOnly. One actor pipeline enforces the classification at every entry point (MCP/HTTP/WebSocket, local commands, owner-UI surfaces, HTML bridge, custom-app scoped commands, script `context.request` and returned actions, visual rules, simulate/preview, jobs and other wrappers with inner re-check at execution, notification redeem, restore/sync/external-file). Unknown types and invalid selectors deny non-owner actors with `capability_denied`; a tap on placed content is not owner authorisation for a script-chosen action.
 
 Scripts need the bucket grant for each command family they use (`commandDataRead.<domain>`, `commandDataWrite.<domain>`, `commandAudit`, `commandDeviceControl`, `commandWrapper`, and peers alongside the existing `commandShell/Install/Tokens/Config/Launcher`). HTML widgets and custom apps have no grants and keep only their allowlisted cells. Safe mode is a registry property and excludes content-bearing reads; recovery commands remain.
 

@@ -58,8 +58,36 @@
    "dikciz_widget_move",
    "dikciz_widget_resize"
   ],
+  "PERMISSION_LAUNCHER_EDIT_V2": [
+   "dikciz_add_widget",
+   "dikciz_app_catalogue",
+   "dikciz_chrome_get",
+   "dikciz_chrome_set",
+   "dikciz_config_validate",
+   "dikciz_grid_set",
+   "dikciz_home_get",
+   "dikciz_launcher_catalogue",
+   "dikciz_page_manage",
+   "dikciz_provider_catalogue",
+   "dikciz_provider_manage",
+   "dikciz_select_page",
+   "dikciz_theme_apply",
+   "dikciz_widget_get",
+   "dikciz_widget_manage",
+   "dikciz_widget_move",
+   "dikciz_widget_resize"
+  ],
   "PERMISSION_LAUNCHER_READ": [
    "dikciz_app_catalogue",
+   "dikciz_config_validate",
+   "dikciz_home_get",
+   "dikciz_launcher_catalogue",
+   "dikciz_provider_catalogue",
+   "dikciz_widget_get"
+  ],
+  "PERMISSION_LAUNCHER_READ_V2": [
+   "dikciz_app_catalogue",
+   "dikciz_chrome_get",
    "dikciz_config_validate",
    "dikciz_home_get",
    "dikciz_launcher_catalogue",
@@ -1410,6 +1438,32 @@
    "schemaFilterClass": "standard",
    "scriptGrant": "commandClipboard",
    "type": "clipboardSet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER",
+   "customAppAllowed": false,
+   "policyFamily": "layoutMutation",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLauncher",
+   "type": "chromeGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER",
+   "customAppAllowed": false,
+   "policyFamily": "layoutMutation",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLauncher",
+   "type": "chromeSet",
    "widgetAllowed": false
   },
   {
@@ -7768,6 +7822,12 @@
   "cameraVideoRecord": [
    "command.cameraVideoRecord"
   ],
+  "chromeGet": [
+   "command.chromeGet"
+  ],
+  "chromeSet": [
+   "command.chromeSet"
+  ],
   "clipboardGet": [
    "command.clipboardGet"
   ],
@@ -8969,6 +9029,13 @@
      "authorities": null,
      "exported": "false",
      "name": ".dikciz.DikcizConnectionsService",
+     "permission": null,
+     "tag": "service"
+    },
+    {
+     "authorities": null,
+     "exported": "false",
+     "name": ".dikciz.DikcizControlPlaneService",
      "permission": null,
      "tag": "service"
     },
@@ -12000,6 +12067,79 @@
     }
    },
    "required": [],
+   "type": "object"
+  },
+  "dikciz_chrome_get": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  },
+  "dikciz_chrome_set": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "chromeShortcuts": {
+     "description": "Ordered bottom mini-shortcuts (0 to 8): {kind:\"app\",component:\"package/.Activity\",label?} or {kind:\"action\",action:\"appDrawer|pageSearch|assistant|launcherControl\",label?}. Replaces the whole row; empty hides it.",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "action": {
+        "description": "appDrawer, pageSearch, assistant or launcherControl; required for kind action.",
+        "maxLength": 32,
+        "type": "string"
+       },
+       "component": {
+        "description": "Flattened component, required for kind app.",
+        "maxLength": 512,
+        "type": "string"
+       },
+       "kind": {
+        "description": "app or action.",
+        "maxLength": 16,
+        "type": "string"
+       },
+       "label": {
+        "description": "Optional accessibility label override.",
+        "maxLength": 64,
+        "type": "string"
+       }
+      },
+      "required": [
+       "kind"
+      ],
+      "type": "object"
+     },
+     "maxItems": 8,
+     "minItems": 0,
+     "type": "array"
+    },
+    "dockCount": {
+     "description": "Maximum native dock entries, 1 to 8.",
+     "maximum": 8,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "dockMode": {
+     "description": "Native dock row mode: static, recents (default) or frecency.",
+     "maxLength": 32,
+     "type": "string"
+    },
+    "pageIndicatorMode": {
+     "description": "Page rail mode: auto, compact (default), overlay, autoHide or hidden.",
+     "maxLength": 32,
+     "type": "string"
+    }
+   },
    "type": "object"
   },
   "dikciz_clipboard_get": {

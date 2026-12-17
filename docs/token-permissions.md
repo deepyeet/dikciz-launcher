@@ -58,6 +58,8 @@ Basic device/control/authentication status, self access information and packaged
 | `nfc.read` | Read NFC tags | Read NFC status and bounded presented-tag data. No writes or raw transactions. | [dikciz_nfc_read](command-reference.md#dikciz_nfc_read), [dikciz_nfc_status](command-reference.md#dikciz_nfc_status) |
 | `launcher.read` | Read launcher structure | Read the page map, individual widgets, the launcher catalogue (widget packages, themes, fonts, wallpapers), the Android provider-widget catalogue and the app catalogue, and dry-run validate a configuration document. Does not read the full configuration document, screenshots or the semantic UI tree. | [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_config_validate](command-reference.md#dikciz_config_validate), [dikciz_home_get](command-reference.md#dikciz_home_get), [dikciz_launcher_catalogue](command-reference.md#dikciz_launcher_catalogue), [dikciz_provider_catalogue](command-reference.md#dikciz_provider_catalogue), [dikciz_widget_get](command-reference.md#dikciz_widget_get) |
 | `launcher.edit` | Edit launcher structure | Everything launcher.read permits, plus page management (create, delete, rename, move, lock, set home), widget management (delete, patch, save HTML widgets to the library), adding/moving/resizing widgets, grid changes, page selection, theme application and provider-widget add/reconfigure. Provider add may ask the phone owner to approve binding or configuration. Does not permit configuration replace/seed/reset, tap or other UI injection, shell, app uninstall or other app actions, restart or safe-mode entry; those need their own explicit grants. | [dikciz_add_widget](command-reference.md#dikciz_add_widget), [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_config_validate](command-reference.md#dikciz_config_validate), [dikciz_grid_set](command-reference.md#dikciz_grid_set), [dikciz_home_get](command-reference.md#dikciz_home_get), [dikciz_launcher_catalogue](command-reference.md#dikciz_launcher_catalogue), [dikciz_page_manage](command-reference.md#dikciz_page_manage), [dikciz_provider_catalogue](command-reference.md#dikciz_provider_catalogue), [dikciz_provider_manage](command-reference.md#dikciz_provider_manage), [dikciz_select_page](command-reference.md#dikciz_select_page), [dikciz_theme_apply](command-reference.md#dikciz_theme_apply), [dikciz_widget_get](command-reference.md#dikciz_widget_get), [dikciz_widget_manage](command-reference.md#dikciz_widget_manage), [dikciz_widget_move](command-reference.md#dikciz_widget_move), [dikciz_widget_resize](command-reference.md#dikciz_widget_resize) |
+| `launcher.read.v2` | Read launcher structure and chrome | Everything launcher.read permits, plus reading the native chrome configuration (dock mode/count, page-indicator mode, mini-shortcut row, usage-access availability). Does not read the dock app list or usage data. | [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_chrome_get](command-reference.md#dikciz_chrome_get), [dikciz_config_validate](command-reference.md#dikciz_config_validate), [dikciz_home_get](command-reference.md#dikciz_home_get), [dikciz_launcher_catalogue](command-reference.md#dikciz_launcher_catalogue), [dikciz_provider_catalogue](command-reference.md#dikciz_provider_catalogue), [dikciz_widget_get](command-reference.md#dikciz_widget_get) |
+| `launcher.edit.v2` | Edit launcher structure and chrome | Everything launcher.edit permits, plus reading and updating the native chrome configuration (dock mode/count, page-indicator mode, mini-shortcut row). Does not read the dock app list or usage data. | [dikciz_add_widget](command-reference.md#dikciz_add_widget), [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_chrome_get](command-reference.md#dikciz_chrome_get), [dikciz_chrome_set](command-reference.md#dikciz_chrome_set), [dikciz_config_validate](command-reference.md#dikciz_config_validate), [dikciz_grid_set](command-reference.md#dikciz_grid_set), [dikciz_home_get](command-reference.md#dikciz_home_get), [dikciz_launcher_catalogue](command-reference.md#dikciz_launcher_catalogue), [dikciz_page_manage](command-reference.md#dikciz_page_manage), [dikciz_provider_catalogue](command-reference.md#dikciz_provider_catalogue), [dikciz_provider_manage](command-reference.md#dikciz_provider_manage), [dikciz_select_page](command-reference.md#dikciz_select_page), [dikciz_theme_apply](command-reference.md#dikciz_theme_apply), [dikciz_widget_get](command-reference.md#dikciz_widget_get), [dikciz_widget_manage](command-reference.md#dikciz_widget_manage), [dikciz_widget_move](command-reference.md#dikciz_widget_move), [dikciz_widget_resize](command-reference.md#dikciz_widget_resize) |
 | `launcher.safeMode` | Restart into safe mode | Restart Frecency into safe mode only (restart with safeMode true). Does not permit a plain restart, leaving safe mode, or any other operation; a plain restart needs the explicit command.restart grant. | [dikciz_restart](command-reference.md#dikciz_restart) |
 
 ## Operation index
@@ -115,6 +117,8 @@ Basic device/control/authentication status, self access information and packaged
 | [cameraVideoRecord](#cameravideorecord) | [dikciz_camera_video_record](command-reference.md#dikciz_camera_video_record) |
 | [clipboardGet](#clipboardget) | [dikciz_clipboard_get](command-reference.md#dikciz_clipboard_get) |
 | [clipboardSet](#clipboardset) | [dikciz_clipboard_set](command-reference.md#dikciz_clipboard_set) |
+| [chromeGet](#chromeget) | [dikciz_chrome_get](command-reference.md#dikciz_chrome_get) |
+| [chromeSet](#chromeset) | [dikciz_chrome_set](command-reference.md#dikciz_chrome_set) |
 | [configGet](#configget) | [dikciz_config_get](command-reference.md#dikciz_config_get) |
 | [configReplace](#configreplace) | [dikciz_config_replace](command-reference.md#dikciz_config_replace) |
 | [configSeed](#configseed) | [dikciz_config_seed](command-reference.md#dikciz_config_seed) |
@@ -851,6 +855,30 @@ MCP: [`dikciz_clipboard_set`](command-reference.md#dikciz_clipboard_set). The li
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.clipboardSet` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## chromeGet
+
+Read the native chrome configuration: dock mode and count, page-indicator mode, the ordered bottom mini-shortcut row, and whether Android Usage access is available for the recents/frecency dock. Returns configuration only, never the dock app list or usage data.
+
+MCP: [`dikciz_chrome_get`](command-reference.md#dikciz_chrome_get). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+Also covered by launcher.read.v2 and launcher.edit.v2; launcher.read and launcher.edit do not include it. Sensitive on script/widget bridges: scripts need the commandLauncher policy grant; HTML widgets and custom apps are denied.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.chromeGet` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## chromeSet
+
+Partially update the native chrome configuration. At least one field is required; omitted fields keep their values and chromeShortcuts replaces the whole mini-shortcut row. Builds before 0.40.0 preserve but ignore launcher.chrome.
+
+MCP: [`dikciz_chrome_set`](command-reference.md#dikciz_chrome_set). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+Also covered by launcher.edit.v2; launcher.edit does not include it. Sensitive on script/widget bridges: scripts need the commandLauncher policy grant; HTML widgets and custom apps are denied. Blocked in safe mode.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.chromeSet` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## configGet
 

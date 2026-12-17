@@ -10,7 +10,7 @@ parent: "Remote control"
 
 <!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. The launcher-management sections (page/widget/theme/provider/config-validate) and the addWidget/appCatalogue/restart updates were hand-edited in generator format ahead of the next device capture; discovery from the installed build remains authoritative. -->
 
-This reference contains 226 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 228 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -69,6 +69,8 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`cameraVideoRecord`](#dikciz_camera_video_record) | [`dikciz_camera_video_record`](#dikciz_camera_video_record) |
 | [`clipboardGet`](#dikciz_clipboard_get) | [`dikciz_clipboard_get`](#dikciz_clipboard_get) |
 | [`clipboardSet`](#dikciz_clipboard_set) | [`dikciz_clipboard_set`](#dikciz_clipboard_set) |
+| [`chromeGet`](#dikciz_chrome_get) | [`dikciz_chrome_get`](#dikciz_chrome_get) |
+| [`chromeSet`](#dikciz_chrome_set) | [`dikciz_chrome_set`](#dikciz_chrome_set) |
 | [`configGet`](#dikciz_config_get) | [`dikciz_config_get`](#dikciz_config_get) |
 | [`configReplace`](#dikciz_config_replace) | [`dikciz_config_replace`](#dikciz_config_replace) |
 | [`configValidate`](#dikciz_config_validate) | [`dikciz_config_validate`](#dikciz_config_validate) |
@@ -3295,6 +3297,117 @@ WebView invocation: `await dikciz.command("clipboardSet", fields)`. Headless Jav
   "required": [
     "text"
   ],
+  "additionalProperties": false
+}
+```
+
+## dikciz_chrome_get
+
+Read the native chrome configuration: dock mode and count, page-indicator mode, the ordered bottom mini-shortcut row, and whether Android Usage access is available for the recents/frecency dock. Returns configuration only, never the dock app list or usage data.
+
+Ordinary command: `chromeGet`. [Token scope definitions](token-permissions.md#chromeget). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("chromeGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "chromeGet"}))`. Lua: set `request.type = "chromeGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+
+
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "default": false
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+## dikciz_chrome_set
+
+Partially update the native chrome configuration. At least one field is required; omitted fields keep their values and chromeShortcuts replaces the whole mini-shortcut row. Builds before 0.40.0 preserve but ignore launcher.chrome.
+
+Ordinary command: `chromeSet`. [Token scope definitions](token-permissions.md#chromeset). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("chromeSet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "chromeSet"}))`. Lua: set `request.type = "chromeSet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `dockMode` | No | `string` | `Not declared` | Native dock row mode: static, recents (default) or frecency. {"maxLength": 32} |
+| `dockCount` | No | `integer` | `Not declared` | Maximum native dock entries, 1 to 8. |
+| `pageIndicatorMode` | No | `string` | `Not declared` | Page rail mode: auto, compact (default), overlay, autoHide or hidden. {"maxLength": 32} |
+| `chromeShortcuts` | No | `array` | `Not declared` | Ordered bottom mini-shortcuts (0 to 8): {kind:"app",component:"package/.Activity",label?} or {kind:"action",action:"appDrawer|pageSearch|assistant|launcherControl",label?}. Replaces the whole row; empty hides it. |
+
+
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "dockMode": {
+      "type": "string",
+      "description": "Native dock row mode: static, recents (default) or frecency.",
+      "maxLength": 32
+    },
+    "dockCount": {
+      "type": "integer",
+      "description": "Maximum native dock entries, 1 to 8.",
+      "minimum": 1,
+      "maximum": 8
+    },
+    "pageIndicatorMode": {
+      "type": "string",
+      "description": "Page rail mode: auto, compact (default), overlay, autoHide or hidden.",
+      "maxLength": 32
+    },
+    "chromeShortcuts": {
+      "type": "array",
+      "description": "Ordered bottom mini-shortcuts (0 to 8): {kind:\"app\",component:\"package/.Activity\",label?} or {kind:\"action\",action:\"appDrawer|pageSearch|assistant|launcherControl\",label?}. Replaces the whole row; empty hides it.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "app or action.",
+            "maxLength": 16
+          },
+          "component": {
+            "type": "string",
+            "description": "Flattened component, required for kind app.",
+            "maxLength": 512
+          },
+          "action": {
+            "type": "string",
+            "description": "appDrawer, pageSearch, assistant or launcherControl; required for kind action.",
+            "maxLength": 32
+          },
+          "label": {
+            "type": "string",
+            "description": "Optional accessibility label override.",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 8
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "default": false
+    }
+  },
   "additionalProperties": false
 }
 ```
