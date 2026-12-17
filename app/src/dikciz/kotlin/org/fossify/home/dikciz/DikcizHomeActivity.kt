@@ -5486,8 +5486,10 @@ class DikcizHomeActivity : Activity() {
                 DikcizAppCatalogue.matchesQuery(query, label, providerInfo.provider.packageName)
             }
             .sortedWith(
-                compareBy(String.CASE_INSENSITIVE_ORDER) { (_, label) -> label }
-                    .thenBy { (providerInfo, _) -> providerInfo.provider.flattenToString() },
+                compareBy<Pair<AppWidgetProviderInfo, String>, String>(
+                    String.CASE_INSENSITIVE_ORDER,
+                ) { it.second }
+                    .thenBy { it.first.provider.flattenToString() },
             )
         val page = providers.drop(offset).take(limit)
         val entries = JSONArray()
