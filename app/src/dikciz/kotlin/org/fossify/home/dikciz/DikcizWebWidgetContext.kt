@@ -8,26 +8,30 @@ internal object DikcizWebWidgetContext {
         page: HomePage,
         widget: HtmlHomeWidget,
     ): JSONObject {
+        // Isolation: a widget sees its own state/itemStates/storagePath;
+        // every other widget is metadata only (id/title/cell/type), so
+        // placed content cannot read another widget's persisted state.
         return widgetDocument(page, widget)
-            .put(FIELD_PAGE, pageDocument(page))
-            .put(FIELD_PAGES, pageMap(configuration))
+            .put(FIELD_PAGE, pageDocument(page, widget.id))
+            .put(FIELD_PAGES, pageMap(configuration, widget.id))
     }
 
-    fun pageMap(configuration: HomeConfiguration): JSONObject {
+    fun pageMap(configuration: HomeConfiguration, selfWidgetId: String? = null): JSONObject {
         val pages = JSONObject()
         configuration.pages.forEach { page ->
-            val document = pageDocument(page)
+            val document = pageDocument(page, selfWidgetId)
             pages.put(page.id, document)
             pages.put(pageAddress(page), JSONObject(document.toString()))
         }
         val homePage = configuration.pages.first { page -> page.id == configuration.homePageID }
-        pages.put(HOME_PAGE_ALIAS, JSONObject(pageDocument(homePage).toString()))
+        pages.put(HOME_PAGE_ALIAS, JSONObject(pageDocument(homePage, selfWidgetId).toString()))
         return pages
     }
 
     fun widgetDocument(
         page: HomePage,
         widget: HomeWidget,
+        includeState: Boolean = true,
     ): JSONObject {
         return JSONObject()
             .put(FIELD_ADDRESS, page.scriptWidgetAddress(widget).persistedValue)
@@ -38,10 +42,14 @@ internal object DikcizWebWidgetContext {
             .put(FIELD_TYPE, widget.typeReferenceValue())
             .also { document ->
                 when (widget) {
-                    is HtmlHomeWidget -> document
-                        .put(FIELD_STATE, JSONObject(widget.state.toString()))
-                        .put(FIELD_ITEM_STATES, JSONObject(widget.itemStates.toString()))
-                        .put(FIELD_STORAGE_PATH, "/sdcard/Dikciz/pages/${page.id}/widgets/${widget.id}")
+                    is HtmlHomeWidget -> if (includeState) {
+                        document
+                            .put(FIELD_STATE, JSONObject(widget.state.toString()))
+                            .put(FIELD_ITEM_STATES, JSONObject(widget.itemStates.toString()))
+                            .put(FIELD_STORAGE_PATH, "/sdcard/Dikciz/pages/${page.id}/widgets/${widget.id}")
+                    } else {
+                        document
+                    }
                     is AppGroupHomeWidget -> document.put(FIELD_MEMBER_COUNT, widget.components.size)
                     is AppHomeWidget,
                     is ProviderHomeWidget,
@@ -51,10 +59,13 @@ internal object DikcizWebWidgetContext {
             }
     }
 
-    private fun pageDocument(page: HomePage): JSONObject {
+    private fun pageDocument(page: HomePage, selfWidgetId: String? = null): JSONObject {
         val widgets = JSONObject()
         page.widgets.forEach { widget ->
-            val document = widgetDocument(page, widget)
+            val document = widgetDocument(
+                page, widget,
+                includeState = selfWidgetId == null || widget.id == selfWidgetId,
+            )
             widgets.put(widget.id, document)
             widgets.put(page.scriptWidgetAddress(widget).persistedValue, JSONObject(document.toString()))
         }

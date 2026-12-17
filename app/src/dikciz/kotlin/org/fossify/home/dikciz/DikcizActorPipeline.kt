@@ -130,8 +130,11 @@ internal object DikcizActorPipeline {
         val allowed = when (effective.kind) {
             DikcizActorKind.Script, DikcizActorKind.Rule ->
                 required.scriptGrant == null || required.scriptGrant in effective.scriptGrants
-            DikcizActorKind.HtmlWidget, DikcizActorKind.Gesture -> required.widgetAllowed
-            DikcizActorKind.CustomApp -> required.customAppAllowed && ownScopeSatisfied(effective, type, request)
+            DikcizActorKind.HtmlWidget, DikcizActorKind.Gesture ->
+                required.widgetAllowed && placedContentIntentSatisfied(type, request)
+            DikcizActorKind.CustomApp -> required.customAppAllowed &&
+                ownScopeSatisfied(effective, type, request) &&
+                placedContentIntentSatisfied(type, request)
             DikcizActorKind.System -> systemAllowed(required)
             // Bridges, external files and bare wrappers have no command
             // authority of their own; they may only act through a validated
@@ -215,6 +218,21 @@ internal object DikcizActorPipeline {
                 "Read-only mode blocks this operation.",
             )
         }
+    }
+
+    /**
+     * Narrow VIEW for placed content (B5): the only intent cell widgets
+     * and custom apps may run is activity VIEW, and only with an
+     * http/https data URI — no settings actions, no custom schemes into
+     * exported components, no extras (the command carries none). This is
+     * the same surface as launchApp/appAction launch, which placed
+     * content already holds; anything broader is denied by cell.
+     */
+    private fun placedContentIntentSatisfied(type: String, request: JSONObject?): Boolean {
+        if (type != "intent") return true
+        val data = request?.optString("data").orEmpty()
+        val scheme = data.substringBefore("://", "").lowercase()
+        return scheme == "http" || scheme == "https"
     }
 
     private fun ownScopeSatisfied(actor: DikcizActor, type: String, request: JSONObject?): Boolean {

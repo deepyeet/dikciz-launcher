@@ -112,7 +112,7 @@ internal class DikcizHtmlWidgetView(
         webView.apply {
             setBackgroundColor(Color.TRANSPARENT)
             settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
+            settings.domStorageEnabled = false // shared origin: no cross-widget localStorage
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             isVerticalScrollBarEnabled = false

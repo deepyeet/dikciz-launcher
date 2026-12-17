@@ -23,6 +23,20 @@ internal object DikcizAutomationEventAccess {
         return contentCapability in policy.capabilities
     }
 
+    /**
+     * Event as placed content (HTML widget / custom app) may see it:
+     * widgets and custom apps hold no content consent, so every content
+     * field and every notification action token is stripped, exactly as
+     * for a script whose policy grants no content capability. Metadata
+     * (type, package, timestamps, counts) remains.
+     */
+    fun placedContentEvent(event: DikcizAutomationEvent): DikcizAutomationEvent {
+        val payload = JSONObject(event.payload.toString())
+        CONTENT_RULES[event.type]?.payloadKeys?.forEach(payload::remove)
+        payload.remove("actionTokens")
+        return event.copy(payload = payload)
+    }
+
     fun visibleEvent(
         policy: DikcizAutomationPolicy,
         event: DikcizAutomationEvent,

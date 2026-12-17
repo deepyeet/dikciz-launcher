@@ -3090,7 +3090,10 @@ class DikcizHomeActivity : Activity() {
             if (isFinishing || homeConfiguration == null) {
                 return@post
             }
-            val eventDocument = event.toDocument()
+            // Placed content holds no content consent: title/text and
+            // notification action tokens never reach HTML widgets, and
+            // the published copy is the same filtered document.
+            val eventDocument = DikcizAutomationEventAccess.placedContentEvent(event).toDocument()
             widgetContainer.collectHtmlWidgetViews().forEach { widgetView ->
                 if (widgetView.acceptsAutomationEvent(event)) {
                     widgetView.deliverAutomationEvent(eventDocument)
@@ -11313,7 +11316,7 @@ class DikcizHomeActivity : Activity() {
         val preview = WebView(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
             settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
+            settings.domStorageEnabled = false // shared origin: no cross-widget localStorage
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.blockNetworkLoads = true

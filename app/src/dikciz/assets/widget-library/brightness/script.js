@@ -1,9 +1,8 @@
 (() => {
-    const COMMAND_INTENT = "intent";
+    const SETTINGS_PACKAGE = "com.android.settings";
     const COMMAND_SCRIPT_LOGS = "scriptLogs";
-    const DISPLAY_SETTINGS_ACTION = "android.settings.DISPLAY_SETTINGS";
-    const INTENT_TYPE_ACTIVITY = "activity";
-    const STATUS_OPENED = "Android display settings opened.";
+
+    const STATUS_OPENED = "Android Settings opened.";
     const status = document.getElementById("status");
     const log = document.getElementById("log");
 
@@ -18,10 +17,12 @@
 
     document.getElementById("open").addEventListener("click", async () => {
         try {
-            await window.dikciz.command(COMMAND_INTENT, {
-                intentType: INTENT_TYPE_ACTIVITY,
-                action: DISPLAY_SETTINGS_ACTION,
-            });
+            // Placed widgets may not fire arbitrary activity intents;
+            // launch the Settings app through the catalogue instead.
+            const catalogue = await window.dikciz.command("appCatalogue", {query: SETTINGS_PACKAGE});
+            const settings = (catalogue.apps || []).find(app => app.packageName === SETTINGS_PACKAGE);
+            if (!settings) throw new Error("Settings app not found");
+            await window.dikciz.command("appAction", {action: "launch", component: settings.component});
             status.textContent = STATUS_OPENED;
         } catch (error) {
             status.textContent = `Settings failed: ${error.message}`;

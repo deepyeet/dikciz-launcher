@@ -36,6 +36,8 @@ internal data class DikcizCommandCell(
 
 internal object DikcizCommandRegistry {
     const val ABSENT = "<absent>"
+    const val OTHER = "<other>"
+    const val INTENT_ACTION_VIEW = "android.intent.action.VIEW"
     const val OWNER_COLLECTION = "<owner>"
     const val RESERVED_COLLECTION = "<reserved>"
 
@@ -107,7 +109,7 @@ internal object DikcizCommandRegistry {
         "healthRecordsWrite" to listOf("kind"),
         "imageRecognize" to listOf("mode", "rotationDegrees"),
         "imageStreamStart" to listOf("source"),
-        "intent" to listOf("intentType"),
+        "intent" to listOf("intentType", "action"),
         "journeyControl" to listOf("action"),
         "microphoneSession" to listOf("action", "sampleRateHz"),
         "nfcTransceive" to listOf("technology"),
@@ -463,8 +465,15 @@ internal object DikcizCommandRegistry {
         cell("imageStreamStart", "source=display", "DEVICE_CONTROL", "commandDeviceControl", false, false, false, false, "standard", "standard", "device_control"),
         cell("imageStreamStop", "", "DEVICE_CONTROL", "commandDeviceControl", false, false, false, false, "standard", "standard", "device_control"),
         cell("imageStreamsList", "", "DATA_READ.deviceTelemetry", "commandDataRead.deviceTelemetry", false, false, false, false, "standard", "standard", "dataRead"),
-        cell("intent", "intentType=activity", "INTENT", "commandIntent", true, true, false, false, "standard", "standard", "bridgeRun"),
-        cell("intent", "intentType=broadcast", "INTENT", "commandIntent", false, false, false, false, "standard", "standard", "bridgeRun"),
+        // Placed content gets only narrow VIEW (http/https data enforced
+        // in the pipeline): arbitrary activity actions (settings screens,
+        // exported-component invocation) and broadcasts are denied.
+        cell("intent", "intentType=activity|action=android.intent.action.VIEW", "INTENT", "commandIntent", true, true, false, false, "standard", "standard", "bridgeRun"),
+        cell("intent", "intentType=activity|action=<other>", "INTENT", "commandIntent", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("intent", "intentType=activity|action=<absent>", "INTENT", "commandIntent", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("intent", "intentType=broadcast|action=android.intent.action.VIEW", "INTENT", "commandIntent", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("intent", "intentType=broadcast|action=<other>", "INTENT", "commandIntent", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("intent", "intentType=broadcast|action=<absent>", "INTENT", "commandIntent", false, false, false, false, "standard", "standard", "bridgeRun"),
         cell("jobCancel", "", "WRAPPER", "commandWrapper", false, false, false, false, "standard", "standard", "wrapper"),
         cell("jobStart", "", "WRAPPER", "commandWrapper", false, false, false, false, "standard", "standard", "wrapper"),
         cell("jobStatus", "", "WRAPPER", "commandWrapper", false, false, false, false, "standard", "standard", "wrapper"),
@@ -727,6 +736,8 @@ internal object DikcizCommandRegistry {
                 (value == null || value == JSONObject.NULL) && field == "collection" &&
                     type in setOf("searchQuery", "searchRead") -> "docs"
                 value == null || value == JSONObject.NULL -> ABSENT
+                type == "intent" && field == "action" ->
+                    if (value.toString() == INTENT_ACTION_VIEW) INTENT_ACTION_VIEW else OTHER
                 field == "collection" -> collectionPredicate(type, value.toString())
                 value is Boolean -> value.toString()
                 value is Number -> numberPredicate(value)

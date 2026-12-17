@@ -729,8 +729,12 @@ internal object DikcizCustomApps {
                 val app = store.read(id)
                 if (isEnabled(context, app)) {
                     ready.forEach { lastDispatch[id + ":" + it.index] = at }
-                    invoke(context, app, event.name, event.payload)
-                    main.post { DikcizCustomAppActivity.current()?.deliverEvent(id, event.toDocument()) }
+                    // Custom apps hold no content consent either: strip
+                    // content fields and action tokens like scripts
+                    // without the content capability.
+                    val visible = DikcizAutomationEventAccess.placedContentEvent(event)
+                    invoke(context, app, visible.name, visible.payload)
+                    main.post { DikcizCustomAppActivity.current()?.deliverEvent(id, visible.toDocument()) }
                 }
             } catch (exception: Exception) {
                 logger(context).warn("custom_app_subscription_failed", mapOf("app_id" to id, "error_class" to exception.javaClass.simpleName))

@@ -61,7 +61,7 @@ class DikcizSecurityRegistryTest {
     fun denialMatrixSensitiveBucketsNeverWidgetOrCustom() {
         val sensitive = setOf(
             "SHELL", "INSTALL", "TOKENS", "CONFIG", "LAUNCHER", "BACKUP",
-            "AUDIT", "CLIPBOARD", "COMMS", "CUSTOM_APPS", "AUTOMATION",
+            "AUDIT", "CLIPBOARD", "COMMS", "CUSTOM_APPS", "AUTOMATION", "INTENT",
         )
         for (cell in DikcizCommandRegistry.CELLS) {
             // Carve-out (coordinator decision): DATA_READ.appInventory and
@@ -70,10 +70,14 @@ class DikcizSecurityRegistryTest {
             // That exemption is bucket-exact: DATA_READ.usage (foreground
             // time) is not carved out and stays denied below.
             val dataDenied = cell.bucket.startsWith("DATA_") && cell.bucket !in WIDGET_DATA_CARVE_OUT
-            if (cell.bucket in sensitive || dataDenied) {
+            // INTENT carve-out is cell-exact: only activity VIEW (with
+            // http/https data, pipeline-enforced) is placed-content
+            // access; every other intent cell denies widget/custom.
+            val intentDenied = cell.bucket == "INTENT" && cell.id != INTENT_VIEW_CELL
+            if ((cell.bucket in sensitive && cell.bucket != "INTENT" || intentDenied) || dataDenied) {
                 assertFalse("${cell.id} widget", cell.widgetAllowed)
             }
-            if (cell.bucket in sensitive - "CUSTOM_APPS" || dataDenied) {
+            if ((cell.bucket in sensitive - "CUSTOM_APPS" && cell.bucket != "INTENT" || intentDenied) || dataDenied) {
                 assertFalse("${cell.id} custom", cell.customAppAllowed)
             }
         }
@@ -283,6 +287,58 @@ class DikcizSecurityRegistryTest {
     }
 
     @Test
+    fun placedContentIntentOnlyNarrowView() {
+        val widget = DikcizActor.htmlWidget("1H1V-w")
+        val custom = DikcizActor.customApp("app")
+        fun intent(type: String, action: String, data: String? = null) =
+            org.json.JSONObject().put("intentType", type).put("action", action).apply {
+                if (data != null) put("data", data)
+            }
+        // Narrow VIEW over http/https is the only placed-content intent.
+        assertTrue(DikcizActorPipeline.allowsCommand(
+            widget, "intent", intent("activity", "android.intent.action.VIEW", "https://example.com/"),
+        ))
+        assertTrue(DikcizActorPipeline.allowsCommand(
+            custom, "intent", intent("activity", "android.intent.action.VIEW", "http://example.com/"),
+        ))
+        // Settings actions, custom schemes, missing data, broadcasts: denied.
+        assertFalse(DikcizActorPipeline.allowsCommand(
+            widget, "intent", intent("activity", "android.settings.DISPLAY_SETTINGS"),
+        ))
+        assertFalse(DikcizActorPipeline.allowsCommand(
+            widget, "intent", intent("activity", "android.intent.action.VIEW", "file:///etc/passwd"),
+        ))
+        assertFalse(DikcizActorPipeline.allowsCommand(
+            widget, "intent", intent("activity", "android.intent.action.VIEW"),
+        ))
+        assertFalse(DikcizActorPipeline.allowsCommand(
+            custom, "intent", intent("broadcast", "android.intent.action.VIEW", "https://example.com/"),
+        ))
+        assertFalse(DikcizActorPipeline.allowsCommand(
+            custom, "intent", intent("activity", "android.settings.APPLICATION_SETTINGS"),
+        ))
+    }
+
+    @Test
+    fun placedContentEventStripsContentAndActionTokens() {
+        val payload = org.json.JSONObject()
+            .put("packageName", "com.example")
+            .put("title", "secret title")
+            .put("text", "secret text")
+            .put("actionTokens", org.json.JSONArray().put("token"))
+        val event = DikcizAutomationEvent(
+            DikcizAutomationEventType.NotificationPosted, "test", 1L, "key", payload,
+        )
+        val visible = DikcizAutomationEventAccess.placedContentEvent(event)
+        assertEquals("com.example", visible.payload.getString("packageName"))
+        assertFalse(visible.payload.has("title"))
+        assertFalse(visible.payload.has("text"))
+        assertFalse(visible.payload.has("actionTokens"))
+        // Original event is untouched for consenting script policies.
+        assertTrue(event.payload.has("title"))
+    }
+
+    @Test
     fun activationOnlyExplicitOwnerActor() {
         // B1: null/unknown actor never activates; only owner UI/token do.
         assertFalse(DikcizActorContext.mayActivate(null))
@@ -327,5 +383,7 @@ class DikcizSecurityRegistryTest {
          * deviceTelemetry (device status). Usage is deliberately absent.
          */
         val WIDGET_DATA_CARVE_OUT = setOf("DATA_READ.appInventory", "DATA_READ.deviceTelemetry")
+        const val INTENT_VIEW_CELL =
+            "intent[action=android.intent.action.VIEW,intentType=activity]"
     }
 }
