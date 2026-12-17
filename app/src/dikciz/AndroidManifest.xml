@@ -2,126 +2,40 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Hardened fork: permission surface trimmed to launcher + remote-control
+         needs. Removed SMS/contacts/calendar/call-log/phone/location/camera/mic/
+         bluetooth/NFC/health/media/install-packages and the accessibility,
+         notification-listener and device-admin services. Features depending on
+         them report permission_required instead of prompting. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="android.permission.NFC" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
-    <uses-permission android:name="android.permission.READ_CONTACTS" />
-    <uses-permission android:name="android.permission.WRITE_CONTACTS" />
-    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
-    <uses-permission android:name="android.permission.READ_PHONE_NUMBERS" />
-    <uses-permission android:name="android.permission.CALL_PHONE" />
-    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
-    <uses-permission android:name="android.permission.READ_CALL_LOG" />
-    <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
-    <uses-permission android:name="android.permission.READ_SMS" />
-    <uses-permission android:name="android.permission.SEND_SMS" />
-    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
-    <uses-permission
-        android:name="android.permission.BLUETOOTH_CONNECT"
-        android:usesPermissionFlags="neverForLocation" />
-    <uses-permission
-        android:name="android.permission.BLUETOOTH_SCAN"
-        android:usesPermissionFlags="neverForLocation" />
-    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
-    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <uses-permission android:name="android.permission.READ_CALENDAR" />
-    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
-    <uses-permission android:name="android.permission.RECEIVE_SMS" />
-    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
-    <uses-permission
-        android:name="android.permission.BODY_SENSORS"
-        android:maxSdkVersion="35" />
-    <uses-permission
-        android:name="android.permission.BODY_SENSORS_BACKGROUND"
-        android:maxSdkVersion="35" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
-    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <!-- Usage access is granted in Android Settings and checked through AppOps. -->
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- A launcher needs the complete installed-app inventory, including apps without shortcuts. -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.health.READ_STEPS" />
-    <uses-permission android:name="android.permission.health.WRITE_STEPS" />
-    <uses-permission android:name="android.permission.health.READ_DISTANCE" />
-    <uses-permission android:name="android.permission.health.WRITE_DISTANCE" />
-    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
-    <uses-permission android:name="android.permission.health.WRITE_ACTIVE_CALORIES_BURNED" />
-    <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED" />
-    <uses-permission android:name="android.permission.health.WRITE_TOTAL_CALORIES_BURNED" />
-    <uses-permission android:name="android.permission.health.WRITE_HEART_RATE" />
-    <uses-permission android:name="android.permission.health.READ_SLEEP" />
-    <uses-permission android:name="android.permission.health.WRITE_SLEEP" />
-    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
-    <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
-    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
-    <uses-permission android:name="android.permission.health.WRITE_WEIGHT" />
-    <uses-permission android:name="android.permission.health.READ_HEIGHT" />
-    <uses-permission android:name="android.permission.health.WRITE_HEIGHT" />
-    <uses-permission android:name="android.permission.health.READ_HYDRATION" />
-    <uses-permission android:name="android.permission.health.WRITE_HYDRATION" />
-    <uses-permission android:name="android.permission.health.READ_BODY_FAT" />
-    <uses-permission android:name="android.permission.health.WRITE_BODY_FAT" />
-    <uses-permission android:name="android.permission.health.READ_BODY_TEMPERATURE" />
-    <uses-permission android:name="android.permission.health.WRITE_BODY_TEMPERATURE" />
-    <uses-permission android:name="android.permission.health.READ_BLOOD_PRESSURE" />
-    <uses-permission android:name="android.permission.health.WRITE_BLOOD_PRESSURE" />
-    <uses-permission android:name="android.permission.health.READ_BLOOD_GLUCOSE" />
-    <uses-permission android:name="android.permission.health.WRITE_BLOOD_GLUCOSE" />
-    <uses-permission android:name="android.permission.health.READ_OXYGEN_SATURATION" />
-    <uses-permission android:name="android.permission.health.WRITE_OXYGEN_SATURATION" />
-    <uses-permission android:name="android.permission.health.READ_FLOORS_CLIMBED" />
-    <uses-permission android:name="android.permission.health.WRITE_FLOORS_CLIMBED" />
-    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
-    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
-    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" tools:node="remove" />
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
-
-    <uses-feature
-        android:name="android.hardware.camera"
-        android:required="false" />
-
-    <uses-feature
-        android:name="android.hardware.telephony"
-        android:required="false" />
-
-    <uses-feature android:name="android.hardware.nfc" android:required="false" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
     <queries>
@@ -131,14 +45,15 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
-        <package android:name="com.google.android.apps.healthdata" />
     </queries>
 
-    <application android:usesCleartextTraffic="true"
+    <application android:usesCleartextTraffic="false"
+        android:allowBackup="false"
+        android:networkSecurityConfig="@xml/dikciz_network_security_config"
         android:icon="@mipmap/dikciz_launcher_icon"
         android:label="@string/dikciz_app_name"
         android:roundIcon="@mipmap/dikciz_launcher_icon"
-        tools:replace="android:icon,android:label,android:roundIcon">
+        tools:replace="android:icon,android:label,android:roundIcon,android:allowBackup,android:usesCleartextTraffic">
         <activity android:name=".dikciz.DikcizCustomAppActivity" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="singleTop" android:theme="@style/LauncherTheme" android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".dikciz.DikcizCustomAppHostActivity"
@@ -150,7 +65,7 @@
             android:theme="@style/LauncherTheme"
             android:windowSoftInputMode="adjustResize" />
         <receiver android:name=".dikciz.DikcizCustomAppAlarmReceiver" android:exported="false" />
-        <service android:name=".dikciz.DikcizCustomAppService" android:exported="false" android:foregroundServiceType="specialUse|location">
+        <service android:name=".dikciz.DikcizCustomAppService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Owner-enabled programmable applications with durable event timers, urgent cancellation windows and a visible Pause action" />
         </service>
         <receiver android:name=".dikciz.DikcizUsbPermissionReceiver" android:exported="false" />
@@ -158,8 +73,8 @@
         <activity android:name=".dikciz.DikcizCompanionActivity" android:exported="false" android:theme="@style/LauncherTheme" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".dikciz.DikcizWifiApprovalActivity" android:exported="false" android:theme="@style/LauncherTheme" />
         <activity android:name=".dikciz.DikcizHealthAccessActivity" android:exported="false" android:theme="@style/LauncherTheme" />
-        <service android:name=".dikciz.DikcizJourneyService" android:exported="false" android:foregroundServiceType="location" />
-        <service android:name=".dikciz.DikcizConnectionsService" android:exported="false" android:foregroundServiceType="connectedDevice" />
+        <service android:name=".dikciz.DikcizJourneyService" android:exported="false" android:foregroundServiceType="specialUse" />
+        <service android:name=".dikciz.DikcizConnectionsService" android:exported="false" android:foregroundServiceType="specialUse" />
         <!--
             Dikciz ships none of Fossify's screens. They run Fossify's own home,
             settings and "fake version" check, so every entry point is removed and
@@ -252,30 +167,6 @@
 
         <receiver android:name=".dikciz.DikcizSmsStatusReceiver" android:exported="false" />
 
-        <receiver
-            android:name=".dikciz.DikcizSmsReceiver"
-            android:exported="true"
-            android:permission="android.permission.BROADCAST_SMS">
-            <intent-filter>
-                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
-            </intent-filter>
-        </receiver>
-
-        <receiver
-            android:name=".dikciz.DikcizDeviceAdminReceiver"
-            android:description="@string/dikciz_device_admin_description"
-            android:exported="true"
-            android:label="@string/dikciz_device_admin_name"
-            android:permission="android.permission.BIND_DEVICE_ADMIN">
-            <meta-data
-                android:name="android.app.device_admin"
-                android:resource="@xml/dikciz_device_admin" />
-
-            <intent-filter>
-                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
-            </intent-filter>
-        </receiver>
-
         <activity
             android:name=".dikciz.DikcizChatActivity"
             android:enableOnBackInvokedCallback="true"
@@ -294,46 +185,21 @@
         <service
             android:name=".dikciz.DikcizImageCaptureService"
             android:exported="false"
-            android:foregroundServiceType="camera|specialUse">
+            android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Owner-started bounded camera and display frame streaming with an explicit Stop action" />
         </service>
         <service
             android:name=".dikciz.DikcizMicrophoneCaptureService"
             android:exported="false"
-            android:foregroundServiceType="microphone" />
+            android:foregroundServiceType="specialUse" />
 
         <service
             android:name=".dikciz.DikcizAutomationService"
             android:exported="false"
-            android:foregroundServiceType="dataSync|location|specialUse">
+            android:foregroundServiceType="dataSync|specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Owner-enabled programmable event subscriptions and native automation delivery with visible monitoring" />
-        </service>
-
-        <service
-            android:name=".dikciz.DikcizAccessibilityAutomationService"
-            android:description="@string/dikciz_accessibility_service_description"
-            android:exported="true"
-            android:label="@string/dikciz_accessibility_service_name"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/dikciz_accessibility_service" />
-        </service>
-
-        <service
-            android:name=".dikciz.DikcizNotificationListenerService"
-            android:exported="false"
-            android:label="@string/dikciz_notification_listener_name"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
         </service>
 
         <activity android:name=".activities.MainActivity" tools:node="remove" />
