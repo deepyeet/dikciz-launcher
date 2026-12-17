@@ -76,6 +76,7 @@ Basic device/control/authentication status, self access information and packaged
 | `privileged.read` | Read privileged bridge status and enrolled state | Read Shizuku bridge status (including server uid/mode) and enrolled-target state (package enabled state, permission grants, app-op modes, role holders, allowlisted setting values) through the allowlisted Shizuku facade. Reads are enrolment-gated per target and the bridge must be owner-enabled on the phone. No privileged write is included; writes need explicit per-operation command.privileged* selector grants, target enrolment, caps and, for destructive operations, per-call phone confirmation. | [dikciz_privileged_state](command-reference.md#dikciz_privileged_state), [dikciz_shizuku_status](command-reference.md#dikciz_shizuku_status) |
 | `files.read.v2` | Read indexed file metadata | Read file-index status and search the metadata-only file index with dikciz_search_query/dikciz_search_read collection=files (name, path, size, modified time; never contents). Roots are owner-enrolled on the phone. Owner search collections, raw file reads and index rebuild are not included; files.read and search.read are unchanged and do not include the index. | [dikciz_file_index_status](command-reference.md#dikciz_file_index_status) |
 | `sensors.read.v2` | Read sensors and sensor triggers | Everything sensors.read permits, plus sensor-trigger definitions, availability and last coarsened state with dikciz_sensor_trigger_status, and authoring visual rules on the sensorTrigger event. Trigger definitions themselves are owner-authored. sensors.read is unchanged. | [dikciz_sensor_readings](command-reference.md#dikciz_sensor_readings), [dikciz_sensor_trigger_status](command-reference.md#dikciz_sensor_trigger_status) |
+| `playbooks.read` | Read playbooks and app state machines | List, read and validate playbook and per-app state machine definitions and read derived machine status. Definitions are executable configuration: reading them does not run, author or activate anything. Running, advancing, rollback, authoring and run records need explicit command.playbook*/command.appStateMachine* grants plus every inner action grant; activation is owner-only. No existing bundle gains playbook access. | [dikciz_app_state_machine_read](command-reference.md#dikciz_app_state_machine_read), [dikciz_app_state_machine_status](command-reference.md#dikciz_app_state_machine_status), [dikciz_app_state_machine_validate](command-reference.md#dikciz_app_state_machine_validate), [dikciz_app_state_machines_list](command-reference.md#dikciz_app_state_machines_list), [dikciz_playbook_read](command-reference.md#dikciz_playbook_read), [dikciz_playbook_validate](command-reference.md#dikciz_playbook_validate), [dikciz_playbooks_list](command-reference.md#dikciz_playbooks_list) |
 | `launcher.safeMode` | Restart into safe mode | Restart Frecency into safe mode only (restart with safeMode true). Does not permit a plain restart, leaving safe mode, or any other operation; a plain restart needs the explicit command.restart grant. | [dikciz_restart](command-reference.md#dikciz_restart) |
 
 ## Operation index
@@ -108,6 +109,14 @@ Basic device/control/authentication status, self access information and packaged
 | [appCatalogue](#appcatalogue) | [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue) |
 | [appIcon](#appicon) | [dikciz_app_icon](command-reference.md#dikciz_app_icon) |
 | [appShortcuts](#appshortcuts) | [dikciz_app_shortcuts](command-reference.md#dikciz_app_shortcuts) |
+| [appStateMachineActivate](#appstatemachineactivate) | [dikciz_app_state_machine_activate](command-reference.md#dikciz_app_state_machine_activate) |
+| [appStateMachineAdvance](#appstatemachineadvance) | [dikciz_app_state_machine_advance](command-reference.md#dikciz_app_state_machine_advance) |
+| [appStateMachineDelete](#appstatemachinedelete) | [dikciz_app_state_machine_delete](command-reference.md#dikciz_app_state_machine_delete) |
+| [appStateMachineRead](#appstatemachineread) | [dikciz_app_state_machine_read](command-reference.md#dikciz_app_state_machine_read) |
+| [appStateMachineSave](#appstatemachinesave) | [dikciz_app_state_machine_save](command-reference.md#dikciz_app_state_machine_save) |
+| [appStateMachineStatus](#appstatemachinestatus) | [dikciz_app_state_machine_status](command-reference.md#dikciz_app_state_machine_status) |
+| [appStateMachineValidate](#appstatemachinevalidate) | [dikciz_app_state_machine_validate](command-reference.md#dikciz_app_state_machine_validate) |
+| [appStateMachinesList](#appstatemachineslist) | [dikciz_app_state_machines_list](command-reference.md#dikciz_app_state_machines_list) |
 | [assistantLibrary](#assistantlibrary) | [dikciz_assistant_library](command-reference.md#dikciz_assistant_library) |
 | [assistantLibraryManage](#assistantlibrarymanage) | [dikciz_assistant_library_manage](command-reference.md#dikciz_assistant_library_manage) |
 | [assistantLibraryValidate](#assistantlibraryvalidate) | [dikciz_assistant_library_validate](command-reference.md#dikciz_assistant_library_validate) |
@@ -266,6 +275,15 @@ Basic device/control/authentication status, self access information and packaged
 | [ownShortcutsPublish](#ownshortcutspublish) | [dikciz_own_shortcuts_publish](command-reference.md#dikciz_own_shortcuts_publish) |
 | [packageInfo](#packageinfo) | [dikciz_package_info](command-reference.md#dikciz_package_info) |
 | [pageManage](#pagemanage) | [dikciz_page_manage](command-reference.md#dikciz_page_manage) |
+| [playbookActivate](#playbookactivate) | [dikciz_playbook_activate](command-reference.md#dikciz_playbook_activate) |
+| [playbookDelete](#playbookdelete) | [dikciz_playbook_delete](command-reference.md#dikciz_playbook_delete) |
+| [playbookRead](#playbookread) | [dikciz_playbook_read](command-reference.md#dikciz_playbook_read) |
+| [playbookRollback](#playbookrollback) | [dikciz_playbook_rollback](command-reference.md#dikciz_playbook_rollback) |
+| [playbookRun](#playbookrun) | [dikciz_playbook_run](command-reference.md#dikciz_playbook_run) |
+| [playbookRuns](#playbookruns) | [dikciz_playbook_runs](command-reference.md#dikciz_playbook_runs) |
+| [playbookSave](#playbooksave) | [dikciz_playbook_save](command-reference.md#dikciz_playbook_save) |
+| [playbookValidate](#playbookvalidate) | [dikciz_playbook_validate](command-reference.md#dikciz_playbook_validate) |
+| [playbooksList](#playbookslist) | [dikciz_playbooks_list](command-reference.md#dikciz_playbooks_list) |
 | [policyConfirm](#policyconfirm) | [dikciz_policy_confirm](command-reference.md#dikciz_policy_confirm) |
 | [policyGet](#policyget) | [dikciz_policy_get](command-reference.md#dikciz_policy_get) |
 | [policySimulate](#policysimulate) | [dikciz_policy_simulate](command-reference.md#dikciz_policy_simulate) |
@@ -687,6 +705,89 @@ MCP: [`dikciz_app_shortcuts`](command-reference.md#dikciz_app_shortcuts). The li
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.appShortcuts` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## appStateMachineActivate
+
+Owner-only activation administration for one app state machine: activate pins the exact revision, deactivate removes the pin, resetRunState clears its cursor and run records. Explicit grants are inert for scoped tokens and scripts.
+
+MCP: [`dikciz_app_state_machine_activate`](command-reference.md#dikciz_app_state_machine_activate). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.appStateMachineActivate` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.appStateMachineActivate.action.activate` | action=activate | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.appStateMachineActivate.action.deactivate` | action=deactivate | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.appStateMachineActivate.action.resetRunState` | action=resetRunState | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## appStateMachineAdvance
+
+Advance one owner-activated app state machine: derive from the journal, and if an action-bearing transition is pending, execute its allowlisted action verified through the full pipeline under your actor, then move the cursor past its event. No pending transition is an idempotent no-op. dryRun reports the pending plan without acting. Needs explicit command.appStateMachineAdvance plus the inner action and detection grants.
+
+MCP: [`dikciz_app_state_machine_advance`](command-reference.md#dikciz_app_state_machine_advance). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.appStateMachineAdvance` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## appStateMachineDelete
+
+Delete one app state machine definition with expectedRevision CAS. Explicit command.appStateMachineDelete grant only.
+
+MCP: [`dikciz_app_state_machine_delete`](command-reference.md#dikciz_app_state_machine_delete). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.appStateMachineDelete` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## appStateMachineRead
+
+Read one app state machine definition with revision and activation state. Needs playbooks.read or the explicit command.appStateMachineRead grant.
+
+MCP: [`dikciz_app_state_machine_read`](command-reference.md#dikciz_app_state_machine_read). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.appStateMachineRead` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## appStateMachineSave
+
+Save one app state machine definition with expectedRevision CAS. Saving never activates. Explicit command.appStateMachineSave grant only.
+
+MCP: [`dikciz_app_state_machine_save`](command-reference.md#dikciz_app_state_machine_save). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.appStateMachineSave` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## appStateMachineStatus
+
+Derive one app state machine's current state by replaying durable journal events from its cursor: passive transitions apply, the first action-bearing transition is reported pending (never executed unattended), and live state detection is reported alongside. Pure read; idempotent. Needs playbooks.read or the explicit command.appStateMachineStatus grant. Works in safe mode.
+
+MCP: [`dikciz_app_state_machine_status`](command-reference.md#dikciz_app_state_machine_status). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.appStateMachineStatus` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## appStateMachineValidate
+
+Dry-run validate an app state machine document (or a stored id): per-app package, event transitions, closed action allowlist, reachability. Writes nothing. Needs playbooks.read or the explicit command.appStateMachineValidate grant. Works in safe mode.
+
+MCP: [`dikciz_app_state_machine_validate`](command-reference.md#dikciz_app_state_machine_validate). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.appStateMachineValidate` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## appStateMachinesList
+
+List per-app state machine definitions with package, states, revision and activation state. Needs playbooks.read or the explicit command.appStateMachinesList grant. Works in safe mode.
+
+MCP: [`dikciz_app_state_machines_list`](command-reference.md#dikciz_app_state_machines_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.appStateMachinesList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## assistantLibrary
 
@@ -2537,6 +2638,99 @@ MCP: [`dikciz_page_manage`](command-reference.md#dikciz_page_manage). The linked
 | `command.pageManage.action.move` | action=move | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.pageManage.action.lock` | action=lock | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.pageManage.action.setHome` | action=setHome | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## playbookActivate
+
+Owner-only activation administration: activate pins the exact current revision in private storage so it may run, deactivate removes the pin, resetRunState clears this playbook's run/idempotency records. Explicit command.playbookActivate grants are inert for scoped tokens and scripts; activation is an owner act (phone UI or owner token).
+
+MCP: [`dikciz_playbook_activate`](command-reference.md#dikciz_playbook_activate). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.playbookActivate` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.playbookActivate.action.activate` | action=activate | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.playbookActivate.action.deactivate` | action=deactivate | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.playbookActivate.action.resetRunState` | action=resetRunState | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## playbookDelete
+
+Delete one playbook definition with expectedRevision CAS. Run records are retained. Explicit command.playbookDelete grant only.
+
+MCP: [`dikciz_playbook_delete`](command-reference.md#dikciz_playbook_delete). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.playbookDelete` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## playbookRead
+
+Read one playbook definition document with its revision and activation state. Needs playbooks.read or the explicit command.playbookRead grant.
+
+MCP: [`dikciz_playbook_read`](command-reference.md#dikciz_playbook_read). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.playbookRead` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## playbookRollback
+
+Roll back one recorded run: execute its completed steps' rollback actions in reverse through the full pipeline, verified against each step's from-state where detectable. Resumable and idempotent: already-rolled-back steps are skipped. dryRun reports the plan only. Needs explicit command.playbookRollback plus the rollback inner grants.
+
+MCP: [`dikciz_playbook_rollback`](command-reference.md#dikciz_playbook_rollback). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.playbookRollback` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## playbookRun
+
+Run one owner-activated playbook as a verified multi-step workflow: detect state before each step (unknown state aborts, never guesses), dispatch each allowlisted inner action through the full grant/policy/presence pipeline under your actor, poll its postcondition, honour retryOnce/goto failure policies, bounded steps and time. dryRun validates, detects the current state and reports planned transitions plus per-action grant checks without acting (works inactive and in safe mode). idempotencyKey makes retries safe. rollbackOnFailure runs recorded rollback actions in reverse after a failure. Needs explicit command.playbookRun plus every inner action and detection read grant; no bundle includes running.
+
+MCP: [`dikciz_playbook_run`](command-reference.md#dikciz_playbook_run). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.playbookRun` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## playbookRuns
+
+List recorded playbook/machine runs (newest first) or read one by runId: state, revision, per-step outcomes and rollback availability. Scoped actors see only their own runs. Explicit command.playbookRuns grant only. Works in safe mode.
+
+MCP: [`dikciz_playbook_runs`](command-reference.md#dikciz_playbook_runs). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.playbookRuns` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## playbookSave
+
+Save (create or replace) one playbook definition with expectedRevision CAS (empty string creates only). Saving never activates: a changed revision is inactive until the owner activates it on the phone or with an owner playbookActivate. Explicit command.playbookSave grant only; no bundle includes authoring.
+
+MCP: [`dikciz_playbook_save`](command-reference.md#dikciz_playbook_save). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.playbookSave` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## playbookValidate
+
+Dry-run validate a playbook document (or a stored id): strict schema, closed action allowlist, state reachability, input placeholders. Writes nothing, activates nothing. Needs playbooks.read or the explicit command.playbookValidate grant. Works in safe mode.
+
+MCP: [`dikciz_playbook_validate`](command-reference.md#dikciz_playbook_validate). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.playbookValidate` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## playbooksList
+
+List playbook definitions on shared storage with title, package, states, action types, revision and whether the exact revision is owner-activated. Invalid files are reported as invalid rows, never executed. Needs playbooks.read or the explicit command.playbooksList grant. Works in safe mode.
+
+MCP: [`dikciz_playbooks_list`](command-reference.md#dikciz_playbooks_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.playbooksList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## policyConfirm
 

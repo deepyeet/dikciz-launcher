@@ -168,6 +168,14 @@ internal object DikcizCommandRegistry {
         "mediaControl" to listOf("command"),
         // T8 data-surface discriminator.
         "dataProjection" to listOf("kind"),
+        // T9 playbook discriminators: dry-run cells are read-only
+        // and safe-mode allowed; real runs are neither. Activation
+        // action cells are owner-only (pipeline-enforced).
+        "playbookRun" to listOf("dryRun"),
+        "playbookRollback" to listOf("dryRun"),
+        "appStateMachineAdvance" to listOf("dryRun"),
+        "playbookActivate" to listOf("action"),
+        "appStateMachineActivate" to listOf("action"),
     )
 
     val CELLS: List<DikcizCommandCell> = listOf(
@@ -920,6 +928,39 @@ internal object DikcizCommandRegistry {
         cell("fileIndexStatus", "", "DATA_READ.filesIndex", "commandDataRead.filesIndex", false, false, true, true, "standard", "standard", "dataSurface"),
         cell("fileIndexRebuild", "", "DATA_WRITE.filesIndex", "commandDataWrite.filesIndex", false, false, false, false, "standard", "standard", "dataSurface"),
         cell("sensorTriggerStatus", "", "DATA_READ.sensorTriggers", "commandDataRead.sensorTriggers", false, false, true, true, "standard", "standard", "dataSurface"),
+        // T9 playbooks + app state machines (design §10.3). Read
+        // cells are safe-mode allowed; authoring, activation and
+        // real execution are not. Dry-run cells write nothing.
+        // Widgets/custom apps denied everywhere; activation bucket
+        // is inert (owner-only). Inner actions re-check their own
+        // cells at execution (N1).
+        cell("playbooksList", "", "PLAYBOOK.read", "commandPlaybooks.read", false, false, true, true, "standard", "standard", "playbook"),
+        cell("playbookRead", "", "PLAYBOOK.read", "commandPlaybooks.read", false, false, true, true, "standard", "standard", "playbook"),
+        cell("playbookValidate", "", "PLAYBOOK.read", "commandPlaybooks.read", false, false, true, true, "standard", "standard", "playbook"),
+        cell("playbookSave", "", "PLAYBOOK.write", "commandPlaybooks.write", false, false, false, false, "standard", "standard", "playbook"),
+        cell("playbookDelete", "", "PLAYBOOK.write", "commandPlaybooks.write", false, false, false, false, "standard", "standard", "playbook"),
+        cell("playbookActivate", "action=activate", "PLAYBOOK.admin", "commandPlaybooksAdmin", false, false, false, false, "standard", "standard", "playbook"),
+        cell("playbookActivate", "action=deactivate", "PLAYBOOK.admin", "commandPlaybooksAdmin", false, false, false, false, "standard", "standard", "playbook"),
+        cell("playbookActivate", "action=resetRunState", "PLAYBOOK.admin", "commandPlaybooksAdmin", false, false, false, false, "standard", "standard", "playbook"),
+        cell("playbookRun", "dryRun=true", "PLAYBOOK.run", "commandPlaybooks.run", false, false, true, true, "standard", "standard", "playbook"),
+        cell("playbookRun", "dryRun=false", "PLAYBOOK.run", "commandPlaybooks.run", false, false, false, false, "standard", "standard", "playbook"),
+        cell("playbookRun", "dryRun=<absent>", "PLAYBOOK.run", "commandPlaybooks.run", false, false, false, false, "standard", "standard", "playbook"),
+        cell("playbookRuns", "", "PLAYBOOK.read", "commandPlaybooks.read", false, false, true, true, "standard", "standard", "playbook"),
+        cell("playbookRollback", "dryRun=true", "PLAYBOOK.run", "commandPlaybooks.run", false, false, true, true, "standard", "standard", "playbook"),
+        cell("playbookRollback", "dryRun=false", "PLAYBOOK.run", "commandPlaybooks.run", false, false, false, false, "standard", "standard", "playbook"),
+        cell("playbookRollback", "dryRun=<absent>", "PLAYBOOK.run", "commandPlaybooks.run", false, false, false, false, "standard", "standard", "playbook"),
+        cell("appStateMachinesList", "", "APP_STATE_MACHINE.read", "commandPlaybooks.read", false, false, true, true, "standard", "standard", "appStateMachine"),
+        cell("appStateMachineRead", "", "APP_STATE_MACHINE.read", "commandPlaybooks.read", false, false, true, true, "standard", "standard", "appStateMachine"),
+        cell("appStateMachineValidate", "", "APP_STATE_MACHINE.read", "commandPlaybooks.read", false, false, true, true, "standard", "standard", "appStateMachine"),
+        cell("appStateMachineSave", "", "APP_STATE_MACHINE.write", "commandPlaybooks.write", false, false, false, false, "standard", "standard", "appStateMachine"),
+        cell("appStateMachineDelete", "", "APP_STATE_MACHINE.write", "commandPlaybooks.write", false, false, false, false, "standard", "standard", "appStateMachine"),
+        cell("appStateMachineActivate", "action=activate", "APP_STATE_MACHINE.admin", "commandPlaybooksAdmin", false, false, false, false, "standard", "standard", "appStateMachine"),
+        cell("appStateMachineActivate", "action=deactivate", "APP_STATE_MACHINE.admin", "commandPlaybooksAdmin", false, false, false, false, "standard", "standard", "appStateMachine"),
+        cell("appStateMachineActivate", "action=resetRunState", "APP_STATE_MACHINE.admin", "commandPlaybooksAdmin", false, false, false, false, "standard", "standard", "appStateMachine"),
+        cell("appStateMachineStatus", "", "APP_STATE_MACHINE.read", "commandPlaybooks.read", false, false, true, true, "standard", "standard", "appStateMachine"),
+        cell("appStateMachineAdvance", "dryRun=true", "APP_STATE_MACHINE.run", "commandPlaybooks.run", false, false, true, true, "standard", "standard", "appStateMachine"),
+        cell("appStateMachineAdvance", "dryRun=false", "APP_STATE_MACHINE.run", "commandPlaybooks.run", false, false, false, false, "standard", "standard", "appStateMachine"),
+        cell("appStateMachineAdvance", "dryRun=<absent>", "APP_STATE_MACHINE.run", "commandPlaybooks.run", false, false, false, false, "standard", "standard", "appStateMachine"),
     )
 
     private val byType: Map<String, List<DikcizCommandCell>> = CELLS.groupBy(DikcizCommandCell::type)

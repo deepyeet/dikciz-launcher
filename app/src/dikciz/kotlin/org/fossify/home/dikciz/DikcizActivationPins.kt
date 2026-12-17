@@ -58,6 +58,9 @@ internal object DikcizActivationPins {
     private const val LEGACY_VERSION = 1
 
     fun scriptKey(scriptId: String) = "script:$scriptId"
+    fun playbookKey(playbookId: String) = "playbook:$playbookId"
+    fun appStateMachineKey(machineId: String) =
+        "appStateMachine:$machineId"
     fun widgetKey(widgetId: String) = "widget:$widgetId"
     fun customAppKey(appId: String) = "customApp:$appId"
 
@@ -97,6 +100,58 @@ internal object DikcizActivationPins {
         val whole = JSONObject()
         components.forEach { (name, value) -> whole.put(name, value ?: JSONObject.NULL) }
         return Unit(key, hash(whole), componentHashes)
+    }
+
+    /**
+     * T9: a playbook / app-state-machine definition document as one
+     * pinnable unit. The whole canonical document is the unit, so
+     * any field change (states, transitions, actions, gates,
+     * inputs) deactivates it until owner re-activation.
+     */
+    fun documentUnit(key: String, document: JSONObject): Unit =
+        unit(key, linkedMapOf("document" to document))
+
+    fun isUnitActive(context: Context, unit: Unit): Boolean =
+        pins(context)[unit.key]?.hash == unit.hash
+
+    /** Explicit owner deactivation: remove pins for exactly [keys]. */
+    @Synchronized
+    fun deactivate(
+        context: Context,
+        actor: DikcizActor?,
+        keys: Collection<String>,
+    ): List<String> {
+        if (!DikcizActorContext.mayActivate(actor) || keys.isEmpty()) {
+            return emptyList()
+        }
+        val merged = pins(context).toMutableMap()
+        val removed = keys.filter { merged.remove(it) != null }
+        if (removed.isEmpty()) return keys.sorted()
+        val file = storeFile(context)
+        val parent = file.parentFile ?: return emptyList()
+        if (!parent.exists() && !parent.mkdirs()) return emptyList()
+        val pinsJson = JSONObject()
+        merged.forEach { (key, pin) ->
+            pinsJson.put(
+                key,
+                JSONObject().put("hash", pin.hash)
+                    .put("components", JSONObject(pin.components as Map<*, *>)),
+            )
+        }
+        val document = JSONObject().put("version", VERSION)
+            .put("pins", pinsJson)
+        val atomicFile = AtomicFile(file)
+        var output: FileOutputStream? = null
+        return try {
+            output = atomicFile.startWrite()
+            output.write(document.toString(2).toByteArray(StandardCharsets.UTF_8))
+            output.fd.sync()
+            atomicFile.finishWrite(output)
+            keys.sorted()
+        } catch (_: Exception) {
+            output?.let(atomicFile::failWrite)
+            emptyList()
+        }
     }
 
     fun scriptUnit(configuration: HomeConfiguration, scriptId: String): Unit? {

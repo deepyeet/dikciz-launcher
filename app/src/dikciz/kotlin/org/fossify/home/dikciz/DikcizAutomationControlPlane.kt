@@ -773,6 +773,11 @@ internal class DikcizAutomationControlPlane(
         if (command.type == DikcizVerifiedAction.TYPE) {
             return verifiedAction(command, actor)
         }
+        if (command.type in DikcizPlaybooks.EXECUTOR_TYPES ||
+            command.type == DikcizPlaybooks.TYPE_MACHINE_STATUS
+        ) {
+            return playbookCommand(command, actor)
+        }
         val result = if (target.requiresMainThread(command)) {
             // Main-thread hop propagates the originating actor unchanged.
             callOnMain {
@@ -784,6 +789,82 @@ internal class DikcizAutomationControlPlane(
             DikcizActorContext.withActor(actor) { target.execute(command) }
         }
         return target.completeResult(result)
+    }
+
+    /**
+     * T9 playbook execution: intercepted here so every inner action
+     * re-runs the full pipeline (handleVerifiedCommand) under the
+     * playbook actor delegating to the originating actor (N1), with
+     * a fresh server execution identity per inner dispatch. Safe
+     * mode, policy, presence and grant checks therefore apply per
+     * transition at execution time; the outer dry-run cells are
+     * safe-mode/read-only allowed and execute nothing.
+     */
+    private fun playbookCommand(
+        command: DikcizAutomationCommand,
+        actor: DikcizActor,
+    ): JSONObject {
+        val context = target.hostContext()
+            ?: throw DikcizAutomationRequestException(
+                "playbook_executor_unavailable",
+                "playbook execution needs a host context",
+            )
+        val dispatch: DikcizPlaybookInnerDispatch =
+            { innerActor, innerType, innerRequest ->
+                val innerExecutionId =
+                    DikcizActorPipeline.newExecutionId()
+                DikcizActorPipeline.requireCommand(
+                    innerActor, innerType, innerRequest,
+                    recordAudit = false,
+                    policyMode = DikcizPolicy.Mode.PRECHECK,
+                    executionId = innerExecutionId,
+                )
+                val innerRaw = JSONObject(innerRequest.toString())
+                    .put(KEY_REQUEST_ID, UUID.randomUUID().toString())
+                    .put(KEY_TYPE, innerType)
+                val envelope = JSONObject(
+                    handleVerifiedCommand(
+                        innerRaw,
+                        innerRaw.getString(KEY_REQUEST_ID),
+                        authorization = null,
+                        readOnly = false,
+                        remote = command.access != null,
+                        verifiedAccess = command.access,
+                        actor = innerActor,
+                        executionId = innerExecutionId,
+                    ),
+                )
+                envelope.optJSONObject(KEY_RESULT) ?: JSONObject()
+            }
+        val semantic: (DikcizActor) -> JSONObject? = { semanticActor ->
+            runCatching {
+                callOnMain {
+                    DikcizActorContext.withActor(semanticActor) {
+                        target.snapshot()
+                    }
+                }
+            }.getOrNull()
+        }
+        return when (command.type) {
+            DikcizPlaybooks.TYPE_RUN -> DikcizPlaybookCommands.executeRun(
+                context, command.request, actor, dispatch, semantic,
+            )
+            DikcizPlaybooks.TYPE_ROLLBACK ->
+                DikcizPlaybookCommands.executeRollback(
+                    context, command.request, actor, dispatch, semantic,
+                )
+            DikcizPlaybooks.TYPE_MACHINE_ADVANCE ->
+                DikcizPlaybookCommands.executeMachineAdvance(
+                    context, command.request, actor, dispatch, semantic,
+                )
+            DikcizPlaybooks.TYPE_MACHINE_STATUS ->
+                DikcizPlaybookCommands.executeMachineStatus(
+                    context, command.request, actor, semantic,
+                )
+            else -> throw DikcizAutomationRequestException(
+                ERROR_UNKNOWN_COMMAND, MESSAGE_UNKNOWN_COMMAND,
+            )
+        }
     }
 
     /**

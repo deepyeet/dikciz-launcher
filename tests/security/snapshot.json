@@ -301,6 +301,15 @@
   "PERMISSION_NOTIFICATIONS_READ": [
    "dikciz_notifications_list"
   ],
+  "PERMISSION_PLAYBOOKS_READ": [
+   "dikciz_app_state_machine_read",
+   "dikciz_app_state_machine_status",
+   "dikciz_app_state_machine_validate",
+   "dikciz_app_state_machines_list",
+   "dikciz_playbook_read",
+   "dikciz_playbook_validate",
+   "dikciz_playbooks_list"
+  ],
   "PERMISSION_PRIVILEGED_READ": [
    "dikciz_privileged_state",
    "dikciz_shizuku_status"
@@ -9704,6 +9713,357 @@
    "scriptGrant": "commandDataRead.sensorTriggers",
    "type": "sensorTriggerStatus",
    "widgetAllowed": false
+  },
+  {
+   "bucket": "PLAYBOOK.read",
+   "customAppAllowed": false,
+   "policyFamily": "playbook",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.read",
+   "type": "playbooksList",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PLAYBOOK.read",
+   "customAppAllowed": false,
+   "policyFamily": "playbook",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.read",
+   "type": "playbookRead",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PLAYBOOK.read",
+   "customAppAllowed": false,
+   "policyFamily": "playbook",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.read",
+   "type": "playbookValidate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PLAYBOOK.write",
+   "customAppAllowed": false,
+   "policyFamily": "playbook",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.write",
+   "type": "playbookSave",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PLAYBOOK.write",
+   "customAppAllowed": false,
+   "policyFamily": "playbook",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.write",
+   "type": "playbookDelete",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PLAYBOOK.admin",
+   "customAppAllowed": false,
+   "policyFamily": "playbook",
+   "predicate": "action=activate",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooksAdmin",
+   "type": "playbookActivate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PLAYBOOK.admin",
+   "customAppAllowed": false,
+   "policyFamily": "playbook",
+   "predicate": "action=deactivate",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooksAdmin",
+   "type": "playbookActivate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PLAYBOOK.admin",
+   "customAppAllowed": false,
+   "policyFamily": "playbook",
+   "predicate": "action=resetRunState",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooksAdmin",
+   "type": "playbookActivate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PLAYBOOK.run",
+   "customAppAllowed": false,
+   "policyFamily": "playbook",
+   "predicate": "dryRun=true",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.run",
+   "type": "playbookRun",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PLAYBOOK.run",
+   "customAppAllowed": false,
+   "policyFamily": "playbook",
+   "predicate": "dryRun=false",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.run",
+   "type": "playbookRun",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PLAYBOOK.run",
+   "customAppAllowed": false,
+   "policyFamily": "playbook",
+   "predicate": "dryRun=<absent>",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.run",
+   "type": "playbookRun",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PLAYBOOK.read",
+   "customAppAllowed": false,
+   "policyFamily": "playbook",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.read",
+   "type": "playbookRuns",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PLAYBOOK.run",
+   "customAppAllowed": false,
+   "policyFamily": "playbook",
+   "predicate": "dryRun=true",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.run",
+   "type": "playbookRollback",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PLAYBOOK.run",
+   "customAppAllowed": false,
+   "policyFamily": "playbook",
+   "predicate": "dryRun=false",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.run",
+   "type": "playbookRollback",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "PLAYBOOK.run",
+   "customAppAllowed": false,
+   "policyFamily": "playbook",
+   "predicate": "dryRun=<absent>",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.run",
+   "type": "playbookRollback",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "APP_STATE_MACHINE.read",
+   "customAppAllowed": false,
+   "policyFamily": "appStateMachine",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.read",
+   "type": "appStateMachinesList",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "APP_STATE_MACHINE.read",
+   "customAppAllowed": false,
+   "policyFamily": "appStateMachine",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.read",
+   "type": "appStateMachineRead",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "APP_STATE_MACHINE.read",
+   "customAppAllowed": false,
+   "policyFamily": "appStateMachine",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.read",
+   "type": "appStateMachineValidate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "APP_STATE_MACHINE.write",
+   "customAppAllowed": false,
+   "policyFamily": "appStateMachine",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.write",
+   "type": "appStateMachineSave",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "APP_STATE_MACHINE.write",
+   "customAppAllowed": false,
+   "policyFamily": "appStateMachine",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.write",
+   "type": "appStateMachineDelete",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "APP_STATE_MACHINE.admin",
+   "customAppAllowed": false,
+   "policyFamily": "appStateMachine",
+   "predicate": "action=activate",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooksAdmin",
+   "type": "appStateMachineActivate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "APP_STATE_MACHINE.admin",
+   "customAppAllowed": false,
+   "policyFamily": "appStateMachine",
+   "predicate": "action=deactivate",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooksAdmin",
+   "type": "appStateMachineActivate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "APP_STATE_MACHINE.admin",
+   "customAppAllowed": false,
+   "policyFamily": "appStateMachine",
+   "predicate": "action=resetRunState",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooksAdmin",
+   "type": "appStateMachineActivate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "APP_STATE_MACHINE.read",
+   "customAppAllowed": false,
+   "policyFamily": "appStateMachine",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.read",
+   "type": "appStateMachineStatus",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "APP_STATE_MACHINE.run",
+   "customAppAllowed": false,
+   "policyFamily": "appStateMachine",
+   "predicate": "dryRun=true",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.run",
+   "type": "appStateMachineAdvance",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "APP_STATE_MACHINE.run",
+   "customAppAllowed": false,
+   "policyFamily": "appStateMachine",
+   "predicate": "dryRun=false",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.run",
+   "type": "appStateMachineAdvance",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "APP_STATE_MACHINE.run",
+   "customAppAllowed": false,
+   "policyFamily": "appStateMachine",
+   "predicate": "dryRun=<absent>",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPlaybooks.run",
+   "type": "appStateMachineAdvance",
+   "widgetAllowed": false
   }
  ],
  "events": {
@@ -9904,6 +10264,33 @@
   ],
   "appShortcuts": [
    "command.appShortcuts"
+  ],
+  "appStateMachineActivate": [
+   "command.appStateMachineActivate",
+   "command.appStateMachineActivate.action.activate",
+   "command.appStateMachineActivate.action.deactivate",
+   "command.appStateMachineActivate.action.resetRunState"
+  ],
+  "appStateMachineAdvance": [
+   "command.appStateMachineAdvance"
+  ],
+  "appStateMachineDelete": [
+   "command.appStateMachineDelete"
+  ],
+  "appStateMachineRead": [
+   "command.appStateMachineRead"
+  ],
+  "appStateMachineSave": [
+   "command.appStateMachineSave"
+  ],
+  "appStateMachineStatus": [
+   "command.appStateMachineStatus"
+  ],
+  "appStateMachineValidate": [
+   "command.appStateMachineValidate"
+  ],
+  "appStateMachinesList": [
+   "command.appStateMachinesList"
   ],
   "assistantLibrary": [
    "command.assistantLibrary",
@@ -10648,6 +11035,36 @@
    "command.pageManage.action.move",
    "command.pageManage.action.rename",
    "command.pageManage.action.setHome"
+  ],
+  "playbookActivate": [
+   "command.playbookActivate",
+   "command.playbookActivate.action.activate",
+   "command.playbookActivate.action.deactivate",
+   "command.playbookActivate.action.resetRunState"
+  ],
+  "playbookDelete": [
+   "command.playbookDelete"
+  ],
+  "playbookRead": [
+   "command.playbookRead"
+  ],
+  "playbookRollback": [
+   "command.playbookRollback"
+  ],
+  "playbookRun": [
+   "command.playbookRun"
+  ],
+  "playbookRuns": [
+   "command.playbookRuns"
+  ],
+  "playbookSave": [
+   "command.playbookSave"
+  ],
+  "playbookValidate": [
+   "command.playbookValidate"
+  ],
+  "playbooksList": [
+   "command.playbooksList"
   ],
   "policyConfirm": [
    "command.policyConfirm",
@@ -12291,6 +12708,13 @@
     "frecency"
    ]
   },
+  "dikciz_app_state_machine_activate": {
+   "action": [
+    "activate",
+    "deactivate",
+    "resetRunState"
+   ]
+  },
   "dikciz_assistant_library": {
    "action": [
     "list",
@@ -12649,6 +13073,13 @@
     "move",
     "lock",
     "setHome"
+   ]
+  },
+  "dikciz_playbook_activate": {
+   "action": [
+    "activate",
+    "deactivate",
+    "resetRunState"
    ]
   },
   "dikciz_policy_confirm": {
@@ -13846,6 +14277,204 @@
     "query": {
      "maxLength": 128,
      "type": "string"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_app_state_machine_activate": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "enum": [
+      "activate",
+      "deactivate",
+      "resetRunState"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "description": "SHA-256 revision from list/read; empty string means create only.",
+     "maxLength": 64,
+     "type": "string"
+    },
+    "id": {
+     "description": "Definition id: lowercase kebab-case, matches the document id.",
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "action"
+   ],
+   "type": "object"
+  },
+  "dikciz_app_state_machine_advance": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "dryRun": {
+     "default": false,
+     "description": "Plan only; execute nothing.",
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "description": "SHA-256 revision from list/read; empty string means create only.",
+     "maxLength": 64,
+     "type": "string"
+    },
+    "id": {
+     "description": "Definition id: lowercase kebab-case, matches the document id.",
+     "maxLength": 64,
+     "type": "string"
+    },
+    "idempotencyKey": {
+     "description": "Caller idempotency key: replaying the same key with the same arguments returns the recorded run instead of re-executing; the same key with different arguments conflicts.",
+     "maxLength": 80,
+     "type": "string"
+    },
+    "inputs": {
+     "description": "Typed input values by declared name; substituted into action request text fields only.",
+     "type": "object"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "dikciz_app_state_machine_delete": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "description": "SHA-256 revision from list/read; empty string means create only.",
+     "maxLength": 64,
+     "type": "string"
+    },
+    "id": {
+     "description": "Definition id: lowercase kebab-case, matches the document id.",
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "expectedRevision"
+   ],
+   "type": "object"
+  },
+  "dikciz_app_state_machine_read": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "id": {
+     "description": "Definition id: lowercase kebab-case, matches the document id.",
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "dikciz_app_state_machine_save": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "document": {
+     "description": "Complete definition document (version 1). See docs/playbooks.md for the schema: states with detect predicates, transitions with one allowlisted action (accessibilityAction, appAction launch/appInfo, selectPage, notificationManage dismiss/snooze, wait), postcondition, timeout, onFailure, optional rollbackAction and typed inputs.",
+     "type": "object"
+    },
+    "expectedRevision": {
+     "description": "SHA-256 revision from list/read; empty string means create only.",
+     "maxLength": 64,
+     "type": "string"
+    },
+    "id": {
+     "description": "Definition id: lowercase kebab-case, matches the document id.",
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "document",
+    "expectedRevision"
+   ],
+   "type": "object"
+  },
+  "dikciz_app_state_machine_status": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "id": {
+     "description": "Definition id: lowercase kebab-case, matches the document id.",
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "dikciz_app_state_machine_validate": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "document": {
+     "description": "Complete definition document (version 1). See docs/playbooks.md for the schema: states with detect predicates, transitions with one allowlisted action (accessibilityAction, appAction launch/appInfo, selectPage, notificationManage dismiss/snooze, wait), postcondition, timeout, onFailure, optional rollbackAction and typed inputs.",
+     "type": "object"
+    },
+    "id": {
+     "description": "Definition id: lowercase kebab-case, matches the document id.",
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_app_state_machines_list": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
     }
    },
    "required": [],
@@ -19370,6 +19999,241 @@
    "required": [
     "action"
    ],
+   "type": "object"
+  },
+  "dikciz_playbook_activate": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "enum": [
+      "activate",
+      "deactivate",
+      "resetRunState"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "description": "SHA-256 revision from list/read; empty string means create only.",
+     "maxLength": 64,
+     "type": "string"
+    },
+    "id": {
+     "description": "Definition id: lowercase kebab-case, matches the document id.",
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "action"
+   ],
+   "type": "object"
+  },
+  "dikciz_playbook_delete": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "description": "SHA-256 revision from list/read; empty string means create only.",
+     "maxLength": 64,
+     "type": "string"
+    },
+    "id": {
+     "description": "Definition id: lowercase kebab-case, matches the document id.",
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "expectedRevision"
+   ],
+   "type": "object"
+  },
+  "dikciz_playbook_read": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "id": {
+     "description": "Definition id: lowercase kebab-case, matches the document id.",
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "dikciz_playbook_rollback": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "dryRun": {
+     "default": false,
+     "description": "Plan only; execute nothing.",
+     "type": "boolean"
+    },
+    "runId": {
+     "description": "Run id from playbookRuns.",
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [
+    "runId"
+   ],
+   "type": "object"
+  },
+  "dikciz_playbook_run": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "dryRun": {
+     "default": false,
+     "description": "Plan only; execute nothing.",
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "description": "SHA-256 revision from list/read; empty string means create only.",
+     "maxLength": 64,
+     "type": "string"
+    },
+    "id": {
+     "description": "Definition id: lowercase kebab-case, matches the document id.",
+     "maxLength": 64,
+     "type": "string"
+    },
+    "idempotencyKey": {
+     "description": "Caller idempotency key: replaying the same key with the same arguments returns the recorded run instead of re-executing; the same key with different arguments conflicts.",
+     "maxLength": 80,
+     "type": "string"
+    },
+    "inputs": {
+     "description": "Typed input values by declared name; substituted into action request text fields only.",
+     "type": "object"
+    },
+    "rollbackOnFailure": {
+     "default": false,
+     "description": "On failure, run completed steps' rollback actions in reverse.",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  },
+  "dikciz_playbook_runs": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "id": {
+     "description": "Definition id: lowercase kebab-case, matches the document id.",
+     "maxLength": 64,
+     "type": "string"
+    },
+    "limit": {
+     "maximum": 100,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "runId": {
+     "description": "One run id to read in full.",
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_playbook_save": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "document": {
+     "description": "Complete definition document (version 1). See docs/playbooks.md for the schema: states with detect predicates, transitions with one allowlisted action (accessibilityAction, appAction launch/appInfo, selectPage, notificationManage dismiss/snooze, wait), postcondition, timeout, onFailure, optional rollbackAction and typed inputs.",
+     "type": "object"
+    },
+    "expectedRevision": {
+     "description": "SHA-256 revision from list/read; empty string means create only.",
+     "maxLength": 64,
+     "type": "string"
+    },
+    "id": {
+     "description": "Definition id: lowercase kebab-case, matches the document id.",
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "document",
+    "expectedRevision"
+   ],
+   "type": "object"
+  },
+  "dikciz_playbook_validate": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "document": {
+     "description": "Complete definition document (version 1). See docs/playbooks.md for the schema: states with detect predicates, transitions with one allowlisted action (accessibilityAction, appAction launch/appInfo, selectPage, notificationManage dismiss/snooze, wait), postcondition, timeout, onFailure, optional rollbackAction and typed inputs.",
+     "type": "object"
+    },
+    "id": {
+     "description": "Definition id: lowercase kebab-case, matches the document id.",
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_playbooks_list": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
    "type": "object"
   },
   "dikciz_policy_confirm": {

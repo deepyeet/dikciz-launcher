@@ -419,6 +419,15 @@ internal enum class DikcizAutomationActionCapability(
     CommandDataReadFilesIndex("commandDataRead.filesIndex"),
     CommandDataWriteFilesIndex("commandDataWrite.filesIndex"),
     CommandDataReadSensorTriggers("commandDataRead.sensorTriggers"),
+    // T9 playbook buckets (design §10.3): read/run/write split so
+    // a definition-reading script cannot run or author playbooks.
+    // commandPlaybooksAdmin is deliberately inert: activation is
+    // owner-only and non-delegable. Inner actions still need their
+    // own buckets at execution (N1).
+    CommandPlaybooksRead("commandPlaybooks.read"),
+    CommandPlaybooksRun("commandPlaybooks.run"),
+    CommandPlaybooksWrite("commandPlaybooks.write"),
+    CommandPlaybooksAdmin("commandPlaybooksAdmin"),
     // T4 automation actions (script-returned / dispatch).
     SwitchProfile("switchProfile"),
     ActivateMode("activateMode"),

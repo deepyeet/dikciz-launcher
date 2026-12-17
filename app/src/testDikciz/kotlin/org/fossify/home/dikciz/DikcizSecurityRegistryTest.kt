@@ -19,9 +19,9 @@ class DikcizSecurityRegistryTest {
     }
 
     @Test
-    fun registryCovers308CommandTypesPlusLocalCells() {
+    fun registryCovers325CommandTypesPlusLocalCells() {
         val types = DikcizCommandRegistry.CELLS.map { it.type }.toSet()
-        assertEquals(310, types.size) // 308 documented + 2 local
+        assertEquals(327, types.size) // 325 documented + 2 local
         assertEquals(
             setOf("customAppMotion", "customAppLog"),
             types.intersect(DikcizCommandRegistry.LOCAL_TYPES),

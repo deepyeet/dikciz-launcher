@@ -513,6 +513,22 @@ The Goblin London and speed examples subscribe to precise location only after th
 
 Use the native Script dashboard or Settings to enable, disable, edit, import, export, delete, inspect status, and read logs. The dashboard, Settings, WebSocket `scriptLogs`, and MCP `dikciz_script_logs` read the same safe log projection. A failed Lua compile or handler run keeps `invalid_lua` as its stable run status. Its matching log record includes a bounded, sanitized `diagnostic` with the public `scripts/<script-id>/main.lua` location and line when LuaJ provides one. Credential-shaped values are redacted before the native viewer or either remote control plane receives the record.
 
+## Playbooks and app state machines
+
+Executable definitions live beside the configuration on shared
+storage: `Dikciz/playbooks/<id>.json` and
+`Dikciz/app-state-machines/<id>.json` (revision = SHA-256 of
+file bytes, save/delete compare-and-swap on `expectedRevision`).
+They are untrusted until the owner activates the exact revision
+(Settings > Automation > Playbooks, or owner token); any edit
+deactivates. Activation pins stay in private
+`filesDir/control/activation-pins.json`; run records and
+machine cursors in private `filesDir/control/playbooks.json`,
+excluded from backup, sync, undo and public config. Corrupt
+private state fails closed; owner `resetRunState` recovers.
+Older builds ignore both directories and the private state.
+See [Playbooks](playbooks.md).
+
 ## Android access
 
 The Frecency manifest declares a broad Android access surface. It includes location, contacts, calendar, phone and call state, SMS, camera, microphone, Bluetooth, nearby Wi-Fi, media, notifications, activity and body sensors, Health Connect, files, exact alarms, overlays, writable system settings, usage access, package installation, battery-optimization exemption, Device Administration, and notification-listener support.

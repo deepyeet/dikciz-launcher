@@ -131,10 +131,10 @@ internal object DikcizPolicy {
      */
     val FAMILIES = setOf(
         "agentCards", "apps", "audit", "automation", "backup", "bridgeRun",
-        "capabilities", "clipboard", "comms", "config", "contentWrite", "dataSurface",
+        "appStateMachine", "capabilities", "clipboard", "comms", "config", "contentWrite", "dataSurface",
         "controlKeepalive", "customApps", "dataRead", "deviceControl",
         "inputInjection", "layoutMutation", "navigation", "notificationAct",
-        "policy", "privilegedWrite", "searchDocs", "smsSend",
+        "playbook", "policy", "privilegedWrite", "searchDocs", "smsSend",
         "t4PrivateState", "t4TriggerValues", "tokens", "uiControl",
         "wrapper", "mutation", "readOnly",
     )
@@ -165,6 +165,16 @@ internal object DikcizPolicy {
         "privilegedAppops" to listOf("packageName"),
         "privilegedRole" to listOf("packageName"),
         "mediaControl" to listOf("packageName"),
+        // T9: policy can narrow playbook/machine calls to one
+        // definition id.
+        "playbookRun" to listOf("id"),
+        "playbookSave" to listOf("id"),
+        "playbookDelete" to listOf("id"),
+        "playbookActivate" to listOf("id"),
+        "appStateMachineAdvance" to listOf("id"),
+        "appStateMachineSave" to listOf("id"),
+        "appStateMachineDelete" to listOf("id"),
+        "appStateMachineActivate" to listOf("id"),
     )
 
     fun selectorFields(type: String): Set<String> =

@@ -244,6 +244,28 @@ internal object DikcizCapabilities {
             listOf("sensorTriggerStatus"),
             bridge = "dataSensorTriggers",
         ),
+        // T9 playbooks + app state machines: definitions on shared
+        // storage, activation owner-pinned; scoped callers see the
+        // feature only when they can call one of its tools.
+        Feature(
+            "playbooks",
+            listOf(
+                "playbooksList", "playbookRead", "playbookValidate",
+                "playbookSave", "playbookDelete", "playbookActivate",
+                "playbookRun", "playbookRuns", "playbookRollback",
+            ),
+            listOf("sharedStorage"),
+        ),
+        Feature(
+            "appStateMachines",
+            listOf(
+                "appStateMachinesList", "appStateMachineRead",
+                "appStateMachineValidate", "appStateMachineSave",
+                "appStateMachineDelete", "appStateMachineActivate",
+                "appStateMachineStatus", "appStateMachineAdvance",
+            ),
+            listOf("sharedStorage"),
+        ),
     )
 
     val DEFINITION = DikcizNativeCommands.Definition(

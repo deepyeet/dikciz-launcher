@@ -516,6 +516,54 @@ compartments as the primary surface.
   older builds ignore the state and do not declare the
   permissions; re-upgrade finds enrolments intact.
 
+## Playbooks and app state machines (T9, 0.49.0)
+- No new Android permissions, components or exported surfaces
+  (merged total stays 27). Definitions on shared storage are
+  untrusted executable config: inert until owner activation
+  pins the exact document in private storage; any edit changes
+  the revision and deactivates. Activation is owner UI/owner
+  token only; explicit grants and the `commandPlaybooksAdmin`
+  script bucket are inert. Save/delete are revision-CAS,
+  symlink/escape-refusing, and saving never activates.
+- Closed action allowlist: accessibility action (no clipboard
+  verbs), app launch/app-info, select page, notification
+  dismiss/snooze (reply excluded as messaging/token-bound),
+  bounded wait. Shell, intents/`intentTyped`, config, token,
+  privileged, bridge, layout and semantic tap actions are
+  rejected at validation and again after input substitution.
+  Inputs are typed/bounded and substitute only into action
+  fields.
+- Execution: state detected before every step from verifiable
+  sources only (coarse foreground, missing accessibility or
+  notification listener never verify); unknown state aborts,
+  unverifiable required postconditions refuse before acting.
+  Inner grants are checked all-or-nothing up front and every
+  inner dispatch re-runs classification, grants, token rules,
+  read-only, safe mode, policy and presence under a playbook
+  actor delegating to the originator (N1). Dry-run executes
+  nothing and writes no record; dry-run cells are
+  safe-mode/read-only, real execution is neither. Bounded
+  steps/time, one execution at a time, idempotency keys with
+  request digests, resumable rollback verified against
+  from-state detection or reported unverified.
+- App state machines derive passive transitions from stripped
+  journal payloads only (content match fields rejected,
+  duplicate `(from,event)` rejected, package-scoped);
+  action-bearing transitions are pending until an authorized
+  advance — nothing executes unattended. Status is a pure
+  read under the new `playbooks.read` bundle; the journal read
+  behind derivation is not separately grantable.
+- Grants (G1): one new bundle `playbooks.read` (list/read/
+  validate/status only). Run/rollback/advance, authoring and
+  run history are explicit-grant only; script buckets
+  `commandPlaybooks.read/.write/.run` plus inert admin;
+  widgets/custom apps denied every cell. Existing bundles,
+  `BASE_TOOLS` and schemas gain nothing. Private state
+  `filesDir/control/playbooks.json` excluded from backup/sync/
+  undo; corrupt fails closed, owner reset recovers; interrupted
+  runs are marked, never replayed. Downgrade ignores the
+  definition directories and private state.
+
 ## Bundled defaults
 - Starter home: one page, quick-apps search + most-used-apps.
 - Bundled widget packages reduced to search/frequent oriented set; no

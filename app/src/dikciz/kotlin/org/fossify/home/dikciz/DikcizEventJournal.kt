@@ -311,6 +311,34 @@ internal object DikcizEventJournal {
             )
     }
 
+    /**
+     * T9: retained journal snapshot for app-state-machine
+     * derivation. Entries are the stripped journal documents
+     * (content fields already removed at append time); the caller
+     * holds the appStateMachineStatus/Advance grant, which is the
+     * authority for the derived per-app state. Bounded by journal
+     * retention (events/bytes/minutes).
+     */
+    internal fun snapshotForPlaybooks(context: Context): JSONObject {
+        attach(context)
+        return synchronized(lock) {
+            prune()
+            val rows = JSONArray()
+            for (entry in entries) {
+                if (entry.omitted) continue
+                rows.put(
+                    JSONObject().put("sequence", entry.sequence)
+                        .put("capturedAt", entry.capturedAt)
+                        .put("event", JSONObject(entry.serialized)),
+                )
+            }
+            JSONObject().put("journalId", journalId)
+                .put("firstSequence", firstSequence())
+                .put("lastSequence", nextSequence - 1)
+                .put("events", rows)
+        }
+    }
+
     /** Package named by one retained serialized event, if any. */
     internal fun entryPackage(serialized: String): String? =
         runCatching {

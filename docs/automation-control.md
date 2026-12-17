@@ -690,3 +690,23 @@ enrolment, consent, roots and reset are phone-only. Only
 is a second gate before Android permission. Specified in
 [Data surface](data-surface.md); the command reference lists
 the schemas.
+
+## Playbooks and app state machines (0.49.0)
+
+Seventeen commands cover executable definitions on shared
+storage (`Dikciz/playbooks`, `Dikciz/app-state-machines`):
+list/read/validate/save/delete, owner-only activation pinning
+the exact revision, verified run/rollback with dry-run,
+idempotency and run history, and per-app state machines whose
+passive transitions derive from the event journal while
+action-bearing transitions stay pending until an authorized
+advance. Actions are a closed allowlist (accessibility action,
+app launch/app-info, select page, notification dismiss/snooze,
+wait); every inner dispatch re-runs the full actor pipeline
+under the originating actor, with all-or-nothing grant
+pre-checks, policy families `playbook`/`appStateMachine` and
+presence gates. New bundle `playbooks.read` only; execution,
+authoring and run history are explicit-grant only, activation
+grants are inert for scoped holders. Specified in
+[Playbooks](playbooks.md); the command reference lists the
+schemas.

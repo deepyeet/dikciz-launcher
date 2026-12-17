@@ -2181,7 +2181,13 @@ internal class DikcizMcpControlPlane(
 
         internal fun requireReadOnlyCommand(commandType: String, request: JSONObject) {
             val allowed = TOOL_DEFINITIONS.any { it.readOnly && TOOL_COMMANDS[it.name] == commandType } ||
-                commandType in DikcizNativeCommands.READ_ONLY_TYPES
+                commandType in DikcizNativeCommands.READ_ONLY_TYPES ||
+                // T9 dry-runs execute nothing and write no records.
+                (commandType in setOf(
+                    DikcizPlaybooks.TYPE_RUN,
+                    DikcizPlaybooks.TYPE_ROLLBACK,
+                    DikcizPlaybooks.TYPE_MACHINE_ADVANCE,
+                ) && request.optBoolean("dryRun"))
             if (!allowed || request.optBoolean(DikcizPermissionRequests.KEY_AUTO_REQUEST)) {
                 throw DikcizAutomationRequestException(
                     ERROR_READ_ONLY_VIOLATION,

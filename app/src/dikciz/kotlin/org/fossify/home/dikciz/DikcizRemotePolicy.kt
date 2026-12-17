@@ -118,6 +118,7 @@ internal object DikcizRemotePolicy {
     // only; data-surface administration is owner-only.
     const val PERMISSION_FILES_READ_V2 = "files.read.v2"
     const val PERMISSION_SENSORS_READ_V2 = "sensors.read.v2"
+    const val PERMISSION_PLAYBOOKS_READ = "playbooks.read"
     const val ACTION_CATALOG = "catalog"
     const val ACTION_LIST = "list"
     const val ACTION_CREATE = "create"
@@ -245,6 +246,10 @@ internal object DikcizRemotePolicy {
             "dikciz_shizuku_status", "dikciz_privileged_state"),
         grant(PERMISSION_FILES_READ_V2, "Read indexed file metadata", "Read file-index status and search the metadata-only file index with dikciz_search_query/dikciz_search_read collection=files (name, path, size, modified time; never contents). Roots are owner-enrolled on the phone. Owner search collections, raw file reads and index rebuild are not included; files.read and search.read are unchanged and do not include the index.", "dikciz_file_index_status", "dikciz_search_query", "dikciz_search_read"),
         grant(PERMISSION_SENSORS_READ_V2, "Read sensors and sensor triggers", "Everything sensors.read permits, plus sensor-trigger definitions, availability and last coarsened state with dikciz_sensor_trigger_status, and authoring visual rules on the sensorTrigger event. Trigger definitions themselves are owner-authored. sensors.read is unchanged.", "dikciz_sensor_readings", "dikciz_sensor_trigger_status"),
+        grant(PERMISSION_PLAYBOOKS_READ, "Read playbooks and app state machines", "List, read and validate playbook and per-app state machine definitions and read derived machine status. Definitions are executable configuration: reading them does not run, author or activate anything. Running, advancing, rollback, authoring and run records need explicit command.playbook*/command.appStateMachine* grants plus every inner action grant; activation is owner-only. No existing bundle gains playbook access.",
+            "dikciz_playbooks_list", "dikciz_playbook_read", "dikciz_playbook_validate",
+            "dikciz_app_state_machines_list", "dikciz_app_state_machine_read",
+            "dikciz_app_state_machine_validate", "dikciz_app_state_machine_status"),
         grant(PERMISSION_LAUNCHER_SAFE_MODE, "Restart into safe mode", "Restart Frecency into safe mode only (restart with safeMode true). Does not permit a plain restart, leaving safe mode, or any other operation; a plain restart needs the explicit command.restart grant.",
             "dikciz_restart"),
     )
@@ -361,6 +366,12 @@ internal object DikcizRemotePolicy {
         // a token that could enrol domains, consent widgets or
         // enrol file roots could authorise its own data access.
         if (type in DikcizDataSurface.OWNER_ONLY_TYPES) return false
+        // T9: playbook/machine activation is owner-only. Explicit
+        // command.playbookActivate/command.appStateMachineActivate
+        // grants are inert for scoped tokens: a token that could
+        // activate a definition it authored could arm its own
+        // workflow.
+        if (type in DikcizPlaybooks.OWNER_ONLY_TYPES) return false
         // T8: the files search collection is files.read.v2 only.
         // search.read, files.read and the all-operations explicit
         // command.searchQuery/searchRead grants do not include

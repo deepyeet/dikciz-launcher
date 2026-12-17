@@ -10,7 +10,7 @@ parent: "Remote control"
 
 <!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. -->
 
-This reference contains 308 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 325 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -44,6 +44,14 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`appCatalogue`](#dikciz_app_catalogue) | [`dikciz_app_catalogue`](#dikciz_app_catalogue) |
 | [`appIcon`](#dikciz_app_icon) | [`dikciz_app_icon`](#dikciz_app_icon) |
 | [`appShortcuts`](#dikciz_app_shortcuts) | [`dikciz_app_shortcuts`](#dikciz_app_shortcuts) |
+| [`appStateMachineActivate`](#dikciz_app_state_machine_activate) | [`dikciz_app_state_machine_activate`](#dikciz_app_state_machine_activate) |
+| [`appStateMachineAdvance`](#dikciz_app_state_machine_advance) | [`dikciz_app_state_machine_advance`](#dikciz_app_state_machine_advance) |
+| [`appStateMachineDelete`](#dikciz_app_state_machine_delete) | [`dikciz_app_state_machine_delete`](#dikciz_app_state_machine_delete) |
+| [`appStateMachineRead`](#dikciz_app_state_machine_read) | [`dikciz_app_state_machine_read`](#dikciz_app_state_machine_read) |
+| [`appStateMachineSave`](#dikciz_app_state_machine_save) | [`dikciz_app_state_machine_save`](#dikciz_app_state_machine_save) |
+| [`appStateMachineStatus`](#dikciz_app_state_machine_status) | [`dikciz_app_state_machine_status`](#dikciz_app_state_machine_status) |
+| [`appStateMachineValidate`](#dikciz_app_state_machine_validate) | [`dikciz_app_state_machine_validate`](#dikciz_app_state_machine_validate) |
+| [`appStateMachinesList`](#dikciz_app_state_machines_list) | [`dikciz_app_state_machines_list`](#dikciz_app_state_machines_list) |
 | [`assistantLibrary`](#dikciz_assistant_library) | [`dikciz_assistant_library`](#dikciz_assistant_library) |
 | [`assistantLibraryManage`](#dikciz_assistant_library_manage) | [`dikciz_assistant_library_manage`](#dikciz_assistant_library_manage) |
 | [`assistantLibraryValidate`](#dikciz_assistant_library_validate) | [`dikciz_assistant_library_validate`](#dikciz_assistant_library_validate) |
@@ -203,6 +211,15 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`ownShortcutsPublish`](#dikciz_own_shortcuts_publish) | [`dikciz_own_shortcuts_publish`](#dikciz_own_shortcuts_publish) |
 | [`packageInfo`](#dikciz_package_info) | [`dikciz_package_info`](#dikciz_package_info) |
 | [`pageManage`](#dikciz_page_manage) | [`dikciz_page_manage`](#dikciz_page_manage) |
+| [`playbookActivate`](#dikciz_playbook_activate) | [`dikciz_playbook_activate`](#dikciz_playbook_activate) |
+| [`playbookDelete`](#dikciz_playbook_delete) | [`dikciz_playbook_delete`](#dikciz_playbook_delete) |
+| [`playbookRead`](#dikciz_playbook_read) | [`dikciz_playbook_read`](#dikciz_playbook_read) |
+| [`playbookRollback`](#dikciz_playbook_rollback) | [`dikciz_playbook_rollback`](#dikciz_playbook_rollback) |
+| [`playbookRun`](#dikciz_playbook_run) | [`dikciz_playbook_run`](#dikciz_playbook_run) |
+| [`playbookRuns`](#dikciz_playbook_runs) | [`dikciz_playbook_runs`](#dikciz_playbook_runs) |
+| [`playbookSave`](#dikciz_playbook_save) | [`dikciz_playbook_save`](#dikciz_playbook_save) |
+| [`playbookValidate`](#dikciz_playbook_validate) | [`dikciz_playbook_validate`](#dikciz_playbook_validate) |
+| [`playbooksList`](#dikciz_playbooks_list) | [`dikciz_playbooks_list`](#dikciz_playbooks_list) |
 | [`policyConfirm`](#dikciz_policy_confirm) | [`dikciz_policy_confirm`](#dikciz_policy_confirm) |
 | [`policyGet`](#dikciz_policy_get) | [`dikciz_policy_get`](#dikciz_policy_get) |
 | [`policySimulate`](#dikciz_policy_simulate) | [`dikciz_policy_simulate`](#dikciz_policy_simulate) |
@@ -1856,6 +1873,357 @@ WebView invocation: `await dikciz.command("appShortcuts", fields)`. Headless Jav
       "type": "string",
       "maxLength": 255
     },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
+}
+```
+
+## dikciz_app_state_machine_activate
+
+Owner-only activation administration for one app state machine: activate pins the exact revision, deactivate removes the pin, resetRunState clears its cursor and run records. Explicit grants are inert for scoped tokens and scripts.
+
+Ordinary command: `appStateMachineActivate`. [Token scope definitions](token-permissions.md#appstatemachineactivate). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("appStateMachineActivate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "appStateMachineActivate"}))`. Lua: set `request.type = "appStateMachineActivate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["activate", "deactivate", "resetRunState"], "maxLength": 64} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `expectedRevision` | No | `string` | `Not declared` | SHA-256 revision from list/read; empty string means create only. {"maxLength": 64} |
+| `id` | Yes | `string` | `Not declared` | Definition id: lowercase kebab-case, matches the document id. {"maxLength": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "activate",
+        "deactivate",
+        "resetRunState"
+      ]
+    },
+    "id": {
+      "description": "Definition id: lowercase kebab-case, matches the document id.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "expectedRevision": {
+      "description": "SHA-256 revision from list/read; empty string means create only.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id",
+    "action"
+  ]
+}
+```
+
+## dikciz_app_state_machine_advance
+
+Advance one owner-activated app state machine: derive from the journal, and if an action-bearing transition is pending, execute its allowlisted action verified through the full pipeline under your actor, then move the cursor past its event. No pending transition is an idempotent no-op. dryRun reports the pending plan without acting. Needs explicit command.appStateMachineAdvance plus the inner action and detection grants.
+
+Ordinary command: `appStateMachineAdvance`. [Token scope definitions](token-permissions.md#appstatemachineadvance). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("appStateMachineAdvance", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "appStateMachineAdvance"}))`. Lua: set `request.type = "appStateMachineAdvance"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `dryRun` | No | `boolean` | `false` | Plan only; execute nothing. |
+| `expectedRevision` | No | `string` | `Not declared` | SHA-256 revision from list/read; empty string means create only. {"maxLength": 64} |
+| `id` | Yes | `string` | `Not declared` | Definition id: lowercase kebab-case, matches the document id. {"maxLength": 64} |
+| `idempotencyKey` | No | `string` | `Not declared` | Caller idempotency key: replaying the same key with the same arguments returns the recorded run instead of re-executing; the same key with different arguments conflicts. {"maxLength": 80} |
+| `inputs` | No | `object` | `Not declared` | Typed input values by declared name; substituted into action request text fields only. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "dryRun": {
+      "default": false,
+      "description": "Plan only; execute nothing.",
+      "type": "boolean"
+    },
+    "inputs": {
+      "description": "Typed input values by declared name; substituted into action request text fields only.",
+      "type": "object"
+    },
+    "idempotencyKey": {
+      "description": "Caller idempotency key: replaying the same key with the same arguments returns the recorded run instead of re-executing; the same key with different arguments conflicts.",
+      "type": "string",
+      "maxLength": 80
+    },
+    "id": {
+      "description": "Definition id: lowercase kebab-case, matches the document id.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "expectedRevision": {
+      "description": "SHA-256 revision from list/read; empty string means create only.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id"
+  ]
+}
+```
+
+## dikciz_app_state_machine_delete
+
+Delete one app state machine definition with expectedRevision CAS. Explicit command.appStateMachineDelete grant only.
+
+Ordinary command: `appStateMachineDelete`. [Token scope definitions](token-permissions.md#appstatemachinedelete). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("appStateMachineDelete", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "appStateMachineDelete"}))`. Lua: set `request.type = "appStateMachineDelete"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `expectedRevision` | Yes | `string` | `Not declared` | SHA-256 revision from list/read; empty string means create only. {"maxLength": 64} |
+| `id` | Yes | `string` | `Not declared` | Definition id: lowercase kebab-case, matches the document id. {"maxLength": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "id": {
+      "description": "Definition id: lowercase kebab-case, matches the document id.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "expectedRevision": {
+      "description": "SHA-256 revision from list/read; empty string means create only.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id",
+    "expectedRevision"
+  ]
+}
+```
+
+## dikciz_app_state_machine_read
+
+Read one app state machine definition with revision and activation state. Needs playbooks.read or the explicit command.appStateMachineRead grant.
+
+Ordinary command: `appStateMachineRead`. [Token scope definitions](token-permissions.md#appstatemachineread). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("appStateMachineRead", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "appStateMachineRead"}))`. Lua: set `request.type = "appStateMachineRead"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `id` | Yes | `string` | `Not declared` | Definition id: lowercase kebab-case, matches the document id. {"maxLength": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "id": {
+      "description": "Definition id: lowercase kebab-case, matches the document id.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id"
+  ]
+}
+```
+
+## dikciz_app_state_machine_save
+
+Save one app state machine definition with expectedRevision CAS. Saving never activates. Explicit command.appStateMachineSave grant only.
+
+Ordinary command: `appStateMachineSave`. [Token scope definitions](token-permissions.md#appstatemachinesave). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("appStateMachineSave", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "appStateMachineSave"}))`. Lua: set `request.type = "appStateMachineSave"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `document` | Yes | `object` | `Not declared` | Complete definition document (version 1). See docs/playbooks.md for the schema: states with detect predicates, transitions with one allowlisted action (accessibilityAction, appAction launch/appInfo, selectPage, notificationManage dismiss/snooze, wait), postcondition, timeout, onFailure, optional rollbackAction and typed inputs. |
+| `expectedRevision` | Yes | `string` | `Not declared` | SHA-256 revision from list/read; empty string means create only. {"maxLength": 64} |
+| `id` | Yes | `string` | `Not declared` | Definition id: lowercase kebab-case, matches the document id. {"maxLength": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "document": {
+      "description": "Complete definition document (version 1). See docs/playbooks.md for the schema: states with detect predicates, transitions with one allowlisted action (accessibilityAction, appAction launch/appInfo, selectPage, notificationManage dismiss/snooze, wait), postcondition, timeout, onFailure, optional rollbackAction and typed inputs.",
+      "type": "object"
+    },
+    "id": {
+      "description": "Definition id: lowercase kebab-case, matches the document id.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "expectedRevision": {
+      "description": "SHA-256 revision from list/read; empty string means create only.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id",
+    "document",
+    "expectedRevision"
+  ]
+}
+```
+
+## dikciz_app_state_machine_status
+
+Derive one app state machine's current state by replaying durable journal events from its cursor: passive transitions apply, the first action-bearing transition is reported pending (never executed unattended), and live state detection is reported alongside. Pure read; idempotent. Needs playbooks.read or the explicit command.appStateMachineStatus grant. Works in safe mode.
+
+Ordinary command: `appStateMachineStatus`. [Token scope definitions](token-permissions.md#appstatemachinestatus). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("appStateMachineStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "appStateMachineStatus"}))`. Lua: set `request.type = "appStateMachineStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `id` | Yes | `string` | `Not declared` | Definition id: lowercase kebab-case, matches the document id. {"maxLength": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "id": {
+      "description": "Definition id: lowercase kebab-case, matches the document id.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id"
+  ]
+}
+```
+
+## dikciz_app_state_machine_validate
+
+Dry-run validate an app state machine document (or a stored id): per-app package, event transitions, closed action allowlist, reachability. Writes nothing. Needs playbooks.read or the explicit command.appStateMachineValidate grant. Works in safe mode.
+
+Ordinary command: `appStateMachineValidate`. [Token scope definitions](token-permissions.md#appstatemachinevalidate). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("appStateMachineValidate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "appStateMachineValidate"}))`. Lua: set `request.type = "appStateMachineValidate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `document` | No | `object` | `Not declared` | Complete definition document (version 1). See docs/playbooks.md for the schema: states with detect predicates, transitions with one allowlisted action (accessibilityAction, appAction launch/appInfo, selectPage, notificationManage dismiss/snooze, wait), postcondition, timeout, onFailure, optional rollbackAction and typed inputs. |
+| `id` | No | `string` | `Not declared` | Definition id: lowercase kebab-case, matches the document id. {"maxLength": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "document": {
+      "description": "Complete definition document (version 1). See docs/playbooks.md for the schema: states with detect predicates, transitions with one allowlisted action (accessibilityAction, appAction launch/appInfo, selectPage, notificationManage dismiss/snooze, wait), postcondition, timeout, onFailure, optional rollbackAction and typed inputs.",
+      "type": "object"
+    },
+    "id": {
+      "description": "Definition id: lowercase kebab-case, matches the document id.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
+}
+```
+
+## dikciz_app_state_machines_list
+
+List per-app state machine definitions with package, states, revision and activation state. Needs playbooks.read or the explicit command.appStateMachinesList grant. Works in safe mode.
+
+Ordinary command: `appStateMachinesList`. [Token scope definitions](token-permissions.md#appstatemachineslist). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("appStateMachinesList", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "appStateMachinesList"}))`. Lua: set `request.type = "appStateMachinesList"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
     "autoRequestPermissions": {
       "default": false,
       "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
@@ -10517,6 +10885,416 @@ WebView invocation: `await dikciz.command("pageManage", fields)`. Headless JavaS
   "required": [
     "action"
   ]
+}
+```
+
+## dikciz_playbook_activate
+
+Owner-only activation administration: activate pins the exact current revision in private storage so it may run, deactivate removes the pin, resetRunState clears this playbook's run/idempotency records. Explicit command.playbookActivate grants are inert for scoped tokens and scripts; activation is an owner act (phone UI or owner token).
+
+Ordinary command: `playbookActivate`. [Token scope definitions](token-permissions.md#playbookactivate). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("playbookActivate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "playbookActivate"}))`. Lua: set `request.type = "playbookActivate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["activate", "deactivate", "resetRunState"], "maxLength": 64} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `expectedRevision` | No | `string` | `Not declared` | SHA-256 revision from list/read; empty string means create only. {"maxLength": 64} |
+| `id` | Yes | `string` | `Not declared` | Definition id: lowercase kebab-case, matches the document id. {"maxLength": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "activate",
+        "deactivate",
+        "resetRunState"
+      ]
+    },
+    "id": {
+      "description": "Definition id: lowercase kebab-case, matches the document id.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "expectedRevision": {
+      "description": "SHA-256 revision from list/read; empty string means create only.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id",
+    "action"
+  ]
+}
+```
+
+## dikciz_playbook_delete
+
+Delete one playbook definition with expectedRevision CAS. Run records are retained. Explicit command.playbookDelete grant only.
+
+Ordinary command: `playbookDelete`. [Token scope definitions](token-permissions.md#playbookdelete). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("playbookDelete", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "playbookDelete"}))`. Lua: set `request.type = "playbookDelete"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `expectedRevision` | Yes | `string` | `Not declared` | SHA-256 revision from list/read; empty string means create only. {"maxLength": 64} |
+| `id` | Yes | `string` | `Not declared` | Definition id: lowercase kebab-case, matches the document id. {"maxLength": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "id": {
+      "description": "Definition id: lowercase kebab-case, matches the document id.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "expectedRevision": {
+      "description": "SHA-256 revision from list/read; empty string means create only.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id",
+    "expectedRevision"
+  ]
+}
+```
+
+## dikciz_playbook_read
+
+Read one playbook definition document with its revision and activation state. Needs playbooks.read or the explicit command.playbookRead grant.
+
+Ordinary command: `playbookRead`. [Token scope definitions](token-permissions.md#playbookread). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("playbookRead", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "playbookRead"}))`. Lua: set `request.type = "playbookRead"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `id` | Yes | `string` | `Not declared` | Definition id: lowercase kebab-case, matches the document id. {"maxLength": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "id": {
+      "description": "Definition id: lowercase kebab-case, matches the document id.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id"
+  ]
+}
+```
+
+## dikciz_playbook_rollback
+
+Roll back one recorded run: execute its completed steps' rollback actions in reverse through the full pipeline, verified against each step's from-state where detectable. Resumable and idempotent: already-rolled-back steps are skipped. dryRun reports the plan only. Needs explicit command.playbookRollback plus the rollback inner grants.
+
+Ordinary command: `playbookRollback`. [Token scope definitions](token-permissions.md#playbookrollback). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("playbookRollback", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "playbookRollback"}))`. Lua: set `request.type = "playbookRollback"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `dryRun` | No | `boolean` | `false` | Plan only; execute nothing. |
+| `runId` | Yes | `string` | `Not declared` | Run id from playbookRuns. {"maxLength": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "dryRun": {
+      "default": false,
+      "description": "Plan only; execute nothing.",
+      "type": "boolean"
+    },
+    "runId": {
+      "description": "Run id from playbookRuns.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "runId"
+  ]
+}
+```
+
+## dikciz_playbook_run
+
+Run one owner-activated playbook as a verified multi-step workflow: detect state before each step (unknown state aborts, never guesses), dispatch each allowlisted inner action through the full grant/policy/presence pipeline under your actor, poll its postcondition, honour retryOnce/goto failure policies, bounded steps and time. dryRun validates, detects the current state and reports planned transitions plus per-action grant checks without acting (works inactive and in safe mode). idempotencyKey makes retries safe. rollbackOnFailure runs recorded rollback actions in reverse after a failure. Needs explicit command.playbookRun plus every inner action and detection read grant; no bundle includes running.
+
+Ordinary command: `playbookRun`. [Token scope definitions](token-permissions.md#playbookrun). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("playbookRun", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "playbookRun"}))`. Lua: set `request.type = "playbookRun"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `dryRun` | No | `boolean` | `false` | Plan only; execute nothing. |
+| `expectedRevision` | No | `string` | `Not declared` | SHA-256 revision from list/read; empty string means create only. {"maxLength": 64} |
+| `id` | Yes | `string` | `Not declared` | Definition id: lowercase kebab-case, matches the document id. {"maxLength": 64} |
+| `idempotencyKey` | No | `string` | `Not declared` | Caller idempotency key: replaying the same key with the same arguments returns the recorded run instead of re-executing; the same key with different arguments conflicts. {"maxLength": 80} |
+| `inputs` | No | `object` | `Not declared` | Typed input values by declared name; substituted into action request text fields only. |
+| `rollbackOnFailure` | No | `boolean` | `false` | On failure, run completed steps' rollback actions in reverse. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "rollbackOnFailure": {
+      "default": false,
+      "description": "On failure, run completed steps' rollback actions in reverse.",
+      "type": "boolean"
+    },
+    "dryRun": {
+      "default": false,
+      "description": "Plan only; execute nothing.",
+      "type": "boolean"
+    },
+    "inputs": {
+      "description": "Typed input values by declared name; substituted into action request text fields only.",
+      "type": "object"
+    },
+    "idempotencyKey": {
+      "description": "Caller idempotency key: replaying the same key with the same arguments returns the recorded run instead of re-executing; the same key with different arguments conflicts.",
+      "type": "string",
+      "maxLength": 80
+    },
+    "id": {
+      "description": "Definition id: lowercase kebab-case, matches the document id.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "expectedRevision": {
+      "description": "SHA-256 revision from list/read; empty string means create only.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id"
+  ]
+}
+```
+
+## dikciz_playbook_runs
+
+List recorded playbook/machine runs (newest first) or read one by runId: state, revision, per-step outcomes and rollback availability. Scoped actors see only their own runs. Explicit command.playbookRuns grant only. Works in safe mode.
+
+Ordinary command: `playbookRuns`. [Token scope definitions](token-permissions.md#playbookruns). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("playbookRuns", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "playbookRuns"}))`. Lua: set `request.type = "playbookRuns"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `id` | No | `string` | `Not declared` | Definition id: lowercase kebab-case, matches the document id. {"maxLength": 64} |
+| `limit` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 1, "maximum": 100} |
+| `runId` | No | `string` | `Not declared` | One run id to read in full. {"maxLength": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "limit": {
+      "maximum": 100,
+      "type": "integer",
+      "minimum": 1
+    },
+    "id": {
+      "description": "Definition id: lowercase kebab-case, matches the document id.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "runId": {
+      "description": "One run id to read in full.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
+}
+```
+
+## dikciz_playbook_save
+
+Save (create or replace) one playbook definition with expectedRevision CAS (empty string creates only). Saving never activates: a changed revision is inactive until the owner activates it on the phone or with an owner playbookActivate. Explicit command.playbookSave grant only; no bundle includes authoring.
+
+Ordinary command: `playbookSave`. [Token scope definitions](token-permissions.md#playbooksave). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("playbookSave", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "playbookSave"}))`. Lua: set `request.type = "playbookSave"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `document` | Yes | `object` | `Not declared` | Complete definition document (version 1). See docs/playbooks.md for the schema: states with detect predicates, transitions with one allowlisted action (accessibilityAction, appAction launch/appInfo, selectPage, notificationManage dismiss/snooze, wait), postcondition, timeout, onFailure, optional rollbackAction and typed inputs. |
+| `expectedRevision` | Yes | `string` | `Not declared` | SHA-256 revision from list/read; empty string means create only. {"maxLength": 64} |
+| `id` | Yes | `string` | `Not declared` | Definition id: lowercase kebab-case, matches the document id. {"maxLength": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "document": {
+      "description": "Complete definition document (version 1). See docs/playbooks.md for the schema: states with detect predicates, transitions with one allowlisted action (accessibilityAction, appAction launch/appInfo, selectPage, notificationManage dismiss/snooze, wait), postcondition, timeout, onFailure, optional rollbackAction and typed inputs.",
+      "type": "object"
+    },
+    "id": {
+      "description": "Definition id: lowercase kebab-case, matches the document id.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "expectedRevision": {
+      "description": "SHA-256 revision from list/read; empty string means create only.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id",
+    "document",
+    "expectedRevision"
+  ]
+}
+```
+
+## dikciz_playbook_validate
+
+Dry-run validate a playbook document (or a stored id): strict schema, closed action allowlist, state reachability, input placeholders. Writes nothing, activates nothing. Needs playbooks.read or the explicit command.playbookValidate grant. Works in safe mode.
+
+Ordinary command: `playbookValidate`. [Token scope definitions](token-permissions.md#playbookvalidate). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("playbookValidate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "playbookValidate"}))`. Lua: set `request.type = "playbookValidate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `document` | No | `object` | `Not declared` | Complete definition document (version 1). See docs/playbooks.md for the schema: states with detect predicates, transitions with one allowlisted action (accessibilityAction, appAction launch/appInfo, selectPage, notificationManage dismiss/snooze, wait), postcondition, timeout, onFailure, optional rollbackAction and typed inputs. |
+| `id` | No | `string` | `Not declared` | Definition id: lowercase kebab-case, matches the document id. {"maxLength": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "document": {
+      "description": "Complete definition document (version 1). See docs/playbooks.md for the schema: states with detect predicates, transitions with one allowlisted action (accessibilityAction, appAction launch/appInfo, selectPage, notificationManage dismiss/snooze, wait), postcondition, timeout, onFailure, optional rollbackAction and typed inputs.",
+      "type": "object"
+    },
+    "id": {
+      "description": "Definition id: lowercase kebab-case, matches the document id.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
+}
+```
+
+## dikciz_playbooks_list
+
+List playbook definitions on shared storage with title, package, states, action types, revision and whether the exact revision is owner-activated. Invalid files are reported as invalid rows, never executed. Needs playbooks.read or the explicit command.playbooksList grant. Works in safe mode.
+
+Ordinary command: `playbooksList`. [Token scope definitions](token-permissions.md#playbookslist). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("playbooksList", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "playbooksList"}))`. Lua: set `request.type = "playbooksList"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
 }
 ```
 

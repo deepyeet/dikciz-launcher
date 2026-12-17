@@ -1977,6 +1977,120 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         showActiveDialog(dialog, policyDialog = true)
     }
 
+    /**
+     * Playbooks + app state machines (T9): owner activation of
+     * exact definition revisions. Definitions live on shared
+     * storage and are inert until activated here (or by an owner
+     * token); a changed revision deactivates automatically.
+     * Buttons reuse the policy dialog's real-touch arming and
+     * `policy:` semantic IDs.
+     */
+    private fun showPlaybookSettings() {
+        deregisterPolicySemanticViews()
+        val actor = DikcizActor.ownerUi("playbooks")
+        fun listing(type: String): JSONArray = runCatching {
+            DikcizPlaybookCommands.execute(
+                applicationContext, type, JSONObject(), actor,
+            ).optJSONArray("definitions") ?: JSONArray()
+        }.getOrElse { JSONArray() }
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                standardPadding(), NO_PADDING, standardPadding(),
+                NO_PADDING,
+            )
+            fun label(textValue: String) {
+                addView(TextView(this@DikcizHomeActivity).apply {
+                    text = textValue
+                    contentDescription = textValue
+                })
+            }
+            label(
+                "Playbooks and app state machines are executable " +
+                    "definitions on shared storage " +
+                    "(Dikciz/playbooks, Dikciz/app-state-machines). " +
+                    "Nothing runs until you activate the exact " +
+                    "revision here; editing a definition " +
+                    "deactivates it. Inner actions still need the " +
+                    "caller's own grants, policy and presence gates.",
+            )
+            for ((kindLabel, listType, activateType) in listOf(
+                Triple(
+                    "Playbook", DikcizPlaybooks.TYPE_LIST,
+                    DikcizPlaybooks.TYPE_ACTIVATE,
+                ),
+                Triple(
+                    "App state machine",
+                    DikcizPlaybooks.TYPE_MACHINE_LIST,
+                    DikcizPlaybooks.TYPE_MACHINE_ACTIVATE,
+                ),
+            )) {
+                val rows = listing(listType)
+                label("\n$kindLabel definitions: ${rows.length()}")
+                for (index in 0 until rows.length()) {
+                    val row = rows.optJSONObject(index) ?: continue
+                    val id = row.optString("id")
+                    if (!row.optBoolean("valid")) {
+                        label(
+                            "$id: INVALID " +
+                                row.optString("message"),
+                        )
+                        continue
+                    }
+                    val active = row.optBoolean("active")
+                    label(
+                        "$id — ${row.optString("title")} " +
+                            "(${if (active) "active" else "inactive"}, " +
+                            "revision " +
+                            row.optString("revision").take(12) + ")",
+                    )
+                    addView(policyDialogButton(
+                        (if (active) "Deactivate " else "Activate ") +
+                            "$kindLabel $id",
+                        "policy:playbooks:$activateType:$id",
+                    ) {
+                        runCatching {
+                            DikcizPlaybookCommands.execute(
+                                applicationContext, activateType,
+                                JSONObject().put("id", id)
+                                    .put(
+                                        "action",
+                                        if (active) {
+                                            "deactivate"
+                                        } else {
+                                            "activate"
+                                        },
+                                    )
+                                    .put(
+                                        "expectedRevision",
+                                        row.optString("revision"),
+                                    ),
+                                actor,
+                            )
+                        }.onFailure { exception ->
+                            Toast.makeText(
+                                this@DikcizHomeActivity,
+                                exception.message
+                                    ?: "Activation failed",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                        showPlaybookSettings()
+                    })
+                }
+            }
+        }
+        val scroll = android.widget.ScrollView(this).apply {
+            addView(form)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Playbooks")
+            .setView(scroll)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        showActiveDialog(dialog, policyDialog = true)
+    }
+
     private fun openRequestedDeviceAccessSetup() {
         if (!intent.getBooleanExtra(DikcizDeviceAccessActivity.EXTRA_OPEN_SETUP, false)) return
         val token = intent.getStringExtra(DikcizInternalHandoff.EXTRA_TOKEN)
@@ -14549,6 +14663,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 registerAutomationView(SEMANTIC_SETTINGS_PRIVILEGED, this)
             })
             addView(Button(this@DikcizHomeActivity).apply {
+                text = "Playbooks"
+                contentDescription = text
+                setOnClickListener { showPlaybookSettings() }
+                registerAutomationView(
+                    SEMANTIC_SETTINGS_PLAYBOOKS, this,
+                )
+            })
+            addView(Button(this@DikcizHomeActivity).apply {
                 text = "Data surface"
                 contentDescription = text
                 setOnClickListener { showDataSurfaceSettings() }
@@ -20084,6 +20206,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val SEMANTIC_SETTINGS_BRIDGES = "settings:bridges"
         const val SEMANTIC_SETTINGS_PRIVILEGED = "settings:privileged"
         const val SEMANTIC_SETTINGS_DATA_SURFACE = "settings:dataSurface"
+        const val SEMANTIC_SETTINGS_PLAYBOOKS = "settings:playbooks"
         const val SEMANTIC_POLICY_EMERGENCY_TOGGLE = "policy:emergency-toggle"
         const val SEMANTIC_POLICY_CONFIRM_PREFIX = "policy:confirm:"
         const val SEMANTIC_CONTROL_PORTS_PREFIX = "control-ports:"

@@ -213,6 +213,16 @@ internal object DikcizActorPipeline {
         ) {
             throw denied(type, "data surface administration is owner-only")
         }
+        // T9: playbook/machine activation is owner-only and cannot
+        // be delegated; explicit grants and the inert
+        // commandPlaybooksAdmin script bucket grant nothing.
+        if (type in DikcizPlaybooks.OWNER_ONLY_TYPES &&
+            effective.kind !in setOf(
+                DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken,
+            )
+        ) {
+            throw denied(type, "playbook activation is owner-only")
+        }
         if (type == DikcizPolicy.TYPE_CONFIRM &&
             effective.kind != DikcizActorKind.OwnerUi
         ) {
