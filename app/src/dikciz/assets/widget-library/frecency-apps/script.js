@@ -18,8 +18,7 @@
             }
             byId("status").textContent =
                 result.state === "unavailable"
-                    ? "Unavailable (" + (result.reason || "not enrolled") +
-                      "): enrol the domain and grant the Android permission."
+                    ? "Unavailable (" + (result.reason || "no data") + ")."
                     : (items.length ? "" : "No frecency data yet.");
         } catch (error) {
             byId("count").textContent = "—";

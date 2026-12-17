@@ -70,7 +70,7 @@ class DikcizT8Test {
             ),
             widgetConsents = listOf(
                 DikcizDataSurface.WidgetConsent(
-                    "page-0/widget-0", "agenda", "a".repeat(64),
+                    "1H1V-widget0", "agenda", "a".repeat(64),
                 ),
             ),
             fileIndex = DikcizDataSurface.FileIndexConfig(
@@ -115,10 +115,10 @@ class DikcizT8Test {
         val duplicate = DikcizDataSurface.State(
             widgetConsents = listOf(
                 DikcizDataSurface.WidgetConsent(
-                    "page-0/widget-0", "agenda", "a".repeat(64),
+                    "1H1V-widget0", "agenda", "a".repeat(64),
                 ),
                 DikcizDataSurface.WidgetConsent(
-                    "page-0/widget-0", "agenda", "b".repeat(64),
+                    "1H1V-widget0", "agenda", "b".repeat(64),
                 ),
             ),
         )
@@ -146,7 +146,7 @@ class DikcizT8Test {
                     DikcizDataSurface.State(
                         widgetConsents = listOf(
                             DikcizDataSurface.WidgetConsent(
-                                "page-0/widget-0", "sms",
+                                "1H1V-widget0", "sms",
                                 "a".repeat(64),
                             ),
                         ),
@@ -184,15 +184,15 @@ class DikcizT8Test {
         val state = DikcizDataSurface.State(
             widgetConsents = listOf(
                 DikcizDataSurface.WidgetConsent(
-                    "page-0/widget-0", "agenda", "a".repeat(64),
+                    "1H1V-widget0", "agenda", "a".repeat(64),
                 ),
             ),
         )
-        assertNotNull(state.consent("page-0/widget-0", "agenda"))
+        assertNotNull(state.consent("1H1V-widget0", "agenda"))
         // A copied/moved widget has a new address: no consent.
-        assertNull(state.consent("page-0/widget-1", "agenda"))
+        assertNull(state.consent("1H1V-widget1", "agenda"))
         // Consent for one kind never covers another.
-        assertNull(state.consent("page-0/widget-0", "contacts"))
+        assertNull(state.consent("1H1V-widget0", "contacts"))
     }
 
     // ---- registry verdicts ---------------------------------------
@@ -251,7 +251,7 @@ class DikcizT8Test {
 
     @Test
     fun placedContentAndScriptsGetNoAdminOrIndex() {
-        val widget = DikcizActor.htmlWidget("page-0/widget-0")
+        val widget = DikcizActor.htmlWidget("1H1V-widget0")
         val custom = DikcizActor.customApp("app-1")
         for (actor in listOf(widget, custom)) {
             for (type in DikcizDataSurface.TYPES) {
@@ -490,11 +490,21 @@ class DikcizT8Test {
         fun entry(
             id: String, name: String, relative: String, modified: Long,
         ) = DikcizDataSurface.IndexEntry(
-            id, "root-x", name, relative, "/sdcard/$relative",
+            id, DikcizDataSurface.rootId("/sdcard/docs"),
+            name, relative, "/sdcard/$relative",
             10, modified, "pdf",
+        )
+        val config = DikcizDataSurface.FileIndexConfig(
+            enabled = true,
+            roots = listOf("/sdcard/docs"),
+        )
+        DikcizDataSurface.resetForTest(
+            DikcizDataSurface.State(fileIndex = config),
         )
         DikcizDataSurface.installIndexForTest(
             DikcizDataSurface.FileIndex(
+                configRevision = DikcizDataSurface
+                    .fileIndexConfigRevision(config),
                 entries = listOf(
                     entry("1", "report.pdf", "docs/report.pdf", 100),
                     entry("2", "report-final.pdf", "docs/report-final.pdf", 300),

@@ -319,7 +319,13 @@ internal object DikcizFileCommands {
     }
 
     private fun credentialFiles(): List<File> {
-        val record = File(android.os.Environment.getExternalStorageDirectory(), HomeConfigStore.CONFIGURATION_DIRECTORY_NAME + "/" + DikcizRemoteAccessAuth.CONTROL_DIRECTORY_NAME + "/" + DikcizRemoteAccessAuth.RECORD_FILE_NAME).canonicalFile
+        // Lexical fallback keeps the credential record protected
+        // (and the check JVM-testable) if external storage cannot
+        // be resolved; on device the Environment path is used.
+        val external = runCatching {
+            android.os.Environment.getExternalStorageDirectory()
+        }.getOrNull() ?: File("/sdcard")
+        val record = File(external, HomeConfigStore.CONFIGURATION_DIRECTORY_NAME + "/" + DikcizRemoteAccessAuth.CONTROL_DIRECTORY_NAME + "/" + DikcizRemoteAccessAuth.RECORD_FILE_NAME).canonicalFile
         return listOf(record, File(record.path + ".bak"), File(record.path + ".new"), File(record.path + ".lock"))
     }
 

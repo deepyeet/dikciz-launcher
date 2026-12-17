@@ -8,7 +8,7 @@ parent: "Remote control"
 
 # Data surface
 
-T8 (0.48.0) restores a narrow, read-first data surface. Every
+T8 (0.48.0, review fixes 0.48.1) restores a narrow, read-first data surface. Every
 part is **off by default** and administered in Settings >
 Automation > Data surface. State is private
 (`filesDir/control/data-surface.json`, index in
@@ -43,7 +43,7 @@ bundle.
 
 | Kind | Fields | Gate |
 | --- | --- | --- |
-| `agenda` | title, begin, end, allDay, location (capped) | calendar enrolment + `READ_CALENDAR` |
+| `agenda` | title, beginMilliseconds, endMilliseconds, allDay, location (capped) | calendar enrolment + `READ_CALENDAR` |
 | `contacts` | displayName, starred, hasPhone (never numbers/emails) | contacts enrolment + `READ_CONTACTS` |
 | `frecency` | ranked label/component/package (no counts/scores; hidden excluded) | — |
 | `notifications` | policy-filtered important notifications, no action tokens | notification gate/policy |
@@ -64,7 +64,12 @@ Bundled widgets (`agenda`, `contacts-quick`, `frecency-apps`,
 `device-status`, `clock-alarm`, plus the existing
 `notifications-important`) render only an enrolment hint until
 consented, and render through `textContent` only. Custom apps
-hold no consent and are denied every projection.
+hold no consent and are denied every projection. The phone
+consent form lists placed HTML widgets as a picker with their
+real H/V addresses (for example `1H1V-agenda`); device/clock
+projection fields are top-level (`batteryPercent`,
+`storageFreeBytes`, `powerSaveMode`, `nextAlarmAtMilliseconds`,
+…), not `items[0]`.
 
 ## File index: bounded roots, metadata only
 
@@ -84,9 +89,24 @@ updated root reports instead of being replaced by an empty one.
 
 Only metadata is stored — name, relative/absolute path, size,
 modified time, extension. File contents are never opened.
-Disabling the index deletes the stored index.
+Disabling the index deletes the stored index in the same
+transaction as the configuration save. Removing a root purges
+that root's entries and reports from storage immediately, and
+any configuration change (roots, `maximumFiles`, `extensions`,
+enable) invalidates the stored index revision: search and
+entry read are revision-gated shut until a rebuild against
+exactly the current configuration, even if the old
+configuration is later restored verbatim. A rebuild rechecks
+the configuration under the state lock before saving, so a
+disable, root removal or reset landing during the walk wins
+and the stale result is discarded.
 
-Search rides the existing commands as `collection:"files"` on
+`searchCollections` lists the `files` collection (and its
+searchable entry count) only to the true owner, `files.read.v2`
+or the `commandDataRead.filesIndex` script bucket —
+`search.read` and the `commandDataRead.searchOwner` bucket do
+not learn that it exists or how large it is. Search rides the
+existing commands as `collection:"files"` on
 `searchQuery`/`searchRead` (literal token-AND substring over
 name/relative path; exact name, then prefix, then name
 substring, then path substring, then newest). The collection is
@@ -126,6 +146,9 @@ Battery: trigger sensors register only while at least one
 enabled script/rule subscribes to `sensorTrigger` (new
 `sensorTriggers` automation capability, so existing `sensors`
 policies gain nothing), at slow sampling with batching latency.
+A placed widget or custom app subscribing to `sensorTrigger`
+holds no such grant or consent: it neither arms the sensors
+nor receives the events.
 No subscriber means no sensor registration and no wakeups;
 `sensorTriggerStatus` (new `sensors.read.v2` bundle, a superset
 of `sensors.read`) reports present/permission-free/armed,
@@ -144,7 +167,16 @@ owner token may author only sensor-trigger definitions and
 file-index `maximumFiles`/`extensions`. Patches support
 `expectedRevision` compare-and-swap; consent source hashes are
 captured server-side from the current widget, never supplied by
-the caller.
+the caller. Updates are transactional: the read, the CAS
+check, patch application and the save (including index
+purge/clear) happen under one lock, so concurrent updates
+serialise instead of losing changes; reset saves the all-off
+state and destroys the index atomically. The phone dialog
+sends the revision it rendered as `expectedRevision`, so a
+stale full-list patch conflicts instead of clobbering.
+Calendar/contacts observers recheck enrolment and Android
+permission at every dispatch, not only at registration, so
+unenrolling stops observer events immediately.
 
 New bundles are new IDs only: `files.read.v2` and
 `sensors.read.v2`. Projections and `fileIndexRebuild` are

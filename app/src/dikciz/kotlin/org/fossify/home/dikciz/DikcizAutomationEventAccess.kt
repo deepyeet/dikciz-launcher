@@ -52,6 +52,21 @@ internal object DikcizAutomationEventAccess {
         event: DikcizAutomationEvent,
         hiddenPackages: Set<String>,
     ): Boolean {
+        // Sensor-trigger events go only to script/rule
+        // subscribers whose policy carries the sensorTriggers
+        // capability (checked at script dispatch). Placed
+        // widgets and custom apps hold no trigger grant or
+        // consent, so they never receive them, even when a
+        // script subscriber has armed the sensors.
+        if (event.type ==
+            DikcizAutomationEventType.SensorTrigger &&
+            actor?.effective?.kind in setOf(
+                DikcizActorKind.HtmlWidget,
+                DikcizActorKind.CustomApp,
+            )
+        ) {
+            return false
+        }
         when (gateFeature(event.type)) {
             DikcizPrivileged.FEATURE_ACCESSIBILITY ->
                 if (!DikcizPrivileged.accessibilityAllowed(actor)) {

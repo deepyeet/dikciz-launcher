@@ -1631,12 +1631,21 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      * root changes from every other actor, including the owner
      * token.
      */
-    private fun dataSurfaceUpdateFromUi(patch: JSONObject): JSONObject? =
+    private fun dataSurfaceUpdateFromUi(
+        patch: JSONObject,
+        expectedRevision: String? = null,
+    ): JSONObject? =
         runCatching {
             DikcizDataSurfaceCommands.execute(
                 applicationContext,
                 DikcizDataSurface.TYPE_UPDATE,
-                JSONObject().put("patch", patch),
+                JSONObject().put("patch", patch).apply {
+                    // CAS against the state this dialog rendered:
+                    // a change since then conflicts instead of
+                    // being clobbered by a stale full-list patch.
+                    expectedRevision?.takeIf { it.isNotEmpty() }
+                        ?.let { put("expectedRevision", it) }
+                },
                 DikcizActor.ownerUi("dataSurface"),
             )
         }.onFailure { exception ->
@@ -1658,6 +1667,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 DikcizActor.ownerUi("dataSurface"),
             )
         }.getOrNull() ?: JSONObject()
+        val revision = state.optString("revision")
+            .takeIf { it.isNotEmpty() }
         val enrolments = state.optJSONArray("enrolments") ?: JSONArray()
         val consents = state.optJSONArray("widgetConsents") ?: JSONArray()
         val fileIndex = state.optJSONObject("fileIndex") ?: JSONObject()
@@ -1744,41 +1755,51 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             JSONObject().put(
                                 "enrolments", JSONArray().put(entry),
                             ),
+                            revision,
                         )
                         showDataSurfaceSettings()
                     })
                 }
             }
-            // Per-widget consent authoring.
+            // Per-widget consent authoring. Addresses are the
+            // real H/V spelling (1H1V-<widgetId>); the picker
+            // lists placed HTML widgets so the owner never has
+            // to type one from memory.
             label(
                 "Widget consents (address + kind + source hash):\n" +
                     consents.toString(),
             )
             val consentAddress = field(
-                "Widget address (page-0/widget-0)",
+                "Widget address (1H1V-widgetId)",
                 "policy:dataSurface:consent:address",
             )
             val consentKind = field(
                 "Kind: agenda, contacts, frecency, notifications, device, clock",
                 "policy:dataSurface:consent:kind",
             )
+            val candidates = homeConfiguration?.let {
+                DikcizDataSurfaceUiPatch.consentCandidates(it)
+            }.orEmpty()
+            if (candidates.isEmpty()) {
+                label("No placed HTML widgets to consent.")
+            }
+            for ((address, title) in candidates.take(64)) {
+                addView(policyDialogButton(
+                    "Pick $address" +
+                        if (title.isNotEmpty()) " ($title)" else "",
+                    "policy:dataSurface:consent:pick:$address",
+                ) {
+                    consentAddress.setText(address)
+                })
+            }
             fun consentPatch(enabled: Boolean) {
                 dataSurfaceUpdateFromUi(
-                    JSONObject().put(
-                        "widgetConsents",
-                        JSONArray().put(
-                            JSONObject()
-                                .put(
-                                    "widgetAddress",
-                                    consentAddress.text.toString().trim(),
-                                )
-                                .put(
-                                    "kind",
-                                    consentKind.text.toString().trim(),
-                                )
-                                .put("enabled", enabled),
-                        ),
+                    DikcizDataSurfaceUiPatch.consentPatch(
+                        consentAddress.text.toString(),
+                        consentKind.text.toString(),
+                        enabled,
                     ),
+                    revision,
                 )
                 showDataSurfaceSettings()
             }
@@ -1789,31 +1810,29 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 "Revoke widget consent",
                 "policy:dataSurface:consent:remove",
             ) { consentPatch(false) })
-            // File index authoring.
+            // File index authoring. Status roots are objects;
+            // the patch carries plain path strings (helper).
             label(
-                "File index roots (metadata only, never contents):\n" +
-                    (fileIndex.optJSONArray("roots")?.toString() ?: "[]"),
+                "File index roots (metadata only, never " +
+                    "contents; removing a root purges its " +
+                    "indexed entries):\n" +
+                    DikcizDataSurfaceUiPatch
+                        .rootStrings(fileIndex)
+                        .joinToString("\n")
+                        .ifEmpty { "(none)" },
             )
             val rootField = field(
                 "Absolute root path (bounded subtree)",
                 "policy:dataSurface:fileIndex:root",
             )
             fun rootsPatch(add: Boolean) {
-                val root = rootField.text.toString().trim()
-                val roots = mutableListOf<String>()
-                val existing = fileIndex.optJSONArray("roots")
-                if (existing != null) {
-                    for (i in 0 until existing.length()) {
-                        val value = existing.optString(i)
-                        if (value != root) roots.add(value)
-                    }
-                }
-                if (add && root.isNotEmpty()) roots.add(root)
                 dataSurfaceUpdateFromUi(
-                    JSONObject().put(
-                        "fileIndex",
-                        JSONObject().put("roots", JSONArray(roots)),
+                    DikcizDataSurfaceUiPatch.rootsPatch(
+                        fileIndex,
+                        rootField.text.toString(),
+                        add,
                     ),
+                    revision,
                 )
                 showDataSurfaceSettings()
             }
@@ -1834,10 +1853,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 "policy:dataSurface:fileIndex:toggle",
             ) {
                 dataSurfaceUpdateFromUi(
-                    JSONObject().put(
-                        "fileIndex",
-                        JSONObject().put("enabled", !indexEnabled),
-                    ),
+                    DikcizDataSurfaceUiPatch
+                        .fileIndexEnabledPatch(!indexEnabled),
+                    revision,
                 )
                 showDataSurfaceSettings()
             })
@@ -1861,11 +1879,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }
                 showDataSurfaceSettings()
             })
-            // Sensor trigger authoring.
+            // Sensor trigger authoring. Status triggers carry
+            // sensorPresent/armed/state fields; the patch is
+            // definition-only (helper whitelists the keys).
             label(
                 "Sensor triggers (hysteresis, coarsened bands; " +
                     "step never arms without activity " +
-                    "recognition):\n" + triggers.toString(),
+                    "recognition):\n" +
+                    DikcizDataSurfaceUiPatch
+                        .triggerDefinitions(triggers).toString(),
             )
             val triggerId = field(
                 "Trigger id", "policy:dataSurface:trigger:id",
@@ -1888,25 +1910,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             )
             fun triggersPatch(add: Boolean) {
                 val id = triggerId.text.toString().trim()
-                val next = JSONArray()
-                for (index in 0 until triggers.length()) {
-                    val existing = triggers.optJSONObject(index)
-                        ?: continue
-                    if (existing.optString("id") != id) {
-                        next.put(
-                            JSONObject(existing.toString())
-                                .apply {
-                                    remove("present")
-                                    remove("permissionFree")
-                                    remove("armed")
-                                    remove("unavailableReason")
-                                    remove("state")
-                                    remove("valueBand")
-                                },
-                        )
-                    }
-                }
-                if (add) {
+                val replacement = if (add) {
                     val enter = triggerEnter.text.toString()
                         .trim().toDoubleOrNull()
                     val exit = triggerExit.text.toString()
@@ -1919,24 +1923,26 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         ).show()
                         return
                     }
-                    next.put(
-                        JSONObject()
-                            .put("id", id)
-                            .put(
-                                "kind",
-                                triggerKind.text.toString().trim(),
-                            )
-                            .put(
-                                "mode",
-                                triggerMode.text.toString().trim(),
-                            )
-                            .put("enterThreshold", enter)
-                            .put("exitThreshold", exit)
-                            .put("enabled", true),
-                    )
+                    JSONObject()
+                        .put("id", id)
+                        .put(
+                            "kind",
+                            triggerKind.text.toString().trim(),
+                        )
+                        .put(
+                            "mode",
+                            triggerMode.text.toString().trim(),
+                        )
+                        .put("enterThreshold", enter)
+                        .put("exitThreshold", exit)
+                } else {
+                    null
                 }
                 dataSurfaceUpdateFromUi(
-                    JSONObject().put("sensorTriggers", next),
+                    DikcizDataSurfaceUiPatch.triggersPatch(
+                        triggers, id, replacement,
+                    ),
+                    revision,
                 )
                 showDataSurfaceSettings()
             }

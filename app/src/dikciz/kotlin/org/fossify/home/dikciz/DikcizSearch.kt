@@ -94,18 +94,23 @@ internal class DikcizSearch private constructor(context: Context, private val lo
                 documentJson(doc, command.readOnly, true).put(KEY_COLLECTION, collection)
             }
             TYPE_COLLECTIONS -> {
-                val ownerVisible = command.actor?.effective?.kind in
+                val trueOwner = command.actor?.effective?.kind in
                     setOf(DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken) ||
-                    command.access?.isOwner == true ||
+                    command.access?.isOwner == true
+                val ownerVisible = trueOwner ||
                     (access != null && "search.read" in access.permissions) ||
                     command.actor?.effective?.scriptGrants?.contains("commandDataRead.searchOwner") == true
                 DikcizDataSurface.attach(appContext)
-                val filesVisible = ownerVisible ||
-                    (access != null &&
-                        DikcizRemotePolicy.PERMISSION_FILES_READ_V2 in
-                        access.permissions) ||
-                    command.actor?.effective?.scriptGrants
-                        ?.contains("commandDataRead.filesIndex") == true
+                // Files metadata (existence, enabled state, entry
+                // count) is its own cell: search.read and the
+                // searchOwner script bucket do NOT gain it, only
+                // the true owner, files.read.v2 or the filesIndex
+                // script bucket (T8 review, cheap).
+                val filesVisible = filesCollectionVisible(
+                    trueOwner,
+                    access?.permissions.orEmpty(),
+                    command.actor?.effective?.scriptGrants.orEmpty(),
+                )
                 val all = (index.collections().filter {
                     it.first != DikcizRemotePolicy.SCOPED_TOOLS_COLLECTION &&
                         it.first != COLLECTION_FILES &&
@@ -115,7 +120,8 @@ internal class DikcizSearch private constructor(context: Context, private val lo
                 ) {
                     listOf(
                         COLLECTION_FILES to
-                            DikcizDataSurface.index().entries.size,
+                            DikcizDataSurface
+                                .searchableEntryCount(),
                     )
                 } else {
                     emptyList()
@@ -321,6 +327,15 @@ internal class DikcizSearch private constructor(context: Context, private val lo
             ),
         )
         val TYPES = DEFINITIONS.map { it.type }.toSet()
+
+        /** Who may learn the files collection exists / its size. */
+        internal fun filesCollectionVisible(
+            trueOwner: Boolean,
+            permissions: Set<String>,
+            scriptGrants: Set<String>,
+        ): Boolean = trueOwner ||
+            DikcizRemotePolicy.PERMISSION_FILES_READ_V2 in permissions ||
+            "commandDataRead.filesIndex" in scriptGrants
         @Volatile private var instance: DikcizSearch? = null
 
         fun get(context: Context, logger: DikcizLogger): DikcizSearch = instance ?: synchronized(this) {

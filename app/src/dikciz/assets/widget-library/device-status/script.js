@@ -3,17 +3,20 @@
     async function refresh() {
         try {
             const result = await dikciz.command("dataProjection", {kind: "device"});
-            const item = (result.items || [])[0] || {};
+            // Device projection fields are top-level, not items.
+            const item = result;
             byId("big").textContent =
                 item.batteryPercent == null ? "—" : item.batteryPercent + "%";
             byId("count").textContent = item.charging ? "charging" : "battery";
             const list = byId("items");
             list.replaceChildren();
             const rows = [
-                ["Network", item.network || "none"],
-                ["Power save", item.powerSave ? "on" : "off"],
-                ["Storage free", item.storageAvailableBytes == null ? "—" :
-                    Math.round(item.storageAvailableBytes / 1073741824) + " GB"],
+                ["Network", item.wifi ? "wifi" :
+                    item.cellular ? "cellular" :
+                    item.networkAvailable ? "connected" : "none"],
+                ["Power save", item.powerSaveMode ? "on" : "off"],
+                ["Storage free", item.storageFreeBytes == null ? "—" :
+                    Math.round(item.storageFreeBytes / 1073741824) + " GB"],
             ];
             for (const [name, value] of rows) {
                 const row = document.createElement("li");

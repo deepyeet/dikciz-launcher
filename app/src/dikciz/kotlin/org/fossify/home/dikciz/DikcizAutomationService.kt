@@ -711,6 +711,24 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
         }
     }
 
+    /**
+     * T8 observer gate, checked at registration AND rechecked at
+     * every dispatch/reconcile: unenrolling or revoking the
+     * permission stops observer events immediately, even while
+     * the observer is still registered.
+     */
+    private fun dataObserverAllowed(
+        domain: String,
+        permission: String,
+    ): Boolean {
+        DikcizDataSurface.attach(applicationContext)
+        return DikcizDataSurface.observerAllowed(
+            domain,
+            checkSelfPermission(permission) ==
+                PackageManager.PERMISSION_GRANTED,
+        )
+    }
+
     private fun registerCalendarEvents(configuration: HomeConfiguration) {
         if (calendarEventObserverRegistered) {
             contentResolver.unregisterContentObserver(calendarEventObserver)
@@ -724,11 +742,10 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
         // T8 second gate: calendar events need phone enrolment as
         // well as the Android permission; neither alone enables
         // the observer.
-        DikcizDataSurface.attach(applicationContext)
-        if (!DikcizDataSurface.enrolled("calendar", write = false) ||
-            checkSelfPermission(
+        if (!dataObserverAllowed(
+                "calendar",
                 android.Manifest.permission.READ_CALENDAR,
-            ) != PackageManager.PERMISSION_GRANTED
+            )
         ) {
             return
         }
@@ -758,11 +775,10 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
         if (!hasContactsChangedSubscription(configuration)) {
             return
         }
-        DikcizDataSurface.attach(applicationContext)
-        if (!DikcizDataSurface.enrolled("contacts", write = false) ||
-            checkSelfPermission(
+        if (!dataObserverAllowed(
+                "contacts",
                 android.Manifest.permission.READ_CONTACTS,
-            ) != PackageManager.PERMISSION_GRANTED
+            )
         ) {
             return
         }
@@ -875,7 +891,13 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
         manager: SensorManager,
     ) {
         DikcizDataSurface.attach(applicationContext)
-        val subscribed = registeredSubscriptions(
+        // Only script/rule subscribers arm trigger sensors: their
+        // policy must carry the sensorTriggers capability
+        // (activeSubscriptions). A placed widget or custom app
+        // subscribing to sensorTrigger holds no such grant or
+        // consent, so it neither arms sensors (battery) nor
+        // receives the events (mayDeliver gate).
+        val subscribed = activeSubscriptions(
             configuration, DikcizAutomationEventType.SensorTrigger,
         ).isNotEmpty()
         if (!subscribed) {
@@ -1966,7 +1988,12 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
     }
 
     private fun dispatchCalendarEvent(uri: android.net.Uri?) {
-        if (!calendarEventObserverRegistered) {
+        if (!calendarEventObserverRegistered ||
+            !dataObserverAllowed(
+                "calendar",
+                android.Manifest.permission.READ_CALENDAR,
+            )
+        ) {
             return
         }
         val eventID = calendarEventID(uri) ?: return
@@ -1993,7 +2020,13 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
     }
 
     private fun dispatchContactsChanged() {
-        if (!contactsObserverRegistered || !hasContactsChangedSubscription(configuration ?: return)) {
+        if (!contactsObserverRegistered ||
+            !dataObserverAllowed(
+                "contacts",
+                android.Manifest.permission.READ_CONTACTS,
+            ) ||
+            !hasContactsChangedSubscription(configuration ?: return)
+        ) {
             return
         }
         DikcizAutomationEventBus.enqueue(
@@ -2008,7 +2041,13 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
     }
 
     private fun reconcileCalendarEvents() {
-        if (!calendarEventObserverRegistered || !hasCalendarEventSubscription(configuration ?: return)) {
+        if (!calendarEventObserverRegistered ||
+            !dataObserverAllowed(
+                "calendar",
+                android.Manifest.permission.READ_CALENDAR,
+            ) ||
+            !hasCalendarEventSubscription(configuration ?: return)
+        ) {
             return
         }
         val observations = calendarEventObservations() ?: return
@@ -2023,6 +2062,13 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
     }
 
     private fun calendarEventObservations(): CalendarEventObservations? {
+        if (!dataObserverAllowed(
+                "calendar",
+                android.Manifest.permission.READ_CALENDAR,
+            )
+        ) {
+            return null
+        }
         return try {
             val events = mutableListOf<CalendarEventObservation>()
             contentResolver.query(

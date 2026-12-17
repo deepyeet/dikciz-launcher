@@ -107,6 +107,12 @@ internal object DikcizDataSurface {
     @Volatile private var cached: State? = null
     @Volatile private var corruptReason: String? = null
     @Volatile private var cachedIndex: FileIndex? = null
+    // JVM unit tests have no filesDir; resetForTest switches the
+    // store to in-memory so transactional paths are testable.
+    // attach() (every production entry point) switches it back.
+    @Volatile private var inMemoryForTest: Boolean = false
+    /** Test seam: runs after a rebuild walk, before the save recheck. */
+    @Volatile internal var rebuildWalkHookForTest: (() -> Unit)? = null
 
     data class Enrolment(
         val read: Boolean = false,
@@ -231,6 +237,7 @@ internal object DikcizDataSurface {
 
     fun attach(context: Context) {
         attachedContext = context.applicationContext
+        inMemoryForTest = false
         synchronized(lock) { if (cached == null) loadLocked() }
     }
 
@@ -300,6 +307,17 @@ internal object DikcizDataSurface {
             cached = state
             corruptReason = null
             cachedIndex = null
+            inMemoryForTest = true
+            rebuildWalkHookForTest = null
+        }
+    }
+
+    internal fun installCorruptForTest(reason: String = "test") {
+        synchronized(lock) {
+            cached = State()
+            corruptReason = reason
+            cachedIndex = null
+            inMemoryForTest = true
         }
     }
 
@@ -310,6 +328,34 @@ internal object DikcizDataSurface {
     fun enrolled(domain: String, write: Boolean): Boolean {
         val enrolment = enrolment(domain)
         return if (write) enrolment.write else enrolment.read
+    }
+
+    /**
+     * Observer gate, rechecked at dispatch time (not only at
+     * registration): unenrolling a domain or revoking the Android
+     * permission stops calendar/contacts observer events even if
+     * the observer is still registered and a reconfigure has not
+     * landed yet.
+     */
+    fun observerAllowed(domain: String, permissionGranted: Boolean): Boolean =
+        permissionGranted && enrolled(domain, write = false)
+
+    /** Consistent (state, index) pair under one lock acquisition. */
+    fun snapshot(): Pair<State, FileIndex> = synchronized(lock) {
+        stateLocked() to indexLocked()
+    }
+
+    private fun stateLocked(): State {
+        cached?.let { return it }
+        loadLocked()
+        return cached ?: State()
+    }
+
+    private fun indexLocked(): FileIndex {
+        cachedIndex?.let { return it }
+        val loaded = loadIndexLocked()
+        cachedIndex = loaded
+        return loaded
     }
 
     private fun loadLocked() {
@@ -662,54 +708,139 @@ internal object DikcizDataSurface {
             .put("extensions", JSONArray(config.extensions))
 
     /**
-     * Persist [next] atomically. Returns false when storage is
-     * unavailable; the in-memory state is only replaced after the
+     * Persist [next] atomically and reconcile the stored index
+     * with the new file-index configuration in the same lock
+     * acquisition: disabling destroys the index, removing a root
+     * purges its entries/reports, and any configuration change
+     * invalidates the index revision so search stays gated until
+     * a rebuild. The in-memory state is only replaced after the
      * write lands, so a failed save never arms anything.
      */
-    fun save(next: State): Boolean {
-        synchronized(lock) {
-            val file = file() ?: return false
-            return try {
-                file.parentFile?.mkdirs()
-                val atomic = AtomicFile(file)
-                val stream = atomic.startWrite()
-                try {
-                    stream.write(
-                        toDocument(next).toString()
-                            .toByteArray(Charsets.UTF_8),
-                    )
-                    atomic.finishWrite(stream)
-                } catch (exception: Exception) {
-                    atomic.failWrite(stream)
-                    throw exception
-                }
-                cached = next
-                corruptReason = null
-                true
+    fun save(next: State): Boolean = synchronized(lock) {
+        saveLocked(next)
+    }
+
+    private fun saveLocked(next: State): Boolean {
+        val previous = stateLocked()
+        val file = file()
+        if (file == null) {
+            if (!inMemoryForTest) return false
+            cached = next
+            corruptReason = null
+            reconcileIndexLocked(previous.fileIndex, next.fileIndex)
+            return true
+        }
+        return try {
+            file.parentFile?.mkdirs()
+            val atomic = AtomicFile(file)
+            val stream = atomic.startWrite()
+            try {
+                stream.write(
+                    toDocument(next).toString()
+                        .toByteArray(Charsets.UTF_8),
+                )
+                atomic.finishWrite(stream)
             } catch (exception: Exception) {
-                false
+                atomic.failWrite(stream)
+                throw exception
             }
+            cached = next
+            corruptReason = null
+            reconcileIndexLocked(previous.fileIndex, next.fileIndex)
+            true
+        } catch (exception: Exception) {
+            false
         }
     }
 
-    /** Phone-only corrupt-state recovery: back to all-off defaults. */
-    fun reset(): Boolean {
-        val saved = save(State())
-        if (saved) clearIndex()
-        return saved
+    /**
+     * Transactional update (T8 review B3): the read, the
+     * expectedRevision compare-and-swap, [transform] and the save
+     * (including index purge/clear) all happen under one lock
+     * acquisition, so concurrent updates serialise instead of
+     * losing each other's changes and a CAS check can never pass
+     * against a state that is then overwritten by a racing save.
+     * A throwing [transform] saves nothing.
+     */
+    fun transactUpdate(
+        expectedRevision: String?,
+        transform: (State) -> State,
+    ): State = synchronized(lock) {
+        if (cached == null) loadLocked()
+        if (corruptReason != null) {
+            throw DikcizAutomationRequestException(
+                ERROR_CORRUPT,
+                "Data surface state is corrupt and fails closed; " +
+                    "reset it on the phone",
+            )
+        }
+        val current = stateLocked()
+        if (!expectedRevision.isNullOrEmpty() &&
+            expectedRevision != revision(current)
+        ) {
+            throw DikcizAutomationRequestException(
+                ERROR_CONFLICT,
+                "Data surface state changed since it was read; " +
+                    "re-read and retry",
+            )
+        }
+        val next = transform(current)
+        if (!saveLocked(next)) {
+            throw DikcizAutomationRequestException(
+                DikcizNativeCommands.ERROR_FAILED,
+                "Data surface state could not be stored",
+            )
+        }
+        next
+    }
+
+    /**
+     * Phone-only corrupt-state recovery: back to all-off defaults.
+     * State save and index destruction are one transaction, so a
+     * racing rebuild or update cannot resurrect either half.
+     */
+    fun reset(): Boolean = synchronized(lock) {
+        saveLocked(State())
     }
 
     // ---- file index storage -------------------------------------------
 
-    fun index(): FileIndex {
-        cachedIndex?.let { return it }
-        synchronized(lock) {
-            cachedIndex?.let { return it }
-            val loaded = loadIndexLocked()
-            cachedIndex = loaded
-            return loaded
+    fun index(): FileIndex = synchronized(lock) { indexLocked() }
+
+    /**
+     * The index as search may see it (T8 review B2): only while
+     * the index is enabled AND the stored index was built from
+     * exactly the current configuration revision. Root removal,
+     * limit/extension changes and disable all close this gate
+     * immediately; only a rebuild against the current
+     * configuration reopens it. Entries for roots no longer
+     * enrolled are additionally purged from storage at update
+     * time (see reconcileIndexLocked).
+     */
+    fun searchableIndex(): FileIndex = synchronized(lock) {
+        val config = stateLocked().fileIndex
+        val index = indexLocked()
+        if (!config.enabled ||
+            index.configRevision != fileIndexConfigRevision(config)
+        ) {
+            FileIndex()
+        } else {
+            val rootIds = config.roots.map(::rootId).toSet()
+            if (index.entries.all { it.rootId in rootIds }) {
+                index
+            } else {
+                // Defence in depth: a stored index that somehow
+                // still names a removed root never serves it.
+                index.copy(
+                    entries = index.entries.filter {
+                        it.rootId in rootIds
+                    },
+                )
+            }
         }
     }
+
+    fun searchableEntryCount(): Int = searchableIndex().entries.size
 
     private fun loadIndexLocked(): FileIndex {
         val file = indexFile() ?: return FileIndex()
@@ -768,53 +899,118 @@ internal object DikcizDataSurface {
         }
     }
 
-    private fun saveIndex(index: FileIndex): Boolean {
-        synchronized(lock) {
-            val file = indexFile() ?: return false
-            return try {
-                file.parentFile?.mkdirs()
-                val document = JSONObject()
-                    .put("version", VERSION)
-                    .put(
-                        "builtAtMilliseconds",
-                        index.builtAtMilliseconds,
-                    )
-                    .put("configRevision", index.configRevision)
-                    .put("truncated", index.truncated)
-                    .put(
-                        "roots",
-                        JSONArray(index.roots.map { it.toJson() }),
-                    )
-                    .put(
-                        "entries",
-                        JSONArray(index.entries.map { it.toJson() }),
-                    )
-                val bytes = document.toString()
-                    .toByteArray(Charsets.UTF_8)
-                if (bytes.size > MAXIMUM_INDEX_BYTES) return false
-                val atomic = AtomicFile(file)
-                val stream = atomic.startWrite()
-                try {
-                    stream.write(bytes)
-                    atomic.finishWrite(stream)
-                } catch (exception: Exception) {
-                    atomic.failWrite(stream)
-                    throw exception
-                }
-                cachedIndex = index
-                true
+    private fun saveIndexLocked(index: FileIndex): Boolean {
+        val file = indexFile()
+        if (file == null) {
+            if (!inMemoryForTest) return false
+            cachedIndex = index
+            return true
+        }
+        return try {
+            file.parentFile?.mkdirs()
+            val document = JSONObject()
+                .put("version", VERSION)
+                .put(
+                    "builtAtMilliseconds",
+                    index.builtAtMilliseconds,
+                )
+                .put("configRevision", index.configRevision)
+                .put("truncated", index.truncated)
+                .put(
+                    "roots",
+                    JSONArray(index.roots.map { it.toJson() }),
+                )
+                .put(
+                    "entries",
+                    JSONArray(index.entries.map { it.toJson() }),
+                )
+            val bytes = document.toString()
+                .toByteArray(Charsets.UTF_8)
+            if (bytes.size > MAXIMUM_INDEX_BYTES) return false
+            val atomic = AtomicFile(file)
+            val stream = atomic.startWrite()
+            try {
+                stream.write(bytes)
+                atomic.finishWrite(stream)
             } catch (exception: Exception) {
-                false
+                atomic.failWrite(stream)
+                throw exception
             }
+            cachedIndex = index
+            true
+        } catch (exception: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Save a rebuilt index only if the configuration it was
+     * walked from is still the current, enabled configuration
+     * (T8 review B2/B3). The recheck and the save share the state
+     * lock with updates/reset, so a disable, root removal or
+     * reset that lands during the walk wins: the stale rebuild
+     * is discarded instead of resurrecting purged metadata.
+     * Returns false when the configuration moved on.
+     */
+    internal fun saveIndexIfConfigCurrent(
+        index: FileIndex,
+        walkedConfigRevision: String,
+    ): Boolean = synchronized(lock) {
+        val config = stateLocked().fileIndex
+        if (!config.enabled ||
+            fileIndexConfigRevision(config) != walkedConfigRevision
+        ) {
+            false
+        } else {
+            saveIndexLocked(index)
+        }
+    }
+
+    /**
+     * Bring the stored index in line with a just-saved
+     * configuration, under the state lock: disabled destroys it;
+     * removed roots purge their entries and reports; any other
+     * configuration change invalidates the stored revision so
+     * the search gate stays closed until a rebuild.
+     */
+    private fun reconcileIndexLocked(
+        previous: FileIndexConfig,
+        next: FileIndexConfig,
+    ) {
+        if (!next.enabled) {
+            clearIndexLocked()
+            return
+        }
+        if (previous == next) return
+        val index = indexLocked()
+        if (index.entries.isEmpty() && index.roots.isEmpty()) return
+        val rootIds = next.roots.map(::rootId).toSet()
+        val purged = index.copy(
+            // Invalidate: the remaining entries were not built
+            // from this configuration, so search stays gated
+            // until a rebuild even if the old configuration is
+            // later restored verbatim.
+            configRevision = "",
+            entries = index.entries.filter { it.rootId in rootIds },
+            roots = index.roots.filter { it.root in next.roots },
+        )
+        if (!saveIndexLocked(purged)) {
+            // Purge could not be stored: destroy the index
+            // rather than leave removed-root metadata on disk.
+            // (The revision gate already withholds it from
+            // search either way.)
+            clearIndexLocked()
         }
     }
 
     /** Disabling the index destroys the stored metadata copy. */
     fun clearIndex() {
-        synchronized(lock) {
-            cachedIndex = FileIndex()
-            runCatching { indexFile()?.delete() }
-        }
+        synchronized(lock) { clearIndexLocked() }
+    }
+
+    private fun clearIndexLocked() {
+        cachedIndex = FileIndex()
+        runCatching { indexFile()?.delete() }
     }
 
     fun rootId(root: String): String =
@@ -836,6 +1032,8 @@ internal object DikcizDataSurface {
     fun rebuildIndex(nowMilliseconds: Long): FileIndex {
         synchronized(rebuildLock) {
             val config = state().fileIndex
+            val walkedConfigRevision =
+                fileIndexConfigRevision(config)
             if (!config.enabled) {
                 throw DikcizAutomationRequestException(
                     ERROR_DISABLED,
@@ -992,29 +1190,70 @@ internal object DikcizDataSurface {
                     truncated = truncated,
                 )
             }
+            rebuildWalkHookForTest?.invoke()
             if (!anyRootReadable) {
                 // Every root failed: keep the previous index and
                 // report honestly instead of replacing it with an
-                // empty one that looks like "no files".
+                // empty one that looks like "no files". Still
+                // recheck the configuration first: a root removed
+                // or index disabled during the walk must not have
+                // its purged metadata written back.
                 val previous = index()
                 val failed = previous.copy(roots = reports)
-                saveIndex(failed)
+                if (!saveIndexIfConfigCurrent(
+                        failed, walkedConfigRevision,
+                    )
+                ) {
+                    throw rebuildSuperseded()
+                }
                 return failed
             }
             val built = FileIndex(
                 builtAtMilliseconds = nowMilliseconds,
-                configRevision = fileIndexConfigRevision(config),
+                configRevision = walkedConfigRevision,
                 entries = entries,
                 roots = reports,
                 truncated = reports.any { it.truncated },
             )
-            if (!saveIndex(built)) {
+            if (!saveIndexIfConfigCurrent(
+                    built, walkedConfigRevision,
+                )
+            ) {
+                // Either the configuration changed during the
+                // walk (disable/root removal/reset won the race
+                // and this result is discarded) or storage
+                // failed; distinguish by re-reading the config.
+                val current = state().fileIndex
+                if (!current.enabled ||
+                    fileIndexConfigRevision(current) !=
+                    walkedConfigRevision
+                ) {
+                    throw rebuildSuperseded()
+                }
                 throw DikcizAutomationRequestException(
                     DikcizNativeCommands.ERROR_FAILED,
                     "The file index could not be stored",
                 )
             }
             return built
+        }
+    }
+
+    private fun rebuildSuperseded(): DikcizAutomationRequestException {
+        val config = state().fileIndex
+        return if (!config.enabled) {
+            DikcizAutomationRequestException(
+                ERROR_DISABLED,
+                "The file index was disabled during the rebuild; " +
+                    "the result was discarded",
+            )
+        } else {
+            DikcizAutomationRequestException(
+                ERROR_CONFLICT,
+                "The file-index configuration changed during the " +
+                    "rebuild; the result was discarded, rebuild " +
+                    "again",
+            )
         }
     }
 
@@ -1031,7 +1270,7 @@ internal object DikcizDataSurface {
         val tokens = query.lowercase().split(Regex("\\s+"))
             .filter { it.isNotEmpty() }
         if (tokens.isEmpty()) return emptyList<IndexEntry>() to 0
-        val matches = index().entries.mapNotNull { entry ->
+        val matches = searchableIndex().entries.mapNotNull { entry ->
             val name = entry.name.lowercase()
             val path = entry.relativePath.lowercase()
             if (!tokens.all { it in name || it in path }) {
@@ -1054,7 +1293,7 @@ internal object DikcizDataSurface {
     }
 
     fun indexEntry(id: String): IndexEntry? =
-        index().entries.firstOrNull { it.id == id }
+        searchableIndex().entries.firstOrNull { it.id == id }
 
     private const val MAXIMUM_DEPTH = 12
     private const val MAXIMUM_VISITED = 100_000

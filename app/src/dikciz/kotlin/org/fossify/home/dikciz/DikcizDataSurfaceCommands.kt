@@ -381,25 +381,37 @@ internal object DikcizDataSurfaceCommands {
             DikcizSensorTriggerEngine.reset()
             return get(context).put("state", "reset")
         }
-        if (DikcizDataSurface.isCorrupt()) {
-            throw DikcizAutomationRequestException(
-                DikcizDataSurface.ERROR_CORRUPT,
-                "Data surface state is corrupt and fails closed; " +
-                    "reset it on the phone",
-            )
-        }
-        val current = DikcizDataSurface.state()
-        request.optString("expectedRevision").takeIf {
-            it.isNotEmpty()
-        }?.let { expected ->
-            if (expected != DikcizDataSurface.revision(current)) {
-                throw DikcizAutomationRequestException(
-                    DikcizDataSurface.ERROR_CONFLICT,
-                    "Data surface state changed since it was read; " +
-                        "re-read and retry",
-                )
+        // Transactional (T8 review B3): corrupt check,
+        // expectedRevision CAS, patch application and the save
+        // (with index purge/clear on disable or root removal)
+        // happen under one lock acquisition in transactUpdate.
+        DikcizDataSurface.transactUpdate(
+            request.optString("expectedRevision")
+                .takeIf { it.isNotEmpty() },
+        ) { current ->
+            applyPatch(current, patch) { address ->
+                resolveWidget(context, address)
+                    ?.let(::widgetSourceHash)
             }
         }
+        DikcizSensorTriggerEngine.refresh()
+        requestAutomationReconfigure(context)
+        return get(context).put("state", "saved")
+    }
+
+    /**
+     * Pure patch application against [current]; [consentHash]
+     * captures a widget's current source hash server-side (null
+     * when no HTML widget sits at the address). Throws on any
+     * invalid field, in which case transactUpdate saves nothing.
+     * Extracted so the phone UI's patch shapes and the handler's
+     * accepted shapes are tested against each other.
+     */
+    internal fun applyPatch(
+        current: DikcizDataSurface.State,
+        patch: JSONObject,
+        consentHash: (String) -> String?,
+    ): DikcizDataSurface.State {
         var next = current
         patch.optJSONArray("enrolments")?.let { array ->
             if (array.length() > DikcizDataSurface.DOMAINS.size) {
@@ -474,14 +486,14 @@ internal object DikcizDataSurfaceCommands {
                     it.widgetAddress == address && it.kind == kind
                 }
                 if (booleanField(entry, "enabled", false)) {
-                    val widget = resolveWidget(context, address)
+                    val sourceHash = consentHash(address)
                         ?: DikcizNativeCommands.invalid(
                             "no HTML widget at that address",
                         )
                     consents += DikcizDataSurface.WidgetConsent(
                         widgetAddress = address,
                         kind = kind,
-                        sourceHash = widgetSourceHash(widget),
+                        sourceHash = sourceHash,
                     )
                 }
             }
@@ -621,21 +633,7 @@ internal object DikcizDataSurfaceCommands {
             }
             next = next.copy(sensorTriggers = triggers)
         }
-        if (!DikcizDataSurface.save(next)) {
-            DikcizNativeCommands.failure(
-                DikcizNativeCommands.ERROR_FAILED,
-                "Data surface state could not be stored",
-            )
-        }
-        // Disabling the index destroys the stored metadata copy;
-        // changing roots/limits only marks it stale (status says
-        // so) until the next rebuild.
-        if (current.fileIndex.enabled && !next.fileIndex.enabled) {
-            DikcizDataSurface.clearIndex()
-        }
-        DikcizSensorTriggerEngine.refresh()
-        requestAutomationReconfigure(context)
-        return get(context).put("state", "saved")
+        return next
     }
 
     /**
@@ -1018,8 +1016,8 @@ internal object DikcizDataSurfaceCommands {
 
     fun fileIndexStatus(context: Context): JSONObject {
         DikcizDataSurface.attach(context)
-        val config = DikcizDataSurface.state().fileIndex
-        val index = DikcizDataSurface.index()
+        val (state, index) = DikcizDataSurface.snapshot()
+        val config = state.fileIndex
         val stale = config.enabled &&
             index.configRevision !=
             DikcizDataSurface.fileIndexConfigRevision(config)
@@ -1062,7 +1060,12 @@ internal object DikcizDataSurfaceCommands {
             )
             .put("maximumFiles", config.maximumFiles)
             .put("extensions", JSONArray(config.extensions))
-            .put("indexedEntries", index.entries.size)
+            .put(
+                "indexedEntries",
+                // Disabled means destroyed; never report a
+                // leftover stored count.
+                if (config.enabled) index.entries.size else 0,
+            )
             .put(
                 "builtAtMilliseconds",
                 if (index.builtAtMilliseconds > 0) {
@@ -1082,7 +1085,9 @@ internal object DikcizDataSurfaceCommands {
             SensorManager::class.java,
         )
         val triggers = JSONArray()
-        for (trigger in DikcizDataSurface.state().sensorTriggers) {
+        val definitions = DikcizDataSurface.snapshot().first
+            .sensorTriggers
+        for (trigger in definitions) {
             val sensorType = DikcizSensorTriggerEngine
                 .sensorType(trigger.kind)
             val present = sensorType != null &&
@@ -1121,6 +1126,160 @@ internal object DikcizDataSurfaceCommands {
         }
         return JSONObject().put("triggers", triggers)
     }
+}
+
+
+/**
+ * Phone-UI patch construction (T8 review B1). The settings
+ * dialog renders dataSurfaceGet output, whose fileIndex.roots
+ * are status objects and whose sensorTriggers carry status
+ * fields (sensorPresent/armed/state/...) on top of the
+ * definition. Feeding those shapes back into dataSurfaceUpdate
+ * verbatim is invalid, so every UI patch is built here by
+ * whitelisting exactly the fields the handler accepts, and the
+ * shapes are unit-tested against applyPatch.
+ */
+internal object DikcizDataSurfaceUiPatch {
+    /** Root path strings from a fileIndex status object. */
+    fun rootStrings(fileIndexStatus: JSONObject): List<String> {
+        val roots = fileIndexStatus.optJSONArray("roots")
+            ?: return emptyList()
+        return (0 until roots.length()).mapNotNull { index ->
+            when (val entry = roots.opt(index)) {
+                is JSONObject ->
+                    entry.optString("root").takeIf { it.isNotEmpty() }
+                is String -> entry.takeIf { it.isNotEmpty() }
+                else -> null
+            }
+        }
+    }
+
+    fun rootsPatch(
+        fileIndexStatus: JSONObject,
+        root: String,
+        add: Boolean,
+    ): JSONObject {
+        val trimmed = root.trim()
+        val roots = rootStrings(fileIndexStatus)
+            .filter { it != trimmed }
+            .toMutableList()
+        if (add && trimmed.isNotEmpty()) roots += trimmed
+        return JSONObject().put(
+            "fileIndex",
+            JSONObject().put("roots", JSONArray(roots)),
+        )
+    }
+
+    fun fileIndexEnabledPatch(enabled: Boolean): JSONObject =
+        JSONObject().put(
+            "fileIndex", JSONObject().put("enabled", enabled),
+        )
+
+    /** Definition-only trigger objects from a status array. */
+    fun triggerDefinitions(statusTriggers: JSONArray): JSONArray {
+        val definitions = JSONArray()
+        for (index in 0 until statusTriggers.length()) {
+            val entry = statusTriggers.optJSONObject(index)
+                ?: continue
+            definitions.put(triggerDefinition(entry))
+        }
+        return definitions
+    }
+
+    private fun triggerDefinition(entry: JSONObject): JSONObject {
+        val definition = JSONObject()
+        for (key in TRIGGER_DEFINITION_KEYS) {
+            if (entry.has(key) && !entry.isNull(key)) {
+                definition.put(key, entry.opt(key))
+            }
+        }
+        return definition
+    }
+
+    /**
+     * Add/replace ([replacement] non-null) or remove one trigger,
+     * preserving every other definition exactly. Replacing keeps
+     * the existing minimumIntervalMilliseconds and enabled flag
+     * when the replacement does not carry them (the phone form
+     * has no fields for either).
+     */
+    fun triggersPatch(
+        statusTriggers: JSONArray,
+        id: String,
+        replacement: JSONObject?,
+    ): JSONObject {
+        val next = JSONArray()
+        var existing: JSONObject? = null
+        for (index in 0 until statusTriggers.length()) {
+            val entry = statusTriggers.optJSONObject(index)
+                ?: continue
+            if (entry.optString("id") == id) {
+                existing = entry
+            } else {
+                next.put(triggerDefinition(entry))
+            }
+        }
+        if (replacement != null) {
+            val definition = triggerDefinition(replacement)
+            if (!definition.has("minimumIntervalMilliseconds")) {
+                existing?.opt("minimumIntervalMilliseconds")
+                    ?.let {
+                        definition.put(
+                            "minimumIntervalMilliseconds", it,
+                        )
+                    }
+            }
+            if (!definition.has("enabled")) {
+                definition.put(
+                    "enabled",
+                    existing?.optBoolean("enabled", true) ?: true,
+                )
+            }
+            next.put(definition)
+        }
+        return JSONObject().put("sensorTriggers", next)
+    }
+
+    fun consentPatch(
+        widgetAddress: String,
+        kind: String,
+        enabled: Boolean,
+    ): JSONObject = JSONObject().put(
+        "widgetConsents",
+        JSONArray().put(
+            JSONObject()
+                .put("widgetAddress", widgetAddress.trim())
+                .put("kind", kind.trim())
+                .put("enabled", enabled),
+        ),
+    )
+
+    /**
+     * Placed HTML widgets the owner can consent, as
+     * (address, title) with the real H/V address spelling
+     * (for example 1H1V-agenda) the handler resolves.
+     */
+    fun consentCandidates(
+        configuration: HomeConfiguration,
+    ): List<Pair<String, String>> =
+        configuration.pages
+            .sortedWith(
+                compareBy(
+                    { it.position.row }, { it.position.column },
+                ),
+            )
+            .flatMap { page ->
+                page.widgets.filterIsInstance<HtmlHomeWidget>()
+                    .map { widget ->
+                        page.scriptWidgetAddress(widget)
+                            .persistedValue to widget.title
+                    }
+            }
+
+    private val TRIGGER_DEFINITION_KEYS = listOf(
+        "id", "kind", "enabled", "mode", "enterThreshold",
+        "exitThreshold", "minimumIntervalMilliseconds",
+    )
 }
 
 /**

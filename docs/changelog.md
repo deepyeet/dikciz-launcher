@@ -7,6 +7,12 @@ nav_order: 10
 
 # Changelog
 
+## [0.48.1] - 2026-12-17
+
+### Fixed
+
+- T8 review blockers. Phone UI (B1): the Data surface dialog built patches from `dataSurfaceGet` status shapes verbatim — file-index roots are status objects, not path strings, and sensor triggers carry `sensorPresent`/`armed`/`state` status fields the handler rejects — so adding/removing a root or trigger while any existed failed or corrupted the list; patches are now built by a whitelisting helper tested against the handler, the consent form shows the real H/V address spelling (`1H1V-<widgetId>`, not `page-0/widget-0`) with a picker of placed HTML widgets, and the dialog sends the rendered revision as `expectedRevision` CAS. File index (B2): removing a root now purges its entries/reports from storage in the update transaction, search/entry read are revision-gated shut after any configuration change until a rebuild against exactly the current configuration (restoring the old configuration verbatim does not reopen the gate), a rebuild rechecks the configuration under the state lock before saving so a disable/root-removal/reset during the walk discards the stale result instead of resurrecting purged metadata, and disable destroys the index atomically with the save. Transactions (B3): `dataSurfaceUpdate` read-check-save (corrupt check, `expectedRevision` CAS, patch application, save with index purge/clear) runs under one lock, so concurrent updates serialise without lost changes; reset is atomic with index destruction. Cheap fixes: `searchCollections` no longer leaks the `files` collection's existence/enabled state/entry count to `search.read` or the `searchOwner` script bucket; placed widgets/custom apps subscribing to `sensorTrigger` neither arm trigger sensors nor receive the events (script/rule subscribers with the `sensorTriggers` capability only); calendar/contacts observers recheck enrolment and Android permission at dispatch, so unenrolling stops events immediately; bundled device-status/clock-alarm widgets read the real top-level projection fields (`storageFreeBytes`, `powerSaveMode`, `networkAvailable`/`wifi`/`cellular`, `nextAlarmAtMilliseconds`) instead of `items[0]` aliases. No new commands, grants or Android permissions (308 tools, 27 merged permissions unchanged). See [Data surface](data-surface.md).
+
 ## [0.48.0] - 2026-12-17
 
 ### Added

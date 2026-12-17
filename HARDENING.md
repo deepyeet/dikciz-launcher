@@ -447,7 +447,7 @@ compartments as the primary surface.
   notification mode trumps media-allowed, and track duration is
   media content, never metadata.
 
-## Data surface (T8, 0.48.0)
+## Data surface (T8, 0.48.0; review fixes 0.48.1)
 - Two new declared permissions (merged total 25 -> 27):
   `READ_CALENDAR` and `READ_CONTACTS`, runtime permissions,
   default ungranted. Justification: agenda/contacts projections
@@ -477,24 +477,39 @@ compartments as the primary surface.
   counts, canonical containment rechecked per child, depth/
   visited/time/file caps with per-root truncation reporting,
   all-roots-fail keeps the previous index, disable deletes the
-  stored index. Search `collection:"files"` is its own cell
-  under new `files.read.v2` only; `search.read`/`files.read`/
-  explicit search grants do not gain it and it gains no owner
+  stored index. Removing a root purges its entries/reports in
+  the update transaction; any configuration change invalidates
+  the stored index revision and search/entry read stay gated
+  shut until a rebuild against exactly the current
+  configuration; a rebuild rechecks the configuration under
+  the state lock before saving, so disable/root-removal/reset
+  during the walk discards the stale result. Search
+  `collection:"files"` is its own cell under new
+  `files.read.v2` only; `search.read`/`files.read`/explicit
+  search grants do not gain it (including via
+  `searchCollections` existence/count) and it gains no owner
   collections; `searchIndex` refuses it as reserved.
 - Sensor triggers: hysteresis enter/exit thresholds, cooldown,
   baseline without event, coarsened value bands only (raw
   readings never dispatched/journaled for trigger-only
   registrations), permission-free light/proximity/motion, step
   definable but never arms (ACTIVITY_RECOGNITION undeclared).
-  Sensors register only while a `sensorTrigger` subscriber
-  exists (new `sensorTriggers` capability; existing `sensors`
-  policies gain nothing), slow sampling with batching latency.
+  Sensors register only while a script/rule `sensorTrigger`
+  subscriber exists (new `sensorTriggers` capability; existing
+  `sensors` policies gain nothing; placed widgets/custom apps
+  neither arm nor receive), slow sampling with batching
+  latency.
   Remote rule authoring on `sensorTrigger` requires new
   `sensors.read.v2`. The event is treated as legacy
   sensor-family for journal epoch purposes because its payload
   is narrower than the raw sensor events legacy `events.read`
   holders already receive; script delivery is gated by the new
   capability.
+- Administration is transactional: read, `expectedRevision`
+  CAS, patch application and save (with index purge/clear)
+  under one lock; reset is atomic with index destruction.
+  Calendar/contacts observers recheck enrolment + permission
+  at dispatch, not only at registration.
 - State is private `filesDir/control/data-surface.json` (+
   `file-index.json`), excluded from backup/sync/undo/public
   config; corrupt state fails closed to all-off. Downgrade:
