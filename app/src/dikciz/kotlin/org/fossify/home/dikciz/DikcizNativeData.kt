@@ -79,7 +79,7 @@ internal class DikcizNativeData(
         }
         try {
             val result = when (command.type) {
-                in DikcizCustomAppCommands.TYPES -> DikcizCustomApps.execute(context, command.type, command.request)
+                in DikcizCustomAppCommands.TYPES -> DikcizCustomApps.execute(context, command.type, command.request, actor = command.actor)
                 DikcizPackageCommands.INSTALL_SET -> DikcizApkInstaller(context.applicationContext, logger).installSet(command.request)
                 DikcizPackageCommands.CANCEL -> DikcizApkInstaller(context.applicationContext, logger).cancel(command.request)
                 in DikcizWifiNetworks.TYPES -> DikcizWifiNetworks.execute(DikcizForegroundActivity.current(context) ?: context, logger, command.type, command.request)
@@ -89,10 +89,10 @@ internal class DikcizNativeData(
                 in DikcizJourneys.TYPES -> DikcizJourneys.execute(context, command.type, command.request)
                 in DikcizImageStreams.TYPES -> DikcizImageStreams.execute(context, command.type, command.request)
                 in DikcizSpeechStreams.TYPES -> DikcizSpeechStreams.execute(context, speechRecognition, command.type, command.request)
-                in DikcizBackups.TYPES -> DikcizBackups.execute(context, command.type, command.request)
-                in DikcizAutomationRules.TYPES -> DikcizAutomationRules.execute(context, command.type, command.request)
+                in DikcizBackups.TYPES -> DikcizBackups.execute(context, command.type, command.request, command.actor)
+                in DikcizAutomationRules.TYPES -> DikcizAutomationRules.execute(context, command.type, command.request, command.actor)
                 in DikcizAutomationDebugger.TYPES -> DikcizAutomationDebugger.execute(context, command.type, command.request)
-                in DikcizOperations.TYPES -> DikcizOperations.execute(command.type, command.request)
+                in DikcizOperations.TYPES -> DikcizOperations.execute(command.type, command.request, command.actor)
                 in DikcizSearch.TYPES -> DikcizSearch.get(context, logger).execute(command)
                 in DikcizAndroidSdkCommands.TYPES -> androidSdk.execute(command)
                 DikcizAssistantLibrary.TYPE -> DikcizAssistantLibrary(context).execute(command.request)

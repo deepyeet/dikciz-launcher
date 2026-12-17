@@ -234,6 +234,51 @@ internal class DikcizOperationsActivity : Activity() {
         val memory = process.getJSONObject("memory")
         card("Device memory", "${memory.getLong("availableBytes") / MEBIBYTE} MiB available of ${memory.getLong("totalBytes") / MEBIBYTE} MiB")
         card("Frecency network", "Received ${result.getLong("uidReceivedBytes") / KIBIBYTE} KiB · sent ${result.getLong("uidSentBytes") / KIBIBYTE} KiB since boot")
+        // Explicit owner re-activation: units whose content no longer
+        // matches their pin stay inactive until the owner activates
+        // exactly the listed unit after seeing what changed.
+        val inactive = result.optJSONArray("inactiveUnitDetails")
+        if (inactive != null) {
+            for (index in 0 until inactive.length()) {
+                val unit = inactive.getJSONObject(index)
+                val key = unit.getString("unit")
+                val changed = unit.optJSONArray("changedComponents")
+                val detail = buildString {
+                    append("Inactive · ")
+                    append(if (unit.optString("change") == "new") "never activated" else "changed since activation")
+                    if (changed != null && changed.length() > 0) {
+                        append("\nChanged: ")
+                        append((0 until changed.length()).joinToString(", ") { changed.optString(it) })
+                    }
+                    append("\nIt does not run until you activate it.")
+                }
+                val box = card("Inactive: $key", detail)
+                box.addView(button("Activate $key") {
+                    AlertDialog.Builder(this).setTitle("Activate this unit?")
+                        .setMessage("$key\n\n$detail\n\nOnly this unit is activated.")
+                        .setNegativeButton("Keep inactive", null)
+                        .setPositiveButton("Activate") { _, _ ->
+                            worker.execute {
+                                try {
+                                    DikcizUiCommands.execute(
+                                        "settings:resources",
+                                        DikcizOperations.TYPE_CONTROL,
+                                        JSONObject().put("target", "activation")
+                                            .put("units", org.json.JSONArray(listOf(key))),
+                                    )
+                                    handler.post { refresh(true) }
+                                } catch (exception: Exception) {
+                                    android.util.Log.e(
+                                        "DikcizOperations",
+                                        "Activation failed: " + exception.javaClass.simpleName,
+                                    )
+                                    handler.post { status.text = "Could not activate $key. Refresh and retry." }
+                                }
+                            }
+                        }.show().also(::showModal)
+                }.also { views["operations:row:activation:" + key] = it })
+            }
+        }
         val scripts = result.getJSONArray("scripts")
         for (index in 0 until scripts.length()) {
             val script = scripts.getJSONObject(index)

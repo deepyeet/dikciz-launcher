@@ -6242,6 +6242,7 @@ class DikcizHomeActivity : Activity() {
                 .put("state", "saved_pending_restart")
                 .put(DikcizAutomationControlPlane.KEY_SAFE_MODE, true)
                 .put(KEY_CONFIG, homeConfigStore.configurationDocument(configuration))
+                .put("inactiveUnitDetails", inactiveUnitDetails(configuration))
         }
         dikcizLogger.configure(configuration.logging)
         homeConfiguration?.let { previousConfiguration ->
@@ -6254,9 +6255,23 @@ class DikcizHomeActivity : Activity() {
             EVENT_AUTOMATION_CONFIGURATION_REPLACED,
             mapOf(FIELD_PAGE_COUNT to configuration.pages.size),
         )
+        // Saving never pins: replaced content that differs from its pin
+        // is reported inactive for explicit owner activation.
         return JSONObject()
             .put(KEY_CONFIG, homeConfigStore.configurationDocument(configuration))
             .put(DikcizAutomationControlPlane.KEY_SNAPSHOT, automationSnapshot())
+            .put("inactiveUnitDetails", inactiveUnitDetails(configuration))
+    }
+
+    private fun inactiveUnitDetails(configuration: HomeConfiguration): JSONArray {
+        val appStore = DikcizCustomAppStore(this)
+        val details = runCatching {
+            DikcizActivationPins.inactiveUnitDetails(
+                this, configuration,
+                appStore.ids().mapNotNull { runCatching { appStore.read(it) }.getOrNull() },
+            )
+        }.getOrDefault(emptyList())
+        return JSONArray(details.map { it.toJson() })
     }
 
     private fun resetAutomationConfiguration(): JSONObject {
@@ -12101,6 +12116,15 @@ class DikcizHomeActivity : Activity() {
                 .copy(selectedPageID = pageID)
         }) {
             return false
+        }
+        // Owner-UI insertion is an explicit activation action on exactly
+        // this widget; no other unit is pinned.
+        if (placedWidget is HtmlHomeWidget) {
+            DikcizActivationPins.activate(
+                this,
+                DikcizActor.ownerUi("home:insertWidget"),
+                listOfNotNull(DikcizActivationPins.widgetUnit(placedWidget)),
+            )
         }
         dikcizLogger.info(
             EVENT_WIDGET_INSERTED,

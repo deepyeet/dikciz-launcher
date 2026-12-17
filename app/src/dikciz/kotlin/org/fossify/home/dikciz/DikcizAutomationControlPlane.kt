@@ -348,7 +348,10 @@ internal class DikcizAutomationControlPlane(
             client.sendText(streamResult(requestID, shellStreams.stop(client.id, request)))
             return
         }
-        dispatchCommand(DikcizPermissionRequests.command(DikcizShellStreams.TYPE_START, rawRequest))
+        dispatchCommand(
+            DikcizPermissionRequests.command(DikcizShellStreams.TYPE_START, rawRequest)
+                .copy(access = client.access, actor = client.access?.let(DikcizActor::token)),
+        )
         val stream = shellStreams.open(client.id, request)
         val isAuthorized = remoteAccessAuth.authorizationMonitor(client.authorization)
         val accepted = client.sendText(streamResult(requestID, stream.description())) {
@@ -466,7 +469,11 @@ internal class DikcizAutomationControlPlane(
     ): String {
         val access = verifiedAccess ?: if (remote) remoteAccessAuth.resolve(authorization) else null
         return DikcizOperations.trace(rawRequest, access, remote) {
-            handleVerifiedCommand(rawRequest, requestID, authorization, readOnly, remote, verifiedAccess, actor)
+            // Explicit actor propagation: remote callers get their token
+            // actor here, not whatever a previous thread-local held.
+            DikcizActorContext.withActor(actor ?: access?.let(DikcizActor::token)) {
+                handleVerifiedCommand(rawRequest, requestID, authorization, readOnly, remote, verifiedAccess, actor)
+            }
         }
     }
 
@@ -537,9 +544,14 @@ internal class DikcizAutomationControlPlane(
             return waitForAutomationView(command)
         }
         val result = if (target.requiresMainThread(command)) {
-            callOnMain { command.access?.requireCurrent(); target.execute(command) }
+            // Main-thread hop propagates the originating actor unchanged.
+            callOnMain {
+                DikcizActorContext.withActor(actor) {
+                    command.access?.requireCurrent(); target.execute(command)
+                }
+            }
         } else {
-            target.execute(command)
+            DikcizActorContext.withActor(actor) { target.execute(command) }
         }
         return target.completeResult(result)
     }

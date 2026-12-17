@@ -578,10 +578,12 @@ internal class DikcizMcpControlPlane(
         if (command.type == DikcizAutomationControlPlane.TYPE_WAIT_FOR) {
             return waitForAutomationView(command)
         }
-        val result = if (target.requiresMainThread(command)) {
-            callOnMain { target.execute(command) }
+        val actor = DikcizActor.token(access)
+        val effective = command.copy(access = access, actor = actor)
+        val result = if (target.requiresMainThread(effective)) {
+            callOnMain { DikcizActorContext.withActor(actor) { target.execute(effective) } }
         } else {
-            target.execute(command)
+            DikcizActorContext.withActor(actor) { target.execute(effective) }
         }
         return target.completeResult(result)
     }

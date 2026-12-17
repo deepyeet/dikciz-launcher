@@ -361,14 +361,15 @@ internal class HomeConfigStore(
     }
 
     fun save(configuration: HomeConfiguration) = withConfigurationLock {
+        // Saving never pins activation units (B1): an owner save must not
+        // silently activate units planted by another writer, and a
+        // scoped/script/widget/custom/migration save must never pin.
+        // Pinning is the explicit owner activation action naming units
+        // (DikcizActivationPins.activate via resourceControl
+        // target=activation, owner rule save, owner custom-app
+        // install/enable/open, or owner restore with
+        // activateAutomation=true).
         saveStoredConfiguration(configuration)
-        // T1a activation: an owner-actor save pins every unit in the
-        // saved configuration. Scoped/script/widget/custom saves and
-        // external-file reloads (which never save) leave pins untouched,
-        // so changed units stay inactive until owner re-activation.
-        if (DikcizActorContext.mayActivate()) {
-            DikcizActivationPins.activate(context, DikcizActivationPins.configurationUnits(configuration))
-        }
     }
 
     private fun saveStoredConfiguration(configuration: HomeConfiguration) {

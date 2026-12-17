@@ -144,10 +144,10 @@ internal object DikcizOperations {
     }
 
     @Synchronized
-    fun execute(type: String, request: JSONObject): JSONObject = when (type) {
+    fun execute(type: String, request: JSONObject, actor: DikcizActor? = null): JSONObject = when (type) {
         TYPE_READ -> read(request)
         TYPE_RESOURCES -> resources()
-        TYPE_CONTROL -> control(request)
+        TYPE_CONTROL -> control(request, actor)
         TYPE_CANCEL -> {
             val id = request.getString("activityId")
             val thread = running[id]
@@ -163,18 +163,42 @@ internal object DikcizOperations {
         else -> DikcizNativeCommands.invalid()
     }
 
-    private fun control(request: JSONObject): JSONObject {
+    private fun control(request: JSONObject, actor: DikcizActor?): JSONObject {
         val target = request.optString("target", "script")
         if (request.has("scriptId") && (target != "script" || request.has("id"))) {
             DikcizNativeCommands.invalid("Use scriptId alone, or target and id")
         }
         if (target != "widget" && request.has("pageId")) DikcizNativeCommands.invalid("pageId is only valid for widgets")
+        if (target != "activation" && request.has("units")) {
+            DikcizNativeCommands.invalid("units is only valid for activation")
+        }
+        val context = requireNotNull(application)
+        if (target == "activation") return activateUnits(request, actor, context)
         val id = request.optString("id", request.optString("scriptId"))
         if (id.isBlank()) DikcizNativeCommands.invalid("Provide the exact resource id")
-        val context = requireNotNull(application)
         if (target in setOf("imageStream", "speechStream")) {
-            return DikcizUiCommands.execute("settings:resources", if (target == "imageStream")
-                DikcizImageStreams.TYPE_STOP else DikcizSpeechStreams.TYPE_STOP, JSONObject().put("streamId", id))
+            // Inner command re-checked and executed under the originating
+            // actor (N1), never re-entered as owner UI.
+            val stopType = if (target == "imageStream") {
+                DikcizImageStreams.TYPE_STOP
+            } else {
+                DikcizSpeechStreams.TYPE_STOP
+            }
+            val stopRequest = JSONObject().put("type", stopType).put("streamId", id)
+            val origin = actor ?: DikcizActorContext.current()
+                ?: throw DikcizAutomationRequestException(
+                    DikcizActorPipeline.ERROR_DENIED, "resourceControl has no actor",
+                )
+            DikcizActorPipeline.requireInnerCommand(origin, stopType, stopRequest)
+            val reply = DikcizLocalCommands.execute(origin, stopRequest)
+            if (reply.response.optString("type") != "result") {
+                throw DikcizAutomationRequestException(
+                    reply.response.optString("code", "native_operation_failed"),
+                    reply.response.optString("message", "Stream stop failed"),
+                )
+            }
+            reply.delivered()
+            return reply.response.getJSONObject("result")
         }
         if (target !in setOf("script", "widget")) DikcizNativeCommands.invalid("Unknown resource target")
         val configStore = HomeConfigStore(context)
@@ -204,6 +228,77 @@ internal object DikcizOperations {
         }
         return JSONObject().put("target", target).put("id", id).put("enabled", false).put("state", "disabled")
             .put("message", "Configuration reload stops future work. An in-flight action may finish.")
+    }
+
+    /**
+     * Explicit owner activation (B1): pin exactly the units listed in
+     * `units` (or the single `id`). OwnerUi/ownerToken only — a scoped
+     * token, script, widget, custom app or unknown actor is denied here
+     * even if it holds the resourceControl grant, and no save path pins
+     * as a side effect. Unknown unit keys fail the whole request so a
+     * typo cannot silently activate a subset.
+     */
+    private fun activateUnits(
+        request: JSONObject,
+        actor: DikcizActor?,
+        context: android.content.Context,
+    ): JSONObject {
+        val origin = actor ?: DikcizActorContext.current()
+        if (!DikcizActorContext.mayActivate(origin)) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Only the owner can activate automation units",
+            )
+        }
+        val requested = mutableListOf<String>()
+        request.optJSONArray("units")?.let { units ->
+            if (units.length() !in 1..MAXIMUM_ACTIVATION_UNITS) {
+                DikcizNativeCommands.invalid("units must list 1 to $MAXIMUM_ACTIVATION_UNITS unit keys")
+            }
+            for (index in 0 until units.length()) {
+                val key = units.opt(index) as? String
+                    ?: DikcizNativeCommands.invalid("units must be unit key strings")
+                if (key.isBlank() || key.length > MAXIMUM_UNIT_KEY) {
+                    DikcizNativeCommands.invalid("Invalid unit key")
+                }
+                requested += key
+            }
+        }
+        if (request.has("id")) requested += request.getString("id")
+        if (requested.isEmpty() || requested.distinct().size != requested.size) {
+            DikcizNativeCommands.invalid("Provide units (or id) naming each unit once")
+        }
+        val configStore = HomeConfigStore(context)
+        val configuration = configStore.loadOrCreate()
+        val available = DikcizActivationPins.configurationUnits(configuration).toMutableMap()
+        val appStore = DikcizCustomAppStore(context)
+        for (appId in appStore.ids()) {
+            runCatching { appStore.read(appId) }.getOrNull()?.let { app ->
+                DikcizActivationPins.customAppUnit(app).also { available[it.key] = it }
+            }
+        }
+        val unknown = requested.filter { it !in available }
+        if (unknown.isNotEmpty()) {
+            DikcizNativeCommands.failure(
+                "activation_unit_not_found",
+                "Unknown activation units: " + unknown.joinToString(", "),
+            )
+        }
+        val activated = DikcizActivationPins.activate(
+            context, origin, requested.map { available.getValue(it) },
+        )
+        if (activated.size != requested.size) {
+            DikcizNativeCommands.failure(
+                "activation_failed", "Activation pins could not be stored; nothing was activated",
+            )
+        }
+        return JSONObject().put("target", "activation")
+            .put("activatedUnits", JSONArray(activated))
+            .put("state", "active")
+            .put(
+                "message",
+                "Exactly the listed units were pinned. Other inactive units remain inactive.",
+            )
     }
 
     private fun read(request: JSONObject): JSONObject {
@@ -265,7 +360,16 @@ internal object DikcizOperations {
                     .filter { it.scriptID == script.id && it.enabled }.flatMap { it.subscriptions }.map { it.event.persistedValue }))
         })
         val uid = Process.myUid()
+        val appStore = DikcizCustomAppStore(requireNotNull(application))
+        val inactive = runCatching {
+            DikcizActivationPins.inactiveUnitDetails(
+                requireNotNull(application), configuration,
+                appStore.ids().mapNotNull { runCatching { appStore.read(it) }.getOrNull() },
+            )
+        }.getOrDefault(emptyList())
         return JSONObject().put("scripts", scripts).put("widgets", widgets)
+            .put("inactiveUnits", JSONArray(inactive.map { it.key }))
+            .put("inactiveUnitDetails", JSONArray(inactive.map { it.toJson() }))
             .put("imageStreams", DikcizImageStreams.execute(requireNotNull(application), DikcizImageStreams.TYPE_LIST, JSONObject()))
             .put("process", requireNotNull(metrics).read()).put("actors", actors)
             .put("uidReceivedBytes", TrafficStats.getUidRxBytes(uid)).put("uidSentBytes", TrafficStats.getUidTxBytes(uid))
@@ -304,6 +408,8 @@ internal object DikcizOperations {
     } catch (_: DikcizAutomationRequestException) { true }
 
     private const val MAXIMUM_ACTOR = 80
+    private const val MAXIMUM_ACTIVATION_UNITS = 512
+    private const val MAXIMUM_UNIT_KEY = 160
     private fun text(maximum: Int) = JSONObject().put("type", "string").put("maxLength", maximum)
     private fun integer(minimum: Int, maximum: Int) = JSONObject().put("type", "integer").put("minimum", minimum).put("maximum", maximum)
     val DEFINITIONS = listOf(
@@ -313,9 +419,11 @@ internal object DikcizOperations {
         DikcizNativeCommands.Definition(TYPE_RESOURCES, "dikciz_resource_usage",
             "Read measured process CPU/RAM/storage, UID network counters and command executor CPU grouped by actor. Explicitly excludes unmeasurable per-widget battery and WebView CPU attribution. Requires the matching explicit operation grant for scoped remote clients.", emptyMap()),
         DikcizNativeCommands.Definition(TYPE_CONTROL, "dikciz_resource_control",
-            "Stop one resource: target script/widget disables future configuration work; imageStream/speechStream stops capture. Supply target and id, plus pageId for widgets. Legacy scriptId is accepted alone. Requires the matching explicit operation grant for scoped remote clients.",
-            mapOf("scriptId" to text(MAXIMUM_ACTOR), "id" to text(MAXIMUM_ACTOR), "pageId" to text(MAXIMUM_ACTOR),
-                "target" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("script", "widget", "imageStream", "speechStream")))),
+            "Stop one resource: target script/widget disables future configuration work; imageStream/speechStream stops capture. Supply target and id, plus pageId for widgets. Legacy scriptId is accepted alone. target activation is the explicit owner-only activation action: units lists exact inactive unit keys (script:<id>, widget:<id>, customApp:<id> from automationStatus.inactiveUnitDetails) to pin; scoped tokens and placed content can never activate, and saving configuration never pins. Requires the matching explicit operation grant for scoped remote clients.",
+            mapOf("scriptId" to text(MAXIMUM_ACTOR), "id" to text(MAXIMUM_UNIT_KEY), "pageId" to text(MAXIMUM_ACTOR),
+                "units" to JSONObject().put("type", "array").put("minItems", 1).put("maxItems", MAXIMUM_ACTIVATION_UNITS)
+                    .put("uniqueItems", true).put("items", text(MAXIMUM_UNIT_KEY)),
+                "target" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("script", "widget", "imageStream", "speechStream", "activation")))),
             readOnly = false),
         DikcizNativeCommands.Definition(TYPE_CANCEL, "dikciz_activity_cancel",
             "Request best-effort thread interruption of one running activity. Does not roll back completed effects or prove Android stopped work. Poll activityRead. Requires the matching explicit operation grant for scoped remote clients.",

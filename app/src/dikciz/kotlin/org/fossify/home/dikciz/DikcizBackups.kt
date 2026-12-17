@@ -129,13 +129,23 @@ internal object DikcizBackups {
         }
     }
 
-    fun execute(context: Context, type: String, request: JSONObject): JSONObject {
-        if (type == TYPE_LIST) return executeLocked(context, type, request)
+    fun execute(
+        context: Context,
+        type: String,
+        request: JSONObject,
+        actor: DikcizActor? = null,
+    ): JSONObject {
+        if (type == TYPE_LIST) return executeLocked(context, type, request, actor)
         DikcizCustomApps.requireBackupCaller()
-        return synchronized(backupLock) { executeLocked(context, type, request) }
+        return synchronized(backupLock) { executeLocked(context, type, request, actor) }
     }
 
-    private fun executeLocked(context: Context, type: String, request: JSONObject): JSONObject {
+    private fun executeLocked(
+        context: Context,
+        type: String,
+        request: JSONObject,
+        actor: DikcizActor?,
+    ): JSONObject {
         work(context)
         if (type == TYPE_LIST) {
             val directory = File(root(context), ARCHIVE_DIRECTORY)
@@ -144,7 +154,7 @@ internal object DikcizBackups {
                 JSONObject().put("path", it.absolutePath).put("bytes", it.length()).put("modifiedAt", it.lastModified()).put("encrypted", true)
             }.put("total", files.size)
         }
-        if (type == TYPE_RESTORE) return restore(context, request)
+        if (type == TYPE_RESTORE) return restore(context, request, actor)
         val passphrase = request.getString("passphrase").toCharArray()
         if (passphrase.size !in 12..1024) DikcizNativeCommands.invalid("Use a backup passphrase with 12 to 1024 characters")
         return try {
@@ -288,9 +298,19 @@ internal object DikcizBackups {
         }
     }
 
-    private fun restore(context: Context, request: JSONObject): JSONObject {
+    private fun restore(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject {
         val id = request.getString("previewId")
         if (!ID.matches(id) || request.opt("confirm") != true) DikcizNativeCommands.invalid("A previewId and confirm=true are required")
+        // activateAutomation is an explicit owner activation request:
+        // a scoped/script/widget/custom/unknown actor asking for it is
+        // denied before anything is restored, never silently ignored.
+        val activateAutomation = request.optBoolean("activateAutomation", false)
+        if (activateAutomation && !DikcizActorContext.mayActivate(actor ?: DikcizActorContext.current())) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Only the owner can restore with activateAutomation=true",
+            )
+        }
         val stage = File(work(context), "previews/" + id)
         val metadataFile = File(stage, "preview.json")
         if (!metadataFile.isFile) DikcizNativeCommands.failure("backup_preview_missing", "Preview is missing or expired")
@@ -330,28 +350,27 @@ internal object DikcizBackups {
                 AtomicFile(checkpoint).delete()
                 AtomicFile(committedMarker).delete()
                 DikcizCustomApps.refreshAfterBackup(context)
-                if (request.optBoolean("activateAutomation", false) && DikcizActorContext.mayActivate()) {
+                var activatedUnits = emptyList<String>()
+                if (activateAutomation) {
                     // Explicit owner activation after restore: pin the
-                    // restored units. Without the flag, restored content
-                    // stays inactive pending re-activation.
-                    DikcizActivationPins.activate(
-                        context,
-                        DikcizActivationPins.configurationUnits(store.loadOrCreate()),
-                    )
+                    // restored units and report exactly which. Without
+                    // the flag, restored content stays inactive pending
+                    // explicit re-activation.
                     val appStore = DikcizCustomAppStore(context)
-                    DikcizActivationPins.activate(
-                        context,
+                    val units = DikcizActivationPins.configurationUnits(store.loadOrCreate()).values +
                         appStore.ids().mapNotNull { appId ->
-                            runCatching { appStore.read(appId) }.getOrNull()?.let { app ->
-                                DikcizActivationPins.customAppKey(app.id) to DikcizActivationPins.customAppHash(app)
-                            }
-                        }.toMap(),
+                            runCatching { appStore.read(appId) }.getOrNull()
+                                ?.let(DikcizActivationPins::customAppUnit)
+                        }
+                    activatedUnits = DikcizActivationPins.activate(
+                        context, actor ?: DikcizActorContext.current(), units,
                     )
                 }
                 rollback.deleteRecursively()
                 stage.deleteRecursively()
                 JSONObject().put("state", "restored").put("sha256", metadata.getString("sha256"))
-                    .put("automationActivated", request.optBoolean("activateAutomation", false))
+                    .put("automationActivated", activateAutomation)
+                    .put("activatedUnits", JSONArray(activatedUnits))
             } catch (exception: Exception) {
                 recoverLocked(context)
                 throw exception

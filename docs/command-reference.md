@@ -8562,7 +8562,7 @@ WebView invocation: `await dikciz.command("requestDeviceAccess", fields)`. Headl
 
 ## dikciz_resource_control
 
-Stop one resource: target script/widget disables future configuration work; conversation clears event rules and requests cancellation; imageStream/speechStream stops capture. Supply target and id, plus pageId for widgets. Legacy scriptId is accepted alone. Requires the matching explicit operation grant for scoped remote clients.
+Stop one resource: target script/widget disables future configuration work; imageStream/speechStream stops capture. Supply target and id, plus pageId for widgets. Legacy scriptId is accepted alone. target activation is the explicit owner-only activation action: units lists exact inactive unit keys (script:<id>, widget:<id>, customApp:<id> from automationStatus.inactiveUnitDetails) to pin; scoped tokens and placed content can never activate, and saving configuration never pins. Requires the matching explicit operation grant for scoped remote clients.
 
 Ordinary command: `resourceControl`. [Token scope definitions](token-permissions.md#resourcecontrol). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -8571,10 +8571,11 @@ WebView invocation: `await dikciz.command("resourceControl", fields)`. Headless 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
-| `id` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
+| `id` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 160} |
 | `pageId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
 | `scriptId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
-| `target` | No | `string` | `Not declared` | See the complete schema below. {"enum": ["script", "widget", "conversation", "imageStream", "speechStream"]} |
+| `target` | No | `string` | `Not declared` | See the complete schema below. {"enum": ["script", "widget", "imageStream", "speechStream", "activation"]} |
+| `units` | No | `array` | `Not declared` | See the complete schema below. {"items": {"type": "string", "maxLength": 160}, "maxItems": 512, "minItems": 1, "uniqueItems": true} |
 
 
 
@@ -8588,7 +8589,7 @@ WebView invocation: `await dikciz.command("resourceControl", fields)`. Headless 
     },
     "id": {
       "type": "string",
-      "maxLength": 80
+      "maxLength": 160
     },
     "pageId": {
       "type": "string",
@@ -8599,10 +8600,20 @@ WebView invocation: `await dikciz.command("resourceControl", fields)`. Headless 
       "enum": [
         "script",
         "widget",
-        "conversation",
         "imageStream",
-        "speechStream"
+        "speechStream",
+        "activation"
       ]
+    },
+    "units": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 512,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 160
+      }
     },
     "autoRequestPermissions": {
       "type": "boolean",

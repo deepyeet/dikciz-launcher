@@ -42,10 +42,22 @@ internal object DikcizAutomationStatus {
             .put(KEY_ACTIVE_MEDIA_SESSION_COUNT, activeMediaSessionCount)
             .put(KEY_ACTIVE_MEDIA_SESSION_LIMIT, MAXIMUM_ACTIVE_MEDIA_SESSION_COUNT)
             .put(KEY_ACTIVE_MEDIA_SESSIONS_TRUNCATED, activeMediaSessionCount > MAXIMUM_ACTIVE_MEDIA_SESSION_COUNT)
-            .put("inactiveUnits", JSONArray(runCatching {
-                DikcizActivationPins.inactiveUnits(context, HomeConfigStore(context).loadOrCreate())
-            }.getOrDefault(emptyList())))
+            .put("inactiveUnits", JSONArray(inactiveUnits(context).map { it.key }))
+            .put("inactiveUnitDetails", JSONArray(inactiveUnits(context).map { it.toJson() }))
     }
+
+    /**
+     * Inactive units with diff summaries, for explicit owner activation
+     * (resourceControl target=activation listing exactly these keys).
+     */
+    private fun inactiveUnits(context: Context): List<DikcizActivationPins.InactiveUnit> =
+        runCatching {
+            val appStore = DikcizCustomAppStore(context)
+            DikcizActivationPins.inactiveUnitDetails(
+                context, HomeConfigStore(context).loadOrCreate(),
+                appStore.ids().mapNotNull { runCatching { appStore.read(it) }.getOrNull() },
+            )
+        }.getOrDefault(emptyList())
 
     private fun availableSensors(context: Context): List<Sensor> {
         val sensorManager = context.getSystemService(SensorManager::class.java) ?: return emptyList()

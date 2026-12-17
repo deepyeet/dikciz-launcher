@@ -16,7 +16,7 @@ internal object DikcizAutomationRules {
         "alarmIntervalMilliseconds", "sensorType", "conditionField", "conditionOperator", "conditionValue", "commands")
     private val COMMAND_TYPES = setOf(DikcizNativeCommands.TYPE_SPEAK, DikcizHardwareControl.TYPE_VIBRATION, DikcizHardwareControl.TYPE_TORCH)
 
-    fun execute(context: Context, type: String, request: JSONObject): JSONObject {
+    fun execute(context: Context, type: String, request: JSONObject, actor: DikcizActor? = null): JSONObject {
         val store = HomeConfigStore(context)
         if (type == TYPE_LIST) {
             val configuration = store.loadOrCreate()
@@ -96,7 +96,7 @@ internal object DikcizAutomationRules {
                 id, rule.getString("title"), true, setOf(event.capability),
                 setOf(DikcizAutomationActionCapability.CommandDeviceControl),
             )
-            store.save(configuration.copy(
+            val updated = configuration.copy(
                 scripts = configuration.scripts.filterNot { it.id == id } + script,
                 rootNamespaces = JSONObject(configuration.rootNamespaces.toString()).put(NAMESPACE, definitions),
                 automation = configuration.automation.copy(
@@ -104,8 +104,17 @@ internal object DikcizAutomationRules {
                     scripts = configuration.automation.scripts.filterNot { it.scriptID == id } +
                         DikcizAutomationScript(id, id, true, listOf(subscription)),
                 ),
-            ))
+            )
+            store.save(updated)
+            // Saving a rule is an explicit action on exactly this unit:
+            // an owner actor pins it; a scoped/script actor never does,
+            // and no other unit is pinned as a side effect.
+            val activated = DikcizActivationPins.scriptUnit(updated, id)?.let { unit ->
+                DikcizActivationPins.activate(context, actor ?: DikcizActorContext.current(), listOf(unit))
+            }.orEmpty()
             JSONObject().put("rule", savedRule).put("scriptId", id).put("state", "saved")
+                .put("activatedUnits", JSONArray(activated))
+                .put("activationRequired", activated.isEmpty())
         }
     }
 

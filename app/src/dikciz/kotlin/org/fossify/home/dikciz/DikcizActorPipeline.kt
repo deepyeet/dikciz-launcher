@@ -324,9 +324,14 @@ internal object DikcizActionRegistry {
 
 /**
  * Thread-local originating actor for in-process saves and dispatch.
- * Config saves under an owner actor (or no actor: direct owner-UI
- * gestures and settings editors) re-activate pinned units; saves under
- * script/widget/custom/scoped actors never do.
+ *
+ * Activation authority is explicit and fail-closed: a null or unknown
+ * actor NEVER activates, and no config save pins anything by itself.
+ * Pinning happens only through an explicit owner activation action
+ * naming the units (see DikcizActivationPins.activate). The thread-local
+ * exists so hops that cannot carry the actor in a parameter (main-thread
+ * dispatch, script runtimes) propagate it unchanged; every such hop must
+ * capture and restore it with [withActor] / [capture].
  */
 internal object DikcizActorContext {
     private val current = ThreadLocal<DikcizActor?>()
@@ -340,8 +345,15 @@ internal object DikcizActorContext {
             current.set(previous)
         }
     }
-    fun mayActivate(): Boolean {
-        val actor = current.get() ?: return true
-        return actor.effective.kind in setOf(DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken)
-    }
+
+    /** Capture the current actor for a hop to another thread. */
+    fun capture(): DikcizActor? = current.get()
+
+    /** Run [block] on the far side of a hop under the captured actor. */
+    fun <T> withCaptured(actor: DikcizActor?, block: () -> T): T = withActor(actor, block)
+
+    fun mayActivate(actor: DikcizActor?): Boolean =
+        actor?.effective?.kind in setOf(DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken)
+
+    fun mayActivate(): Boolean = mayActivate(current.get())
 }

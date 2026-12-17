@@ -193,7 +193,7 @@ internal object DikcizCustomApps {
         }
         closeAlert(context, null)
         DikcizCustomAppMotion.stop()
-        DikcizSensorStreams.stopMissingOwners("app:", emptySet())
+        DikcizSensorStreams.stopMissingOwners("customApp:", emptySet())
         // Imported windows and native resources cannot be resumed from another process or device.
         val safe = if (rollback) rows else JSONArray((0 until rows.length()).map(rows::getJSONObject).filter { it.getString("kind") != ALERT_KIND })
         database(context).use { it.replaceKinds(BACKUP_KINDS, safe) }
@@ -229,6 +229,7 @@ internal object DikcizCustomApps {
         type: String,
         request: JSONObject,
         retryBeforeCommands: Boolean = false,
+        actor: DikcizActor? = null,
     ): JSONObject {
         DikcizNativeCommands.validate(type, request, true)
         val store = DikcizCustomAppStore(context)
@@ -253,7 +254,7 @@ internal object DikcizCustomApps {
             val enabled = isEnabled(context, app)
             val expectedRevision = DikcizCustomAppCommands.EXPECTED_REVISION.takeIf(request::has)?.let(request::getString)
             store.write(app, expectedRevision = expectedRevision)
-            activateIfOwner(context, app)
+            activateIfOwner(context, app, actor)
             database(context).use { it.put(INSTALL_KIND, app.id, JSONObject().put("enabled", enabled)) }
             changed(context, app.id, true)
             return JSONObject().put("appId", app.id).put("state", "installed").put("enabled", enabled)
@@ -266,7 +267,7 @@ internal object DikcizCustomApps {
             DikcizCustomAppCommands.CONTROL -> when (request.getString("action")) {
                 "enable" -> {
                     parseSubscriptions(context, app.manifest, HomeConfigStore(context).loadOrCreate().limits)
-                    activateIfOwner(context, app)
+                    activateIfOwner(context, app, actor)
                     database(context).use { it.put(INSTALL_KIND, id, JSONObject().put("enabled", true)) }
                     changed(context, id, true); JSONObject().put("enabled", true).put("appId", id)
                 }
@@ -295,7 +296,7 @@ internal object DikcizCustomApps {
                 "export" -> store.export(id)
                 "open" -> {
                     parseSubscriptions(context, app.manifest, HomeConfigStore(context).loadOrCreate().limits)
-                    activateIfOwner(context, app)
+                    activateIfOwner(context, app, actor)
                     database(context).use { it.put(INSTALL_KIND, id, JSONObject().put("enabled", true)) }
                     changed(context, id, true)
                     context.startActivity(DikcizCustomAppHostActivity.intent(context, id))
@@ -354,13 +355,18 @@ internal object DikcizCustomApps {
         }
     }
 
-    private fun activateIfOwner(context: Context, app: DikcizCustomApp) {
-        if (DikcizActorContext.mayActivate()) {
-            DikcizActivationPins.activate(
-                context,
-                mapOf(DikcizActivationPins.customAppKey(app.id) to DikcizActivationPins.customAppHash(app)),
-            )
-        }
+    /**
+     * Owner install/enable/open is an explicit activation action on
+     * exactly this bundle. The actor is explicit: null/unknown/scoped/
+     * script/widget/custom actors pin nothing, so a scoped install stays
+     * inactive until the owner activates it.
+     */
+    private fun activateIfOwner(context: Context, app: DikcizCustomApp, actor: DikcizActor?) {
+        DikcizActivationPins.activate(
+            context,
+            actor ?: DikcizActorContext.current(),
+            listOf(DikcizActivationPins.customAppUnit(app)),
+        )
     }
 
     @Synchronized fun query(context: Context, id: String, event: String, payload: JSONObject): JSONObject =
@@ -513,11 +519,13 @@ internal object DikcizCustomApps {
                 val command = DikcizPermissionRequests.command(type, request).copy(readOnly = readOnly, actor = actor)
                 val call = {
                     checkCancellation()
-                    DikcizOperations.withActor("app:" + id) {
+                    DikcizActorContext.withActor(actor) {
+                    DikcizOperations.withActor(actor.label) {
                         DikcizOperations.trace(request, null, false) {
                             val executor = native ?: DikcizNativeData(context.applicationContext, logger(context)).also { native = it }
                             executor.execute(command)
                         }
+                    }
                     }
                 }
                 val result = if (type in DikcizNativeCommands.BACKGROUND_TYPES || android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) call()
@@ -526,9 +534,11 @@ internal object DikcizCustomApps {
             }
             if (type in DikcizFileCommands.FIELDS) {
                 val command = DikcizPermissionRequests.command(type, request).copy(readOnly = readOnly, actor = actor)
-                val result = DikcizOperations.withActor("app:" + id) {
-                    DikcizOperations.trace(request, null, false) {
-                        DikcizDeviceFiles(context.applicationContext, logger(context)).execute(command)
+                val result = DikcizActorContext.withActor(actor) {
+                    DikcizOperations.withActor(actor.label) {
+                        DikcizOperations.trace(request, null, false) {
+                            DikcizDeviceFiles(context.applicationContext, logger(context)).execute(command)
+                        }
                     }
                 }
                 return DikcizLocalCommands.Reply(JSONObject().put("type", "result").put("requestId", requestId).put("result", result), type) {}

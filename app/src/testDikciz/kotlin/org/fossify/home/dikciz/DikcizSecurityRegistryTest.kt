@@ -220,6 +220,44 @@ class DikcizSecurityRegistryTest {
         assertEquals(0, DikcizTokenAttenuation.aggregateRate("parent", rows, mapOf("parent" to 10)))
     }
 
+    @Test
+    fun activationOnlyExplicitOwnerActor() {
+        // B1: null/unknown actor never activates; only owner UI/token do.
+        assertFalse(DikcizActorContext.mayActivate(null))
+        assertTrue(DikcizActorContext.mayActivate(DikcizActor.ownerUi("settings:resources")))
+        val ownerToken = DikcizActor.token(
+            DikcizRemoteAccess("owner", "owner", setOf(DikcizRemotePolicy.OWNER)) { true },
+        )
+        assertTrue(DikcizActorContext.mayActivate(ownerToken))
+        val scoped = DikcizActor.token(
+            DikcizRemoteAccess("scoped", "scoped", setOf("commandAutomation")) { true },
+        )
+        assertFalse(DikcizActorContext.mayActivate(scoped))
+        assertFalse(DikcizActorContext.mayActivate(DikcizActor.script("s", setOf("commandAutomation"))))
+        assertFalse(DikcizActorContext.mayActivate(DikcizActor.rule("r", setOf("commandAutomation"))))
+        assertFalse(DikcizActorContext.mayActivate(DikcizActor.htmlWidget("1H1V-w")))
+        assertFalse(DikcizActorContext.mayActivate(DikcizActor.customApp("app")))
+        assertFalse(DikcizActorContext.mayActivate(DikcizActor.system("migration")))
+        assertFalse(DikcizActorContext.mayActivate(DikcizActor.externalFile("import")))
+        // Wrappers inherit the origin verdict, never upgrade it.
+        assertTrue(DikcizActorContext.mayActivate(DikcizActor.job("j", ownerToken)))
+        assertFalse(DikcizActorContext.mayActivate(DikcizActor.job("j", scoped)))
+        // Thread-local absence is not owner.
+        DikcizActorContext.withActor(null) {
+            assertFalse(DikcizActorContext.mayActivate())
+        }
+        DikcizActorContext.withActor(scoped) {
+            assertFalse(DikcizActorContext.mayActivate())
+        }
+        // The explicit activation cell itself denies placed content.
+        val activation = DikcizCommandRegistry.CELLS.single {
+            it.type == "resourceControl" && it.predicate["target"] == "activation"
+        }
+        assertFalse(activation.widgetAllowed)
+        assertFalse(activation.customAppAllowed)
+        assertFalse(activation.safeModeAllowed)
+    }
+
     private companion object {
         /**
          * The only DATA buckets with intended widget/custom cells:

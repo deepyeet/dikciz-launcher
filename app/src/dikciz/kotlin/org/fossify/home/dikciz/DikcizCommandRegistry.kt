@@ -553,6 +553,7 @@ internal object DikcizCommandRegistry {
         cell("resourceControl", "target=conversation", "AUDIT", "commandAudit", false, false, false, false, "standard", "standard", "audit"),
         cell("resourceControl", "target=imageStream", "AUDIT", "commandAudit", false, false, false, false, "standard", "standard", "audit"),
         cell("resourceControl", "target=speechStream", "AUDIT", "commandAudit", false, false, false, false, "standard", "standard", "audit"),
+        cell("resourceControl", "target=activation", "AUTOMATION", "commandAutomation", false, false, false, false, "standard", "standard", "automation"),
         cell("resourceControl", "target=<absent>", "AUDIT", "commandAudit", false, false, false, false, "standard", "standard", "audit"),
         cell("resourceUsage", "", "AUDIT", "commandAudit", false, false, false, true, "standard", "standard", "audit"),
         cell("restart", "safeMode=true", "LAUNCHER", "commandLauncher", false, false, true, false, "standard", "restartSafeMode", "layoutMutation"),
