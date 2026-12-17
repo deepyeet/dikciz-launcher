@@ -1,6 +1,8 @@
 package org.fossify.home.dikciz
 
 import android.content.Context
+import android.content.pm.PackageInfo
+import android.os.Build
 import android.os.Environment
 import android.util.AtomicFile
 import android.util.Base64
@@ -915,13 +917,13 @@ internal object DikcizLifecycleCommands {
                     )
                     .put(
                         "versionCode",
-                        info?.longVersionCode ?: JSONObject.NULL,
+                        info?.versionCodeLong() ?: JSONObject.NULL,
                     )
                     .put("baselineVersionCode", baseline)
                     .put(
                         "changedSinceBaseline",
                         info != null && baseline >= 0 &&
-                            info.longVersionCode != baseline,
+                            info.versionCodeLong() != baseline,
                     )
                     .put(
                         "pendingUpdateKnown",
@@ -943,8 +945,17 @@ internal object DikcizLifecycleCommands {
         context: Context,
         name: String,
     ): Long? = runCatching {
-        context.packageManager.getPackageInfo(name, 0).longVersionCode
+        context.packageManager.getPackageInfo(name, 0).versionCodeLong()
     }.getOrNull()
+
+    // longVersionCode is API 28; minSdk is 26.
+    @Suppress("DEPRECATION")
+    private fun PackageInfo.versionCodeLong(): Long =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            longVersionCode
+        } else {
+            versionCode.toLong()
+        }
 
     // ---- update check ----
 
@@ -962,7 +973,7 @@ internal object DikcizLifecycleCommands {
             context.packageManager.getPackageInfo(context.packageName, 0)
         }.getOrNull()
         val currentVersion = current?.versionName ?: ""
-        val currentCode = current?.longVersionCode ?: 0
+        val currentCode = current?.versionCodeLong() ?: 0
         val now = System.currentTimeMillis()
         return try {
             val body = httpsGet(
