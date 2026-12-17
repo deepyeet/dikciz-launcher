@@ -196,6 +196,35 @@ internal object DikcizStateSnapshot {
                 "notifications",
                 JSONObject().put("available", false).put("reason", "grant_required"),
             )
+        } else if (result.has("notifications") &&
+            !DikcizPrivileged.notificationAllowed(actor)
+        ) {
+            // Second gate / dormant suspension rechecked on
+            // every read (T7 review B2): a snapshot captured
+            // while the gate was open collapses once it closes
+            // or the holder is suspended, like a revoked grant.
+            result.put(
+                "notifications",
+                JSONObject().put("available", false)
+                    .put("reason", DikcizPrivileged.ERROR_DISABLED),
+            )
+        }
+        if (result.has("foreground") &&
+            result.optJSONObject("foreground")
+                ?.optString("source") == "accessibility" &&
+            !DikcizPrivileged.accessibilityAllowed(actor)
+        ) {
+            // Accessibility-sourced foreground collapses when
+            // the second gate closes or the holder suspends;
+            // usage-sourced foreground is governed by the usage
+            // grant below, not the accessibility gate.
+            result.put(
+                "foreground",
+                JSONObject().put("package", JSONObject.NULL)
+                    .put("source", "unknown")
+                    .put("confidence", "unknown")
+                    .put("reason", DikcizPrivileged.ERROR_DISABLED),
+            )
         }
         if (result.has("foreground") && !mayReadForeground(actor)) {
             result.put(
@@ -222,6 +251,7 @@ internal object DikcizStateSnapshot {
     // ---- capture ---------------------------------------------------
 
     private fun snapshot(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject {
+        DikcizPrivileged.attach(context)
         val requested = request.optJSONArray("sections")?.let { array ->
             (0 until array.length()).map { array.getString(it) }
         } ?: SECTIONS
@@ -385,8 +415,15 @@ internal object DikcizStateSnapshot {
             return JSONObject().put("package", JSONObject.NULL).put("source", "unknown")
                 .put("confidence", "unknown").put("reason", "grant_required")
         }
+        // Accessibility-sourced foreground needs the second
+        // gate and dormant recheck for this actor (T7 review
+        // B2); without it the section falls back to the
+        // usage-derived coarse source the usage grant allows.
+        DikcizPrivileged.attach(context)
         val accessibilityPackage = runCatching {
-            if (DikcizAccessibilityAutomation.isEnabled(context)) {
+            if (DikcizPrivileged.accessibilityAllowed(actor) &&
+                DikcizAccessibilityAutomation.isEnabled(context)
+            ) {
                 DikcizAccessibilityAutomation.foregroundPackage()
             } else {
                 null
@@ -446,13 +483,13 @@ internal object DikcizStateSnapshot {
         val current = DikcizNotificationListenerService.currentNotifications()
             ?: return JSONObject().put("available", false)
                 .put("reason", "notification_listener_unavailable")
-        // T7: second gate + per-app policy intersect the grant;
-        // hidden-mode packages leave the counts.
+        // T7: second gate, dormant suspension and per-app
+        // policy intersect the grant; hidden-mode packages
+        // leave the counts. notificationAllowed is the exact
+        // requireNotification check (owner-UI exempt), never an
+        // enabled-only re-derivation.
         DikcizPrivileged.attach(context)
-        if (!DikcizNotificationAccess.isOwnerUi(actor) &&
-            (!DikcizPrivileged.state().notification.enabled ||
-                DikcizPrivileged.isCorrupt())
-        ) {
+        if (!DikcizPrivileged.notificationAllowed(actor)) {
             return JSONObject().put("available", false)
                 .put("reason", DikcizPrivileged.ERROR_DISABLED)
         }
@@ -506,6 +543,7 @@ internal object DikcizStateSnapshot {
         actor: DikcizActor?,
         names: List<String>,
     ): JSONObject {
+        DikcizPrivileged.attach(context)
         val sections = JSONObject()
         for (name in names) {
             sections.put(
@@ -747,6 +785,7 @@ internal object DikcizStateSnapshot {
     // ---- diff ------------------------------------------------------
 
     private fun diff(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject {
+        DikcizPrivileged.attach(context)
         val from: JSONObject
         val to: JSONObject
         if (request.has("fromId")) {

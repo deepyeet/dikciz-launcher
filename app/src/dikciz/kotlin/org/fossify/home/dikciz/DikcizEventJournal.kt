@@ -103,6 +103,9 @@ internal object DikcizEventJournal {
         "description", "location", "messages", "message", "album",
         "artist", "body", "latitude", "longitude", "lat", "lng", "lon",
         "coordinates", "coordinate",
+        // Track duration fingerprints media content exactly as
+        // title/artist/album do; it never enters retention.
+        "durationMilliseconds",
     )
 
     private val JOURNAL_STRIPPED_NORMALIZED =
@@ -281,16 +284,46 @@ internal object DikcizEventJournal {
                 .put("lostEvents", maxOf(0L, firstSequence() - cursor - 1))
                 .put("omittedEvents", selected.count { it.omitted })
         }
-        val access = DikcizEventReplayAccess(context, logger)
+        val access = DikcizEventReplayAccess(context, logger, actor)
         val rows = JSONArray()
+        var withheld = 0
         for (entry in selected) {
-            if (!entry.omitted) access.require(entry.type, entry.precision, entry.sensorType)
+            if (!entry.omitted) {
+                access.require(entry.type, entry.precision, entry.sensorType)
+                // Hidden/policy recheck per entry (T7 review
+                // B2): entries the actor may no longer see are
+                // omitted from the page, counted, and the cursor
+                // still advances past them.
+                if (!access.visible(
+                        entry.type, entryPackage(entry.serialized),
+                    )
+                ) {
+                    withheld++
+                    continue
+                }
+            }
             rows.put(JSONObject().put("sequence", entry.sequence).put("event", JSONObject(entry.serialized)))
         }
         return response.put("events", rows)
+            .put(
+                "omittedEvents",
+                response.optInt("omittedEvents") + withheld,
+            )
     }
 
-    fun replay(context: Context, expectedJournal: String, sequence: Long): JSONObject {
+    /** Package named by one retained serialized event, if any. */
+    internal fun entryPackage(serialized: String): String? =
+        runCatching {
+            JSONObject(serialized).optJSONObject("payload")
+                ?.optString("packageName")?.takeIf { it.isNotEmpty() }
+        }.getOrNull()
+
+    fun replay(
+        context: Context,
+        expectedJournal: String,
+        sequence: Long,
+        actor: DikcizActor? = DikcizActorContext.current(),
+    ): JSONObject {
         val entry = synchronized(lock) {
             prune()
             if (expectedJournal != journalId) DikcizNativeCommands.failure("event_journal_restarted", "Recorded event belongs to a different journal")
@@ -298,8 +331,22 @@ internal object DikcizEventJournal {
                 ?: DikcizNativeCommands.failure("event_payload_expired", "This event payload is no longer retained")
         }
         if (entry.omitted) DikcizNativeCommands.failure("event_payload_omitted", "The original event exceeded the journal byte limit")
-        DikcizEventReplayAccess(context, DikcizLogger("DikcizReplay", HomeConfigStore(context).logDirectory))
-            .require(entry.type, entry.precision, entry.sensorType)
+        val access = DikcizEventReplayAccess(
+            context,
+            DikcizLogger(
+                "DikcizReplay", HomeConfigStore(context).logDirectory,
+            ),
+            actor,
+        )
+        access.require(entry.type, entry.precision, entry.sensorType)
+        if (!access.visible(entry.type, entryPackage(entry.serialized))) {
+            // Reads as expired: a now-hidden entry's existence is
+            // not confirmed to an actor without hidden authority.
+            DikcizNativeCommands.failure(
+                "event_payload_expired",
+                "This event payload is no longer retained",
+            )
+        }
         return JSONObject(entry.serialized)
     }
 

@@ -457,6 +457,29 @@ internal class DikcizAutomationRuntime(
             logDeliveryRejected(script.id, policy?.id, event.name, REASON_CAPABILITY_DENIED, null)
             return configuration
         }
+        // Privileged-bridge events recheck the second gate and
+        // dormant-holder suspension for this script at delivery
+        // time (T7 review B2): source dispatch admitted the event
+        // for the bus, not for a suspended holder, and a hidden
+        // app's package never reaches a script without hidden
+        // authority.
+        val scriptActor = DikcizActor.script(
+            script.id,
+            deliveryPolicy.actions
+                .map(DikcizAutomationActionCapability::persistedValue)
+                .toSet(),
+        )
+        DikcizPrivileged.attach(context)
+        if (!DikcizAutomationEventAccess.mayDeliver(
+                scriptActor, event,
+                DikcizHiddenApps.visibleTo(context, scriptActor),
+            )
+        ) {
+            val rejected = DikcizAutomationDebugger.begin("script", script.id, DikcizAutomationDebugger.revision(script.source), trigger = event.name)
+            DikcizAutomationDebugger.finish(rejected, "rejected", REASON_CAPABILITY_DENIED)
+            logDeliveryRejected(script.id, policy?.id, event.name, REASON_CAPABILITY_DENIED, null)
+            return configuration
+        }
         val visibleEvent = DikcizAutomationEventAccess.visibleEvent(deliveryPolicy, event)
         var actionConfiguration = configuration
         // The event-context accessibility snapshot is dock-redacted
@@ -464,11 +487,7 @@ internal class DikcizAutomationRuntime(
         // like the accessibilitySnapshot command.
         val accessibilitySnapshot = accessibilitySnapshot(
             event,
-            DikcizActor.script(
-                script.id,
-                deliveryPolicy.actions
-                    .map(DikcizAutomationActionCapability::persistedValue).toSet(),
-            ),
+            scriptActor,
         )
         matchingSubscriptions.forEach { _ ->
             val span = DikcizAutomationDebugger.begin("script", script.id, DikcizAutomationDebugger.revision(script.source), trigger = event.name)
@@ -1411,7 +1430,10 @@ internal class DikcizAutomationRuntime(
         } catch (exception: DikcizAutomationRequestException) {
             return AutomationActionExecution(configuration, exception.code)
         }
-        if (!DikcizNotificationAccess.mediaAllowed(actor, action.packageName)) {
+        if (action.packageName in
+            DikcizHiddenApps.visibleTo(context, actor) ||
+            !DikcizNotificationAccess.mediaAllowed(actor, action.packageName)
+        ) {
             return AutomationActionExecution(configuration, REASON_CAPABILITY_DENIED)
         }
         if (!DikcizMediaSessionMonitor.hasAccess(context)) {

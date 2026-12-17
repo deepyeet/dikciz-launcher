@@ -388,7 +388,7 @@ internal object DikcizPrivilegedCommands {
 
     // ---- holders ----------------------------------------------------
 
-    private val FEATURE_COMMANDS = mapOf(
+    internal val FEATURE_COMMANDS = mapOf(
         DikcizPrivileged.FEATURE_SHIZUKU to setOf(
             DikcizPrivileged.TYPE_SHIZUKU_STATUS,
             DikcizPrivileged.TYPE_STATE,
@@ -427,7 +427,7 @@ internal object DikcizPrivilegedCommands {
         ),
     )
 
-    private val FEATURE_SCRIPT_GRANTS = mapOf(
+    internal val FEATURE_SCRIPT_GRANTS = mapOf(
         DikcizPrivileged.FEATURE_SHIZUKU to setOf("commandPrivileged"),
         DikcizPrivileged.FEATURE_ACCESSIBILITY to setOf(
             "commandUiControl", "commandAccessibilityGesture",
@@ -438,6 +438,11 @@ internal object DikcizPrivilegedCommands {
             "commandDataRead.notifications",
             "commandDataWrite.notifications",
             "commandDataRead.notificationsImportant",
+            // Media read enumerates like media write: a script
+            // holding only commandDataRead.media is suspended by
+            // the notification epoch and must appear for owner
+            // reaffirmation.
+            "commandDataRead.media",
             "commandDataWrite.media",
             "notificationControl", "mediaControl",
         ),

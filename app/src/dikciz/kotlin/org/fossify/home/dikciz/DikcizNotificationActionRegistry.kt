@@ -126,6 +126,9 @@ internal object DikcizNotificationActionRegistry {
         purpose !in binding.purposes -> "purpose not minted"
         binding.policyEpoch != policy.policyEpoch ->
             "notification policy changed since mint"
+        policy.modeFor(binding.packageName) ==
+            DikcizPrivileged.MODE_HIDDEN ->
+            "package is hidden in the notification policy"
         purpose == PURPOSE_ACTION &&
             binding.packageName !in policy.actionAllowedApps ->
             "package is not action-allowed"

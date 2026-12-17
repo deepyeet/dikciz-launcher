@@ -622,7 +622,9 @@ internal object DikcizPrivilegedExecution {
             )
         }
         val packageName = request.getString("packageName")
-        if (!DikcizNotificationAccess.mediaAllowed(actor, packageName)) {
+        if (packageName in DikcizHiddenApps.visibleTo(context, actor) ||
+            !DikcizNotificationAccess.mediaAllowed(actor, packageName)
+        ) {
             throw DikcizAutomationRequestException(
                 DikcizPrivileged.ERROR_NOT_ENROLLED,
                 "$packageName is not media-allowed in the " +
@@ -704,11 +706,246 @@ internal object DikcizPrivilegedExecution {
     }.getOrNull()
 
     /**
+     * The forward call an undo would make to restore [entry]'s
+     * before-state, synthesised in the forward command's own
+     * request shape so selector grants and policy rules see the
+     * applied target (action/package/permission/op/role/setting),
+     * never the undoApply wrapper. Null when the retained entry
+     * does not describe a currently allowlisted forward call
+     * (tampered or pre-allowlist state): undo then fails closed
+     * instead of deriving a write from unvalidated fields. Pure
+     * for unit tests.
+     */
+    internal fun undoForwardRequest(
+        entry: DikcizPrivileged.UndoEntry,
+    ): JSONObject? {
+        val target = entry.target
+        fun packageName(field: String): String? =
+            target.optString(field).takeIf {
+                DikcizBridges.isPackageName(it)
+            }
+        return when (entry.operation) {
+            DikcizPrivileged.TYPE_APP_STATE -> {
+                val enabled = entry.before.opt("enabled") as? Boolean
+                    ?: return null
+                JSONObject()
+                    .put("packageName", packageName("packageName")
+                        ?: return null)
+                    .put("action", if (enabled) "enable" else "disable")
+            }
+            DikcizPrivileged.TYPE_PERMISSION -> {
+                val permission = target.optString("permission")
+                if (!DikcizPrivileged.isPermissionName(permission)) {
+                    return null
+                }
+                val granted = entry.before.opt("granted") as? Boolean
+                    ?: return null
+                JSONObject()
+                    .put("packageName", packageName("packageName")
+                        ?: return null)
+                    .put("permission", permission)
+                    .put("action", if (granted) "grant" else "revoke")
+            }
+            DikcizPrivileged.TYPE_APPOPS -> {
+                val op = target.optString("op")
+                val mode = entry.before.optString("mode")
+                if (op !in DikcizPrivilegedAllowlist.APPOPS ||
+                    mode !in DikcizPrivilegedAllowlist.APPOP_MODES
+                ) {
+                    return null
+                }
+                JSONObject()
+                    .put("packageName", packageName("packageName")
+                        ?: return null)
+                    .put("op", op).put("mode", mode)
+            }
+            DikcizPrivileged.TYPE_ROLE -> {
+                val role = target.optString("role")
+                if (role !in DikcizPrivilegedAllowlist.ROLES) {
+                    return null
+                }
+                JSONObject().put("role", role)
+                    .put("packageName", packageName("previousHolder")
+                        ?: return null)
+            }
+            DikcizPrivileged.TYPE_SETTING -> {
+                val settingId = target.optString("settingId")
+                val stored = entry.before.optString("storedValue")
+                    .takeIf { it.isNotEmpty() } ?: return null
+                val value = DikcizPrivilegedAllowlist
+                    .settingValueFromStored(settingId, stored)
+                    ?: return null
+                if (DikcizPrivilegedAllowlist
+                        .validateSettingValue(settingId, value) != null
+                ) {
+                    return null
+                }
+                JSONObject().put("settingId", settingId)
+                    .put("value", value)
+            }
+            else -> null
+        }
+    }
+
+    /**
+     * Handler-level forward checks for an undo restore, in the
+     * forward handlers' order: own/critical-package floors and
+     * dimensional enrolment for the restore target. Selector and
+     * policy checks run through the actor pipeline on
+     * [undoForwardRequest]; confirmation and caps are spent in
+     * [applyUndo] after the CAS precondition holds, so a conflict
+     * burns neither. Throws exactly as the forward call would.
+     */
+    internal fun requireUndoForwardTarget(
+        entry: DikcizPrivileged.UndoEntry,
+        request: JSONObject,
+    ) {
+        when (entry.operation) {
+            DikcizPrivileged.TYPE_APP_STATE -> {
+                val packageName = request.getString("packageName")
+                requireTargetPackage(
+                    packageName,
+                    destructive =
+                        request.getString("action") != "enable",
+                )
+                DikcizPrivileged.requireEnrolled(packageName, "appState")
+            }
+            DikcizPrivileged.TYPE_PERMISSION -> {
+                val packageName = request.getString("packageName")
+                requireTargetPackage(packageName, destructive = true)
+                DikcizPrivileged.requireEnrolled(
+                    packageName, "permission",
+                    request.getString("permission"),
+                )
+            }
+            DikcizPrivileged.TYPE_APPOPS -> {
+                val packageName = request.getString("packageName")
+                requireTargetPackage(packageName, destructive = true)
+                DikcizPrivileged.requireEnrolled(
+                    packageName, "appops", request.getString("op"),
+                )
+            }
+            DikcizPrivileged.TYPE_ROLE -> {
+                // The restore target is the previous holder; its
+                // enrolment is what the forward role call checks.
+                val packageName = request.getString("packageName")
+                requireTargetPackage(packageName, destructive = true)
+                DikcizPrivileged.requireEnrolled(
+                    packageName, "role", request.getString("role"),
+                )
+            }
+            DikcizPrivileged.TYPE_SETTING -> Unit
+            else -> DikcizNativeCommands.invalid("unknown undo domain")
+        }
+    }
+
+    /**
+     * Destructive cap class the forward restore would spend, or
+     * null for a plain hourly-cap write. Pure for unit tests.
+     */
+    internal fun undoCapClass(
+        entry: DikcizPrivileged.UndoEntry,
+        request: JSONObject,
+    ): String? = when {
+        entry.operation == DikcizPrivileged.TYPE_APP_STATE &&
+            request.optString("action") == "disable" -> "disable"
+        entry.operation == DikcizPrivileged.TYPE_PERMISSION &&
+            request.optString("action") == "grant" ->
+            "permissionGrant"
+        else -> null
+    }
+
+    /**
+     * Per-call phone confirmation the forward restore would need,
+     * with the forward call's exact digest and summary so the
+     * owner approves the same operation and the retrying undoApply
+     * claims it once. Null when the forward call needs none.
+     */
+    private fun undoConfirmation(
+        context: Context,
+        entry: DikcizPrivileged.UndoEntry,
+        request: JSONObject,
+    ): Pair<String, String>? = undoConfirmationPlan(
+        entry, request,
+        isLauncherImeOrTelephony = entry.operation ==
+            DikcizPrivileged.TYPE_APP_STATE &&
+            isLauncherImeOrTelephony(
+                context, request.optString("packageName"),
+            ),
+    )
+
+    /** Pure confirmation plan for unit tests. */
+    internal fun undoConfirmationPlan(
+        entry: DikcizPrivileged.UndoEntry,
+        request: JSONObject,
+        isLauncherImeOrTelephony: Boolean,
+    ): Pair<String, String>? = when (entry.operation) {
+        DikcizPrivileged.TYPE_APP_STATE -> {
+            val packageName = request.getString("packageName")
+            val action = request.getString("action")
+            if (action == "disable" && isLauncherImeOrTelephony) {
+                digest(listOf("appState", packageName, action)) to
+                    "$action $packageName"
+            } else {
+                null
+            }
+        }
+        DikcizPrivileged.TYPE_PERMISSION -> {
+            val packageName = request.getString("packageName")
+            val permission = request.getString("permission")
+            if (request.getString("action") == "grant") {
+                digest(
+                    listOf("permission", packageName, permission, "grant"),
+                ) to "grant $permission to $packageName"
+            } else {
+                null
+            }
+        }
+        DikcizPrivileged.TYPE_ROLE -> {
+            val role = request.getString("role")
+            val packageName = request.getString("packageName")
+            if (role == "home") {
+                digest(listOf("role", role, packageName)) to
+                    "make $packageName the home app"
+            } else {
+                null
+            }
+        }
+        else -> null
+    }
+
+    /** Safe-mode refusal for privileged undo, pure for tests. */
+    internal fun requireUndoNotSafeMode(
+        safeMode: Boolean? = DikcizRuntimeState.safeMode,
+    ) {
+        if (safeMode == true) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Safe mode blocks privileged undo; restart normally " +
+                    "before restoring privileged state",
+            )
+        }
+    }
+
+    /**
      * CAS undo apply (R8): restore only if current == recorded
      * after; otherwise undo_conflict and change nothing. The
      * read-compare-write is not atomic against a third party
      * (documented residual): the post-write re-read verifies and
      * a mismatch is reported, never silently claimed.
+     *
+     * Undo is a forward privileged write, not a bypass around
+     * one (T7 review B1): safe mode refuses it outright (the
+     * config-domain undoApply cell is safe-mode-allowed for
+     * recovery, which must not arm the Shizuku facade), and the
+     * restore re-runs every forward check — gate and
+     * dormant-holder suspension, own/critical floors, dimensional
+     * enrolment, selector grant and policy on the synthesised
+     * forward request, per-call phone confirmation where the
+     * forward call needs it, and the destructive/hourly caps for
+     * the restore's own class. Revoking an enrolment, narrowing
+     * policy, exhausting a cap or disabling the gate therefore
+     * stops a retained undo exactly as it stops the forward call.
      */
     internal fun applyUndo(
         context: Context,
@@ -716,8 +953,20 @@ internal object DikcizPrivilegedExecution {
         actor: DikcizActor?,
         expectedCurrentRevision: String,
     ): JSONObject {
+        requireUndoNotSafeMode()
+        val origin = actor ?: throw DikcizAutomationRequestException(
+            DikcizActorPipeline.ERROR_DENIED,
+            "Privileged undo requires an actor",
+        )
         DikcizPrivileged.attach(context)
-        DikcizPrivileged.requireShizuku(actor)
+        DikcizPrivileged.requireShizuku(origin)
+        val forward = undoForwardRequest(entry)
+            ?: throw DikcizAutomationRequestException(
+                "undo_unavailable",
+                "Retained privileged undo entry does not describe " +
+                    "an allowlisted forward operation",
+            )
+        requireUndoForwardTarget(entry, forward)
         val live = liveState(context, entry)
             ?: throw DikcizAutomationRequestException(
                 "undo_unavailable",
@@ -734,33 +983,40 @@ internal object DikcizPrivilegedExecution {
                     "after-state; nothing was changed",
             )
         }
-        DikcizPrivileged.spendWrite(null)
+        // Selector grant + policy (rate/confirmation/dry-run) on
+        // the forward request, committing under a fresh execution
+        // identity: a holder whose grant was narrowed to another
+        // action/package, or a policy rule naming this target,
+        // denies the restore even though undoApply itself passed.
+        DikcizActorPipeline.requireInnerCommand(
+            origin, entry.operation, forward,
+            executionId = DikcizActorPipeline.newExecutionId(),
+        )
+        undoConfirmation(context, entry, forward)?.let {
+            (confirmationDigest, summary) ->
+            DikcizPrivileged.requireConfirmation(
+                origin, confirmationDigest, summary,
+            )
+        }
+        DikcizPrivileged.spendWrite(undoCapClass(entry, forward))
         val target = entry.target
         when (entry.operation) {
             DikcizPrivileged.TYPE_APP_STATE ->
                 DikcizShizukuClient.appState(
                     context, target.getString("packageName"),
-                    if (entry.before.optBoolean("enabled")) {
-                        "enable"
-                    } else {
-                        "disable"
-                    },
+                    forward.getString("action"),
                 )
             DikcizPrivileged.TYPE_PERMISSION ->
                 DikcizShizukuClient.permission(
                     context, target.getString("packageName"),
                     target.getString("permission"),
-                    if (entry.before.optBoolean("granted")) {
-                        "grant"
-                    } else {
-                        "revoke"
-                    },
+                    forward.getString("action"),
                 )
             DikcizPrivileged.TYPE_APPOPS ->
                 DikcizShizukuClient.appops(
                     context, target.getString("packageName"),
                     target.getString("op"),
-                    entry.before.getString("mode"),
+                    forward.getString("mode"),
                 )
             DikcizPrivileged.TYPE_ROLE ->
                 DikcizShizukuClient.role(

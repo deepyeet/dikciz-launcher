@@ -13,6 +13,19 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 
+/**
+ * Bounded camera/display frame streams. Sessions are actor-bound
+ * (T7 review B2): only the starting actor (or the owner) may
+ * list, read, stop or forget a stream — a retained stream ID is
+ * not authority, and owner-started unmasked frames never become
+ * readable by another holder of the stream grants. Display
+ * streams additionally run through the accessibility second
+ * gate and dormant-holder suspension at start, on every produced
+ * frame (the producer thread carries the starter actor
+ * explicitly), and again when retained frames are read, so
+ * closing the gate stops both capture and disclosure. Camera
+ * streams have no second gate.
+ */
 internal object DikcizImageStreams {
     const val TYPE_START = "imageStreamStart"
     const val TYPE_READ = "imageStreamRead"
@@ -26,9 +39,16 @@ internal object DikcizImageStreams {
     private val streams = linkedMapOf<String, Session>()
     private val IDS = Regex("[a-f0-9-]{36}")
 
-    private class Session(val context: Context, val request: JSONObject) {
+    private class Session(
+        val context: Context,
+        val request: JSONObject,
+        val actor: DikcizActor?,
+    ) {
         val id = UUID.randomUUID().toString()
         val source = request.getString("source")
+
+        /** Stable identity of the starting actor, for binding. */
+        val actorKey: String? = actor?.policyKey
 
         /**
          * Display frames mask the dock row unless the actor that
@@ -36,17 +56,14 @@ internal object DikcizImageStreams {
          * displayScreenshot. Captured at start: the producer thread
          * has no actor context of its own.
          */
-        val maskDock = !DikcizActorPipeline.mayReadUsage(DikcizActorContext.current())
+        val maskDock = !DikcizActorPipeline.mayReadUsage(actor)
         // Display frames render every actor's cards together:
         // owner-only unmasked, like displayScreenshot.
         val maskAgentCards =
-            !DikcizActorPipeline.mayReadAgentCardsOnScreen(
-                DikcizActorContext.current(),
-            )
+            !DikcizActorPipeline.mayReadAgentCardsOnScreen(actor)
         // Hidden-app pixels mask unless the starting actor held
         // hidden authority (the one predicate).
-        val maskHidden =
-            !DikcizActorPipeline.maySeeHidden(DikcizActorContext.current())
+        val maskHidden = !DikcizActorPipeline.maySeeHidden(actor)
         val started = SystemClock.elapsedRealtime()
         val ready = CountDownLatch(1)
         val replay = DikcizBoundedReplay(request.optInt("bufferBytes", 1048576), request.optInt("maximumEvents", 16))
@@ -63,20 +80,59 @@ internal object DikcizImageStreams {
             .put("frameIntervalMilliseconds", request.optLong("frameIntervalMilliseconds", 1000))
     }
 
-    fun execute(context: Context, type: String, request: JSONObject): JSONObject {
-        if (type == TYPE_START) return start(context.applicationContext, request)
+    /**
+     * Whether [actor] may see or act on a session started by
+     * [actorKey]: the owner, or the starting actor itself (policy
+     * identity, so wrappers of the same holder match and a fresh
+     * wrapper id does not). Another actor's stream reads as
+     * not-found. Pure for tests.
+     */
+    internal fun visibleTo(
+        actorKey: String?,
+        actor: DikcizActor?,
+    ): Boolean = actor?.effective?.isOwner == true ||
+        (actorKey != null && actorKey == actor?.policyKey) ||
+        (actorKey == null && actor == null)
+
+    fun execute(
+        context: Context,
+        type: String,
+        request: JSONObject,
+        actor: DikcizActor? = DikcizActorContext.current(),
+    ): JSONObject {
+        if (type == TYPE_START) {
+            return start(context.applicationContext, request, actor)
+        }
         val session = synchronized(this) {
             prune()
-            if (type == TYPE_LIST) return DikcizNativeCommands.page(streams.values.toList(), request, Session::metadata).put("total", streams.size)
+            if (type == TYPE_LIST) {
+                val visible = streams.values.filter {
+                    visibleTo(it.actorKey, actor)
+                }
+                return DikcizNativeCommands.page(
+                    visible, request, Session::metadata,
+                ).put("total", visible.size)
+            }
             val id = request.getString("streamId")
             if (!IDS.matches(id)) DikcizNativeCommands.invalid("Invalid image stream ID")
-            streams[id] ?: DikcizNativeCommands.failure("image_stream_not_found", "No retained visual stream")
+            streams[id]?.takeIf { visibleTo(it.actorKey, actor) }
+                ?: DikcizNativeCommands.failure("image_stream_not_found", "No retained visual stream")
         }
         return when (type) {
-            TYPE_READ -> session.replay.read(request.optLong("cursor", 0), request.optInt("limit", 1), request.optLong("waitMilliseconds", 0))
-                .put("streamId", session.id).put("source", session.source).put("state", session.state)
-                .put("active", session.finishedAt == 0L).put("error", session.error ?: JSONObject.NULL)
-                .put("hardwareReleaseConfirmed", session.hardwareReleased())
+            TYPE_READ -> {
+                // Retained display frames recheck the second
+                // gate and dormant suspension for the reader:
+                // closing the gate after capture ends disclosure,
+                // not only production.
+                if (session.source == "display") {
+                    DikcizPrivileged.attach(context)
+                    DikcizPrivileged.requireAccessibility(actor)
+                }
+                session.replay.read(request.optLong("cursor", 0), request.optInt("limit", 1), request.optLong("waitMilliseconds", 0))
+                    .put("streamId", session.id).put("source", session.source).put("state", session.state)
+                    .put("active", session.finishedAt == 0L).put("error", session.error ?: JSONObject.NULL)
+                    .put("hardwareReleaseConfirmed", session.hardwareReleased())
+            }
             TYPE_STOP -> {
                 stopFromOwner(session.id)
                 session.thread?.join(CLEANUP_MILLISECONDS)
@@ -91,7 +147,11 @@ internal object DikcizImageStreams {
         }
     }
 
-    private fun start(context: Context, request: JSONObject): JSONObject {
+    private fun start(
+        context: Context,
+        request: JSONObject,
+        actor: DikcizActor?,
+    ): JSONObject {
         val source = request.getString("source")
         if (source !in setOf("camera", "display")) DikcizNativeCommands.invalid("Choose camera or display")
         val foreground = ActivityManager.RunningAppProcessInfo()
@@ -108,14 +168,22 @@ internal object DikcizImageStreams {
             DikcizNativeCommands.failure("capture_notifications_blocked", "Enable Frecency live capture notifications so the owner Stop action remains available")
         }
         if (source == "camera") DikcizNativeCommands.requirePermission(context, Manifest.permission.CAMERA, "cameraAndMicrophone")
-        else if (!DikcizAccessibilityAutomation.isEnabled(context)) {
-            DikcizNativeCommands.failure("accessibility_not_enabled", "Enable Frecency Accessibility before display streaming")
+        else {
+            // Display capture is accessibility surface: the
+            // phone-only second gate and dormant-holder
+            // suspension apply at start, not only per frame.
+            DikcizPrivileged.attach(context)
+            DikcizPrivileged.requireAccessibility(actor)
+            if (!DikcizAccessibilityAutomation.isEnabled(context)) {
+                DikcizNativeCommands.failure("accessibility_not_enabled", "Enable Frecency Accessibility before display streaming")
+            }
         }
         val session = synchronized(this) {
             prune()
             if (streams.values.any { it.finishedAt == 0L }) DikcizNativeCommands.failure("hardware_busy", "Stop the active visual stream first")
             while (streams.size >= MAXIMUM_STREAMS) streams.remove(streams.keys.first())
-            Session(context, JSONObject(request.toString())).also { streams[it.id] = it }
+            Session(context, JSONObject(request.toString()), actor)
+                .also { streams[it.id] = it }
         }
         try {
             DikcizImageCaptureService.start(context, session.id, source == "camera")
@@ -195,6 +263,11 @@ internal object DikcizImageStreams {
                         maskDock = session.maskDock,
                         maskAgentCards = session.maskAgentCards,
                         maskHidden = session.maskHidden,
+                        // The producer thread has no actor context;
+                        // the starter actor rides explicitly so the
+                        // gate/dormant recheck in screenshot() binds
+                        // to the holder, never to nobody.
+                        actor = session.actor,
                     )
                 val scale = minOf(1.0, maximum.toDouble() / maxOf(original.width, original.height))
                 var image = if (scale < 1.0) Bitmap.createScaledBitmap(original,
@@ -255,19 +328,19 @@ internal object DikcizImageStreams {
     private val ID_FIELD = mapOf("streamId" to text(36))
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(TYPE_START, "dikciz_image_stream_start",
-            "Start bounded camera JPEG preview or Accessibility display frames with an owner Stop notification. Requires source camera/display and foreground startup. A persistent camera session is reused; display follows Android screenshot limits and secure-window restrictions. Poll imageStreamRead for actual frames/errors. Requires the matching explicit operation grant for scoped remote clients.",
+            "Start bounded camera JPEG preview or Accessibility display frames with an owner Stop notification. Requires source camera/display and foreground startup. A persistent camera session is reused; display follows Android screenshot limits and secure-window restrictions, and needs the phone-only accessibility second gate. Streams are actor-bound: only the starter or owner may read/stop/forget them. Poll imageStreamRead for actual frames/errors. Requires the matching explicit operation grant for scoped remote clients.",
             mapOf("source" to text(16).put("enum", org.json.JSONArray(listOf("camera", "display"))), "cameraId" to text(128),
                 "maxDimension" to integer(320, 1280).put("default", 640), "frameIntervalMilliseconds" to integer(500, 10000).put("default", 1000),
                 "maximumDurationMilliseconds" to integer(1000, 3600000).put("default", 60000),
                 "bufferBytes" to integer(262144, 8388608).put("default", 1048576), "maximumEvents" to integer(1, 64).put("default", 16),
                 "startupTimeoutMilliseconds" to integer(1000, 30000).put("default", 10000)), setOf("source"), readOnly = false),
         DikcizNativeCommands.Definition(TYPE_READ, "dikciz_image_stream_read",
-            "Read complete bounded JPEG frames by exclusive cursor, with replay loss and actual terminal/hardware-cleanup state. No capture is started. Frames stay in process memory for five minutes after completion. Requires the matching explicit operation grant for scoped remote clients.",
+            "Read complete bounded JPEG frames by exclusive cursor, with replay loss and actual terminal/hardware-cleanup state. No capture is started. Frames stay in process memory for five minutes after completion. Actor-bound (starter or owner only); retained display frames recheck the accessibility second gate. Requires the matching explicit operation grant for scoped remote clients.",
             ID_FIELD + mapOf("cursor" to integer(0, 9007199254740991), "limit" to integer(1, 200).put("default", 1), "waitMilliseconds" to integer(0, 30000)),
             setOf("streamId")),
         DikcizNativeCommands.Definition(TYPE_STOP, "dikciz_image_stream_stop", "Stop one live visual stream, close its camera session and read hardwareReleaseConfirmed. Completed frames remain until forgotten or retention expiry.",
             ID_FIELD, setOf("streamId"), readOnly = false),
-        DikcizNativeCommands.Definition(TYPE_LIST, "dikciz_image_streams_list", "List retained visual stream metadata without frame payloads.",
+        DikcizNativeCommands.Definition(TYPE_LIST, "dikciz_image_streams_list", "List your retained visual stream metadata without frame payloads (owner sees all).",
             mapOf("limit" to integer(1, 200), "offset" to integer(0, 1000000))),
         DikcizNativeCommands.Definition(TYPE_FORGET, "dikciz_image_stream_forget", "Discard one finished visual stream and its retained images. Stop active capture first.",
             ID_FIELD, setOf("streamId"), readOnly = false),

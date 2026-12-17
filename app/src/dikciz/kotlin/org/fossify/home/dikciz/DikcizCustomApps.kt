@@ -737,7 +737,17 @@ internal object DikcizCustomApps {
                 }
                 if (ready.isEmpty()) continue
                 val app = store.read(id)
-                if (isEnabled(context, app)) {
+                // Privileged-bridge events recheck the second
+                // gate for placed content too (T7 review B2);
+                // custom apps hold no hidden authority.
+                val appActor = DikcizActor.customApp(id)
+                DikcizPrivileged.attach(context)
+                if (isEnabled(context, app) &&
+                    DikcizAutomationEventAccess.mayDeliver(
+                        appActor, event,
+                        DikcizHiddenApps.visibleTo(context, appActor),
+                    )
+                ) {
                     ready.forEach { lastDispatch[id + ":" + it.index] = at }
                     // Custom apps hold no content consent either: strip
                     // content fields and action tokens like scripts

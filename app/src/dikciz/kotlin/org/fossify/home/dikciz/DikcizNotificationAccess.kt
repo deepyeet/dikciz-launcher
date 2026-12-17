@@ -54,9 +54,19 @@ internal object DikcizNotificationAccess {
         isOwnerUi(actor) || packageName in
             DikcizPrivileged.notificationPolicy().replyAllowedApps
 
+    /**
+     * Media-allowed, with hidden mode trumping the allowlist:
+     * contradictory policy entries (hidden + media-allowed)
+     * resolve to the more private one on every media surface —
+     * list, control, events and retained replay.
+     */
     fun mediaAllowed(actor: DikcizActor?, packageName: String): Boolean =
-        isOwnerUi(actor) || packageName in
-            DikcizPrivileged.notificationPolicy().mediaAllowedApps
+        isOwnerUi(actor) || (
+            packageName in
+                DikcizPrivileged.notificationPolicy().mediaAllowedApps &&
+                modeFor(actor, packageName) !=
+                DikcizPrivileged.MODE_HIDDEN
+            )
 
     /**
      * One notification as [actor] may see it. Metadata mode
@@ -244,9 +254,16 @@ internal object DikcizNotificationAccess {
             .put("album", metadata(MediaMetadata.METADATA_KEY_ALBUM))
             .put(
                 "durationMilliseconds",
-                controller.metadata
-                    ?.getLong(MediaMetadata.METADATA_KEY_DURATION)
-                    ?: JSONObject.NULL,
+                // Duration is track content: metadata mode
+                // withholds it with title/artist/album, or it
+                // fingerprints the track on its own.
+                if (full) {
+                    controller.metadata
+                        ?.getLong(MediaMetadata.METADATA_KEY_DURATION)
+                        ?: JSONObject.NULL
+                } else {
+                    JSONObject.NULL
+                },
             )
             .put("mode", modeFor(actor, controller.packageName))
     }

@@ -95,8 +95,9 @@ internal class DikcizNotificationListenerService : NotificationListenerService()
         // second gate off, or for hidden-mode apps, no event is
         // dispatched at all.
         DikcizPrivileged.attach(applicationContext)
-        if (!DikcizPrivileged.state().notification.enabled ||
-            DikcizPrivileged.isCorrupt()
+        if (!DikcizPrivileged.gateEnabled(
+                DikcizPrivileged.FEATURE_NOTIFICATION,
+            )
         ) {
             return
         }

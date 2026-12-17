@@ -220,6 +220,52 @@ internal class DikcizAutomationControlPlane(
                 ) {
                     return@runCatching
                 }
+                // Privileged-bridge events recheck the second
+                // gate, dormant-holder suspension and hidden-app
+                // filtering for this subscriber (T7 review B2):
+                // events.read alone never arms a suspended or
+                // gate-closed holder, owner tokens included.
+                val eventType = feedType?.let {
+                    DikcizAutomationEventType.fromPersistedValue(it)
+                }
+                if (eventType != null &&
+                    DikcizAutomationEventAccess.gateFeature(
+                        eventType,
+                    ) != null
+                ) {
+                    val actor = DikcizActor.token(access)
+                    val eventDocument =
+                        fields[EVENT_FIELD_EVENT] as? JSONObject
+                    val packageName = eventDocument
+                        ?.optJSONObject("payload")
+                        ?.optString("packageName")
+                        ?.takeIf { it.isNotEmpty() }
+                    val synthetic = DikcizAutomationEvent(
+                        type = eventType,
+                        source = "live",
+                        timestampMilliseconds =
+                            System.currentTimeMillis(),
+                        coalescingKey = "live",
+                        payload = JSONObject().apply {
+                            packageName?.let {
+                                put("packageName", it)
+                            }
+                        },
+                    )
+                    val context = target.hostContext()
+                    if (context != null) {
+                        DikcizPrivileged.attach(context)
+                    }
+                    val hidden = context?.let {
+                        DikcizHiddenApps.visibleTo(it, actor)
+                    } ?: emptySet()
+                    if (!DikcizAutomationEventAccess.mayDeliver(
+                            actor, synthetic, hidden,
+                        )
+                    ) {
+                        return@runCatching
+                    }
+                }
                 if (!client.sendText(message)) {
                     logger.warn(EVENT_CLIENT_BACKPRESSURE, mapOf(FIELD_CLIENT_ID to client.id))
                 }

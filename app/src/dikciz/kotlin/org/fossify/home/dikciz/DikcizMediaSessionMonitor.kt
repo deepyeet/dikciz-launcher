@@ -73,12 +73,20 @@ internal class DikcizMediaSessionMonitor(
         // owner has not media-allowed, nothing is dispatched;
         // track metadata rides only for full-mode apps.
         DikcizPrivileged.attach(context)
-        if (!DikcizPrivileged.state().notification.enabled ||
-            DikcizPrivileged.isCorrupt()
+        if (!DikcizPrivileged.gateEnabled(
+                DikcizPrivileged.FEATURE_NOTIFICATION,
+            )
         ) {
             return
         }
         val policy = DikcizPrivileged.notificationPolicy()
+        // Hidden mode trumps media-allowed: contradictory policy
+        // entries resolve to the more private one.
+        if (policy.modeFor(controller.packageName) ==
+            DikcizPrivileged.MODE_HIDDEN
+        ) {
+            return
+        }
         if (controller.packageName !in policy.mediaAllowedApps) return
         val full = policy.modeFor(controller.packageName) ==
             DikcizPrivileged.MODE_FULL

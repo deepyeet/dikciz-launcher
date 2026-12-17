@@ -1074,6 +1074,20 @@ internal object DikcizAccessibilityAutomation {
 
     fun recordWindowEvent(context: Context, event: AccessibilityEvent) {
         if (event.eventType !in REPORTED_EVENT_TYPES) return
+        // T7 second gate at the source (review B2), same shape as
+        // the notification listener: Android accessibility enable
+        // alone dispatches nothing — no script, widget, remote or
+        // journal consumer sees window package/class metadata
+        // while the phone-only gate is off or state is corrupt.
+        // Per-holder dormant suspension and hidden-app filtering
+        // recheck at delivery/read time for each receiver.
+        DikcizPrivileged.attach(context)
+        if (!DikcizPrivileged.gateEnabled(
+                DikcizPrivileged.FEATURE_ACCESSIBILITY,
+            )
+        ) {
+            return
+        }
         val packageName = event.packageName?.toString()?.take(MAXIMUM_METADATA_CHARACTERS).orEmpty()
         val className = event.className?.toString()?.take(MAXIMUM_METADATA_CHARACTERS).orEmpty()
         val window = packageName to event.windowId
@@ -1108,7 +1122,16 @@ internal object DikcizAccessibilityAutomation {
         val publish = Runnable {
             previous.pending = null
             previous.lastPublished = SystemClock.uptimeMillis()
-            previous.latest?.let { DikcizAutomationEventBus.enqueue(context, it) }
+            // The gate may have closed during the coalescing
+            // delay; a queued window event must not outlive it.
+            if (DikcizPrivileged.gateEnabled(
+                    DikcizPrivileged.FEATURE_ACCESSIBILITY,
+                )
+            ) {
+                previous.latest?.let {
+                    DikcizAutomationEventBus.enqueue(context, it)
+                }
+            }
             previous.latest = null
         }
         val delay = CONTENT_EVENT_INTERVAL_MILLISECONDS - (now - previous.lastPublished)

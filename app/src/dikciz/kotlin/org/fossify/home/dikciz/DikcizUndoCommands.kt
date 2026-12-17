@@ -70,7 +70,8 @@ internal object DikcizUndoCommands {
             TYPE_UNDO_PREVIEW, "dikciz_undo_preview",
             "Preview restoring one undo entry: structural config diff from current to the pre-image, " +
                 "appliesCleanly/diverged, and the partial-scope notes (runtime state, provider bindings, assets " +
-                "and activations are not restored). Explicit command.undoPreview grant only.",
+                "and activations are not restored). Privileged-domain entries preview through the Shizuku gate " +
+                "and enrolment checks and report mayApply. Explicit command.undoPreview grant only.",
             mapOf("undoId" to text(36), "includeSource" to bool()),
             setOf("undoId"),
         ),
@@ -79,7 +80,9 @@ internal object DikcizUndoCommands {
             "Apply one undo entry. Requires confirm=true and expectedCurrentRevision (mandatory CAS: the " +
                 "structural revision you previewed against). The undo is itself journaled, so it can be undone. " +
                 "Restoring scripts/automation/unknown namespaces requires owner or config authority. Restored " +
-                "units stay inactive unless already pinned. Explicit command.undoApply grant only.",
+                "units stay inactive unless already pinned. Privileged-domain entries restore through the " +
+                "forward operation's gate, enrolment, selector, policy, confirmation and cap checks and are " +
+                "refused in safe mode. Explicit command.undoApply grant only.",
             mapOf(
                 "undoId" to text(36),
                 "confirm" to bool(),
@@ -355,6 +358,18 @@ internal object DikcizUndoCommands {
     private fun undoPreview(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject {
         privilegedEntry(context, request.getString("undoId"), actor)
             ?.let { entry ->
+                // Preview is a privileged state read: gate,
+                // dormant suspension and enrolment apply exactly
+                // as for privilegedState, so a retained entry
+                // cannot be used to probe live state after the
+                // gate closes or the target is unenrolled.
+                DikcizPrivileged.requireShizuku(actor)
+                val forward = DikcizPrivilegedExecution
+                    .undoForwardRequest(entry)
+                if (forward != null) {
+                    DikcizPrivilegedExecution
+                        .requireUndoForwardTarget(entry, forward)
+                }
                 val live = DikcizPrivilegedExecution
                     .liveState(context, entry)
                 val currentRevision = live?.let { entry.revisionOf(it) }
@@ -375,6 +390,19 @@ internal object DikcizUndoCommands {
                         "diverged",
                         currentRevision !=
                             entry.revisionOf(entry.after),
+                    )
+                    .put(
+                        "mayApply",
+                        forward != null &&
+                            DikcizRuntimeState.safeMode != true &&
+                            (isOwner(actor) ||
+                                entry.actorLabel ==
+                                actor?.effective?.label) &&
+                            actor?.effective?.let { effective ->
+                                DikcizActorPipeline.allowsCommand(
+                                    effective, entry.operation, forward,
+                                )
+                            } == true,
                     )
                     .put("scopeNotes", scopeNotes())
             }
@@ -412,20 +440,19 @@ internal object DikcizUndoCommands {
         privilegedEntry(context, request.getString("undoId"), actor)
             ?.let { entry ->
                 // Privileged undo authority: owner, or the entry's
-                // own actor still holding the operation grant.
+                // own actor. The forward operation's selector
+                // grant and policy are rechecked inside applyUndo
+                // on the synthesised forward request (a null-request
+                // probe here could not see the action/package
+                // selectors); enrolment, confirmation and caps
+                // likewise run there.
                 val ownEntry =
                     entry.actorLabel == actor?.effective?.label
-                val operationGrant = actor?.effective?.let {
-                    DikcizActorPipeline.allowsCommand(
-                        it, entry.operation, null,
-                    )
-                } == true
-                if (!isOwner(actor) && !(ownEntry && operationGrant)) {
+                if (!isOwner(actor) && !ownEntry) {
                     throw DikcizAutomationRequestException(
                         "undo_privilege_denied",
-                        "Privileged undo requires the owner, or the " +
-                            "entry's actor still holding the " +
-                            "operation grant",
+                        "Privileged undo requires the owner or the " +
+                            "entry's own actor",
                     )
                 }
                 return DikcizPrivilegedExecution.applyUndo(

@@ -207,6 +207,16 @@ class DikcizT3ReReviewTest {
 
     @Test
     fun snapshotCountsNullWhenHiddenNotInTruncatedDetail() {
+        // Notification section rechecks the second gate on
+        // read (T7 review B2); this test is about count nulling
+        // under an open gate.
+        DikcizPrivileged.resetForTest(
+            DikcizPrivileged.State(
+                notification = DikcizPrivileged.GateState(
+                    enabled = true, epoch = 0,
+                ),
+            ),
+        )
         // Count fixture: the hidden package is absent from the
         // truncated detail (not in the newest-20 recentlyInstalled,
         // notifications beyond the byPackage top-50), yet both

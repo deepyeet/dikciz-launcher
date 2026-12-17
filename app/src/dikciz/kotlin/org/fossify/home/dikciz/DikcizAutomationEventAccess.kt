@@ -9,8 +9,80 @@ import org.json.JSONObject
  * fields reach the script only when the policy also grants the content
  * capability. Without it the script receives a copy of the payload with those
  * fields removed.
+ *
+ * Privileged-bridge events (T7 review B2) additionally recheck the
+ * second gate and dormant-holder suspension for the receiving
+ * actor at delivery time, and a hidden app's package never
+ * reaches an actor without hidden authority: the source-side gate
+ * check that admitted the event into the bus says nothing about
+ * this receiver, and the gate may have closed since enqueue.
  */
 internal object DikcizAutomationEventAccess {
+    /** Second-gate feature an event type belongs to, if any. */
+    fun gateFeature(type: DikcizAutomationEventType): String? =
+        when (type) {
+            DikcizAutomationEventType.AccessibilityWindow,
+            DikcizAutomationEventType.AccessibilityServiceState ->
+                DikcizPrivileged.FEATURE_ACCESSIBILITY
+            DikcizAutomationEventType.NotificationPosted,
+            DikcizAutomationEventType.NotificationRemoved,
+            DikcizAutomationEventType.MediaSession ->
+                DikcizPrivileged.FEATURE_NOTIFICATION
+            else -> null
+        }
+
+    /** Package an event payload names, if any. */
+    fun eventPackage(event: DikcizAutomationEvent): String? =
+        event.payload.optString("packageName").takeIf {
+            it.isNotEmpty()
+        }
+
+    /**
+     * Whether [actor] may receive [event] now: the event's second
+     * gate (dormant suspension included) plus hidden-app
+     * filtering. [hiddenPackages] is the hide list as it applies
+     * to this actor (empty when the actor holds hidden
+     * authority); notification/media events for a hidden-mode
+     * policy app are likewise withheld from non-owner-UI actors,
+     * and media events only for media-allowed apps, matching the
+     * source dispatch policy at delivery time.
+     */
+    fun mayDeliver(
+        actor: DikcizActor?,
+        event: DikcizAutomationEvent,
+        hiddenPackages: Set<String>,
+    ): Boolean {
+        when (gateFeature(event.type)) {
+            DikcizPrivileged.FEATURE_ACCESSIBILITY ->
+                if (!DikcizPrivileged.accessibilityAllowed(actor)) {
+                    return false
+                }
+            DikcizPrivileged.FEATURE_NOTIFICATION ->
+                if (!DikcizPrivileged.notificationAllowed(actor)) {
+                    return false
+                }
+        }
+        val packageName = eventPackage(event) ?: return true
+        if (packageName in hiddenPackages) return false
+        if (event.type in setOf(
+                DikcizAutomationEventType.NotificationPosted,
+                DikcizAutomationEventType.NotificationRemoved,
+                DikcizAutomationEventType.MediaSession,
+            ) &&
+            DikcizNotificationAccess.modeFor(actor, packageName) ==
+            DikcizPrivileged.MODE_HIDDEN
+        ) {
+            return false
+        }
+        if (event.type ==
+            DikcizAutomationEventType.MediaSession &&
+            !DikcizNotificationAccess.mediaAllowed(actor, packageName)
+        ) {
+            return false
+        }
+        return true
+    }
+
     fun allowsDelivery(
         policy: DikcizAutomationPolicy,
         event: DikcizAutomationEvent,
@@ -68,6 +140,7 @@ internal object DikcizAutomationEventAccess {
     private const val PAYLOAD_TEXT = "text"
     private const val PAYLOAD_TEXT_TRUNCATED = "textTruncated"
     private const val PAYLOAD_TITLE = "title"
+    private const val PAYLOAD_DURATION = "durationMilliseconds"
 
     private val NOTIFICATION_CONTENT = ContentRule(
         DikcizAutomationCapability.NotificationsContent,
@@ -85,7 +158,13 @@ internal object DikcizAutomationEventAccess {
         ),
         DikcizAutomationEventType.MediaSession to ContentRule(
             DikcizAutomationCapability.MediaSessionsContent,
-            setOf(PAYLOAD_TITLE, PAYLOAD_ARTIST, PAYLOAD_ALBUM),
+            // Duration is track content, not metadata: it
+            // fingerprints the track even with title/artist/album
+            // stripped.
+            setOf(
+                PAYLOAD_TITLE, PAYLOAD_ARTIST, PAYLOAD_ALBUM,
+                PAYLOAD_DURATION,
+            ),
         ),
         DikcizAutomationEventType.NotificationPosted to NOTIFICATION_CONTENT,
         DikcizAutomationEventType.NotificationRemoved to NOTIFICATION_CONTENT,

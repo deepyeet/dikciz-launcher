@@ -435,7 +435,17 @@ compartments as the primary surface.
   Downgrade residual: older builds ignore the state and do not
   declare the components; re-upgrade finds epochs intact.
   Privileged undo read-compare-write is not atomic against a
-  third party; post-write re-read reports divergence.
+  third party; post-write re-read reports divergence. Undo
+  restores run through the forward operation's enrolment,
+  selector, policy, confirmation and cap-class checks (0.47.1)
+  and are refused in safe mode. Gate+dormant state is rechecked
+  at delivery/read time, not only at admission: accessibility
+  window events, image streams (actor-bound), state-snapshot
+  notifications/foreground and retained event replay all
+  collapse or withhold when the gate closes, the holder is
+  dormant, or the package is hidden/policy-hidden; hidden
+  notification mode trumps media-allowed, and track duration is
+  media content, never metadata.
 
 ## Bundled defaults
 - Starter home: one page, quick-apps search + most-used-apps.

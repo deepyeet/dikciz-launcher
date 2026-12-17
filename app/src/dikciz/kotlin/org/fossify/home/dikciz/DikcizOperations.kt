@@ -204,7 +204,7 @@ internal object DikcizOperations {
     @Synchronized
     fun execute(type: String, request: JSONObject, actor: DikcizActor? = null): JSONObject = when (type) {
         TYPE_READ -> read(request)
-        TYPE_RESOURCES -> resources()
+        TYPE_RESOURCES -> resources(actor)
         TYPE_CONTROL -> control(request, actor)
         TYPE_CANCEL -> {
             val id = request.getString("activityId")
@@ -463,7 +463,7 @@ internal object DikcizOperations {
         return result
     }
 
-    private fun resources(): JSONObject {
+    private fun resources(actor: DikcizActor? = null): JSONObject {
         val actors = JSONArray()
         database().rawQuery("""SELECT actor, COUNT(*), SUM(duration), SUM(cpu),
             SUM(CASE WHEN outcome = 'running' THEN 1 ELSE 0 END)
@@ -499,7 +499,7 @@ internal object DikcizOperations {
         return JSONObject().put("scripts", scripts).put("widgets", widgets)
             .put("inactiveUnits", JSONArray(inactive.map { it.key }))
             .put("inactiveUnitDetails", JSONArray(inactive.map { it.toJson() }))
-            .put("imageStreams", DikcizImageStreams.execute(requireNotNull(application), DikcizImageStreams.TYPE_LIST, JSONObject()))
+            .put("imageStreams", DikcizImageStreams.execute(requireNotNull(application), DikcizImageStreams.TYPE_LIST, JSONObject(), actor))
             .put("process", requireNotNull(metrics).read()).put("actors", actors)
             .put("uidReceivedBytes", TrafficStats.getUidRxBytes(uid)).put("uidSentBytes", TrafficStats.getUidTxBytes(uid))
             .put("networkScope", "android_uid_since_boot")

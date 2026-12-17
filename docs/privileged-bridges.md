@@ -121,7 +121,18 @@ after-state, apply fails with `undo_conflict` and changes
 nothing. The read-compare-write is not atomic against a third
 party changing state mid-apply; the post-write re-read reports
 divergence but a transient overwrite cannot be prevented.
-`forceStop` and `clearData` are explicitly non-undoable.
+`forceStop` and `clearData` are explicitly non-undoable. Undo is
+not a bypass around the forward checks (0.47.1): the restore is
+synthesized as the forward request that would produce the
+recorded before-state and must pass enrolment and
+critical/own-package floors for the restore target, the selector
+grant and policy rules for that forward operation, per-call
+phone confirmation where the forward call would require it, and
+the matching cap class (a restore that disables spends the daily
+disable cap; a restore that grants spends the permission-grant
+cap). A revoke-only holder therefore cannot undo a revoke back
+into a grant. Tampered or non-allowlisted retained entries fail
+closed, and privileged undo is refused in safe mode.
 
 Grants (G1): one new read bundle, `privileged.read`
 (`dikciz_shizuku_status`, `dikciz_privileged_state`). Writes are

@@ -772,6 +772,45 @@ internal object DikcizPrivileged {
     fun notificationPolicy(): NotificationPolicy =
         state().notificationPolicy
 
+    /**
+     * Non-throwing gate probes for surfaces that collapse or omit
+     * instead of failing the whole call (snapshot sections, event
+     * delivery, retained replay): exactly [requireAccessibility] /
+     * [requireNotification] / [requireShizuku], dormant-holder
+     * suspension and corrupt-state failure included, so no surface
+     * re-derives a weaker enabled-only check.
+     */
+    fun accessibilityAllowed(actor: DikcizActor?): Boolean = try {
+        requireAccessibility(actor)
+        true
+    } catch (_: DikcizAutomationRequestException) {
+        false
+    }
+
+    fun notificationAllowed(actor: DikcizActor?): Boolean = try {
+        requireNotification(actor)
+        true
+    } catch (_: DikcizAutomationRequestException) {
+        false
+    }
+
+    fun shizukuAllowed(actor: DikcizActor?): Boolean = try {
+        requireShizuku(actor)
+        true
+    } catch (_: DikcizAutomationRequestException) {
+        false
+    }
+
+    /**
+     * Source-side gate state for producers with no actor (the
+     * accessibility/notification/media event sources): a disabled
+     * or corrupt gate dispatches nothing at all. Per-holder
+     * dormant suspension is rechecked at delivery/read time with
+     * the receiving actor.
+     */
+    fun gateEnabled(feature: String): Boolean =
+        !isCorrupt() && state().gate(feature).enabled
+
     // ---- enrolment / caps / confirmation ---------------------------
 
     val OPERATION_CLASSES = setOf(

@@ -98,11 +98,11 @@ internal class DikcizNativeData(
                 in DikcizVision.TYPES -> DikcizVision.execute(context, command.type, command.request)
                 in DikcizDeviceConnections.TYPES -> DikcizDeviceConnections.execute(DikcizForegroundActivity.current(context) ?: context, logger, command.type, command.request, command.autoRequestPermissions)
                 in DikcizJourneys.TYPES -> DikcizJourneys.execute(context, command.type, command.request)
-                in DikcizImageStreams.TYPES -> DikcizImageStreams.execute(context, command.type, command.request)
+                in DikcizImageStreams.TYPES -> DikcizImageStreams.execute(context, command.type, command.request, command.actor)
                 in DikcizSpeechStreams.TYPES -> DikcizSpeechStreams.execute(context, speechRecognition, command.type, command.request)
                 in DikcizBackups.TYPES -> DikcizBackups.execute(context, command.type, command.request, command.actor)
                 in DikcizAutomationRules.TYPES -> DikcizAutomationRules.execute(context, command.type, command.request, command.actor)
-                in DikcizAutomationDebugger.TYPES -> DikcizAutomationDebugger.execute(context, command.type, command.request)
+                in DikcizAutomationDebugger.TYPES -> DikcizAutomationDebugger.execute(context, command.type, command.request, command.actor)
                 in DikcizOperations.TYPES -> DikcizOperations.execute(command.type, command.request, command.actor)
                 DikcizCapabilities.TYPE -> DikcizCapabilities.execute(context, command.actor)
                 in DikcizStateSnapshot.TYPES -> DikcizStateSnapshot.execute(context, command.type, command.request, command.actor)
@@ -281,9 +281,16 @@ internal class DikcizNativeData(
         DikcizPrivileged.attach(context)
         DikcizPrivileged.requireNotification(actor)
         requireNotificationAccess()
+        // Hidden apps leave the media list like every other
+        // hidden surface; hidden-mode policy trumps
+        // media-allowed inside mediaAllowed.
+        val hidden = DikcizHiddenApps.visibleTo(context, actor)
         val controllers = DikcizNotificationAccess.mediaControllers(context)
             .filter {
-                DikcizNotificationAccess.mediaAllowed(actor, it.packageName)
+                it.packageName !in hidden &&
+                    DikcizNotificationAccess.mediaAllowed(
+                        actor, it.packageName,
+                    )
             }
         val items = controllers.sortedBy { it.packageName }.map { controller ->
             DikcizNotificationAccess.mediaProject(actor, controller)

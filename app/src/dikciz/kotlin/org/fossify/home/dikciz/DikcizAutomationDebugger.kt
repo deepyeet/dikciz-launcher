@@ -87,11 +87,20 @@ internal object DikcizAutomationDebugger {
     fun revision(source: String): String = MessageDigest.getInstance("SHA-256")
         .digest(source.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 
-    fun execute(context: Context, type: String, request: JSONObject): JSONObject {
+    fun execute(
+        context: Context,
+        type: String,
+        request: JSONObject,
+        actor: DikcizActor? = DikcizActorContext.current(),
+    ): JSONObject {
         attach(context)
         if (type == TYPE_HISTORY) return history(request)
-        if (type == TYPE_EVENT) return retainedEvent(context, request.getString("recordId"))
-        return simulate(context, request)
+        if (type == TYPE_EVENT) {
+            return retainedEvent(
+                context, request.getString("recordId"), actor,
+            )
+        }
+        return simulate(context, request, actor)
     }
 
     @Synchronized private fun history(request: JSONObject): JSONObject {
@@ -129,14 +138,27 @@ internal object DikcizAutomationDebugger {
         } finally { db.endTransaction() }
     }
 
-    private fun retainedEvent(context: Context, id: String): JSONObject {
+    private fun retainedEvent(
+        context: Context,
+        id: String,
+        actor: DikcizActor?,
+    ): JSONObject {
         val row = history(JSONObject().put("recordId", id)).getJSONArray("items").optJSONObject(0)
             ?: DikcizNativeCommands.failure("automation_history_missing", "This history record has expired or does not exist")
         if (row.getString("kind") != "event") DikcizNativeCommands.invalid("Choose an event record")
-        return DikcizEventJournal.replay(context, row.getString("journalId"), row.getLong("sequence"))
+        // Retained replay rechecks gate/dormant/hidden for the
+        // requesting actor, never for nobody (T7 review B2).
+        return DikcizEventJournal.replay(
+            context, row.getString("journalId"),
+            row.getLong("sequence"), actor,
+        )
     }
 
-    private fun simulate(context: Context, request: JSONObject): JSONObject {
+    private fun simulate(
+        context: Context,
+        request: JSONObject,
+        actor: DikcizActor?,
+    ): JSONObject {
         val configuration = HomeConfigStore(context).loadOrCreate()
         if (listOf("scriptId", "appId", "source").count(request::has) != 1) DikcizNativeCommands.invalid("Supply exactly one of scriptId, appId or source")
         val script = when {
@@ -150,7 +172,7 @@ internal object DikcizAutomationDebugger {
         }.copy(enabled = true)
         if (request.has("recordId") && request.has("event")) DikcizNativeCommands.invalid("Supply a recorded event or a sample, not both")
         if (!request.has("recordId") && !request.has("event")) DikcizNativeCommands.invalid("Supply recordId or event")
-        val document = if (request.has("recordId")) retainedEvent(context, request.getString("recordId")) else request.getJSONObject("event")
+        val document = if (request.has("recordId")) retainedEvent(context, request.getString("recordId"), actor) else request.getJSONObject("event")
         if (document.keys().asSequence().any { it !in setOf("type", "source", "timestampMilliseconds", "coalescingKey", "payload") } ||
             document.opt("type") !is String || document.has("payload") && document.opt("payload") !is JSONObject ||
             document.has("source") && document.opt("source") !is String || document.has("coalescingKey") && document.opt("coalescingKey") !is String ||

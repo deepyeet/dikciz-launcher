@@ -7,6 +7,13 @@ nav_order: 10
 
 # Changelog
 
+## [0.47.1] - 2026-12-17
+
+### Fixed
+
+- T7 review blockers. Privileged undo no longer bypasses the forward operation's checks: a restore is synthesized as the forward request that would produce the recorded before-state and must pass dimensional enrolment and critical/own-package floors for the restore target, the selector grant and policy rules for that forward operation (a revoke-only holder cannot undo a revoke back into a grant), per-call phone confirmation where the forward call would require it (launcher/IME/telephony disable, permission grant, home role), and the matching daily cap class (disable / permissionGrant) instead of a plain hourly write; tampered or non-allowlisted retained entries fail closed, and privileged undo is refused in safe mode. Gate+dormant rechecks now cover every retained/live surface: accessibility window events are not dispatched or delivered while the accessibility second gate is closed and delivery rechecks gate, dormant suspension and hidden-app filtering per receiver (scripts, widgets, custom apps, remote subscribers); image streams are bound to their starting actor (list/read/stop/forget of another actor's stream read as not-found) and display streams recheck the accessibility gate at start, per frame and on retained-frame read; state-snapshot notifications and accessibility-sourced foreground collapse on read when the gate is closed or the reader is dormant; retained event replay and journal pages recheck gate, dormant suspension, hidden apps and notification policy per entry. Media: script holders of `commandDataRead.media` are enumerated for dormant-holder reaffirmation, hidden notification-policy mode trumps media-allowed everywhere (list, control, events, replay, action tokens) and configured hidden apps are filtered from media list/control, and track duration is content, not metadata (stripped from metadata projections, metadata-only events, placed content and the journal). No new commands, grants or Android permissions (302 tools, 25 merged permissions unchanged).
+
+
 ## [0.47.0] - 2026-12-17
 
 ### Added

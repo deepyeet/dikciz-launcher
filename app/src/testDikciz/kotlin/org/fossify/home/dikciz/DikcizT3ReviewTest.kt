@@ -355,6 +355,16 @@ class DikcizT3ReviewTest {
 
     @Test
     fun stateSnapshotCountsNullOnRefilter() {
+        // Notification section rechecks the second gate on
+        // read (T7 review B2); this test is about count nulling
+        // under an open gate.
+        DikcizPrivileged.resetForTest(
+            DikcizPrivileged.State(
+                notification = DikcizPrivileged.GateState(
+                    enabled = true, epoch = 0,
+                ),
+            ),
+        )
         val sections = JSONObject()
             .put("apps", JSONObject()
                 .put("available", true)

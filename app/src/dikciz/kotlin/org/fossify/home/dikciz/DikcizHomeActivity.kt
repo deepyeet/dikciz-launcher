@@ -4985,6 +4985,23 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             if (isFinishing || homeConfiguration == null) {
                 return@post
             }
+            // Privileged-bridge events recheck the second gate
+            // for placed content (T7 review B2); widgets hold no
+            // hidden authority, so a hidden app's event is
+            // withheld whole rather than metadata-stripped.
+            val widgetActor = DikcizActor(
+                DikcizActorKind.HtmlWidget, "placed",
+            )
+            DikcizPrivileged.attach(applicationContext)
+            if (!DikcizAutomationEventAccess.mayDeliver(
+                    widgetActor, event,
+                    DikcizHiddenApps.visibleTo(
+                        applicationContext, widgetActor,
+                    ),
+                )
+            ) {
+                return@post
+            }
             // Placed content holds no content consent: title/text and
             // notification action tokens never reach HTML widgets, and
             // the published copy is the same filtered document.
