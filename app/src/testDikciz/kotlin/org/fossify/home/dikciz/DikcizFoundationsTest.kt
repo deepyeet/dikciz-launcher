@@ -600,6 +600,31 @@ class DikcizFoundationsTest {
     }
 
     @Test
+    fun crashHandlerWritesBoundedStackAndRotates() {
+        val dir = java.nio.file.Files.createTempDirectory("dikciz-crash").toFile()
+        try {
+            val file = DikcizCrashHandler.writeCrash(
+                dir, "main", IllegalStateException("boom"),
+            )
+            assertTrue(file != null && file.isFile)
+            val text = file!!.readText()
+            assertTrue(text.contains("IllegalStateException: boom"))
+            assertTrue(text.contains("appVersion="))
+            assertTrue(text.contains("thread=main"))
+            assertTrue(file.length() <= DikcizCrashHandler.MAXIMUM_CRASH_BYTES)
+            val names = (1..15).map { "crash-%02d.log".format(it) } +
+                listOf("other.log", "crash-notes.txt")
+            val delete = DikcizCrashHandler.filesToDelete(names)
+            assertEquals(5, delete.size)
+            assertEquals("crash-01.log", delete.first())
+            assertEquals("crash-05.log", delete.last())
+            assertTrue(DikcizCrashHandler.filesToDelete(names.take(3)).isEmpty())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun suppressedExternalRevisionIsSingleUse() {
         DikcizUndo.suppressedExternalRevision = "sha256:internal"
         assertFalse(DikcizUndo.consumeSuppressedExternalRevision("sha256:external"))

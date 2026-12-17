@@ -38,6 +38,12 @@ internal class DikcizLogger(
     private val component: String,
     private val logDirectory: File,
 ) {
+    init {
+        // Every component builds a logger before doing work, so this
+        // is the earliest common install point for crash capture.
+        DikcizCrashHandler.install(logDirectory)
+    }
+
     private var configuration = DEFAULT_CONFIGURATION
     private var lastCleanupDate: LocalDate? = null
 
