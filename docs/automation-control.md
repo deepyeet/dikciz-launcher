@@ -691,7 +691,7 @@ is a second gate before Android permission. Specified in
 [Data surface](data-surface.md); the command reference lists
 the schemas.
 
-## Playbooks and app state machines (0.49.0)
+## Playbooks and app state machines (0.49.0, review fixes 0.49.1)
 
 Seventeen commands cover executable definitions on shared
 storage (`Dikciz/playbooks`, `Dikciz/app-state-machines`):
@@ -705,7 +705,13 @@ app launch/app-info, select page, notification dismiss/snooze,
 wait); every inner dispatch re-runs the full actor pipeline
 under the originating actor, with all-or-nothing grant
 pre-checks, policy families `playbook`/`appStateMachine` and
-presence gates. New bundle `playbooks.read` only; execution,
+presence gates. Review fixes: idempotency rechecked inside the
+execution lock, machine guards evaluated live, journal-gap
+reset/report, rollback from stored run data only, no
+derivation/detection oracle through inactive definitions,
+expected-state-before-goal resolution, rollback validated
+before dispatch, and truncated/filtered sources never prove
+absence. New bundle `playbooks.read` only; execution,
 authoring and run history are explicit-grant only, activation
 grants are inert for scoped holders. Specified in
 [Playbooks](playbooks.md); the command reference lists the

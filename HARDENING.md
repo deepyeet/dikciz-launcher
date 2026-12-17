@@ -516,7 +516,7 @@ compartments as the primary surface.
   older builds ignore the state and do not declare the
   permissions; re-upgrade finds enrolments intact.
 
-## Playbooks and app state machines (T9, 0.49.0)
+## Playbooks and app state machines (T9, 0.49.0; review fixes 0.49.1)
 - No new Android permissions, components or exported surfaces
   (merged total stays 27). Definitions on shared storage are
   untrusted executable config: inert until owner activation
@@ -553,6 +553,20 @@ compartments as the primary surface.
   advance — nothing executes unattended. Status is a pure
   read under the new `playbooks.read` bundle; the journal read
   behind derivation is not separately grantable.
+- Review fixes (0.49.1): idempotency is rechecked inside the
+  execution lock on run and advance; machine guards evaluate
+  live (false skips, unverifiable blocks derivation without
+  consuming the event) and required-verification action
+  transitions must be verifiable by construction; journal gaps
+  after an established cursor reset advance to entry without
+  acting; rollback uses stored run data only (pinned package
+  and from-state detects, definition never re-read); inactive
+  status/dry-run perform no derivation or detection through
+  untrusted predicates and activated detection is
+  grant-filtered (presence/packageInfo gates); expected state
+  resolves before goal on overlap; substituted rollback actions
+  validate before dispatch and in pre-check; truncated/filtered
+  sources prove presence, never absence.
 - Grants (G1): one new bundle `playbooks.read` (list/read/
   validate/status only). Run/rollback/advance, authoring and
   run history are explicit-grant only; script buckets

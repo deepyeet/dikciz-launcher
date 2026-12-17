@@ -324,8 +324,16 @@ internal object DikcizEventJournal {
         return synchronized(lock) {
             prune()
             val rows = JSONArray()
+            val omitted = JSONArray()
             for (entry in entries) {
-                if (entry.omitted) continue
+                if (entry.omitted) {
+                    // T9 B3: omitted payloads are sequence gaps in
+                    // derivation; report them instead of silently
+                    // skipping, so a machine cursor crossing one
+                    // resets instead of deriving past a lost event.
+                    omitted.put(entry.sequence)
+                    continue
+                }
                 rows.put(
                     JSONObject().put("sequence", entry.sequence)
                         .put("capturedAt", entry.capturedAt)
@@ -335,6 +343,7 @@ internal object DikcizEventJournal {
             JSONObject().put("journalId", journalId)
                 .put("firstSequence", firstSequence())
                 .put("lastSequence", nextSequence - 1)
+                .put("omittedSequences", omitted)
                 .put("events", rows)
         }
     }

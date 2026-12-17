@@ -1200,6 +1200,9 @@ internal object DikcizAccessibilityAutomation {
         val queue = ArrayDeque<AccessibilityPendingNode>()
         queue.add(AccessibilityPendingNode(root, ROOT_NODE_ID, ROOT_DEPTH))
         var isTruncated = false
+        // T9 B8: any redacted/password node makes absence
+        // unprovable from this snapshot; report it as filtered.
+        var isFiltered = false
         while (queue.isNotEmpty()) {
             if (nodes.length() == MAXIMUM_NODE_COUNT) {
                 isTruncated = true
@@ -1249,6 +1252,11 @@ internal object DikcizAccessibilityAutomation {
                         )),
                 parentHiddenRedacted = pending.hiddenRedacted,
             )
+            if (dockRedacted || agentCardsRedacted || hiddenRedacted ||
+                pending.node.isPassword
+            ) {
+                isFiltered = true
+            }
             nodes.put(
                 pending.node.toDocument(
                     pending.id,
@@ -1287,6 +1295,7 @@ internal object DikcizAccessibilityAutomation {
             .put(KEY_PACKAGE_NAME, root.packageName?.toString().orEmpty())
             .put(KEY_SNAPSHOT_ID, snapshotID)
             .put(KEY_TRUNCATED, isTruncated)
+            .put(KEY_FILTERED, isFiltered)
             .put(KEY_WINDOW_ID, root.windowId)
     }
 
@@ -1627,6 +1636,7 @@ internal object DikcizAccessibilityAutomation {
     private const val KEY_TEXT = "text"
     private const val KEY_TOP = "top"
     private const val KEY_TRUNCATED = "truncated"
+    private const val KEY_FILTERED = "filtered"
     private const val KEY_VIEW_ID_RESOURCE_NAME = "viewIdResourceName"
     private const val KEY_VISIBLE_TO_USER = "visibleToUser"
     private const val KEY_WINDOW_ID = "windowId"

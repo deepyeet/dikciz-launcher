@@ -731,7 +731,10 @@ internal object DikcizPlaybookCommands {
                         "rollbackAvailable",
                         step.has("rollbackAction") &&
                             !step.isNull("rollbackAction") &&
-                            !step.optBoolean("rolledBack"),
+                            !step.optBoolean("rolledBack") &&
+                            step.optString("state") in setOf(
+                                "verified", "completed_unverified",
+                            ),
                     )
                     .put("rolledBack", step.optBoolean("rolledBack"))
                     .put(
@@ -1067,6 +1070,21 @@ internal object DikcizPlaybookCommands {
                 context, actor,
                 listOf("device", "launcher", "foreground", "notifications"),
             )
+            // B5: the device section is not grant-filtered by
+            // sectionsFor; without the presence read it must not
+            // become a screen/lock/charging oracle through a
+            // definition's deviceState predicates.
+            if (!actor.effective.isOwner &&
+                !DikcizActorPipeline.allowsCommand(
+                    actor, "presenceGet", JSONObject(),
+                )
+            ) {
+                sections.put(
+                    "device",
+                    JSONObject().put("available", false)
+                        .put("reason", "grant_required"),
+                )
+            }
             semanticSnapshot = if (needsSemantic &&
                 DikcizActorPipeline.allowsCommand(
                     actor, "snapshot", JSONObject(),
@@ -1090,13 +1108,26 @@ internal object DikcizPlaybookCommands {
             }
         }
 
-        fun packageInstalled(packageName: String): Boolean? = try {
-            context.packageManager.getPackageInfo(packageName, 0)
-            true
-        } catch (_: PackageManager.NameNotFoundException) {
-            false
-        } catch (_: Exception) {
-            null
+        fun packageInstalled(packageName: String): Boolean? {
+            // B5: package presence is a packageInfo read; without
+            // that grant it is unknown, never an oracle through a
+            // definition's packageInstalled/packageAbsent states.
+            if (!actor.effective.isOwner &&
+                !DikcizActorPipeline.allowsCommand(
+                    actor, "packageInfo",
+                    JSONObject().put("packageName", packageName),
+                )
+            ) {
+                return null
+            }
+            return try {
+                context.packageManager.getPackageInfo(packageName, 0)
+                true
+            } catch (_: PackageManager.NameNotFoundException) {
+                false
+            } catch (_: Exception) {
+                null
+            }
         }
 
         fun detect(definition: DikcizPlaybooks.Definition) =
@@ -1181,6 +1212,23 @@ internal object DikcizPlaybookCommands {
         transitions: List<DikcizPlaybooks.Transition> =
             definition.transitions,
     ): List<String> {
+        // B7: substitute and revalidate every action and rollback
+        // action before anything dispatches — including for the
+        // owner, whose grant shortcut must not skip validation.
+        // An input that widens a verb fails here, in dry-run and
+        // pre-check, not after the forward action applied.
+        for (transition in transitions) {
+            transition.action?.let {
+                DikcizPlaybooks.substitutedAction(
+                    it, inputs, "transition ${transition.id}",
+                )
+            }
+            transition.rollbackAction?.let {
+                DikcizPlaybooks.substitutedAction(
+                    it, inputs, "transition ${transition.id} rollback",
+                )
+            }
+        }
         if (actor.effective.isOwner) return emptyList()
         val denials = mutableListOf<String>()
         fun require(type: String, request: JSONObject, why: String) {
@@ -1192,9 +1240,9 @@ internal object DikcizPlaybookCommands {
             for (action in listOfNotNull(
                 transition.action, transition.rollbackAction,
             )) {
-                val substituted = DikcizPlaybooks.substitute(
-                    action, inputs,
-                ) as JSONObject
+                val substituted = DikcizPlaybooks.substitutedAction(
+                    action, inputs, "transition ${transition.id}",
+                )
                 val type = substituted.optString("type")
                 if (type == "wait") continue
                 require(
@@ -1335,6 +1383,14 @@ internal object DikcizPlaybookCommands {
         .put("kind", kind)
         .put("id", stored.definition.id)
         .put("revision", stored.revision)
+        // B4: rollback reads only stored run data. The pinned
+        // package (accessibility target scoping) is recorded now,
+        // from the activated revision, never re-read from the
+        // shared-storage definition at rollback time.
+        .put(
+            "package",
+            stored.definition.packageName ?: JSONObject.NULL,
+        )
         .put("state", "running")
         .put("actorKey", actor.policyKey)
         .put("actorLabel", actor.effective.label)
@@ -1364,20 +1420,25 @@ internal object DikcizPlaybookCommands {
         }
     }
 
-    private fun idempotentReplay(
-        context: Context,
-        actor: DikcizActor,
-        request: JSONObject,
-        stored: Stored,
+    /**
+     * Idempotency decision over stored runs (B1 seam): the newest
+     * run for this actor + key decides — replay it when the digest
+     * matches and it finished, conflict on a different digest,
+     * busy while it is still running, null when no run claims the
+     * key. Callers check before the execution lock as a fast path
+     * and again inside it, so a same-key run that completes while
+     * waiting for the lock is replayed, never duplicated.
+     */
+    internal fun idempotencyDecision(
+        runs: JSONArray,
+        actorKey: String,
+        key: String,
+        digest: String,
     ): JSONObject? {
-        val key = request.optString("idempotencyKey")
         if (key.isEmpty()) return null
-        val state = loadState(context)
-        val runs = state.optJSONArray("runs") ?: return null
-        val digest = digestOf(request, stored.revision)
         for (index in runs.length() - 1 downTo 0) {
             val run = runs.optJSONObject(index) ?: continue
-            if (run.optString("actorKey") != actor.policyKey ||
+            if (run.optString("actorKey") != actorKey ||
                 run.optString("idempotencyKey") != key
             ) {
                 continue
@@ -1395,10 +1456,27 @@ internal object DikcizPlaybookCommands {
                     "a run with this idempotencyKey is in progress",
                 )
             }
-            return runSummary(run).put("replayed", true)
-                .put("id", stored.definition.id)
+            return run
         }
         return null
+    }
+
+    private fun idempotentReplay(
+        context: Context,
+        actor: DikcizActor,
+        request: JSONObject,
+        stored: Stored,
+    ): JSONObject? {
+        val key = request.optString("idempotencyKey")
+        if (key.isEmpty()) return null
+        val state = loadState(context)
+        val runs = state.optJSONArray("runs") ?: return null
+        val run = idempotencyDecision(
+            runs, actor.policyKey, key,
+            digestOf(request, stored.revision),
+        ) ?: return null
+        return runSummary(run).put("replayed", true)
+            .put("id", stored.definition.id)
     }
 
     /**
@@ -1411,7 +1489,11 @@ internal object DikcizPlaybookCommands {
     private fun dispatchAction(
         context: Context,
         actor: DikcizActor,
-        definition: DikcizPlaybooks.Definition,
+        // Pinned package for accessibility target scoping: the
+        // activated definition's package during a run, the stored
+        // run record's package during rollback (B4) — never a
+        // definition re-read from shared storage.
+        packageName: String?,
         action: JSONObject,
         detector: Detector,
         dispatch: DikcizPlaybookInnerDispatch,
@@ -1481,7 +1563,7 @@ internal object DikcizPlaybookCommands {
                     (request.optJSONObject("target") ?: JSONObject())
                         .toString(),
                 )
-                definition.packageName?.let {
+                packageName?.let {
                     target.put("packageName", it)
                 }
                 val node = DikcizPlaybooks.findAccessibilityNode(
@@ -1574,8 +1656,36 @@ internal object DikcizPlaybookCommands {
     ): StepOutcome {
         val action = transition.action
             ?: return StepOutcome("no_action", null, 0, null, null)
-        val substituted = DikcizPlaybooks.substitute(action, inputs)
-            as JSONObject
+        // B7: substitute and validate the action AND its rollback
+        // before any dispatch. A rollback an input widens refuses
+        // the step here, not after the forward action applied.
+        // The validated rollback is stored on the step record up
+        // front (rollback only replays verified/completed steps,
+        // so storing before dispatch cannot roll back an action
+        // that never ran).
+        val substituted = try {
+            val validated = DikcizPlaybooks.substitutedAction(
+                action, inputs, "transition ${transition.id}",
+            )
+            transition.rollbackAction?.let { rollback ->
+                stepRecord.put(
+                    "rollbackAction",
+                    DikcizPlaybooks.substitutedAction(
+                        rollback, inputs,
+                        "transition ${transition.id} rollback",
+                    ),
+                )
+            }
+            validated
+        } catch (exception: DikcizAutomationRequestException) {
+            return StepOutcome(
+                "failed", false, 0, exception.code, exception.message,
+            )
+        }
+        // B4: pin the from-state detect for rollback verification.
+        definition.state(transition.from)?.detect?.let { fromDetect ->
+            stepRecord.put("fromDetect", JSONObject(fromDetect.toString()))
+        }
         val detect = postconditionDetect(definition, transition)
         val maximumAttempts =
             if (transition.onFailure == "retryOnce") 2 else 1
@@ -1622,18 +1732,17 @@ internal object DikcizPlaybookCommands {
                 }
                 var implicitRollback: JSONObject? = null
                 dispatchAction(
-                    context, actor, definition, substituted, detector,
-                    dispatch,
+                    context, actor, definition.packageName, substituted,
+                    detector, dispatch,
                 ) { implicitRollback = it }
                 if (!stepRecord.has("rollbackAction") ||
                     stepRecord.isNull("rollbackAction")
                 ) {
-                    val authored = transition.rollbackAction?.let {
-                        DikcizPlaybooks.substitute(it, inputs) as JSONObject
-                    }
-                    val rollback = authored ?: implicitRollback
-                    if (rollback != null) {
-                        stepRecord.put("rollbackAction", rollback)
+                    // Authored rollback was validated and stored
+                    // before dispatch (B7); only the implicit
+                    // select-page rollback is captured here.
+                    implicitRollback?.let {
+                        stepRecord.put("rollbackAction", it)
                     }
                 }
                 if (detect == null) {
@@ -1769,10 +1878,19 @@ internal object DikcizPlaybookCommands {
             context, playbookActor, semantic,
             needsAccessibility(definition), needsSemantic(definition),
         )
-        detector.refresh()
-        val detection = detector.detect(definition)
-        val gate = gateBlock(context, playbookActor, definition)
         if (request.optBoolean("dryRun")) {
+            // B5: an inactive definition is untrusted shared-storage
+            // config; dry-running it reviews the document and the
+            // caller's own grant denials, but must not probe live
+            // device state through its detect predicates or gates.
+            // Detection runs only for the owner-activated revision,
+            // and then only through grant-filtered surfaces.
+            val detection = if (stored.active) {
+                detector.refresh()
+                detector.detect(definition)
+            } else {
+                null
+            }
             return JSONObject()
                 .put("state", "dry_run")
                 .put("id", definition.id)
@@ -1780,13 +1898,27 @@ internal object DikcizPlaybookCommands {
                 .put("active", stored.active)
                 .put(
                     "detectedStates",
-                    JSONArray(detection.detected),
+                    JSONArray(detection?.detected ?: emptyList<String>()),
                 )
                 .put(
                     "unverifiableStates",
-                    JSONArray(detection.unverifiable),
+                    JSONArray(
+                        detection?.unverifiable ?: emptyList<String>(),
+                    ),
                 )
-                .put("gateBlock", gate ?: JSONObject.NULL)
+                .put(
+                    "detectionSkipped",
+                    if (stored.active) JSONObject.NULL else "inactive",
+                )
+                .put(
+                    "gateBlock",
+                    if (stored.active) {
+                        gateBlock(context, playbookActor, definition)
+                            ?: JSONObject.NULL
+                    } else {
+                        JSONObject.NULL
+                    },
+                )
                 .put(
                     "plannedTransitions",
                     plannedTransitions(playbookActor, definition, inputs),
@@ -1796,6 +1928,8 @@ internal object DikcizPlaybookCommands {
                     JSONArray(definition.inputs.map { it.name }),
                 )
         }
+        detector.refresh()
+        val gate = gateBlock(context, playbookActor, definition)
         if (!stored.active) {
             failure(
                 "playbook_not_active",
@@ -1825,6 +1959,13 @@ internal object DikcizPlaybookCommands {
             )
         }
         try {
+            // B1: recheck idempotency inside the execution lock.
+            // The pre-lock check is only a fast path; a concurrent
+            // same-key run may have completed between it and lock
+            // acquisition, and executing again would duplicate it.
+            idempotentReplay(context, actor, request, stored)?.let {
+                return it
+            }
             return runLocked(
                 context, request, actor, playbookActor, stored,
                 inputs, detector, dispatch,
@@ -1871,10 +2012,14 @@ internal object DikcizPlaybookCommands {
                 detector.refresh()
                 val detection = detector.detect(definition)
                 val goal = definition.goal!!
-                if (goal in detection.detected &&
-                    (expected == goal || steps > 0 ||
-                        definition.entry !in detection.detected)
-                ) {
+                // B6: expected state before goal. Overlapping
+                // predicates resolve to the expected state; the
+                // goal is reached only as the expected state, or
+                // initially when entry does not also detect.
+                val resolution = DikcizPlaybooks.resolveRunState(
+                    definition, detection.detected, expected,
+                )
+                if (resolution.goalReached) {
                     failureState = null
                     run.put("state", "goal_reached")
                     break
@@ -1886,23 +2031,8 @@ internal object DikcizPlaybookCommands {
                         definition.maximumSteps
                     break
                 }
-                // Current state: expected first, then entry, then
-                // first declared detected state with outgoing edges.
                 // No detected state = unknown: abort, never guess.
-                val current = when {
-                    expected != null && expected in detection.detected ->
-                        expected
-                    expected == null &&
-                        definition.entry in detection.detected ->
-                        definition.entry
-                    expected == null -> definition.states
-                        .map { it.id }
-                        .firstOrNull {
-                            it in detection.detected &&
-                                definition.transitionsFrom(it).isNotEmpty()
-                        }
-                    else -> null
-                }
+                val current = resolution.current
                 if (current == null) {
                     failureState = "failed"
                     failureError = if (detection.detected.isEmpty()) {
@@ -2001,7 +2131,7 @@ internal object DikcizPlaybookCommands {
             if (failureError != null) run.put("error", failureError)
             if (request.optBoolean("rollbackOnFailure")) {
                 val rollback = rollbackSteps(
-                    context, actor, run, definition, detector, dispatch,
+                    context, actor, run, detector, dispatch,
                 )
                 run.put("rollback", rollback)
                 if (rollback.optInt("rolledBack") > 0 &&
@@ -2033,15 +2163,62 @@ internal object DikcizPlaybookCommands {
     }
 
     /**
+     * Rollback plan from stored run data only (B4): eligible steps
+     * (verified/completed, not yet rolled back, with a recorded
+     * rollback action) in reverse order, each carrying its pinned
+     * from-state detect. The definition on shared storage is never
+     * consulted — it may have been edited or replaced since the
+     * run, and rollback authority comes from the previously
+     * activated revision recorded in the run.
+     */
+    internal fun rollbackPlan(run: JSONObject): List<JSONObject> {
+        val steps = run.optJSONArray("steps") ?: return emptyList()
+        val plan = mutableListOf<JSONObject>()
+        for (index in steps.length() - 1 downTo 0) {
+            val step = steps.optJSONObject(index) ?: continue
+            if (step.optString("state") !in setOf(
+                    "verified", "completed_unverified",
+                ) || step.optBoolean("rolledBack")
+            ) {
+                continue
+            }
+            val rollback = step.optJSONObject("rollbackAction")
+                ?: continue
+            plan += JSONObject()
+                .put("index", step.optInt("index", index))
+                .put("transitionId", step.optString("transitionId"))
+                .put("from", step.optString("from"))
+                .put("to", step.optString("to"))
+                .put("rollbackAction", JSONObject(rollback.toString()))
+                .put(
+                    "fromDetect",
+                    step.optJSONObject("fromDetect")?.let {
+                        JSONObject(it.toString())
+                    } ?: JSONObject.NULL,
+                )
+                .put(
+                    "package",
+                    run.optString("package").takeIf {
+                        it.isNotEmpty() && !run.isNull("package")
+                    } ?: JSONObject.NULL,
+                )
+        }
+        return plan
+    }
+
+    /**
      * Execute recorded rollback actions in reverse. Shared by
      * playbookRollback and rollbackOnFailure. Mutates [run] step
-     * records; caller persists.
+     * records; caller persists. Stored run data only (B4): pinned
+     * package and per-step from-state detect come from the run
+     * record, never from a definition re-read at rollback time.
+     * Legacy runs without pinned data roll back unverified and
+     * unscoped rather than trusting current shared storage.
      */
     private fun rollbackSteps(
         context: Context,
         actor: DikcizActor,
         run: JSONObject,
-        definition: DikcizPlaybooks.Definition?,
         detector: Detector,
         dispatch: DikcizPlaybookInnerDispatch,
     ): JSONObject {
@@ -2090,21 +2267,26 @@ internal object DikcizPlaybookCommands {
                         "rollback inner grant missing: $type",
                     )
                 }
-                val definitionForDispatch = definition
-                    ?: load(
-                        context, run.optString("kind"),
-                        run.optString("id"),
-                    ).definition
                 dispatchAction(
-                    context, playbookActor, definitionForDispatch,
+                    context, playbookActor,
+                    run.optString("package").takeIf {
+                        it.isNotEmpty() && !run.isNull("package")
+                    },
                     rollback, detector, dispatch,
                 ) { }
-                // Verify against the from-state detect where one
-                // exists and is verifiable; otherwise report
-                // unverified rather than claiming restoration.
+                // Verify against the pinned from-state detect
+                // recorded with the step, where one exists and is
+                // verifiable; otherwise report unverified rather
+                // than claiming restoration.
                 var verified: Boolean? = null
-                val fromDetect = definitionForDispatch
-                    .state(step.optString("from"))?.detect
+                val fromDetect = step.optJSONObject("fromDetect")
+                    ?.takeIf {
+                        runCatching {
+                            DikcizPlaybooks.validateDetect(
+                                it, "rollback",
+                            )
+                        }.isSuccess
+                    }
                 if (fromDetect != null) {
                     val stepDeadline = SystemClock.elapsedRealtime() +
                         15_000
@@ -2171,10 +2353,10 @@ internal object DikcizPlaybookCommands {
         if (run == null || !runVisible(run, actor)) {
             failure("playbook_run_not_found", "no such run")
         }
-        val definition = runCatching {
-            load(context, run.optString("kind"), run.optString("id"))
-                .definition
-        }.getOrNull()
+        // B4: no definition load here at all. Rollback plan,
+        // package scoping and verification detects come from the
+        // stored run record only, so an edited, replaced or
+        // deleted shared-storage definition cannot redirect it.
         if (request.optBoolean("dryRun")) {
             val steps = run.optJSONArray("steps") ?: JSONArray()
             val plan = JSONArray()
@@ -2189,7 +2371,10 @@ internal object DikcizPlaybookCommands {
                             "rollbackAvailable",
                             step.has("rollbackAction") &&
                                 !step.isNull("rollbackAction") &&
-                                !step.optBoolean("rolledBack"),
+                                !step.optBoolean("rolledBack") &&
+                                step.optString("state") in setOf(
+                                    "verified", "completed_unverified",
+                                ),
                         )
                         .put("rolledBack", step.optBoolean("rolledBack")),
                 )
@@ -2210,14 +2395,36 @@ internal object DikcizPlaybookCommands {
                 DikcizActorKind.Playbook, run.optString("id"),
                 origin = actor, parent = run.optString("runId"),
             )
+            // Detection surfaces from stored steps only (B4):
+            // accessibility when a rollback action or pinned
+            // from-detect needs it, semantic likewise.
+            val storedSteps = run.optJSONArray("steps") ?: JSONArray()
+            var needsAccessibility = false
+            var needsSemantic = false
+            for (index in 0 until storedSteps.length()) {
+                val step = storedSteps.optJSONObject(index) ?: continue
+                if (step.optJSONObject("rollbackAction")
+                        ?.optString("type") == "accessibilityAction"
+                ) {
+                    needsAccessibility = true
+                }
+                when (step.optJSONObject("fromDetect")
+                    ?.optString("kind")) {
+                    "accessibilityNodePresent",
+                    "accessibilityNodeAbsent",
+                    -> needsAccessibility = true
+                    "semanticNodePresent", "semanticNodeAbsent",
+                    "launcherPage",
+                    -> needsSemantic = true
+                }
+            }
             val detector = Detector(
                 context, playbookActor, semantic,
-                definition?.let(::needsAccessibility) ?: true,
-                definition?.let(::needsSemantic) ?: true,
+                needsAccessibility, needsSemantic,
             )
             detector.refresh()
             val result = rollbackSteps(
-                context, actor, run, definition, detector, dispatch,
+                context, actor, run, detector, dispatch,
             )
             val newState = when {
                 result.optInt("failed") > 0 -> "rollback_failed"
@@ -2236,38 +2443,98 @@ internal object DikcizPlaybookCommands {
 
     // ---- app state machines ----
 
-    private fun machineMarker(
-        state: JSONObject,
-        stored: Stored,
-    ): JSONObject? {
-        val marker = state.optJSONObject("machines")
-            ?.optJSONObject(stored.definition.id) ?: return null
-        if (marker.optString("revision") != stored.revision) return null
-        return marker
-    }
+    internal data class MachineDerivation(
+        val derivation: DikcizPlaybooks.Derivation,
+        val journal: JSONObject,
+        /** Events between the cursor and the retained journal were lost. */
+        val historyGap: Boolean,
+        val lostEvents: Long,
+        /** journal_gap / journal_changed / revision_changed, or null. */
+        val resetReason: String?,
+        /**
+         * An established cursor crossed a gap or journal change:
+         * advance resets to entry at the journal head instead of
+         * acting on a derivation that missed events (B3).
+         */
+        val resetRequired: Boolean,
+    )
 
     private fun deriveMachine(
         context: Context,
         stored: Stored,
-    ): Pair<DikcizPlaybooks.Derivation, JSONObject> {
+        detector: Detector?,
+    ): MachineDerivation {
         val state = loadState(context)
-        val marker = machineMarker(state, stored)
+        val marker = state.optJSONObject("machines")
+            ?.optJSONObject(stored.definition.id)
         val journal = DikcizEventJournal.snapshotForPlaybooks(context)
         val journalId = journal.optString("journalId")
-        val markerJournal = marker?.optString("journalId")
-        val startState = if (marker != null &&
-            markerJournal == journalId
-        ) {
-            marker.optString("state")
-                .takeIf { stored.definition.state(it) != null }
-                ?: stored.definition.entry
-        } else {
-            stored.definition.entry
+        val firstSequence = journal.optLong("firstSequence")
+        val lastSequence = journal.optLong("lastSequence")
+        val omitted = mutableListOf<Long>()
+        val omittedRows = journal.optJSONArray("omittedSequences")
+            ?: JSONArray()
+        for (index in 0 until omittedRows.length()) {
+            omitted += omittedRows.optLong(index)
         }
-        val after = if (marker != null && markerJournal == journalId) {
-            marker.optLong("lastSequence")
-        } else {
-            0L
+        val revisionMatches =
+            marker?.optString("revision") == stored.revision
+        val journalMatches =
+            marker?.optString("journalId") == journalId
+        var resetReason: String? = null
+        var resetRequired = false
+        var historyGap = false
+        var lostEvents = 0L
+        val startState: String
+        val after: Long
+        when {
+            marker != null && revisionMatches && journalMatches -> {
+                val cursor = marker.optLong("lastSequence")
+                lostEvents = DikcizPlaybooks.journalGapLost(
+                    cursor, firstSequence, lastSequence, omitted,
+                )
+                if (lostEvents > 0) {
+                    // B3: retention pruning or payload omission
+                    // removed events after the cursor. Derivation
+                    // from the cursor state is unsound; report the
+                    // gap and derive best-effort from entry over
+                    // the retained journal for status, while
+                    // advance resets instead of acting on it.
+                    historyGap = true
+                    resetReason = "journal_gap"
+                    resetRequired = true
+                    startState = stored.definition.entry
+                    after = maxOf(0L, firstSequence - 1)
+                } else {
+                    startState = marker.optString("state")
+                        .takeIf { stored.definition.state(it) != null }
+                        ?: stored.definition.entry
+                    after = cursor
+                }
+            }
+            marker != null && revisionMatches && !journalMatches -> {
+                historyGap = true
+                resetReason = "journal_changed"
+                resetRequired = true
+                startState = stored.definition.entry
+                after = 0L
+            }
+            marker != null && !revisionMatches -> {
+                resetReason = "revision_changed"
+                startState = stored.definition.entry
+                after = 0L
+            }
+            else -> {
+                // No established cursor: derivation replays the
+                // retained journal from entry. A pruned head is
+                // partial history, reported but not a reset.
+                lostEvents = DikcizPlaybooks.journalGapLost(
+                    0L, firstSequence, lastSequence, omitted,
+                )
+                historyGap = lostEvents > 0
+                startState = stored.definition.entry
+                after = 0L
+            }
         }
         val events = mutableListOf<Triple<Long, String, JSONObject>>()
         val rows = journal.optJSONArray("events") ?: JSONArray()
@@ -2280,11 +2547,58 @@ internal object DikcizPlaybookCommands {
                 event.optJSONObject("payload") ?: JSONObject(),
             )
         }
+        // B2: guards are evaluated live through the caller's
+        // grant-filtered detector, cached per transition.
+        val guardCache = mutableMapOf<String, DikcizPlaybooks.Observation?>()
         val derivation = DikcizPlaybooks.derive(
             stored.definition, startState, after, events,
+        ) { transition ->
+            guardCache.getOrPut(transition.id) {
+                val guard = transition.guard ?: return@getOrPut null
+                val detect = if (guard.optString("kind") == "state") {
+                    stored.definition
+                        .state(guard.optString("state"))?.detect
+                } else {
+                    guard
+                }
+                if (detect == null || detector == null) {
+                    DikcizPlaybooks.Observation(
+                        holds = false,
+                        verifiable = false,
+                        observed = JSONObject(),
+                        unavailableReason = "guard_unverifiable",
+                    )
+                } else {
+                    detector.evaluate(detect)
+                }
+            }
+        }
+        return MachineDerivation(
+            derivation, journal, historyGap, lostEvents,
+            resetReason, resetRequired,
         )
-        return derivation to journal
     }
+
+    private fun derivationFields(
+        result: JSONObject,
+        machine: MachineDerivation,
+    ): JSONObject = result
+        .put("historyGap", machine.historyGap)
+        .put("lostEvents", machine.lostEvents)
+        .put("resetReason", machine.resetReason ?: JSONObject.NULL)
+        .put("resetRequired", machine.resetRequired)
+        .put(
+            "guardBlockedTransition",
+            machine.derivation.guardBlocked?.id ?: JSONObject.NULL,
+        )
+        .put(
+            "guardBlockedSequence",
+            machine.derivation.guardBlockedSequence ?: JSONObject.NULL,
+        )
+        .put(
+            "guardReason",
+            machine.derivation.guardReason ?: JSONObject.NULL,
+        )
 
     fun executeMachineStatus(
         context: Context,
@@ -2297,7 +2611,31 @@ internal object DikcizPlaybookCommands {
             context, DikcizPlaybooks.KIND_MACHINE,
             request.getString("id"),
         )
-        val (derivation, journal) = deriveMachine(context, stored)
+        if (!stored.active) {
+            // B5: an inactive definition is untrusted shared-storage
+            // config. Status must not turn its event matchers and
+            // detect predicates into a journal/device oracle for a
+            // playbooks.read holder: no derivation, no live
+            // detection until the owner activates the revision.
+            return JSONObject()
+                .put("id", stored.definition.id)
+                .put("kind", DikcizPlaybooks.KIND_MACHINE)
+                .put("package", stored.definition.packageName)
+                .put("revision", stored.revision)
+                .put("active", false)
+                .put("state", JSONObject.NULL)
+                .put("pendingTransition", JSONObject.NULL)
+                .put("pendingTo", JSONObject.NULL)
+                .put("pendingSequence", JSONObject.NULL)
+                .put("appliedEventCount", 0)
+                .put("lastSequence", JSONObject.NULL)
+                .put("journalId", JSONObject.NULL)
+                .put("journalLastSequence", JSONObject.NULL)
+                .put("detectedStates", JSONArray())
+                .put("unverifiableStates", JSONArray())
+                .put("derivationSkipped", "inactive")
+                .put("detectionSkipped", "inactive")
+        }
         val playbookActor = DikcizActor(
             DikcizActorKind.Playbook, stored.definition.id,
             origin = actor,
@@ -2308,8 +2646,12 @@ internal object DikcizPlaybookCommands {
             needsSemantic(stored.definition),
         )
         detector.refresh()
+        val machine = deriveMachine(context, stored, detector)
+        val derivation = machine.derivation
+        val journal = machine.journal
         val detection = detector.detect(stored.definition)
-        return JSONObject()
+        return derivationFields(
+            JSONObject()
             .put("id", stored.definition.id)
             .put("kind", DikcizPlaybooks.KIND_MACHINE)
             .put("package", stored.definition.packageName)
@@ -2342,7 +2684,9 @@ internal object DikcizPlaybookCommands {
             .put(
                 "unverifiableStates",
                 JSONArray(detection.unverifiable),
-            )
+            ),
+            machine,
+        )
     }
 
     fun executeMachineAdvance(
@@ -2362,29 +2706,54 @@ internal object DikcizPlaybookCommands {
         val inputs = DikcizPlaybooks.resolveInputs(
             definition, request.optJSONObject("inputs"),
         )
-        val (derivation, journal) = deriveMachine(context, stored)
         val playbookActor = DikcizActor(
             DikcizActorKind.Playbook, definition.id, origin = actor,
         )
         if (request.optBoolean("dryRun")) {
-            return JSONObject()
+            // B5: inactive dry-run reviews the document and the
+            // caller's grant denials only — no journal derivation
+            // or guard probing through untrusted config.
+            val machine = if (stored.active) {
+                val detector = Detector(
+                    context, playbookActor, semantic,
+                    needsAccessibility(definition),
+                    needsSemantic(definition),
+                )
+                detector.refresh()
+                deriveMachine(context, stored, detector)
+            } else {
+                null
+            }
+            val result = JSONObject()
                 .put("state", "dry_run")
                 .put("id", definition.id)
                 .put("revision", stored.revision)
                 .put("active", stored.active)
-                .put("derivedState", derivation.state)
+                .put(
+                    "derivedState",
+                    machine?.derivation?.state ?: JSONObject.NULL,
+                )
                 .put(
                     "pendingTransition",
-                    derivation.pending?.id ?: JSONObject.NULL,
+                    machine?.derivation?.pending?.id ?: JSONObject.NULL,
                 )
                 .put(
                     "pendingTo",
-                    derivation.pending?.to ?: JSONObject.NULL,
+                    machine?.derivation?.pending?.to ?: JSONObject.NULL,
+                )
+                .put(
+                    "derivationSkipped",
+                    if (stored.active) JSONObject.NULL else "inactive",
                 )
                 .put(
                     "plannedTransitions",
                     plannedTransitions(playbookActor, definition, inputs),
                 )
+            return if (machine != null) {
+                derivationFields(result, machine)
+            } else {
+                result
+            }
         }
         if (!stored.active) {
             failure(
@@ -2403,10 +2772,87 @@ internal object DikcizPlaybookCommands {
             )
         }
         try {
-            // Re-derive under the execution lock: a derivation
+            // B1: recheck idempotency inside the execution lock; a
+            // concurrent same-key advance may have completed since
+            // the pre-lock check.
+            idempotentReplay(context, actor, request, stored)?.let {
+                return it
+            }
+            // Derive under the execution lock: a derivation
             // computed before another advance finished could
             // re-execute an already-consumed pending transition.
-            val (derivation, journal) = deriveMachine(context, stored)
+            // Guards evaluate through this detector (B2).
+            val detector = Detector(
+                context, playbookActor, semantic,
+                needsAccessibility(definition),
+                needsSemantic(definition),
+            )
+            detector.refresh()
+            val machine = deriveMachine(context, stored, detector)
+            val derivation = machine.derivation
+            val journal = machine.journal
+            if (machine.resetRequired) {
+                // B3: the cursor crossed lost events (or a journal
+                // change). Reset to entry at the journal head and
+                // report; never execute a pending transition
+                // derived past a gap. The reset is recorded so an
+                // idempotency-key replay returns it instead of
+                // proceeding on the next call.
+                persistMarker(
+                    context, stored, journal, definition.entry,
+                    journal.optLong("lastSequence"),
+                )
+                val run = newRunRecord(
+                    DikcizPlaybooks.KIND_MACHINE, stored, actor, request,
+                )
+                run.put("state", "history_gap_reset")
+                    .put("error", "playbook_history_gap")
+                    .put("finishedAt", System.currentTimeMillis())
+                persistRun(context, run)
+                return derivationFields(
+                    runSummary(run)
+                        .put("id", definition.id)
+                        .put("derivedState", definition.entry)
+                        .put("pendingTransition", JSONObject.NULL)
+                        .put(
+                            "message",
+                            "journal history gap: derivation reset " +
+                                "to entry; no transition executed",
+                        ),
+                    machine,
+                )
+            }
+            if (derivation.guardBlocked != null) {
+                // B2: a guard could not be evaluated. Persist only
+                // passive progress before the blocked event; the
+                // cursor never jumps it, and nothing executes.
+                persistMarker(
+                    context, stored, journal, derivation.state,
+                    derivation.lastSequence,
+                )
+                val run = newRunRecord(
+                    DikcizPlaybooks.KIND_MACHINE, stored, actor, request,
+                )
+                run.put("state", "guard_blocked")
+                    .put("error", "playbook_guard_unverifiable")
+                    .put("finishedAt", System.currentTimeMillis())
+                persistRun(context, run)
+                return derivationFields(
+                    runSummary(run)
+                        .put("id", definition.id)
+                        .put("derivedState", derivation.state)
+                        .put("pendingTransition", JSONObject.NULL)
+                        .put(
+                            "message",
+                            "guard for transition " +
+                                "${derivation.guardBlocked.id} is " +
+                                "unverifiable (" +
+                                (derivation.guardReason ?: "unknown") +
+                                "); cursor not advanced past it",
+                        ),
+                    machine,
+                )
+            }
             val pending = derivation.pending
             if (pending == null) {
                 // Idempotent no-op; persist the passive cursor so
@@ -2416,11 +2862,14 @@ internal object DikcizPlaybookCommands {
                     derivation.state,
                     journal.optLong("lastSequence"),
                 )
-                return JSONObject()
-                    .put("state", "no_pending_transition")
-                    .put("id", definition.id)
-                    .put("derivedState", derivation.state)
-                    .put("revision", stored.revision)
+                return derivationFields(
+                    JSONObject()
+                        .put("state", "no_pending_transition")
+                        .put("id", definition.id)
+                        .put("derivedState", derivation.state)
+                        .put("revision", stored.revision),
+                    machine,
+                )
             }
             val denials = authorityDenials(
                 playbookActor, definition, inputs, listOf(pending),
@@ -2439,11 +2888,6 @@ internal object DikcizPlaybookCommands {
                 DikcizPlaybooks.KIND_MACHINE, stored, actor, request,
             )
             persistRun(context, run)
-            val detector = Detector(
-                context, playbookActor, semantic,
-                needsAccessibility(definition),
-                needsSemantic(definition),
-            )
             detector.refresh()
             val stepRecord = JSONObject()
                 .put("index", 0)
@@ -2480,16 +2924,19 @@ internal object DikcizPlaybookCommands {
             if (outcome.state == "failed") {
                 // Cursor does not move: the pending transition can
                 // be retried after the cause is fixed.
-                return runSummary(run)
-                    .put("id", definition.id)
-                    .put("derivedState", derivation.state)
-                    .put(
-                        "pendingTransition", pending.id,
-                    )
-                    .put(
-                        "message",
-                        outcome.message ?: JSONObject.NULL,
-                    )
+                return derivationFields(
+                    runSummary(run)
+                        .put("id", definition.id)
+                        .put("derivedState", derivation.state)
+                        .put(
+                            "pendingTransition", pending.id,
+                        )
+                        .put(
+                            "message",
+                            outcome.message ?: JSONObject.NULL,
+                        ),
+                    machine,
+                )
             }
             // Move past the pending event, then re-derive passive
             // transitions from the remaining journal.
@@ -2497,22 +2944,45 @@ internal object DikcizPlaybookCommands {
                 context, stored, journal, pending.to,
                 derivation.pendingSequence ?: derivation.lastSequence,
             )
-            val (after, _) = deriveMachine(context, stored)
+            detector.refresh()
+            val afterMachine = deriveMachine(context, stored, detector)
+            val after = afterMachine.derivation
+            if (afterMachine.resetRequired) {
+                // Omitted/pruned events after the pending sequence:
+                // reset rather than persist a cursor past a gap.
+                persistMarker(
+                    context, stored, journal, definition.entry,
+                    journal.optLong("lastSequence"),
+                )
+                return derivationFields(
+                    runSummary(run)
+                        .put("id", definition.id)
+                        .put("derivedState", definition.entry)
+                        .put("pendingTransition", JSONObject.NULL),
+                    afterMachine,
+                )
+            }
             persistMarker(
                 context, stored, journal, after.state,
-                if (after.pending == null) {
+                if (after.pending == null &&
+                    after.guardBlocked == null
+                ) {
                     journal.optLong("lastSequence")
                 } else {
+                    // Never jump a pending or guard-blocked event.
                     after.lastSequence
                 },
             )
-            return runSummary(run)
-                .put("id", definition.id)
-                .put("derivedState", after.state)
-                .put(
-                    "pendingTransition",
-                    after.pending?.id ?: JSONObject.NULL,
-                )
+            return derivationFields(
+                runSummary(run)
+                    .put("id", definition.id)
+                    .put("derivedState", after.state)
+                    .put(
+                        "pendingTransition",
+                        after.pending?.id ?: JSONObject.NULL,
+                    ),
+                afterMachine,
+            )
         } finally {
             executionLock.unlock()
         }

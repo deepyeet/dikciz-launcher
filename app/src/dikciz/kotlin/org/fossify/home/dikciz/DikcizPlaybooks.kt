@@ -289,7 +289,7 @@ internal object DikcizPlaybooks {
             invalid("playbook entry and goal must differ")
         }
         val transitions = parseTransitions(
-            document, kind, machine, stateIds, inputs,
+            document, kind, machine, states, inputs,
         )
         val gates = document.optJSONObject("gates")?.also {
             exactKeys(
@@ -533,9 +533,12 @@ internal object DikcizPlaybooks {
         document: JSONObject,
         kind: String,
         machine: Boolean,
-        stateIds: Set<String>,
+        states: List<State>,
         inputs: List<Input>,
     ): List<Transition> {
+        val stateIds = states.map(State::id).toSet()
+        val detectable = states.filter { it.detect != null }
+            .map(State::id).toSet()
         val array = document.optJSONArray("transitions")
             ?: invalid("$kind.transitions is required")
         if (array.length() !in 1..MAXIMUM_TRANSITIONS) {
@@ -607,10 +610,20 @@ internal object DikcizPlaybooks {
             }
             postcondition?.let {
                 validateDetect(it, label)
-                if (it.optString("kind") == "state" &&
-                    it.optString("state") !in stateIds
-                ) {
-                    invalid("$label.postcondition references unknown state")
+                if (it.optString("kind") == "state") {
+                    val referenced = it.optString("state")
+                    if (referenced !in stateIds) {
+                        invalid(
+                            "$label.postcondition references unknown state",
+                        )
+                    }
+                    if (referenced !in detectable) {
+                        invalid(
+                            "$label.postcondition references state " +
+                                "$referenced, which has no detect " +
+                                "predicate to verify against",
+                        )
+                    }
                 }
             }
             val guard = item.optJSONObject("guard")
@@ -619,10 +632,18 @@ internal object DikcizPlaybooks {
             }
             guard?.let {
                 validateDetect(it, label)
-                if (it.optString("kind") == "state" &&
-                    it.optString("state") !in stateIds
-                ) {
-                    invalid("$label.guard references unknown state")
+                if (it.optString("kind") == "state") {
+                    val referenced = it.optString("state")
+                    if (referenced !in stateIds) {
+                        invalid("$label.guard references unknown state")
+                    }
+                    if (referenced !in detectable) {
+                        invalid(
+                            "$label.guard references state $referenced, " +
+                                "which has no detect predicate to " +
+                                "evaluate",
+                        )
+                    }
                 }
             }
             val onFailure = boundedText(item, "onFailure", 80, label)
@@ -637,6 +658,40 @@ internal object DikcizPlaybooks {
                 ?: "required"
             if (verification !in setOf("required", "allowUnverified")) {
                 invalid("$label.verification must be required or allowUnverified")
+            }
+            // B2: an action transition that requires verification
+            // must be verifiable by construction — an explicit
+            // postcondition, or a target state with a detect
+            // predicate. Otherwise every advance would refuse as
+            // unverifiable and the transition could never complete;
+            // authors who accept that declare allowUnverified, and
+            // the outcome is then completed_unverified, never
+            // verified. Passive (action-less) machine transitions
+            // have nothing to verify, so postcondition and
+            // allowUnverified on them are authoring errors, not
+            // silently ignored fields.
+            if (action == null) {
+                if (postcondition != null) {
+                    invalid(
+                        "$label.postcondition needs an action; passive " +
+                            "transitions are derived, not verified",
+                    )
+                }
+                if (verification == "allowUnverified") {
+                    invalid(
+                        "$label.verification allowUnverified needs an " +
+                            "action",
+                    )
+                }
+            } else if (verification == "required" &&
+                postcondition == null && to !in detectable
+            ) {
+                invalid(
+                    "$label action transition requires verification " +
+                        "but neither a postcondition nor a detectable " +
+                        "target state ($to has no detect); add one or " +
+                        "declare verification allowUnverified",
+                )
             }
             // Determinism: one outgoing edge per (from,event/action
             // identity) is not required, but two transitions from the
@@ -910,6 +965,24 @@ internal object DikcizPlaybooks {
             else -> value
         }
 
+    /**
+     * Substitute inputs into one action and revalidate the result
+     * against the closed allowlist (B7). Every dispatch and every
+     * pre-check — action and rollback alike — goes through here
+     * before anything acts, so an input that widens a verb or type
+     * is refused up front, never discovered after the forward
+     * action already applied.
+     */
+    fun substitutedAction(
+        action: JSONObject,
+        inputs: Map<String, Any>,
+        label: String = "transition",
+    ): JSONObject {
+        val substituted = substitute(action, inputs) as JSONObject
+        validateAction(substituted, label)
+        return substituted
+    }
+
     /** Canonical JSON text (sorted keys) for digests and edge keys. */
     fun canonical(value: Any?): String = when (value) {
         is JSONObject -> value.keys().asSequence().sorted()
@@ -994,26 +1067,47 @@ internal object DikcizPlaybooks {
                 val semanticId = detect.optString("semanticId")
                 val text = detect.optString("text")
                 var present = false
+                // B8: a truncated or redaction-filtered snapshot
+                // can prove presence (positive evidence) but never
+                // absence — the matching node may be exactly the
+                // one that was cut or redacted.
+                var filtered = semantic?.optBoolean("truncated") == true ||
+                    semantic?.optBoolean("filtered") == true
                 if (nodes != null) {
                     for (index in 0 until nodes.length()) {
                         val node = nodes.optJSONObject(index) ?: continue
+                        val nodeId = node.optString("semanticId")
+                        if (nodeId.contains(":redacted") ||
+                            (nodeId.startsWith("launcher:dock") &&
+                                node.isNull("text") &&
+                                node.isNull("contentDescription"))
+                        ) {
+                            filtered = true
+                        }
                         if ((semanticId.isNotEmpty() &&
-                                node.optString("semanticId") == semanticId) ||
+                                nodeId == semanticId) ||
                             (text.isNotEmpty() &&
                                 node.optString("text").contains(text))
                         ) {
                             present = true
-                            break
                         }
                     }
                 }
+                val absent = kind == "semanticNodeAbsent" && !present
                 Observation(
                     holds = if (kind == "semanticNodePresent") present
                     else !present,
-                    verifiable = semantic != null,
-                    observed = JSONObject().put("present", present),
-                    unavailableReason = if (semantic != null) null else
-                        "semantic_snapshot_unavailable",
+                    verifiable = semantic != null &&
+                        !(absent && filtered),
+                    observed = JSONObject().put("present", present)
+                        .put("filtered", filtered),
+                    unavailableReason = when {
+                        semantic == null ->
+                            "semantic_snapshot_unavailable"
+                        absent && filtered ->
+                            "semantic_snapshot_filtered"
+                        else -> null
+                    },
                 )
             }
             "accessibilityNodePresent", "accessibilityNodeAbsent" -> {
@@ -1028,25 +1122,53 @@ internal object DikcizPlaybooks {
                 }
                 val present =
                     findAccessibilityNode(accessibility, detect) != null
+                // B8: node-capped (truncated) or redaction-filtered
+                // trees prove presence, never absence.
+                val incomplete =
+                    accessibility.optBoolean("truncated") ||
+                        accessibility.optBoolean("filtered")
+                val absent =
+                    kind == "accessibilityNodeAbsent" && !present
                 Observation(
                     holds = if (kind == "accessibilityNodePresent") present
                     else !present,
-                    verifiable = true,
+                    verifiable = !(absent && incomplete),
                     observed = JSONObject()
                         .put("available", true)
                         .put("present", present)
+                        .put("truncated", incomplete)
                         .put(
                             "packageName",
                             accessibility.optString("packageName"),
                         ),
+                    unavailableReason = if (absent && incomplete) {
+                        "accessibility_snapshot_truncated"
+                    } else {
+                        null
+                    },
                 )
             }
             "notificationPresent", "notificationAbsent" -> {
                 val notifications = sections.optJSONObject("notifications")
                     ?: JSONObject()
                 val available = notifications.optBoolean("available")
-                val count = notifications.optJSONObject("byPackage")
+                val byPackage = notifications.optJSONObject("byPackage")
+                val count = byPackage
                     ?.optInt(detect.optString("packageName"), 0) ?: 0
+                // B8: byPackage detail is capped (top packages) and
+                // hidden/policy-filtered packages leave the counts.
+                // A package missing from a truncated or filtered
+                // section is not proven absent; a present count is
+                // positive evidence and still verifies. The sum
+                // check catches truncation even without the marker.
+                val detailed = byPackage?.keys()?.asSequence()
+                    ?.sumOf { byPackage.optInt(it, 0) } ?: 0
+                val total = notifications.optInt("count", detailed)
+                val incomplete =
+                    notifications.optBoolean("byPackageTruncated") ||
+                        notifications.optBoolean("filtered") ||
+                        total > detailed
+                val absent = kind == "notificationAbsent" && count == 0
                 Observation(
                     holds = available && (
                         if (kind == "notificationPresent") {
@@ -1055,12 +1177,18 @@ internal object DikcizPlaybooks {
                             count == 0
                         }
                     ),
-                    verifiable = available,
+                    verifiable = available && !(absent && incomplete),
                     observed = JSONObject()
                         .put("available", available)
-                        .put("count", count),
-                    unavailableReason = if (available) null else
-                        "notification_listener_unavailable",
+                        .put("count", count)
+                        .put("filtered", incomplete),
+                    unavailableReason = when {
+                        !available ->
+                            "notification_listener_unavailable"
+                        absent && incomplete ->
+                            "notification_detail_filtered"
+                        else -> null
+                    },
                 )
             }
             "deviceState" -> {
@@ -1245,6 +1373,10 @@ internal object DikcizPlaybooks {
         val pending: Transition?,
         val pendingSequence: Long?,
         val lastSequence: Long,
+        /** Transition whose guard could not be evaluated (B2). */
+        val guardBlocked: Transition? = null,
+        val guardBlockedSequence: Long? = null,
+        val guardReason: String? = null,
     )
 
     /**
@@ -1253,12 +1385,22 @@ internal object DikcizPlaybooks {
      * first action-bearing transition: that transition is pending a
      * caller advance, never executed unattended. Pure and
      * deterministic, so status reads are idempotent.
+     *
+     * Guards (B2) are live conditions evaluated at derivation time
+     * through [guardObservation] — the journal carries no historical
+     * detection snapshot, so a guard cannot be evaluated as of the
+     * event. A verifiably false guard means the event does not take
+     * that transition (derivation continues past it); an
+     * unverifiable guard stops derivation at that event and reports
+     * it guard-blocked, so the event is never silently consumed and
+     * an advance never acts past a guard it could not check.
      */
     fun derive(
         definition: Definition,
         startState: String,
         afterSequence: Long,
         events: List<Triple<Long, String, JSONObject>>,
+        guardObservation: (Transition) -> Observation? = { null },
     ): Derivation {
         var state = startState
         val applied = mutableListOf<Long>()
@@ -1269,6 +1411,19 @@ internal object DikcizPlaybooks {
                 .firstOrNull {
                     eventMatches(definition, it, name, payload)
                 } ?: continue
+            if (transition.guard != null) {
+                val observation = guardObservation(transition)
+                if (observation == null || !observation.verifiable) {
+                    return Derivation(
+                        state, applied, null, null, last,
+                        guardBlocked = transition,
+                        guardBlockedSequence = sequence,
+                        guardReason = observation?.unavailableReason
+                            ?: "guard_unverifiable",
+                    )
+                }
+                if (!observation.holds) continue
+            }
             if (transition.hasAction) {
                 return Derivation(state, applied, transition, sequence, last)
             }
@@ -1277,6 +1432,71 @@ internal object DikcizPlaybooks {
             last = sequence
         }
         return Derivation(state, applied, null, null, last)
+    }
+
+    /**
+     * Journal-gap accounting (B3): sequences in
+     * `(afterSequence, lastSequence]` that retention pruning or
+     * byte-limit omission removed. [firstSequence] is the oldest
+     * retained sequence; [omittedSequences] are retained-range
+     * entries whose payloads were omitted. A positive count means
+     * derivation from a cursor at [afterSequence] missed events.
+     */
+    fun journalGapLost(
+        afterSequence: Long,
+        firstSequence: Long,
+        lastSequence: Long,
+        omittedSequences: Collection<Long>,
+    ): Long {
+        val pruned = maxOf(0L, firstSequence - afterSequence - 1)
+        val omitted = omittedSequences.count {
+            it > afterSequence && it <= lastSequence
+        }
+        return pruned + omitted
+    }
+
+    internal data class RunResolution(
+        /** Current state to transition from, or null. */
+        val current: String?,
+        val goalReached: Boolean,
+    )
+
+    /**
+     * Resolve the executor's current state from detected states
+     * (B6). The expected state wins over the goal when predicates
+     * overlap: after a verified step to a non-goal state whose
+     * detect overlaps the goal's, the run continues from the
+     * expected state instead of declaring the goal reached. The
+     * goal counts only when it is the expected state, or at the
+     * start when the entry state does not also detect (entry wins
+     * an entry/goal overlap, so the workflow still runs). An
+     * expected state that does not detect is a mismatch (null
+     * current), never a goal shortcut.
+     */
+    fun resolveRunState(
+        definition: Definition,
+        detected: Collection<String>,
+        expected: String?,
+    ): RunResolution {
+        val goal = definition.goal
+        if (expected != null) {
+            return when {
+                expected !in detected -> RunResolution(null, false)
+                expected == goal -> RunResolution(null, true)
+                else -> RunResolution(expected, false)
+            }
+        }
+        if (definition.entry in detected) {
+            return RunResolution(definition.entry, false)
+        }
+        if (goal != null && goal in detected) {
+            return RunResolution(null, true)
+        }
+        val resumed = definition.states.map(State::id).firstOrNull {
+            it in detected &&
+                definition.transitionsFrom(it).isNotEmpty()
+        }
+        return RunResolution(resumed, false)
     }
 
     /** Inner command types a definition can dispatch (grant pre-check). */

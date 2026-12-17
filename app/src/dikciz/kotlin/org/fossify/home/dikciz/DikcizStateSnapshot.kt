@@ -174,6 +174,9 @@ internal object DikcizStateSnapshot {
                 }
             }
             result.optJSONObject("notifications")?.let { notifications ->
+                // T9 B8: a hide list makes absence unprovable from
+                // this section, whatever the capture-time marker said.
+                notifications.put("filtered", true)
                 notifications.optJSONObject("byPackage")?.let { byPackage ->
                     hiddenPackages.forEach { packageName ->
                         byPackage.remove(packageName)
@@ -502,6 +505,12 @@ internal object DikcizStateSnapshot {
         return JSONObject()
             .put("available", true)
             .put("count", visible.size)
+            // T9 B8: absence proofs need to know the detail is
+            // incomplete — byPackage is capped at the top 50
+            // packages and hidden/policy-filtered notifications
+            // leave the counts entirely.
+            .put("byPackageTruncated", byPackage.size > 50)
+            .put("filtered", visible.size != current.size)
             .put(
                 "byPackage",
                 JSONObject().apply {

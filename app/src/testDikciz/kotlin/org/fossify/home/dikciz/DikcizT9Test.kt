@@ -76,7 +76,9 @@ class DikcizT9Test {
           "states": [
             {"id": "idle"},
             {"id": "notified"},
-            {"id": "opened"}
+            {"id": "opened",
+             "detect": {"kind": "foregroundPackage",
+                        "packageName": "com.example.mail"}}
           ],
           "transitions": [
             {"from": "idle", "to": "notified",

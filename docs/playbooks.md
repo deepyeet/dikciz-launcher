@@ -8,7 +8,7 @@ parent: "Remote control"
 
 # Playbooks and app state machines
 
-T9 (0.49.0) adds two executable-definition surfaces:
+T9 (0.49.0, review fixes 0.49.1) adds two executable-definition surfaces:
 
 - **Playbooks**: multi-step workflows over named states. Each
   state has a detection predicate; each transition has one
@@ -111,7 +111,14 @@ inputs, 64 steps, 600 s run timeout):
 - A transition may carry a `guard` detection predicate; when
   several transitions leave the current state, the first whose
   guard verifiably holds is chosen (branching). No matching
-  guard aborts the run.
+  guard aborts the run. Machine guards are evaluated live at
+  derivation/advance time through the caller's grant-filtered
+  detection surfaces (the journal carries no historical
+  detection snapshot): a verifiably false guard means the event
+  does not take that transition, and an unverifiable guard stops
+  derivation at that event (`guardBlockedTransition` in status;
+  advance records `guard_blocked` and never moves the cursor
+  past it).
 - `postcondition` defaults to the target state's `detect`. It
   must discriminate: if it already verifiably holds before the
   action, the step is recorded `already_satisfied` and the
@@ -120,7 +127,15 @@ inputs, 64 steps, 600 s run timeout):
   or `goto:<state>`.
 - `verification:"allowUnverified"` is the only way a step may
   complete without an observed postcondition; the run outcome
-  is then `completed_unverified`, never `verified`.
+  is then `completed_unverified`, never `verified`. An action
+  transition with required verification must be verifiable by
+  construction — an explicit `postcondition` or a target state
+  with `detect` — and is rejected at validate time otherwise,
+  instead of refusing as unverifiable on every advance. A
+  `postcondition`/`guard` of kind `state` must reference a
+  detectable state. Passive (action-less) machine transitions
+  may not carry `postcondition` or `allowUnverified`: they are
+  derived, not verified.
 - Inputs are typed (`string`/`number`/`boolean`), bounded, and
   substituted only inside action request fields as
   `{{name}}`. A whole-string placeholder preserves the type;
@@ -159,10 +174,20 @@ a missing notification listener make predicates unverifiable,
 and the executor refuses to run blind: unknown state aborts
 (`playbook_unknown_state`), and a required postcondition whose
 source is unavailable refuses *before* the action
-(`playbook_unverifiable`). Overlapping predicates are resolved
-deterministically: the expected state first, then the entry
-state, then the first declared detected state with outgoing
-transitions; extra detected states are reported, not fatal.
+(`playbook_unverifiable`). Absence is held to the same standard:
+a truncated or redaction-filtered accessibility/semantic
+snapshot, and notification detail that is capped (top-50
+`byPackage`) or hidden/policy-filtered, can prove presence but
+never absence — `*Absent` predicates over such sources are
+unverifiable. Overlapping predicates are resolved
+deterministically: the expected state first — before the goal,
+so a verified step to a non-goal state whose detect overlaps
+the goal's continues the workflow instead of declaring the goal
+reached — then the entry state (entry wins an entry/goal
+overlap at the start), then the first declared detected state
+with outgoing transitions; extra detected states are reported,
+not fatal. An expected state that does not detect is a
+mismatch abort, never a goal shortcut.
 
 ## Execution
 
@@ -175,7 +200,16 @@ rollbackOnFailure?}`:
   no run record. Dry-run cells are safe-mode and read-only
   allowed; real runs are not. Dry-run also works on inactive
   definitions, which is how a changed revision is reviewed
-  before re-activation.
+  before re-activation — but an inactive definition is untrusted
+  shared-storage config, so inactive dry-run (and inactive
+  machine status) reports the document and the caller's own
+  grant denials only: no live detection, gate probing or journal
+  derivation through its predicates (`detectionSkipped` /
+  `derivationSkipped: "inactive"`). Detection for activated
+  definitions runs only through grant-filtered surfaces:
+  device state needs the presence read and package presence
+  needs `packageInfo`, otherwise those predicates are
+  unverifiable rather than oracles.
 - **Authority is all-or-nothing up front and rechecked per
   transition.** Before the first step, every inner action,
   rollback action, resolution read and detection surface is
@@ -200,8 +234,12 @@ rollbackOnFailure?}`:
 - **Idempotency**: with `idempotencyKey`, the same actor + key +
   request digest returns the recorded run (`replayed:true`)
   instead of re-executing; the same key with a different digest
-  conflicts (`playbook_idempotency_conflict`). Inputs enter the
-  digest only, never the stored record.
+  conflicts (`playbook_idempotency_conflict`). The check runs
+  before the execution lock as a fast path and again inside it,
+  on both the run and advance paths, so a same-key execution
+  that completes while another waits for the lock is replayed,
+  never duplicated. Inputs enter the digest only, never the
+  stored record.
 - **Run records** (`playbookRuns`) keep the full step log:
   from/to, action type, outcome (`verified`,
   `already_satisfied`, `completed_unverified`, `failed`,
@@ -216,15 +254,26 @@ rollback actions of completed steps in reverse order through
 the same dispatch path (grants rechecked; stored actions
 revalidated). It is resumable: already-rolled-back steps are
 skipped. `rollbackOnFailure:true` on a run does this
-automatically after a failure. Each rollback step is verified
-against the original from-state detection where that source is
-verifiable; otherwise it is reported unverified — restoration
-is never claimed without observation. `selectPage` steps get an
-implicit rollback to the previously selected page. Layout and
-configuration mutations are not in the action allowlist, so the
-config undo journal is not involved. Rollback does not require
-the definition to still be active: it is the recovery direction,
-and its actions came from a previously activated revision.
+automatically after a failure. Rollback reads **stored run data
+only**: the run record pins the definition package (accessibility
+target scoping) and each step pins its from-state detect at
+execution time, and the shared-storage definition is never
+re-read — an edited, replaced or deleted definition cannot
+redirect rollback or its verification. Each rollback step is
+verified against the pinned from-state detection where that
+source is verifiable; otherwise it is reported unverified —
+restoration is never claimed without observation. Legacy runs
+without pinned data roll back unverified and unscoped.
+`selectPage` steps get an implicit rollback to the previously
+selected page. Layout and configuration mutations are not in
+the action allowlist, so the config undo journal is not
+involved. Rollback does not require the definition to still be
+active: it is the recovery direction, and its actions came from
+a previously activated revision. The substituted rollback action
+is validated before the forward action dispatches (and in
+dry-run/pre-check for every actor, owner included), so an input
+that widens a rollback request refuses the step before anything
+acts.
 
 ## App state machines
 
@@ -236,7 +285,9 @@ and its actions came from a previously activated revision.
   "package": "com.example.mail",
   "entry": "idle",
   "states": [{"id": "idle"}, {"id": "notified"},
-             {"id": "opened"}],
+             {"id": "opened",
+              "detect": {"kind": "foregroundPackage",
+                         "packageName": "com.example.mail"}}],
   "transitions": [
     {"from": "idle", "to": "notified",
      "event": {"type": "notificationPosted"}},
@@ -268,16 +319,33 @@ and its actions came from a previously activated revision.
 - `appStateMachineStatus` is a pure read: it derives the current
   state from the stored cursor plus journal events after it,
   reports any pending action transition, and cross-checks live
-  detection where states declare it. A revision or journal-epoch
-  change resets derivation to the entry state.
+  detection where states declare it. It also reports journal
+  health: `historyGap`, `lostEvents`, `resetReason`
+  (`journal_gap` / `journal_changed` / `revision_changed`),
+  `resetRequired`, and any guard-blocked transition. A revision
+  change resets derivation to the entry state over the retained
+  journal. Inactive machines report activation state only (see
+  dry-run above).
+- **Journal gaps**: if retention pruning or payload omission
+  removed events after an established cursor, derivation from
+  that cursor is unsound. Status reports the gap and derives
+  best-effort from entry over the retained journal;
+  `appStateMachineAdvance` instead resets the cursor to entry
+  at the journal head, records a `history_gap_reset` run and
+  executes nothing — a pending transition derived past lost
+  events is never acted on. The next advance proceeds from the
+  clean cursor. A journal-epoch change resets the same way. A
+  machine with no established cursor derives over the retained
+  journal and reports a pruned head as partial history.
 - `appStateMachineAdvance` executes the pending action
   transition through the verified executor (activation pin,
   grants, policy and presence all apply), then moves the cursor
   past the pending event and re-derives passive transitions. A
   failed advance does not move the cursor, so the pending
   transition can be retried. With nothing pending, advance is an
-  idempotent no-op that persists the passive cursor. Nothing
-  ever executes unattended: no event, schedule or sensor runs a
+  idempotent no-op that persists the passive cursor — but never
+  past a pending, guard-blocked or gapped event. Nothing ever
+  executes unattended: no event, schedule or sensor runs a
   machine action without an authorized advance call.
 
 ## Grants (G1)
