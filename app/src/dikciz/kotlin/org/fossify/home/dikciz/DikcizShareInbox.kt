@@ -13,8 +13,12 @@ import org.json.JSONObject
  * Share-receive inbox (design §7.5, R7): streams copied into
  * private `filesDir/share-inbox/`, per item ≤32 MiB, total quota
  * 128 MiB enforced before copying, TTL 24 h, deleted on
- * forward/discard/expiry, orphan sweep at startup, never
- * `/sdcard`. The sender's URI grant is used only to read the
+ * discard/expiry (forwarding copies streams to the outbox, which
+ * is retained for the same TTL so a submitted share stays
+ * readable), orphan sweep at startup, never `/sdcard`. The inbox
+ * index lives in `filesDir/control/`, outside the FileProvider
+ * root (B1): a read grant on one shared stream can never be
+ * turned into a guessable URI for the index listing every item. The sender's URI grant is used only to read the
  * shared stream once; it is never persisted
  * (`takePersistableUriPermission` is not called) and never
  * forwarded — forwarding re-shares Frecency's own copy through
@@ -32,6 +36,8 @@ internal object DikcizShareInbox {
     const val MAXIMUM_TOTAL_BYTES = 128L * 1024 * 1024
     const val TTL_MILLISECONDS = 24L * 60 * 60 * 1000
     const val MAXIMUM_ITEMS = 64
+    /** Retained forwarded/outbox copies share the inbox quota. */
+    const val MAXIMUM_OUTBOX_BYTES = MAXIMUM_TOTAL_BYTES
 
     /** MIME allowlist for received streams (type/subtype, `*` subtype ok). */
     val ALLOWED_MIME_TYPES = setOf(
@@ -40,7 +46,10 @@ internal object DikcizShareInbox {
         "image/*", "audio/*", "video/*",
     )
 
-    private const val INDEX_NAME = "index.json"
+    private const val INDEX_NAME = "share-inbox-index.json"
+    /** Index path relative to filesDir; outside the provider root. */
+    internal const val INDEX_RELATIVE_PATH = "control/$INDEX_NAME"
+    private const val LEGACY_INDEX_NAME = "index.json"
     private val lock = Any()
 
     data class StreamItem(
@@ -87,8 +96,55 @@ internal object DikcizShareInbox {
         return cleaned.ifEmpty { "shared-file" }
     }
 
-    private fun indexFile(context: Context): File =
-        File(directory(context), INDEX_NAME)
+    /**
+     * Index outside the provider root (B1), alongside the other
+     * private control state. A legacy index inside the inbox
+     * directory (pre-0.46.1) is migrated on first access and the
+     * provider-reachable copy deleted.
+     */
+    private fun indexFile(context: Context): File {
+        val index = File(context.filesDir, INDEX_RELATIVE_PATH)
+        index.parentFile?.mkdirs()
+        val legacy = File(directory(context), LEGACY_INDEX_NAME)
+        if (!index.isFile && legacy.isFile) {
+            runCatching {
+                legacy.copyTo(index, overwrite = false)
+            }
+        }
+        if (legacy.isFile) legacy.delete()
+        return index
+    }
+
+    /** Bytes currently retained in the outbox (quota accounting). */
+    fun outboxBytes(context: Context): Long =
+        outboxDirectory(context).listFiles()
+            ?.filter { it.isFile }?.sumOf { it.length() } ?: 0
+
+    /**
+     * Remaining outbox quota after sweeping expired copies, capped
+     * per stream. Pure quota arithmetic for unit tests.
+     */
+    internal fun outboxCopyCap(retainedBytes: Long): Long =
+        minOf(
+            MAXIMUM_ITEM_BYTES,
+            (MAXIMUM_OUTBOX_BYTES - retainedBytes).coerceAtLeast(0),
+        )
+
+    /** Sweep expired outbox copies; returns retained bytes. */
+    fun sweepOutbox(
+        context: Context,
+        now: Long = System.currentTimeMillis(),
+    ): Long {
+        var retained = 0L
+        outboxDirectory(context).listFiles()?.forEach { file ->
+            if (now - file.lastModified() > TTL_MILLISECONDS) {
+                file.delete()
+            } else if (file.isFile) {
+                retained += file.length()
+            }
+        }
+        return retained
+    }
 
     fun items(context: Context): List<Item> = synchronized(lock) {
         loadLocked(context)
@@ -324,13 +380,10 @@ internal object DikcizShareInbox {
     /** Delete expired items and orphan files. Safe at startup. */
     fun sweep(context: Context, now: Long = System.currentTimeMillis()) {
         synchronized(lock) { sweepLocked(context, now) }
-        // Outbox copies are one-shot share payloads; anything older
-        // than an hour is residue from a completed chooser.
-        runCatching {
-            outboxDirectory(context).listFiles()?.forEach { file ->
-                if (now - file.lastModified() > 60 * 60 * 1000) file.delete()
-            }
-        }
+        // B4: forwarded copies are retained for the full share TTL
+        // after submit (the recipient may read lazily); only then
+        // are they residue.
+        runCatching { sweepOutbox(context, now) }
     }
 
     private fun sweepLocked(context: Context, now: Long) {
@@ -344,9 +397,12 @@ internal object DikcizShareInbox {
             }
             saveLocked(context, live)
         }
+        // The index is outside this directory (B1); anything here
+        // that is not a live stream file — including a legacy
+        // in-root index — is an orphan and deleted.
         val referenced = live.flatMap { item ->
             item.streams.map { it.fileName }
-        }.toSet() + INDEX_NAME
+        }.toSet()
         directory(context).listFiles()?.forEach { file ->
             if (file.name !in referenced) file.delete()
         }

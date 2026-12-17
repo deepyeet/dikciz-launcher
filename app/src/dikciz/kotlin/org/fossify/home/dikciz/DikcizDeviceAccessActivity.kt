@@ -60,6 +60,10 @@ internal class DikcizDeviceAccessActivity : Activity() {
             logger.info(EVENT_HOST_RESTORE)
             startActivity(Intent(this, DikcizHomeActivity::class.java)
                 .putExtra(EXTRA_OPEN_SETUP, true)
+                .putExtra(
+                    DikcizInternalHandoff.EXTRA_TOKEN,
+                    DikcizInternalHandoff.mint(this, "deviceAccess"),
+                )
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }

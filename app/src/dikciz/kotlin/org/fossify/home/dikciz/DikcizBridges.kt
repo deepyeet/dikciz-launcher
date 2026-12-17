@@ -5,6 +5,7 @@ import android.util.AtomicFile
 import java.io.File
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.concurrent.atomic.AtomicLong
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 import org.json.JSONArray
@@ -174,9 +175,6 @@ internal object DikcizBridges {
         // only to this allowlisted destination id.
         val shareAutoForwardTextDestinationId: String? = null,
         val replayNonces: List<Pair<String, Long>> = emptyList(),
-        val inboundRejected: Long = 0,
-        val inboundAccepted: Long = 0,
-        val termuxResultRejected: Long = 0,
     ) {
         fun bridge(name: String): BridgeState = when (name) {
             BRIDGE_TERMUX -> termux
@@ -309,9 +307,9 @@ internal object DikcizBridges {
                 document.optString("shareAutoForwardTextDestinationId")
                     .ifEmpty { null },
             replayNonces = nonces,
-            inboundRejected = document.optLong("inboundRejected", 0),
-            inboundAccepted = document.optLong("inboundAccepted", 0),
-            termuxResultRejected = document.optLong("termuxResultRejected", 0),
+            // Legacy inbound/termux counters in pre-0.46.1 documents
+            // are accepted and ignored: counters are in-memory only
+            // (B3), never persisted by exported receivers.
         )
     }
 
@@ -447,9 +445,6 @@ internal object DikcizBridges {
                     JSONObject().put("nonce", nonce).put("seenAt", seenAt)
                 }),
             )
-            .put("inboundRejected", state.inboundRejected)
-            .put("inboundAccepted", state.inboundAccepted)
-            .put("termuxResultRejected", state.termuxResultRejected)
     }
 
     /** Revision over the non-secret projection (CAS for updates). */
@@ -461,9 +456,6 @@ internal object DikcizBridges {
         document.remove("taskerSecret")
         document.remove("taskerPreviousSecret")
         document.remove("replayNonces")
-        document.remove("inboundRejected")
-        document.remove("inboundAccepted")
-        document.remove("termuxResultRejected")
         val mappings = document.optJSONArray("pluginMappings")
         if (mappings != null) {
             for (index in 0 until mappings.length()) {
@@ -577,25 +569,132 @@ internal object DikcizBridges {
                     "it on the phone in Bridges settings",
             )
         }
-        val effective = actor?.effective ?: return
-        if (effective.isOwner) return
-        val holder = holderId(effective) ?: return
-        if (holder in bridgeState.reaffirmedHolders) return
-        val suspended = when (effective.kind) {
-            DikcizActorKind.ScopedToken ->
-                (effective.access?.createdAt ?: 0) < bridgeState.epoch
-            DikcizActorKind.Script, DikcizActorKind.Rule -> true
-            else -> false
-        }
-        if (suspended) {
-            throw DikcizAutomationRequestException(
-                ERROR_SUSPENDED,
-                "This grant predates the $bridge bridge enablement " +
-                    "and is suspended until the owner reaffirms the " +
-                    "holder on the phone (bridgesUpdate reaffirmHolders)",
-            )
+        // B5: suspension applies to the whole delegation lineage,
+        // not only the effective actor. An owner-tap surface, job
+        // or playbook wrapping a suspended dormant holder does not
+        // launder it; a direct owner actor (no suspended member in
+        // its lineage) is never suspended.
+        for (member in actor?.lineage.orEmpty()) {
+            if (member.isOwner) continue
+            val holder = holderId(member) ?: continue
+            if (holder in bridgeState.reaffirmedHolders) continue
+            val suspended = when (member.kind) {
+                DikcizActorKind.ScopedToken ->
+                    (member.access?.createdAt ?: 0) < bridgeState.epoch
+                DikcizActorKind.Script, DikcizActorKind.Rule -> true
+                else -> false
+            }
+            if (suspended) {
+                throw DikcizAutomationRequestException(
+                    ERROR_SUSPENDED,
+                    "This grant predates the $bridge bridge enablement " +
+                        "and is suspended until the owner reaffirms the " +
+                        "holder on the phone (bridgesUpdate reaffirmHolders)",
+                )
+            }
         }
     }
+
+    /**
+     * Reconstruct the author lineage member for an agent-card
+     * openMuse action (B5): the card stores only the author label,
+     * so a script/rule author maps back to that holder and a token
+     * author to its credential id with the holder's creation time
+     * (0 = unknown/deleted, which suspends fail-closed). Owner
+     * labels map to an owner member. Pure for unit tests.
+     */
+    internal fun cardAuthorActor(
+        label: String,
+        tokenCreatedAt: Long?,
+    ): DikcizActor = when {
+        label.startsWith("script:") ->
+            DikcizActor.script(label.removePrefix("script:"), setOf("commandMuse"))
+        label.startsWith("rule:") ->
+            DikcizActor.rule(label.removePrefix("rule:"), setOf("commandMuse"))
+        label.startsWith("ownerUi:") || label.startsWith("ownerToken:") ->
+            DikcizActor.ownerUi("agentCardAuthor")
+        else -> DikcizActor.token(
+            DikcizRemoteAccess(
+                label, "scoped", setOf("command.museOpen"),
+                createdAt = tokenCreatedAt ?: 0,
+            ) { true },
+        )
+    }
+
+    /**
+     * B1: Frecency's own content authorities (the package itself
+     * and any `<package>.<provider>` authority, e.g. the share
+     * FileProvider) must never be readable through shareSend: a
+     * scoped holder naming our own provider could otherwise copy
+     * the private share inbox/outbox back out to a destination.
+     * Authority comparison is case-insensitive and percent-decoded
+     * by the caller where Android parsing is available; this pure
+     * form also strips a port/userinfo-shaped suffix fail-closed.
+     */
+    internal fun isOwnAuthority(authority: String?, ownPackage: String): Boolean {
+        val normalized = authority?.trim()?.lowercase()
+            ?.substringBefore('@')?.substringBefore(':')
+            ?.trimEnd('.')
+            ?: return false
+        val own = ownPackage.lowercase()
+        return normalized == own || normalized.startsWith("$own.")
+    }
+
+    /** Authority of a `content://` URI string, or null. Pure. */
+    internal fun contentAuthority(uriText: String): String? {
+        val rest = when {
+            uriText.startsWith("content://", ignoreCase = true) ->
+                uriText.substring("content://".length)
+            else -> return null
+        }
+        val authority = rest.substringBefore('/').substringBefore('?')
+            .substringBefore('#')
+        return authority.ifEmpty { null }
+    }
+
+    /**
+     * B2: Locale plugin enrolment is only honoured when the
+     * activity was started for result by Tasker itself. Any other
+     * caller (or a direct launch with no calling package) could
+     * otherwise harvest the per-mapping secret the owner confirms.
+     */
+    internal fun localeCallerAllowed(callingPackage: String?): Boolean =
+        callingPackage == TASKER_PACKAGE ||
+            callingPackage == TASKER_PACKAGE_MARKET
+
+    /**
+     * B2 enrolment recheck, evaluated at confirm time (and again
+     * inside the state update): bridge + inbound still enabled,
+     * state not corrupt, and the mapping cap not reached. Returns
+     * an owner-facing error or null. Pure for unit tests.
+     */
+    internal fun pluginEnrolmentError(
+        state: State,
+        corrupt: Boolean,
+    ): String? = when {
+        corrupt -> "Bridge state is corrupt; reset it in Bridges settings first"
+        !state.tasker.enabled || !state.taskerInboundEnabled ->
+            "Enable the Tasker bridge and inbound events first"
+        state.pluginMappings.size >= MAXIMUM_PLUGIN_MAPPINGS ->
+            "Plugin mapping limit reached; revoke a mapping first"
+        else -> null
+    }
+
+    /**
+     * B6: security-dialog buttons arm only after the dialog has
+     * been visible for a beat, so a tap already in flight (or a
+     * dialog auto-opened under the owner's finger) cannot land on
+     * an approve/enable control. Pure for unit tests.
+     */
+    internal fun securityDialogArmed(
+        shownAtUptimeMilliseconds: Long,
+        downTimeUptimeMilliseconds: Long,
+    ): Boolean =
+        shownAtUptimeMilliseconds > 0 &&
+            downTimeUptimeMilliseconds - shownAtUptimeMilliseconds >=
+            SECURITY_DIALOG_ARM_DELAY_MILLISECONDS
+
+    const val SECURITY_DIALOG_ARM_DELAY_MILLISECONDS = 750L
 
     fun holderId(actor: DikcizActor): String? = when (actor.kind) {
         DikcizActorKind.ScopedToken, DikcizActorKind.OwnerToken ->
@@ -751,5 +850,81 @@ internal object DikcizBridges {
             cached = state
             corruptReason = null
         }
+        DikcizBridgeCounters.resetForTest()
+    }
+}
+
+/**
+ * B3: inbound bridge counters are process-local diagnostics only.
+ * Exported receivers must never persist state for unauthenticated,
+ * disabled or rate-limited traffic, so accepted/rejected counts
+ * live in memory and reset with the process; bridgesGet reports
+ * the in-memory values.
+ */
+internal object DikcizBridgeCounters {
+    val inboundAccepted = AtomicLong(0)
+    val inboundRejected = AtomicLong(0)
+    val termuxResultRejected = AtomicLong(0)
+
+    internal fun resetForTest() {
+        inboundAccepted.set(0)
+        inboundRejected.set(0)
+        termuxResultRejected.set(0)
+    }
+}
+
+/**
+ * B6: authenticated internal handoff for auto-opening security
+ * surfaces. HomeActivity is exported, so intent extras alone are
+ * unauthenticated: any app could otherwise pop the policy,
+ * bridges or device-access dialog under the owner's finger. A
+ * legitimate internal sender (policy notification PendingIntent,
+ * the non-exported device-access activity) mints a one-time
+ * random token for a purpose; only its hash and expiry are kept
+ * in private preferences, and the token is consumed on use.
+ * Extras without a live token never auto-open a security dialog.
+ */
+internal object DikcizInternalHandoff {
+    const val EXTRA_TOKEN = "eu.psyb0t.dikciz.launcher.HANDOFF_TOKEN"
+    private const val PREFERENCES = "internal-handoff"
+    private const val TTL_MILLISECONDS = 15L * 60 * 1000
+
+    fun mint(context: Context, purpose: String): String {
+        val token = DikcizBridges.newSecret()
+        val record = DikcizBridges.sha256Hex(token) + ":" +
+            (System.currentTimeMillis() + TTL_MILLISECONDS)
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            .edit().putString(purpose, record).apply()
+        return token
+    }
+
+    fun consume(
+        context: Context,
+        purpose: String,
+        token: String?,
+        now: Long = System.currentTimeMillis(),
+    ): Boolean {
+        if (token.isNullOrEmpty()) return false
+        val preferences =
+            context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        val record = preferences.getString(purpose, null) ?: return false
+        // One-time: any consume attempt burns the token.
+        preferences.edit().remove(purpose).apply()
+        return recordMatches(record, token, now)
+    }
+
+    /** Pure record check for unit tests. */
+    internal fun recordMatches(
+        record: String,
+        token: String,
+        now: Long,
+    ): Boolean {
+        val hash = record.substringBefore(':')
+        val expiresAt = record.substringAfter(':', "").toLongOrNull()
+            ?: return false
+        return now <= expiresAt &&
+            DikcizBridges.constantTimeEquals(
+                hash, DikcizBridges.sha256Hex(token),
+            )
     }
 }

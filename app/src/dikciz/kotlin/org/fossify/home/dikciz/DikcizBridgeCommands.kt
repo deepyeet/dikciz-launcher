@@ -2,6 +2,7 @@ package org.fossify.home.dikciz
 
 import android.app.PendingIntent
 import android.app.role.RoleManager
+import android.content.ClipData
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -12,6 +13,8 @@ import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -249,7 +252,9 @@ internal object DikcizBridgeCommands {
                 "targetComponent" to text(512),
                 "chooserTitle" to text(120),
             ),
-            readOnly = false, mainThread = true,
+            // Copying streams to the outbox must not block the
+            // main thread; only the final startActivity hops back.
+            readOnly = false, mainThread = false,
         ),
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_SHARE_INBOX_LIST, "dikciz_share_inbox_list",
@@ -267,7 +272,7 @@ internal object DikcizBridgeCommands {
                 "action" to enumeration("forward", "discard", "saveNote"),
                 "destinationId" to text(64),
             ),
-            setOf("id", "action"), readOnly = false, mainThread = true,
+            setOf("id", "action"), readOnly = false, mainThread = false,
         ),
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_INTENT_TYPED, "dikciz_intent_typed",
@@ -433,11 +438,23 @@ internal object DikcizBridgeCommands {
 
     internal fun validateShareUri(uri: String) {
         when {
-            uri.startsWith("content://") -> {
-                val authority = uri.removePrefix("content://")
-                    .substringBefore('/')
-                if (authority.isEmpty()) {
+            uri.startsWith("content://", ignoreCase = true) -> {
+                val authority = DikcizBridges.contentAuthority(uri)
+                if (authority.isNullOrEmpty()) {
                     DikcizNativeCommands.invalid("content URI requires an authority")
+                }
+                // B1: never read Frecency's own providers back
+                // through shareSend (share inbox/outbox exfil).
+                val decoded = runCatching {
+                    java.net.URLDecoder.decode(authority, "UTF-8")
+                }.getOrDefault(authority)
+                if (OWN_PACKAGES.any {
+                        DikcizBridges.isOwnAuthority(decoded, it)
+                    }
+                ) {
+                    DikcizNativeCommands.invalid(
+                        "content URIs from Frecency's own providers are refused",
+                    )
                 }
             }
             uri.startsWith("/sdcard/") || uri.startsWith("/storage/emulated/0/") -> {
@@ -545,10 +562,10 @@ internal object DikcizBridgeCommands {
         return when (type) {
             DikcizBridges.TYPE_GET -> bridgesGet(context)
             DikcizBridges.TYPE_UPDATE -> bridgesUpdate(context, request, actor)
-            DikcizBridges.TYPE_TERMUX_STATUS -> termuxStatus(context)
+            DikcizBridges.TYPE_TERMUX_STATUS -> termuxStatus(context, actor)
             DikcizBridges.TYPE_TERMUX_RUN -> termuxRun(context, request, actor)
             DikcizBridges.TYPE_TASKER_RUN -> taskerRun(context, request, actor)
-            DikcizBridges.TYPE_MUSE_STATUS -> museStatus(context)
+            DikcizBridges.TYPE_MUSE_STATUS -> museStatus(context, actor)
             DikcizBridges.TYPE_MUSE_OPEN -> museOpen(context, request, actor)
             DikcizBridges.TYPE_ROLES_LIST -> rolesList(context)
             DikcizBridges.TYPE_ROLE_REQUEST -> roleRequest(context, request)
@@ -561,7 +578,7 @@ internal object DikcizBridgeCommands {
             DikcizBridges.TYPE_SHARE_SEND -> shareSend(context, request, actor)
             DikcizBridges.TYPE_SHARE_INBOX_LIST -> shareInboxList(context)
             DikcizBridges.TYPE_SHARE_INBOX_MANAGE ->
-                shareInboxManage(context, request)
+                shareInboxManage(context, request, actor)
             DikcizBridges.TYPE_INTENT_TYPED -> intentTyped(context, request)
             else -> DikcizNativeCommands.invalid()
         }
@@ -620,17 +637,54 @@ internal object DikcizBridgeCommands {
                 suspended += id
             }
         }
-        // Script holders: scan the config document for automation
-        // policies carrying the bucket. IDs are policy/script ids
-        // as persisted; enumeration is advisory.
+        // B5: enumerate exact script/rule holders from the
+        // parsed configuration (automation script -> policy
+        // actions), so the phone reaffirm path names real holder
+        // ids instead of an advisory wildcard. Rules are the
+        // automationRules namespace entries; everything else is a
+        // script holder.
         runCatching {
-            val document = HomeConfigStore(context).readConfigurationDocument()
-            val text = document.toString()
-            if (buckets.any { it in text }) {
-                suspended += "script:* (review automation policies)"
+            val configuration = HomeConfigStore(context).loadOrCreate()
+            val ruleIds = configuration.rootNamespaces
+                .optJSONObject("automationRules")
+                ?.keys()?.asSequence()?.toSet().orEmpty()
+            for (automationScript in configuration.automation.scripts) {
+                if (!automationScript.enabled) continue
+                val script = configuration.scripts.firstOrNull {
+                    it.id == automationScript.scriptID
+                } ?: continue
+                if (!script.enabled) continue
+                val policy = configuration.automation
+                    .policy(automationScript.policyID) ?: continue
+                if (!policy.enabled) continue
+                val grants = policy.actions
+                    .map { it.persistedValue }.toSet()
+                val holder = enumeratedHolder(
+                    script.id, script.id in ruleIds, grants, buckets,
+                ) ?: continue
+                if (holder !in bridgeState.reaffirmedHolders) {
+                    suspended += holder
+                }
             }
         }
         return suspended.toList()
+    }
+
+    /**
+     * Exact holder id for one automation script/rule whose policy
+     * carries a bridge bucket, or null. Pure for unit tests.
+     */
+    internal fun enumeratedHolder(
+        scriptId: String,
+        isRule: Boolean,
+        grants: Set<String>,
+        buckets: Set<String>,
+    ): String? = if (buckets.none { it in grants }) {
+        null
+    } else if (isRule) {
+        "rule:$scriptId"
+    } else {
+        "script:$scriptId"
     }
 
     private fun bridgesGet(context: Context): JSONObject {
@@ -668,8 +722,8 @@ internal object DikcizBridgeCommands {
                                 .put("createdAt", mapping.createdAt)
                         }),
                     )
-                    .put("inboundAccepted", state.inboundAccepted)
-                    .put("inboundRejected", state.inboundRejected),
+                    .put("inboundAccepted", DikcizBridgeCounters.inboundAccepted.get())
+                    .put("inboundRejected", DikcizBridgeCounters.inboundRejected.get()),
             )
             .put("muse", bridgeJson(context, DikcizBridges.BRIDGE_MUSE, state))
             .put(
@@ -687,7 +741,7 @@ internal object DikcizBridgeCommands {
                             ?: JSONObject.NULL,
                     ),
             )
-            .put("termuxResultRejected", state.termuxResultRejected)
+            .put("termuxResultRejected", DikcizBridgeCounters.termuxResultRejected.get())
     }
 
     private fun requirePhoneOnly(actor: DikcizActor?, what: String) {
@@ -699,6 +753,53 @@ internal object DikcizBridgeCommands {
                 "$what is phone-only (owner UI); owner tokens and jobs cannot do it",
             )
         }
+    }
+
+    /**
+     * Phone-only transitions a patch would make against [state]:
+     * enablement flips, Tasker inbound flips, secret rotation,
+     * plugin revocation and dormant-holder reaffirmation.
+     */
+    internal fun phoneOnlyTransitions(
+        patch: JSONObject,
+        state: DikcizBridges.State,
+    ): List<String> {
+        val phoneOnly = mutableListOf<String>()
+        for (bridge in DikcizBridges.BRIDGES) {
+            val section = patch.optJSONObject(bridge) ?: continue
+            if (section.has("enabled") &&
+                section.optBoolean("enabled") != state.bridge(bridge).enabled
+            ) {
+                phoneOnly += "$bridge enablement"
+            }
+        }
+        patch.optJSONObject("tasker")?.let { tasker ->
+            if (tasker.has("inboundEnabled") &&
+                tasker.optBoolean("inboundEnabled") !=
+                state.taskerInboundEnabled
+            ) {
+                phoneOnly += "Tasker inbound enablement"
+            }
+            if (tasker.optBoolean("rotateSecret", false)) {
+                phoneOnly += "Tasker secret rotation"
+            }
+            if ((tasker.optJSONArray("revokePluginMappings")?.length() ?: 0) > 0) {
+                phoneOnly += "plugin mapping revocation"
+            }
+        }
+        if ((patch.optJSONArray("reaffirmHolders")?.length() ?: 0) > 0) {
+            phoneOnly += "dormant-holder reaffirmation"
+        }
+        return phoneOnly
+    }
+
+    /** Exact dormant-holder id shape (B5 enumeration output). */
+    internal fun isHolderId(holder: String): Boolean {
+        val kind = holder.substringBefore(':', "")
+        val id = holder.substringAfter(':', "")
+        return kind in setOf("token", "script", "rule") &&
+            id.isNotEmpty() && id.length <= 128 &&
+            id.none { it.isISOControl() || it == '*' }
     }
 
     private fun bridgesUpdate(
@@ -727,36 +828,36 @@ internal object DikcizBridgeCommands {
                 "Bridge state is corrupt; reset it from the phone first",
             )
         }
-        // Phone-only fields are checked before any mutation.
-        val phoneOnly = mutableListOf<String>()
-        for (bridge in DikcizBridges.BRIDGES) {
-            val section = patch.optJSONObject(bridge) ?: continue
-            if (section.has("enabled") &&
-                section.optBoolean("enabled") != current.bridge(bridge).enabled
-            ) {
-                phoneOnly += "$bridge enablement"
-            }
-        }
-        patch.optJSONObject("tasker")?.let { tasker ->
-            if (tasker.has("inboundEnabled") &&
-                tasker.optBoolean("inboundEnabled") != current.taskerInboundEnabled
-            ) {
-                phoneOnly += "Tasker inbound enablement"
-            }
-            if (tasker.optBoolean("rotateSecret", false)) {
-                phoneOnly += "Tasker secret rotation"
-            }
-            if ((tasker.optJSONArray("revokePluginMappings")?.length() ?: 0) > 0) {
-                phoneOnly += "plugin mapping revocation"
-            }
-        }
-        if ((patch.optJSONArray("reaffirmHolders")?.length() ?: 0) > 0) {
-            phoneOnly += "dormant-holder reaffirmation"
-        }
-        phoneOnly.forEach { requirePhoneOnly(actor, it) }
+        // Phone-only fields are checked before any mutation, and
+        // rechecked inside the update against the state actually
+        // being mutated (B6): a concurrent disable must not let an
+        // owner-token patch that looked like a no-op enable a
+        // bridge, rotate a secret or reaffirm a holder.
+        phoneOnlyTransitions(patch, current)
+            .forEach { requirePhoneOnly(actor, it) }
 
         var rotatedSecret: String? = null
+        val expectedRevision =
+            request.optString("expectedRevision").ifEmpty { null }
         val next = DikcizBridges.update { state ->
+            // B6 revalidation inside the lock, against the state
+            // actually being mutated.
+            if (DikcizBridges.isCorrupt()) {
+                throw DikcizAutomationRequestException(
+                    DikcizBridges.ERROR_CORRUPT,
+                    "Bridge state is corrupt; reset it from the phone first",
+                )
+            }
+            if (expectedRevision != null &&
+                expectedRevision != DikcizBridges.revision(state)
+            ) {
+                throw DikcizAutomationRequestException(
+                    DikcizBridges.ERROR_CONFLICT,
+                    "Bridges revision changed; re-read with bridgesGet",
+                )
+            }
+            phoneOnlyTransitions(patch, state)
+                .forEach { requirePhoneOnly(actor, it) }
             var updated = state
             for (bridge in DikcizBridges.BRIDGES) {
                 val section = patch.optJSONObject(bridge) ?: continue
@@ -891,20 +992,30 @@ internal object DikcizBridgeCommands {
                     val entry = reaffirm.optString(index)
                     val bridge = entry.substringBefore(':', "")
                     val holder = entry.substringAfter(':', "")
-                    if (bridge !in DikcizBridges.BRIDGES || holder.isEmpty() ||
-                        holder.length > 160
+                    if (bridge !in DikcizBridges.BRIDGES ||
+                        !isHolderId(holder)
                     ) {
                         throw DikcizAutomationRequestException(
                             "validation_failed",
-                            "reaffirmHolders entries are bridge:holder",
+                            "reaffirmHolders entries are " +
+                                "bridge:(token|script|rule):id",
                         )
                     }
                     val bridgeState = updated.bridge(bridge)
+                    val reaffirmed =
+                        bridgeState.reaffirmedHolders + holder
+                    if (reaffirmed.size >
+                        DikcizBridges.MAXIMUM_REAFFIRMED
+                    ) {
+                        throw DikcizAutomationRequestException(
+                            "validation_failed",
+                            "reaffirmed holder limit reached",
+                        )
+                    }
                     updated = updated.withBridge(
                         bridge,
                         bridgeState.copy(
-                            reaffirmedHolders =
-                                bridgeState.reaffirmedHolders + holder,
+                            reaffirmedHolders = reaffirmed,
                         ),
                     )
                 }
@@ -1042,18 +1153,14 @@ internal object DikcizBridgeCommands {
         if (pending == null ||
             !DikcizBridges.constantTimeEquals(pending.first, token)
         ) {
-            DikcizBridges.update {
-                it.copy(termuxResultRejected = it.termuxResultRejected + 1)
-            }
+            DikcizBridgeCounters.termuxResultRejected.incrementAndGet()
             return
         }
         if (termuxPending.remove(runId, pending)) {
             termuxResults[runId] = parseTermuxResultBundle(intent)
             pending.second.countDown()
         } else {
-            DikcizBridges.update {
-                it.copy(termuxResultRejected = it.termuxResultRejected + 1)
-            }
+            DikcizBridgeCounters.termuxResultRejected.incrementAndGet()
         }
     }
 
@@ -1110,7 +1217,13 @@ internal object DikcizBridgeCommands {
             .put("externalAppsDisabled", externalAppsDisabled)
     }
 
-    private fun termuxStatus(context: Context): JSONObject {
+    private fun termuxStatus(
+        context: Context,
+        actor: DikcizActor?,
+    ): JSONObject {
+        // Status is bridge surface too: disabled/dormant holders
+        // get no roots, run history or handler inventory.
+        DikcizBridges.requireBridge(actor, DikcizBridges.BRIDGE_TERMUX)
         val state = DikcizBridges.state()
         return presenceJson(context, DikcizBridges.TERMUX_PACKAGE)
             .put("bridgeEnabled", state.termux.enabled)
@@ -1393,7 +1506,11 @@ internal object DikcizBridgeCommands {
         }.getOrDefault(emptyList())
     }
 
-    private fun museStatus(context: Context): JSONObject {
+    private fun museStatus(
+        context: Context,
+        actor: DikcizActor?,
+    ): JSONObject {
+        DikcizBridges.requireBridge(actor, DikcizBridges.BRIDGE_MUSE)
         val state = DikcizBridges.state()
         val launch = context.packageManager
             .getLaunchIntentForPackage(DikcizBridges.MUSE_PACKAGE)
@@ -1492,6 +1609,30 @@ internal object DikcizBridgeCommands {
     )
 
     private fun startActivity(context: Context, intent: Intent) {
+        // Stream copying runs off the main thread; the launch
+        // itself hops back so background-activity-launch rules
+        // see the foreground launcher, not a worker thread.
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            val latch = CountDownLatch(1)
+            var failure: RuntimeException? = null
+            Handler(Looper.getMainLooper()).post {
+                try {
+                    startActivity(context, intent)
+                } catch (exception: RuntimeException) {
+                    failure = exception
+                } finally {
+                    latch.countDown()
+                }
+            }
+            if (!latch.await(10, TimeUnit.SECONDS)) {
+                throw DikcizAutomationRequestException(
+                    "bridge_target_unavailable",
+                    "Activity start timed out",
+                )
+            }
+            failure?.let { throw it }
+            return
+        }
         val foreground = DikcizForegroundActivity.current(context)
         val target = Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
@@ -1890,10 +2031,32 @@ internal object DikcizBridgeCommands {
     ): Pair<Uri, String> {
         val outbox = DikcizShareInbox.outboxDirectory(context)
         val target = File(outbox, DikcizBridges.newId("out-"))
+        // Quota: retained forwarded copies (24 h TTL) plus this
+        // copy stay inside the outbox budget; expired copies are
+        // swept first.
+        val retained = DikcizShareInbox.sweepOutbox(context)
+        val cap = DikcizShareInbox.outboxCopyCap(retained)
+        if (cap <= 0) {
+            throw DikcizAutomationRequestException(
+                "share_outbox_quota",
+                "Share outbox quota exceeded; retained copies expire in 24 h",
+            )
+        }
         val bytes: Long?
         val mimeType: String
-        if (uriText.startsWith("content://")) {
+        if (uriText.startsWith("content://", ignoreCase = true)) {
             val uri = Uri.parse(uriText)
+            // B1: recheck against the live package name with
+            // Android's decoded authority, whatever validation saw.
+            if (DikcizBridges.isOwnAuthority(
+                    uri.authority, context.packageName,
+                )
+            ) {
+                throw DikcizAutomationRequestException(
+                    "validation_failed",
+                    "content URIs from Frecency's own providers are refused",
+                )
+            }
             mimeType = context.contentResolver.getType(uri)
                 ?.lowercase()?.substringBefore(';')?.trim()
                 ?: "application/octet-stream"
@@ -1904,9 +2067,7 @@ internal object DikcizBridgeCommands {
                 )
             }
             bytes = context.contentResolver.openInputStream(uri)?.use { input ->
-                DikcizShareInbox.copyBounded(
-                    input, target, DikcizShareInbox.MAXIMUM_ITEM_BYTES,
-                )
+                DikcizShareInbox.copyBounded(input, target, cap)
             } ?: throw DikcizAutomationRequestException(
                 "share_stream_unreadable",
                 "Content URI could not be read by Frecency",
@@ -1940,9 +2101,7 @@ internal object DikcizBridgeCommands {
                 )
             }
             bytes = canonical.inputStream().use { input ->
-                DikcizShareInbox.copyBounded(
-                    input, target, DikcizShareInbox.MAXIMUM_ITEM_BYTES,
-                )
+                DikcizShareInbox.copyBounded(input, target, cap)
             }
         }
         if (bytes == null) {
@@ -1982,9 +2141,38 @@ internal object DikcizBridgeCommands {
         subject?.let { intent.putExtra(Intent.EXTRA_SUBJECT, it) }
         if (streamUris.isNotEmpty()) {
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            // B4: FLAG_GRANT_READ_URI_PERMISSION only grants the
+            // intent data URI and ClipData URIs; EXTRA_STREAM
+            // alone grants nothing. Put every stream in ClipData
+            // so the recipient can actually read the copies.
+            val clipData = ClipData(
+                "shared files",
+                arrayOf(mimeType),
+                ClipData.Item(streamUris.first()),
+            )
+            streamUris.drop(1).forEach { clipData.addItem(ClipData.Item(it)) }
+            intent.clipData = clipData
         }
         return intent
     }
+
+    /**
+     * Chooser wrapper that keeps the stream grants: the chooser
+     * intent itself needs the ClipData + grant flag for Android
+     * to pass read access to the app the owner picks.
+     */
+    internal fun chooserIntent(intent: Intent, title: String): Intent {
+        val chooser = Intent.createChooser(intent, title)
+        intent.clipData?.let { chooser.clipData = it }
+        if (intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0) {
+            chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        return chooser
+    }
+
+    /** Pure grant-coverage list for tests: every stream URI. */
+    internal fun clipDataGrantUris(streamUris: List<String>): List<String> =
+        streamUris.distinct()
 
     private fun shareSend(
         context: Context,
@@ -2064,7 +2252,7 @@ internal object DikcizBridgeCommands {
             else -> "chooser"
         }
         val toStart = if (routed == "chooser") {
-            Intent.createChooser(
+            chooserIntent(
                 intent,
                 request.optString("chooserTitle").ifEmpty { "Share" },
             )
@@ -2109,6 +2297,7 @@ internal object DikcizBridgeCommands {
     private fun shareInboxManage(
         context: Context,
         request: JSONObject,
+        actor: DikcizActor?,
     ): JSONObject {
         val id = request.getString("id")
         val action = request.getString("action")
@@ -2141,7 +2330,7 @@ internal object DikcizBridgeCommands {
                     .put("id", id)
                     .put("collection", "share-inbox")
             }
-            else -> forwardShareItem(context, item, request)
+            else -> forwardShareItem(context, item, request, actor)
         }
     }
 
@@ -2179,6 +2368,7 @@ internal object DikcizBridgeCommands {
         context: Context,
         item: DikcizShareInbox.Item,
         request: JSONObject,
+        actor: DikcizActor?,
     ): JSONObject {
         val state = DikcizBridges.state()
         val destinationId = request.optString("destinationId").ifEmpty { null }
@@ -2191,7 +2381,7 @@ internal object DikcizBridgeCommands {
                 DikcizBridges.ERROR_NOT_ENROLLED,
                 "Share destination is not allowlisted",
             )
-        val result = routeShareItem(context, item, destination, actor = null)
+        val result = routeShareItem(context, item, destination, actor = actor)
         DikcizShareInbox.remove(context, item.id)
         return result.put("id", item.id)
     }
@@ -2233,15 +2423,19 @@ internal object DikcizBridgeCommands {
                 ).put("destinationId", destination.id)
             }
             else -> {
+                // Forwarding is share-bridge surface: a disabled
+                // bridge or suspended lineage forwards nothing,
+                // whoever asks.
+                DikcizBridges.requireBridge(
+                    actor ?: DikcizActor.ownerUi("shareInbox"),
+                    DikcizBridges.BRIDGE_SHARE,
+                )
+                // B4: copy streams into the retained outbox and
+                // grant those copies. The inbox item may be
+                // removed on submit, but the forwarded copy stays
+                // readable for the share TTL.
                 val streamUris = item.streams.map { stream ->
-                    FileProvider.getUriForFile(
-                        context,
-                        context.packageName + ".sharefiles",
-                        File(
-                            DikcizShareInbox.directory(context),
-                            stream.fileName,
-                        ),
-                    )
+                    copyInboxStreamToOutbox(context, stream)
                 }
                 val mimeType = item.streams.firstOrNull()?.mimeType
                     ?: item.mimeType
@@ -2258,15 +2452,56 @@ internal object DikcizBridgeCommands {
                 } else {
                     startActivity(
                         context,
-                        Intent.createChooser(intent, destination.label),
+                        chooserIntent(intent, destination.label),
                     )
                 }
                 JSONObject()
                     .put("state", "submitted")
                     .put("destinationId", destination.id)
                     .put("streamCount", streamUris.size)
+                    .put("retainedHours", 24)
             }
         }
+    }
+
+    /**
+     * Copy one inbox stream into the outbox under quota and
+     * return its FileProvider URI. The copy is retained for the
+     * share TTL (swept by DikcizShareInbox.sweepOutbox).
+     */
+    internal fun copyInboxStreamToOutbox(
+        context: Context,
+        stream: DikcizShareInbox.StreamItem,
+    ): Uri {
+        val retained = DikcizShareInbox.sweepOutbox(context)
+        val cap = DikcizShareInbox.outboxCopyCap(retained)
+        if (cap <= 0 || stream.bytes > cap) {
+            throw DikcizAutomationRequestException(
+                "share_outbox_quota",
+                "Share outbox quota exceeded; retained copies expire in 24 h",
+            )
+        }
+        val source = File(
+            DikcizShareInbox.directory(context), stream.fileName,
+        )
+        val target = File(
+            DikcizShareInbox.outboxDirectory(context),
+            DikcizBridges.newId("out-"),
+        )
+        val bytes = source.inputStream().use { input ->
+            DikcizShareInbox.copyBounded(input, target, cap)
+        }
+        if (bytes == null) {
+            throw DikcizAutomationRequestException(
+                "share_stream_too_large",
+                "Shared stream exceeds the size cap",
+            )
+        }
+        return FileProvider.getUriForFile(
+            context,
+            context.packageName + ".sharefiles",
+            target,
+        )
     }
 
     // ---- intentTyped ---------------------------------------------------------
@@ -2349,6 +2584,11 @@ internal object DikcizBridgeCommands {
             .put("kind", kind)
             .put("component", component.flattenToString())
     }
+
+    private val OWN_PACKAGES = listOf(
+        "eu.psyb0t.dikciz.launcher",
+        "eu.psyb0t.dikciz.launcher.debug",
+    )
 
     const val ACTION_TERMUX_RESULT =
         "eu.psyb0t.dikciz.launcher.TERMUX_RESULT"

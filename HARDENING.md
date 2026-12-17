@@ -304,7 +304,7 @@ compartments as the primary surface.
   a non-empty unmet set of only `dryRunFirst` (or an allowed call)
   and no deny — an empty unmet set does not vacuously qualify.
 
-## Bridges (T6, 0.46.0)
+## Bridges (T6, 0.46.0; review fixes 0.46.1)
 - Two new declared permissions (merged total 22 -> 24):
   `com.termux.permission.RUN_COMMAND` and
   `net.dinglisch.android.tasker.PERMISSION_RUN_TASKS`. Both are
@@ -316,7 +316,7 @@ compartments as the primary surface.
   location, accessibility, notification-listener or device-admin
   surface is added.
 - Bridge state (enablement, allowlists, destinations, Tasker
-  secret, plugin mappings, replay nonces, counters) is private
+  secret, plugin mappings, replay nonces) is private
   `filesDir/control/` state, excluded from backup/sync/undo and
   public config; corrupt state fails closed to all-disabled.
   Enabling bumps a dormant-grant epoch: pre-existing scoped and
@@ -345,6 +345,22 @@ compartments as the primary surface.
   (`apps.read.v4`, `apps.launch.v2`); existing bundles, epochs
   and script grants gain nothing. Widgets/custom apps are denied
   every bridge cell.
+- T6 review fixes (0.46.1): shareSend refuses Frecency's own
+  content authorities and the share-inbox index lives outside the
+  FileProvider root; Locale enrolment requires Tasker as the
+  calling package (shown to the owner) with enabled/corrupt/cap
+  rechecked at confirm; exported receivers persist nothing before
+  enabled/auth/accepted-rate checks, counters are in-memory, and
+  pre-auth/accepted rate budgets are separate per surface; shared
+  streams grant via ClipData and forwarded copies are retained
+  for the 24 h TTL under outbox quota; dormant suspension checks
+  the full delegation lineage with exact script/rule holder
+  enumeration and phone reaffirmation; phone-only transitions and
+  revision CAS revalidate inside the update, security-dialog
+  buttons arm after a visible delay, and security dialogs never
+  auto-open from unauthenticated extras (one-time handoff tokens
+  for notification/device-access). Share copying is off-main and
+  status commands require the bridge gate.
 
 ## Bundled defaults
 - Starter home: one page, quick-apps search + most-used-apps.

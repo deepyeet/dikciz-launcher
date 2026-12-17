@@ -55,6 +55,16 @@ internal data class DikcizActor(
     val effective: DikcizActor get() = origin?.effective ?: this
 
     /**
+     * Full delegation lineage, outermost first: this actor plus
+     * every origin it wraps. Dormant-grant suspension (T6 B5)
+     * checks the whole lineage, so wrapping a suspended holder in
+     * a job, playbook or owner-tap surface never launders it into
+     * an unsuspended effective actor.
+     */
+    val lineage: List<DikcizActor>
+        get() = listOf(this) + (origin?.lineage ?: emptyList())
+
+    /**
      * Stable policy identity of the effective actor: rate limits,
      * confirmation/dry-run bindings and per-actor caps key on this,
      * never on a wrapper label (a fresh job/playbook id per call

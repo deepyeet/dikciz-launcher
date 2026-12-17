@@ -2,8 +2,10 @@
 
 Bridges are disabled by default. The owner enables each bridge on
 the phone (Settings > Automation > Bridges); enabling suspends
-pre-existing scoped/script grant holders until the owner reaffirms
-them (dormant grants). Bridge administration (bridgesGet/
+pre-existing scoped/script/rule grant holders until the owner
+reaffirms them by exact holder id (dormant grants; suspension
+checks the whole delegation lineage, including agent-card
+authors). Bridge administration (bridgesGet/
 bridgesUpdate), own-shortcut publishing and the share inbox are
 owner-only: explicit grants and script buckets are inert.
 
@@ -25,8 +27,8 @@ included): explicit command.taskerRun; scripts commandTasker.
 Outcome is submitted, never delivered (Tasker completion is
 unauthenticated). Inbound: HMAC-SHA256 signed broadcasts
 (eu.psyb0t.dikciz.launcher.TASKER_EVENT) with timestamp/nonce
-replay checks, or Locale plugin actions enrolled with owner
-confirmation on the phone. Accepted events enqueue custom
+replay checks, or Locale plugin actions enrolled only from
+Tasker itself with owner confirmation on the phone. Accepted events enqueue custom
 automation events as bridge:tasker; they carry no command
 authority. The secret is phone-provisioned, shown once on
 rotation, never in config/backup.
@@ -56,10 +58,13 @@ ownShortcutsPublish publishes closed-kind dynamic shortcuts
 
 shareSend routes text/files to allowlisted destinations or the
 chooser; explicit targets are owner-only, so scoped grants
-cannot exfiltrate to arbitrary apps. Files are copied to
-Frecency's outbox and re-shared under its FileProvider; private
-paths are refused and sender grants never forwarded. Received
-shares land in a private inbox (bounded, 24 h TTL, ask-first;
+cannot exfiltrate to arbitrary apps. Frecency's own content
+authorities are refused. Files are copied off-main to the
+quota-bounded outbox and re-shared under its FileProvider with
+ClipData grants, retained 24 h; private paths are refused and
+sender grants never forwarded. Received shares land in a
+private inbox only while the share bridge is enabled (bounded,
+24 h TTL, ask-first;
 text-only auto-forward only to an allowlisted destination,
 streams never auto-forward). shareInboxList/Manage are
 owner-only.

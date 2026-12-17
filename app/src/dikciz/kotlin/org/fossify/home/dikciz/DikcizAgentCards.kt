@@ -1073,7 +1073,13 @@ internal object DikcizAgentCards {
                 context, cardId, actionId, kind,
                 card.optString("state"), "ownerUi:home",
             )
-            action ?: JSONObject().put("actionId", actionId).put("kind", kind)
+            // Copy with the author label attached (B5 lineage):
+            // the stored action object is never mutated.
+            JSONObject(
+                (action ?: JSONObject()
+                    .put("actionId", actionId).put("kind", kind))
+                    .toString(),
+            ).put("cardActor", card.optString("actor"))
         }
     }
 

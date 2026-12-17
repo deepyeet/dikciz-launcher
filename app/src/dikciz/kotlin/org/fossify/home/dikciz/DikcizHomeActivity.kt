@@ -240,6 +240,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     /** Active dialog is the policy dialog (real-owner-touch only). */
     private var activeDialogIsPolicy: Boolean = false
+    private var securityDialogShownAtUptime: Long = 0
     private var pendingWidgetMove: PendingWidgetMove? = null
     private var pageAutomationViewCapture: MutableMap<String, View>? = null
     private var pageBeingBuilt: HomePage? = null
@@ -571,7 +572,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             if (isFinishing || isDestroyed) return@post
             when (surface) {
                 "drawer" -> openAppDrawer("ownShortcut")
-                "bridges", "shareInbox" -> showBridgesSettings()
+                // B6: bridges/shareInbox extras are
+                // unauthenticated (exported activity) and never
+                // auto-open the security dialog; the owner opens
+                // Bridges from Settings.
+                else -> Unit
             }
         }
     }
@@ -579,7 +584,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun openRequestedPolicyConfirmation() {
         val confirmationId =
             intent.getStringExtra(DikcizPolicy.EXTRA_CONFIRMATION_ID) ?: return
+        val token = intent.getStringExtra(DikcizInternalHandoff.EXTRA_TOKEN)
         intent.removeExtra(DikcizPolicy.EXTRA_CONFIRMATION_ID)
+        intent.removeExtra(DikcizInternalHandoff.EXTRA_TOKEN)
+        // B6: only the notification's one-time handoff token
+        // auto-opens the policy dialog; a forged extra from any
+        // app opens nothing.
+        if (!DikcizInternalHandoff.consume(
+                this, "policy:$confirmationId", token,
+            )
+        ) {
+            return
+        }
         mainHandler.post {
             if (!isFinishing && !isDestroyed) {
                 showPolicySettings(focusConfirmationId = confirmationId)
@@ -626,8 +642,20 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 )
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN ->
-                        armedDownTime =
-                            if (qualifies) event.downTime else -1L
+                        // B6 arming delay: a press that began
+                        // before the dialog had been visible for
+                        // the delay never arms the button.
+                        armedDownTime = if (
+                            qualifies &&
+                            DikcizBridges.securityDialogArmed(
+                                securityDialogShownAtUptime,
+                                event.downTime,
+                            )
+                        ) {
+                            event.downTime
+                        } else {
+                            -1L
+                        }
                     MotionEvent.ACTION_UP -> {
                         if (!qualifies || armedDownTime != event.downTime) {
                             armedDownTime = -1L
@@ -896,6 +924,30 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     },
                 )
                 if (suspended != null && suspended.length() > 0) {
+                    // B5: exact script/rule/token holder ids from
+                    // enumeration; reaffirm individually or all,
+                    // on the phone only.
+                    for (index in 0 until suspended.length()) {
+                        val holder = suspended.optString(index)
+                        if (!DikcizBridgeCommands.isHolderId(holder)) {
+                            continue
+                        }
+                        addView(
+                            policyDialogButton(
+                                "Reaffirm $holder",
+                                "policy:bridges:$bridge:reaffirm:$holder",
+                            ) {
+                                bridgesUpdateFromUi(
+                                    JSONObject().put(
+                                        "reaffirmHolders",
+                                        JSONArray()
+                                            .put("$bridge:$holder"),
+                                    ),
+                                )
+                                showBridgesSettings()
+                            },
+                        )
+                    }
                     addView(
                         policyDialogButton(
                             "Reaffirm all $bridge holders",
@@ -904,10 +956,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             val entries = JSONArray()
                             for (index in 0 until suspended.length()) {
                                 val holder = suspended.optString(index)
-                                // Advisory script:* entries are not
-                                // reaffirmable ids; scripts reaffirm
-                                // by exact script:<id> via tool.
-                                if (!holder.contains("*")) {
+                                if (DikcizBridgeCommands
+                                        .isHolderId(holder)
+                                ) {
                                     entries.put("$bridge:$holder")
                                 }
                             }
@@ -1027,7 +1078,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun openRequestedDeviceAccessSetup() {
         if (!intent.getBooleanExtra(DikcizDeviceAccessActivity.EXTRA_OPEN_SETUP, false)) return
+        val token = intent.getStringExtra(DikcizInternalHandoff.EXTRA_TOKEN)
         intent.removeExtra(DikcizDeviceAccessActivity.EXTRA_OPEN_SETUP)
+        intent.removeExtra(DikcizInternalHandoff.EXTRA_TOKEN)
+        if (!DikcizInternalHandoff.consume(this, "deviceAccess", token)) {
+            return
+        }
         mainHandler.post {
             if (!isFinishing && !isDestroyed) showFullDeviceAccessSetup()
         }
@@ -2591,13 +2647,26 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             "openMuse" -> {
                 val text = action.optString("text").ifEmpty { null }
+                // B5 lineage: the card author's dormant status
+                // rides the owner tap; a suspended author cannot
+                // launder museOpen through a pre-posted card.
+                val authorLabel = action.optString("cardActor")
+                val tokenCreatedAt = DikcizRemoteAccessAuth.holdersOf(
+                    this, setOf("command.museOpen"),
+                ).firstOrNull { it.id == authorLabel }?.createdAt
+                val lineageActor = DikcizActor(
+                    DikcizActorKind.OwnerUi, "agentCard",
+                    origin = DikcizBridges.cardAuthorActor(
+                        authorLabel, tokenCreatedAt,
+                    ),
+                )
                 val opened = runCatching {
                     DikcizBridgeCommands.openMuse(
                         this,
                         if (text == null) "launch" else "shareText",
                         text,
                         requireBridge = true,
-                        actor = DikcizActor.ownerUi("agentCard"),
+                        actor = lineageActor,
                     )
                 }
                 if (opened.isFailure) {
@@ -15910,6 +15979,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         activeDialogHiddenPackage = hiddenPackage
         activeDialogReferencesHidden = false
         activeDialogIsPolicy = policyDialog
+        if (policyDialog) {
+            securityDialogShownAtUptime = SystemClock.uptimeMillis()
+        }
         if (!policyDialog) {
             // A non-policy dialog replaces the policy dialog: its
             // semantic views are stale from this moment.

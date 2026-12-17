@@ -20,7 +20,12 @@ reset from the phone.
 Enabling a bridge bumps its dormant-grant epoch: scoped tokens
 created before enablement and script/rule holders are suspended
 (`bridge_grant_suspended`) until the owner reaffirms each holder
-on the phone. Owner actors are never suspended. Bridge
+on the phone. Suspension checks the whole delegation lineage:
+wrapping a suspended holder in a job, playbook, owner-tap surface
+or pre-posted agent card does not launder it. Script/rule holders
+are enumerated by exact id in `bridgesGet` and reaffirmed
+individually or all in the phone Bridges dialog. A direct owner
+actor is never suspended. Bridge
 administration (`bridgesGet`/`bridgesUpdate`), own-shortcut
 publishing and the received-share inbox are owner-only and
 non-delegable: explicit `command.*` grants and the
@@ -74,10 +79,13 @@ no command authority):
   secret honoured for at most 24 h), and never appears in config,
   backup or sync. Rejections are counted in aggregate for the
   owner; nothing is reflected or forwarded.
-- Locale/Tasker plugin actions: the edit activity requires owner
-  confirmation on the phone before a mapping and its per-mapping
-  secret are generated; the fire receiver checks the secret
-  digest in constant time and is rate-limited. Mappings are
+- Locale/Tasker plugin actions: enrolment is honoured only when
+  Tasker itself started the edit activity for result (the calling
+  package is shown to the owner), requires owner confirmation on
+  the phone before a mapping and its per-mapping secret are
+  generated, and rechecks enabled/corrupt/mapping-cap state at
+  confirm time; the fire receiver checks the secret digest in
+  constant time and is rate-limited. Mappings are
   revocable in Bridges settings. The plugin secret is a static
   bearer credential held by Tasker; observation of the
   explicit-component broadcast needs a privileged or rooted
@@ -151,17 +159,24 @@ so a scoped grant cannot exfiltrate to an arbitrary app.
 Destinations (muse/app/chooser/note) are private allowlist state;
 app destinations must resolve to an exported SEND handler at
 authoring and route time. URIs must be `content://` or a
-`/sdcard` path; files are copied (bounded, MIME-allowlisted) to
-Frecency's private outbox and re-shared under its FileProvider
-with a read grant. Private `filesDir` paths are refused and
+`/sdcard` path; Frecency's own content authorities are refused,
+so the private inbox/outbox cannot be read back out through
+`shareSend`. Files are copied off the main thread (bounded,
+MIME-allowlisted, outbox-quota-checked) to Frecency's private
+outbox and re-shared under its FileProvider with a `ClipData`
+read grant covering every stream; forwarded copies are retained
+for the 24 h share TTL. Private `filesDir` paths are refused and
 sender URI grants are never forwarded. Audit records digests,
 not content.
 
 Receiving: Frecency is a share target (`SEND`/`SEND_MULTIPLE`/
-`PROCESS_TEXT`, allowlisted MIME types). Bounds are enforced
-before storage: text ≤ 64 KiB, ≤ 8 streams, ≤ 32 MiB per item,
-128 MiB total quota, 24 h TTL, private `filesDir/share-inbox/`
-storage, orphan sweep at startup. The sender's grant is used
+`PROCESS_TEXT`, allowlisted MIME types). A disabled or corrupt
+share bridge stores nothing, and receives are rate-limited.
+Bounds are enforced before storage: text ≤ 64 KiB, ≤ 8 streams,
+≤ 32 MiB per item, 128 MiB total quota, 24 h TTL, private
+`filesDir/share-inbox/` storage with the index in
+`filesDir/control/` (outside the FileProvider root), orphan
+sweep at startup. The sender's grant is used
 once, never persisted (`takePersistableUriPermission` is never
 called) and never forwarded; forwarding re-shares Frecency's own
 copy. Default is ask-first on the phone. Text-only shares may

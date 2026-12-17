@@ -1823,6 +1823,15 @@ internal object DikcizPolicy {
             )
             val intent = Intent(context, DikcizHomeActivity::class.java)
                 .putExtra(EXTRA_CONFIRMATION_ID, record.optString("id"))
+                // B6: authenticated one-time handoff; the extra
+                // alone (forgeable by any app) opens nothing.
+                .putExtra(
+                    DikcizInternalHandoff.EXTRA_TOKEN,
+                    DikcizInternalHandoff.mint(
+                        context,
+                        "policy:" + record.optString("id"),
+                    ),
+                )
                 .addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or
                         Intent.FLAG_ACTIVITY_SINGLE_TOP,

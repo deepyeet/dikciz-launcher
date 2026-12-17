@@ -595,17 +595,14 @@ class DikcizT6Test {
             ),
             taskerTasks = listOf("Doorbell"),
             taskerSecret = "a".repeat(64),
-            inboundAccepted = 3,
         )
         val parsed = DikcizBridges.parse(DikcizBridges.toDocument(state))
         assertEquals(state.termux, parsed.termux)
         assertEquals(state.taskerTasks, parsed.taskerTasks)
         assertEquals(state.taskerSecret, parsed.taskerSecret)
-        // Secret rotation / counters do not move the authoring
+        // Secret rotation does not move the authoring
         // revision; allowlist edits do.
-        val rotated = state.copy(
-            taskerSecret = "b".repeat(64), inboundAccepted = 99,
-        )
+        val rotated = state.copy(taskerSecret = "b".repeat(64))
         assertEquals(
             DikcizBridges.revision(state),
             DikcizBridges.revision(rotated),

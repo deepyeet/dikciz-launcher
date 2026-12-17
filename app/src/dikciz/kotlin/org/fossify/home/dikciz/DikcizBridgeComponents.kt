@@ -29,15 +29,25 @@ import org.json.JSONObject
  *   cache, rate-limited, no reflection/forwarding; accepted
  *   events enter the N1 pipeline as actor bridge:tasker, which
  *   can only enqueue custom automation events.
- * - Locale/Tasker plugin edit activity + fire receiver: edit
- *   requires owner confirmation on the phone before a mapping and
- *   its secret are generated; fire checks the mapping secret
- *   digest in constant time.
+ * - Locale/Tasker plugin edit activity + fire receiver: edit is
+ *   honoured only when started for result by Tasker itself (the
+ *   calling package is shown to the owner) and requires owner
+ *   confirmation on the phone before a mapping and its secret
+ *   are generated, rechecked against enabled/corrupt/cap at
+ *   confirm time; fire checks the mapping secret digest in
+ *   constant time.
  * - Share activity: exported SEND/SEND_MULTIPLE/PROCESS_TEXT with
  *   hard bounds; ask-first by default; text-only auto-forward
  *   only to an allowlisted destination; streams never
  *   auto-forward; sender URI grants used once, never persisted
  *   or forwarded.
+ *
+ * B3: no exported entry persists anything before the bridge is
+ * enabled, the caller is authenticated and the accepted-traffic
+ * rate budget allows it. Counters are in-memory only, and each
+ * surface has separate pre-auth (CPU guard) and accepted budgets
+ * so an unauthenticated flood cannot spend a legitimate sender's
+ * allowance or cross-block another bridge.
  * - Shortcut activity: exported, closed kind extra only.
  */
 
@@ -49,19 +59,49 @@ internal class DikcizTermuxResultReceiver : BroadcastReceiver() {
     }
 }
 
-internal object DikcizBridgeRateLimit {
+internal class DikcizBridgeRateLimit(
+    private val maximumPerMinute: Int,
+) {
     private val windowStart = AtomicLong(0)
     private val count = AtomicLong(0)
 
-    /** At most 30 inbound bridge events per rolling minute. */
     fun allow(now: Long = System.currentTimeMillis()): Boolean {
         synchronized(this) {
             if (now - windowStart.get() > 60_000) {
                 windowStart.set(now)
                 count.set(0)
             }
-            return count.incrementAndGet() <= 30
+            return count.incrementAndGet() <= maximumPerMinute
         }
+    }
+
+    internal fun resetForTest() {
+        synchronized(this) {
+            windowStart.set(0)
+            count.set(0)
+        }
+    }
+}
+
+/**
+ * Separate budgets per exported surface (B3): a generous pre-auth
+ * cap bounds verification CPU, while the accepted budget is spent
+ * only by authenticated traffic, so forged floods neither persist
+ * state nor exhaust a legitimate sender's allowance.
+ */
+internal object DikcizBridgeRateLimits {
+    val taskerPreAuth = DikcizBridgeRateLimit(300)
+    val taskerAccepted = DikcizBridgeRateLimit(30)
+    val pluginPreAuth = DikcizBridgeRateLimit(300)
+    val pluginAccepted = DikcizBridgeRateLimit(30)
+    val shareReceive = DikcizBridgeRateLimit(20)
+
+    internal fun resetForTest() {
+        taskerPreAuth.resetForTest()
+        taskerAccepted.resetForTest()
+        pluginPreAuth.resetForTest()
+        pluginAccepted.resetForTest()
+        shareReceive.resetForTest()
     }
 }
 
@@ -71,20 +111,22 @@ internal class DikcizTaskerInboundReceiver : BroadcastReceiver() {
         DikcizBridges.attach(context)
         val accepted = runCatching { handle(context, intent) }
             .getOrDefault(false)
-        DikcizBridges.update { state ->
-            if (accepted) {
-                state.copy(inboundAccepted = state.inboundAccepted + 1)
-            } else {
-                state.copy(inboundRejected = state.inboundRejected + 1)
-            }
+        // B3: counters are in-memory; a rejected broadcast writes
+        // nothing to disk.
+        if (accepted) {
+            DikcizBridgeCounters.inboundAccepted.incrementAndGet()
+        } else {
+            DikcizBridgeCounters.inboundRejected.incrementAndGet()
         }
     }
 
     private fun handle(context: Context, intent: Intent): Boolean {
         val state = DikcizBridges.state()
+        // Enabled/corrupt first: disabled bridges do no work and
+        // persist nothing for unauthenticated traffic.
         if (!state.tasker.enabled || !state.taskerInboundEnabled) return false
         if (DikcizBridges.isCorrupt()) return false
-        if (!DikcizBridgeRateLimit.allow()) return false
+        if (!DikcizBridgeRateLimits.taskerPreAuth.allow()) return false
         // Bound-check every field before any parsing work.
         val eventName = intent.getStringExtra(EXTRA_EVENT) ?: return false
         val timestamp = intent.getLongExtra(EXTRA_TIMESTAMP, -1)
@@ -136,6 +178,9 @@ internal class DikcizTaskerInboundReceiver : BroadcastReceiver() {
             )
         }
         if (!verified) return false
+        // Authenticated: only now spend the accepted budget and
+        // persist the replay nonce.
+        if (!DikcizBridgeRateLimits.taskerAccepted.allow()) return false
         // Replay: nonce must be fresh; cache persisted in private
         // state so process death does not reopen the window.
         var replay = false
@@ -180,15 +225,19 @@ internal class DikcizTaskerInboundReceiver : BroadcastReceiver() {
 
 /**
  * Locale/Tasker plugin edit activity. Any app can launch it, so
- * nothing is generated until the owner confirms on the phone and
- * enters the event name + fixed variables. The returned bundle
- * carries the mapping id and its secret; Tasker stores it.
+ * enrolment is honoured only when Tasker itself started it for
+ * result (B2): the calling package is checked and shown, nothing
+ * is generated until the owner confirms on the phone, and the
+ * enabled/corrupt/cap state is rechecked at confirm time and
+ * inside the state update. The returned bundle carries the
+ * mapping id and its secret; Tasker stores it.
  */
 internal class DikcizTaskerPluginEditActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DikcizBridges.attach(this)
         val state = DikcizBridges.state()
+        val caller = callingPackage
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 48, 48, 48)
@@ -197,10 +246,35 @@ internal class DikcizTaskerPluginEditActivity : Activity() {
             text = "Frecency Tasker plugin"
             textSize = 20f
         })
-        if (!state.tasker.enabled || !state.taskerInboundEnabled) {
+        layout.addView(TextView(this).apply {
+            text = "Requested by: " + (caller ?: "unknown caller")
+        })
+        if (!DikcizBridges.localeCallerAllowed(caller) ||
+            intent.action !=
+            "com.twofortyfouram.locale.intent.action.EDIT_SETTING"
+        ) {
             layout.addView(TextView(this).apply {
-                text = "Enable the Tasker bridge and inbound events " +
-                    "in Frecency Settings > Automation > Bridges first."
+                text = "Plugin enrolment is only accepted when " +
+                    "Tasker itself opens this screen. No mapping " +
+                    "was created."
+            })
+            layout.addView(Button(this).apply {
+                text = "Cancel"
+                setOnClickListener {
+                    setResult(RESULT_CANCELED)
+                    finish()
+                }
+            })
+            setContentView(ScrollView(this).apply { addView(layout) })
+            return
+        }
+        val enrolmentError = DikcizBridges.pluginEnrolmentError(
+            state, DikcizBridges.isCorrupt(),
+        )
+        if (enrolmentError != null) {
+            layout.addView(TextView(this).apply {
+                text = enrolmentError +
+                    " (Frecency Settings > Automation > Bridges)."
             })
             layout.addView(Button(this).apply {
                 text = "Cancel"
@@ -245,25 +319,60 @@ internal class DikcizTaskerPluginEditActivity : Activity() {
                     ).show()
                     return@setOnClickListener
                 }
-                val mapping = DikcizBridges.PluginMapping(
+                // B2: recheck caller, enabled, corrupt and cap at
+                // confirm time; the same checks run inside the
+                // update so a state change between render and tap
+                // cannot enrol into a disabled/full bridge, and a
+                // full mapping list rejects instead of evicting.
+                if (!DikcizBridges.localeCallerAllowed(callingPackage)) {
+                    setResult(RESULT_CANCELED)
+                    finish()
+                    return@setOnClickListener
+                }
+                val confirmError = DikcizBridges.pluginEnrolmentError(
+                    DikcizBridges.state(), DikcizBridges.isCorrupt(),
+                )
+                if (confirmError != null) {
+                    Toast.makeText(
+                        this@DikcizTaskerPluginEditActivity,
+                        confirmError,
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    return@setOnClickListener
+                }
+                val secret = DikcizBridges.newSecret()
+                val stored = DikcizBridges.PluginMapping(
                     id = DikcizBridges.newId("plugin-"),
-                    secretDigest = "",
+                    secretDigest = DikcizBridges.sha256Hex(secret),
                     eventName = eventName,
                     variables = variables,
                     createdAt = System.currentTimeMillis(),
                 )
-                val secret = DikcizBridges.newSecret()
-                val stored = mapping.copy(
-                    secretDigest = DikcizBridges.sha256Hex(secret),
-                )
-                DikcizBridges.update { current ->
-                    current.copy(
-                        pluginMappings =
-                            (current.pluginMappings + stored)
-                                .takeLast(
-                                    DikcizBridges.MAXIMUM_PLUGIN_MAPPINGS,
-                                ),
-                    )
+                val next = runCatching {
+                    DikcizBridges.update { current ->
+                        val error = DikcizBridges.pluginEnrolmentError(
+                            current, corrupt = false,
+                        )
+                        if (error != null) {
+                            throw IllegalStateException(error)
+                        }
+                        current.copy(
+                            pluginMappings =
+                                current.pluginMappings + stored,
+                        )
+                    }
+                }.getOrNull()
+                if (next == null ||
+                    next.pluginMappings.none { it.id == stored.id }
+                ) {
+                    // Nothing stored (corrupt/full/disabled race):
+                    // never hand out a secret for a dead mapping.
+                    Toast.makeText(
+                        this@DikcizTaskerPluginEditActivity,
+                        "Mapping was not stored; check Bridges settings",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    return@setOnClickListener
                 }
                 val bundle = Bundle().apply {
                     putString(EXTRA_MAPPING_ID, stored.id)
@@ -337,7 +446,9 @@ internal class DikcizTaskerPluginFireReceiver : BroadcastReceiver() {
             ) {
                 return@runCatching false
             }
-            if (!DikcizBridgeRateLimit.allow()) return@runCatching false
+            if (!DikcizBridgeRateLimits.pluginPreAuth.allow()) {
+                return@runCatching false
+            }
             val bundle = intent.getBundleExtra(
                 DikcizTaskerPluginEditActivity.EXTRA_LOCALE_BUNDLE,
             ) ?: return@runCatching false
@@ -360,6 +471,10 @@ internal class DikcizTaskerPluginFireReceiver : BroadcastReceiver() {
             ) {
                 return@runCatching false
             }
+            // Authenticated: only now spend the accepted budget.
+            if (!DikcizBridgeRateLimits.pluginAccepted.allow()) {
+                return@runCatching false
+            }
             DikcizAutomationEventBus.enqueueCustomEvent(
                 context,
                 mapping.eventName,
@@ -370,25 +485,23 @@ internal class DikcizTaskerPluginFireReceiver : BroadcastReceiver() {
             )
             true
         }.getOrDefault(false)
-        DikcizBridges.update { current ->
-            if (accepted) {
-                current.copy(
-                    inboundAccepted = current.inboundAccepted + 1,
-                )
-            } else {
-                current.copy(
-                    inboundRejected = current.inboundRejected + 1,
-                )
-            }
+        if (accepted) {
+            DikcizBridgeCounters.inboundAccepted.incrementAndGet()
+        } else {
+            DikcizBridgeCounters.inboundRejected.incrementAndGet()
         }
     }
 }
 
 /**
- * Exported share target. Bounds are enforced before anything is
- * stored; default is ask-first on the phone. Text-only shares
- * may auto-forward to an owner-configured allowlisted
- * destination; streams never auto-forward.
+ * Exported share target. B3: bridge enabled/not-corrupt and the
+ * share receive rate budget are checked before anything is
+ * copied or stored, so a disabled bridge persists nothing for
+ * unauthenticated senders. Bounds are enforced before storage;
+ * default is ask-first on the phone. Text-only shares may
+ * auto-forward to an owner-configured allowlisted destination;
+ * streams never auto-forward. Stream copying runs off the main
+ * thread.
  */
 internal class DikcizShareActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -398,11 +511,43 @@ internal class DikcizShareActivity : Activity() {
         val readOnly = intent.getBooleanExtra(
             Intent.EXTRA_PROCESS_TEXT_READONLY, true,
         )
-        val received = receive(intent)
-        if (received == null) {
-            finishWithToast("Share refused: bounds or type not allowed")
+        val state = DikcizBridges.state()
+        if (!state.share.enabled || DikcizBridges.isCorrupt()) {
+            finishWithToast(
+                "Share bridge is disabled; nothing was stored. " +
+                    "Enable it in Settings > Automation > Bridges.",
+            )
             return
         }
+        if (!DikcizBridgeRateLimits.shareReceive.allow()) {
+            finishWithToast("Share refused: too many shares; try again shortly")
+            return
+        }
+        setContentView(TextView(this).apply {
+            text = "Receiving share…"
+            setPadding(48, 48, 48, 48)
+        })
+        val shareIntent = Intent(intent)
+        Thread {
+            val received = receive(shareIntent)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (received == null) {
+                    finishWithToast(
+                        "Share refused: bounds or type not allowed",
+                    )
+                    return@runOnUiThread
+                }
+                onReceived(received, processText, readOnly)
+            }
+        }.apply { isDaemon = true }.start()
+    }
+
+    private fun onReceived(
+        received: DikcizShareInbox.Item,
+        processText: Boolean,
+        readOnly: Boolean,
+    ) {
         val state = DikcizBridges.state()
         // Auto-forward: text-only, allowlisted destination,
         // bridge enabled. Streams always ask.
@@ -415,18 +560,25 @@ internal class DikcizShareActivity : Activity() {
                 state.shareDestinations.firstOrNull { it.id == id }
             }
         if (autoDestination != null) {
-            val routed = runCatching {
-                DikcizBridgeCommands.routeShareItem(
-                    this, received, autoDestination,
-                    DikcizActor.ownerUi("shareAutoForward"),
-                )
-            }.isSuccess
-            if (routed) {
-                DikcizShareInbox.remove(this, received.id)
-                finish()
-                return
-            }
-            // Fall through to ask-first; item stays in inbox.
+            Thread {
+                val routed = runCatching {
+                    DikcizBridgeCommands.routeShareItem(
+                        this, received, autoDestination,
+                        DikcizActor.ownerUi("shareAutoForward"),
+                    )
+                }.isSuccess
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    if (routed) {
+                        DikcizShareInbox.remove(this, received.id)
+                        finish()
+                    } else {
+                        // Ask-first; item stays in inbox.
+                        showAsk(received, processText, readOnly)
+                    }
+                }
+            }.apply { isDaemon = true }.start()
+            return
         }
         showAsk(received, processText, readOnly)
     }
@@ -515,13 +667,6 @@ internal class DikcizShareActivity : Activity() {
                 }
             }
         })
-        if (!state.share.enabled) {
-            layout.addView(TextView(this).apply {
-                text = "Share bridge is disabled; this item is held " +
-                    "in the inbox for 24 hours. Enable routing in " +
-                    "Settings > Automation > Bridges."
-            })
-        }
         for (destination in state.shareDestinations) {
             if (!state.share.enabled) break
             if (destination.kind == "muse" &&
@@ -533,33 +678,46 @@ internal class DikcizShareActivity : Activity() {
             layout.addView(Button(this).apply {
                 text = "Send to " + destination.label
                 setOnClickListener {
-                    val routed = runCatching {
-                        DikcizBridgeCommands.routeShareItem(
-                            this@DikcizShareActivity, item, destination,
-                            DikcizActor.ownerUi("shareActivity"),
-                        )
-                    }
-                    if (routed.isSuccess) {
-                        DikcizShareInbox.remove(
-                            this@DikcizShareActivity, item.id,
-                        )
-                        if (processText && !readOnly) {
-                            setResult(
-                                RESULT_OK,
-                                Intent().putExtra(
-                                    Intent.EXTRA_PROCESS_TEXT,
-                                    item.text ?: "",
-                                ),
+                    // Forwarding copies streams to the retained
+                    // outbox (B4); keep that copy off the main
+                    // thread.
+                    isEnabled = false
+                    Thread {
+                        val routed = runCatching {
+                            DikcizBridgeCommands.routeShareItem(
+                                this@DikcizShareActivity, item,
+                                destination,
+                                DikcizActor.ownerUi("shareActivity"),
                             )
                         }
-                        finish()
-                    } else {
-                        Toast.makeText(
-                            this@DikcizShareActivity,
-                            "Routing failed; item kept in inbox",
-                            Toast.LENGTH_LONG,
-                        ).show()
-                    }
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) {
+                                return@runOnUiThread
+                            }
+                            if (routed.isSuccess) {
+                                DikcizShareInbox.remove(
+                                    this@DikcizShareActivity, item.id,
+                                )
+                                if (processText && !readOnly) {
+                                    setResult(
+                                        RESULT_OK,
+                                        Intent().putExtra(
+                                            Intent.EXTRA_PROCESS_TEXT,
+                                            item.text ?: "",
+                                        ),
+                                    )
+                                }
+                                finish()
+                            } else {
+                                isEnabled = true
+                                Toast.makeText(
+                                    this@DikcizShareActivity,
+                                    "Routing failed; item kept in inbox",
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                            }
+                        }
+                    }.apply { isDaemon = true }.start()
                 }
             })
         }
@@ -607,7 +765,11 @@ internal class DikcizShortcutActivity : Activity() {
                 }.isSuccess
                 if (!opened) startHome("home")
             }
-            "shareInbox", "bridges" -> startHome(kind)
+            // B6: this activity is exported, so a shortcut-kind
+            // extra is unauthenticated and must never auto-open
+            // the bridges/share-inbox security dialog. Land on
+            // home; the owner opens Bridges from Settings.
+            "shareInbox", "bridges" -> startHome("home")
             else -> Unit
         }
         finish()
