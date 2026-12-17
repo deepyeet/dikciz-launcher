@@ -304,6 +304,48 @@ compartments as the primary surface.
   a non-empty unmet set of only `dryRunFirst` (or an allowed call)
   and no deny — an empty unmet set does not vacuously qualify.
 
+## Bridges (T6, 0.46.0)
+- Two new declared permissions (merged total 22 -> 24):
+  `com.termux.permission.RUN_COMMAND` and
+  `net.dinglisch.android.tasker.PERMISSION_RUN_TASKS`. Both are
+  defined by the target app, default ungranted, and inert until
+  the owner enables the bridge on the phone and grants them in
+  Android Settings. Justification: Termux's RUN_COMMAND intent
+  and Tasker's external access cannot function without the
+  declarations; no other bridge needs a permission. No contacts,
+  location, accessibility, notification-listener or device-admin
+  surface is added.
+- Bridge state (enablement, allowlists, destinations, Tasker
+  secret, plugin mappings, replay nonces, counters) is private
+  `filesDir/control/` state, excluded from backup/sync/undo and
+  public config; corrupt state fails closed to all-disabled.
+  Enabling bumps a dormant-grant epoch: pre-existing scoped and
+  script/rule holders are suspended until owner reaffirmation on
+  the phone. Bridge admin, own-shortcut publishing and the share
+  inbox are owner-only (explicit grants and the
+  `commandBridges`/`commandShareInbox` buckets inert);
+  enable/disable, secret rotation, plugin revocation,
+  reaffirmation and reset are phone-only owner-UI acts.
+- Termux runs are argv-only under allowlisted roots (no shell
+  form, no env map), explicit-grant only, results token-bound
+  exactly-once through a non-exported receiver. Tasker runs are
+  allowlist-bound for every actor and report submitted, never
+  delivered; inbound is HMAC-SHA256 with timestamp/nonce replay
+  checks or owner-enrolled Locale plugin mappings, rate-limited,
+  enqueueing custom events with no command authority. Muse
+  integration probes exported handlers at runtime and invents no
+  API/deep link; card/search authoring requires museOpen
+  authority. Share routing is destination-allowlisted for scoped
+  callers, copies through a non-exported FileProvider (inbox/
+  outbox paths only), never forwards sender grants, and bounds
+  received shares (64 KiB text, 8 streams, 32 MiB/item, 128 MiB
+  quota, 24 h TTL, ask-first, streams never auto-forward).
+  `intentTyped` is its own explicit grant with closed flags and
+  no URI-grant forwarding. New bundles are new IDs only
+  (`apps.read.v4`, `apps.launch.v2`); existing bundles, epochs
+  and script grants gain nothing. Widgets/custom apps are denied
+  every bridge cell.
+
 ## Bundled defaults
 - Starter home: one page, quick-apps search + most-used-apps.
 - Bundled widget packages reduced to search/frequent oriented set; no

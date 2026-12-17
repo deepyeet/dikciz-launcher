@@ -13,6 +13,7 @@ Search with dikciz_search_query; read relevant URIs. [Search](dikciz://docs/guid
 - Typed actions: [state/events](dikciz://docs/guides/actions-state), [device](dikciz://docs/guides/actions-device), [UI](dikciz://docs/guides/actions-ui).
 - [UI](dikciz://docs/guides/ui).
 - [Apps](dikciz://docs/guides/apps).
+- [Bridges](dikciz://docs/guides/bridges).
 - [Custom apps](dikciz://docs/guides/custom-apps).
 - [Pages](dikciz://docs/guides/pages).
 - [HTML](dikciz://docs/guides/html).

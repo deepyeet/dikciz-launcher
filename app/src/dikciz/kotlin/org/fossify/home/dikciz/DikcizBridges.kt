@@ -1,0 +1,755 @@
+package org.fossify.home.dikciz
+
+import android.content.Context
+import android.util.AtomicFile
+import java.io.File
+import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * External-app bridges (design §7, R4/R7; tranche T6): Termux,
+ * Tasker, Muse, roles/shortcuts and share routing.
+ *
+ * Enablement and allowlists are security-policy state (design
+ * §2.1 P1): private `filesDir/control/bridges.json`, never in the
+ * public config document, backup, sync or undo, so a config
+ * writer, restore or rollback can neither enable a bridge nor
+ * widen its allowlist. Every bridge defaults disabled; enabling
+ * (and Tasker secret rotation, plugin-mapping revocation and
+ * dormant-holder reaffirmation) is a phone-only owner-UI act.
+ * Allowlist/destination edits are owner-only (owner UI or owner
+ * token); explicit `command.bridges*` grants and the
+ * `commandBridges` script bucket are inert, exactly like policy
+ * authoring.
+ *
+ * Dormant grants (R4): enabling a bridge bumps its private
+ * feature epoch and clears reaffirmations. A scoped token created
+ * before the epoch that holds the bridge grant, and any
+ * script/rule holder (scripts carry no trustworthy creation
+ * time), is suspended for that bridge until the owner reaffirms
+ * the holder on the phone. Grants issued after enablement are
+ * active normally. No enablement silently arms pre-existing
+ * holders.
+ *
+ * A corrupt state file fails closed: every bridge reports
+ * disabled and no allowlist is honoured, until the owner repairs
+ * it with a phone-only reset (`bridgesUpdate {reset:true}`).
+ */
+internal object DikcizBridges {
+    const val TYPE_GET = "bridgesGet"
+    const val TYPE_UPDATE = "bridgesUpdate"
+    const val TYPE_TERMUX_STATUS = "termuxStatus"
+    const val TYPE_TERMUX_RUN = "termuxRun"
+    const val TYPE_TASKER_RUN = "taskerRun"
+    const val TYPE_MUSE_STATUS = "museStatus"
+    const val TYPE_MUSE_OPEN = "museOpen"
+    const val TYPE_ROLES_LIST = "rolesList"
+    const val TYPE_ROLE_REQUEST = "roleRequest"
+    const val TYPE_APP_SHORTCUTS = "appShortcuts"
+    const val TYPE_SHORTCUT_LAUNCH = "shortcutLaunch"
+    const val TYPE_SHORTCUT_PIN = "shortcutPin"
+    const val TYPE_OWN_SHORTCUTS_PUBLISH = "ownShortcutsPublish"
+    const val TYPE_SHARE_SEND = "shareSend"
+    const val TYPE_SHARE_INBOX_LIST = "shareInboxList"
+    const val TYPE_SHARE_INBOX_MANAGE = "shareInboxManage"
+    const val TYPE_INTENT_TYPED = "intentTyped"
+
+    val TYPES = setOf(
+        TYPE_GET, TYPE_UPDATE, TYPE_TERMUX_STATUS, TYPE_TERMUX_RUN,
+        TYPE_TASKER_RUN, TYPE_MUSE_STATUS, TYPE_MUSE_OPEN,
+        TYPE_ROLES_LIST, TYPE_ROLE_REQUEST, TYPE_APP_SHORTCUTS,
+        TYPE_SHORTCUT_LAUNCH, TYPE_SHORTCUT_PIN,
+        TYPE_OWN_SHORTCUTS_PUBLISH, TYPE_SHARE_SEND,
+        TYPE_SHARE_INBOX_LIST, TYPE_SHARE_INBOX_MANAGE,
+        TYPE_INTENT_TYPED,
+    )
+
+    /** Owner-only, non-delegable bridge administration/content. */
+    val OWNER_ONLY_TYPES = setOf(
+        TYPE_GET, TYPE_UPDATE, TYPE_OWN_SHORTCUTS_PUBLISH,
+        TYPE_SHARE_INBOX_LIST, TYPE_SHARE_INBOX_MANAGE,
+    )
+
+    const val BRIDGE_TERMUX = "termux"
+    const val BRIDGE_TASKER = "tasker"
+    const val BRIDGE_MUSE = "muse"
+    const val BRIDGE_SHARE = "share"
+    val BRIDGES = listOf(BRIDGE_TERMUX, BRIDGE_TASKER, BRIDGE_MUSE, BRIDGE_SHARE)
+
+    const val TERMUX_PACKAGE = "com.termux"
+    const val TERMUX_PERMISSION = "com.termux.permission.RUN_COMMAND"
+    const val TASKER_PACKAGE = "net.dinglisch.android.tasker"
+    const val TASKER_PACKAGE_MARKET = "net.dinglisch.android.taskerm"
+    const val TASKER_PERMISSION = "net.dinglisch.android.tasker.PERMISSION_RUN_TASKS"
+    const val MUSE_PACKAGE = "com.facebook.aura"
+
+    const val ERROR_DISABLED = "bridge_disabled"
+    const val ERROR_NOT_ENROLLED = "bridge_not_enrolled"
+    const val ERROR_SUSPENDED = "bridge_grant_suspended"
+    const val ERROR_CONFLICT = "bridges_revision_conflict"
+    const val ERROR_CORRUPT = "bridges_state_corrupt"
+
+    const val MAXIMUM_ROOTS = 16
+    const val MAXIMUM_TASKS = 64
+    const val MAXIMUM_DESTINATIONS = 32
+    const val MAXIMUM_PLUGIN_MAPPINGS = 32
+    const val MAXIMUM_REAFFIRMED = 256
+    const val MAXIMUM_DOCUMENT_BYTES = 256 * 1024
+    const val TASKER_TIMESTAMP_WINDOW_MILLISECONDS = 120_000L
+    const val TASKER_SECRET_OVERLAP_MILLISECONDS = 24L * 60 * 60 * 1000
+    const val MAXIMUM_REPLAY_NONCES = 512
+
+    val DEFAULT_TERMUX_ROOTS = listOf(
+        "/data/data/com.termux/files/home",
+        "/data/data/com.termux/files/usr",
+    )
+
+    val DESTINATION_KINDS = setOf("muse", "app", "chooser", "note")
+    val OWN_SHORTCUT_KINDS = setOf("home", "drawer", "askMuse", "shareInbox", "bridges")
+
+    private const val FILE_NAME = "bridges.json"
+    private const val VERSION = 1
+    private val lock = Any()
+    private val random = SecureRandom()
+
+    @Volatile private var attachedContext: Context? = null
+    @Volatile private var cached: State? = null
+    @Volatile private var corruptReason: String? = null
+
+    data class Destination(
+        val id: String,
+        val label: String,
+        val kind: String,
+        val packageName: String? = null,
+        val component: String? = null,
+    ) {
+        fun toJson(): JSONObject = JSONObject()
+            .put("id", id).put("label", label).put("kind", kind)
+            .apply {
+                packageName?.let { put("packageName", it) }
+                component?.let { put("component", it) }
+            }
+    }
+
+    data class PluginMapping(
+        val id: String,
+        val eventName: String,
+        val variables: Map<String, String>,
+        val secretDigest: String,
+        val createdAt: Long,
+    )
+
+    data class BridgeState(
+        val enabled: Boolean = false,
+        val epoch: Long = 0,
+        val reaffirmedHolders: Set<String> = emptySet(),
+    )
+
+    data class State(
+        val termux: BridgeState = BridgeState(),
+        val termuxRoots: List<String> = DEFAULT_TERMUX_ROOTS,
+        val tasker: BridgeState = BridgeState(),
+        val taskerInboundEnabled: Boolean = false,
+        val taskerTasks: List<String> = emptyList(),
+        // HMAC secrets: current plus previous inside its overlap
+        // window. Never returned by any command; bridgesGet reports
+        // presence and rotation time only.
+        val taskerSecret: String? = null,
+        val taskerSecretRotatedAt: Long = 0,
+        val taskerPreviousSecret: String? = null,
+        val taskerPreviousSecretUntil: Long = 0,
+        val pluginMappings: List<PluginMapping> = emptyList(),
+        val muse: BridgeState = BridgeState(),
+        val share: BridgeState = BridgeState(),
+        val shareDestinations: List<Destination> = listOf(
+            Destination("muse", "Ask Muse", "muse"),
+            Destination("chooser", "Choose app", "chooser"),
+            Destination("note", "Save as note", "note"),
+        ),
+        // Auto-forward applies to text only, never streams, and
+        // only to this allowlisted destination id.
+        val shareAutoForwardTextDestinationId: String? = null,
+        val replayNonces: List<Pair<String, Long>> = emptyList(),
+        val inboundRejected: Long = 0,
+        val inboundAccepted: Long = 0,
+        val termuxResultRejected: Long = 0,
+    ) {
+        fun bridge(name: String): BridgeState = when (name) {
+            BRIDGE_TERMUX -> termux
+            BRIDGE_TASKER -> tasker
+            BRIDGE_MUSE -> muse
+            else -> share
+        }
+
+        fun withBridge(name: String, value: BridgeState): State = when (name) {
+            BRIDGE_TERMUX -> copy(termux = value)
+            BRIDGE_TASKER -> copy(tasker = value)
+            BRIDGE_MUSE -> copy(muse = value)
+            else -> copy(share = value)
+        }
+    }
+
+    fun attach(context: Context) {
+        attachedContext = context.applicationContext
+        synchronized(lock) { if (cached == null) loadLocked() }
+    }
+
+    private fun file(): File? = attachedContext?.let {
+        File(it.filesDir, "control/$FILE_NAME")
+    }
+
+    /** Current state; corrupt storage fails closed to all-disabled. */
+    fun state(): State {
+        synchronized(lock) {
+            cached?.let { return it }
+            loadLocked()
+            return cached ?: State()
+        }
+    }
+
+    fun isCorrupt(): Boolean = synchronized(lock) {
+        if (cached == null) loadLocked()
+        corruptReason != null
+    }
+
+    fun corruptReason(): String? = synchronized(lock) {
+        if (cached == null) loadLocked()
+        corruptReason
+    }
+
+    private fun loadLocked() {
+        val file = file() ?: run {
+            cached = State()
+            return
+        }
+        if (!file.isFile) {
+            cached = State()
+            corruptReason = null
+            return
+        }
+        try {
+            if (file.length() > MAXIMUM_DOCUMENT_BYTES) {
+                throw IllegalStateException("bridges document too large")
+            }
+            val document = JSONObject(file.readText(Charsets.UTF_8))
+            cached = parse(document)
+            corruptReason = null
+        } catch (exception: Exception) {
+            // Fail closed: no bridge is enabled and no allowlist is
+            // honoured from a document we cannot fully validate.
+            cached = State()
+            corruptReason = exception.javaClass.simpleName
+        }
+    }
+
+    internal fun parse(document: JSONObject): State {
+        requireKeys(
+            document,
+            setOf(
+                "version", "termux", "termuxRoots", "tasker",
+                "taskerInboundEnabled", "taskerTasks", "taskerSecret",
+                "taskerSecretRotatedAt", "taskerPreviousSecret",
+                "taskerPreviousSecretUntil", "pluginMappings", "muse",
+                "share", "shareDestinations",
+                "shareAutoForwardTextDestinationId", "replayNonces",
+                "inboundRejected", "inboundAccepted",
+                "termuxResultRejected",
+            ),
+            "bridges",
+        )
+        if (document.optInt("version", -1) != VERSION) {
+            throw IllegalStateException("unsupported bridges version")
+        }
+        val destinations = objectList(document, "shareDestinations", MAXIMUM_DESTINATIONS)
+            .map { parseDestination(it) }
+        if (destinations.map { it.id.lowercase() }.distinct().size != destinations.size) {
+            throw IllegalStateException("duplicate destination id")
+        }
+        val mappings = objectList(document, "pluginMappings", MAXIMUM_PLUGIN_MAPPINGS)
+            .map { entry ->
+                requireKeys(
+                    entry,
+                    setOf("id", "eventName", "variables", "secretDigest", "createdAt"),
+                    "pluginMapping",
+                )
+                PluginMapping(
+                    id = boundedString(entry, "id", 64),
+                    eventName = boundedString(entry, "eventName", 64),
+                    variables = stringMap(entry.optJSONObject("variables"), 16, 512),
+                    secretDigest = boundedString(entry, "secretDigest", 128),
+                    createdAt = entry.optLong("createdAt", 0),
+                )
+            }
+        val nonces = objectList(document, "replayNonces", MAXIMUM_REPLAY_NONCES)
+            .map {
+                boundedString(it, "nonce", 128) to it.optLong("seenAt", 0)
+            }
+        return State(
+            termux = parseBridge(document.optJSONObject("termux")),
+            termuxRoots = stringList(document, "termuxRoots", MAXIMUM_ROOTS, 512)
+                .ifEmpty { DEFAULT_TERMUX_ROOTS },
+            tasker = parseBridge(document.optJSONObject("tasker")),
+            taskerInboundEnabled = document.optBoolean("taskerInboundEnabled", false),
+            taskerTasks = stringList(document, "taskerTasks", MAXIMUM_TASKS, 128),
+            taskerSecret = document.optString("taskerSecret").ifEmpty { null },
+            taskerSecretRotatedAt = document.optLong("taskerSecretRotatedAt", 0),
+            taskerPreviousSecret =
+                document.optString("taskerPreviousSecret").ifEmpty { null },
+            taskerPreviousSecretUntil =
+                document.optLong("taskerPreviousSecretUntil", 0),
+            pluginMappings = mappings,
+            muse = parseBridge(document.optJSONObject("muse")),
+            share = parseBridge(document.optJSONObject("share")),
+            shareDestinations = destinations,
+            shareAutoForwardTextDestinationId =
+                document.optString("shareAutoForwardTextDestinationId")
+                    .ifEmpty { null },
+            replayNonces = nonces,
+            inboundRejected = document.optLong("inboundRejected", 0),
+            inboundAccepted = document.optLong("inboundAccepted", 0),
+            termuxResultRejected = document.optLong("termuxResultRejected", 0),
+        )
+    }
+
+    private fun parseBridge(document: JSONObject?): BridgeState {
+        if (document == null) return BridgeState()
+        requireKeys(document, setOf("enabled", "epoch", "reaffirmedHolders"), "bridge")
+        return BridgeState(
+            enabled = document.optBoolean("enabled", false),
+            epoch = document.optLong("epoch", 0),
+            reaffirmedHolders = stringList(
+                document, "reaffirmedHolders", MAXIMUM_REAFFIRMED, 160,
+            ).toSet(),
+        )
+    }
+
+    internal fun parseDestination(document: JSONObject): Destination {
+        requireKeys(
+            document,
+            setOf("id", "label", "kind", "packageName", "component"),
+            "destination",
+        )
+        val destination = Destination(
+            id = boundedString(document, "id", 64),
+            label = boundedString(document, "label", 80),
+            kind = boundedString(document, "kind", 32),
+            packageName = document.optString("packageName").ifEmpty { null },
+            component = document.optString("component").ifEmpty { null },
+        )
+        validateDestination(destination)?.let { throw IllegalStateException(it) }
+        return destination
+    }
+
+    /** Returns a validation error, or null when the destination is sound. */
+    internal fun validateDestination(destination: Destination): String? {
+        if (!Regex("[A-Za-z][A-Za-z0-9_-]{0,63}").matches(destination.id)) {
+            return "destination id is invalid"
+        }
+        if (destination.label.isBlank() || destination.label.length > 80 ||
+            destination.label.any { it.isISOControl() }
+        ) {
+            return "destination label is invalid"
+        }
+        if (destination.kind !in DESTINATION_KINDS) {
+            return "destination kind must be one of ${DESTINATION_KINDS.sorted()}"
+        }
+        if (destination.kind == "app") {
+            val packageName = destination.packageName
+                ?: return "app destination requires packageName"
+            if (!isPackageName(packageName)) return "destination packageName is invalid"
+            destination.component?.let { component ->
+                val parsed = parseComponent(component)
+                    ?: return "destination component is invalid"
+                if (parsed.first != packageName) {
+                    return "destination component package must match packageName"
+                }
+            }
+        } else if (destination.packageName != null || destination.component != null) {
+            return "only app destinations carry packageName/component"
+        }
+        return null
+    }
+
+    /**
+     * Pure flattened-component parse (package/class or
+     * package/.Class) so validation is unit-testable without
+     * Android stubs. Returns package to class, or null.
+     */
+    internal fun parseComponent(value: String): Pair<String, String>? {
+        val packageName = value.substringBefore('/', "")
+        val className = value.substringAfter('/', "")
+        if (!isPackageName(packageName) || className.isEmpty() ||
+            className.length > 255
+        ) {
+            return null
+        }
+        val fullClass = if (className.startsWith(".")) {
+            packageName + className
+        } else {
+            className
+        }
+        if (!Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_$]*)+")
+                .matches(fullClass)
+        ) {
+            return null
+        }
+        return packageName to fullClass
+    }
+
+    internal fun isPackageName(value: String): Boolean =
+        Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+").matches(value) &&
+            value.length <= 255
+
+    internal fun toDocument(state: State): JSONObject {
+        fun bridge(value: BridgeState) = JSONObject()
+            .put("enabled", value.enabled)
+            .put("epoch", value.epoch)
+            .put("reaffirmedHolders", JSONArray(value.reaffirmedHolders.sorted()))
+        return JSONObject()
+            .put("version", VERSION)
+            .put("termux", bridge(state.termux))
+            .put("termuxRoots", JSONArray(state.termuxRoots))
+            .put("tasker", bridge(state.tasker))
+            .put("taskerInboundEnabled", state.taskerInboundEnabled)
+            .put("taskerTasks", JSONArray(state.taskerTasks))
+            .put("taskerSecret", state.taskerSecret ?: "")
+            .put("taskerSecretRotatedAt", state.taskerSecretRotatedAt)
+            .put("taskerPreviousSecret", state.taskerPreviousSecret ?: "")
+            .put("taskerPreviousSecretUntil", state.taskerPreviousSecretUntil)
+            .put(
+                "pluginMappings",
+                JSONArray(state.pluginMappings.map { mapping ->
+                    JSONObject()
+                        .put("id", mapping.id)
+                        .put("eventName", mapping.eventName)
+                        .put("variables", JSONObject(mapping.variables))
+                        .put("secretDigest", mapping.secretDigest)
+                        .put("createdAt", mapping.createdAt)
+                }),
+            )
+            .put("muse", bridge(state.muse))
+            .put("share", bridge(state.share))
+            .put(
+                "shareDestinations",
+                JSONArray(state.shareDestinations.map(Destination::toJson)),
+            )
+            .put(
+                "shareAutoForwardTextDestinationId",
+                state.shareAutoForwardTextDestinationId ?: "",
+            )
+            .put(
+                "replayNonces",
+                JSONArray(state.replayNonces.map { (nonce, seenAt) ->
+                    JSONObject().put("nonce", nonce).put("seenAt", seenAt)
+                }),
+            )
+            .put("inboundRejected", state.inboundRejected)
+            .put("inboundAccepted", state.inboundAccepted)
+            .put("termuxResultRejected", state.termuxResultRejected)
+    }
+
+    /** Revision over the non-secret projection (CAS for updates). */
+    fun revision(state: State = state()): String {
+        val document = toDocument(state)
+        // Secrets and replay/counter churn are not part of the
+        // authoring revision: an inbound Tasker call must not make
+        // the owner's next bridgesUpdate conflict.
+        document.remove("taskerSecret")
+        document.remove("taskerPreviousSecret")
+        document.remove("replayNonces")
+        document.remove("inboundRejected")
+        document.remove("inboundAccepted")
+        document.remove("termuxResultRejected")
+        val mappings = document.optJSONArray("pluginMappings")
+        if (mappings != null) {
+            for (index in 0 until mappings.length()) {
+                mappings.optJSONObject(index)?.remove("secretDigest")
+            }
+        }
+        return sha256Hex(canonical(document))
+    }
+
+    internal fun canonical(value: Any?): String = when (value) {
+        null, JSONObject.NULL -> "null"
+        is JSONObject -> value.keys().asSequence().sorted()
+            .joinToString(",", "{", "}") { key ->
+                JSONObject.quote(key) + ":" + canonical(value.opt(key))
+            }
+        is JSONArray -> (0 until value.length())
+            .joinToString(",", "[", "]") { canonical(value.opt(it)) }
+        is String -> JSONObject.quote(value)
+        is Boolean, is Number -> value.toString()
+        else -> JSONObject.quote(value.toString())
+    }
+
+    fun sha256Hex(text: String): String = MessageDigest
+        .getInstance("SHA-256")
+        .digest(text.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+
+    fun hmacHex(secret: String, canonicalPayload: String): String {
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(secret.toByteArray(Charsets.UTF_8), "HmacSHA256"))
+        return mac.doFinal(canonicalPayload.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+    }
+
+    fun constantTimeEquals(left: String, right: String): Boolean =
+        MessageDigest.isEqual(
+            left.toByteArray(Charsets.UTF_8),
+            right.toByteArray(Charsets.UTF_8),
+        )
+
+    fun newSecret(): String {
+        val bytes = ByteArray(32)
+        random.nextBytes(bytes)
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    fun newId(prefix: String): String {
+        val bytes = ByteArray(8)
+        random.nextBytes(bytes)
+        return prefix + bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * Persist a mutated state atomically; returns the new state.
+     * When stored state is corrupt, updates are no-ops (counters,
+     * nonce cache) so a corrupt document is never silently
+     * overwritten by defaults; only an explicit owner reset
+     * ([force]) clears corruption.
+     */
+    fun update(
+        force: Boolean = false,
+        transform: (State) -> State,
+    ): State = synchronized(lock) {
+        val current = cached ?: run {
+            loadLocked()
+            cached ?: State()
+        }
+        if (corruptReason != null && !force) return@synchronized current
+        val next = transform(current)
+        saveLocked(next)
+        cached = next
+        corruptReason = null
+        next
+    }
+
+    private fun saveLocked(state: State) {
+        val file = file() ?: return
+        file.parentFile?.mkdirs()
+        val bytes = toDocument(state).toString().toByteArray(Charsets.UTF_8)
+        require(bytes.size <= MAXIMUM_DOCUMENT_BYTES) { "bridges document too large" }
+        val atomic = AtomicFile(file)
+        val stream = atomic.startWrite()
+        try {
+            stream.write(bytes)
+            stream.flush()
+            atomic.finishWrite(stream)
+        } catch (exception: Exception) {
+            atomic.failWrite(stream)
+            throw exception
+        }
+    }
+
+    /**
+     * Gate for a bridge command: enabled, not corrupt, and the
+     * caller not a suspended dormant holder (R4). Owner actors
+     * are never suspended. Throws with a stable error code.
+     */
+    fun requireBridge(actor: DikcizActor?, bridge: String) {
+        if (isCorrupt()) {
+            throw DikcizAutomationRequestException(
+                ERROR_CORRUPT,
+                "Bridge state is corrupt and fails closed; " +
+                    "reset it from the phone Bridges settings",
+            )
+        }
+        val bridgeState = state().bridge(bridge)
+        if (!bridgeState.enabled) {
+            throw DikcizAutomationRequestException(
+                ERROR_DISABLED,
+                "The $bridge bridge is disabled; the owner enables " +
+                    "it on the phone in Bridges settings",
+            )
+        }
+        val effective = actor?.effective ?: return
+        if (effective.isOwner) return
+        val holder = holderId(effective) ?: return
+        if (holder in bridgeState.reaffirmedHolders) return
+        val suspended = when (effective.kind) {
+            DikcizActorKind.ScopedToken ->
+                (effective.access?.createdAt ?: 0) < bridgeState.epoch
+            DikcizActorKind.Script, DikcizActorKind.Rule -> true
+            else -> false
+        }
+        if (suspended) {
+            throw DikcizAutomationRequestException(
+                ERROR_SUSPENDED,
+                "This grant predates the $bridge bridge enablement " +
+                    "and is suspended until the owner reaffirms the " +
+                    "holder on the phone (bridgesUpdate reaffirmHolders)",
+            )
+        }
+    }
+
+    fun holderId(actor: DikcizActor): String? = when (actor.kind) {
+        DikcizActorKind.ScopedToken, DikcizActorKind.OwnerToken ->
+            "token:" + (actor.access?.id ?: actor.id)
+        DikcizActorKind.Script -> "script:" + actor.id
+        DikcizActorKind.Rule -> "rule:" + actor.id
+        else -> null
+    }
+
+    // ---- pure validation helpers (unit-tested) --------------------
+
+    /**
+     * Lexical path normalisation for Termux paths: absolute only,
+     * no `..` or `.` segments survive, no control characters, no
+     * shell metacharacter requirement (argv form makes them inert,
+     * but a path is a path). Returns null when invalid.
+     */
+    internal fun normalizeAbsolutePath(path: String): String? {
+        if (path.length !in 1..1024 || !path.startsWith("/") ||
+            path.any { it.isISOControl() } || '\\' in path
+        ) {
+            return null
+        }
+        val segments = mutableListOf<String>()
+        for (segment in path.split("/")) {
+            when (segment) {
+                "", "." -> Unit
+                ".." -> return null
+                else -> segments += segment
+            }
+        }
+        if (segments.isEmpty()) return null
+        return "/" + segments.joinToString("/")
+    }
+
+    internal fun pathUnderRoots(path: String, roots: List<String>): Boolean {
+        val normalized = normalizeAbsolutePath(path) ?: return false
+        return roots.any { root ->
+            val normalizedRoot = normalizeAbsolutePath(root) ?: return@any false
+            normalized == normalizedRoot ||
+                normalized.startsWith("$normalizedRoot/")
+        }
+    }
+
+    internal fun validEventName(value: String): Boolean =
+        Regex("[A-Za-z][A-Za-z0-9_.-]{0,63}").matches(value)
+
+    internal fun validVariableName(value: String): Boolean =
+        Regex("[a-z][a-z0-9_]{0,31}").matches(value)
+
+    /**
+     * Canonical Tasker inbound payload for HMAC: sorted
+     * `key=value` lines over the authenticated fields. Variables
+     * are sorted by name; values are length-prefixed so no
+     * concatenation ambiguity exists.
+     */
+    internal fun taskerCanonicalPayload(
+        nonce: String,
+        timestamp: Long,
+        eventName: String,
+        variables: Map<String, String>,
+    ): String = buildString {
+        append("v1\n")
+        append("nonce=").append(nonce.length).append(':').append(nonce).append('\n')
+        append("timestamp=").append(timestamp).append('\n')
+        append("event=").append(eventName.length).append(':').append(eventName)
+        for ((name, value) in variables.toSortedMap()) {
+            append('\n').append("var.").append(name).append('=')
+                .append(value.length).append(':').append(value)
+        }
+    }
+
+    // ---- strict JSON helpers ---------------------------------------
+
+    internal fun requireKeys(document: JSONObject, allowed: Set<String>, context: String) {
+        val unknown = document.keys().asSequence().toSet() - allowed
+        if (unknown.isNotEmpty()) {
+            throw IllegalStateException("$context has unknown fields: ${unknown.sorted()}")
+        }
+    }
+
+    internal fun boundedString(document: JSONObject, key: String, maximum: Int): String {
+        val value = document.opt(key) as? String
+            ?: throw IllegalStateException("$key must be a string")
+        if (value.length > maximum || value.any { it.isISOControl() }) {
+            throw IllegalStateException("$key is out of bounds")
+        }
+        return value
+    }
+
+    internal fun stringList(
+        document: JSONObject,
+        key: String,
+        maximumItems: Int,
+        maximumLength: Int,
+    ): List<String> {
+        if (!document.has(key)) return emptyList()
+        val array = document.optJSONArray(key)
+            ?: throw IllegalStateException("$key must be an array")
+        if (array.length() > maximumItems) {
+            throw IllegalStateException("$key has too many items")
+        }
+        return (0 until array.length()).map { index ->
+            val value = array.opt(index) as? String
+                ?: throw IllegalStateException("$key items must be strings")
+            if (value.length > maximumLength || value.any { it.isISOControl() }) {
+                throw IllegalStateException("$key item is out of bounds")
+            }
+            value
+        }
+    }
+
+    internal fun objectList(
+        document: JSONObject,
+        key: String,
+        maximumItems: Int,
+    ): List<JSONObject> {
+        if (!document.has(key)) return emptyList()
+        val array = document.optJSONArray(key)
+            ?: throw IllegalStateException("$key must be an array")
+        if (array.length() > maximumItems) {
+            throw IllegalStateException("$key has too many items")
+        }
+        return (0 until array.length()).map { index ->
+            array.optJSONObject(index)
+                ?: throw IllegalStateException("$key items must be objects")
+        }
+    }
+
+    internal fun stringMap(
+        document: JSONObject?,
+        maximumItems: Int,
+        maximumValueLength: Int,
+    ): Map<String, String> {
+        if (document == null) return emptyMap()
+        if (document.length() > maximumItems) {
+            throw IllegalStateException("too many variables")
+        }
+        return document.keys().asSequence().associateWith { key ->
+            val value = document.opt(key) as? String
+                ?: throw IllegalStateException("variable values must be strings")
+            if (value.length > maximumValueLength ||
+                value.any { it.isISOControl() && it != '\n' && it != '\t' }
+            ) {
+                throw IllegalStateException("variable value is out of bounds")
+            }
+            value
+        }
+    }
+
+    internal fun resetForTest(state: State = State()) {
+        synchronized(lock) {
+            cached = state
+            corruptReason = null
+        }
+    }
+}

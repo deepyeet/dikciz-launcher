@@ -12,6 +12,13 @@
    "dikciz_launch_app",
    "dikciz_package_info"
   ],
+  "PERMISSION_APPS_LAUNCH_V2": [
+   "dikciz_app_catalogue",
+   "dikciz_app_icon",
+   "dikciz_launch_app",
+   "dikciz_package_info",
+   "dikciz_shortcut_launch"
+  ],
   "PERMISSION_APPS_READ": [
    "dikciz_app_catalogue",
    "dikciz_app_icon",
@@ -29,6 +36,16 @@
    "dikciz_frecency_explain",
    "dikciz_intent_catalogue",
    "dikciz_package_info",
+   "dikciz_usage_analytics"
+  ],
+  "PERMISSION_APPS_READ_V4": [
+   "dikciz_app_catalogue",
+   "dikciz_app_icon",
+   "dikciz_app_shortcuts",
+   "dikciz_frecency_explain",
+   "dikciz_intent_catalogue",
+   "dikciz_package_info",
+   "dikciz_roles_list",
    "dikciz_usage_analytics"
   ],
   "PERMISSION_BLUETOOTH_READ": [
@@ -8498,6 +8515,344 @@
    "scriptGrant": "commandCustomApps",
    "type": "customAppLog",
    "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.admin",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandBridges",
+   "type": "bridgesGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.admin",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandBridges",
+   "type": "bridgesUpdate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.termux",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandTermux",
+   "type": "termuxStatus",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.termux",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandTermux",
+   "type": "termuxRun",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.tasker",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandTasker",
+   "type": "taskerRun",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.muse",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandMuse",
+   "type": "museStatus",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.muse",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "action=launch",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandMuse",
+   "type": "museOpen",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.muse",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "action=shareText",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandMuse",
+   "type": "museOpen",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.muse",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "action=processText",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandMuse",
+   "type": "museOpen",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.roles",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandRoles",
+   "type": "rolesList",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.roles",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "role=home",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandRoles",
+   "type": "roleRequest",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.roles",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "role=sms",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandRoles",
+   "type": "roleRequest",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.roles",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "role=browser",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandRoles",
+   "type": "roleRequest",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.roles",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "role=dialer",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandRoles",
+   "type": "roleRequest",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.roles",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "role=assistant",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandRoles",
+   "type": "roleRequest",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.shortcuts",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandShortcuts.read",
+   "type": "appShortcuts",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.shortcuts",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandShortcuts",
+   "type": "shortcutLaunch",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.shortcuts",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandShortcuts",
+   "type": "shortcutPin",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.shortcuts",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandBridges",
+   "type": "ownShortcutsPublish",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.share",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandShare",
+   "type": "shareSend",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.share",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandShareInbox",
+   "type": "shareInboxList",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.share",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "action=forward",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandShareInbox",
+   "type": "shareInboxManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.share",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "action=discard",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandShareInbox",
+   "type": "shareInboxManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.share",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "action=saveNote",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandShareInbox",
+   "type": "shareInboxManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.intent",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "kind=activity",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandIntentTyped",
+   "type": "intentTyped",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.intent",
+   "customAppAllowed": false,
+   "policyFamily": "bridgeRun",
+   "predicate": "kind=broadcast",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandIntentTyped",
+   "type": "intentTyped",
+   "widgetAllowed": false
   }
  ],
  "events": {
@@ -8685,6 +9040,9 @@
   "appIcon": [
    "command.appIcon"
   ],
+  "appShortcuts": [
+   "command.appShortcuts"
+  ],
   "assistantLibrary": [
    "command.assistantLibrary",
    "command.assistantLibrary.action.inspect",
@@ -8783,6 +9141,12 @@
    "command.bluetoothScan",
    "command.bluetoothScan.mode.ble",
    "command.bluetoothScan.mode.classic"
+  ],
+  "bridgesGet": [
+   "command.bridgesGet"
+  ],
+  "bridgesUpdate": [
+   "command.bridgesUpdate"
   ],
   "callAudio": [
    "command.callAudio",
@@ -9243,6 +9607,11 @@
   "intentCatalogue": [
    "command.intentCatalogue"
   ],
+  "intentTyped": [
+   "command.intentTyped",
+   "command.intentTyped.kind.activity",
+   "command.intentTyped.kind.broadcast"
+  ],
   "jobCancel": [
    "command.jobCancel"
   ],
@@ -9327,6 +9696,15 @@
   "microphoneStreamsList": [
    "command.microphoneStreamsList"
   ],
+  "museOpen": [
+   "command.museOpen",
+   "command.museOpen.action.launch",
+   "command.museOpen.action.processText",
+   "command.museOpen.action.shareText"
+  ],
+  "museStatus": [
+   "command.museStatus"
+  ],
   "nativeDataStatus": [
    "command.nativeDataStatus"
   ],
@@ -9360,6 +9738,9 @@
   ],
   "openAutomationSetup": [
    "command.openAutomationSetup"
+  ],
+  "ownShortcutsPublish": [
+   "command.ownShortcutsPublish"
   ],
   "packageInfo": [
    "command.packageInfo"
@@ -9451,6 +9832,17 @@
   "restart": [
    "command.restart"
   ],
+  "roleRequest": [
+   "command.roleRequest",
+   "command.roleRequest.role.assistant",
+   "command.roleRequest.role.browser",
+   "command.roleRequest.role.dialer",
+   "command.roleRequest.role.home",
+   "command.roleRequest.role.sms"
+  ],
+  "rolesList": [
+   "command.rolesList"
+  ],
   "screenshot": [
    "command.screenshot"
   ],
@@ -9511,6 +9903,18 @@
   "setText": [
    "command.setText"
   ],
+  "shareInboxList": [
+   "command.shareInboxList"
+  ],
+  "shareInboxManage": [
+   "command.shareInboxManage",
+   "command.shareInboxManage.action.discard",
+   "command.shareInboxManage.action.forward",
+   "command.shareInboxManage.action.saveNote"
+  ],
+  "shareSend": [
+   "command.shareSend"
+  ],
   "shell": [
    "command.shell"
   ],
@@ -9534,6 +9938,12 @@
   ],
   "shellStreamStop": [
    "command.shellStreamStop"
+  ],
+  "shortcutLaunch": [
+   "command.shortcutLaunch"
+  ],
+  "shortcutPin": [
+   "command.shortcutPin"
   ],
   "simList": [
    "command.simList"
@@ -9644,6 +10054,19 @@
   ],
   "tap": [
    "command.tap"
+  ],
+  "taskerRun": [
+   "command.taskerRun"
+  ],
+  "termuxRun": [
+   "command.termuxRun",
+   "command.termuxRun.sessionAction.keepCurrentSessionAndDontOpenActivity",
+   "command.termuxRun.sessionAction.keepCurrentSessionAndOpenActivity",
+   "command.termuxRun.sessionAction.switchToNewSessionAndDontOpenActivity",
+   "command.termuxRun.sessionAction.switchToNewSessionAndOpenActivity"
+  ],
+  "termuxStatus": [
+   "command.termuxStatus"
   ],
   "themeApply": [
    "command.themeApply"
@@ -9848,6 +10271,27 @@
      "authorities": null,
      "exported": "false",
      "name": ".dikciz.DikcizOperationsActivity",
+     "permission": null,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
+     "exported": "true",
+     "name": ".dikciz.DikcizShareActivity",
+     "permission": null,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
+     "exported": "true",
+     "name": ".dikciz.DikcizShortcutActivity",
+     "permission": null,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
+     "exported": "true",
+     "name": ".dikciz.DikcizTaskerPluginEditActivity",
      "permission": null,
      "tag": "activity"
     },
@@ -10062,6 +10506,13 @@
      "tag": "activity-alias"
     },
     {
+     "authorities": "${applicationId}.sharefiles",
+     "exported": "false",
+     "name": "androidx.core.content.FileProvider",
+     "permission": null,
+     "tag": "provider"
+    },
+    {
      "authorities": null,
      "exported": "false",
      "name": ".dikciz.DikcizApkInstallReceiver",
@@ -10100,6 +10551,27 @@
      "authorities": null,
      "exported": "false",
      "name": ".dikciz.DikcizSmsStatusReceiver",
+     "permission": null,
+     "tag": "receiver"
+    },
+    {
+     "authorities": null,
+     "exported": "true",
+     "name": ".dikciz.DikcizTaskerInboundReceiver",
+     "permission": null,
+     "tag": "receiver"
+    },
+    {
+     "authorities": null,
+     "exported": "true",
+     "name": ".dikciz.DikcizTaskerPluginFireReceiver",
+     "permission": null,
+     "tag": "receiver"
+    },
+    {
+     "authorities": null,
+     "exported": "false",
+     "name": ".dikciz.DikcizTermuxResultReceiver",
      "permission": null,
      "tag": "receiver"
     },
@@ -10194,7 +10666,9 @@
     "android.permission.SYSTEM_ALERT_WINDOW",
     "android.permission.VIBRATE",
     "android.permission.WAKE_LOCK",
-    "android.permission.WRITE_EXTERNAL_STORAGE"
+    "android.permission.WRITE_EXTERNAL_STORAGE",
+    "com.termux.permission.RUN_COMMAND",
+    "net.dinglisch.android.tasker.PERMISSION_RUN_TASKS"
    ]
   },
   "main": {
@@ -11022,6 +11496,12 @@
     "display"
    ]
   },
+  "dikciz_intent_typed": {
+   "kind": [
+    "activity",
+    "broadcast"
+   ]
+  },
   "dikciz_journey_control": {
    "action": [
     "start",
@@ -11041,6 +11521,13 @@
     22050,
     44100,
     48000
+   ]
+  },
+  "dikciz_muse_open": {
+   "action": [
+    "launch",
+    "shareText",
+    "processText"
    ]
   },
   "dikciz_nfc_transceive": {
@@ -11102,11 +11589,27 @@
     "activation"
    ]
   },
+  "dikciz_role_request": {
+   "role": [
+    "home",
+    "sms",
+    "browser",
+    "dialer",
+    "assistant"
+   ]
+  },
   "dikciz_search_index": {
    "action": [
     "upsert",
     "remove",
     "clear"
+   ]
+  },
+  "dikciz_share_inbox_manage": {
+   "action": [
+    "forward",
+    "discard",
+    "saveNote"
    ]
   },
   "dikciz_sos_control": {
@@ -11152,6 +11655,14 @@
     "automaticRotation",
     "rotation",
     "screenTimeoutMilliseconds"
+   ]
+  },
+  "dikciz_termux_run": {
+   "sessionAction": [
+    "switchToNewSessionAndOpenActivity",
+    "keepCurrentSessionAndOpenActivity",
+    "switchToNewSessionAndDontOpenActivity",
+    "keepCurrentSessionAndDontOpenActivity"
    ]
   },
   "dikciz_torch_control": {
@@ -12035,6 +12546,38 @@
    "required": [
     "component"
    ],
+   "type": "object"
+  },
+  "dikciz_app_shortcuts": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "limit": {
+     "default": 50,
+     "maximum": 200,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "offset": {
+     "default": 0,
+     "maximum": 1000000,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "packageName": {
+     "maxLength": 255,
+     "type": "string"
+    },
+    "query": {
+     "maxLength": 128,
+     "type": "string"
+    }
+   },
+   "required": [],
    "type": "object"
   },
   "dikciz_assistant_library": {
@@ -13251,6 +13794,40 @@
     }
    },
    "required": [],
+   "type": "object"
+  },
+  "dikciz_bridges_get": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_bridges_update": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "maxLength": 128,
+     "type": "string"
+    },
+    "patch": {
+     "description": "Bridge patch document; unknown fields are rejected.",
+     "type": "object"
+    }
+   },
+   "required": [
+    "patch"
+   ],
    "type": "object"
   },
   "dikciz_call_audio": {
@@ -16042,6 +16619,58 @@
    "required": [],
    "type": "object"
   },
+  "dikciz_intent_typed": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "maxLength": 256,
+     "type": "string"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "component": {
+     "maxLength": 512,
+     "type": "string"
+    },
+    "dataUri": {
+     "maxLength": 2048,
+     "type": "string"
+    },
+    "extras": {
+     "description": "At most 16 typed extras: string (<=4096), number, boolean, or string array (<=16 x 512).",
+     "type": "object"
+    },
+    "flags": {
+     "items": {
+      "maxLength": 32,
+      "type": "string"
+     },
+     "maxItems": 3,
+     "type": "array"
+    },
+    "kind": {
+     "enum": [
+      "activity",
+      "broadcast"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    },
+    "mimeType": {
+     "maxLength": 128,
+     "type": "string"
+    }
+   },
+   "required": [
+    "kind",
+    "component",
+    "action"
+   ],
+   "type": "object"
+  },
   "dikciz_job_cancel": {
    "additionalProperties": false,
    "properties": {
@@ -16722,6 +17351,45 @@
    "required": [],
    "type": "object"
   },
+  "dikciz_muse_open": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "enum": [
+      "launch",
+      "shareText",
+      "processText"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "text": {
+     "maxLength": 8192,
+     "type": "string"
+    }
+   },
+   "required": [
+    "action"
+   ],
+   "type": "object"
+  },
+  "dikciz_muse_status": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
   "dikciz_native_data_status": {
    "additionalProperties": false,
    "properties": {
@@ -16930,6 +17598,54 @@
      "type": "boolean"
     }
    },
+   "type": "object"
+  },
+  "dikciz_own_shortcuts_publish": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "shortcuts": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "maxLength": 64,
+        "type": "string"
+       },
+       "kind": {
+        "enum": [
+         "home",
+         "drawer",
+         "askMuse",
+         "shareInbox",
+         "bridges"
+        ],
+        "maxLength": 64,
+        "type": "string"
+       },
+       "label": {
+        "maxLength": 48,
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "kind",
+       "label"
+      ],
+      "type": "object"
+     },
+     "maxItems": 8,
+     "type": "array"
+    }
+   },
+   "required": [
+    "shortcuts"
+   ],
    "type": "object"
   },
   "dikciz_package_info": {
@@ -17502,6 +18218,43 @@
    },
    "type": "object"
   },
+  "dikciz_role_request": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "role": {
+     "enum": [
+      "home",
+      "sms",
+      "browser",
+      "dialer",
+      "assistant"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [
+    "role"
+   ],
+   "type": "object"
+  },
+  "dikciz_roles_list": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
   "dikciz_screenshot": {
    "additionalProperties": false,
    "properties": {
@@ -18038,6 +18791,98 @@
    ],
    "type": "object"
   },
+  "dikciz_share_inbox_list": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_share_inbox_manage": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "enum": [
+      "forward",
+      "discard",
+      "saveNote"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "destinationId": {
+     "maxLength": 64,
+     "type": "string"
+    },
+    "id": {
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "action"
+   ],
+   "type": "object"
+  },
+  "dikciz_share_send": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "chooserTitle": {
+     "maxLength": 120,
+     "type": "string"
+    },
+    "destinationId": {
+     "maxLength": 64,
+     "type": "string"
+    },
+    "mimeType": {
+     "maxLength": 128,
+     "type": "string"
+    },
+    "subject": {
+     "maxLength": 512,
+     "type": "string"
+    },
+    "targetComponent": {
+     "maxLength": 512,
+     "type": "string"
+    },
+    "targetPackage": {
+     "maxLength": 255,
+     "type": "string"
+    },
+    "text": {
+     "maxLength": 16384,
+     "type": "string"
+    },
+    "uris": {
+     "items": {
+      "maxLength": 2048,
+      "type": "string"
+     },
+     "maxItems": 8,
+     "type": "array"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
   "dikciz_shell": {
    "additionalProperties": false,
    "properties": {
@@ -18276,6 +19121,56 @@
    },
    "required": [
     "streamId"
+   ],
+   "type": "object"
+  },
+  "dikciz_shortcut_launch": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "packageName": {
+     "maxLength": 255,
+     "type": "string"
+    },
+    "shortcutId": {
+     "maxLength": 256,
+     "type": "string"
+    }
+   },
+   "required": [
+    "packageName",
+    "shortcutId"
+   ],
+   "type": "object"
+  },
+  "dikciz_shortcut_pin": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "packageName": {
+     "maxLength": 255,
+     "type": "string"
+    },
+    "pinned": {
+     "default": true,
+     "type": "boolean"
+    },
+    "shortcutId": {
+     "maxLength": 256,
+     "type": "string"
+    }
+   },
+   "required": [
+    "packageName",
+    "shortcutId"
    ],
    "type": "object"
   },
@@ -19006,6 +19901,108 @@
    "required": [
     "semanticId"
    ],
+   "type": "object"
+  },
+  "dikciz_tasker_run": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "parameters": {
+     "items": {
+      "maxLength": 1024,
+      "type": "string"
+     },
+     "maxItems": 8,
+     "type": "array"
+    },
+    "priority": {
+     "maximum": 10,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "taskName": {
+     "maxLength": 128,
+     "type": "string"
+    },
+    "variables": {
+     "description": "Lowercase local variable name to string value, at most 16.",
+     "type": "object"
+    }
+   },
+   "required": [
+    "taskName"
+   ],
+   "type": "object"
+  },
+  "dikciz_termux_run": {
+   "additionalProperties": false,
+   "properties": {
+    "args": {
+     "items": {
+      "maxLength": 4096,
+      "type": "string"
+     },
+     "maxItems": 64,
+     "type": "array"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "background": {
+     "default": true,
+     "type": "boolean"
+    },
+    "path": {
+     "description": "Absolute executable/script path under an allowlisted root.",
+     "maxLength": 1024,
+     "type": "string"
+    },
+    "sessionAction": {
+     "enum": [
+      "switchToNewSessionAndOpenActivity",
+      "keepCurrentSessionAndOpenActivity",
+      "switchToNewSessionAndDontOpenActivity",
+      "keepCurrentSessionAndDontOpenActivity"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    },
+    "timeoutMilliseconds": {
+     "default": 30000,
+     "maximum": 120000,
+     "minimum": 1000,
+     "type": "integer"
+    },
+    "waitForResult": {
+     "default": true,
+     "type": "boolean"
+    },
+    "workdir": {
+     "maxLength": 1024,
+     "type": "string"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  },
+  "dikciz_termux_status": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
    "type": "object"
   },
   "dikciz_theme_apply": {

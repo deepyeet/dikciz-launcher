@@ -17,6 +17,8 @@ internal class DikcizRemoteAccess(
     val aggregateRequestsPerMinute: Int = 0,
     /** Token ids sharing the aggregate cap: subtree of nearest finite ancestor. */
     val aggregateTokenIds: Set<String> = emptySet(),
+    /** Token creation time; bridge dormant-grant epochs compare to it (R4). */
+    val createdAt: Long = 0,
     private val current: () -> Boolean,
 ) {
     val isOwner: Boolean get() = DikcizRemotePolicy.OWNER in permissions
@@ -90,6 +92,13 @@ internal object DikcizRemotePolicy {
     const val PERMISSION_LAUNCHER_EDIT_V5 = "launcher.edit.v5"
     const val PERMISSION_DEVICE_READ_V2 = "device.read.v2"
     const val PERMISSION_EVENTS_READ_V3 = "events.read.v3"
+    // T6 bundles are new IDs (G1): existing holders gain nothing.
+    // Bridge run/send/open commands (termuxRun, taskerRun,
+    // museOpen, shareSend, intentTyped, roleRequest, shortcutPin)
+    // are explicit-grant only: they execute code, run arbitrary
+    // automation, or exfiltrate-shaped share to other apps.
+    const val PERMISSION_APPS_READ_V4 = "apps.read.v4"
+    const val PERMISSION_APPS_LAUNCH_V2 = "apps.launch.v2"
     const val ACTION_CATALOG = "catalog"
     const val ACTION_LIST = "list"
     const val ACTION_CREATE = "create"
@@ -206,6 +215,13 @@ internal object DikcizRemotePolicy {
         grant(PERMISSION_EVENTS_READ_V3, "Read the change feed including profile and context-mode changes", "Everything events.read.v2 permits, plus profileChanged and contextModeChanged journal-always metadata (profile/mode ids, actor and reason only; never trigger values or mode composition). events.read and events.read.v2 never receive the T4 types; holding legacy plus v2 plus v3 reads the full journal.",
             "dikciz_event_journal_status", "dikciz_event_journal_read", "dikciz_event_consumer_read",
             "dikciz_event_consumer_ack", "dikciz_event_consumers_list", "dikciz_event_consumer_forget"),
+        grant(PERMISSION_APPS_READ_V4, "Read installed apps, intent catalogue, frecency, roles and app shortcuts", "Everything apps.read.v3 permits, plus role holder state with dikciz_roles_list and the launcher shortcut catalogue with dikciz_app_shortcuts (shortcut-host permission required; hidden apps excluded without hidden authority). Shortcut labels are app-supplied text. Launching or pinning shortcuts is not included. apps.read through apps.read.v3 are unchanged.",
+            "dikciz_app_catalogue", "dikciz_app_icon", "dikciz_package_info", "dikciz_intent_catalogue",
+            "dikciz_frecency_explain", "dikciz_usage_analytics",
+            "dikciz_roles_list", "dikciz_app_shortcuts"),
+        grant(PERMISSION_APPS_LAUNCH_V2, "Open apps and launch app shortcuts", "Everything apps.launch permits, plus launching one app shortcut with dikciz_shortcut_launch (shortcut-host permission required, hidden authority re-checked). Pinning shortcuts and requesting roles are not included. apps.launch itself is unchanged.",
+            "dikciz_app_catalogue", "dikciz_app_icon", "dikciz_package_info", "dikciz_launch_app",
+            "dikciz_shortcut_launch"),
         grant(PERMISSION_LAUNCHER_SAFE_MODE, "Restart into safe mode", "Restart Frecency into safe mode only (restart with safeMode true). Does not permit a plain restart, leaving safe mode, or any other operation; a plain restart needs the explicit command.restart grant.",
             "dikciz_restart"),
     )
@@ -305,6 +321,13 @@ internal object DikcizRemotePolicy {
         // hidden from their catalogue): a token that could rewrite
         // policy could remove restrictions on itself.
         if (type in DikcizPolicy.TYPES) return false
+        // T6: bridge administration, own-shortcut publishing and
+        // the received-share inbox are owner-only. Explicit
+        // command.bridges*/command.ownShortcutsPublish/
+        // command.shareInbox* grants are inert for scoped tokens:
+        // a token that could edit bridge allowlists could enrol
+        // its own exfiltration destination.
+        if (type in DikcizBridges.OWNER_ONLY_TYPES) return false
         val tool = DikcizMcpControlPlane.toolNameForCommand(type) ?: return false
         if (tool == "dikciz_restart") {
             // Safe-mode entry is its own explicit grant, separate from a
@@ -332,7 +355,8 @@ internal object DikcizRemotePolicy {
                     BASE_GRANTS.any { it.id in access.permissions && tool in it.tools }
                 if (!catalogueAccess) return false
                 if (sort == "frecency" && !explicit &&
-                    PERMISSION_APPS_READ_V3 !in access.permissions
+                    PERMISSION_APPS_READ_V3 !in access.permissions &&
+                    PERMISSION_APPS_READ_V4 !in access.permissions
                 ) return false
                 if (includeHidden && !maySeeHiddenRemote(access)) return false
                 return true
@@ -391,7 +415,9 @@ internal object DikcizRemotePolicy {
             "dikciz_call_control" -> callActions(access).let { it.isNotEmpty() && (request == null || request.optString(KEY_ACTION) in it) }
             "dikciz_accessibility_action" -> general && (request == null ||
                 DikcizAccessibilityNodeAction.fromPersistedValue(request.optString(KEY_ACTION))?.usesClipboard != true)
-            "dikciz_app_action" -> PERMISSION_APPS_LAUNCH in access.permissions && (request == null || request.optString(KEY_ACTION) in APP_ACTIONS)
+            "dikciz_app_action" -> (PERMISSION_APPS_LAUNCH in access.permissions ||
+                PERMISSION_APPS_LAUNCH_V2 in access.permissions) &&
+                (request == null || request.optString(KEY_ACTION) in APP_ACTIONS)
             "dikciz_file_manage" -> PERMISSION_FILES_READ in access.permissions && (request == null || request.optString(KEY_ACTION) in FILE_ACTIONS)
             "dikciz_search_query", "dikciz_search_read" -> request == null || request.optString("collection", DOCS_COLLECTION) in setOf(DOCS_COLLECTION, TOOLS_COLLECTION) || SEARCH_READ in access.permissions
             else -> general
@@ -440,6 +466,10 @@ internal object DikcizRemotePolicy {
             "dikciz_app_catalogue" -> when {
                 (request?.optString("sort") == "frecency" ||
                     request?.optBoolean("includeHidden") == true) &&
+                    PERMISSION_APPS_READ_V4 in access.permissions ->
+                    PERMISSION_APPS_READ_V4
+                (request?.optString("sort") == "frecency" ||
+                    request?.optBoolean("includeHidden") == true) &&
                     PERMISSION_APPS_READ_V3 in access.permissions ->
                     PERMISSION_APPS_READ_V3
                 request?.optBoolean("includeHidden") == true &&
@@ -450,8 +480,13 @@ internal object DikcizRemotePolicy {
                     PERMISSION_LAUNCHER_EDIT_V4
                 else -> null
             }
-            "dikciz_app_action" ->
-                if (PERMISSION_APPS_LAUNCH in access.permissions) PERMISSION_APPS_LAUNCH else null
+            "dikciz_app_action" -> when {
+                PERMISSION_APPS_LAUNCH_V2 in access.permissions ->
+                    PERMISSION_APPS_LAUNCH_V2
+                PERMISSION_APPS_LAUNCH in access.permissions ->
+                    PERMISSION_APPS_LAUNCH
+                else -> null
+            }
             "dikciz_file_manage" ->
                 if (PERMISSION_FILES_READ in access.permissions) PERMISSION_FILES_READ else null
             "dikciz_search_query", "dikciz_search_read" ->
@@ -534,6 +569,7 @@ internal object DikcizRemotePolicy {
                 val sortEnum = sortSchema?.optJSONArray("enum")
                 if (sortSchema != null && sortEnum != null &&
                     PERMISSION_APPS_READ_V3 !in access.permissions &&
+                    PERMISSION_APPS_READ_V4 !in access.permissions &&
                     !DikcizRemoteCapabilities.permits(
                         access, type,
                         JSONObject().put("sort", "frecency"),
@@ -608,6 +644,7 @@ internal object DikcizRemotePolicy {
                 // future handler change cannot leak frecency scores or
                 // hidden flags to a scoped caller without T3 authority.
                 val mayFrecency = PERMISSION_APPS_READ_V3 in access.permissions ||
+                    PERMISSION_APPS_READ_V4 in access.permissions ||
                     DikcizRemoteCapabilities.permits(
                         access, type, JSONObject().put("sort", "frecency"),
                     )

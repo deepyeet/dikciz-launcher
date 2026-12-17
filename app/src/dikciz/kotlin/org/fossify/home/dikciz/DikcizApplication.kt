@@ -15,5 +15,9 @@ internal class DikcizApplication : FossifyApp() {
         DikcizFileCommands.attach(this)
         DikcizBackups.attach(this)
         DikcizPolicy.attach(this)
+        // T6 bridges: private state fails closed when corrupt;
+        // share inbox expiry/orphan sweep at startup.
+        DikcizBridges.attach(this)
+        runCatching { DikcizShareInbox.sweep(this) }
     }
 }

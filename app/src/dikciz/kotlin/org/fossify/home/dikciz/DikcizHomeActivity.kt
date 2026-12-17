@@ -515,6 +515,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         openRequestedDeviceAccessSetup()
         openRequestedPolicyConfirmation()
+        openRequestedShortcutSurface()
     }
 
     override fun onResume() {
@@ -558,6 +559,21 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         startLauncherServicesIfReady()
         openRequestedDeviceAccessSetup()
         openRequestedPolicyConfirmation()
+        openRequestedShortcutSurface()
+    }
+
+    private fun openRequestedShortcutSurface() {
+        val surface = intent.getStringExtra(
+            DikcizShortcutActivity.EXTRA_HOME_SURFACE,
+        ) ?: return
+        intent.removeExtra(DikcizShortcutActivity.EXTRA_HOME_SURFACE)
+        mainHandler.post {
+            if (isFinishing || isDestroyed) return@post
+            when (surface) {
+                "drawer" -> openAppDrawer("ownShortcut")
+                "bridges", "shareInbox" -> showBridgesSettings()
+            }
+        }
     }
 
     private fun openRequestedPolicyConfirmation() {
@@ -752,6 +768,258 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val dialog = AlertDialog.Builder(this)
             .setTitle("Policy")
             .setView(form)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        showActiveDialog(dialog, policyDialog = true)
+    }
+
+    /**
+     * Bridges settings (T6): phone-only enablement, Tasker secret
+     * rotation, plugin-mapping revocation, dormant-holder
+     * reaffirmation and corrupt-state reset. Buttons reuse the
+     * policy dialog's real-touch arming and `policy:` semantic IDs
+     * so existing semantic/accessibility gating and redaction
+     * apply unchanged; allowlist authoring itself is via the
+     * owner bridgesUpdate tool.
+     */
+    private fun bridgesUpdateFromUi(patch: JSONObject): JSONObject? =
+        runCatching {
+            DikcizBridgeCommands.execute(
+                applicationContext,
+                DikcizBridges.TYPE_UPDATE,
+                JSONObject().put("patch", patch),
+                DikcizActor.ownerUi("bridges"),
+            )
+        }.onFailure { exception ->
+            Toast.makeText(
+                this,
+                exception.message ?: "Bridges update failed",
+                Toast.LENGTH_LONG,
+            ).show()
+        }.getOrNull()
+
+    private fun showBridgesSettings(secretOnce: String? = null) {
+        DikcizBridges.attach(applicationContext)
+        deregisterPolicySemanticViews()
+        val state = runCatching {
+            DikcizBridgeCommands.execute(
+                applicationContext,
+                DikcizBridges.TYPE_GET,
+                JSONObject(),
+                DikcizActor.ownerUi("bridges"),
+            )
+        }.getOrNull() ?: JSONObject()
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
+            addView(TextView(this@DikcizHomeActivity).apply {
+                text = buildString {
+                    if (state.optBoolean("corrupt")) {
+                        append("Bridge state is CORRUPT and fails ")
+                        append("closed. Reset below to recover.\n")
+                    }
+                    append("Bridges are disabled until enabled here. ")
+                    append("Enabling suspends pre-existing scoped/")
+                    append("script grant holders until reaffirmed.")
+                    if (secretOnce != null) {
+                        append("\n\nTasker secret (shown once, enter ")
+                        append("in Tasker):\n").append(secretOnce)
+                    }
+                }
+                contentDescription = text
+            })
+            for (bridge in DikcizBridges.BRIDGES) {
+                val section = state.optJSONObject(bridge) ?: JSONObject()
+                val enabled = section.optBoolean("enabled")
+                val suspended = section.optJSONArray("suspendedHolders")
+                addView(TextView(this@DikcizHomeActivity).apply {
+                    text = buildString {
+                        append(bridge).append(": ")
+                        append(if (enabled) "enabled" else "disabled")
+                        when (bridge) {
+                            DikcizBridges.BRIDGE_TERMUX -> append(
+                                "\nRoots: " + section.optJSONArray(
+                                    "allowedRoots",
+                                )?.toString(),
+                            )
+                            DikcizBridges.BRIDGE_TASKER -> {
+                                append("\nInbound: ")
+                                append(
+                                    if (section.optBoolean(
+                                            "inboundEnabled",
+                                        )
+                                    ) "on" else "off",
+                                )
+                                append("\nAllowlisted tasks: ")
+                                append(
+                                    section.optJSONArray("allowedTasks")
+                                        ?.length() ?: 0,
+                                )
+                                append("\nSecret configured: ")
+                                append(
+                                    section.optBoolean(
+                                        "secretConfigured",
+                                    ),
+                                )
+                                append("\nInbound accepted/rejected: ")
+                                append(section.optLong("inboundAccepted"))
+                                append("/")
+                                append(section.optLong("inboundRejected"))
+                            }
+                            DikcizBridges.BRIDGE_SHARE -> {
+                                append("\nDestinations: ")
+                                append(
+                                    section.optJSONArray("destinations")
+                                        ?.length() ?: 0,
+                                )
+                            }
+                        }
+                        if (suspended != null && suspended.length() > 0) {
+                            append("\nSuspended dormant holders: ")
+                            append(suspended.toString())
+                        }
+                    }
+                    contentDescription = text
+                })
+                addView(
+                    policyDialogButton(
+                        if (enabled) "Disable $bridge" else "Enable $bridge",
+                        "policy:bridges:$bridge:toggle",
+                    ) {
+                        bridgesUpdateFromUi(
+                            JSONObject().put(
+                                bridge,
+                                JSONObject().put("enabled", !enabled),
+                            ),
+                        )
+                        showBridgesSettings()
+                    },
+                )
+                if (suspended != null && suspended.length() > 0) {
+                    addView(
+                        policyDialogButton(
+                            "Reaffirm all $bridge holders",
+                            "policy:bridges:$bridge:reaffirm",
+                        ) {
+                            val entries = JSONArray()
+                            for (index in 0 until suspended.length()) {
+                                val holder = suspended.optString(index)
+                                // Advisory script:* entries are not
+                                // reaffirmable ids; scripts reaffirm
+                                // by exact script:<id> via tool.
+                                if (!holder.contains("*")) {
+                                    entries.put("$bridge:$holder")
+                                }
+                            }
+                            if (entries.length() > 0) {
+                                bridgesUpdateFromUi(
+                                    JSONObject().put(
+                                        "reaffirmHolders", entries,
+                                    ),
+                                )
+                            }
+                            showBridgesSettings()
+                        },
+                    )
+                }
+            }
+            val tasker = state.optJSONObject("tasker") ?: JSONObject()
+            addView(
+                policyDialogButton(
+                    if (tasker.optBoolean("inboundEnabled")) {
+                        "Disable Tasker inbound"
+                    } else {
+                        "Enable Tasker inbound"
+                    },
+                    "policy:bridges:tasker:inbound",
+                ) {
+                    bridgesUpdateFromUi(
+                        JSONObject().put(
+                            "tasker",
+                            JSONObject().put(
+                                "inboundEnabled",
+                                !tasker.optBoolean("inboundEnabled"),
+                            ),
+                        ),
+                    )
+                    showBridgesSettings()
+                },
+            )
+            addView(
+                policyDialogButton(
+                    "Rotate Tasker secret",
+                    "policy:bridges:tasker:rotate",
+                ) {
+                    val result = bridgesUpdateFromUi(
+                        JSONObject().put(
+                            "tasker",
+                            JSONObject().put("rotateSecret", true),
+                        ),
+                    )
+                    showBridgesSettings(
+                        result?.optString("taskerSecretOnce")
+                            ?.ifEmpty { null },
+                    )
+                },
+            )
+            val mappings = tasker.optJSONArray("pluginMappings")
+            if (mappings != null) {
+                for (index in 0 until mappings.length()) {
+                    val mapping = mappings.optJSONObject(index) ?: continue
+                    val id = mapping.optString("id")
+                    addView(
+                        policyDialogButton(
+                            "Revoke plugin " +
+                                mapping.optString("eventName"),
+                            "policy:bridges:tasker:revoke:$id",
+                        ) {
+                            bridgesUpdateFromUi(
+                                JSONObject().put(
+                                    "tasker",
+                                    JSONObject().put(
+                                        "revokePluginMappings",
+                                        JSONArray().put(id),
+                                    ),
+                                ),
+                            )
+                            showBridgesSettings()
+                        },
+                    )
+                }
+            }
+            val inbox = runCatching {
+                DikcizBridgeCommands.execute(
+                    applicationContext,
+                    DikcizBridges.TYPE_SHARE_INBOX_LIST,
+                    JSONObject(),
+                    DikcizActor.ownerUi("bridges"),
+                )
+            }.getOrNull()
+            addView(TextView(this@DikcizHomeActivity).apply {
+                text = "Share inbox: " + (inbox?.optInt("count") ?: 0) +
+                    " pending item(s)"
+                contentDescription = text
+            })
+            if (state.optBoolean("corrupt")) {
+                addView(
+                    policyDialogButton(
+                        "Reset bridge state",
+                        "policy:bridges:reset",
+                    ) {
+                        bridgesUpdateFromUi(
+                            JSONObject().put("reset", true),
+                        )
+                        showBridgesSettings()
+                    },
+                )
+            }
+        }
+        val scroll = android.widget.ScrollView(this).apply {
+            addView(form)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Bridges")
+            .setView(scroll)
             .setNegativeButton(android.R.string.cancel, null)
             .create()
         showActiveDialog(dialog, policyDialog = true)
@@ -2271,6 +2539,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             "openPage" -> "selectPage"
             "launchApp" -> "launchApp"
             "openUrl" -> "intent"
+            "openMuse" -> DikcizBridges.TYPE_MUSE_OPEN
             else -> null
         }
         if (policyType != null) {
@@ -2317,6 +2586,26 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 ) {
                     Toast.makeText(
                         this, R.string.dikciz_unavailable_app, Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+            "openMuse" -> {
+                val text = action.optString("text").ifEmpty { null }
+                val opened = runCatching {
+                    DikcizBridgeCommands.openMuse(
+                        this,
+                        if (text == null) "launch" else "shareText",
+                        text,
+                        requireBridge = true,
+                        actor = DikcizActor.ownerUi("agentCard"),
+                    )
+                }
+                if (opened.isFailure) {
+                    Toast.makeText(
+                        this,
+                        opened.exceptionOrNull()?.message
+                            ?: "Muse bridge unavailable",
+                        Toast.LENGTH_LONG,
                     ).show()
                 }
             }
@@ -8398,8 +8687,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             )
             .put(
                 KEY_DOWNGRADE_WARNING,
-                "launcher.searchProviders is preserved but ignored by " +
-                    "builds before 0.44.0.",
+                if (updated.searchProviders.providers.any {
+                        it.kind == DikcizSearchProviderKind.Muse
+                    }
+                ) {
+                    "launcher.searchProviders with the muse provider " +
+                        "kind is rejected by builds before 0.46.0 " +
+                        "(unknown provider kind); remove the muse " +
+                        "provider before downgrading."
+                } else {
+                    "launcher.searchProviders is preserved but " +
+                        "ignored by builds before 0.44.0."
+                },
             )
             .put("configRevision", t4Revision(updated))
     }
@@ -8485,6 +8784,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             command.request.optString(
                 DikcizAutomationControlPlane.KEY_QUERY,
             ).takeIf { it.isNotBlank() },
+            actor = command.actor,
         ) { component ->
             // Hidden apps stay hidden on this surface too.
             component.packageName !in hidden &&
@@ -13219,6 +13519,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 contentDescription = text
                 setOnClickListener { showPolicySettings() }
                 registerAutomationView(SEMANTIC_SETTINGS_POLICY, this)
+            })
+            addView(Button(this@DikcizHomeActivity).apply {
+                text = "Bridges"
+                contentDescription = text
+                setOnClickListener { showBridgesSettings() }
+                registerAutomationView(SEMANTIC_SETTINGS_BRIDGES, this)
             })
             if (
                 DikcizAutomationCapability.ClipboardMetadata in capabilities ||
@@ -18621,6 +18927,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             "${SEMANTIC_SETTINGS_AUTOMATION_ACCESS_PREFIX}open-notification-policy"
         const val SEMANTIC_SETTINGS_AUTOMATION_CONTROL_PORTS = "settings:automation:control-ports"
         const val SEMANTIC_SETTINGS_POLICY = "settings:policy"
+        const val SEMANTIC_SETTINGS_BRIDGES = "settings:bridges"
         const val SEMANTIC_POLICY_EMERGENCY_TOGGLE = "policy:emergency-toggle"
         const val SEMANTIC_POLICY_CONFIRM_PREFIX = "policy:confirm:"
         const val SEMANTIC_CONTROL_PORTS_PREFIX = "control-ports:"

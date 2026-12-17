@@ -174,8 +174,40 @@ internal object DikcizCapabilities {
             listOf("notificationPolicy"),
         ),
         Feature("bridge.shizuku", emptyList(), bridge = "shizuku"),
-        Feature("bridge.termux", emptyList(), bridge = "termux"),
-        Feature("bridge.tasker", emptyList(), bridge = "tasker"),
+        // T6 bridges: state reflects private enablement; scoped
+        // callers see a bridge feature only when they can call one
+        // of its tools (fail-closed allowlist view unchanged).
+        Feature(
+            "bridge.termux",
+            listOf("termuxStatus", "termuxRun"),
+            bridge = "termux",
+        ),
+        Feature(
+            "bridge.tasker",
+            listOf("taskerRun"),
+            bridge = "tasker",
+        ),
+        Feature(
+            "bridge.muse",
+            listOf("museStatus", "museOpen"),
+            bridge = "muse",
+        ),
+        Feature(
+            "bridge.share",
+            listOf("shareSend"),
+            bridge = "share",
+        ),
+        Feature(
+            "bridge.rolesShortcuts",
+            listOf(
+                "rolesList", "roleRequest", "appShortcuts",
+                "shortcutLaunch", "shortcutPin",
+            ),
+        ),
+        Feature(
+            "bridge.intentTyped",
+            listOf("intentTyped"),
+        ),
     )
 
     val DEFINITION = DikcizNativeCommands.Definition(
@@ -205,7 +237,16 @@ internal object DikcizCapabilities {
                 deviceAccess[requirement] !in setOf("granted", "onDemand")
             }
             val state = when {
-                feature.bridge != null -> "not_implemented"
+                feature.bridge == "shizuku" -> "not_implemented"
+                feature.bridge != null -> {
+                    DikcizBridges.attach(context)
+                    when {
+                        DikcizBridges.isCorrupt() -> "blocked"
+                        DikcizBridges.state()
+                            .bridge(feature.bridge).enabled -> "available"
+                        else -> "disabled"
+                    }
+                }
                 blockedBy.isNotEmpty() -> "blocked"
                 else -> "available"
             }
@@ -260,12 +301,47 @@ internal object DikcizCapabilities {
         // Owner-only allowlist below this line.
         result.put("transports", DikcizRuntimeState.transports ?: JSONObject.NULL)
         result.put("deviceAccess", DikcizDeviceAccess.document(context))
+        DikcizBridges.attach(context)
+        val bridgeState = DikcizBridges.state()
+        fun bridgeBlock(name: String): JSONObject {
+            val bridge = bridgeState.bridge(name)
+            return JSONObject()
+                .put(
+                    "state",
+                    when {
+                        DikcizBridges.isCorrupt() -> "corrupt"
+                        bridge.enabled -> "enabled"
+                        else -> "disabled"
+                    },
+                )
+                .put("epoch", bridge.epoch)
+        }
         result.put(
             "bridges",
             JSONObject()
                 .put("shizuku", JSONObject().put("state", "not_implemented"))
-                .put("termux", JSONObject().put("state", "not_implemented"))
-                .put("tasker", JSONObject().put("state", "not_implemented"))
+                .put("termux", bridgeBlock(DikcizBridges.BRIDGE_TERMUX))
+                .put(
+                    "tasker",
+                    bridgeBlock(DikcizBridges.BRIDGE_TASKER)
+                        .put(
+                            "inboundEnabled",
+                            bridgeState.taskerInboundEnabled,
+                        )
+                        .put(
+                            "allowedTaskCount",
+                            bridgeState.taskerTasks.size,
+                        ),
+                )
+                .put("muse", bridgeBlock(DikcizBridges.BRIDGE_MUSE))
+                .put(
+                    "share",
+                    bridgeBlock(DikcizBridges.BRIDGE_SHARE)
+                        .put(
+                            "destinationCount",
+                            bridgeState.shareDestinations.size,
+                        ),
+                )
                 .put(
                     "accessibility",
                     JSONObject().put("state", deviceAccess["accessibility"] ?: "unavailable"),

@@ -8,9 +8,9 @@ parent: "Remote control"
 
 # Command reference
 
-<!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. The launcher-management sections (page/widget/theme/provider/config-validate) and the addWidget/appCatalogue/restart and T1b foundations T2/agent-card, T3 frecency, T4 and T5 policy updates were hand-edited in generator format ahead of the next device capture; discovery from the installed build remains authoritative. -->
+<!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. The launcher-management sections (page/widget/theme/provider/config-validate) and the addWidget/appCatalogue/restart and T1b foundations T2/agent-card, T3 frecency, T4, T5 policy and T6 bridge updates were hand-edited in generator format ahead of the next device capture; discovery from the installed build remains authoritative. -->
 
-This reference contains 272 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 289 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -41,6 +41,7 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`appAction`](#dikciz_app_action) | [`dikciz_app_action`](#dikciz_app_action) |
 | [`appCatalogue`](#dikciz_app_catalogue) | [`dikciz_app_catalogue`](#dikciz_app_catalogue) |
 | [`appIcon`](#dikciz_app_icon) | [`dikciz_app_icon`](#dikciz_app_icon) |
+| [`appShortcuts`](#dikciz_app_shortcuts) | [`dikciz_app_shortcuts`](#dikciz_app_shortcuts) |
 | [`assistantLibrary`](#dikciz_assistant_library) | [`dikciz_assistant_library`](#dikciz_assistant_library) |
 | [`assistantLibraryManage`](#dikciz_assistant_library_manage) | [`dikciz_assistant_library_manage`](#dikciz_assistant_library_manage) |
 | [`assistantLibraryValidate`](#dikciz_assistant_library_validate) | [`dikciz_assistant_library_validate`](#dikciz_assistant_library_validate) |
@@ -66,6 +67,8 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`bluetoothGatt`](#dikciz_bluetooth_gatt) | [`dikciz_bluetooth_gatt`](#dikciz_bluetooth_gatt) |
 | [`bluetoothPair`](#dikciz_bluetooth_pair) | [`dikciz_bluetooth_pair`](#dikciz_bluetooth_pair) |
 | [`bluetoothScan`](#dikciz_bluetooth_scan) | [`dikciz_bluetooth_scan`](#dikciz_bluetooth_scan) |
+| [`bridgesGet`](#dikciz_bridges_get) | [`dikciz_bridges_get`](#dikciz_bridges_get) |
+| [`bridgesUpdate`](#dikciz_bridges_update) | [`dikciz_bridges_update`](#dikciz_bridges_update) |
 | [`callAudio`](#dikciz_call_audio) | [`dikciz_call_audio`](#dikciz_call_audio) |
 | [`callControl`](#dikciz_call_control) | [`dikciz_call_control`](#dikciz_call_control) |
 | [`cameraCapabilities`](#dikciz_camera_capabilities) | [`dikciz_camera_capabilities`](#dikciz_camera_capabilities) |
@@ -80,6 +83,10 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`configDiff`](#dikciz_config_diff) | [`dikciz_config_diff`](#dikciz_config_diff) |
 | [`configGet`](#dikciz_config_get) | [`dikciz_config_get`](#dikciz_config_get) |
 | [`configReplace`](#dikciz_config_replace) | [`dikciz_config_replace`](#dikciz_config_replace) |
+| [`intentTyped`](#dikciz_intent_typed) | [`dikciz_intent_typed`](#dikciz_intent_typed) |
+| [`museOpen`](#dikciz_muse_open) | [`dikciz_muse_open`](#dikciz_muse_open) |
+| [`museStatus`](#dikciz_muse_status) | [`dikciz_muse_status`](#dikciz_muse_status) |
+| [`ownShortcutsPublish`](#dikciz_own_shortcuts_publish) | [`dikciz_own_shortcuts_publish`](#dikciz_own_shortcuts_publish) |
 | [`reset`](#dikciz_config_reset) | [`dikciz_config_reset`](#dikciz_config_reset) |
 | [`configSeed`](#dikciz_config_seed) | [`dikciz_config_seed`](#dikciz_config_seed) |
 | [`configValidate`](#dikciz_config_validate) | [`dikciz_config_validate`](#dikciz_config_validate) |
@@ -207,6 +214,8 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`resourceControl`](#dikciz_resource_control) | [`dikciz_resource_control`](#dikciz_resource_control) |
 | [`resourceUsage`](#dikciz_resource_usage) | [`dikciz_resource_usage`](#dikciz_resource_usage) |
 | [`restart`](#dikciz_restart) | [`dikciz_restart`](#dikciz_restart) |
+| [`roleRequest`](#dikciz_role_request) | [`dikciz_role_request`](#dikciz_role_request) |
+| [`rolesList`](#dikciz_roles_list) | [`dikciz_roles_list`](#dikciz_roles_list) |
 | [`screenshot`](#dikciz_screenshot) | [`dikciz_screenshot`](#dikciz_screenshot) |
 | [`scriptLogs`](#dikciz_script_logs) | [`dikciz_script_logs`](#dikciz_script_logs) |
 | [`scrollBy`](#dikciz_scroll_by) | [`dikciz_scroll_by`](#dikciz_scroll_by) |
@@ -226,6 +235,9 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`sensorStreamStatus`](#dikciz_sensor_stream_status) | [`dikciz_sensor_stream_status`](#dikciz_sensor_stream_status) |
 | [`sensorStreamStop`](#dikciz_sensor_stream_stop) | [`dikciz_sensor_stream_stop`](#dikciz_sensor_stream_stop) |
 | [`setText`](#dikciz_set_text) | [`dikciz_set_text`](#dikciz_set_text) |
+| [`shareInboxList`](#dikciz_share_inbox_list) | [`dikciz_share_inbox_list`](#dikciz_share_inbox_list) |
+| [`shareInboxManage`](#dikciz_share_inbox_manage) | [`dikciz_share_inbox_manage`](#dikciz_share_inbox_manage) |
+| [`shareSend`](#dikciz_share_send) | [`dikciz_share_send`](#dikciz_share_send) |
 | [`shell`](#dikciz_shell) | [`dikciz_shell`](#dikciz_shell) |
 | [`shellSessionForget`](#dikciz_shell_session_forget) | [`dikciz_shell_session_forget`](#dikciz_shell_session_forget) |
 | [`shellSessionRead`](#dikciz_shell_session_read) | [`dikciz_shell_session_read`](#dikciz_shell_session_read) |
@@ -234,6 +246,8 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`shellSessionsList`](#dikciz_shell_sessions_list) | [`dikciz_shell_sessions_list`](#dikciz_shell_sessions_list) |
 | [`shellStream`](#dikciz_shell_stream) | [`dikciz_shell_stream`](#dikciz_shell_stream) |
 | [`shellStreamStop`](#dikciz_shell_stream_stop) | [`dikciz_shell_stream_stop`](#dikciz_shell_stream_stop) |
+| [`shortcutLaunch`](#dikciz_shortcut_launch) | [`dikciz_shortcut_launch`](#dikciz_shortcut_launch) |
+| [`shortcutPin`](#dikciz_shortcut_pin) | [`dikciz_shortcut_pin`](#dikciz_shortcut_pin) |
 | [`simList`](#dikciz_sim_list) | [`dikciz_sim_list`](#dikciz_sim_list) |
 | [`smsSend`](#dikciz_sms_send) | [`dikciz_sms_send`](#dikciz_sms_send) |
 | [`smsStatus`](#dikciz_sms_status) | [`dikciz_sms_status`](#dikciz_sms_status) |
@@ -261,6 +275,9 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`stateSnapshot`](#dikciz_state_snapshot) | [`dikciz_state_snapshot`](#dikciz_state_snapshot) |
 | [`systemSetting`](#dikciz_system_setting) | [`dikciz_system_setting`](#dikciz_system_setting) |
 | [`tap`](#dikciz_tap) | [`dikciz_tap`](#dikciz_tap) |
+| [`taskerRun`](#dikciz_tasker_run) | [`dikciz_tasker_run`](#dikciz_tasker_run) |
+| [`termuxRun`](#dikciz_termux_run) | [`dikciz_termux_run`](#dikciz_termux_run) |
+| [`termuxStatus`](#dikciz_termux_status) | [`dikciz_termux_status`](#dikciz_termux_status) |
 | [`themeApply`](#dikciz_theme_apply) | [`dikciz_theme_apply`](#dikciz_theme_apply) |
 | [`torchControl`](#dikciz_torch_control) | [`dikciz_torch_control`](#dikciz_torch_control) |
 | [`uiDump`](#dikciz_ui_dump) | [`dikciz_ui_dump`](#dikciz_ui_dump) |
@@ -671,7 +688,7 @@ WebView invocation: `await dikciz.command("agentCardManage", fields)`. Headless 
 
 ## dikciz_agent_card_post
 
-Post a structured proactive agent card to the home surface: kind briefing/alert/approval/status, priority low/normal/high/urgent, plain-text title/body, mandatory expiry, optional dedupeKey (re-posting updates your card), and at most 4 allowlisted actions (approve, decline, dismiss, snooze, openPage, launchApp, openUrl https). Cards are data, never HTML or arbitrary intents. Approval cards require approve+decline and only record the owner decision on the change feed. Subject to owner quiet hours, scoped priority cap and per-actor anti-spam rate limits. Explicit command.agentCardPost grant or agentCards.post.
+Post a structured proactive agent card to the home surface: kind briefing/alert/approval/status, priority low/normal/high/urgent, plain-text title/body, mandatory expiry, optional dedupeKey (re-posting updates your card), and at most 4 allowlisted actions (approve, decline, dismiss, snooze, openPage, launchApp, openUrl https, openMuse with museOpen authority). Cards are data, never HTML or arbitrary intents. Approval cards require approve+decline and only record the owner decision on the change feed. Subject to owner quiet hours, scoped priority cap and per-actor anti-spam rate limits. Explicit command.agentCardPost grant or agentCards.post.
 
 Ordinary command: `agentCardPost`. [Token scope definitions](token-permissions.md#agentcardpost). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -1598,6 +1615,59 @@ WebView invocation: `await dikciz.command("appIcon", fields)`. Headless JavaScri
     "component"
   ],
   "additionalProperties": false
+}
+```
+
+## dikciz_app_shortcuts
+
+Launcher shortcut catalogue via LauncherApps. Requires Frecency to be the default launcher (shortcut-host permission); when not held the blocker is reported and no partial data returns. Hidden apps are excluded without hidden authority. Labels are app-supplied text, bounded, never markup. Explicit command.appShortcuts grant or apps.read.v4.
+
+Ordinary command: `appShortcuts`. [Token scope definitions](token-permissions.md#appshortcuts). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("appShortcuts", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "appShortcuts"}))`. Lua: set `request.type = "appShortcuts"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `limit` | No | `integer` | `50` | See the complete schema below. {"minimum": 1, "maximum": 200} |
+| `offset` | No | `integer` | `0` | See the complete schema below. {"minimum": 0, "maximum": 1000000} |
+| `packageName` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
+| `query` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "packageName": {
+      "type": "string",
+      "maxLength": 255
+    },
+    "query": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200,
+      "default": 50
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000,
+      "default": 0
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": []
 }
 ```
 
@@ -3319,6 +3389,76 @@ WebView invocation: `await dikciz.command("bluetoothScan", fields)`. Headless Ja
   },
   "required": [],
   "additionalProperties": false
+}
+```
+
+## dikciz_bridges_get
+
+Read bridge enablement, allowlists, destinations, dormant-holder suspension and inbound counters. Owner-only and non-delegable: explicit command.bridgesGet grants are inert. Secrets are never returned (presence and rotation time only). Works in safe mode.
+
+Ordinary command: `bridgesGet`. [Token scope definitions](token-permissions.md#bridgesget). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("bridgesGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "bridgesGet"}))`. Lua: set `request.type = "bridgesGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": []
+}
+```
+
+## dikciz_bridges_update
+
+Update bridge allowlists/destinations (owner only). Enabling or disabling a bridge, Tasker secret rotation, plugin-mapping revocation, dormant-holder reaffirmation and corrupt-state reset are phone-only owner-UI acts and are refused for owner tokens and jobs. patch fields: termux{enabled,allowedRoots}, tasker{enabled,inboundEnabled,allowedTasks,rotateSecret,revokePluginMappings}, muse{enabled}, share{enabled,destinations,autoForwardTextDestinationId}, reaffirmHolders (bridge:holder ids), reset. Optional expectedRevision CAS from bridgesGet. Enabling bumps the dormant-grant epoch: pre-existing scoped/script holders are suspended until reaffirmed on the phone.
+
+Ordinary command: `bridgesUpdate`. [Token scope definitions](token-permissions.md#bridgesupdate). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("bridgesUpdate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "bridgesUpdate"}))`. Lua: set `request.type = "bridgesUpdate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `expectedRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+| `patch` | Yes | `object` | `Not declared` | Bridge patch document; unknown fields are rejected. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "patch": {
+      "type": "object",
+      "description": "Bridge patch document; unknown fields are rejected."
+    },
+    "expectedRevision": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": [
+    "patch"
+  ]
 }
 ```
 
@@ -7799,6 +7939,82 @@ WebView invocation: `await dikciz.command("intentCatalogue", fields)`. Headless 
 }
 ```
 
+## dikciz_intent_typed
+
+Send one explicit-component intent with typed extras (string/number/boolean/string-array, bounded). Owner-equivalent power: explicit command.intentTyped grant only, no bundle, denied to placed content; existing command.intent holders gain nothing. Flags are a closed allowlist (newTask, clearTop, singleTop); URI permission grants are never forwarded; components in Frecency's own package are refused; the target component must be exported.
+
+Ordinary command: `intentTyped`. [Token scope definitions](token-permissions.md#intenttyped). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("intentTyped", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "intentTyped"}))`. Lua: set `request.type = "intentTyped"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 256} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `component` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 512} |
+| `dataUri` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 2048} |
+| `extras` | No | `object` | `Not declared` | At most 16 typed extras: string (<=4096), number, boolean, or string array (<=16 x 512). |
+| `flags` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 3} |
+| `kind` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 64, "enum": ["activity", "broadcast"]} |
+| `mimeType` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "activity",
+        "broadcast"
+      ]
+    },
+    "component": {
+      "type": "string",
+      "maxLength": 512
+    },
+    "action": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "dataUri": {
+      "type": "string",
+      "maxLength": 2048
+    },
+    "mimeType": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "extras": {
+      "type": "object",
+      "description": "At most 16 typed extras: string (<=4096), number, boolean, or string array (<=16 x 512)."
+    },
+    "flags": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "string",
+        "maxLength": 32
+      }
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": [
+    "kind",
+    "component",
+    "action"
+  ]
+}
+```
+
 ## dikciz_job_cancel
 
 Cancel queued work or request interruption of running work. Cancellation never rolls back side effects or guarantees that Android stopped an operation. Read jobStatus for the final outcome.
@@ -8980,6 +9196,81 @@ WebView invocation: `await dikciz.command("microphoneStreamsList", fields)`. Hea
 }
 ```
 
+## dikciz_muse_open
+
+Open Muse (launch), or share text to Muse's exported SEND handler / PROCESS_TEXT handler when one exists, falling back to a plain launch with the fallback reported. Requires the Muse bridge enabled on the phone. Explicit command.museOpen grant only; scripts need commandMuse.
+
+Ordinary command: `museOpen`. [Token scope definitions](token-permissions.md#museopen). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("museOpen", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "museOpen"}))`. Lua: set `request.type = "museOpen"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 64, "enum": ["launch", "shareText", "processText"]} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `text` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 8192} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "launch",
+        "shareText",
+        "processText"
+      ]
+    },
+    "text": {
+      "type": "string",
+      "maxLength": 8192
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+## dikciz_muse_status
+
+Muse app presence as verified at runtime: installed, version, launchable, exported SEND/PROCESS_TEXT handlers in the Muse package, bridge enabled. No Muse API is assumed; deep links are not invented. Explicit command.museStatus grant only.
+
+Ordinary command: `museStatus`. [Token scope definitions](token-permissions.md#musestatus). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("museStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "museStatus"}))`. Lua: set `request.type = "museStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": []
+}
+```
+
 ## dikciz_native_data_status
 
 Discover direct Android data resources, columns, operations and permission state. No UI automation or root.
@@ -9341,6 +9632,72 @@ WebView invocation: `await dikciz.command("openAutomationSetup", fields)`. Headl
     }
   },
   "additionalProperties": false
+}
+```
+
+## dikciz_own_shortcuts_publish
+
+Publish Frecency's own dynamic shortcuts (closed kinds: home, drawer, askMuse, shareInbox, bridges) or clear them with an empty list. Owner-only and non-delegable. Shortcut intents carry only the closed kind; no caller text or arbitrary component can ride a published shortcut.
+
+Ordinary command: `ownShortcutsPublish`. [Token scope definitions](token-permissions.md#ownshortcutspublish). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("ownShortcutsPublish", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "ownShortcutsPublish"}))`. Lua: set `request.type = "ownShortcutsPublish"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `shortcuts` | Yes | `array` | `Not declared` | See the complete schema below. {"maxItems": 8} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "shortcuts": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "kind": {
+            "type": "string",
+            "maxLength": 64,
+            "enum": [
+              "home",
+              "drawer",
+              "askMuse",
+              "shareInbox",
+              "bridges"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 48
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "label"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": [
+    "shortcuts"
+  ]
 }
 ```
 
@@ -10339,6 +10696,78 @@ WebView invocation: `await dikciz.command("restart", fields)`. Headless JavaScri
 }
 ```
 
+## dikciz_role_request
+
+Request the HOME role through the system dialog (owner confirms on the phone; result is requested, then verified by re-reading the holder). Only HOME is requestable by Frecency; assistant/sms/browser/dialer require component sets Frecency does not declare and must not declare merely to request roles, so those open the default-apps Settings screen and report settings_opened. Explicit command.roleRequest grant only.
+
+Ordinary command: `roleRequest`. [Token scope definitions](token-permissions.md#rolerequest). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("roleRequest", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "roleRequest"}))`. Lua: set `request.type = "roleRequest"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `role` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 64, "enum": ["home", "sms", "browser", "dialer", "assistant"]} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "role": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "home",
+        "sms",
+        "browser",
+        "dialer",
+        "assistant"
+      ]
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": [
+    "role"
+  ]
+}
+```
+
+## dikciz_roles_list
+
+RoleManager roles relevant to a launcher (home, sms, browser, dialer, assistant) with current holder package, whether Frecency holds/is eligible, and honest unknown where Android restricts holder reads. Explicit command.rolesList grant or apps.read.v4.
+
+Ordinary command: `rolesList`. [Token scope definitions](token-permissions.md#roleslist). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("rolesList", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "rolesList"}))`. Lua: set `request.type = "rolesList"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": []
+}
+```
+
 ## dikciz_screenshot
 
 Capture a bounded PNG of the launcher.
@@ -11240,6 +11669,160 @@ WebView invocation: `await dikciz.command("setText", fields)`. Headless JavaScri
 }
 ```
 
+## dikciz_share_inbox_list
+
+List pending received shares (owner-only): metadata, text digest and, for the owner, bounded text. Streams stay in private storage until forwarded or discarded; expiry is 24 h.
+
+Ordinary command: `shareInboxList`. [Token scope definitions](token-permissions.md#shareinboxlist). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("shareInboxList", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "shareInboxList"}))`. Lua: set `request.type = "shareInboxList"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": []
+}
+```
+
+## dikciz_share_inbox_manage
+
+Forward a received share to an allowlisted destination, save it as a searchable note, or discard it (owner-only). Forwarding re-shares Frecency's own copy; the sender's URI grant is never forwarded. Streams are never auto-forwarded.
+
+Ordinary command: `shareInboxManage`. [Token scope definitions](token-permissions.md#shareinboxmanage). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("shareInboxManage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "shareInboxManage"}))`. Lua: set `request.type = "shareInboxManage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 64, "enum": ["forward", "discard", "saveNote"]} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `destinationId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
+| `id` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "action": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "forward",
+        "discard",
+        "saveNote"
+      ]
+    },
+    "destinationId": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": [
+    "id",
+    "action"
+  ]
+}
+```
+
+## dikciz_share_send
+
+Send text and/or files through ACTION_SEND/SEND_MULTIPLE to an allowlisted destination, the system chooser, or (owner only) an explicit package/component. Scoped callers must use a destinationId from the private allowlist or the chooser; explicit targets are owner-only, so a scoped grant cannot exfiltrate to an arbitrary app. URIs must be content:// or a /sdcard path; files are copied to Frecency's own outbox and re-shared under its FileProvider with a read grant — private filesDir paths are refused and sender grants are never forwarded. Requires the share bridge enabled. Explicit command.shareSend grant only.
+
+Ordinary command: `shareSend`. [Token scope definitions](token-permissions.md#sharesend). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("shareSend", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "shareSend"}))`. Lua: set `request.type = "shareSend"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `chooserTitle` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 120} |
+| `destinationId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
+| `mimeType` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+| `subject` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 512} |
+| `targetComponent` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 512} |
+| `targetPackage` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
+| `text` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 16384} |
+| `uris` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 8} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "maxLength": 16384
+    },
+    "subject": {
+      "type": "string",
+      "maxLength": 512
+    },
+    "uris": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "maxLength": 2048
+      }
+    },
+    "mimeType": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "destinationId": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "targetPackage": {
+      "type": "string",
+      "maxLength": 255
+    },
+    "targetComponent": {
+      "type": "string",
+      "maxLength": 512
+    },
+    "chooserTitle": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": []
+}
+```
+
 ## dikciz_shell
 
 Run a command through su by default, or as the launcher app user when root is false.
@@ -11637,6 +12220,95 @@ WebView invocation: `await dikciz.command("shellStreamStop", fields)`. Headless 
   "additionalProperties": false,
   "required": [
     "streamId"
+  ]
+}
+```
+
+## dikciz_shortcut_launch
+
+Launch one app shortcut via LauncherApps.startShortcut, re-checking shortcut-host permission and hidden authority at launch time. Explicit command.shortcutLaunch grant or apps.launch.v2; scripts need commandShortcuts.
+
+Ordinary command: `shortcutLaunch`. [Token scope definitions](token-permissions.md#shortcutlaunch). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("shortcutLaunch", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "shortcutLaunch"}))`. Lua: set `request.type = "shortcutLaunch"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `packageName` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
+| `shortcutId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 256} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "packageName": {
+      "type": "string",
+      "maxLength": 255
+    },
+    "shortcutId": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": [
+    "packageName",
+    "shortcutId"
+  ]
+}
+```
+
+## dikciz_shortcut_pin
+
+Pin or unpin one app shortcut for this launcher via LauncherApps.pinShortcuts (shortcut-host permission required). Pinned state is Android state; the catalogue reports it. Explicit command.shortcutPin grant only.
+
+Ordinary command: `shortcutPin`. [Token scope definitions](token-permissions.md#shortcutpin). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("shortcutPin", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "shortcutPin"}))`. Lua: set `request.type = "shortcutPin"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `packageName` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
+| `pinned` | No | `boolean` | `true` | See the complete schema below. |
+| `shortcutId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 256} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "packageName": {
+      "type": "string",
+      "maxLength": 255
+    },
+    "shortcutId": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "pinned": {
+      "type": "boolean",
+      "default": true
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": [
+    "packageName",
+    "shortcutId"
   ]
 }
 ```
@@ -12889,6 +13561,170 @@ WebView invocation: `await dikciz.command("tap", fields)`. Headless JavaScript: 
   "required": [
     "semanticId"
   ]
+}
+```
+
+## dikciz_tasker_run
+
+Run an allowlisted Tasker task by exact name via Tasker's external-access broadcast. Tasker tasks are arbitrary automation: explicit command.taskerRun grant only, no bundle; scripts need commandTasker. Only tasks on the private allowlist run, for every actor including the owner. Variables are bounded lowercase local variables. Outcome is submitted, never delivered: Tasker completion broadcasts are unauthenticated and are not trusted.
+
+Ordinary command: `taskerRun`. [Token scope definitions](token-permissions.md#taskerrun). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("taskerRun", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "taskerRun"}))`. Lua: set `request.type = "taskerRun"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `parameters` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 8} |
+| `priority` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 0, "maximum": 10} |
+| `taskName` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+| `variables` | No | `object` | `Not declared` | Lowercase local variable name to string value, at most 16. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "taskName": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "variables": {
+      "type": "object",
+      "description": "Lowercase local variable name to string value, at most 16."
+    },
+    "parameters": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "maxLength": 1024
+      }
+    },
+    "priority": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": [
+    "taskName"
+  ]
+}
+```
+
+## dikciz_termux_run
+
+Run an argv-only command in Termux via the RUN_COMMAND intent. This is arbitrary code execution as the Termux user: explicit command.termuxRun grant only, no bundle, denied to widgets/custom apps; scripts need commandTermux. path must be absolute under an allowlisted root (default Termux home/prefix); no shell form, no environment map, workdir under allowlisted roots. Requires the bridge enabled on the phone, the com.termux.permission.RUN_COMMAND permission granted, and Termux allow-external-apps=true. Results return through a token-bound exactly-once PendingIntent; timeout reports outcome unknown, never success.
+
+Ordinary command: `termuxRun`. [Token scope definitions](token-permissions.md#termuxrun). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("termuxRun", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "termuxRun"}))`. Lua: set `request.type = "termuxRun"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `args` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 64} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `background` | No | `boolean` | `true` | See the complete schema below. |
+| `path` | Yes | `string` | `Not declared` | Absolute executable/script path under an allowlisted root. {"maxLength": 1024} |
+| `sessionAction` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64, "enum": ["switchToNewSessionAndOpenActivity", "keepCurrentSessionAndOpenActivity", "switchToNewSessionAndDontOpenActivity", "keepCurrentSessionAndDontOpenActivity"]} |
+| `timeoutMilliseconds` | No | `integer` | `30000` | See the complete schema below. {"minimum": 1000, "maximum": 120000} |
+| `waitForResult` | No | `boolean` | `true` | See the complete schema below. |
+| `workdir` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 1024} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "maxLength": 1024,
+      "description": "Absolute executable/script path under an allowlisted root."
+    },
+    "args": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "maxLength": 4096
+      }
+    },
+    "workdir": {
+      "type": "string",
+      "maxLength": 1024
+    },
+    "background": {
+      "type": "boolean",
+      "default": true
+    },
+    "sessionAction": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "switchToNewSessionAndOpenActivity",
+        "keepCurrentSessionAndOpenActivity",
+        "switchToNewSessionAndDontOpenActivity",
+        "keepCurrentSessionAndDontOpenActivity"
+      ]
+    },
+    "timeoutMilliseconds": {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 120000,
+      "default": 30000
+    },
+    "waitForResult": {
+      "type": "boolean",
+      "default": true
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": [
+    "path"
+  ]
+}
+```
+
+## dikciz_termux_status
+
+Termux bridge posture: installed, version, RUN_COMMAND permission granted, bridge enabled, allowed roots, recent run registry (metadata only). allow-external-apps is unverifiable before a run and is reported as such. Explicit command.termuxStatus grant only; no bundle.
+
+Ordinary command: `termuxStatus`. [Token scope definitions](token-permissions.md#termuxstatus). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("termuxStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "termuxStatus"}))`. Lua: set `request.type = "termuxStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": []
 }
 ```
 

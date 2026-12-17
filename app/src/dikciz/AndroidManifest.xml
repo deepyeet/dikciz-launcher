@@ -37,6 +37,16 @@
     <uses-permission
         android:name="android.permission.ACCESS_NOTIFICATION_POLICY"
         tools:ignore="ProtectedPermissions" />
+    <!-- T6 bridges. Both are signature/normal permissions defined
+         by the target app, default ungranted, and useless until the
+         owner enables the bridge on the phone and grants them in
+         Android Settings. RUN_COMMAND is required by Termux's
+         RUN_COMMAND intent; PERMISSION_RUN_TASKS by Tasker's
+         external access. Without the declarations the bridges
+         could never function. See HARDENING.md. -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+    <uses-permission
+        android:name="net.dinglisch.android.tasker.PERMISSION_RUN_TASKS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" tools:node="remove" />
@@ -54,6 +64,27 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- T6 bridge targets (design R7). QUERY_ALL_PACKAGES is
+             already declared for the launcher inventory; these
+             entries document the bridge dependencies explicitly. -->
+        <package android:name="com.termux" />
+        <package android:name="net.dinglisch.android.tasker" />
+        <package android:name="net.dinglisch.android.taskerm" />
+        <package android:name="com.facebook.aura" />
+        <intent>
+            <action android:name="com.termux.RUN_COMMAND" />
+        </intent>
+        <intent>
+            <action android:name="net.dinglisch.android.tasker.ACTION_TASK" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="text/plain" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT" />
+            <data android:mimeType="text/plain" />
         </intent>
     </queries>
 
@@ -244,6 +275,82 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+
+        <!-- T6 bridges: exported surface is checked per component
+             (HMAC/nonce for Tasker events, mapping secret for the
+             Locale plugin fire, bounded ask-first share target,
+             closed-kind own shortcuts). The Termux result receiver
+             is non-exported and token-bound. -->
+        <receiver
+            android:name=".dikciz.DikcizTermuxResultReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".dikciz.DikcizTaskerInboundReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action
+                    android:name="eu.psyb0t.dikciz.launcher.TASKER_EVENT" />
+            </intent-filter>
+        </receiver>
+        <activity
+            android:name=".dikciz.DikcizTaskerPluginEditActivity"
+            android:exported="true"
+            android:label="Frecency event"
+            android:theme="@style/LauncherTheme">
+            <intent-filter>
+                <action
+                    android:name="com.twofortyfouram.locale.intent.action.EDIT_SETTING" />
+            </intent-filter>
+        </activity>
+        <receiver
+            android:name=".dikciz.DikcizTaskerPluginFireReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action
+                    android:name="com.twofortyfouram.locale.intent.action.FIRE_SETTING" />
+            </intent-filter>
+        </receiver>
+        <activity
+            android:name=".dikciz.DikcizShareActivity"
+            android:exported="true"
+            android:label="@string/dikciz_app_name"
+            android:theme="@style/LauncherTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="text/html" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/markdown" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/json" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".dikciz.DikcizShortcutActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/dikciz_app_name"
+            android:theme="@style/LauncherTheme" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.sharefiles"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/dikciz_share_file_paths" />
+        </provider>
 
         <!-- Hardened fork: drop Fossify's device-admin lock receiver too. -->
         <receiver

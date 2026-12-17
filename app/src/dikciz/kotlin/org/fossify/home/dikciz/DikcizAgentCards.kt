@@ -49,6 +49,10 @@ internal object DikcizAgentCards {
     val ACTION_KINDS = setOf(
         "approve", "decline", "dismiss", "snooze", "openPage",
         "launchApp", "openUrl",
+        // T6: opens Muse (optionally sharing bounded text).
+        // Posting one requires museOpen authority, so existing
+        // agentCards.post holders do not gain it (G1).
+        "openMuse",
     )
 
     private const val FILE_NAME = "agent-cards.json"
@@ -65,6 +69,7 @@ internal object DikcizAgentCards {
     private const val MAXIMUM_BODY = 600
     private const val MAXIMUM_ACTIONS = 4
     private const val MAXIMUM_LABEL = 48
+    private const val MAXIMUM_OPEN_MUSE_TEXT = 2000
     private const val MAXIMUM_CARDS = 100
     private const val DEFAULT_EXPIRY_MINUTES = 24 * 60
     private const val MAXIMUM_EXPIRY_MINUTES = 7 * 24 * 60
@@ -541,7 +546,10 @@ internal object DikcizAgentCards {
         for (index in 0 until raw.length()) {
             val action = raw.getJSONObject(index)
             val unknown = action.keys().asSequence().toSet() -
-                setOf("actionId", "kind", "label", "pageId", "component", "url", "snoozeMinutes")
+                setOf(
+                    "actionId", "kind", "label", "pageId", "component",
+                    "url", "snoozeMinutes", "text",
+                )
             if (unknown.isNotEmpty()) {
                 DikcizNativeCommands.invalid(
                     "action has unsupported fields: ${unknown.sorted()}",
@@ -600,6 +608,17 @@ internal object DikcizAgentCards {
                         )
                     }
                     clean.put("url", url)
+                }
+                "openMuse" -> {
+                    if (action.has("text")) {
+                        clean.put(
+                            "text",
+                            cleanText(
+                                action.optString("text"),
+                                MAXIMUM_OPEN_MUSE_TEXT, "openMuse text",
+                            ),
+                        )
+                    }
                 }
                 "snooze" -> clean.put(
                     "snoozeMinutes",
@@ -783,6 +802,17 @@ internal object DikcizAgentCards {
             ""
         }
         val actions = validateActions(request.optJSONArray("actions"), kind)
+        val hasOpenMuse = (0 until actions.length()).any {
+            actions.getJSONObject(it).optString("kind") == "openMuse"
+        }
+        if (hasOpenMuse && !DikcizActorPipeline.mayOpenMuse(actor)) {
+            DikcizNativeCommands.failure(
+                "forbidden",
+                "openMuse card actions require museOpen authority " +
+                    "(explicit command.museOpen or commandMuse); " +
+                    "agentCards.post does not include it",
+            )
+        }
         return synchronized(lock) {
             val cards = prune(load(context), now)
             // Anti-spam: per-actor post rate over rolling windows,
@@ -1021,7 +1051,7 @@ internal object DikcizAgentCards {
                     card.put("state", "snoozed")
                     card.put("snoozeUntil", now + minutes * 60_000L)
                 }
-                "openPage", "launchApp", "openUrl" -> {
+                "openPage", "launchApp", "openUrl", "openMuse" -> {
                     // Navigation actions resolve the card: the owner
                     // acted on it.
                     card.put("state", "acted")
@@ -1130,7 +1160,7 @@ internal object DikcizAgentCards {
                 "kind/actions and, for approvals, title/body cannot " +
                 "change on update), " +
                 "and at most 4 allowlisted actions (approve, decline, " +
-                "dismiss, snooze, openPage, launchApp, openUrl https). " +
+                "dismiss, snooze, openPage, launchApp, openUrl https, openMuse with museOpen authority). " +
                 "Cards are data, never HTML or arbitrary intents. Approval " +
                 "cards require approve+decline and only record the owner " +
                 "decision on the change feed; card actions require a real " +

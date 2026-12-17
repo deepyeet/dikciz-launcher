@@ -459,6 +459,16 @@ DND: `dndGet` reports the interruption filter, `policyAccessGranted`, `canSet`, 
 
 Grants (G1): new bundles are new IDs only — `launcher.read.v4` (T4 reads), `launcher.edit.v5` (T4 reads/edits/switch/activate), `device.read.v2` (adds `dndGet`), `events.read.v3` (adds `profileChanged`/`contextModeChanged` metadata to the change feed; legacy and v2 epochs never receive them). `searchProvidersQuery`, `searchProviderExecute` and `dndSet` are explicit `command.*` grants only, in no bundle. Existing bundles gain nothing. Scripts need the dedicated buckets `commandGestures`, `commandProfiles`, `commandContextModes`, `commandChangeFeedT4` (which unlocks the journal commands at the T4 feed epoch), plus — split in 0.44.1 — `commandSearchProviders.update` (registry get/update), `commandSearchProviders.query` and `commandSearchProviders.execute`, and `commandDnd` (set, also reads) versus `commandDnd.read` (read only); the single `commandSearchProviders` bucket is retired and grants nothing. `commandContextModes` does not carry DND: pinning/applying a mode DND portion and authoring `toggleDnd` additionally need `commandDnd`. Automation actions `switchProfile`/`activateMode` need their own action capabilities and are denied to widgets; `activateMode` applies the DND portion only with `commandDnd`. Visual rules gain state events (connectivity, screen, userPresent, packageChanged, interruptionFilter, bluetoothState, ringerMode, powerSaveMode, nightMode, profileChanged, contextModeChanged) and commands (`profileSwitch`, `contextModeActivate`, `selectPage`, `themeApply`) with policy grants computed from the rule's commands (a rule's `contextModeActivate` carries no DND authority, so its DND portion reports `dnd_not_authorized`); saving a rule that uses T4 vocabulary requires `launcher.edit.v5` or matching explicit grants, so existing rule-save holders gain nothing silently. State snapshots fill `profileId` and add `contextModeId` inside the already-gated launcher section; capabilities list the T4 features with their blockers.
 
+## Bridges
+
+Termux, Tasker, Muse, roles/shortcuts and share routing are
+disabled by default, owner-enabled on the phone, and classified
+like every other command: explicit grants or the new
+`apps.read.v4`/`apps.launch.v2` bundles, dedicated script
+buckets, widget/custom denial, dormant-holder suspension on
+enablement. See [Bridges](bridges.md) for enrolment, allowlists
+and honest outcomes.
+
 ## Policy core (0.45.0)
 
 Five T5 commands (272 tools, no new Android permissions, merged total stays 22): `policyGet`, `policyUpdate`, `policyValidate`, `policySimulate`, `policyConfirm`. Owner-only authoring (owner UI or owner token; confirmation and the emergency-disable toggle are phone-UI only). Explicit `command.policy*` grants and the `commandPolicy` script bucket are inert — listed for catalogue completeness, hidden from scoped catalogues, denied in the pipeline — because a scoped holder that could rewrite policy could remove restrictions on itself. Scripts, HTML widgets and custom apps are denied whatever they hold. All five work in safe mode: policy is recovery surface.

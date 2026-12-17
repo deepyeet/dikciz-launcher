@@ -173,6 +173,7 @@ internal class DikcizRemoteAccessAuth(
             token.id, token.name, token.permissions, token.rules,
             aggregateRequestsPerMinute = aggregateRate,
             aggregateTokenIds = aggregateIds,
+            createdAt = token.createdAt,
         ) {
             locked {
                 val current = readState().record
@@ -642,6 +643,20 @@ internal class DikcizRemoteAccessAuth(
         }
     }
 
+    /**
+     * T6 dormant-holder enumeration: enabled scoped tokens holding
+     * any of [grants], with creation time, for bridge epoch
+     * suspension review. IDs and times only; no secrets, no names.
+     */
+    fun holdersOf(grants: Set<String>): List<Holder> = locked {
+        val record = readState().record ?: return@locked emptyList()
+        if (!record.enabled) return@locked emptyList()
+        record.tokens
+            .filter { it.enabled && it.id != OWNER_ID }
+            .filter { token -> grants.any { it in token.permissions } }
+            .map { Holder(it.id, it.createdAt) }
+    }
+
     private fun readState(): RecordState {
         if (!recordExists()) return RecordState.Missing
         val document = try {
@@ -779,6 +794,21 @@ internal class DikcizRemoteAccessAuth(
     }
 
     internal companion object {
+        data class Holder(val id: String, val createdAt: Long)
+
+        /** Bridge dormant-holder enumeration from any context. */
+        fun holdersOf(
+            context: android.content.Context,
+            grants: Set<String>,
+        ): List<Holder> = runCatching {
+            val store = HomeConfigStore(context)
+            DikcizRemoteAccessAuth(
+                context.filesDir,
+                checkNotNull(store.configurationFile.parentFile),
+                DikcizLogger("bridges", store.logDirectory),
+            ).holdersOf(grants)
+        }.getOrDefault(emptyList())
+
         const val ACTOR_PHONE = "phone"
         const val ACTOR_REMOTE = "remote"
         const val BEARER_SCHEME = "Bearer"

@@ -1,0 +1,196 @@
+---
+title: "Bridges"
+description: "Termux, Tasker, Muse, roles, shortcuts and share routing: enrolment, allowlists, dormant grants and honest outcomes."
+permalink: /bridges/
+nav_order: 14
+parent: "Remote control"
+---
+
+# Bridges
+
+T6 bridges connect Frecency to Termux, Tasker, the Muse app,
+Android roles/shortcuts and the share sheet. Every bridge is
+**disabled by default**; the owner enables it on the phone in
+Settings > Automation > Bridges. Enablement, allowlists,
+destinations and secrets are private security-policy state
+(`filesDir/control/bridges.json`), never public config, backup or
+sync. Corrupt state fails closed (all bridges disabled) and is
+reset from the phone.
+
+Enabling a bridge bumps its dormant-grant epoch: scoped tokens
+created before enablement and script/rule holders are suspended
+(`bridge_grant_suspended`) until the owner reaffirms each holder
+on the phone. Owner actors are never suspended. Bridge
+administration (`bridgesGet`/`bridgesUpdate`), own-shortcut
+publishing and the received-share inbox are owner-only and
+non-delegable: explicit `command.*` grants and the
+`commandBridges`/`commandShareInbox` script buckets are inert.
+Allowlist/destination edits are owner commands under
+compare-and-swap; enable/disable, Tasker secret rotation, plugin
+revocation, reaffirmation and reset are phone-only owner-UI acts
+(owner tokens and jobs are refused). All bridge commands are
+denied to HTML widgets and custom apps.
+
+## Termux
+
+`termuxRun` runs an argv-only command through Termux's
+`RUN_COMMAND` intent. There is no shell form at any grant and no
+environment map; `path` and `workdir` must be absolute under the
+allowlisted roots (default Termux home and prefix, owner-editable)
+with no `..` segments. This is arbitrary code execution as the
+Termux user, so it is explicit `command.termuxRun` only, in no
+bundle; scripts need `commandTermux`. Prerequisites, all owner
+acts: bridge enabled, `com.termux.permission.RUN_COMMAND` granted
+in Android Settings, and `allow-external-apps=true` in
+`~/.termux/termux.properties`. Results return through a
+token-bound, exactly-once `PendingIntent` to a non-exported
+receiver; forged, late or duplicate results are dropped and
+counted. Timeout reports outcome unknown, never success.
+`termuxStatus` (explicit grant only) reports presence, permission
+and the run registry; `allow-external-apps` is unverifiable
+before a run and is reported as such.
+
+## Tasker
+
+`taskerRun` broadcasts to Tasker's external access for
+**allowlisted task names only** — the allowlist binds every
+actor, owner included. Explicit `command.taskerRun` only;
+scripts need `commandTasker`. Variables are bounded lowercase
+local variables. The outcome is `submitted`, never delivered:
+Tasker's completion broadcast is unauthenticated and is not
+trusted. Requires the bridge enabled, Tasker Misc > Allow
+External Access, and `net.dinglisch.android.tasker.PERMISSION_RUN_TASKS`
+granted.
+
+Inbound events enter only through declared, checked components
+and enqueue `custom` automation events (actor `bridge:tasker`,
+no command authority):
+
+- Signed broadcasts to
+  `eu.psyb0t.dikciz.launcher.TASKER_EVENT` carrying event name,
+  timestamp (±120 s), nonce (persisted replay cache) and an
+  HMAC-SHA256 signature over the canonical payload. The secret is
+  provisioned on the phone, shown once on rotation (previous
+  secret honoured for at most 24 h), and never appears in config,
+  backup or sync. Rejections are counted in aggregate for the
+  owner; nothing is reflected or forwarded.
+- Locale/Tasker plugin actions: the edit activity requires owner
+  confirmation on the phone before a mapping and its per-mapping
+  secret are generated; the fire receiver checks the secret
+  digest in constant time and is rate-limited. Mappings are
+  revocable in Bridges settings. The plugin secret is a static
+  bearer credential held by Tasker; observation of the
+  explicit-component broadcast needs a privileged or rooted
+  observer, and replay by such an observer is the documented
+  residual.
+
+## Muse
+
+No Muse API is assumed and no deep link is invented (reported
+`hatch://` links are gated to Meta-signed apps). `museStatus`
+verifies at runtime: installed, version, launchable, and any
+exported `SEND`/`PROCESS_TEXT` handlers in the Muse package
+(`com.facebook.aura`). `museOpen` launches, or shares bounded
+text to an exported handler when one exists, falling back to a
+plain launch with the fallback reported. Explicit
+`command.museOpen` only; scripts need `commandMuse`; the bridge
+must be enabled. The pre-existing assistant button behaviour is
+unchanged by the bridge toggle.
+
+Agent-card `openMuse` actions (optional bounded text) require
+museOpen authority to post, so `agentCards.post` holders gain
+nothing; the owner tap is policy-checked as `museOpen` and gated
+by the bridge. The Ask Muse search provider is disabled by
+default, additionally requires the bridge enabled, and sends the
+query to Muse only when the owner executes the row
+(`queryLeavesDeviceOnExecute`); scoped query/execute callers need
+museOpen authority for the kind. A config containing the `muse`
+provider kind is rejected by builds before 0.46.0 (unknown kind);
+remove it before downgrading.
+
+## Roles and shortcuts
+
+`rolesList` reports home/sms/browser/dialer/assistant role
+holders, whether Frecency holds each, and honest `unknown` where
+Android restricts holder reads (`getRoleHolders` is not public
+API; the HOME holder is resolved through the HOME intent). Only
+HOME is requestable by Frecency: `roleRequest home` shows the
+system dialog from the foreground activity and reports
+`requested` (verify with `rolesList`). Assistant/sms/browser/
+dialer would require declaring component sets Frecency does not
+have and must not declare merely to request roles, so those open
+the default-apps Settings screen and report `settings_opened`
+with `role_not_held_by_design`.
+
+`appShortcuts` is the `LauncherApps` shortcut catalogue;
+`shortcutLaunch` and `shortcutPin` launch/pin through the same
+API. All three require shortcut-host permission (Frecency as
+default launcher); without it the blocker is reported and no
+partial data returns. Hidden apps are excluded without hidden
+authority, re-checked at launch/pin time. Labels are app-supplied
+text, bounded, never markup. `ownShortcutsPublish` (owner-only)
+publishes Frecency's dynamic shortcuts from a closed kind set
+(home, drawer, askMuse, shareInbox, bridges); shortcut intents
+carry only the kind, never caller text or components. Pinned
+shortcuts are Android state reported by the catalogue; there is
+no pinned-shortcut home tile widget type in this tranche.
+
+Grants: `apps.read.v4` (superset of `apps.read.v3`, adds
+`rolesList`/`appShortcuts`) and `apps.launch.v2` (superset of
+`apps.launch`, adds `shortcutLaunch` only) are new bundle IDs;
+existing holders gain nothing. `roleRequest` and `shortcutPin`
+are explicit-grant only.
+
+## Share routing
+
+`shareSend` sends text and/or files via `ACTION_SEND`/
+`SEND_MULTIPLE` to an allowlisted destination (`destinationId`),
+the system chooser, or — owner only — an explicit
+package/component. Scoped callers cannot name arbitrary targets,
+so a scoped grant cannot exfiltrate to an arbitrary app.
+Destinations (muse/app/chooser/note) are private allowlist state;
+app destinations must resolve to an exported SEND handler at
+authoring and route time. URIs must be `content://` or a
+`/sdcard` path; files are copied (bounded, MIME-allowlisted) to
+Frecency's private outbox and re-shared under its FileProvider
+with a read grant. Private `filesDir` paths are refused and
+sender URI grants are never forwarded. Audit records digests,
+not content.
+
+Receiving: Frecency is a share target (`SEND`/`SEND_MULTIPLE`/
+`PROCESS_TEXT`, allowlisted MIME types). Bounds are enforced
+before storage: text ≤ 64 KiB, ≤ 8 streams, ≤ 32 MiB per item,
+128 MiB total quota, 24 h TTL, private `filesDir/share-inbox/`
+storage, orphan sweep at startup. The sender's grant is used
+once, never persisted (`takePersistableUriPermission` is never
+called) and never forwarded; forwarding re-shares Frecency's own
+copy. Default is ask-first on the phone. Text-only shares may
+auto-forward to one owner-configured allowlisted destination;
+streams never auto-forward. `shareInboxList`/`shareInboxManage`
+(forward/discard/save-as-note) are owner-only.
+
+## intentTyped
+
+`intentTyped` sends one explicit-component intent with typed,
+bounded extras (string/number/boolean/string-array). It is
+owner-equivalent power with its own explicit grant
+(`command.intentTyped`), in no bundle; existing `command.intent`
+holders gain nothing and placed content is denied. Flags are a
+closed allowlist (`newTask`, `clearTop`, `singleTop`), URI
+permission grants are never forwarded, `dataUri` schemes are
+allowlisted (no content/file), components in Frecency's own
+package are refused, and the target component must be exported.
+Scripts need `commandIntentTyped`, not `commandIntent`.
+
+## Permissions
+
+Two new declared permissions, both defined by the target app,
+default ungranted, and useless until the owner enables the
+bridge and grants them: `com.termux.permission.RUN_COMMAND` and
+`net.dinglisch.android.tasker.PERMISSION_RUN_TASKS`. Without the
+declarations the bridges could never function. Merged permission
+total goes from 22 to 24. New exported components are the Tasker
+inbound receiver, Locale plugin edit/fire pair, share activity
+and own-shortcut activity, each checked as described above; the
+Termux result receiver and the share FileProvider are
+non-exported.

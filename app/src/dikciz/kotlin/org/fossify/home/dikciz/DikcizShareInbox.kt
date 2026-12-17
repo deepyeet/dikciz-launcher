@@ -1,0 +1,380 @@
+package org.fossify.home.dikciz
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.util.AtomicFile
+import java.io.File
+import java.io.InputStream
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Share-receive inbox (design §7.5, R7): streams copied into
+ * private `filesDir/share-inbox/`, per item ≤32 MiB, total quota
+ * 128 MiB enforced before copying, TTL 24 h, deleted on
+ * forward/discard/expiry, orphan sweep at startup, never
+ * `/sdcard`. The sender's URI grant is used only to read the
+ * shared stream once; it is never persisted
+ * (`takePersistableUriPermission` is not called) and never
+ * forwarded — forwarding re-shares Frecency's own copy through
+ * its FileProvider, so Frecency cannot be used as a confused
+ * deputy to grant a third app access to the sender's content.
+ *
+ * Inbound share is untrusted input: no auto-execution, no URL
+ * fetching, no file opening beyond bounded metadata. Declared
+ * sizes are untrusted; copying enforces a hard streamed-byte cap.
+ */
+internal object DikcizShareInbox {
+    const val MAXIMUM_TEXT_BYTES = 64 * 1024
+    const val MAXIMUM_STREAMS = 8
+    const val MAXIMUM_ITEM_BYTES = 32L * 1024 * 1024
+    const val MAXIMUM_TOTAL_BYTES = 128L * 1024 * 1024
+    const val TTL_MILLISECONDS = 24L * 60 * 60 * 1000
+    const val MAXIMUM_ITEMS = 64
+
+    /** MIME allowlist for received streams (type/subtype, `*` subtype ok). */
+    val ALLOWED_MIME_TYPES = setOf(
+        "text/plain", "text/html", "text/csv", "text/markdown",
+        "application/pdf", "application/json", "application/zip",
+        "image/*", "audio/*", "video/*",
+    )
+
+    private const val INDEX_NAME = "index.json"
+    private val lock = Any()
+
+    data class StreamItem(
+        val fileName: String,
+        val displayName: String,
+        val mimeType: String,
+        val bytes: Long,
+    )
+
+    data class Item(
+        val id: String,
+        val receivedAt: Long,
+        val source: String,
+        val mimeType: String,
+        val subject: String?,
+        val text: String?,
+        val streams: List<StreamItem>,
+        val state: String = "pending",
+    ) {
+        val totalBytes: Long get() = streams.sumOf { it.bytes }
+        fun expired(now: Long): Boolean = now - receivedAt > TTL_MILLISECONDS
+    }
+
+    fun directory(context: Context): File =
+        File(context.filesDir, "share-inbox").apply { mkdirs() }
+
+    fun outboxDirectory(context: Context): File =
+        File(context.filesDir, "share-outbox").apply { mkdirs() }
+
+    internal fun mimeAllowed(mimeType: String): Boolean {
+        val normalized = mimeType.lowercase().substringBefore(';').trim()
+        if (!Regex("[a-z0-9!#&^_.+-]+/[a-z0-9!#&^_.+*-]+").matches(normalized)) {
+            return false
+        }
+        return normalized in ALLOWED_MIME_TYPES ||
+            (normalized.substringBefore('/') + "/*") in ALLOWED_MIME_TYPES
+    }
+
+    internal fun safeDisplayName(name: String?): String {
+        val cleaned = (name ?: "shared-file")
+            .replace(Regex("[\\\\/\\u0000-\\u001f\\u007f]"), "_")
+            .trim()
+            .take(120)
+        return cleaned.ifEmpty { "shared-file" }
+    }
+
+    private fun indexFile(context: Context): File =
+        File(directory(context), INDEX_NAME)
+
+    fun items(context: Context): List<Item> = synchronized(lock) {
+        loadLocked(context)
+    }
+
+    private fun loadLocked(context: Context): List<Item> {
+        val file = indexFile(context)
+        if (!file.isFile) return emptyList()
+        return try {
+            if (file.length() > 1024 * 1024) return emptyList()
+            val array = JSONObject(file.readText(Charsets.UTF_8))
+                .optJSONArray("items") ?: return emptyList()
+            (0 until array.length()).mapNotNull { index ->
+                val entry = array.optJSONObject(index) ?: return@mapNotNull null
+                val streams = entry.optJSONArray("streams")?.let { streamArray ->
+                    (0 until streamArray.length()).mapNotNull { streamIndex ->
+                        val stream = streamArray.optJSONObject(streamIndex)
+                            ?: return@mapNotNull null
+                        StreamItem(
+                            fileName = stream.optString("fileName"),
+                            displayName = stream.optString("displayName"),
+                            mimeType = stream.optString("mimeType"),
+                            bytes = stream.optLong("bytes", 0),
+                        )
+                    }
+                }.orEmpty()
+                Item(
+                    id = entry.optString("id"),
+                    receivedAt = entry.optLong("receivedAt", 0),
+                    source = entry.optString("source"),
+                    mimeType = entry.optString("mimeType"),
+                    subject = entry.optString("subject").ifEmpty { null },
+                    text = entry.optString("text").ifEmpty { null },
+                    streams = streams,
+                    state = entry.optString("state", "pending"),
+                ).takeIf { it.id.isNotEmpty() }
+            }
+        } catch (_: Exception) {
+            // Corrupt index: inbox fails closed (empty), files are
+            // swept as orphans rather than trusted.
+            emptyList()
+        }
+    }
+
+    private fun saveLocked(context: Context, items: List<Item>) {
+        val document = JSONObject().put(
+            "items",
+            JSONArray(items.map { item ->
+                JSONObject()
+                    .put("id", item.id)
+                    .put("receivedAt", item.receivedAt)
+                    .put("source", item.source)
+                    .put("mimeType", item.mimeType)
+                    .put("subject", item.subject ?: "")
+                    .put("text", item.text ?: "")
+                    .put("state", item.state)
+                    .put(
+                        "streams",
+                        JSONArray(item.streams.map { stream ->
+                            JSONObject()
+                                .put("fileName", stream.fileName)
+                                .put("displayName", stream.displayName)
+                                .put("mimeType", stream.mimeType)
+                                .put("bytes", stream.bytes)
+                        }),
+                    )
+            }),
+        )
+        val atomic = AtomicFile(indexFile(context))
+        val stream = atomic.startWrite()
+        try {
+            stream.write(document.toString().toByteArray(Charsets.UTF_8))
+            stream.flush()
+            atomic.finishWrite(stream)
+        } catch (exception: Exception) {
+            atomic.failWrite(stream)
+            throw exception
+        }
+    }
+
+    /**
+     * Copy one shared stream under the hard byte cap. Returns the
+     * stored item, or null when the cap/quota would be exceeded
+     * (the partial copy is deleted).
+     */
+    internal fun copyBounded(
+        input: InputStream,
+        target: File,
+        maximumBytes: Long,
+    ): Long? {
+        var total = 0L
+        val buffer = ByteArray(64 * 1024)
+        target.outputStream().use { output ->
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                total += read
+                if (total > maximumBytes) {
+                    output.close()
+                    target.delete()
+                    return null
+                }
+                output.write(buffer, 0, read)
+            }
+        }
+        return total
+    }
+
+    /**
+     * Store a received share. [streams] are (uri, declaredMime)
+     * pairs already count-bounded by the caller. Throws
+     * [DikcizAutomationRequestException] with a stable code on
+     * bound violations; nothing is stored on failure.
+     */
+    fun receive(
+        context: Context,
+        source: String,
+        mimeType: String,
+        subject: String?,
+        text: String?,
+        streams: List<Pair<Uri, String?>>,
+        now: Long = System.currentTimeMillis(),
+    ): Item {
+        if (streams.size > MAXIMUM_STREAMS) {
+            throw DikcizAutomationRequestException(
+                "share_too_many_streams",
+                "At most $MAXIMUM_STREAMS streams per share",
+            )
+        }
+        if (text != null &&
+            text.toByteArray(Charsets.UTF_8).size > MAXIMUM_TEXT_BYTES
+        ) {
+            throw DikcizAutomationRequestException(
+                "share_text_too_large",
+                "Shared text exceeds $MAXIMUM_TEXT_BYTES bytes",
+            )
+        }
+        if (streams.isEmpty() && text.isNullOrEmpty()) {
+            throw DikcizAutomationRequestException(
+                "share_empty",
+                "Share carries neither text nor streams",
+            )
+        }
+        synchronized(lock) {
+            sweepLocked(context, now)
+            val existing = loadLocked(context)
+            if (existing.size >= MAXIMUM_ITEMS) {
+                throw DikcizAutomationRequestException(
+                    "share_inbox_full",
+                    "Share inbox is full; forward or discard items first",
+                )
+            }
+            val usedBytes = existing.sumOf { it.totalBytes }
+            val id = DikcizBridges.newId("share-")
+            val stored = mutableListOf<StreamItem>()
+            try {
+                streams.forEachIndexed { index, (uri, declaredMime) ->
+                    val resolvedMime = (
+                        declaredMime
+                            ?: context.contentResolver.getType(uri)
+                            ?: mimeType
+                        ).lowercase().substringBefore(';').trim()
+                    if (!mimeAllowed(resolvedMime)) {
+                        throw DikcizAutomationRequestException(
+                            "share_mime_not_allowed",
+                            "Shared stream type $resolvedMime is not allowlisted",
+                        )
+                    }
+                    val displayName = queryDisplayName(context, uri)
+                    val fileName = "$id-$index"
+                    val target = File(directory(context), fileName)
+                    val remainingQuota = MAXIMUM_TOTAL_BYTES - usedBytes -
+                        stored.sumOf { it.bytes }
+                    val cap = minOf(MAXIMUM_ITEM_BYTES, remainingQuota)
+                    if (cap <= 0) {
+                        throw DikcizAutomationRequestException(
+                            "share_inbox_quota",
+                            "Share inbox quota exceeded",
+                        )
+                    }
+                    val bytes = context.contentResolver.openInputStream(uri)
+                        ?.use { input -> copyBounded(input, target, cap) }
+                        ?: throw DikcizAutomationRequestException(
+                            "share_stream_unreadable",
+                            "Shared stream could not be read",
+                        )
+                    if (bytes == null) {
+                        throw DikcizAutomationRequestException(
+                            "share_stream_too_large",
+                            "Shared stream exceeds the size cap",
+                        )
+                    }
+                    stored += StreamItem(fileName, displayName, resolvedMime, bytes)
+                }
+            } catch (exception: Exception) {
+                stored.forEach { File(directory(context), it.fileName).delete() }
+                throw exception
+            }
+            val item = Item(
+                id = id,
+                receivedAt = now,
+                source = source.take(64),
+                mimeType = mimeType.lowercase().substringBefore(';').trim()
+                    .ifEmpty { "text/plain" },
+                subject = subject?.take(512),
+                text = text,
+                streams = stored,
+            )
+            saveLocked(context, existing + item)
+            return item
+        }
+    }
+
+    private fun queryDisplayName(context: Context, uri: Uri): String {
+        val name = runCatching {
+            context.contentResolver.query(
+                uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull()
+        return safeDisplayName(name)
+    }
+
+    fun remove(context: Context, id: String): Item? = synchronized(lock) {
+        val existing = loadLocked(context)
+        val item = existing.firstOrNull { it.id == id } ?: return null
+        item.streams.forEach { File(directory(context), it.fileName).delete() }
+        saveLocked(context, existing.filterNot { it.id == id })
+        item
+    }
+
+    /** Delete expired items and orphan files. Safe at startup. */
+    fun sweep(context: Context, now: Long = System.currentTimeMillis()) {
+        synchronized(lock) { sweepLocked(context, now) }
+        // Outbox copies are one-shot share payloads; anything older
+        // than an hour is residue from a completed chooser.
+        runCatching {
+            outboxDirectory(context).listFiles()?.forEach { file ->
+                if (now - file.lastModified() > 60 * 60 * 1000) file.delete()
+            }
+        }
+    }
+
+    private fun sweepLocked(context: Context, now: Long) {
+        val existing = loadLocked(context)
+        val live = existing.filterNot { it.expired(now) }
+        if (live.size != existing.size) {
+            existing.filter { it.expired(now) }.forEach { item ->
+                item.streams.forEach {
+                    File(directory(context), it.fileName).delete()
+                }
+            }
+            saveLocked(context, live)
+        }
+        val referenced = live.flatMap { item ->
+            item.streams.map { it.fileName }
+        }.toSet() + INDEX_NAME
+        directory(context).listFiles()?.forEach { file ->
+            if (file.name !in referenced) file.delete()
+        }
+    }
+
+    fun toJson(item: Item, includeText: Boolean): JSONObject = JSONObject()
+        .put("id", item.id)
+        .put("receivedAt", item.receivedAt)
+        .put("expiresAt", item.receivedAt + TTL_MILLISECONDS)
+        .put("source", item.source)
+        .put("mimeType", item.mimeType)
+        .put("subject", item.subject ?: JSONObject.NULL)
+        .put("state", item.state)
+        .put("textBytes", item.text?.toByteArray(Charsets.UTF_8)?.size ?: 0)
+        .put(
+            "textDigest",
+            item.text?.let { DikcizBridges.sha256Hex(it) } ?: JSONObject.NULL,
+        )
+        .apply {
+            if (includeText) put("text", item.text ?: JSONObject.NULL)
+        }
+        .put(
+            "streams",
+            JSONArray(item.streams.map { stream ->
+                JSONObject()
+                    .put("displayName", stream.displayName)
+                    .put("mimeType", stream.mimeType)
+                    .put("bytes", stream.bytes)
+            }),
+        )
+}

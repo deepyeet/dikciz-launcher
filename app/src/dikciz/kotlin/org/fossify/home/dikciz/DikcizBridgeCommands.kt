@@ -1,0 +1,2357 @@
+package org.fossify.home.dikciz
+
+import android.app.PendingIntent
+import android.app.role.RoleManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.drawable.Icon
+import android.net.Uri
+import android.os.Build
+import android.os.Process
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import org.fossify.home.R
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * T6 bridge commands (design §7). Narrow typed commands only —
+ * never a generic "send any intent with any extras" widening for
+ * scoped tokens. `intentTyped` is the one owner-equivalent typed
+ * intent surface: its own explicit grant, no bundle, denied to
+ * placed content, URI grants never forwarded.
+ *
+ * Honest outcomes throughout: submitted ≠ delivered (Tasker),
+ * requested ≠ verified (roles), launch fallback is reported as
+ * fallback (Muse), Termux results are exactly-once token-bound
+ * or the run reports timeout with outcome unknown.
+ */
+internal object DikcizBridgeCommands {
+    private fun text(maximum: Int, description: String? = null): JSONObject =
+        JSONObject().put("type", "string").put("maxLength", maximum)
+            .apply { description?.let { put("description", it) } }
+
+    private fun integer(minimum: Int, maximum: Int, default: Int? = null): JSONObject =
+        JSONObject().put("type", "integer").put("minimum", minimum)
+            .put("maximum", maximum)
+            .apply { default?.let { put("default", it) } }
+
+    private fun bool(default: Boolean? = null): JSONObject =
+        JSONObject().put("type", "boolean")
+            .apply { default?.let { put("default", it) } }
+
+    private fun enumeration(vararg values: String): JSONObject =
+        text(64).put("enum", JSONArray(values.toList()))
+
+    private fun stringArray(maximumItems: Int, maximumLength: Int): JSONObject =
+        JSONObject().put("type", "array").put("maxItems", maximumItems)
+            .put("items", text(maximumLength))
+
+    private fun objectField(description: String): JSONObject =
+        JSONObject().put("type", "object").put("description", description)
+
+    val DEFINITIONS = listOf(
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_GET, "dikciz_bridges_get",
+            "Read bridge enablement, allowlists, destinations, dormant-holder suspension and inbound counters. " +
+                "Owner-only and non-delegable: explicit command.bridgesGet grants are inert. Secrets are never returned " +
+                "(presence and rotation time only). Works in safe mode.",
+            emptyMap(), readOnly = true,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_UPDATE, "dikciz_bridges_update",
+            "Update bridge allowlists/destinations (owner only). Enabling or disabling a bridge, Tasker secret rotation, " +
+                "plugin-mapping revocation, dormant-holder reaffirmation and corrupt-state reset are phone-only owner-UI acts " +
+                "and are refused for owner tokens and jobs. patch fields: termux{enabled,allowedRoots}, " +
+                "tasker{enabled,inboundEnabled,allowedTasks,rotateSecret,revokePluginMappings}, muse{enabled}, " +
+                "share{enabled,destinations,autoForwardTextDestinationId}, reaffirmHolders (bridge:holder ids), reset. " +
+                "Optional expectedRevision CAS from bridgesGet. Enabling bumps the dormant-grant epoch: pre-existing " +
+                "scoped/script holders are suspended until reaffirmed on the phone.",
+            mapOf(
+                "patch" to objectField("Bridge patch document; unknown fields are rejected."),
+                "expectedRevision" to text(128),
+            ),
+            setOf("patch"), readOnly = false,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_TERMUX_STATUS, "dikciz_termux_status",
+            "Termux bridge posture: installed, version, RUN_COMMAND permission granted, bridge enabled, allowed roots, " +
+                "recent run registry (metadata only). allow-external-apps is unverifiable before a run and is reported as such. " +
+                "Explicit command.termuxStatus grant only; no bundle.",
+            emptyMap(), readOnly = true,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_TERMUX_RUN, "dikciz_termux_run",
+            "Run an argv-only command in Termux via the RUN_COMMAND intent. This is arbitrary code execution as the Termux " +
+                "user: explicit command.termuxRun grant only, no bundle, denied to widgets/custom apps; scripts need " +
+                "commandTermux. path must be absolute under an allowlisted root (default Termux home/prefix); no shell form, " +
+                "no environment map, workdir under allowlisted roots. Requires the bridge enabled on the phone, the " +
+                "com.termux.permission.RUN_COMMAND permission granted, and Termux allow-external-apps=true. Results return " +
+                "through a token-bound exactly-once PendingIntent; timeout reports outcome unknown, never success.",
+            mapOf(
+                "path" to text(1024, "Absolute executable/script path under an allowlisted root."),
+                "args" to stringArray(64, 4096),
+                "workdir" to text(1024),
+                "background" to bool(true),
+                "sessionAction" to enumeration(
+                    "switchToNewSessionAndOpenActivity",
+                    "keepCurrentSessionAndOpenActivity",
+                    "switchToNewSessionAndDontOpenActivity",
+                    "keepCurrentSessionAndDontOpenActivity",
+                ),
+                "timeoutMilliseconds" to integer(1000, 120_000, 30_000),
+                "waitForResult" to bool(true),
+            ),
+            setOf("path"), readOnly = false,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_TASKER_RUN, "dikciz_tasker_run",
+            "Run an allowlisted Tasker task by exact name via Tasker's external-access broadcast. Tasker tasks are arbitrary " +
+                "automation: explicit command.taskerRun grant only, no bundle; scripts need commandTasker. Only tasks on the " +
+                "private allowlist run, for every actor including the owner. Variables are bounded lowercase local variables. " +
+                "Outcome is submitted, never delivered: Tasker completion broadcasts are unauthenticated and are not trusted.",
+            mapOf(
+                "taskName" to text(128),
+                "variables" to objectField("Lowercase local variable name to string value, at most 16."),
+                "parameters" to stringArray(8, 1024),
+                "priority" to integer(0, 10),
+            ),
+            setOf("taskName"), readOnly = false,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_MUSE_STATUS, "dikciz_muse_status",
+            "Muse app presence as verified at runtime: installed, version, launchable, exported SEND/PROCESS_TEXT handlers " +
+                "in the Muse package, bridge enabled. No Muse API is assumed; deep links are not invented. " +
+                "Explicit command.museStatus grant only.",
+            emptyMap(), readOnly = true,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_MUSE_OPEN, "dikciz_muse_open",
+            "Open Muse (launch), or share text to Muse's exported SEND handler / PROCESS_TEXT handler when one exists, " +
+                "falling back to a plain launch with the fallback reported. Requires the Muse bridge enabled on the phone. " +
+                "Explicit command.museOpen grant only; scripts need commandMuse.",
+            mapOf(
+                "action" to enumeration("launch", "shareText", "processText"),
+                "text" to text(8192),
+            ),
+            setOf("action"), readOnly = false, mainThread = true,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_ROLES_LIST, "dikciz_roles_list",
+            "RoleManager roles relevant to a launcher (home, sms, browser, dialer, assistant) with current holder package, " +
+                "whether Frecency holds/is eligible, and honest unknown where Android restricts holder reads. " +
+                "Explicit command.rolesList grant or apps.read.v4.",
+            emptyMap(), readOnly = true,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_ROLE_REQUEST, "dikciz_role_request",
+            "Request the HOME role through the system dialog (owner confirms on the phone; result is requested, then " +
+                "verified by re-reading the holder). Only HOME is requestable by Frecency; assistant/sms/browser/dialer " +
+                "require component sets Frecency does not declare and must not declare merely to request roles, so those " +
+                "open the default-apps Settings screen and report settings_opened. Explicit command.roleRequest grant only.",
+            mapOf(
+                "role" to enumeration("home", "sms", "browser", "dialer", "assistant"),
+            ),
+            setOf("role"), readOnly = false, mainThread = true,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_APP_SHORTCUTS, "dikciz_app_shortcuts",
+            "Launcher shortcut catalogue via LauncherApps. Requires Frecency to be the default launcher " +
+                "(shortcut-host permission); when not held the blocker is reported and no partial data returns. " +
+                "Hidden apps are excluded without hidden authority. Labels are app-supplied text, bounded, never markup. " +
+                "Explicit command.appShortcuts grant or apps.read.v4.",
+            mapOf(
+                "packageName" to text(255),
+                "query" to text(128),
+                "limit" to integer(1, 200, 50),
+                "offset" to integer(0, 1_000_000, 0),
+            ),
+            readOnly = true,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_SHORTCUT_LAUNCH, "dikciz_shortcut_launch",
+            "Launch one app shortcut via LauncherApps.startShortcut, re-checking shortcut-host permission and hidden " +
+                "authority at launch time. Explicit command.shortcutLaunch grant or apps.launch.v2; scripts need " +
+                "commandShortcuts.",
+            mapOf(
+                "packageName" to text(255),
+                "shortcutId" to text(256),
+            ),
+            setOf("packageName", "shortcutId"), readOnly = false, mainThread = true,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_SHORTCUT_PIN, "dikciz_shortcut_pin",
+            "Pin or unpin one app shortcut for this launcher via LauncherApps.pinShortcuts (shortcut-host permission " +
+                "required). Pinned state is Android state; the catalogue reports it. Explicit command.shortcutPin grant only.",
+            mapOf(
+                "packageName" to text(255),
+                "shortcutId" to text(256),
+                "pinned" to bool(true),
+            ),
+            setOf("packageName", "shortcutId"), readOnly = false,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_OWN_SHORTCUTS_PUBLISH, "dikciz_own_shortcuts_publish",
+            "Publish Frecency's own dynamic shortcuts (closed kinds: home, drawer, askMuse, shareInbox, bridges) or clear " +
+                "them with an empty list. Owner-only and non-delegable. Shortcut intents carry only the closed kind; no " +
+                "caller text or arbitrary component can ride a published shortcut.",
+            mapOf(
+                "shortcuts" to JSONObject().put("type", "array").put("maxItems", 8)
+                    .put(
+                        "items",
+                        JSONObject().put("type", "object")
+                            .put(
+                                "properties",
+                                JSONObject()
+                                    .put("id", text(64))
+                                    .put(
+                                        "kind",
+                                        enumeration(
+                                            "home", "drawer", "askMuse",
+                                            "shareInbox", "bridges",
+                                        ),
+                                    )
+                                    .put("label", text(48)),
+                            )
+                            .put(
+                                "required",
+                                JSONArray(listOf("id", "kind", "label")),
+                            )
+                            .put("additionalProperties", false),
+                    ),
+            ),
+            setOf("shortcuts"), readOnly = false,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_SHARE_SEND, "dikciz_share_send",
+            "Send text and/or files through ACTION_SEND/SEND_MULTIPLE to an allowlisted destination, the system chooser, " +
+                "or (owner only) an explicit package/component. Scoped callers must use a destinationId from the private " +
+                "allowlist or the chooser; explicit targets are owner-only, so a scoped grant cannot exfiltrate to an " +
+                "arbitrary app. URIs must be content:// or a /sdcard path; files are copied to Frecency's own outbox and " +
+                "re-shared under its FileProvider with a read grant — private filesDir paths are refused and sender grants " +
+                "are never forwarded. Requires the share bridge enabled. Explicit command.shareSend grant only.",
+            mapOf(
+                "text" to text(16384),
+                "subject" to text(512),
+                "uris" to stringArray(8, 2048),
+                "mimeType" to text(128),
+                "destinationId" to text(64),
+                "targetPackage" to text(255),
+                "targetComponent" to text(512),
+                "chooserTitle" to text(120),
+            ),
+            readOnly = false, mainThread = true,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_SHARE_INBOX_LIST, "dikciz_share_inbox_list",
+            "List pending received shares (owner-only): metadata, text digest and, for the owner, bounded text. " +
+                "Streams stay in private storage until forwarded or discarded; expiry is 24 h.",
+            emptyMap(), readOnly = true,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_SHARE_INBOX_MANAGE, "dikciz_share_inbox_manage",
+            "Forward a received share to an allowlisted destination, save it as a searchable note, or discard it " +
+                "(owner-only). Forwarding re-shares Frecency's own copy; the sender's URI grant is never forwarded. " +
+                "Streams are never auto-forwarded.",
+            mapOf(
+                "id" to text(64),
+                "action" to enumeration("forward", "discard", "saveNote"),
+                "destinationId" to text(64),
+            ),
+            setOf("id", "action"), readOnly = false, mainThread = true,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_INTENT_TYPED, "dikciz_intent_typed",
+            "Send one explicit-component intent with typed extras (string/number/boolean/string-array, bounded). " +
+                "Owner-equivalent power: explicit command.intentTyped grant only, no bundle, denied to placed content; " +
+                "existing command.intent holders gain nothing. Flags are a closed allowlist (newTask, clearTop, singleTop); " +
+                "URI permission grants are never forwarded; components in Frecency's own package are refused; the target " +
+                "component must be exported.",
+            mapOf(
+                "kind" to enumeration("activity", "broadcast"),
+                "component" to text(512),
+                "action" to text(256),
+                "dataUri" to text(2048),
+                "mimeType" to text(128),
+                "extras" to objectField(
+                    "At most 16 typed extras: string (<=4096), number, boolean, or string array (<=16 x 512).",
+                ),
+                "flags" to stringArray(3, 32),
+            ),
+            setOf("kind", "component", "action"), readOnly = false, mainThread = true,
+        ),
+    )
+
+    fun validate(type: String, request: JSONObject) {
+        when (type) {
+            DikcizBridges.TYPE_TERMUX_RUN -> validateTermuxRun(request)
+            DikcizBridges.TYPE_TASKER_RUN -> validateTaskerRun(request)
+            DikcizBridges.TYPE_MUSE_OPEN -> {
+                val action = request.getString("action")
+                if (action != "launch" && request.optString("text").isEmpty()) {
+                    DikcizNativeCommands.invalid("$action requires text")
+                }
+                if (action == "launch" && request.has("text")) {
+                    DikcizNativeCommands.invalid("launch does not accept text")
+                }
+            }
+            DikcizBridges.TYPE_APP_SHORTCUTS ->
+                request.optString("packageName").takeIf { it.isNotEmpty() }?.let {
+                    if (!DikcizBridges.isPackageName(it)) {
+                        DikcizNativeCommands.invalid("packageName is invalid")
+                    }
+                }
+            DikcizBridges.TYPE_SHORTCUT_LAUNCH, DikcizBridges.TYPE_SHORTCUT_PIN -> {
+                if (!DikcizBridges.isPackageName(request.getString("packageName"))) {
+                    DikcizNativeCommands.invalid("packageName is invalid")
+                }
+                if (request.getString("shortcutId").any { it.isISOControl() }) {
+                    DikcizNativeCommands.invalid("shortcutId is invalid")
+                }
+            }
+            DikcizBridges.TYPE_OWN_SHORTCUTS_PUBLISH ->
+                validateOwnShortcuts(request)
+            DikcizBridges.TYPE_SHARE_SEND -> validateShareSend(request)
+            DikcizBridges.TYPE_INTENT_TYPED -> validateIntentTyped(request)
+            DikcizBridges.TYPE_UPDATE -> validateBridgesUpdate(request)
+        }
+    }
+
+    internal fun validateTermuxRun(request: JSONObject) {
+        val path = request.getString("path")
+        if (DikcizBridges.normalizeAbsolutePath(path) == null) {
+            DikcizNativeCommands.invalid(
+                "path must be absolute with no .. segments",
+            )
+        }
+        request.optString("workdir").takeIf { it.isNotEmpty() }?.let {
+            if (DikcizBridges.normalizeAbsolutePath(it) == null) {
+                DikcizNativeCommands.invalid("workdir must be absolute with no .. segments")
+            }
+        }
+        val args = request.optJSONArray("args")
+        if (args != null) {
+            for (index in 0 until args.length()) {
+                val arg = args.opt(index) as? String
+                    ?: DikcizNativeCommands.invalid("args must be strings")
+                if (arg.any { it.isISOControl() && it != '\t' }) {
+                    DikcizNativeCommands.invalid("args contain control characters")
+                }
+            }
+        }
+    }
+
+    internal fun validateTaskerRun(request: JSONObject) {
+        val taskName = request.getString("taskName")
+        if (taskName.isBlank() || taskName.any { it.isISOControl() }) {
+            DikcizNativeCommands.invalid("taskName is invalid")
+        }
+        val variables = request.optJSONObject("variables")
+        if (variables != null) {
+            if (variables.length() > 16) {
+                DikcizNativeCommands.invalid("at most 16 variables")
+            }
+            variables.keys().forEach { name ->
+                if (!DikcizBridges.validVariableName(name)) {
+                    DikcizNativeCommands.invalid(
+                        "variable names must be lowercase [a-z][a-z0-9_]{0,31}",
+                    )
+                }
+                val value = variables.opt(name) as? String
+                    ?: DikcizNativeCommands.invalid("variable values must be strings")
+                if (value.length > 4096) {
+                    DikcizNativeCommands.invalid("variable value too large")
+                }
+            }
+        }
+    }
+
+    internal fun validateOwnShortcuts(request: JSONObject) {
+        val shortcuts = request.getJSONArray("shortcuts")
+        val ids = mutableSetOf<String>()
+        for (index in 0 until shortcuts.length()) {
+            val shortcut = shortcuts.getJSONObject(index)
+            val id = shortcut.getString("id")
+            if (!Regex("[A-Za-z][A-Za-z0-9_-]{0,63}").matches(id) || !ids.add(id)) {
+                DikcizNativeCommands.invalid("shortcut id invalid or duplicated")
+            }
+            if (shortcut.getString("kind") !in DikcizBridges.OWN_SHORTCUT_KINDS) {
+                DikcizNativeCommands.invalid("shortcut kind is not allowlisted")
+            }
+            val label = shortcut.getString("label")
+            if (label.isBlank() || label.any { it.isISOControl() }) {
+                DikcizNativeCommands.invalid("shortcut label is invalid")
+            }
+        }
+    }
+
+    internal fun validateShareSend(request: JSONObject) {
+        val text = request.optString("text")
+        val uris = request.optJSONArray("uris")
+        if (text.isEmpty() && (uris == null || uris.length() == 0)) {
+            DikcizNativeCommands.invalid("shareSend requires text or uris")
+        }
+        val targets = listOf("destinationId", "targetPackage", "targetComponent")
+            .count { request.optString(it).isNotEmpty() }
+        if (targets > 1) {
+            DikcizNativeCommands.invalid(
+                "at most one of destinationId, targetPackage, targetComponent",
+            )
+        }
+        request.optString("targetPackage").takeIf { it.isNotEmpty() }?.let {
+            if (!DikcizBridges.isPackageName(it)) {
+                DikcizNativeCommands.invalid("targetPackage is invalid")
+            }
+        }
+        request.optString("targetComponent").takeIf { it.isNotEmpty() }?.let {
+            if (DikcizBridges.parseComponent(it) == null) {
+                DikcizNativeCommands.invalid("targetComponent is invalid")
+            }
+        }
+        if (uris != null) {
+            for (index in 0 until uris.length()) {
+                val uri = uris.opt(index) as? String
+                    ?: DikcizNativeCommands.invalid("uris must be strings")
+                validateShareUri(uri)
+            }
+        }
+        request.optString("mimeType").takeIf { it.isNotEmpty() }?.let {
+            if (!DikcizShareInbox.mimeAllowed(it) && it != "*/*") {
+                DikcizNativeCommands.invalid("mimeType is not allowlisted")
+            }
+        }
+    }
+
+    internal fun validateShareUri(uri: String) {
+        when {
+            uri.startsWith("content://") -> {
+                val authority = uri.removePrefix("content://")
+                    .substringBefore('/')
+                if (authority.isEmpty()) {
+                    DikcizNativeCommands.invalid("content URI requires an authority")
+                }
+            }
+            uri.startsWith("/sdcard/") || uri.startsWith("/storage/emulated/0/") -> {
+                if (DikcizBridges.normalizeAbsolutePath(uri) == null) {
+                    DikcizNativeCommands.invalid("file path is invalid")
+                }
+            }
+            else -> DikcizNativeCommands.invalid(
+                "uris must be content:// or a /sdcard path; " +
+                    "private and other-scheme URIs are refused",
+            )
+        }
+    }
+
+    internal fun validateIntentTyped(request: JSONObject) {
+        val component = DikcizBridges.parseComponent(
+            request.getString("component"),
+        ) ?: DikcizNativeCommands.invalid("component is invalid")
+        val action = request.getString("action")
+        if (!Regex("[A-Za-z][A-Za-z0-9_.]{0,255}").matches(action)) {
+            DikcizNativeCommands.invalid("action is invalid")
+        }
+        request.optString("dataUri").takeIf { it.isNotEmpty() }?.let { data ->
+            val scheme = data.substringBefore(':', "").lowercase()
+            if (scheme !in setOf("https", "http", "geo", "market", "tel", "mailto", "sms", "smsto")) {
+                DikcizNativeCommands.invalid(
+                    "dataUri scheme is not allowlisted; content/file grants are never forwarded",
+                )
+            }
+        }
+        val flags = request.optJSONArray("flags")
+        if (flags != null) {
+            for (index in 0 until flags.length()) {
+                if (flags.optString(index) !in setOf("newTask", "clearTop", "singleTop")) {
+                    DikcizNativeCommands.invalid("flags must be newTask, clearTop or singleTop")
+                }
+            }
+        }
+        val extras = request.optJSONObject("extras")
+        if (extras != null) {
+            if (extras.length() > 16) {
+                DikcizNativeCommands.invalid("at most 16 extras")
+            }
+            extras.keys().forEach { key ->
+                if (!Regex("[A-Za-z][A-Za-z0-9_.]{0,127}").matches(key)) {
+                    DikcizNativeCommands.invalid("extra key is invalid: $key")
+                }
+                when (val value = extras.opt(key)) {
+                    is String -> if (value.length > 4096) {
+                        DikcizNativeCommands.invalid("extra $key too large")
+                    }
+                    is Boolean -> Unit
+                    is Number -> if (!value.toDouble().isFinite()) {
+                        DikcizNativeCommands.invalid("extra $key must be finite")
+                    }
+                    is JSONArray -> {
+                        if (value.length() > 16) {
+                            DikcizNativeCommands.invalid("extra $key array too large")
+                        }
+                        for (index in 0 until value.length()) {
+                            val item = value.opt(index) as? String
+                                ?: DikcizNativeCommands.invalid(
+                                    "extra $key must be a string array",
+                                )
+                            if (item.length > 512) {
+                                DikcizNativeCommands.invalid("extra $key item too large")
+                            }
+                        }
+                    }
+                    else -> DikcizNativeCommands.invalid(
+                        "extra $key must be string, number, boolean or string array",
+                    )
+                }
+            }
+        }
+        if (component.first.isEmpty()) {
+            DikcizNativeCommands.invalid("component package is empty")
+        }
+    }
+
+    internal fun validateBridgesUpdate(request: JSONObject) {
+        val patch = request.getJSONObject("patch")
+        val allowed = setOf(
+            "termux", "tasker", "muse", "share",
+            "reaffirmHolders", "reset",
+        )
+        val unknown = patch.keys().asSequence().toSet() - allowed
+        if (unknown.isNotEmpty()) {
+            DikcizNativeCommands.invalid(
+                "patch has unknown fields: ${unknown.sorted()}",
+            )
+        }
+        if (patch.length() == 0) {
+            DikcizNativeCommands.invalid("patch must change at least one field")
+        }
+    }
+
+    fun execute(
+        context: Context,
+        type: String,
+        request: JSONObject,
+        actor: DikcizActor?,
+    ): JSONObject {
+        DikcizBridges.attach(context)
+        return when (type) {
+            DikcizBridges.TYPE_GET -> bridgesGet(context)
+            DikcizBridges.TYPE_UPDATE -> bridgesUpdate(context, request, actor)
+            DikcizBridges.TYPE_TERMUX_STATUS -> termuxStatus(context)
+            DikcizBridges.TYPE_TERMUX_RUN -> termuxRun(context, request, actor)
+            DikcizBridges.TYPE_TASKER_RUN -> taskerRun(context, request, actor)
+            DikcizBridges.TYPE_MUSE_STATUS -> museStatus(context)
+            DikcizBridges.TYPE_MUSE_OPEN -> museOpen(context, request, actor)
+            DikcizBridges.TYPE_ROLES_LIST -> rolesList(context)
+            DikcizBridges.TYPE_ROLE_REQUEST -> roleRequest(context, request)
+            DikcizBridges.TYPE_APP_SHORTCUTS -> appShortcuts(context, request, actor)
+            DikcizBridges.TYPE_SHORTCUT_LAUNCH ->
+                shortcutLaunch(context, request, actor)
+            DikcizBridges.TYPE_SHORTCUT_PIN -> shortcutPin(context, request, actor)
+            DikcizBridges.TYPE_OWN_SHORTCUTS_PUBLISH ->
+                ownShortcutsPublish(context, request)
+            DikcizBridges.TYPE_SHARE_SEND -> shareSend(context, request, actor)
+            DikcizBridges.TYPE_SHARE_INBOX_LIST -> shareInboxList(context)
+            DikcizBridges.TYPE_SHARE_INBOX_MANAGE ->
+                shareInboxManage(context, request)
+            DikcizBridges.TYPE_INTENT_TYPED -> intentTyped(context, request)
+            else -> DikcizNativeCommands.invalid()
+        }
+    }
+
+    // ---- bridges admin ---------------------------------------------
+
+    private fun bridgeJson(
+        context: Context,
+        name: String,
+        state: DikcizBridges.State,
+    ): JSONObject {
+        val bridge = state.bridge(name)
+        return JSONObject()
+            .put("enabled", bridge.enabled)
+            .put("epoch", bridge.epoch)
+            .put("reaffirmedHolders", JSONArray(bridge.reaffirmedHolders.sorted()))
+            .put(
+                "suspendedHolders",
+                JSONArray(suspendedHolders(context, name, state)),
+            )
+    }
+
+    /**
+     * Holders suspended by the dormant-grant epoch: scoped tokens
+     * created before enablement holding the bridge grant, and
+     * script/rule holders named in the config document. Best
+     * effort enumeration for the owner's review; the handler gate
+     * is authoritative per call.
+     */
+    internal fun suspendedHolders(
+        context: Context,
+        bridge: String,
+        state: DikcizBridges.State,
+    ): List<String> {
+        val bridgeState = state.bridge(bridge)
+        if (!bridgeState.enabled) return emptyList()
+        val grants = when (bridge) {
+            DikcizBridges.BRIDGE_TERMUX -> setOf("command.termuxRun")
+            DikcizBridges.BRIDGE_TASKER -> setOf("command.taskerRun")
+            DikcizBridges.BRIDGE_MUSE -> setOf("command.museOpen")
+            else -> setOf("command.shareSend")
+        }
+        val buckets = when (bridge) {
+            DikcizBridges.BRIDGE_TERMUX -> setOf("commandTermux")
+            DikcizBridges.BRIDGE_TASKER -> setOf("commandTasker")
+            DikcizBridges.BRIDGE_MUSE -> setOf("commandMuse")
+            else -> setOf("commandShare")
+        }
+        val suspended = sortedSetOf<String>()
+        DikcizRemoteAccessAuth.holdersOf(context, grants).forEach { holder ->
+            val id = "token:" + holder.id
+            if (holder.createdAt < bridgeState.epoch &&
+                id !in bridgeState.reaffirmedHolders
+            ) {
+                suspended += id
+            }
+        }
+        // Script holders: scan the config document for automation
+        // policies carrying the bucket. IDs are policy/script ids
+        // as persisted; enumeration is advisory.
+        runCatching {
+            val document = HomeConfigStore(context).readConfigurationDocument()
+            val text = document.toString()
+            if (buckets.any { it in text }) {
+                suspended += "script:* (review automation policies)"
+            }
+        }
+        return suspended.toList()
+    }
+
+    private fun bridgesGet(context: Context): JSONObject {
+        val state = DikcizBridges.state()
+        return JSONObject()
+            .put("revision", DikcizBridges.revision(state))
+            .put("corrupt", DikcizBridges.isCorrupt())
+            .put("corruptReason", DikcizBridges.corruptReason() ?: JSONObject.NULL)
+            .put(
+                "termux",
+                bridgeJson(context, DikcizBridges.BRIDGE_TERMUX, state)
+                    .put("allowedRoots", JSONArray(state.termuxRoots)),
+            )
+            .put(
+                "tasker",
+                bridgeJson(context, DikcizBridges.BRIDGE_TASKER, state)
+                    .put("inboundEnabled", state.taskerInboundEnabled)
+                    .put("allowedTasks", JSONArray(state.taskerTasks))
+                    .put("secretConfigured", state.taskerSecret != null)
+                    .put("secretRotatedAt", state.taskerSecretRotatedAt)
+                    .put(
+                        "previousSecretActiveUntil",
+                        state.taskerPreviousSecretUntil,
+                    )
+                    .put(
+                        "pluginMappings",
+                        JSONArray(state.pluginMappings.map { mapping ->
+                            JSONObject()
+                                .put("id", mapping.id)
+                                .put("eventName", mapping.eventName)
+                                .put(
+                                    "variableNames",
+                                    JSONArray(mapping.variables.keys.sorted()),
+                                )
+                                .put("createdAt", mapping.createdAt)
+                        }),
+                    )
+                    .put("inboundAccepted", state.inboundAccepted)
+                    .put("inboundRejected", state.inboundRejected),
+            )
+            .put("muse", bridgeJson(context, DikcizBridges.BRIDGE_MUSE, state))
+            .put(
+                "share",
+                bridgeJson(context, DikcizBridges.BRIDGE_SHARE, state)
+                    .put(
+                        "destinations",
+                        JSONArray(state.shareDestinations.map {
+                            it.toJson()
+                        }),
+                    )
+                    .put(
+                        "autoForwardTextDestinationId",
+                        state.shareAutoForwardTextDestinationId
+                            ?: JSONObject.NULL,
+                    ),
+            )
+            .put("termuxResultRejected", state.termuxResultRejected)
+    }
+
+    private fun requirePhoneOnly(actor: DikcizActor?, what: String) {
+        // Direct owner-UI actor only: a job/playbook wrapping an
+        // owner-UI origin is not a phone touch.
+        if (actor?.kind != DikcizActorKind.OwnerUi) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "$what is phone-only (owner UI); owner tokens and jobs cannot do it",
+            )
+        }
+    }
+
+    private fun bridgesUpdate(
+        context: Context,
+        request: JSONObject,
+        actor: DikcizActor?,
+    ): JSONObject {
+        val patch = request.getJSONObject("patch")
+        val current = DikcizBridges.state()
+        request.optString("expectedRevision").takeIf { it.isNotEmpty() }?.let {
+            if (it != DikcizBridges.revision(current)) {
+                throw DikcizAutomationRequestException(
+                    DikcizBridges.ERROR_CONFLICT,
+                    "Bridges revision changed; re-read with bridgesGet",
+                )
+            }
+        }
+        if (patch.optBoolean("reset", false)) {
+            requirePhoneOnly(actor, "Bridge state reset")
+            DikcizBridges.update(force = true) { DikcizBridges.State() }
+            return bridgesGet(context).put("reset", true)
+        }
+        if (DikcizBridges.isCorrupt()) {
+            throw DikcizAutomationRequestException(
+                DikcizBridges.ERROR_CORRUPT,
+                "Bridge state is corrupt; reset it from the phone first",
+            )
+        }
+        // Phone-only fields are checked before any mutation.
+        val phoneOnly = mutableListOf<String>()
+        for (bridge in DikcizBridges.BRIDGES) {
+            val section = patch.optJSONObject(bridge) ?: continue
+            if (section.has("enabled") &&
+                section.optBoolean("enabled") != current.bridge(bridge).enabled
+            ) {
+                phoneOnly += "$bridge enablement"
+            }
+        }
+        patch.optJSONObject("tasker")?.let { tasker ->
+            if (tasker.has("inboundEnabled") &&
+                tasker.optBoolean("inboundEnabled") != current.taskerInboundEnabled
+            ) {
+                phoneOnly += "Tasker inbound enablement"
+            }
+            if (tasker.optBoolean("rotateSecret", false)) {
+                phoneOnly += "Tasker secret rotation"
+            }
+            if ((tasker.optJSONArray("revokePluginMappings")?.length() ?: 0) > 0) {
+                phoneOnly += "plugin mapping revocation"
+            }
+        }
+        if ((patch.optJSONArray("reaffirmHolders")?.length() ?: 0) > 0) {
+            phoneOnly += "dormant-holder reaffirmation"
+        }
+        phoneOnly.forEach { requirePhoneOnly(actor, it) }
+
+        var rotatedSecret: String? = null
+        val next = DikcizBridges.update { state ->
+            var updated = state
+            for (bridge in DikcizBridges.BRIDGES) {
+                val section = patch.optJSONObject(bridge) ?: continue
+                updated = applyBridgeSection(updated, bridge, section)
+            }
+            patch.optJSONObject("termux")?.let { section ->
+                if (section.has("allowedRoots")) {
+                    val roots = DikcizBridges.stringList(
+                        section, "allowedRoots",
+                        DikcizBridges.MAXIMUM_ROOTS, 512,
+                    ).map { root ->
+                        DikcizBridges.normalizeAbsolutePath(root)
+                            ?: throw DikcizAutomationRequestException(
+                                "validation_failed",
+                                "allowedRoots must be absolute paths with no ..",
+                            )
+                    }.distinct()
+                    if (roots.isEmpty()) {
+                        throw DikcizAutomationRequestException(
+                            "validation_failed",
+                            "allowedRoots cannot be empty; disable the bridge instead",
+                        )
+                    }
+                    updated = updated.copy(termuxRoots = roots)
+                }
+            }
+            patch.optJSONObject("tasker")?.let { section ->
+                if (section.has("allowedTasks")) {
+                    val tasks = DikcizBridges.stringList(
+                        section, "allowedTasks",
+                        DikcizBridges.MAXIMUM_TASKS, 128,
+                    )
+                    if (tasks.any { it.isBlank() } ||
+                        tasks.distinct().size != tasks.size
+                    ) {
+                        throw DikcizAutomationRequestException(
+                            "validation_failed",
+                            "allowedTasks must be distinct non-blank task names",
+                        )
+                    }
+                    updated = updated.copy(taskerTasks = tasks)
+                }
+                if (section.has("inboundEnabled")) {
+                    updated = updated.copy(
+                        taskerInboundEnabled =
+                            section.optBoolean("inboundEnabled"),
+                    )
+                }
+                if (section.optBoolean("rotateSecret", false)) {
+                    val now = System.currentTimeMillis()
+                    val secret = DikcizBridges.newSecret()
+                    rotatedSecret = secret
+                    updated = updated.copy(
+                        taskerPreviousSecret = updated.taskerSecret,
+                        taskerPreviousSecretUntil = if (
+                            updated.taskerSecret != null
+                        ) {
+                            now + DikcizBridges.TASKER_SECRET_OVERLAP_MILLISECONDS
+                        } else {
+                            0
+                        },
+                        taskerSecret = secret,
+                        taskerSecretRotatedAt = now,
+                    )
+                }
+                section.optJSONArray("revokePluginMappings")?.let { revoke ->
+                    val ids = (0 until revoke.length())
+                        .map { revoke.optString(it) }.toSet()
+                    updated = updated.copy(
+                        pluginMappings = updated.pluginMappings
+                            .filterNot { it.id in ids },
+                    )
+                }
+            }
+            patch.optJSONObject("share")?.let { section ->
+                if (section.has("destinations")) {
+                    val destinations = DikcizBridges.objectList(
+                        section, "destinations",
+                        DikcizBridges.MAXIMUM_DESTINATIONS,
+                    ).map { entry ->
+                        try {
+                            DikcizBridges.parseDestination(entry)
+                        } catch (exception: IllegalStateException) {
+                            throw DikcizAutomationRequestException(
+                                "validation_failed",
+                                exception.message ?: "destination invalid",
+                            )
+                        }
+                    }
+                    if (destinations.isEmpty() ||
+                        destinations.map { it.id.lowercase() }
+                            .distinct().size != destinations.size
+                    ) {
+                        throw DikcizAutomationRequestException(
+                            "validation_failed",
+                            "destinations must be non-empty with distinct ids",
+                        )
+                    }
+                    // App destinations must resolve to an exported
+                    // SEND handler at authoring time (re-checked at
+                    // route time).
+                    destinations.filter { it.kind == "app" }.forEach {
+                        verifyAppDestination(context, it)
+                    }
+                    updated = updated.copy(shareDestinations = destinations)
+                }
+                if (section.has("autoForwardTextDestinationId")) {
+                    val destinationId =
+                        section.optString("autoForwardTextDestinationId")
+                            .ifEmpty { null }
+                    if (destinationId != null) {
+                        val destination = updated.shareDestinations
+                            .firstOrNull { it.id == destinationId }
+                            ?: throw DikcizAutomationRequestException(
+                                "validation_failed",
+                                "auto-forward destination is not allowlisted",
+                            )
+                        if (destination.kind !in setOf("muse", "app")) {
+                            throw DikcizAutomationRequestException(
+                                "validation_failed",
+                                "auto-forward destination must be muse or app kind",
+                            )
+                        }
+                    }
+                    updated = updated.copy(
+                        shareAutoForwardTextDestinationId = destinationId,
+                    )
+                }
+            }
+            patch.optJSONArray("reaffirmHolders")?.let { reaffirm ->
+                for (index in 0 until reaffirm.length()) {
+                    val entry = reaffirm.optString(index)
+                    val bridge = entry.substringBefore(':', "")
+                    val holder = entry.substringAfter(':', "")
+                    if (bridge !in DikcizBridges.BRIDGES || holder.isEmpty() ||
+                        holder.length > 160
+                    ) {
+                        throw DikcizAutomationRequestException(
+                            "validation_failed",
+                            "reaffirmHolders entries are bridge:holder",
+                        )
+                    }
+                    val bridgeState = updated.bridge(bridge)
+                    updated = updated.withBridge(
+                        bridge,
+                        bridgeState.copy(
+                            reaffirmedHolders =
+                                bridgeState.reaffirmedHolders + holder,
+                        ),
+                    )
+                }
+            }
+            updated
+        }
+        val result = bridgesGet(context)
+        // The rotated secret is shown exactly once, to the phone
+        // owner UI that rotated it, for entry into Tasker.
+        rotatedSecret?.let { result.put("taskerSecretOnce", it) }
+        result.put("revision", DikcizBridges.revision(next))
+        return result
+    }
+
+    private fun applyBridgeSection(
+        state: DikcizBridges.State,
+        bridge: String,
+        section: JSONObject,
+    ): DikcizBridges.State {
+        val allowed = when (bridge) {
+            DikcizBridges.BRIDGE_TERMUX -> setOf("enabled", "allowedRoots")
+            DikcizBridges.BRIDGE_TASKER -> setOf(
+                "enabled", "inboundEnabled", "allowedTasks",
+                "rotateSecret", "revokePluginMappings",
+            )
+            DikcizBridges.BRIDGE_MUSE -> setOf("enabled")
+            else -> setOf(
+                "enabled", "destinations", "autoForwardTextDestinationId",
+            )
+        }
+        val unknown = section.keys().asSequence().toSet() - allowed
+        if (unknown.isNotEmpty()) {
+            throw DikcizAutomationRequestException(
+                "validation_failed",
+                "$bridge patch has unknown fields: ${unknown.sorted()}",
+            )
+        }
+        if (!section.has("enabled")) return state
+        val enabled = section.optBoolean("enabled")
+        val current = state.bridge(bridge)
+        if (enabled == current.enabled) return state
+        // Enabling bumps the dormant-grant epoch and clears
+        // reaffirmations (R4). Disabling keeps the epoch so a
+        // later re-enable is a new epoch again.
+        val next = if (enabled) {
+            DikcizBridges.BridgeState(
+                enabled = true,
+                epoch = System.currentTimeMillis(),
+                reaffirmedHolders = emptySet(),
+            )
+        } else {
+            current.copy(enabled = false)
+        }
+        return state.withBridge(bridge, next)
+    }
+
+    private fun verifyAppDestination(
+        context: Context,
+        destination: DikcizBridges.Destination,
+    ) {
+        val packageName = destination.packageName ?: return
+        val component = destination.component
+            ?.let(ComponentName::unflattenFromString)
+        val intent = Intent(Intent.ACTION_SEND).setType("text/plain")
+        val handlers = context.packageManager.queryIntentActivities(intent, 0)
+            .filter { it.activityInfo.packageName == packageName }
+            .filter { it.activityInfo.exported }
+        val matches = if (component == null) {
+            handlers.isNotEmpty()
+        } else {
+            handlers.any {
+                it.activityInfo.name == component.className
+            }
+        }
+        if (!matches) {
+            throw DikcizAutomationRequestException(
+                "validation_failed",
+                "app destination $packageName has no exported SEND handler",
+            )
+        }
+    }
+
+    // ---- presence ---------------------------------------------------
+
+    internal fun packageInfo(
+        context: Context,
+        packageName: String,
+    ): android.content.pm.PackageInfo? = runCatching {
+        context.packageManager.getPackageInfo(packageName, 0)
+    }.getOrNull()
+
+    private fun presenceJson(
+        context: Context,
+        packageName: String,
+    ): JSONObject {
+        val info = packageInfo(context, packageName)
+        return JSONObject()
+            .put("packageName", packageName)
+            .put(
+                "state",
+                if (info != null) "installed" else "not_visible_or_not_installed",
+            )
+            .put("versionName", info?.versionName ?: JSONObject.NULL)
+            .put(
+                "enabled",
+                info?.applicationInfo?.enabled ?: JSONObject.NULL,
+            )
+    }
+
+    // ---- Termux ------------------------------------------------------
+
+    private data class TermuxRunRecord(
+        val runId: String,
+        val actor: String,
+        val path: String,
+        val startedAt: Long,
+        @Volatile var state: String = "running",
+        @Volatile var exitCode: Int? = null,
+    )
+
+    private val termuxRuns = ConcurrentHashMap<String, TermuxRunRecord>()
+    private val termuxPending =
+        ConcurrentHashMap<String, Pair<String, CountDownLatch>>()
+    private val termuxResults = ConcurrentHashMap<String, JSONObject>()
+
+    /**
+     * Result receiver entry (non-exported component): accepts a
+     * result only for a live run id + 256-bit token match, exactly
+     * once. Forged/late/duplicate results are dropped and counted.
+     */
+    fun onTermuxResult(intent: Intent) {
+        val runId = intent.getStringExtra(EXTRA_RUN_ID).orEmpty()
+        val token = intent.getStringExtra(EXTRA_RUN_TOKEN).orEmpty()
+        val pending = termuxPending[runId]
+        if (pending == null ||
+            !DikcizBridges.constantTimeEquals(pending.first, token)
+        ) {
+            DikcizBridges.update {
+                it.copy(termuxResultRejected = it.termuxResultRejected + 1)
+            }
+            return
+        }
+        if (termuxPending.remove(runId, pending)) {
+            termuxResults[runId] = parseTermuxResultBundle(intent)
+            pending.second.countDown()
+        } else {
+            DikcizBridges.update {
+                it.copy(termuxResultRejected = it.termuxResultRejected + 1)
+            }
+        }
+    }
+
+    internal fun parseTermuxResultBundle(intent: Intent): JSONObject {
+        // Termux returns a result Bundle extra; scan extras for a
+        // bundle carrying stdout/stderr/exitCode-shaped keys rather
+        // than trusting one key spelling across versions. Values
+        // are bounded text + exit code only.
+        val extras = intent.extras
+        var bundle: android.os.Bundle? = null
+        if (extras != null) {
+            for (key in extras.keySet()) {
+                @Suppress("DEPRECATION")
+                val value = extras.get(key)
+                if (value is android.os.Bundle &&
+                    (value.containsKey("stdout") || value.containsKey("err") ||
+                        value.containsKey("exitCode"))
+                ) {
+                    bundle = value
+                    break
+                }
+            }
+        }
+        fun bounded(key: String, maximum: Int): String? =
+            bundle?.getString(key)?.take(maximum)
+        val err = bundle?.getInt("err", -1) ?: -1
+        val errmsg = bounded("errmsg", 4096)
+        val externalAppsDisabled = errmsg?.contains(
+            "allow-external-apps", ignoreCase = true,
+        ) == true
+        return JSONObject()
+            .put("stdout", bounded("stdout", 65_536) ?: JSONObject.NULL)
+            .put("stderr", bounded("stderr", 65_536) ?: JSONObject.NULL)
+            .put(
+                "stdoutOriginalLength",
+                bundle?.getString("stdout_original_length")?.toLongOrNull()
+                    ?: JSONObject.NULL,
+            )
+            .put(
+                "stderrOriginalLength",
+                bundle?.getString("stderr_original_length")?.toLongOrNull()
+                    ?: JSONObject.NULL,
+            )
+            .put(
+                "exitCode",
+                if (bundle?.containsKey("exitCode") == true) {
+                    bundle.getInt("exitCode")
+                } else {
+                    JSONObject.NULL
+                },
+            )
+            .put("err", err)
+            .put("errmsg", errmsg ?: JSONObject.NULL)
+            .put("externalAppsDisabled", externalAppsDisabled)
+    }
+
+    private fun termuxStatus(context: Context): JSONObject {
+        val state = DikcizBridges.state()
+        return presenceJson(context, DikcizBridges.TERMUX_PACKAGE)
+            .put("bridgeEnabled", state.termux.enabled)
+            .put(
+                "runCommandPermissionGranted",
+                context.checkSelfPermission(DikcizBridges.TERMUX_PERMISSION) ==
+                    PackageManager.PERMISSION_GRANTED,
+            )
+            .put("allowedRoots", JSONArray(state.termuxRoots))
+            .put(
+                "allowExternalApps",
+                "unverifiable_before_run",
+            )
+            .put(
+                "recentRuns",
+                JSONArray(
+                    termuxRuns.values.sortedByDescending { it.startedAt }
+                        .take(16).map { run ->
+                            JSONObject()
+                                .put("runId", run.runId)
+                                .put("actor", run.actor)
+                                .put("path", run.path)
+                                .put("startedAt", run.startedAt)
+                                .put("state", run.state)
+                                .put("exitCode", run.exitCode ?: JSONObject.NULL)
+                        },
+                ),
+            )
+    }
+
+    private fun termuxRun(
+        context: Context,
+        request: JSONObject,
+        actor: DikcizActor?,
+    ): JSONObject {
+        DikcizBridges.requireBridge(actor, DikcizBridges.BRIDGE_TERMUX)
+        val state = DikcizBridges.state()
+        val path = DikcizBridges.normalizeAbsolutePath(request.getString("path"))
+            ?: DikcizNativeCommands.invalid("path is invalid")
+        if (!DikcizBridges.pathUnderRoots(path, state.termuxRoots)) {
+            throw DikcizAutomationRequestException(
+                DikcizBridges.ERROR_NOT_ENROLLED,
+                "path is outside the allowlisted Termux roots",
+            )
+        }
+        val workdir = request.optString("workdir").ifEmpty { null }?.let {
+            val normalized = DikcizBridges.normalizeAbsolutePath(it)
+                ?: DikcizNativeCommands.invalid("workdir is invalid")
+            if (!DikcizBridges.pathUnderRoots(normalized, state.termuxRoots)) {
+                throw DikcizAutomationRequestException(
+                    DikcizBridges.ERROR_NOT_ENROLLED,
+                    "workdir is outside the allowlisted Termux roots",
+                )
+            }
+            normalized
+        }
+        if (packageInfo(context, DikcizBridges.TERMUX_PACKAGE) == null) {
+            throw DikcizAutomationRequestException(
+                "bridge_target_unavailable",
+                "Termux is not visible or not installed",
+            )
+        }
+        if (context.checkSelfPermission(DikcizBridges.TERMUX_PERMISSION) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            throw DikcizAutomationRequestException(
+                "bridge_permission_required",
+                "Grant com.termux.permission.RUN_COMMAND in Android " +
+                    "Settings > Apps > Frecency > Additional permissions",
+            )
+        }
+        val args = request.optJSONArray("args")?.let { array ->
+            Array(array.length()) { array.getString(it) }
+        } ?: emptyArray()
+        val background = request.optBoolean("background", true)
+        val waitForResult = request.optBoolean("waitForResult", true)
+        val timeout = request.optInt("timeoutMilliseconds", 30_000)
+        val runId = DikcizBridges.newId("termux-")
+        val token = DikcizBridges.newSecret()
+        val latch = CountDownLatch(1)
+        if (waitForResult) termuxPending[runId] = token to latch
+        val record = TermuxRunRecord(
+            runId, actor?.effective?.label ?: "unknown", path,
+            System.currentTimeMillis(),
+        )
+        termuxRuns[runId] = record
+        if (termuxRuns.size > 64) {
+            termuxRuns.values.minByOrNull { it.startedAt }?.let {
+                termuxRuns.remove(it.runId)
+            }
+        }
+        val intent = Intent("com.termux.RUN_COMMAND")
+            .setComponent(
+                ComponentName(
+                    DikcizBridges.TERMUX_PACKAGE,
+                    "com.termux.app.RunCommandService",
+                ),
+            )
+            .putExtra("com.termux.RUN_COMMAND_PATH", path)
+            .putExtra("com.termux.RUN_COMMAND_ARGUMENTS", args)
+            .putExtra("com.termux.RUN_COMMAND_BACKGROUND", background)
+            .putExtra(
+                "com.termux.RUN_COMMAND_SESSION_ACTION",
+                sessionActionValue(request.optString("sessionAction")),
+            )
+        workdir?.let { intent.putExtra("com.termux.RUN_COMMAND_WORKDIR", it) }
+        if (waitForResult) {
+            val resultIntent = Intent(
+                context, DikcizTermuxResultReceiver::class.java,
+            )
+                .setAction(ACTION_TERMUX_RESULT)
+                .putExtra(EXTRA_RUN_ID, runId)
+                .putExtra(EXTRA_RUN_TOKEN, token)
+            // Mutable only so Termux can fill in the result bundle;
+            // run id + token live in the base intent and are not
+            // fill-in-writable. One-shot, unique request code.
+            val pendingIntent = PendingIntent.getBroadcast(
+                context,
+                runId.hashCode(),
+                resultIntent,
+                PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_MUTABLE,
+            )
+            intent.putExtra(
+                "com.termux.RUN_COMMAND_PENDING_INTENT", pendingIntent,
+            )
+        }
+        try {
+            context.startService(intent)
+        } catch (exception: RuntimeException) {
+            termuxPending.remove(runId)
+            record.state = "submit_failed"
+            throw DikcizAutomationRequestException(
+                "bridge_target_unavailable",
+                "Termux RunCommandService could not be started: " +
+                    exception.javaClass.simpleName,
+            )
+        }
+        if (!waitForResult) {
+            record.state = "submitted"
+            return JSONObject()
+                .put("state", "submitted")
+                .put("runId", runId)
+                .put("outcomeKnown", false)
+        }
+        val completed = latch.await(timeout.toLong(), TimeUnit.MILLISECONDS)
+        termuxPending.remove(runId)
+        if (!completed) {
+            record.state = "timeout"
+            return JSONObject()
+                .put("state", "timeout")
+                .put("runId", runId)
+                .put("outcomeKnown", false)
+                .put(
+                    "detail",
+                    "No result within ${timeout}ms. Termux may be " +
+                        "waiting on allow-external-apps, draw-over-apps " +
+                        "for foreground sessions, or a long command.",
+                )
+        }
+        val result = termuxResults.remove(runId) ?: JSONObject()
+        val exitCode = result.opt("exitCode") as? Int
+        record.exitCode = exitCode
+        record.state = when {
+            result.optBoolean("externalAppsDisabled") ->
+                "termux_external_apps_disabled"
+            result.optInt("err", -1) != -1 -> "termux_error"
+            else -> "completed"
+        }
+        return result
+            .put("state", record.state)
+            .put("runId", runId)
+            .put("outcomeKnown", true)
+            .put("background", background)
+    }
+
+    internal fun sessionActionValue(name: String): String = when (name) {
+        "keepCurrentSessionAndOpenActivity" -> "1"
+        "switchToNewSessionAndDontOpenActivity" -> "2"
+        "keepCurrentSessionAndDontOpenActivity" -> "3"
+        else -> "0"
+    }
+
+    // ---- Tasker -------------------------------------------------------
+
+    internal fun installedTaskerPackage(context: Context): String? =
+        listOf(
+            DikcizBridges.TASKER_PACKAGE,
+            DikcizBridges.TASKER_PACKAGE_MARKET,
+        ).firstOrNull { packageInfo(context, it) != null }
+
+    private fun taskerRun(
+        context: Context,
+        request: JSONObject,
+        actor: DikcizActor?,
+    ): JSONObject {
+        DikcizBridges.requireBridge(actor, DikcizBridges.BRIDGE_TASKER)
+        val state = DikcizBridges.state()
+        val taskName = request.getString("taskName")
+        if (taskName !in state.taskerTasks) {
+            throw DikcizAutomationRequestException(
+                DikcizBridges.ERROR_NOT_ENROLLED,
+                "Task is not on the private Tasker allowlist",
+            )
+        }
+        val taskerPackage = installedTaskerPackage(context)
+            ?: throw DikcizAutomationRequestException(
+                "bridge_target_unavailable",
+                "Tasker is not visible or not installed",
+            )
+        if (context.checkSelfPermission(DikcizBridges.TASKER_PERMISSION) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            throw DikcizAutomationRequestException(
+                "bridge_permission_required",
+                "Grant net.dinglisch.android.tasker.PERMISSION_RUN_TASKS " +
+                    "and enable Tasker Misc > Allow External Access",
+            )
+        }
+        val names = arrayListOf<String>()
+        val values = arrayListOf<String>()
+        request.optJSONArray("parameters")?.let { parameters ->
+            for (index in 0 until parameters.length()) {
+                names += "%par${index + 1}"
+                values += parameters.getString(index)
+            }
+        }
+        request.optJSONObject("variables")?.let { variables ->
+            variables.keys().asSequence().sorted().forEach { name ->
+                names += "%$name"
+                values += variables.getString(name)
+            }
+        }
+        val intent = Intent("$taskerPackage.ACTION_TASK")
+            .setPackage(taskerPackage)
+            .setData(
+                Uri.parse(
+                    "id:" + DikcizBridges.newId(""),
+                ),
+            )
+            .putExtra("version_number", "1.1")
+            .putExtra("task_name", taskName)
+        if (names.isNotEmpty()) {
+            intent.putStringArrayListExtra("varNames", names)
+            intent.putStringArrayListExtra("varValues", values)
+        }
+        if (request.has("priority")) {
+            intent.putExtra("task_priority", request.getInt("priority"))
+        }
+        context.sendBroadcast(intent)
+        return JSONObject()
+            .put("state", "submitted")
+            .put("delivered", false)
+            .put("taskName", taskName)
+            .put(
+                "detail",
+                "Broadcast sent to Tasker external access. Completion " +
+                    "is not authenticated by Tasker and is not claimed.",
+            )
+    }
+
+    // ---- Muse -----------------------------------------------------------
+
+    internal fun museHandlers(
+        context: Context,
+        action: String,
+    ): List<ComponentName> {
+        val intent = Intent(action).setType("text/plain")
+            .setPackage(DikcizBridges.MUSE_PACKAGE)
+        if (action == Intent.ACTION_PROCESS_TEXT) {
+            intent.putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+        }
+        return runCatching {
+            context.packageManager.queryIntentActivities(intent, 0)
+                .filter { it.activityInfo.exported }
+                .map {
+                    ComponentName(
+                        it.activityInfo.packageName, it.activityInfo.name,
+                    )
+                }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun museStatus(context: Context): JSONObject {
+        val state = DikcizBridges.state()
+        val launch = context.packageManager
+            .getLaunchIntentForPackage(DikcizBridges.MUSE_PACKAGE)
+        return presenceJson(context, DikcizBridges.MUSE_PACKAGE)
+            .put("bridgeEnabled", state.muse.enabled)
+            .put("launchable", launch != null)
+            .put(
+                "shareHandlers",
+                JSONArray(
+                    museHandlers(context, Intent.ACTION_SEND)
+                        .map { it.flattenToString() },
+                ),
+            )
+            .put(
+                "processTextHandlers",
+                JSONArray(
+                    museHandlers(context, Intent.ACTION_PROCESS_TEXT)
+                        .map { it.flattenToString() },
+                ),
+            )
+            .put(
+                "deepLinks",
+                "not_assumed",
+            )
+    }
+
+    /** Shared Muse open path for commands, cards, search, share. */
+    fun openMuse(
+        context: Context,
+        action: String,
+        text: String?,
+        requireBridge: Boolean,
+        actor: DikcizActor?,
+    ): JSONObject {
+        if (requireBridge) {
+            DikcizBridges.requireBridge(actor, DikcizBridges.BRIDGE_MUSE)
+        }
+        val launch = context.packageManager
+            .getLaunchIntentForPackage(DikcizBridges.MUSE_PACKAGE)
+            ?: throw DikcizAutomationRequestException(
+                "bridge_target_unavailable",
+                "Muse is not visible or not installed",
+            )
+        if (action == "launch" || text.isNullOrEmpty()) {
+            startActivity(context, launch)
+            return JSONObject()
+                .put("state", "launched")
+                .put("action", "launch")
+                .put("fallback", action != "launch")
+        }
+        val handlerAction = if (action == "processText") {
+            Intent.ACTION_PROCESS_TEXT
+        } else {
+            Intent.ACTION_SEND
+        }
+        val handler = museHandlers(context, handlerAction).firstOrNull()
+        if (handler == null) {
+            startActivity(context, launch)
+            return JSONObject()
+                .put("state", "launched")
+                .put("action", "launch")
+                .put("fallback", true)
+                .put(
+                    "reason",
+                    "no_exported_${action}_handler_in_muse_package",
+                )
+        }
+        val intent = Intent(handlerAction)
+            .setComponent(handler)
+            .setType("text/plain")
+        if (action == "processText") {
+            intent.putExtra(Intent.EXTRA_PROCESS_TEXT, text)
+            intent.putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+        } else {
+            intent.putExtra(Intent.EXTRA_TEXT, text)
+        }
+        startActivity(context, intent)
+        return JSONObject()
+            .put("state", "submitted")
+            .put("action", action)
+            .put("component", handler.flattenToString())
+            .put("fallback", false)
+            .put("textDigest", DikcizBridges.sha256Hex(text))
+    }
+
+    private fun museOpen(
+        context: Context,
+        request: JSONObject,
+        actor: DikcizActor?,
+    ): JSONObject = openMuse(
+        context,
+        request.getString("action"),
+        request.optString("text").ifEmpty { null },
+        requireBridge = true,
+        actor = actor,
+    )
+
+    private fun startActivity(context: Context, intent: Intent) {
+        val foreground = DikcizForegroundActivity.current(context)
+        val target = Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            (foreground ?: context).startActivity(target)
+        } catch (exception: RuntimeException) {
+            throw DikcizAutomationRequestException(
+                "bridge_target_unavailable",
+                "Activity could not be started: " +
+                    exception.javaClass.simpleName,
+            )
+        }
+    }
+
+    // ---- Roles -----------------------------------------------------------
+
+    private val ROLES = listOf(
+        "home" to RoleManager.ROLE_HOME,
+        "sms" to RoleManager.ROLE_SMS,
+        "browser" to RoleManager.ROLE_BROWSER,
+        "dialer" to RoleManager.ROLE_DIALER,
+        "assistant" to RoleManager.ROLE_ASSISTANT,
+    )
+
+    private fun rolesList(context: Context): JSONObject {
+        val roleManager = context.getSystemService(RoleManager::class.java)
+        val roles = JSONArray()
+        for ((name, role) in ROLES) {
+            val available = runCatching {
+                roleManager?.isRoleAvailable(role) == true
+            }.getOrDefault(false)
+            val held = runCatching {
+                roleManager?.isRoleHeld(role) == true
+            }.getOrDefault(false)
+            // RoleManager.getRoleHolders is not public API; the
+            // HOME holder is resolvable through the HOME intent,
+            // other holders are honestly unknown.
+            val holders = if (name == "home") {
+                runCatching {
+                    val resolved = context.packageManager.resolveActivity(
+                        Intent(Intent.ACTION_MAIN)
+                            .addCategory(Intent.CATEGORY_HOME),
+                        PackageManager.MATCH_DEFAULT_ONLY,
+                    )
+                    listOfNotNull(resolved?.activityInfo?.packageName)
+                }.getOrNull()
+            } else {
+                null
+            }
+            roles.put(
+                JSONObject()
+                    .put("role", name)
+                    .put("available", available)
+                    .put("heldByFrecency", held)
+                    .put(
+                        "holders",
+                        holders?.let { JSONArray(it) } ?: JSONObject.NULL,
+                    )
+                    .put(
+                        "holderState",
+                        if (holders == null) "unknown" else "known",
+                    )
+                    .put(
+                        "requestableByFrecency",
+                        name == "home",
+                    )
+                    .apply {
+                        if (name != "home") {
+                            put(
+                                "note",
+                                "role_not_held_by_design: Frecency does " +
+                                    "not declare the $name role component set",
+                            )
+                        }
+                    },
+            )
+        }
+        val launcherApps = context.getSystemService(LauncherApps::class.java)
+        return JSONObject()
+            .put("roles", roles)
+            .put(
+                "shortcutHostPermission",
+                launcherApps?.hasShortcutHostPermission() ?: false,
+            )
+    }
+
+    private fun roleRequest(context: Context, request: JSONObject): JSONObject {
+        val role = request.getString("role")
+        if (role != "home") {
+            startActivity(
+                context,
+                Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
+            )
+            return JSONObject()
+                .put("state", "settings_opened")
+                .put("role", role)
+                .put("requested", false)
+                .put(
+                    "reason",
+                    "role_not_held_by_design: only HOME is requestable " +
+                        "by Frecency; requesting roles for other apps " +
+                        "is not an Android capability",
+                )
+        }
+        val roleManager = context.getSystemService(RoleManager::class.java)
+            ?: throw DikcizAutomationRequestException(
+                "bridge_target_unavailable", "RoleManager unavailable",
+            )
+        if (roleManager.isRoleHeld(RoleManager.ROLE_HOME)) {
+            return JSONObject()
+                .put("state", "already_held")
+                .put("role", role)
+                .put("verified", true)
+        }
+        if (!roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
+            throw DikcizAutomationRequestException(
+                "bridge_target_unavailable",
+                "HOME role is not available on this device",
+            )
+        }
+        val activity = DikcizForegroundActivity.current(context)
+            ?: throw DikcizAutomationRequestException(
+                "foreground_required",
+                "Role request needs the owner foreground activity",
+            )
+        val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
+        try {
+            activity.startActivity(intent)
+        } catch (exception: RuntimeException) {
+            throw DikcizAutomationRequestException(
+                "bridge_target_unavailable",
+                "Role request dialog could not be started",
+            )
+        }
+        return JSONObject()
+            .put("state", "requested")
+            .put("role", role)
+            .put("verified", false)
+            .put(
+                "detail",
+                "Owner confirms in the system dialog; verify with rolesList",
+            )
+    }
+
+    // ---- Shortcuts ---------------------------------------------------------
+
+    private fun requireShortcutHost(context: Context): LauncherApps {
+        val launcherApps = context.getSystemService(LauncherApps::class.java)
+            ?: throw DikcizAutomationRequestException(
+                "bridge_target_unavailable", "LauncherApps unavailable",
+            )
+        if (!launcherApps.hasShortcutHostPermission()) {
+            throw DikcizAutomationRequestException(
+                "shortcut_host_permission_required",
+                "Frecency is not the default launcher, so Android " +
+                    "does not expose other apps' shortcuts to it",
+            )
+        }
+        return launcherApps
+    }
+
+    private fun shortcutJson(shortcut: ShortcutInfo): JSONObject = JSONObject()
+        .put("packageName", shortcut.`package`)
+        .put("shortcutId", shortcut.id)
+        .put(
+            "shortLabel",
+            shortcut.shortLabel?.toString()?.take(120) ?: JSONObject.NULL,
+        )
+        .put(
+            "longLabel",
+            shortcut.longLabel?.toString()?.take(200) ?: JSONObject.NULL,
+        )
+        .put("enabled", shortcut.isEnabled)
+        .put("dynamic", shortcut.isDynamic)
+        .put("manifest", shortcut.isDeclaredInManifest)
+        .put("pinned", shortcut.isPinned)
+        .put(
+            "activity",
+            shortcut.activity?.flattenToString() ?: JSONObject.NULL,
+        )
+        .put("rank", shortcut.rank)
+        .put(
+            "disabledMessage",
+            shortcut.disabledMessage?.toString()?.take(200)
+                ?: JSONObject.NULL,
+        )
+
+    private fun appShortcuts(
+        context: Context,
+        request: JSONObject,
+        actor: DikcizActor?,
+    ): JSONObject {
+        val launcherApps = context.getSystemService(LauncherApps::class.java)
+        if (launcherApps == null ||
+            !launcherApps.hasShortcutHostPermission()
+        ) {
+            return JSONObject()
+                .put("available", false)
+                .put("reason", "shortcut_host_permission_required")
+                .put("items", JSONArray())
+                .put("hasMore", false)
+        }
+        val packageName = request.optString("packageName").ifEmpty { null }
+        val hidden = DikcizHiddenApps.visibleTo(context, actor)
+        if (packageName != null && packageName in hidden) {
+            return JSONObject()
+                .put("available", true)
+                .put("items", JSONArray())
+                .put("hasMore", false)
+        }
+        val query = LauncherApps.ShortcutQuery()
+            .setQueryFlags(
+                LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
+            )
+        packageName?.let { query.setPackage(it) }
+        val shortcuts = runCatching {
+            launcherApps.getShortcuts(query, Process.myUserHandle()).orEmpty()
+        }.getOrDefault(emptyList())
+            .filter { it.`package` !in hidden }
+        val needle = request.optString("query").lowercase()
+        val filtered = if (needle.isEmpty()) {
+            shortcuts
+        } else {
+            shortcuts.filter { shortcut ->
+                shortcut.id.lowercase().contains(needle) ||
+                    shortcut.shortLabel?.toString()?.lowercase()
+                        ?.contains(needle) == true ||
+                    shortcut.`package`.lowercase().contains(needle)
+            }
+        }.sortedWith(
+            compareBy<ShortcutInfo> { it.`package` }.thenBy { it.rank },
+        )
+        return DikcizNativeCommands.page(filtered, request) { shortcut ->
+            shortcutJson(shortcut)
+        }.put("available", true)
+    }
+
+    private fun shortcutLaunch(
+        context: Context,
+        request: JSONObject,
+        actor: DikcizActor?,
+    ): JSONObject {
+        val launcherApps = requireShortcutHost(context)
+        val packageName = request.getString("packageName")
+        val shortcutId = request.getString("shortcutId")
+        if (packageName in DikcizHiddenApps.visibleTo(context, actor)) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Hidden app shortcuts require hidden authority",
+            )
+        }
+        try {
+            launcherApps.startShortcut(
+                packageName, shortcutId, null, null,
+                Process.myUserHandle(),
+            )
+        } catch (exception: RuntimeException) {
+            throw DikcizAutomationRequestException(
+                "bridge_target_unavailable",
+                "Shortcut could not be started: " +
+                    exception.javaClass.simpleName,
+            )
+        }
+        return JSONObject()
+            .put("state", "submitted")
+            .put("packageName", packageName)
+            .put("shortcutId", shortcutId)
+    }
+
+    private fun shortcutPin(
+        context: Context,
+        request: JSONObject,
+        actor: DikcizActor?,
+    ): JSONObject {
+        val launcherApps = requireShortcutHost(context)
+        val packageName = request.getString("packageName")
+        val shortcutId = request.getString("shortcutId")
+        val pinned = request.optBoolean("pinned", true)
+        if (packageName in DikcizHiddenApps.visibleTo(context, actor)) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Hidden app shortcuts require hidden authority",
+            )
+        }
+        val query = LauncherApps.ShortcutQuery()
+            .setPackage(packageName)
+            .setQueryFlags(
+                LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
+            )
+        val existing = runCatching {
+            launcherApps.getShortcuts(query, Process.myUserHandle()).orEmpty()
+        }.getOrDefault(emptyList())
+        val target = existing.firstOrNull { it.id == shortcutId }
+            ?: throw DikcizAutomationRequestException(
+                "bridge_target_unavailable",
+                "Shortcut not found for package",
+            )
+        val pinnedIds = existing.filter { it.isPinned }.map { it.id }
+            .toMutableSet()
+        if (pinned) pinnedIds += shortcutId else pinnedIds -= shortcutId
+        try {
+            launcherApps.pinShortcuts(
+                packageName, pinnedIds.toList(), Process.myUserHandle(),
+            )
+        } catch (exception: RuntimeException) {
+            throw DikcizAutomationRequestException(
+                "bridge_target_unavailable",
+                "Shortcut pin failed: " + exception.javaClass.simpleName,
+            )
+        }
+        return JSONObject()
+            .put("state", if (pinned) "pinned" else "unpinned")
+            .put("packageName", packageName)
+            .put("shortcutId", shortcutId)
+            .put("pinnedShortcutIds", JSONArray(pinnedIds.sorted()))
+            .put("targetEnabled", target.isEnabled)
+    }
+
+    private fun ownShortcutsPublish(
+        context: Context,
+        request: JSONObject,
+    ): JSONObject {
+        val manager = context.getSystemService(ShortcutManager::class.java)
+            ?: throw DikcizAutomationRequestException(
+                "bridge_target_unavailable", "ShortcutManager unavailable",
+            )
+        val shortcuts = request.getJSONArray("shortcuts")
+        if (shortcuts.length() == 0) {
+            manager.removeAllDynamicShortcuts()
+            return JSONObject()
+                .put("state", "cleared")
+                .put("published", JSONArray())
+        }
+        val maximum = runCatching { manager.maxShortcutCountPerActivity }
+            .getOrDefault(4)
+        if (shortcuts.length() > maximum) {
+            throw DikcizAutomationRequestException(
+                "validation_failed",
+                "At most $maximum dynamic shortcuts per activity",
+            )
+        }
+        val icon = Icon.createWithResource(
+            context, R.mipmap.dikciz_launcher_icon,
+        )
+        val published = (0 until shortcuts.length()).map { index ->
+            val entry = shortcuts.getJSONObject(index)
+            val kind = entry.getString("kind")
+            val intent = Intent(context, DikcizShortcutActivity::class.java)
+                .setAction(Intent.ACTION_VIEW)
+                .putExtra(DikcizShortcutActivity.EXTRA_KIND, kind)
+            ShortcutInfo.Builder(context, entry.getString("id"))
+                .setShortLabel(entry.getString("label"))
+                .setLongLabel(entry.getString("label"))
+                .setIcon(icon)
+                .setIntent(intent)
+                .setRank(index)
+                .build()
+        }
+        val accepted = runCatching {
+            manager.dynamicShortcuts = published
+            true
+        }.getOrDefault(false)
+        if (!accepted) {
+            throw DikcizAutomationRequestException(
+                "bridge_target_unavailable",
+                "Dynamic shortcuts were refused by Android",
+            )
+        }
+        return JSONObject()
+            .put("state", "published")
+            .put(
+                "published",
+                JSONArray(published.map { it.id }),
+            )
+            .put("maxShortcutCountPerActivity", maximum)
+            .put(
+                "pinSupported",
+                runCatching { manager.isRequestPinShortcutSupported }
+                    .getOrDefault(false),
+            )
+    }
+
+    // ---- Share -------------------------------------------------------------
+
+    /**
+     * Copy a caller-supplied URI into the outbox and return our
+     * FileProvider URI. Sender grants are never forwarded; the
+     * receiver gets a read grant on Frecency's own copy only.
+     */
+    internal fun copyToOutbox(
+        context: Context,
+        uriText: String,
+    ): Pair<Uri, String> {
+        val outbox = DikcizShareInbox.outboxDirectory(context)
+        val target = File(outbox, DikcizBridges.newId("out-"))
+        val bytes: Long?
+        val mimeType: String
+        if (uriText.startsWith("content://")) {
+            val uri = Uri.parse(uriText)
+            mimeType = context.contentResolver.getType(uri)
+                ?.lowercase()?.substringBefore(';')?.trim()
+                ?: "application/octet-stream"
+            if (!DikcizShareInbox.mimeAllowed(mimeType)) {
+                throw DikcizAutomationRequestException(
+                    "share_mime_not_allowed",
+                    "Shared stream type $mimeType is not allowlisted",
+                )
+            }
+            bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                DikcizShareInbox.copyBounded(
+                    input, target, DikcizShareInbox.MAXIMUM_ITEM_BYTES,
+                )
+            } ?: throw DikcizAutomationRequestException(
+                "share_stream_unreadable",
+                "Content URI could not be read by Frecency",
+            )
+        } else {
+            val file = File(uriText)
+            val canonical = runCatching { file.canonicalFile }.getOrNull()
+                ?: throw DikcizAutomationRequestException(
+                    "validation_failed", "file path is invalid",
+                )
+            val sharedRoots = listOf("/sdcard", "/storage/emulated/0")
+            if (sharedRoots.none {
+                    canonical.path == it ||
+                        canonical.path.startsWith("$it/")
+                } || !canonical.isFile
+            ) {
+                throw DikcizAutomationRequestException(
+                    "validation_failed",
+                    "Only regular files under /sdcard can be shared",
+                )
+            }
+            mimeType = context.contentResolver.getType(
+                Uri.fromFile(canonical),
+            ) ?: android.webkit.MimeTypeMap.getSingleton()
+                .getMimeTypeFromExtension(canonical.extension.lowercase())
+                ?: "application/octet-stream"
+            if (!DikcizShareInbox.mimeAllowed(mimeType)) {
+                throw DikcizAutomationRequestException(
+                    "share_mime_not_allowed",
+                    "Shared stream type $mimeType is not allowlisted",
+                )
+            }
+            bytes = canonical.inputStream().use { input ->
+                DikcizShareInbox.copyBounded(
+                    input, target, DikcizShareInbox.MAXIMUM_ITEM_BYTES,
+                )
+            }
+        }
+        if (bytes == null) {
+            throw DikcizAutomationRequestException(
+                "share_stream_too_large",
+                "Shared stream exceeds the size cap",
+            )
+        }
+        val providerUri = FileProvider.getUriForFile(
+            context,
+            context.packageName + ".sharefiles",
+            target,
+        )
+        return providerUri to mimeType
+    }
+
+    internal fun buildShareIntent(
+        text: String?,
+        subject: String?,
+        streamUris: List<Uri>,
+        mimeType: String,
+    ): Intent {
+        val intent = if (streamUris.size > 1) {
+            Intent(Intent.ACTION_SEND_MULTIPLE)
+                .putParcelableArrayListExtra(
+                    Intent.EXTRA_STREAM, ArrayList(streamUris),
+                )
+        } else {
+            Intent(Intent.ACTION_SEND).apply {
+                streamUris.firstOrNull()?.let {
+                    putExtra(Intent.EXTRA_STREAM, it)
+                }
+            }
+        }
+        intent.setType(mimeType)
+        text?.let { intent.putExtra(Intent.EXTRA_TEXT, it) }
+        subject?.let { intent.putExtra(Intent.EXTRA_SUBJECT, it) }
+        if (streamUris.isNotEmpty()) {
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        return intent
+    }
+
+    private fun shareSend(
+        context: Context,
+        request: JSONObject,
+        actor: DikcizActor?,
+    ): JSONObject {
+        DikcizBridges.requireBridge(actor, DikcizBridges.BRIDGE_SHARE)
+        val state = DikcizBridges.state()
+        val text = request.optString("text").ifEmpty { null }
+        val subject = request.optString("subject").ifEmpty { null }
+        val uriTexts = request.optJSONArray("uris")?.let { array ->
+            (0 until array.length()).map { array.getString(it) }
+        }.orEmpty()
+        val destinationId = request.optString("destinationId").ifEmpty { null }
+        val targetPackage = request.optString("targetPackage").ifEmpty { null }
+        val targetComponent =
+            request.optString("targetComponent").ifEmpty { null }
+        val owner = actor?.effective?.isOwner == true
+        if ((targetPackage != null || targetComponent != null) && !owner) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Explicit share targets are owner-only; scoped callers " +
+                    "use an allowlisted destinationId or the chooser",
+            )
+        }
+        val destination = destinationId?.let { id ->
+            state.shareDestinations.firstOrNull { it.id == id }
+                ?: throw DikcizAutomationRequestException(
+                    DikcizBridges.ERROR_NOT_ENROLLED,
+                    "Share destination is not allowlisted",
+                )
+        }
+        if (destination?.kind == "note") {
+            throw DikcizAutomationRequestException(
+                "validation_failed",
+                "Note destination is for received shares; use shareInboxManage saveNote",
+            )
+        }
+        if (destination?.kind == "muse") {
+            if (uriTexts.isNotEmpty()) {
+                throw DikcizAutomationRequestException(
+                    "validation_failed",
+                    "Muse destination accepts text only; streams need an app destination or chooser",
+                )
+            }
+            val result = openMuse(
+                context, "shareText", text,
+                requireBridge = true, actor = actor,
+            )
+            return result.put("destinationId", destination.id)
+        }
+        val copies = uriTexts.map { copyToOutbox(context, it) }
+        val mimeType = request.optString("mimeType").ifEmpty { null }
+            ?: copies.firstOrNull()?.second
+            ?: "text/plain"
+        val intent = buildShareIntent(
+            text, subject, copies.map { it.first }, mimeType,
+        )
+        val routed = when {
+            destination?.kind == "app" -> {
+                verifyAppDestination(context, destination)
+                destination.component?.let {
+                    intent.component =
+                        ComponentName.unflattenFromString(it)
+                } ?: intent.setPackage(destination.packageName)
+                "destination:" + destination.id
+            }
+            targetComponent != null -> {
+                intent.component =
+                    ComponentName.unflattenFromString(targetComponent)
+                "component"
+            }
+            targetPackage != null -> {
+                intent.setPackage(targetPackage)
+                "package"
+            }
+            else -> "chooser"
+        }
+        val toStart = if (routed == "chooser") {
+            Intent.createChooser(
+                intent,
+                request.optString("chooserTitle").ifEmpty { "Share" },
+            )
+        } else {
+            intent
+        }
+        startActivity(context, toStart)
+        return JSONObject()
+            .put("state", "submitted")
+            .put("routed", routed)
+            .put("mimeType", mimeType)
+            .put("streamCount", copies.size)
+            .put(
+                "textDigest",
+                text?.let { DikcizBridges.sha256Hex(it) }
+                    ?: JSONObject.NULL,
+            )
+    }
+
+    private fun shareInboxList(context: Context): JSONObject {
+        val now = System.currentTimeMillis()
+        val items = DikcizShareInbox.items(context)
+            .filterNot { it.expired(now) }
+        return JSONObject()
+            .put(
+                "items",
+                JSONArray(items.map {
+                    DikcizShareInbox.toJson(it, includeText = true)
+                }),
+            )
+            .put("count", items.size)
+            .put(
+                "destinations",
+                JSONArray(
+                    DikcizBridges.state().shareDestinations.map {
+                        it.toJson()
+                    },
+                ),
+            )
+    }
+
+    private fun shareInboxManage(
+        context: Context,
+        request: JSONObject,
+    ): JSONObject {
+        val id = request.getString("id")
+        val action = request.getString("action")
+        val item = DikcizShareInbox.items(context)
+            .firstOrNull { it.id == id }
+            ?: throw DikcizAutomationRequestException(
+                "share_item_not_found", "Share inbox item not found",
+            )
+        if (item.expired(System.currentTimeMillis())) {
+            DikcizShareInbox.remove(context, id)
+            throw DikcizAutomationRequestException(
+                "share_item_expired", "Share inbox item expired and was deleted",
+            )
+        }
+        return when (action) {
+            "discard" -> {
+                DikcizShareInbox.remove(context, id)
+                JSONObject().put("state", "discarded").put("id", id)
+            }
+            "saveNote" -> {
+                val text = item.text
+                    ?: throw DikcizAutomationRequestException(
+                        "validation_failed",
+                        "Only text shares can be saved as notes",
+                    )
+                saveShareNote(context, item, text)
+                DikcizShareInbox.remove(context, id)
+                JSONObject()
+                    .put("state", "saved")
+                    .put("id", id)
+                    .put("collection", "share-inbox")
+            }
+            else -> forwardShareItem(context, item, request)
+        }
+    }
+
+    internal fun saveShareNote(
+        context: Context,
+        item: DikcizShareInbox.Item,
+        text: String,
+    ) {
+        val logger = DikcizLogger(
+            "share-inbox", HomeConfigStore(context).logDirectory,
+        )
+        val command = DikcizAutomationCommand(
+            type = DikcizSearch.TYPE_INDEX,
+            request = JSONObject()
+                .put("action", "upsert")
+                .put("collection", "share-inbox")
+                .put(
+                    "documents",
+                    JSONArray().put(
+                        JSONObject()
+                            .put("id", item.id)
+                            .put(
+                                "title",
+                                item.subject ?: "Shared note",
+                            )
+                            .put("text", text.take(8192)),
+                    ),
+                ),
+            actor = DikcizActor.ownerUi("shareInbox"),
+        )
+        DikcizSearch.get(context, logger).execute(command)
+    }
+
+    private fun forwardShareItem(
+        context: Context,
+        item: DikcizShareInbox.Item,
+        request: JSONObject,
+    ): JSONObject {
+        val state = DikcizBridges.state()
+        val destinationId = request.optString("destinationId").ifEmpty { null }
+            ?: throw DikcizAutomationRequestException(
+                "validation_failed", "forward requires destinationId",
+            )
+        val destination = state.shareDestinations
+            .firstOrNull { it.id == destinationId }
+            ?: throw DikcizAutomationRequestException(
+                DikcizBridges.ERROR_NOT_ENROLLED,
+                "Share destination is not allowlisted",
+            )
+        val result = routeShareItem(context, item, destination, actor = null)
+        DikcizShareInbox.remove(context, item.id)
+        return result.put("id", item.id)
+    }
+
+    /**
+     * Route one inbox item to an allowlisted destination. Used by
+     * owner manage, the share activity owner choice, and
+     * text-only auto-forward. Streams re-share Frecency's copy.
+     */
+    fun routeShareItem(
+        context: Context,
+        item: DikcizShareInbox.Item,
+        destination: DikcizBridges.Destination,
+        actor: DikcizActor?,
+    ): JSONObject {
+        return when (destination.kind) {
+            "note" -> {
+                val text = item.text
+                    ?: throw DikcizAutomationRequestException(
+                        "validation_failed",
+                        "Only text shares can be saved as notes",
+                    )
+                saveShareNote(context, item, text)
+                JSONObject()
+                    .put("state", "saved")
+                    .put("destinationId", destination.id)
+            }
+            "muse" -> {
+                if (item.streams.isNotEmpty()) {
+                    throw DikcizAutomationRequestException(
+                        "validation_failed",
+                        "Muse destination accepts text only",
+                    )
+                }
+                openMuse(
+                    context, "shareText", item.text,
+                    requireBridge = true,
+                    actor = actor ?: DikcizActor.ownerUi("shareInbox"),
+                ).put("destinationId", destination.id)
+            }
+            else -> {
+                val streamUris = item.streams.map { stream ->
+                    FileProvider.getUriForFile(
+                        context,
+                        context.packageName + ".sharefiles",
+                        File(
+                            DikcizShareInbox.directory(context),
+                            stream.fileName,
+                        ),
+                    )
+                }
+                val mimeType = item.streams.firstOrNull()?.mimeType
+                    ?: item.mimeType
+                val intent = buildShareIntent(
+                    item.text, item.subject, streamUris, mimeType,
+                )
+                if (destination.kind == "app") {
+                    verifyAppDestination(context, destination)
+                    destination.component?.let {
+                        intent.component =
+                            ComponentName.unflattenFromString(it)
+                    } ?: intent.setPackage(destination.packageName)
+                    startActivity(context, intent)
+                } else {
+                    startActivity(
+                        context,
+                        Intent.createChooser(intent, destination.label),
+                    )
+                }
+                JSONObject()
+                    .put("state", "submitted")
+                    .put("destinationId", destination.id)
+                    .put("streamCount", streamUris.size)
+            }
+        }
+    }
+
+    // ---- intentTyped ---------------------------------------------------------
+
+    private fun intentTyped(context: Context, request: JSONObject): JSONObject {
+        val kind = request.getString("kind")
+        val component = ComponentName.unflattenFromString(
+            request.getString("component"),
+        ) ?: DikcizNativeCommands.invalid("component is invalid")
+        if (component.packageName == context.packageName) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "intentTyped cannot target Frecency's own components",
+            )
+        }
+        val exported = runCatching {
+            if (kind == "activity") {
+                context.packageManager.getActivityInfo(component, 0).exported
+            } else {
+                context.packageManager.getReceiverInfo(component, 0).exported
+            }
+        }.getOrNull() ?: throw DikcizAutomationRequestException(
+            "bridge_target_unavailable",
+            "Target component not found",
+        )
+        if (!exported) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Target component is not exported",
+            )
+        }
+        val intent = Intent(request.getString("action"))
+            .setComponent(component)
+        request.optString("dataUri").ifEmpty { null }?.let { data ->
+            val mime = request.optString("mimeType").ifEmpty { null }
+            if (mime != null) {
+                intent.setDataAndType(Uri.parse(data), mime)
+            } else {
+                intent.data = Uri.parse(data)
+            }
+        } ?: request.optString("mimeType").ifEmpty { null }?.let {
+            intent.setType(it)
+        }
+        request.optJSONObject("extras")?.let { extras ->
+            extras.keys().forEach { key ->
+                when (val value = extras.opt(key)) {
+                    is String -> intent.putExtra(key, value)
+                    is Boolean -> intent.putExtra(key, value)
+                    is Int -> intent.putExtra(key, value)
+                    is Long -> intent.putExtra(key, value)
+                    is Double -> intent.putExtra(key, value)
+                    is JSONArray -> intent.putExtra(
+                        key,
+                        Array(value.length()) { value.getString(it) },
+                    )
+                }
+            }
+        }
+        var flags = 0
+        request.optJSONArray("flags")?.let { array ->
+            for (index in 0 until array.length()) {
+                flags = flags or when (array.getString(index)) {
+                    "newTask" -> Intent.FLAG_ACTIVITY_NEW_TASK
+                    "clearTop" -> Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    else -> Intent.FLAG_ACTIVITY_SINGLE_TOP
+                }
+            }
+        }
+        // URI grants are never forwarded, whatever the caller asked.
+        flags = flags and Intent.FLAG_GRANT_READ_URI_PERMISSION.inv()
+        flags = flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION.inv()
+        intent.addFlags(flags)
+        if (kind == "activity") {
+            startActivity(context, intent)
+        } else {
+            context.sendBroadcast(intent)
+        }
+        return JSONObject()
+            .put("state", "submitted")
+            .put("kind", kind)
+            .put("component", component.flattenToString())
+    }
+
+    const val ACTION_TERMUX_RESULT =
+        "eu.psyb0t.dikciz.launcher.TERMUX_RESULT"
+    const val EXTRA_RUN_ID = "eu.psyb0t.dikciz.launcher.RUN_ID"
+    const val EXTRA_RUN_TOKEN = "eu.psyb0t.dikciz.launcher.RUN_TOKEN"
+}

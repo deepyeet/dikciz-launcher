@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- T6 share routing: the FileProvider exposes exactly the private
+     share inbox/outbox directories, read-grant only, never exported.
+     No other filesDir path is reachable through it. -->
+<paths>
+    <files-path name="share-inbox" path="share-inbox/" />
+    <files-path name="share-outbox" path="share-outbox/" />
+</paths>

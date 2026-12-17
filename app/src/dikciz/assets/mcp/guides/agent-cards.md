@@ -6,7 +6,7 @@ Post structured home cards with agentCardPost: kind
 briefing/alert/approval/status, priority, plain-text title/body,
 mandatory expiry (default 24h, max 7d), optional dedupeKey, at most
 4 allowlisted actions: approve, decline, dismiss, snooze, openPage,
-launchApp (launchable component only), openUrl (https only). Cards
+launchApp, openUrl (https), openMuse (museOpen authority). Cards
 are data, never HTML or arbitrary intents.
 
 Approval cards require approve and decline. Card actions require a

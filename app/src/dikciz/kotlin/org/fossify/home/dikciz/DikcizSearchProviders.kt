@@ -47,18 +47,23 @@ internal enum class DikcizSearchProviderKind(val persistedValue: String) {
     Web("web"),
     Settings("settings"),
     Actions("actions"),
+    // T6: Ask Muse. The query is shared to the Muse app only
+    // when the owner executes the row; matching is local. The
+    // provider is disabled by default and additionally requires
+    // the Muse bridge enabled on the phone.
+    Muse("muse"),
     ;
 
     val privacyClass: String
         get() = when (this) {
             Apps, Settings, Actions -> "localOnly"
             Contacts, Files -> "localOnlySensitive"
-            Web -> "queryLeavesDeviceOnExecute"
+            Web, Muse -> "queryLeavesDeviceOnExecute"
         }
 
     val dataLeavesDevice: String
         get() = when (this) {
-            Web -> "onExecuteOnly"
+            Web, Muse -> "onExecuteOnly"
             else -> "never"
         }
 
@@ -96,6 +101,7 @@ internal data class DikcizSearchProvidersConfiguration(
             DikcizSearchProvider("web", DikcizSearchProviderKind.Web, true),
             DikcizSearchProvider("contacts", DikcizSearchProviderKind.Contacts, false),
             DikcizSearchProvider("files", DikcizSearchProviderKind.Files, false),
+            DikcizSearchProvider("muse", DikcizSearchProviderKind.Muse, false),
         )
     }
 }
@@ -498,6 +504,33 @@ internal object DikcizSearchProviders {
                         results += contactResults(context, provider, query, order)
                     }
                 }
+                DikcizSearchProviderKind.Muse -> {
+                    DikcizBridges.attach(context)
+                    when {
+                        DikcizBridges.isCorrupt() ||
+                            !DikcizBridges.state().muse.enabled ->
+                            providerStatus.put("state", "unavailable")
+                                .put("reason", "muse_bridge_disabled")
+                        DikcizBridgeCommands.packageInfo(
+                            context, DikcizBridges.MUSE_PACKAGE,
+                        ) == null ->
+                            providerStatus.put("state", "unavailable")
+                                .put("reason", "muse_not_installed")
+                        else -> {
+                            providerStatus.put("state", "available")
+                            if (query.isNotBlank()) {
+                                results += DikcizSearchResult(
+                                    provider.id, provider.kind, "muse",
+                                    "Ask Muse: \"${query.trim()}\"",
+                                    "Query is shared to Muse only " +
+                                        "when opened",
+                                    tier = 5, score = 0.0,
+                                    providerOrder = order,
+                                )
+                            }
+                        }
+                    }
+                }
                 DikcizSearchProviderKind.Files -> {
                     if (privateState.fileRoots.isEmpty()) {
                         providerStatus.put("state", "unavailable")
@@ -644,6 +677,7 @@ internal object DikcizSearchProviders {
         privateState: DikcizSearchProviderPrivateState,
         actionId: String,
         query: String?,
+        actor: DikcizActor? = null,
         launchComponent: (ComponentName) -> Boolean,
     ): JSONObject {
         fun outcome(state: String, reason: String? = null) = JSONObject()
@@ -713,6 +747,34 @@ internal object DikcizSearchProviders {
                 startActivity(
                     context, Intent(Intent.ACTION_VIEW, uri), outcome("launched"),
                 ) ?: outcome("target_unavailable")
+            }
+            DikcizSearchProviderKind.Muse -> {
+                if (actionId != "muse") return outcome("invalid_action")
+                val text = query?.trim().orEmpty()
+                if (text.isEmpty()) return outcome("query_required")
+                val opened = runCatching {
+                    DikcizBridgeCommands.openMuse(
+                        context, "shareText", text.take(8192),
+                        requireBridge = true,
+                        actor = actor
+                            ?: DikcizActor.ownerUi("searchProvider"),
+                    )
+                }
+                if (opened.isSuccess) {
+                    outcome("launched")
+                        .put("dataLeavesDevice", true)
+                        .put(
+                            "fallback",
+                            opened.getOrNull()
+                                ?.optBoolean("fallback") ?: false,
+                        )
+                } else {
+                    outcome(
+                        "target_unavailable",
+                        (opened.exceptionOrNull()
+                            as? DikcizAutomationRequestException)?.code,
+                    )
+                }
             }
             DikcizSearchProviderKind.Files -> {
                 // Informational results only: opening arbitrary files

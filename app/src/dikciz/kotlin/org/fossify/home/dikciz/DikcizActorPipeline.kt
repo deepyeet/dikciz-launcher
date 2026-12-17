@@ -172,6 +172,17 @@ internal object DikcizActorPipeline {
         ) {
             throw denied(type, "policy commands are owner-only")
         }
+        // T6: bridge administration, own-shortcut publishing and
+        // the received-share inbox are owner-only and cannot be
+        // delegated; explicit grants and the inert script buckets
+        // (commandBridges/commandShareInbox) grant nothing.
+        if (type in DikcizBridges.OWNER_ONLY_TYPES &&
+            effective.kind !in setOf(
+                DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken,
+            )
+        ) {
+            throw denied(type, "bridge administration is owner-only")
+        }
         if (type == DikcizPolicy.TYPE_CONFIRM &&
             effective.kind != DikcizActorKind.OwnerUi
         ) {
@@ -475,6 +486,7 @@ internal object DikcizActorPipeline {
 
     private val HIDDEN_AUTHORITY_PERMISSIONS = setOf(
         DikcizRemotePolicy.PERMISSION_APPS_READ_V3,
+        DikcizRemotePolicy.PERMISSION_APPS_READ_V4,
         DikcizRemotePolicy.PERMISSION_LAUNCHER_READ_V3,
         DikcizRemotePolicy.PERMISSION_LAUNCHER_EDIT_V4,
         "command.frecencyGet",
@@ -554,6 +566,23 @@ internal object DikcizActorPipeline {
         return mayAuthorDnd(actor) ||
             effective.kind == DikcizActorKind.Gesture ||
             effective.kind == DikcizActorKind.System
+    }
+
+    /**
+     * Muse-open authoring authority (T6): posting an agent card
+     * with an openMuse action, or otherwise authoring content
+     * whose owner tap sends text to Muse, requires the owner, an
+     * explicit command.museOpen token, or a script/rule holding
+     * commandMuse. agentCards.post alone never gains it (G1).
+     * Null fails closed.
+     */
+    fun mayOpenMuse(actor: DikcizActor?): Boolean {
+        val effective = actor?.effective ?: return false
+        if (effective.isOwner) return true
+        return explicitGrant(actor, DikcizBridges.TYPE_MUSE_OPEN) ||
+            (effective.kind in setOf(
+                DikcizActorKind.Script, DikcizActorKind.Rule,
+            ) && "commandMuse" in effective.scriptGrants)
     }
 
     fun requireAuthorDnd(actor: DikcizActor?, type: String) {
@@ -653,6 +682,12 @@ internal object DikcizActorPipeline {
             "commandDataRead.files" in effective.scriptGrants
         ) {
             kinds += DikcizSearchProviderKind.Files
+        }
+        // T6: the Muse kind sends the query to another app on
+        // execute, so it needs museOpen authority on top of the
+        // search query/execute grants.
+        if (mayOpenMuse(actor)) {
+            kinds += DikcizSearchProviderKind.Muse
         }
         return kinds
     }

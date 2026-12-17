@@ -8,7 +8,7 @@ parent: "Remote control"
 
 # Token permission reference
 
-<!-- Regenerate with make dikciz-permission-docs from installed discovery. The launcher.read/launcher.edit/launcher.safeMode bundles and launcher-management/T1b foundations/T2/T3 command sections were hand-edited in generator format ahead of the next device capture. -->
+<!-- Regenerate with make dikciz-permission-docs from installed discovery. The launcher.read/launcher.edit/launcher.safeMode bundles and launcher-management/T1b foundations/T2/T3/T4/T5/T6 command sections were hand-edited in generator format ahead of the next device capture. -->
 
 Every current remote grant is listed below. Grant IDs are exact and case-sensitive. Existing named grants remain compatible; command grants add explicit operation/action/resource access. HTTP, WebSocket and MCP share discovery and enforcement. Android permissions are separate. See [token setup](remote-access-tokens.md) and the [developer manual](developer-manual.md).
 
@@ -40,6 +40,7 @@ Basic device/control/authentication status, self access information and packaged
 | `ui.control` | Read and control other apps | Broad UI authority, including actions such as messaging inside other apps. Does not permit changing Frecency itself. | [dikciz_accessibility_action](command-reference.md#dikciz_accessibility_action), [dikciz_accessibility_snapshot](command-reference.md#dikciz_accessibility_snapshot), [dikciz_find](command-reference.md#dikciz_find), [dikciz_snapshot](command-reference.md#dikciz_snapshot), [dikciz_ui_dump](command-reference.md#dikciz_ui_dump), [dikciz_wait_for](command-reference.md#dikciz_wait_for) |
 | `apps.read` | Read installed apps | Read launchable apps, icons and package metadata. | [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_app_icon](command-reference.md#dikciz_app_icon), [dikciz_package_info](command-reference.md#dikciz_package_info) |
 | `apps.launch` | Open apps | Read app metadata, open apps and show their Android app-info screen. | [dikciz_app_action](command-reference.md#dikciz_app_action), [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_app_icon](command-reference.md#dikciz_app_icon), [dikciz_launch_app](command-reference.md#dikciz_launch_app), [dikciz_package_info](command-reference.md#dikciz_package_info) |
+| `apps.launch.v2` | Open apps and launch app shortcuts | Everything apps.launch permits, plus launching one app shortcut with dikciz_shortcut_launch (shortcut-host permission required, hidden authority re-checked). Pinning shortcuts and requesting roles are not included. apps.launch itself is unchanged. | [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_app_icon](command-reference.md#dikciz_app_icon), [dikciz_launch_app](command-reference.md#dikciz_launch_app), [dikciz_package_info](command-reference.md#dikciz_package_info), [dikciz_shortcut_launch](command-reference.md#dikciz_shortcut_launch) |
 | `device.read` | Read device measurements | Read battery, memory/storage, audio and camera inventories and device state. | [dikciz_audio_devices](command-reference.md#dikciz_audio_devices), [dikciz_camera_capabilities](command-reference.md#dikciz_camera_capabilities), [dikciz_camera_list](command-reference.md#dikciz_camera_list), [dikciz_device_state](command-reference.md#dikciz_device_state) |
 | `device.control` | Control device settings | Control torch, vibration, brightness, rotation and screen timeout. | [dikciz_system_setting](command-reference.md#dikciz_system_setting), [dikciz_torch_control](command-reference.md#dikciz_torch_control), [dikciz_vibration_control](command-reference.md#dikciz_vibration_control) |
 | `location.read` | Read location | Read permitted fixes, geocoding and satellite observations. | [dikciz_geocode](command-reference.md#dikciz_geocode), [dikciz_gnss_status](command-reference.md#dikciz_gnss_status), [dikciz_location_get](command-reference.md#dikciz_location_get) |
@@ -68,6 +69,7 @@ Basic device/control/authentication status, self access information and packaged
 | `launcher.read.v3` | Read launcher structure, chrome and frecency config | Everything launcher.read.v2 permits, plus reading the frecency configuration (weights, half-life, window, pins, boosts, exclusions and the hidden-app list) with dikciz_frecency_get. Hidden-app existence is sensitive: launcher.read and launcher.read.v2 do not include it. | [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_chrome_get](command-reference.md#dikciz_chrome_get), [dikciz_config_validate](command-reference.md#dikciz_config_validate), [dikciz_frecency_get](command-reference.md#dikciz_frecency_get), [dikciz_home_get](command-reference.md#dikciz_home_get), [dikciz_launcher_catalogue](command-reference.md#dikciz_launcher_catalogue), [dikciz_provider_catalogue](command-reference.md#dikciz_provider_catalogue), [dikciz_widget_get](command-reference.md#dikciz_widget_get) |
 | `launcher.edit.v4` | Edit launcher structure, chrome, layout batches and frecency | Everything launcher.edit.v3 permits, plus reading and updating the frecency configuration (weights, half-life, window, pins, boosts, exclusions and the hidden-app list) with dikciz_frecency_get and dikciz_frecency_update. launcher.edit, launcher.edit.v2 and launcher.edit.v3 are unchanged and do not include frecency access. | [dikciz_add_widget](command-reference.md#dikciz_add_widget), [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_chrome_get](command-reference.md#dikciz_chrome_get), [dikciz_chrome_set](command-reference.md#dikciz_chrome_set), [dikciz_config_validate](command-reference.md#dikciz_config_validate), [dikciz_frecency_get](command-reference.md#dikciz_frecency_get), [dikciz_frecency_update](command-reference.md#dikciz_frecency_update), [dikciz_grid_set](command-reference.md#dikciz_grid_set), [dikciz_home_get](command-reference.md#dikciz_home_get), [dikciz_launcher_catalogue](command-reference.md#dikciz_launcher_catalogue), [dikciz_layout_apply](command-reference.md#dikciz_layout_apply), [dikciz_page_manage](command-reference.md#dikciz_page_manage), [dikciz_provider_catalogue](command-reference.md#dikciz_provider_catalogue), [dikciz_provider_manage](command-reference.md#dikciz_provider_manage), [dikciz_select_page](command-reference.md#dikciz_select_page), [dikciz_theme_apply](command-reference.md#dikciz_theme_apply), [dikciz_widget_get](command-reference.md#dikciz_widget_get), [dikciz_widget_manage](command-reference.md#dikciz_widget_manage), [dikciz_widget_move](command-reference.md#dikciz_widget_move), [dikciz_widget_resize](command-reference.md#dikciz_widget_resize) |
 | `apps.read.v3` | Read installed apps, intent catalogue, frecency explain and usage analytics | Everything apps.read.v2 permits, plus per-app frecency score breakdowns with dikciz_frecency_explain, aggregate usage analytics with dikciz_usage_analytics, app catalogue sort=frecency, and catalogue/explain/analytics includeHidden. Usage-derived behaviour data and hidden-app existence are sensitive: apps.read and apps.read.v2 do not include them. Analytics are aggregates only; no raw usage events are returned. | [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_app_icon](command-reference.md#dikciz_app_icon), [dikciz_frecency_explain](command-reference.md#dikciz_frecency_explain), [dikciz_intent_catalogue](command-reference.md#dikciz_intent_catalogue), [dikciz_package_info](command-reference.md#dikciz_package_info), [dikciz_usage_analytics](command-reference.md#dikciz_usage_analytics) |
+| `apps.read.v4` | Read installed apps, intent catalogue, frecency, roles and app shortcuts | Everything apps.read.v3 permits, plus role holder state with dikciz_roles_list and the launcher shortcut catalogue with dikciz_app_shortcuts (shortcut-host permission required; hidden apps excluded without hidden authority). Shortcut labels are app-supplied text. Launching or pinning shortcuts is not included. apps.read through apps.read.v3 are unchanged. | [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_app_icon](command-reference.md#dikciz_app_icon), [dikciz_app_shortcuts](command-reference.md#dikciz_app_shortcuts), [dikciz_frecency_explain](command-reference.md#dikciz_frecency_explain), [dikciz_intent_catalogue](command-reference.md#dikciz_intent_catalogue), [dikciz_package_info](command-reference.md#dikciz_package_info), [dikciz_roles_list](command-reference.md#dikciz_roles_list), [dikciz_usage_analytics](command-reference.md#dikciz_usage_analytics) |
 | `launcher.read.v4` | Read launcher structure, chrome, frecency, gestures, search providers, profiles and context modes | Everything launcher.read.v3 permits, plus reading gesture mappings, the search provider registry (provider kinds, order, privacy classes and custom action titles; file roots and the web template are redacted for bundle holders), layout profiles and context modes (trigger kinds only; SSID and location values are redacted for bundle holders). Search query/execute are not included. | [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_chrome_get](command-reference.md#dikciz_chrome_get), [dikciz_config_validate](command-reference.md#dikciz_config_validate), [dikciz_context_modes_get](command-reference.md#dikciz_context_modes_get), [dikciz_frecency_get](command-reference.md#dikciz_frecency_get), [dikciz_gestures_get](command-reference.md#dikciz_gestures_get), [dikciz_home_get](command-reference.md#dikciz_home_get), [dikciz_launcher_catalogue](command-reference.md#dikciz_launcher_catalogue), [dikciz_profiles_list](command-reference.md#dikciz_profiles_list), [dikciz_provider_catalogue](command-reference.md#dikciz_provider_catalogue), [dikciz_search_providers_get](command-reference.md#dikciz_search_providers_get), [dikciz_widget_get](command-reference.md#dikciz_widget_get) |
 | `launcher.edit.v5` | Edit launcher structure, gestures, search providers, profiles and context modes | Everything launcher.edit.v4 permits, plus reading and updating gesture mappings, the search provider registry, layout profiles (including switching) and context modes (including manual activation). This bundle does not reach DND or search execution: pinning a mode DND portion, authoring a toggleDnd gesture and applying a mode DND portion additionally need explicit command.dndSet, and writing custom search actions, file roots or the web template additionally needs explicit command.searchProvidersUpdate plus command.searchProviderExecute. DND set and search query/execute are not included. launcher.edit through launcher.edit.v4 are unchanged. | [dikciz_add_widget](command-reference.md#dikciz_add_widget), [dikciz_app_catalogue](command-reference.md#dikciz_app_catalogue), [dikciz_chrome_get](command-reference.md#dikciz_chrome_get), [dikciz_chrome_set](command-reference.md#dikciz_chrome_set), [dikciz_config_validate](command-reference.md#dikciz_config_validate), [dikciz_context_mode_activate](command-reference.md#dikciz_context_mode_activate), [dikciz_context_modes_get](command-reference.md#dikciz_context_modes_get), [dikciz_context_modes_update](command-reference.md#dikciz_context_modes_update), [dikciz_frecency_get](command-reference.md#dikciz_frecency_get), [dikciz_frecency_update](command-reference.md#dikciz_frecency_update), [dikciz_gestures_get](command-reference.md#dikciz_gestures_get), [dikciz_gestures_update](command-reference.md#dikciz_gestures_update), [dikciz_grid_set](command-reference.md#dikciz_grid_set), [dikciz_home_get](command-reference.md#dikciz_home_get), [dikciz_launcher_catalogue](command-reference.md#dikciz_launcher_catalogue), [dikciz_layout_apply](command-reference.md#dikciz_layout_apply), [dikciz_page_manage](command-reference.md#dikciz_page_manage), [dikciz_profile_switch](command-reference.md#dikciz_profile_switch), [dikciz_profiles_list](command-reference.md#dikciz_profiles_list), [dikciz_profiles_update](command-reference.md#dikciz_profiles_update), [dikciz_provider_catalogue](command-reference.md#dikciz_provider_catalogue), [dikciz_provider_manage](command-reference.md#dikciz_provider_manage), [dikciz_search_providers_get](command-reference.md#dikciz_search_providers_get), [dikciz_search_providers_update](command-reference.md#dikciz_search_providers_update), [dikciz_select_page](command-reference.md#dikciz_select_page), [dikciz_theme_apply](command-reference.md#dikciz_theme_apply), [dikciz_widget_get](command-reference.md#dikciz_widget_get), [dikciz_widget_manage](command-reference.md#dikciz_widget_manage), [dikciz_widget_move](command-reference.md#dikciz_widget_move), [dikciz_widget_resize](command-reference.md#dikciz_widget_resize) |
 | `device.read.v2` | Read device measurements and Do Not Disturb state | Everything device.read permits, plus reading the Do Not Disturb interruption filter and whether notification-policy access is granted, with dikciz_dnd_get. Setting DND is not included; it needs the explicit command.dndSet grant and owner-granted notification-policy access. | [dikciz_audio_devices](command-reference.md#dikciz_audio_devices), [dikciz_camera_capabilities](command-reference.md#dikciz_camera_capabilities), [dikciz_camera_list](command-reference.md#dikciz_camera_list), [dikciz_device_state](command-reference.md#dikciz_device_state), [dikciz_dnd_get](command-reference.md#dikciz_dnd_get) |
@@ -605,6 +607,16 @@ MCP: [`dikciz_app_icon`](command-reference.md#dikciz_app_icon). The linked refer
 | --- | --- | --- |
 | `command.appIcon` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## appShortcuts
+
+Launcher shortcut catalogue via LauncherApps (shortcut-host permission required). Explicit grant or apps.read.v4. Scripts need commandShortcuts.read; HTML widgets and custom apps are denied. Works in safe mode.
+
+MCP: [`dikciz_app_shortcuts`](command-reference.md#dikciz_app_shortcuts). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.appShortcuts` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## assistantLibrary
 
 Discover owner and bundled skills, agents and rules. list returns metadata. loadSkill uses an exact enabled skill name and returns its Markdown, directory and revision. read uses a relative path for exact UTF-8 files. Instructions reload between chat rounds and cannot raise tool permissions.
@@ -878,6 +890,26 @@ MCP: [`dikciz_bluetooth_scan`](command-reference.md#dikciz_bluetooth_scan). The 
 | `command.bluetoothScan` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.bluetoothScan.mode.ble` | mode=ble | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.bluetoothScan.mode.classic` | mode=classic | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## bridgesGet
+
+Read bridge enablement, allowlists, destinations, dormant-holder suspension and inbound counters. Secrets are never returned. Owner-only and non-delegable: the explicit grant below is inert for scoped tokens (denied in the pipeline), and scripts, HTML widgets and custom apps are denied whatever bucket they hold. Works in safe mode.
+
+MCP: [`dikciz_bridges_get`](command-reference.md#dikciz_bridges_get). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.bridgesGet` | All accepted arguments | Inert for scoped tokens: owner-only command, listed for catalogue completeness. |
+
+## bridgesUpdate
+
+Update bridge allowlists/destinations under CAS. Enablement, Tasker secret rotation, plugin revocation, dormant-holder reaffirmation and reset are phone-only owner-UI acts. Owner-only and non-delegable: the explicit grant below is inert for scoped tokens (denied in the pipeline), and scripts, HTML widgets and custom apps are denied whatever bucket they hold. Works in safe mode (disable/reset recovery).
+
+MCP: [`dikciz_bridges_update`](command-reference.md#dikciz_bridges_update). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.bridgesUpdate` | All accepted arguments | Inert for scoped tokens: owner-only command, listed for catalogue completeness. |
 
 ## callAudio
 
@@ -1930,6 +1962,18 @@ MCP: [`dikciz_intent_catalogue`](command-reference.md#dikciz_intent_catalogue). 
 | --- | --- | --- |
 | `command.intentCatalogue` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## intentTyped
+
+Send one explicit-component intent with typed bounded extras; URI grants never forwarded, own-package components refused. Owner-equivalent: explicit grant only; no bundle, and command.intent holders gain nothing. Scripts need commandIntentTyped; HTML widgets and custom apps are denied. Blocked in safe mode.
+
+MCP: [`dikciz_intent_typed`](command-reference.md#dikciz_intent_typed). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.intentTyped` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.intentTyped.kind.activity` | kind = activity | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.intentTyped.kind.broadcast` | kind = broadcast | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## jobCancel
 
 Cancel queued work or request interruption of running work. Cancellation never rolls back side effects or guarantees that Android stopped an operation. Read jobStatus for the final outcome.
@@ -2200,6 +2244,29 @@ MCP: [`dikciz_microphone_stream_stop`](command-reference.md#dikciz_microphone_st
 | --- | --- | --- |
 | `command.microphoneStreamStop` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## museOpen
+
+Launch Muse or share bounded text to its exported handler, with launch fallback reported. Explicit grant only; no bundle. Scripts need commandMuse; HTML widgets and custom apps are denied. Blocked in safe mode. Bridge must be enabled on the phone.
+
+MCP: [`dikciz_muse_open`](command-reference.md#dikciz_muse_open). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.museOpen` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.museOpen.action.launch` | action = launch | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.museOpen.action.shareText` | action = shareText | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.museOpen.action.processText` | action = processText | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## museStatus
+
+Muse presence, launchability and exported share/process-text handlers as verified at runtime. Explicit grant only; no bundle. Scripts need commandMuse; HTML widgets and custom apps are denied. Works in safe mode.
+
+MCP: [`dikciz_muse_status`](command-reference.md#dikciz_muse_status). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.museStatus` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## nativeDataStatus
 
 Discover direct Android data resources, columns, operations and permission state. No UI automation or root.
@@ -2289,6 +2356,16 @@ MCP: [`dikciz_open_automation_setup`](command-reference.md#dikciz_open_automatio
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.openAutomationSetup` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## ownShortcutsPublish
+
+Publish Frecency's own dynamic shortcuts (closed kinds only) or clear them. Owner-only and non-delegable: the explicit grant below is inert for scoped tokens (denied in the pipeline), and scripts, HTML widgets and custom apps are denied whatever bucket they hold. Blocked in safe mode.
+
+MCP: [`dikciz_own_shortcuts_publish`](command-reference.md#dikciz_own_shortcuts_publish). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.ownShortcutsPublish` | All accepted arguments | Inert for scoped tokens: owner-only command, listed for catalogue completeness. |
 
 ## packageInfo
 
@@ -2539,6 +2616,31 @@ MCP: [`dikciz_restart`](command-reference.md#dikciz_restart). The linked referen
 | --- | --- | --- |
 | `command.restart` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## roleRequest
+
+Request the HOME role via the system dialog; other roles open default-apps Settings (role_not_held_by_design). Explicit grant only; no bundle. Scripts need commandRoles; HTML widgets and custom apps are denied. Blocked in safe mode.
+
+MCP: [`dikciz_role_request`](command-reference.md#dikciz_role_request). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.roleRequest` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.roleRequest.role.home` | role = home | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.roleRequest.role.sms` | role = sms | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.roleRequest.role.browser` | role = browser | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.roleRequest.role.dialer` | role = dialer | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.roleRequest.role.assistant` | role = assistant | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## rolesList
+
+Role holder state for home/sms/browser/dialer/assistant. Explicit grant or apps.read.v4. Scripts need commandRoles; HTML widgets and custom apps are denied. Works in safe mode.
+
+MCP: [`dikciz_roles_list`](command-reference.md#dikciz_roles_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.rolesList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## screenshot
 
 Capture a bounded PNG of the launcher.
@@ -2732,6 +2834,39 @@ MCP: [`dikciz_set_text`](command-reference.md#dikciz_set_text). The linked refer
 | --- | --- | --- |
 | `command.setText` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## shareInboxList
+
+List pending received shares with bounded text. Owner-only and non-delegable: the explicit grant below is inert for scoped tokens (denied in the pipeline), and scripts, HTML widgets and custom apps are denied whatever bucket they hold. Blocked in safe mode.
+
+MCP: [`dikciz_share_inbox_list`](command-reference.md#dikciz_share_inbox_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.shareInboxList` | All accepted arguments | Inert for scoped tokens: owner-only command, listed for catalogue completeness. |
+
+## shareInboxManage
+
+Forward, save as note, or discard a received share. Owner-only and non-delegable: the explicit grant below is inert for scoped tokens (denied in the pipeline), and scripts, HTML widgets and custom apps are denied whatever bucket they hold. Blocked in safe mode.
+
+MCP: [`dikciz_share_inbox_manage`](command-reference.md#dikciz_share_inbox_manage). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.shareInboxManage` | All accepted arguments | Inert for scoped tokens: owner-only command, listed for catalogue completeness. |
+| `command.shareInboxManage.action.forward` | action = forward | Inert for scoped tokens: owner-only command, listed for catalogue completeness. |
+| `command.shareInboxManage.action.discard` | action = discard | Inert for scoped tokens: owner-only command, listed for catalogue completeness. |
+| `command.shareInboxManage.action.saveNote` | action = saveNote | Inert for scoped tokens: owner-only command, listed for catalogue completeness. |
+
+## shareSend
+
+Share text/files to an allowlisted destination or the chooser; explicit targets are owner-only. Explicit grant only; no bundle. Scripts need commandShare; HTML widgets and custom apps are denied. Blocked in safe mode. Bridge must be enabled on the phone.
+
+MCP: [`dikciz_share_send`](command-reference.md#dikciz_share_send). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.shareSend` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## shell
 
 Run a command through su by default, or as the launcher app user when root is false.
@@ -2811,6 +2946,26 @@ MCP: [`dikciz_shell_stream_stop`](command-reference.md#dikciz_shell_stream_stop)
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.shellStreamStop` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## shortcutLaunch
+
+Launch one app shortcut, re-checking host permission and hidden authority. Explicit grant or apps.launch.v2. Scripts need commandShortcuts; HTML widgets and custom apps are denied. Blocked in safe mode.
+
+MCP: [`dikciz_shortcut_launch`](command-reference.md#dikciz_shortcut_launch). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.shortcutLaunch` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## shortcutPin
+
+Pin or unpin one app shortcut for this launcher. Explicit grant only; no bundle. Scripts need commandShortcuts; HTML widgets and custom apps are denied. Blocked in safe mode.
+
+MCP: [`dikciz_shortcut_pin`](command-reference.md#dikciz_shortcut_pin). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.shortcutPin` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## simList
 
@@ -3110,6 +3265,36 @@ MCP: [`dikciz_tap`](command-reference.md#dikciz_tap). The linked reference conta
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.tap` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## taskerRun
+
+Run an allowlisted Tasker task by exact name: arbitrary automation. Explicit grant only; no bundle. Scripts need commandTasker; HTML widgets and custom apps are denied. Blocked in safe mode. Outcome is submitted, never delivered.
+
+MCP: [`dikciz_tasker_run`](command-reference.md#dikciz_tasker_run). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.taskerRun` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## termuxRun
+
+Run an argv-only command in Termux under allowlisted roots: arbitrary code execution as the Termux user. Explicit grant only; no bundle. Scripts need commandTermux; HTML widgets and custom apps are denied. Blocked in safe mode. Bridge must be enabled on the phone; pre-enablement holders are suspended until reaffirmed.
+
+MCP: [`dikciz_termux_run`](command-reference.md#dikciz_termux_run). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.termuxRun` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## termuxStatus
+
+Termux bridge posture and recent run registry (metadata only). Explicit grant only; no bundle. Scripts need commandTermux; HTML widgets and custom apps are denied. Works in safe mode.
+
+MCP: [`dikciz_termux_status`](command-reference.md#dikciz_termux_status). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.termuxStatus` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## themeApply
 

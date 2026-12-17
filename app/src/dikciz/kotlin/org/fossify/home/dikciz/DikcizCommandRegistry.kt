@@ -151,6 +151,11 @@ internal object DikcizCommandRegistry {
         "wifiNetworksConfigure" to listOf("action", "security"),
         "customAppMotion" to listOf("action"),
         "customAppLog" to listOf("level"),
+        // T6 bridge discriminators.
+        "intentTyped" to listOf("kind"),
+        "museOpen" to listOf("action"),
+        "roleRequest" to listOf("role"),
+        "shareInboxManage" to listOf("action"),
     )
 
     val CELLS: List<DikcizCommandCell> = listOf(
@@ -791,6 +796,36 @@ internal object DikcizCommandRegistry {
         cell("customAppLog", "level=info", "CUSTOM_APPS", "commandCustomApps", false, true, false, false, "standard", "standard", "custom_apps"),
         cell("customAppLog", "level=warn", "CUSTOM_APPS", "commandCustomApps", false, true, false, false, "standard", "standard", "custom_apps"),
         cell("customAppLog", "level=error", "CUSTOM_APPS", "commandCustomApps", false, true, false, false, "standard", "standard", "custom_apps"),
+        // T6 bridges (design §7). Every bridge cell is denied to
+        // placed content (widget/custom false). Bridge admin and
+        // the share inbox are owner-only with inert script buckets;
+        // the pipeline additionally refuses scoped tokens outright.
+        cell("bridgesGet", "", "BRIDGE.admin", "commandBridges", false, false, true, true, "standard", "standard", "bridgeRun"),
+        cell("bridgesUpdate", "", "BRIDGE.admin", "commandBridges", false, false, true, false, "standard", "standard", "bridgeRun"),
+        cell("termuxStatus", "", "BRIDGE.termux", "commandTermux", false, false, true, true, "standard", "standard", "dataRead"),
+        cell("termuxRun", "", "BRIDGE.termux", "commandTermux", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("taskerRun", "", "BRIDGE.tasker", "commandTasker", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("museStatus", "", "BRIDGE.muse", "commandMuse", false, false, true, true, "standard", "standard", "dataRead"),
+        cell("museOpen", "action=launch", "BRIDGE.muse", "commandMuse", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("museOpen", "action=shareText", "BRIDGE.muse", "commandMuse", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("museOpen", "action=processText", "BRIDGE.muse", "commandMuse", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("rolesList", "", "BRIDGE.roles", "commandRoles", false, false, true, true, "standard", "standard", "dataRead"),
+        cell("roleRequest", "role=home", "BRIDGE.roles", "commandRoles", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("roleRequest", "role=sms", "BRIDGE.roles", "commandRoles", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("roleRequest", "role=browser", "BRIDGE.roles", "commandRoles", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("roleRequest", "role=dialer", "BRIDGE.roles", "commandRoles", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("roleRequest", "role=assistant", "BRIDGE.roles", "commandRoles", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("appShortcuts", "", "BRIDGE.shortcuts", "commandShortcuts.read", false, false, true, true, "standard", "standard", "dataRead"),
+        cell("shortcutLaunch", "", "BRIDGE.shortcuts", "commandShortcuts", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("shortcutPin", "", "BRIDGE.shortcuts", "commandShortcuts", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("ownShortcutsPublish", "", "BRIDGE.shortcuts", "commandBridges", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("shareSend", "", "BRIDGE.share", "commandShare", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("shareInboxList", "", "BRIDGE.share", "commandShareInbox", false, false, false, true, "standard", "standard", "bridgeRun"),
+        cell("shareInboxManage", "action=forward", "BRIDGE.share", "commandShareInbox", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("shareInboxManage", "action=discard", "BRIDGE.share", "commandShareInbox", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("shareInboxManage", "action=saveNote", "BRIDGE.share", "commandShareInbox", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("intentTyped", "kind=activity", "BRIDGE.intent", "commandIntentTyped", false, false, false, false, "standard", "standard", "bridgeRun"),
+        cell("intentTyped", "kind=broadcast", "BRIDGE.intent", "commandIntentTyped", false, false, false, false, "standard", "standard", "bridgeRun"),
     )
 
     private val byType: Map<String, List<DikcizCommandCell>> = CELLS.groupBy(DikcizCommandCell::type)

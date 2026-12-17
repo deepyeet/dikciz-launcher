@@ -372,6 +372,21 @@ internal enum class DikcizAutomationActionCapability(
     // The bucket exists so the registry classification is explicit
     // and any persisted grant is recognised, never honoured.
     CommandPolicy("commandPolicy"),
+    // T6 bridge buckets. Each bridge is its own grant so no
+    // existing script grant widens to Termux/Tasker/Muse/share/
+    // typed intents (G1). commandBridges and commandShareInbox
+    // are deliberately inert: bridge administration and the
+    // received-share inbox are owner-only and non-delegable.
+    CommandTermux("commandTermux"),
+    CommandTasker("commandTasker"),
+    CommandMuse("commandMuse"),
+    CommandShare("commandShare"),
+    CommandIntentTyped("commandIntentTyped"),
+    CommandRoles("commandRoles"),
+    CommandShortcutsRead("commandShortcuts.read"),
+    CommandShortcuts("commandShortcuts"),
+    CommandBridges("commandBridges"),
+    CommandShareInbox("commandShareInbox"),
     // T4 automation actions (script-returned / dispatch).
     SwitchProfile("switchProfile"),
     ActivateMode("activateMode"),
