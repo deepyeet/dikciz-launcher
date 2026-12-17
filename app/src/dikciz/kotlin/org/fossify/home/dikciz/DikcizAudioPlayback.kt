@@ -50,8 +50,11 @@ internal object DikcizAudioPlayback {
     private var logger: DikcizLogger? = null
     private var expiry: Runnable? = null
     private var record = JSONObject().put(KEY_STATE, STATE_IDLE)
-    private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+    // Lazy for the same unit-test class-init reason as handler above.
+    private val attributes by lazy {
+        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+    }
 
     fun execute(context: Context, log: DikcizLogger, request: JSONObject): JSONObject {
         check(Looper.myLooper() == Looper.getMainLooper())
