@@ -119,8 +119,13 @@ internal object DikcizCommandJobs {
         val command = JSONObject(request.getJSONObject(KEY_COMMAND).toString()).apply { remove("requestId") }
         if (autoRequestPermissions && !command.has(DikcizPermissionRequests.KEY_AUTO_REQUEST)) command.put(DikcizPermissionRequests.KEY_AUTO_REQUEST, true)
         // N1: inner command checked under the originating actor at
-        // submission and again at execution below.
-        DikcizActorPipeline.requireCommand(origin, command.getString("type"), command)
+        // submission and again at execution below. Submission probes
+        // policy; execution is the committing check, so rate limits
+        // and confirmations are never consumed twice.
+        DikcizActorPipeline.requireCommand(
+            origin, command.getString("type"), command,
+            recordAudit = false, policyMode = DikcizPolicy.Mode.PROBE,
+        )
         if (readOnly) DikcizMcpControlPlane.requireReadOnlyCommand(command.getString("type"), command)
         val digest = MessageDigest.getInstance("SHA-256").digest(canonical(command).toString().toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }

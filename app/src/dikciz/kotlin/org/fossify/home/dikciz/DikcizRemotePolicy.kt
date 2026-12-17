@@ -300,6 +300,11 @@ internal object DikcizRemotePolicy {
 
     private fun permitsSingle(access: DikcizRemoteAccess, type: String, request: JSONObject?): Boolean {
         if (access.isOwner) return true
+        // T5: policy authoring is owner-only. Explicit
+        // command.policy* grants are inert for scoped tokens (and
+        // hidden from their catalogue): a token that could rewrite
+        // policy could remove restrictions on itself.
+        if (type in DikcizPolicy.TYPES) return false
         val tool = DikcizMcpControlPlane.toolNameForCommand(type) ?: return false
         if (tool == "dikciz_restart") {
             // Safe-mode entry is its own explicit grant, separate from a

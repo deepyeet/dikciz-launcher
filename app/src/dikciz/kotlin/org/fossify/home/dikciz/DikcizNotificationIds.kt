@@ -23,6 +23,7 @@ internal object DikcizNotificationIds {
     const val PACKAGE_UPDATE = 7402
     const val CONTROL_PLANE_KEEPALIVE = 7403
     const val KEEP_AWAKE = 7317
+    const val POLICY_CONFIRMATION = 7318
 
     /** Permission-request notifications: base plus requirement ordinal. */
     const val PERMISSION_REQUEST_BASE = 7500
@@ -44,6 +45,7 @@ internal object DikcizNotificationIds {
         PACKAGE_UPDATE,
         CONTROL_PLANE_KEEPALIVE,
         KEEP_AWAKE,
+        POLICY_CONFIRMATION,
     )
 
     /** Stable per-key ID inside the reserved dynamic range. */

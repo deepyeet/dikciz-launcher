@@ -495,6 +495,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             showStorageAccessRequirement()
             startControlPlanesIfNeeded()
             openRequestedDeviceAccessSetup()
+            openRequestedPolicyConfirmation()
             return
         }
         if (homeConfiguration == null && isLauncherHomeIntent()) {
@@ -510,6 +511,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
         }
         openRequestedDeviceAccessSetup()
+        openRequestedPolicyConfirmation()
     }
 
     override fun onResume() {
@@ -542,12 +544,155 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             showStorageAccessRequirement()
             startControlPlanesIfNeeded()
             openRequestedDeviceAccessSetup()
+            openRequestedPolicyConfirmation()
             return
         }
         reloadConfiguration(true, isLifecycleReload = true)
         refreshDock()
         startLauncherServicesIfReady()
         openRequestedDeviceAccessSetup()
+        openRequestedPolicyConfirmation()
+    }
+
+    private fun openRequestedPolicyConfirmation() {
+        val confirmationId =
+            intent.getStringExtra(DikcizPolicy.EXTRA_CONFIRMATION_ID) ?: return
+        intent.removeExtra(DikcizPolicy.EXTRA_CONFIRMATION_ID)
+        mainHandler.post {
+            if (!isFinishing && !isDestroyed) {
+                showPolicySettings(focusConfirmationId = confirmationId)
+            }
+        }
+    }
+
+    /**
+     * Owner policy surface (T5): state, degraded warning, pending
+     * confirmations with approve/deny, and the phone-only emergency
+     * disable toggle. Rule authoring itself is via dikciz_policy_*
+     * owner tools; this dialog is the recovery/confirmation path
+     * and works in safe mode.
+     */
+    private fun showPolicySettings(focusConfirmationId: String? = null) {
+        DikcizPolicy.attach(applicationContext)
+        val state = DikcizPolicy.policyGet()
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
+            val degraded = state.optBoolean("degraded")
+            addView(TextView(this@DikcizHomeActivity).apply {
+                text = buildString {
+                    append("Rules: ").append(state.optInt("ruleCount"))
+                    append("\nRevision: ").append(state.optString("revision"))
+                    if (state.optBoolean("emergencyDisabled")) {
+                        append("\nEmergency disable is ON: policy is not enforced.")
+                    }
+                    if (degraded) {
+                        append("\nDEGRADED: ")
+                        append(state.optString("degradedReason"))
+                        append("\nMutating calls may be denied until repaired.")
+                    }
+                }
+                contentDescription = text
+            })
+            val pending = state.optJSONArray("pendingConfirmations")
+            if (pending != null) {
+                for (index in 0 until pending.length()) {
+                    val record = pending.optJSONObject(index) ?: continue
+                    if (record.optString("status") != "pending") continue
+                    val id = record.optString("id")
+                    addView(TextView(this@DikcizHomeActivity).apply {
+                        text = "Confirmation required: " +
+                            record.optString("summary") +
+                            if (id == focusConfirmationId) " (opened from notification)" else ""
+                        contentDescription = text
+                    })
+                    addView(Button(this@DikcizHomeActivity).apply {
+                        text = "Approve once"
+                        contentDescription = text
+                        setOnClickListener {
+                            runCatching {
+                                DikcizPolicy.execute(
+                                    applicationContext,
+                                    DikcizPolicy.TYPE_CONFIRM,
+                                    JSONObject()
+                                        .put("confirmationId", id)
+                                        .put("decision", "approve"),
+                                    DikcizActor.ownerUi("policy"),
+                                )
+                            }
+                            showPolicySettings()
+                        }
+                        registerAutomationView(
+                            SEMANTIC_POLICY_CONFIRM_PREFIX + id + ":approve", this,
+                        )
+                    })
+                    addView(Button(this@DikcizHomeActivity).apply {
+                        text = "Deny"
+                        contentDescription = text
+                        setOnClickListener {
+                            runCatching {
+                                DikcizPolicy.execute(
+                                    applicationContext,
+                                    DikcizPolicy.TYPE_CONFIRM,
+                                    JSONObject()
+                                        .put("confirmationId", id)
+                                        .put("decision", "deny"),
+                                    DikcizActor.ownerUi("policy"),
+                                )
+                            }
+                            showPolicySettings()
+                        }
+                        registerAutomationView(
+                            SEMANTIC_POLICY_CONFIRM_PREFIX + id + ":deny", this,
+                        )
+                    })
+                }
+            }
+            addView(Button(this@DikcizHomeActivity).apply {
+                text = if (state.optBoolean("emergencyDisabled")) {
+                    "Re-enable policy enforcement"
+                } else {
+                    "Emergency disable policy"
+                }
+                contentDescription = text
+                setOnClickListener {
+                    val document = JSONObject(
+                        state.optJSONObject("document")?.toString() ?: "{}",
+                    )
+                    document.put(
+                        "emergencyDisabled",
+                        !state.optBoolean("emergencyDisabled"),
+                    )
+                    runCatching {
+                        DikcizPolicy.execute(
+                            applicationContext,
+                            DikcizPolicy.TYPE_UPDATE,
+                            JSONObject()
+                                .put("document", document)
+                                .put(
+                                    "expectedRevision",
+                                    state.optString("revision"),
+                                ),
+                            DikcizActor.ownerUi("policy"),
+                        )
+                    }.onFailure { exception ->
+                        Toast.makeText(
+                            this@DikcizHomeActivity,
+                            exception.message ?: "Policy update failed",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                    showPolicySettings()
+                }
+                registerAutomationView(SEMANTIC_POLICY_EMERGENCY_TOGGLE, this)
+            })
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Policy")
+            .setView(form)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        showActiveDialog(dialog)
     }
 
     private fun openRequestedDeviceAccessSetup() {
@@ -2059,6 +2204,32 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun onAgentCardAction(cardId: String, actionId: String) {
         if (isSafeMode) return
         val action = DikcizAgentCards.ownerAct(this, cardId, actionId) ?: return
+        // T5: agent-authored card actions pass policy as ownerUi.
+        val policyType = when (action.optString("kind")) {
+            "openPage" -> "selectPage"
+            "launchApp" -> "launchApp"
+            "openUrl" -> "intent"
+            else -> null
+        }
+        if (policyType != null) {
+            try {
+                DikcizPolicy.requireCommandTarget(
+                    DikcizActor.ownerUi("agentCard"),
+                    policyType,
+                    JSONObject()
+                        .put("pageId", action.optString("pageId"))
+                        .put("component", action.optString("component"))
+                        .put("action", "android.intent.action.VIEW"),
+                    safeMode = isSafeMode,
+                )
+            } catch (exception: DikcizAutomationRequestException) {
+                Toast.makeText(
+                    this, exception.message ?: "Blocked by policy",
+                    Toast.LENGTH_SHORT,
+                ).show()
+                return
+            }
+        }
         when (action.optString("kind")) {
             "openPage" -> {
                 val pageId = action.optString("pageId")
@@ -6018,15 +6189,25 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         DikcizLayoutApply.validate(command.request)
         val operations = command.request.getJSONArray("operations")
         val actor = command.actor
+        val dryRun = command.request.optBoolean("dryRun", false)
         if (actor != null) {
             for (index in 0 until operations.length()) {
                 val (innerType, innerRequest) =
                     DikcizLayoutApply.innerCommand(operations.getJSONObject(index))
-                DikcizActorPipeline.requireCommand(actor, innerType, innerRequest)
+                // Dry-run previews probe inner policy; a real apply
+                // commits per distinct inner operation.
+                DikcizActorPipeline.requireCommand(
+                    actor, innerType, innerRequest,
+                    recordAudit = !dryRun,
+                    policyMode = if (dryRun) {
+                        DikcizPolicy.Mode.PROBE
+                    } else {
+                        DikcizPolicy.Mode.EXECUTE
+                    },
+                )
             }
         }
         val expectedRevision = command.request.getString("expectedConfigRevision")
-        val dryRun = command.request.optBoolean("dryRun", false)
         return homeConfigStore.withConfigurationLock {
             // Dry-run writes nothing: loadOrCreate can create the
             // starter configuration and migrate/save, so a dry run
@@ -10972,6 +11153,24 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             val provider = configuration?.searchProviders
                 ?.provider(result.providerId)
             if (configuration != null && provider != null) {
+                // T5: provider execute is a configured action; policy
+                // applies as ownerUi (query text never enters policy).
+                val policyDenied = try {
+                    DikcizPolicy.requireCommandTarget(
+                        DikcizActor.ownerUi("drawer"),
+                        "searchProviderExecute",
+                        JSONObject().put("providerId", result.providerId),
+                        safeMode = isSafeMode,
+                    )
+                    false
+                } catch (exception: DikcizAutomationRequestException) {
+                    Toast.makeText(
+                        this, exception.message ?: "Blocked by policy",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    true
+                }
+                if (!policyDenied) {
                 val outcome = DikcizSearchProviders.execute(
                     applicationContext,
                     provider,
@@ -10995,6 +11194,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         this, "Search result unavailable",
                         Toast.LENGTH_SHORT,
                     ).show()
+                }
                 }
             }
         }
@@ -11478,6 +11678,45 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         action: DikcizGestureAction,
     ) {
         val configuration = homeConfiguration ?: return
+        // T5: gesture mappings are config-authored actions, so they
+        // pass policy as the gesture actor (policy-only: the grant
+        // layer for gestures is the pin/activation checks below).
+        // OpenDrawer/OpenSearch are owner-touch navigation with no
+        // command type and are not policy-gated, like tile taps.
+        val policyType = when (action.kind) {
+            DikcizGestureActionKind.SelectPage -> "selectPage"
+            DikcizGestureActionKind.SwitchProfile -> "profileSwitch"
+            DikcizGestureActionKind.LaunchApp -> "launchApp"
+            DikcizGestureActionKind.ToggleDnd -> "dndSet"
+            DikcizGestureActionKind.RunScript -> "automationTrigger"
+            DikcizGestureActionKind.ActivateContextMode ->
+                "contextModeActivate"
+            else -> null
+        }
+        if (policyType != null) {
+            try {
+                DikcizPolicy.requireCommandTarget(
+                    DikcizActor(
+                        DikcizActorKind.Gesture, gesture.persistedValue,
+                    ),
+                    policyType,
+                    JSONObject().apply {
+                        action.pageId?.let { put("pageId", it) }
+                        action.profileId?.let { put("profileId", it) }
+                        action.modeId?.let { put("modeId", it) }
+                        action.scriptId?.let { put("scriptId", it) }
+                        action.component?.let { put("component", it) }
+                    },
+                    safeMode = isSafeMode,
+                )
+            } catch (exception: DikcizAutomationRequestException) {
+                Toast.makeText(
+                    this, exception.message ?: "Blocked by policy",
+                    Toast.LENGTH_SHORT,
+                ).show()
+                return
+            }
+        }
         when (action.kind) {
             DikcizGestureActionKind.None -> Unit
             DikcizGestureActionKind.OpenDrawer ->
@@ -11663,6 +11902,20 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             else -> return
         }
         if (targetModeId == configuration.contextModes.activeModeId) return
+        // T5: system trigger activation passes policy as the system
+        // actor; a denial skips this evaluation (audited, coalesced).
+        try {
+            DikcizPolicy.requireCommandTarget(
+                DikcizActor.system("contextModes:$reason"),
+                "contextModeActivate",
+                JSONObject().apply {
+                    targetModeId?.let { put("modeId", it) }
+                },
+                safeMode = isSafeMode,
+            )
+        } catch (_: DikcizAutomationRequestException) {
+            return
+        }
         var plan: DikcizModeActivationPlan? = null
         val command = DikcizAutomationCommand(
             DikcizAutomationControlPlane.TYPE_CONTEXT_MODE_ACTIVATE,
@@ -12804,6 +13057,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 contentDescription = text
                 setOnClickListener { showControlPortsSettings() }
                 registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_CONTROL_PORTS, this)
+            })
+            addView(Button(this@DikcizHomeActivity).apply {
+                text = "Policy"
+                contentDescription = text
+                setOnClickListener { showPolicySettings() }
+                registerAutomationView(SEMANTIC_SETTINGS_POLICY, this)
             })
             if (
                 DikcizAutomationCapability.ClipboardMetadata in capabilities ||
@@ -18196,6 +18455,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val SEMANTIC_SETTINGS_AUTOMATION_OPEN_NOTIFICATION_POLICY =
             "${SEMANTIC_SETTINGS_AUTOMATION_ACCESS_PREFIX}open-notification-policy"
         const val SEMANTIC_SETTINGS_AUTOMATION_CONTROL_PORTS = "settings:automation:control-ports"
+        const val SEMANTIC_SETTINGS_POLICY = "settings:policy"
+        const val SEMANTIC_POLICY_EMERGENCY_TOGGLE = "policy:emergency-toggle"
+        const val SEMANTIC_POLICY_CONFIRM_PREFIX = "policy:confirm:"
         const val SEMANTIC_CONTROL_PORTS_PREFIX = "control-ports:"
         const val SEMANTIC_CONTROL_PORTS_CLOSE = "${SEMANTIC_CONTROL_PORTS_PREFIX}close"
         const val SEMANTIC_CONTROL_PORTS_KEEPALIVE = "${SEMANTIC_CONTROL_PORTS_PREFIX}keepalive"

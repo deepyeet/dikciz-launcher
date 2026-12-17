@@ -70,6 +70,8 @@ internal object DikcizAuditProjection {
         "sessionId", "leaseId", "previewId", "sha256", "semanticId",
         "sourceWidgetAddress", "requirement", "dockMode", "pageIndicatorMode",
         "sensorType", "conditionField", "conditionOperator",
+        "expectedRevision", "confirmationId", "decision", "commandType",
+        "actorKind", "recordDryRun",
     )
     /** Allowlisted keys whose string values are enum/ID-like, never free text. */
     private val STRING_SCALARS = setOf(
@@ -83,6 +85,8 @@ internal object DikcizAuditProjection {
         "sessionId", "leaseId", "previewId", "sha256", "semanticId",
         "sourceWidgetAddress", "requirement", "dockMode", "pageIndicatorMode",
         "sensorType", "conditionField", "conditionOperator",
+        "expectedRevision", "confirmationId", "decision", "commandType",
+        "actorKind",
     )
     private val ACTIVITY_READ_ONLY = setOf("command", "actor", "outcome")
     private val NESTED_COMMAND_FIELDS = setOf("command")
@@ -335,6 +339,10 @@ internal object DikcizAuditChain {
         "remote_auth_required",
         "undo_privilege_denied",
         "revision_conflict",
+        // T5 policy denials coalesce like other denial classes:
+        // first in the minute window chains, repeats aggregate.
+        DikcizPolicy.ERROR_DENIED,
+        DikcizPolicy.ERROR_REQUIREMENT,
     )
 }
 
@@ -344,6 +352,8 @@ internal object DikcizAuditContext {
         val activityId: String,
         val commandType: String,
         var authorizedBy: String? = null,
+        /** T5 policy commit keys already applied in this execution. */
+        val policyCommits: MutableSet<String> = mutableSetOf(),
     )
 
     private val current = ThreadLocal<Frame?>()
@@ -1111,6 +1121,32 @@ internal object DikcizAudit {
                 markOpsApplied(id)
             }
         }
+    }
+
+    /**
+     * Record a policy denial. When the denial is the traced
+     * command itself, the trace row already carries the code, so
+     * nothing extra is written. Inner-command and automation-action
+     * denials get their own coalesced row linked to the parent.
+     * The message (rule id/reason) is not stored: audit rows carry
+     * codes and digests, never free text.
+     */
+    fun recordPolicyDenial(
+        actor: DikcizActor,
+        target: String,
+        code: String,
+        @Suppress("UNUSED_PARAMETER") message: String,
+    ) {
+        if (!available()) return
+        val frame = DikcizAuditContext.current()
+        if (frame != null && frame.commandType == target) return
+        val id = "policy:" + UUID.randomUUID().toString()
+        val now = System.currentTimeMillis()
+        intent(
+            id, actor.effective.label, target, JSONObject(),
+            frame?.activityId ?: actor.parent, true, now,
+        )
+        finalise(id, "rejected", true, code, null, 0, now)
     }
 
     /** Append a finalised system audit row (undo recovery, etc.). */

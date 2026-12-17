@@ -1045,6 +1045,13 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
                 if (target == current.contextModes.activeModeId) {
                     return@withConfigurationLock
                 }
+                // T5: system trigger activation passes policy as the
+                // system actor; denial aborts this evaluation.
+                DikcizPolicy.requireCommandTarget(
+                    DikcizActor.system("contextModes"),
+                    "contextModeActivate",
+                    JSONObject().apply { target?.let { put("modeId", it) } },
+                )
                 // System trigger evaluator: DND portion applies
                 // only for owner-pinned mode documents.
                 val computed = DikcizContextModeActivation.plan(

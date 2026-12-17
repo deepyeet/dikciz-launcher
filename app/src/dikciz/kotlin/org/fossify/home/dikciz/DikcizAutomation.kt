@@ -366,6 +366,12 @@ internal enum class DikcizAutomationActionCapability(
     // T4 feed epoch: profileChanged/contextModeChanged journal
     // reads; commandChangeFeed (T2 epoch) never sees them.
     CommandChangeFeedT4("commandChangeFeedT4"),
+    // T5 policy bucket. Deliberately inert: policy authoring is
+    // owner-only and cannot be delegated to scripts (a script that
+    // could rewrite policy could remove restrictions on itself).
+    // The bucket exists so the registry classification is explicit
+    // and any persisted grant is recognised, never honoured.
+    CommandPolicy("commandPolicy"),
     // T4 automation actions (script-returned / dispatch).
     SwitchProfile("switchProfile"),
     ActivateMode("activateMode"),

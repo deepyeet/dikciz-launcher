@@ -615,6 +615,93 @@ internal object DikcizStateSnapshot {
         return record
     }
 
+    // ---- policy support (T5) ----------------------------------------
+
+    /** Current config structural revision, or null when unreadable. */
+    fun currentConfigStructuralRevision(context: Context): String? {
+        val store = HomeConfigStore(context)
+        val document = runCatching {
+            if (!store.hasSharedStorageAccess()) null
+            else store.configurationDocument(store.loadOrCreate())
+        }.getOrNull() ?: return null
+        return DikcizCanonicalJson.structuralRevision(document)
+    }
+
+    /**
+     * Whether [actor] captured a snapshot within [withinSeconds]
+     * whose relevant sections were actually available (R7): an
+     * empty or grant-blocked snapshot never satisfies a policy
+     * snapshot requirement. Layout/config families need the
+     * launcher section with a config revision equal to the current
+     * structural revision (captured after the last structural
+     * change); notification families need notifications available;
+     * device families need the device section; input/UI families
+     * need a known foreground or the device section; anything else
+     * needs at least one available section. Same actor only (owner
+     * partition for owner kinds).
+     */
+    fun recentForPolicy(
+        context: Context,
+        actor: DikcizActor,
+        withinSeconds: Int,
+        family: String?,
+        nowMilliseconds: Long,
+    ): Boolean {
+        val dir = directory(context)
+        val files = dir.listFiles { file -> file.name.endsWith(".json") }
+            ?: return false
+        val partition = partitionOf(
+            actor.effective.kind.label, actor.effective.label,
+        )
+        val currentRevision = currentConfigStructuralRevision(context)
+        return files.any { file ->
+            if (file.length() > MAXIMUM_SNAPSHOT_BYTES) return@any false
+            val record = runCatching { JSONObject(file.readText()) }
+                .getOrNull() ?: return@any false
+            val at = record.optLong("at", 0)
+            if (at <= 0 || nowMilliseconds - at > withinSeconds * 1000L) {
+                return@any false
+            }
+            if (partitionOf(
+                    record.optString("actorKind"), record.optString("actor"),
+                ) != partition
+            ) {
+                return@any false
+            }
+            val sections = record.optJSONObject("sections")
+                ?: return@any false
+            sectionSatisfies(sections, family, currentRevision)
+        }
+    }
+
+    private fun sectionSatisfies(
+        sections: JSONObject,
+        family: String?,
+        currentRevision: String?,
+    ): Boolean {
+        fun available(name: String): JSONObject? =
+            sections.optJSONObject(name)?.takeIf {
+                it.optBoolean("available", true)
+            }
+        return when (family) {
+            "layoutMutation", "config", "customApps", "custom_apps" -> {
+                val launcher = available("launcher") ?: return false
+                val revision = launcher.optString("configRevision")
+                revision.isNotEmpty() && revision == currentRevision
+            }
+            "notificationAct" -> available("notifications") != null
+            "deviceControl", "device_control", "dataRead" ->
+                available("device") != null
+            "inputInjection", "uiControl", "ui_control" -> {
+                val foreground = sections.optJSONObject("foreground")
+                (foreground != null &&
+                    foreground.optString("package").isNotEmpty()) ||
+                    available("device") != null
+            }
+            else -> SECTIONS.any { available(it) != null }
+        }
+    }
+
     // ---- diff ------------------------------------------------------
 
     private fun diff(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject {

@@ -84,8 +84,12 @@ internal data class DikcizActor(
 
 /**
  * The single authorization pipeline: classification cell -> grant/token
- * rules -> read-only -> safe mode. Policy-DSL evaluation (T5) slots in
- * after safe mode; until then no policy layer exists to skip.
+ * rules -> read-only -> safe mode -> policy (T5, restrict-only).
+ * Policy can only deny a call the earlier layers authorized; it has
+ * no path to widen a grant. Probes ([allowsCommand]/[allowsAction])
+ * evaluate policy in PROBE mode: no commits, no confirmations, no
+ * audit. Execution checks commit rate/confirmation/dry-run state at
+ * most once per execution via the audit frame.
  *
  * Wrapper rule N1: any command carrying another command/action/operation
  * re-runs this pipeline for each inner type at execution time with the
@@ -101,6 +105,8 @@ internal object DikcizActorPipeline {
         request: JSONObject?,
         safeMode: Boolean = false,
         recordAudit: Boolean = true,
+        policyMode: DikcizPolicy.Mode =
+            if (recordAudit) DikcizPolicy.Mode.EXECUTE else DikcizPolicy.Mode.PROBE,
     ): DikcizCommandCell? {
         val effective = actor.effective
         // autoRequestPermissions prompts the owner: placed content and
@@ -119,10 +125,28 @@ internal object DikcizActorPipeline {
         if (safeMode && cell?.safeModeAllowed != true && type != "tap") {
             throw denied(type, "safe mode blocks this operation")
         }
+        // Policy authoring is owner-only and cannot be delegated:
+        // explicit command.policy* grants and the commandPolicy
+        // script bucket are inert, because a scoped holder rewriting
+        // policy could remove restrictions on itself (widening in
+        // effect). Confirmation is phone-UI only.
+        if (type in DikcizPolicy.TYPES &&
+            effective.kind !in setOf(
+                DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken,
+            )
+        ) {
+            throw denied(type, "policy commands are owner-only")
+        }
+        if (type == DikcizPolicy.TYPE_CONFIRM &&
+            effective.kind != DikcizActorKind.OwnerUi
+        ) {
+            throw denied(type, "policy confirmation is phone-UI only")
+        }
         when (effective.kind) {
             DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken -> {
                 effective.access?.requireCommand(type, request)
                 if (effective.readOnly) requireReadOnlyCell(type, cell)
+                enforcePolicy(actor, type, request, cell, safeMode, policyMode)
                 if (recordAudit) recordAuthorized(effective, type, request, cell)
                 return cell
             }
@@ -130,6 +154,7 @@ internal object DikcizActorPipeline {
                 val access = effective.access ?: throw denied(type, "scoped token actor has no access")
                 access.requireCommand(type, request)
                 if (effective.readOnly) requireReadOnlyCell(type, cell)
+                enforcePolicy(actor, type, request, cell, safeMode, policyMode)
                 if (recordAudit) recordAuthorized(effective, type, request, cell)
                 return cell
             }
@@ -173,7 +198,10 @@ internal object DikcizActorPipeline {
             // originating actor.
             else -> false
         }
-        if (allowed && recordAudit) recordAuthorized(effective, type, request, required)
+        if (allowed) {
+            enforcePolicy(actor, type, request, required, safeMode, policyMode)
+            if (recordAudit) recordAuthorized(effective, type, request, required)
+        }
         if (!allowed) {
             val grant = required.scriptGrant
             throw denied(
@@ -194,9 +222,38 @@ internal object DikcizActorPipeline {
         type: String,
         request: JSONObject?,
         safeMode: Boolean = false,
-    ): DikcizCommandCell? = requireCommand(actor, type, request, safeMode)
+        policyMode: DikcizPolicy.Mode = DikcizPolicy.Mode.EXECUTE,
+    ): DikcizCommandCell? =
+        requireCommand(actor, type, request, safeMode, policyMode = policyMode)
 
-    fun requireAction(actor: DikcizActor, action: DikcizLuaAutomationAction): DikcizActionCell {
+    private fun enforcePolicy(
+        actor: DikcizActor,
+        type: String,
+        request: JSONObject?,
+        cell: DikcizCommandCell?,
+        safeMode: Boolean,
+        policyMode: DikcizPolicy.Mode,
+    ) {
+        DikcizPolicy.enforce(
+            DikcizPolicy.Call(
+                actor = actor,
+                commandType = type,
+                action = null,
+                request = request,
+                readOnly = cell?.readOnly ?: false,
+                family = cell?.policyFamily,
+                selectors = DikcizCommandRegistry.selectors(type, request),
+                safeMode = safeMode,
+            ),
+            policyMode,
+        )
+    }
+
+    fun requireAction(
+        actor: DikcizActor,
+        action: DikcizLuaAutomationAction,
+        policyMode: DikcizPolicy.Mode = DikcizPolicy.Mode.EXECUTE,
+    ): DikcizActionCell {
         val cell = DikcizActionRegistry.cellFor(action)
             ?: throw denied(DikcizAutomationActionDocument.type(action), "unclassified automation action")
         val effective = actor.effective
@@ -227,6 +284,20 @@ internal object DikcizActorPipeline {
         if (!allowed) {
             throw denied(cell.action, "actor ${effective.label} may not run action ${cell.action} (${cell.bucket})")
         }
+        DikcizPolicy.enforce(
+            DikcizPolicy.Call(
+                actor = actor,
+                commandType = null,
+                action = cell.action,
+                request = cell.remoteRequest(action)
+                    .put("discriminator", cell.discriminator ?: JSONObject.NULL),
+                readOnly = false,
+                family = cell.policyFamily,
+                selectors = emptyMap(),
+                safeMode = DikcizRuntimeState.safeMode == true,
+            ),
+            policyMode,
+        )
         return cell
     }
 
@@ -246,7 +317,7 @@ internal object DikcizActorPipeline {
     }
 
     fun allowsAction(actor: DikcizActor, action: DikcizLuaAutomationAction): Boolean = try {
-        requireAction(actor, action)
+        requireAction(actor, action, DikcizPolicy.Mode.PROBE)
         true
     } catch (_: DikcizAutomationRequestException) {
         false

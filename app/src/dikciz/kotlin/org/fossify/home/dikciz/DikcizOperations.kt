@@ -40,6 +40,7 @@ internal object DikcizOperations {
         DikcizAudit.attach(context)
         DikcizUndo.attach(context.filesDir)
         DikcizPresence.attach(context)
+        DikcizPolicy.attach(context)
         if (DikcizAudit.available()) {
             // R5 reconciliation replaces the blind running-row update:
             // audit-finalised outcomes apply first, crashed commands

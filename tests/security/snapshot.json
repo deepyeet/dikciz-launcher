@@ -6134,6 +6134,71 @@
    "widgetAllowed": false
   },
   {
+   "bucket": "POLICY",
+   "customAppAllowed": false,
+   "policyFamily": "policy",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPolicy",
+   "type": "policyConfirm",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "POLICY",
+   "customAppAllowed": false,
+   "policyFamily": "policy",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPolicy",
+   "type": "policyGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "POLICY",
+   "customAppAllowed": false,
+   "policyFamily": "policy",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPolicy",
+   "type": "policySimulate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "POLICY",
+   "customAppAllowed": false,
+   "policyFamily": "policy",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPolicy",
+   "type": "policyUpdate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "POLICY",
+   "customAppAllowed": false,
+   "policyFamily": "policy",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandPolicy",
+   "type": "policyValidate",
+   "widgetAllowed": false
+  },
+  {
    "bucket": "DATA_READ.presence",
    "customAppAllowed": false,
    "policyFamily": "dataRead",
@@ -9308,6 +9373,23 @@
    "command.pageManage.action.rename",
    "command.pageManage.action.setHome"
   ],
+  "policyConfirm": [
+   "command.policyConfirm",
+   "command.policyConfirm.decision.approve",
+   "command.policyConfirm.decision.deny"
+  ],
+  "policyGet": [
+   "command.policyGet"
+  ],
+  "policySimulate": [
+   "command.policySimulate"
+  ],
+  "policyUpdate": [
+   "command.policyUpdate"
+  ],
+  "policyValidate": [
+   "command.policyValidate"
+  ],
   "presenceGet": [
    "command.presenceGet"
   ],
@@ -10987,6 +11069,12 @@
     "move",
     "lock",
     "setHome"
+   ]
+  },
+  "dikciz_policy_confirm": {
+   "decision": [
+    "approve",
+    "deny"
    ]
   },
   "dikciz_provider_manage": {
@@ -16920,6 +17008,143 @@
    },
    "required": [
     "action"
+   ],
+   "type": "object"
+  },
+  "dikciz_policy_confirm": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "confirmationId": {
+     "description": "Pending confirmation id.",
+     "maxLength": 64,
+     "type": "string"
+    },
+    "decision": {
+     "description": "approve or deny.",
+     "enum": [
+      "approve",
+      "deny"
+     ],
+     "type": "string"
+    }
+   },
+   "required": [
+    "confirmationId",
+    "decision"
+   ],
+   "type": "object"
+  },
+  "dikciz_policy_get": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_policy_simulate": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "description": "Automation action to simulate.",
+     "maxLength": 80,
+     "type": "string"
+    },
+    "actorId": {
+     "description": "Actor id to simulate as.",
+     "maxLength": 128,
+     "type": "string"
+    },
+    "actorKind": {
+     "description": "Actor kind to simulate as (closed enum); default caller.",
+     "maxLength": 40,
+     "type": "string"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "commandType": {
+     "description": "Command type to simulate.",
+     "maxLength": 80,
+     "type": "string"
+    },
+    "contextOverrides": {
+     "description": "Hypothetical context: minutesOfDay, dayOfWeek, screenOn, keyguardLocked, phoneInHand, foregroundPackage, activeProfileId, activeContextModeId, charging, batteryPercent, safeMode.",
+     "type": "object"
+    },
+    "document": {
+     "description": "Hypothetical policy document instead of the stored one.",
+     "type": "object"
+    },
+    "recordDryRun": {
+     "description": "Record this simulation as the bound dry run for a later dryRunFirst requirement (same actor/arguments).",
+     "type": "boolean"
+    },
+    "request": {
+     "description": "Request arguments for selector and binding checks.",
+     "type": "object"
+    },
+    "scriptGrants": {
+     "description": "Script grants for a simulated script actor.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_policy_update": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "document": {
+     "description": "{version:1, emergencyDisabled?, rules:[{id, effect:deny|require|allow, enabled?, commands?, families?, actions?, actors?{kinds,ids}, when?, require?, reason?}]}. Closed vocabularies; at most 64 rules.",
+     "type": "object"
+    },
+    "expectedRevision": {
+     "description": "Current policy revision (sha256:...) for CAS.",
+     "maxLength": 80,
+     "type": "string"
+    }
+   },
+   "required": [
+    "document",
+    "expectedRevision"
+   ],
+   "type": "object"
+  },
+  "dikciz_policy_validate": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "document": {
+     "description": "Candidate policy document.",
+     "type": "object"
+    }
+   },
+   "required": [
+    "document"
    ],
    "type": "object"
   },

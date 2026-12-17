@@ -8,9 +8,9 @@ parent: "Remote control"
 
 # Command reference
 
-<!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. The launcher-management sections (page/widget/theme/provider/config-validate) and the addWidget/appCatalogue/restart and T1b foundations T2/agent-card and T3 frecency updates were hand-edited in generator format ahead of the next device capture; discovery from the installed build remains authoritative. -->
+<!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. The launcher-management sections (page/widget/theme/provider/config-validate) and the addWidget/appCatalogue/restart and T1b foundations T2/agent-card, T3 frecency, T4 and T5 policy updates were hand-edited in generator format ahead of the next device capture; discovery from the installed build remains authoritative. -->
 
-This reference contains 267 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 272 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -73,36 +73,22 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`cameraList`](#dikciz_camera_list) | [`dikciz_camera_list`](#dikciz_camera_list) |
 | [`cameraVideoRecord`](#dikciz_camera_video_record) | [`dikciz_camera_video_record`](#dikciz_camera_video_record) |
 | [`capabilities`](#dikciz_capabilities) | [`dikciz_capabilities`](#dikciz_capabilities) |
-| [`clipboardGet`](#dikciz_clipboard_get) | [`dikciz_clipboard_get`](#dikciz_clipboard_get) |
-| [`clipboardSet`](#dikciz_clipboard_set) | [`dikciz_clipboard_set`](#dikciz_clipboard_set) |
 | [`chromeGet`](#dikciz_chrome_get) | [`dikciz_chrome_get`](#dikciz_chrome_get) |
 | [`chromeSet`](#dikciz_chrome_set) | [`dikciz_chrome_set`](#dikciz_chrome_set) |
+| [`clipboardGet`](#dikciz_clipboard_get) | [`dikciz_clipboard_get`](#dikciz_clipboard_get) |
+| [`clipboardSet`](#dikciz_clipboard_set) | [`dikciz_clipboard_set`](#dikciz_clipboard_set) |
 | [`configDiff`](#dikciz_config_diff) | [`dikciz_config_diff`](#dikciz_config_diff) |
 | [`configGet`](#dikciz_config_get) | [`dikciz_config_get`](#dikciz_config_get) |
 | [`configReplace`](#dikciz_config_replace) | [`dikciz_config_replace`](#dikciz_config_replace) |
-| [`configValidate`](#dikciz_config_validate) | [`dikciz_config_validate`](#dikciz_config_validate) |
-| [`contextModeActivate`](#dikciz_context_mode_activate) | [`dikciz_context_mode_activate`](#dikciz_context_mode_activate) |
-| [`contextModesGet`](#dikciz_context_modes_get) | [`dikciz_context_modes_get`](#dikciz_context_modes_get) |
-| [`contextModesUpdate`](#dikciz_context_modes_update) | [`dikciz_context_modes_update`](#dikciz_context_modes_update) |
-| [`dndGet`](#dikciz_dnd_get) | [`dikciz_dnd_get`](#dikciz_dnd_get) |
-| [`dndSet`](#dikciz_dnd_set) | [`dikciz_dnd_set`](#dikciz_dnd_set) |
-| [`gesturesGet`](#dikciz_gestures_get) | [`dikciz_gestures_get`](#dikciz_gestures_get) |
-| [`gesturesUpdate`](#dikciz_gestures_update) | [`dikciz_gestures_update`](#dikciz_gestures_update) |
-| [`keepAwake`](#dikciz_keep_awake) | [`dikciz_keep_awake`](#dikciz_keep_awake) |
-| [`keepAwakeRelease`](#dikciz_keep_awake_release) | [`dikciz_keep_awake_release`](#dikciz_keep_awake_release) |
-| [`launcherCatalogue`](#dikciz_launcher_catalogue) | [`dikciz_launcher_catalogue`](#dikciz_launcher_catalogue) |
-| [`pageManage`](#dikciz_page_manage) | [`dikciz_page_manage`](#dikciz_page_manage) |
-| [`presenceGet`](#dikciz_presence_get) | [`dikciz_presence_get`](#dikciz_presence_get) |
-| [`profileSwitch`](#dikciz_profile_switch) | [`dikciz_profile_switch`](#dikciz_profile_switch) |
-| [`profilesList`](#dikciz_profiles_list) | [`dikciz_profiles_list`](#dikciz_profiles_list) |
-| [`profilesUpdate`](#dikciz_profiles_update) | [`dikciz_profiles_update`](#dikciz_profiles_update) |
-| [`providerCatalogue`](#dikciz_provider_catalogue) | [`dikciz_provider_catalogue`](#dikciz_provider_catalogue) |
-| [`providerManage`](#dikciz_provider_manage) | [`dikciz_provider_manage`](#dikciz_provider_manage) |
 | [`reset`](#dikciz_config_reset) | [`dikciz_config_reset`](#dikciz_config_reset) |
 | [`configSeed`](#dikciz_config_seed) | [`dikciz_config_seed`](#dikciz_config_seed) |
+| [`configValidate`](#dikciz_config_validate) | [`dikciz_config_validate`](#dikciz_config_validate) |
 | [`contentBatch`](#dikciz_content_batch) | [`dikciz_content_batch`](#dikciz_content_batch) |
 | [`contentQuery`](#dikciz_content_query) | [`dikciz_content_query`](#dikciz_content_query) |
 | [`contentWrite`](#dikciz_content_write) | [`dikciz_content_write`](#dikciz_content_write) |
+| [`contextModeActivate`](#dikciz_context_mode_activate) | [`dikciz_context_mode_activate`](#dikciz_context_mode_activate) |
+| [`contextModesGet`](#dikciz_context_modes_get) | [`dikciz_context_modes_get`](#dikciz_context_modes_get) |
+| [`contextModesUpdate`](#dikciz_context_modes_update) | [`dikciz_context_modes_update`](#dikciz_context_modes_update) |
 | [`controlStatus`](#dikciz_control_status) | [`dikciz_control_status`](#dikciz_control_status) |
 | [`customAppAlert`](#dikciz_custom_app_alert) | [`dikciz_custom_app_alert`](#dikciz_custom_app_alert) |
 | [`customAppControl`](#dikciz_custom_app_control) | [`dikciz_custom_app_control`](#dikciz_custom_app_control) |
@@ -122,6 +108,8 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`deviceState`](#dikciz_device_state) | [`dikciz_device_state`](#dikciz_device_state) |
 | [`diagnostics`](#dikciz_diagnostics) | [`dikciz_diagnostics`](#dikciz_diagnostics) |
 | [`displayScreenshot`](#dikciz_display_screenshot) | [`dikciz_display_screenshot`](#dikciz_display_screenshot) |
+| [`dndGet`](#dikciz_dnd_get) | [`dikciz_dnd_get`](#dikciz_dnd_get) |
+| [`dndSet`](#dikciz_dnd_set) | [`dikciz_dnd_set`](#dikciz_dnd_set) |
 | [`documentScan`](#dikciz_document_scan) | [`dikciz_document_scan`](#dikciz_document_scan) |
 | [`eventConsumerAck`](#dikciz_event_consumer_ack) | [`dikciz_event_consumer_ack`](#dikciz_event_consumer_ack) |
 | [`eventConsumerForget`](#dikciz_event_consumer_forget) | [`dikciz_event_consumer_forget`](#dikciz_event_consumer_forget) |
@@ -143,6 +131,8 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`geofenceDelete`](#dikciz_geofence_delete) | [`dikciz_geofence_delete`](#dikciz_geofence_delete) |
 | [`geofenceSave`](#dikciz_geofence_save) | [`dikciz_geofence_save`](#dikciz_geofence_save) |
 | [`geofencesList`](#dikciz_geofences_list) | [`dikciz_geofences_list`](#dikciz_geofences_list) |
+| [`gesturesGet`](#dikciz_gestures_get) | [`dikciz_gestures_get`](#dikciz_gestures_get) |
+| [`gesturesUpdate`](#dikciz_gestures_update) | [`dikciz_gestures_update`](#dikciz_gestures_update) |
 | [`gnssStatus`](#dikciz_gnss_status) | [`dikciz_gnss_status`](#dikciz_gnss_status) |
 | [`gridSet`](#dikciz_grid_set) | [`dikciz_grid_set`](#dikciz_grid_set) |
 | [`healthPermissionsRequest`](#dikciz_health_permissions_request) | [`dikciz_health_permissions_request`](#dikciz_health_permissions_request) |
@@ -169,9 +159,12 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`journeyDelete`](#dikciz_journey_delete) | [`dikciz_journey_delete`](#dikciz_journey_delete) |
 | [`journeyRead`](#dikciz_journey_read) | [`dikciz_journey_read`](#dikciz_journey_read) |
 | [`journeysList`](#dikciz_journeys_list) | [`dikciz_journeys_list`](#dikciz_journeys_list) |
-| [`layoutApply`](#dikciz_layout_apply) | [`dikciz_layout_apply`](#dikciz_layout_apply) |
+| [`keepAwake`](#dikciz_keep_awake) | [`dikciz_keep_awake`](#dikciz_keep_awake) |
+| [`keepAwakeRelease`](#dikciz_keep_awake_release) | [`dikciz_keep_awake_release`](#dikciz_keep_awake_release) |
 | [`launchApp`](#dikciz_launch_app) | [`dikciz_launch_app`](#dikciz_launch_app) |
+| [`launcherCatalogue`](#dikciz_launcher_catalogue) | [`dikciz_launcher_catalogue`](#dikciz_launcher_catalogue) |
 | [`launcherHandoff`](#dikciz_launcher_handoff) | [`dikciz_launcher_handoff`](#dikciz_launcher_handoff) |
+| [`layoutApply`](#dikciz_layout_apply) | [`dikciz_layout_apply`](#dikciz_layout_apply) |
 | [`listenerKeepaliveGet`](#dikciz_listener_keepalive_get) | [`dikciz_listener_keepalive_get`](#dikciz_listener_keepalive_get) |
 | [`listenerKeepaliveSet`](#dikciz_listener_keepalive_set) | [`dikciz_listener_keepalive_set`](#dikciz_listener_keepalive_set) |
 | [`locationGet`](#dikciz_location_get) | [`dikciz_location_get`](#dikciz_location_get) |
@@ -193,6 +186,18 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`notificationsList`](#dikciz_notifications_list) | [`dikciz_notifications_list`](#dikciz_notifications_list) |
 | [`openAutomationSetup`](#dikciz_open_automation_setup) | [`dikciz_open_automation_setup`](#dikciz_open_automation_setup) |
 | [`packageInfo`](#dikciz_package_info) | [`dikciz_package_info`](#dikciz_package_info) |
+| [`pageManage`](#dikciz_page_manage) | [`dikciz_page_manage`](#dikciz_page_manage) |
+| [`policyConfirm`](#dikciz_policy_confirm) | [`dikciz_policy_confirm`](#dikciz_policy_confirm) |
+| [`policyGet`](#dikciz_policy_get) | [`dikciz_policy_get`](#dikciz_policy_get) |
+| [`policySimulate`](#dikciz_policy_simulate) | [`dikciz_policy_simulate`](#dikciz_policy_simulate) |
+| [`policyUpdate`](#dikciz_policy_update) | [`dikciz_policy_update`](#dikciz_policy_update) |
+| [`policyValidate`](#dikciz_policy_validate) | [`dikciz_policy_validate`](#dikciz_policy_validate) |
+| [`presenceGet`](#dikciz_presence_get) | [`dikciz_presence_get`](#dikciz_presence_get) |
+| [`profileSwitch`](#dikciz_profile_switch) | [`dikciz_profile_switch`](#dikciz_profile_switch) |
+| [`profilesList`](#dikciz_profiles_list) | [`dikciz_profiles_list`](#dikciz_profiles_list) |
+| [`profilesUpdate`](#dikciz_profiles_update) | [`dikciz_profiles_update`](#dikciz_profiles_update) |
+| [`providerCatalogue`](#dikciz_provider_catalogue) | [`dikciz_provider_catalogue`](#dikciz_provider_catalogue) |
+| [`providerManage`](#dikciz_provider_manage) | [`dikciz_provider_manage`](#dikciz_provider_manage) |
 | [`remoteAccessInfo`](#dikciz_remote_access_info) | [`dikciz_remote_access_info`](#dikciz_remote_access_info) |
 | [`remoteAuthDisable`](#dikciz_remote_auth_disable) | [`dikciz_remote_auth_disable`](#dikciz_remote_auth_disable) |
 | [`remoteAuthEnable`](#dikciz_remote_auth_enable) | [`dikciz_remote_auth_enable`](#dikciz_remote_auth_enable) |
@@ -552,7 +557,7 @@ WebView invocation: `await dikciz.command("addWidget", fields)`. Headless JavaSc
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `components` | No | `array` | `Not declared` | Required for appGroup. Unique Android component strings from dikciz_app_catalogue, in display order. {"items": {"type": "string", "maxLength": 512}, "minItems": 1, "maxItems": 32} |
+| `components` | No | `array` | `Not declared` | Required for appGroup. Unique Android component strings from dikciz_app_catalogue, in display order. {"minItems": 1, "maxItems": 32} |
 | `packageId` | No | `string` | `Not declared` | Widget-library template package ID from dikciz_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package. {"maxLength": 80} |
 | `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from dikciz_snapshot. {"maximum": 256} |
 | `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
@@ -622,10 +627,10 @@ WebView invocation: `await dikciz.command("agentCardManage", fields)`. Headless 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `action` | Yes | `string` | `Not declared` | {"enum": ["dismiss", "snooze"]} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. {"default": false} |
-| `cardId` | Yes | `string` | `Not declared` | {"maxLength": 64} |
-| `snoozeMinutes` | No | `integer` | `60` | {"minimum": 1, "maximum": 10080, "default": 60} |
+| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["dismiss", "snooze"]} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `cardId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
+| `snoozeMinutes` | No | `integer` | `60` | See the complete schema below. {"minimum": 1, "maximum": 10080} |
 
 
 
@@ -674,14 +679,14 @@ WebView invocation: `await dikciz.command("agentCardPost", fields)`. Headless Ja
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `actions` | No | `array` | `Not declared` | {"maxItems": 4, "items": {"type": "object", "additionalProperties": false, "properties": {"actionId": {"type": "string", "maxLength": 32}, "kind": {"type": "string", "maxLength": 16}, "label": {"type": "string", "maxLength": 48}, "pageId": {"type": "string", "maxLength": 64}, "component": {"type": "string", "maxLength": 255}, "url": {"type": "string", "maxLength": 512}, "snoozeMinutes": {"type": "integer", "minimum": 1, "maximum": 10080}}, "required": ["actionId", "kind"]}} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. {"default": false} |
-| `body` | No | `string` | `Not declared` | {"maxLength": 600} |
-| `dedupeKey` | No | `string` | `Not declared` | {"maxLength": 64} |
-| `expiresInMinutes` | No | `integer` | `1440` | {"minimum": 1, "maximum": 10080, "default": 1440} |
+| `actions` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 4} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `body` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 600} |
+| `dedupeKey` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
+| `expiresInMinutes` | No | `integer` | `1440` | See the complete schema below. {"minimum": 1, "maximum": 10080} |
 | `kind` | No | `string` | `Not declared` | briefing, alert, approval or status. {"maxLength": 16} |
 | `priority` | No | `string` | `Not declared` | low, normal (default), high or urgent. {"maxLength": 8} |
-| `title` | Yes | `string` | `Not declared` | {"maxLength": 120} |
+| `title` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 120} |
 
 
 
@@ -783,10 +788,10 @@ WebView invocation: `await dikciz.command("agentCardsList", fields)`. Headless J
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. {"default": false} |
-| `includeResolved` | No | `boolean` | `Not declared` |  |
-| `limit` | No | `integer` | `50` | {"minimum": 1, "maximum": 200, "default": 50} |
-| `offset` | No | `integer` | `0` | {"minimum": 0, "maximum": 1000000, "default": 0} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `includeResolved` | No | `boolean` | `Not declared` | See the complete schema below. |
+| `limit` | No | `integer` | `50` | See the complete schema below. {"minimum": 1, "maximum": 200} |
+| `offset` | No | `integer` | `0` | See the complete schema below. {"minimum": 0, "maximum": 1000000} |
 
 
 
@@ -830,16 +835,16 @@ WebView invocation: `await dikciz.command("agentCardsPolicy", fields)`. Headless
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `action` | Yes | `string` | `Not declared` | {"enum": ["get", "set"]} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. {"default": false} |
-| `maximumActiveCards` | No | `integer` | `Not declared` | {"minimum": 1, "maximum": 100} |
-| `maximumPostsPerDay` | No | `integer` | `Not declared` | {"minimum": 1, "maximum": 1440} |
-| `maximumPostsPerHour` | No | `integer` | `Not declared` | {"minimum": 1, "maximum": 240} |
-| `quietEndMinute` | No | `integer` | `Not declared` | {"minimum": 0, "maximum": 1439} |
-| `quietHoursEnabled` | No | `boolean` | `Not declared` |  |
-| `quietStartMinute` | No | `integer` | `Not declared` | {"minimum": 0, "maximum": 1439} |
-| `scopedMaximumPriority` | No | `string` | `Not declared` | {"maxLength": 8} |
-| `urgentDuringQuietHours` | No | `boolean` | `Not declared` |  |
+| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["get", "set"]} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `maximumActiveCards` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 1, "maximum": 100} |
+| `maximumPostsPerDay` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 1, "maximum": 1440} |
+| `maximumPostsPerHour` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 1, "maximum": 240} |
+| `quietEndMinute` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 0, "maximum": 1439} |
+| `quietHoursEnabled` | No | `boolean` | `Not declared` | See the complete schema below. |
+| `quietStartMinute` | No | `integer` | `Not declared` | See the complete schema below. {"minimum": 0, "maximum": 1439} |
+| `scopedMaximumPriority` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 8} |
+| `urgentDuringQuietHours` | No | `boolean` | `Not declared` | See the complete schema below. |
 
 
 
@@ -3709,10 +3714,10 @@ WebView invocation: `await dikciz.command("chromeSet", fields)`. Headless JavaSc
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `chromeShortcuts` | No | `array` | `Not declared` | Ordered bottom mini-shortcuts (0 to 8): {kind:"app",component:"package/.Activity",label?} or {kind:"action",action:"appDrawer\|pageSearch\|assistant\|launcherControl",label?}. Replaces the whole row; empty hides it. {"minItems": 0, "maxItems": 8} |
+| `dockCount` | No | `integer` | `Not declared` | Maximum native dock entries, 1 to 8. {"minimum": 1, "maximum": 8} |
 | `dockMode` | No | `string` | `Not declared` | Native dock row mode: static, recents (default) or frecency. {"maxLength": 32} |
-| `dockCount` | No | `integer` | `Not declared` | Maximum native dock entries, 1 to 8. |
 | `pageIndicatorMode` | No | `string` | `Not declared` | Page rail mode: auto, compact, overlay, autoHide (default, floating overlay that fades after page changes and takes no layout space) or hidden. Both axes use the same mode; a rail appears only when its axis has at least two pages. {"maxLength": 32} |
-| `chromeShortcuts` | No | `array` | `Not declared` | Ordered bottom mini-shortcuts (0 to 8): {kind:"app",component:"package/.Activity",label?} or {kind:"action",action:"appDrawer|pageSearch|assistant|launcherControl",label?}. Replaces the whole row; empty hides it. |
 
 
 
@@ -3932,10 +3937,10 @@ WebView invocation: `await dikciz.command("configReplace", fields)`. Headless Ja
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `allowWithoutUndo` | No | `boolean` | `Not declared` | Owner only: proceed even when the undo pre-image exceeds the journal cap. |
-| `expectedCurrentRevision` | No | `string` | `Not declared` | Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict. {"maxLength": 80} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `config` | Yes | `object` | `Not declared` | Complete Frecency configuration document. |
+| `expectedCurrentRevision` | No | `string` | `Not declared` | Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict. {"maxLength": 80} |
 
 
 
@@ -3979,8 +3984,8 @@ WebView invocation: `await dikciz.command("reset", fields)`. Headless JavaScript
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `allowWithoutUndo` | No | `boolean` | `Not declared` | Owner only: proceed even when the undo pre-image exceeds the journal cap. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `expectedCurrentRevision` | No | `string` | `Not declared` | Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict. {"maxLength": 80} |
 
 
@@ -4018,10 +4023,10 @@ WebView invocation: `await dikciz.command("configSeed", fields)`. Headless JavaS
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `allowWithoutUndo` | No | `boolean` | `Not declared` | Owner only: proceed even when the undo pre-image exceeds the journal cap. |
-| `expectedCurrentRevision` | No | `string` | `Not declared` | Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict. {"maxLength": 80} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `config` | Yes | `object` | `Not declared` | Complete Frecency configuration document. |
+| `expectedCurrentRevision` | No | `string` | `Not declared` | Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict. {"maxLength": 80} |
 
 
 
@@ -4338,10 +4343,10 @@ WebView invocation: `await dikciz.command("contextModeActivate", fields)`. Headl
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `modeId` | No | `string` | `Not declared` | Mode id to activate; omit or null to deactivate. |
-| `overrideMinutes` | No | `integer` | `Not declared` | Manual override hold, 0 to 1440 minutes. Defaults to 240. |
 | `dryRun` | No | `boolean` | `Not declared` | Preview only: return plan, write nothing. |
-| `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. |
+| `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. {"maxLength": 80} |
+| `modeId` | No | `string` | `Not declared` | Mode id to activate; omit or null to deactivate. {"maxLength": 80} |
+| `overrideMinutes` | No | `integer` | `Not declared` | Manual override hold, 0 to 1440 minutes. Defaults to 240. {"minimum": 0, "maximum": 1440} |
 
 
 
@@ -4418,8 +4423,8 @@ WebView invocation: `await dikciz.command("contextModesUpdate", fields)`. Headle
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. {"maxLength": 80} |
 | `patch` | Yes | `object` | `Not declared` | Patch object: upsert array and/or delete array of mode ids. |
-| `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. |
 
 
 
@@ -5559,7 +5564,7 @@ WebView invocation: `await dikciz.command("dndSet", fields)`. Headless JavaScrip
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `filter` | Yes | `string` | `Not declared` | Interruption filter: all, priority, none or alarms. |
+| `filter` | Yes | `string` | `Not declared` | Interruption filter: all, priority, none or alarms. {"maxLength": 32} |
 
 
 
@@ -6699,8 +6704,8 @@ WebView invocation: `await dikciz.command("gesturesUpdate", fields)`. Headless J
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS; mismatch fails with config_revision_conflict. {"maxLength": 80} |
 | `patch` | Yes | `object` | `Not declared` | Patch object with a mappings object keyed by gesture name. |
-| `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS; mismatch fails with config_revision_conflict. |
 
 
 
@@ -7735,6 +7740,65 @@ WebView invocation: `await dikciz.command("intent", fields)`. Headless JavaScrip
 }
 ```
 
+## dikciz_intent_catalogue
+
+Read-only intent catalogue as data: exported activities, deep-link intent filters (bounded resolution probes) or launcher shortcuts, optionally for one packageName, with query filter and paging. Discovery only; launching arbitrary exported activities is not granted by this tool. Package visibility is PackageManager-filtered (no QUERY_ALL_PACKAGES). Explicit command.intentCatalogue grant or apps.read.v2 only; apps.read is unchanged.
+
+Ordinary command: `intentCatalogue`. [Token scope definitions](token-permissions.md#intentcatalogue). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("intentCatalogue", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "intentCatalogue"}))`. Lua: set `request.type = "intentCatalogue"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `kind` | No | `string` | `Not declared` | exportedActivities (default), deepLinks or shortcuts. {"maxLength": 32} |
+| `limit` | No | `integer` | `50` | See the complete schema below. {"minimum": 1, "maximum": 200} |
+| `offset` | No | `integer` | `0` | See the complete schema below. {"minimum": 0, "maximum": 1000000} |
+| `packageName` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
+| `query` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "maxLength": 32,
+      "description": "exportedActivities (default), deepLinks or shortcuts."
+    },
+    "packageName": {
+      "type": "string",
+      "maxLength": 255
+    },
+    "query": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200,
+      "default": 50
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000,
+      "default": 0
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
+    }
+  },
+  "required": []
+}
+```
+
 ## dikciz_job_cancel
 
 Cancel queued work or request interruption of running work. Cancellation never rolls back side effects or guarantees that Android stopped an operation. Read jobStatus for the final outcome.
@@ -7899,65 +7963,6 @@ WebView invocation: `await dikciz.command("jobsList", fields)`. Headless JavaScr
   },
   "required": [],
   "additionalProperties": false
-}
-```
-
-## dikciz_intent_catalogue
-
-Read-only intent catalogue as data: exported activities, deep-link intent filters (bounded resolution probes) or launcher shortcuts, optionally for one packageName, with query filter and paging. Discovery only; launching arbitrary exported activities is not granted by this tool. Package visibility is PackageManager-filtered (no QUERY_ALL_PACKAGES). Explicit command.intentCatalogue grant or apps.read.v2 only; apps.read is unchanged.
-
-Ordinary command: `intentCatalogue`. [Token scope definitions](token-permissions.md#intentcatalogue). [Result envelope and task guides](developer-manual.md#result-contract).
-
-WebView invocation: `await dikciz.command("intentCatalogue", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "intentCatalogue"}))`. Lua: set `request.type = "intentCatalogue"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
-
-| Parameter | Required | Type | Default | Definition and bounds |
-| --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. {"default": false} |
-| `kind` | No | `string` | `Not declared` | exportedActivities (default), deepLinks or shortcuts. {"maxLength": 32} |
-| `limit` | No | `integer` | `50` | {"minimum": 1, "maximum": 200, "default": 50} |
-| `offset` | No | `integer` | `0` | {"minimum": 0, "maximum": 1000000, "default": 0} |
-| `packageName` | No | `string` | `Not declared` | {"maxLength": 255} |
-| `query` | No | `string` | `Not declared` | {"maxLength": 128} |
-
-
-
-```json
-{
-  "additionalProperties": false,
-  "type": "object",
-  "properties": {
-    "kind": {
-      "type": "string",
-      "maxLength": 32,
-      "description": "exportedActivities (default), deepLinks or shortcuts."
-    },
-    "packageName": {
-      "type": "string",
-      "maxLength": 255
-    },
-    "query": {
-      "type": "string",
-      "maxLength": 128
-    },
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 200,
-      "default": 50
-    },
-    "offset": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 1000000,
-      "default": 0
-    },
-    "autoRequestPermissions": {
-      "type": "boolean",
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically."
-    }
-  },
-  "required": []
 }
 ```
 
@@ -8240,59 +8245,6 @@ WebView invocation: `await dikciz.command("keepAwakeRelease", fields)`. Headless
 }
 ```
 
-## dikciz_layout_apply
-
-Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/scriptDashboard, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.
-
-Ordinary command: `layoutApply`. [Token scope definitions](token-permissions.md#layoutapply). [Result envelope and task guides](developer-manual.md#result-contract).
-
-WebView invocation: `await dikciz.command("layoutApply", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "layoutApply"}))`. Lua: set `request.type = "layoutApply"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
-
-| Parameter | Required | Type | Default | Definition and bounds |
-| --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. {"default": false} |
-| `dryRun` | No | `boolean` | `Not declared` | Preview only: return diff, write nothing. Defaults to false. |
-| `expectedConfigRevision` | Yes | `string` | `Not declared` | Mandatory CAS: structural configRevision the batch was planned against. {"maxLength": 128} |
-| `operations` | Yes | `array` | `Not declared` | Layout operation objects, each {op, ...fields of the equivalent single command}. {"items": {"type": "object"}, "minItems": 1, "maxItems": 64} |
-
-
-
-```json
-{
-  "additionalProperties": false,
-  "type": "object",
-  "properties": {
-    "operations": {
-      "type": "array",
-      "description": "Layout operation objects, each {op, ...fields of the equivalent single command}.",
-      "items": {
-        "type": "object"
-      },
-      "minItems": 1,
-      "maxItems": 64
-    },
-    "expectedConfigRevision": {
-      "type": "string",
-      "description": "Mandatory CAS: structural configRevision the batch was planned against.",
-      "maxLength": 128
-    },
-    "dryRun": {
-      "type": "boolean",
-      "description": "Preview only: return diff, write nothing. Defaults to false."
-    },
-    "autoRequestPermissions": {
-      "type": "boolean",
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "default": false
-    }
-  },
-  "required": [
-    "operations",
-    "expectedConfigRevision"
-  ]
-}
-```
-
 ## dikciz_launch_app
 
 Launch an explicit app widget by semantic ID.
@@ -8391,6 +8343,59 @@ WebView invocation: `await dikciz.command("launcherHandoff", fields)`. Headless 
   "additionalProperties": false,
   "required": [
     "packageName"
+  ]
+}
+```
+
+## dikciz_layout_apply
+
+Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/scriptDashboard, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.
+
+Ordinary command: `layoutApply`. [Token scope definitions](token-permissions.md#layoutapply). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("layoutApply", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "layoutApply"}))`. Lua: set `request.type = "layoutApply"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `dryRun` | No | `boolean` | `Not declared` | Preview only: return diff, write nothing. Defaults to false. |
+| `expectedConfigRevision` | Yes | `string` | `Not declared` | Mandatory CAS: structural configRevision the batch was planned against. {"maxLength": 128} |
+| `operations` | Yes | `array` | `Not declared` | Layout operation objects, each {op, ...fields of the equivalent single command}. {"minItems": 1, "maxItems": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "operations": {
+      "type": "array",
+      "description": "Layout operation objects, each {op, ...fields of the equivalent single command}.",
+      "items": {
+        "type": "object"
+      },
+      "minItems": 1,
+      "maxItems": 64
+    },
+    "expectedConfigRevision": {
+      "type": "string",
+      "description": "Mandatory CAS: structural configRevision the batch was planned against.",
+      "maxLength": 128
+    },
+    "dryRun": {
+      "type": "boolean",
+      "description": "Preview only: return diff, write nothing. Defaults to false."
+    },
+    "autoRequestPermissions": {
+      "type": "boolean",
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "default": false
+    }
+  },
+  "required": [
+    "operations",
+    "expectedConfigRevision"
   ]
 }
 ```
@@ -9461,6 +9466,242 @@ WebView invocation: `await dikciz.command("pageManage", fields)`. Headless JavaS
 }
 ```
 
+## dikciz_policy_confirm
+
+Approve or deny a pending policy owner-confirmation. Phone UI only; approvals are single-use, bound to the exact actor and canonical arguments, and expire in 120 seconds.
+
+Ordinary command: `policyConfirm`. [Token scope definitions](token-permissions.md#policyconfirm). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("policyConfirm", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "policyConfirm"}))`. Lua: set `request.type = "policyConfirm"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `confirmationId` | Yes | `string` | `Not declared` | Pending confirmation id. {"maxLength": 64} |
+| `decision` | Yes | `string` | `Not declared` | approve or deny. {"enum": ["approve", "deny"]} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "confirmationId": {
+      "description": "Pending confirmation id.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "decision": {
+      "description": "approve or deny.",
+      "type": "string",
+      "enum": [
+        "approve",
+        "deny"
+      ]
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "confirmationId",
+    "decision"
+  ]
+}
+```
+
+## dikciz_policy_get
+
+Read the owner policy document (restrict-only rules), its revision, degraded state and pending confirmations. Owner only; policy state is private and excluded from backup, sync and undo.
+
+Ordinary command: `policyGet`. [Token scope definitions](token-permissions.md#policyget). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("policyGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "policyGet"}))`. Lua: set `request.type = "policyGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  },
+  "required": []
+}
+```
+
+## dikciz_policy_simulate
+
+Dry-run/explain a policy decision for a command type or automation action, optionally as another actor kind with hypothetical context overrides or a hypothetical document. Overrides are labelled hypothetical and can never authorise a real call. Owner only.
+
+Ordinary command: `policySimulate`. [Token scope definitions](token-permissions.md#policysimulate). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("policySimulate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "policySimulate"}))`. Lua: set `request.type = "policySimulate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `action` | No | `string` | `Not declared` | Automation action to simulate. {"maxLength": 80} |
+| `actorId` | No | `string` | `Not declared` | Actor id to simulate as. {"maxLength": 128} |
+| `actorKind` | No | `string` | `Not declared` | Actor kind to simulate as (closed enum); default caller. {"maxLength": 40} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `commandType` | No | `string` | `Not declared` | Command type to simulate. {"maxLength": 80} |
+| `contextOverrides` | No | `object` | `Not declared` | Hypothetical context: minutesOfDay, dayOfWeek, screenOn, keyguardLocked, phoneInHand, foregroundPackage, activeProfileId, activeContextModeId, charging, batteryPercent, safeMode. |
+| `document` | No | `object` | `Not declared` | Hypothetical policy document instead of the stored one. |
+| `recordDryRun` | No | `boolean` | `Not declared` | Record this simulation as the bound dry run for a later dryRunFirst requirement (same actor/arguments). |
+| `request` | No | `object` | `Not declared` | Request arguments for selector and binding checks. |
+| `scriptGrants` | No | `array` | `Not declared` | Script grants for a simulated script actor. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "commandType": {
+      "description": "Command type to simulate.",
+      "type": "string",
+      "maxLength": 80
+    },
+    "action": {
+      "description": "Automation action to simulate.",
+      "type": "string",
+      "maxLength": 80
+    },
+    "request": {
+      "description": "Request arguments for selector and binding checks.",
+      "type": "object"
+    },
+    "actorKind": {
+      "description": "Actor kind to simulate as (closed enum); default caller.",
+      "type": "string",
+      "maxLength": 40
+    },
+    "actorId": {
+      "description": "Actor id to simulate as.",
+      "type": "string",
+      "maxLength": 128
+    },
+    "scriptGrants": {
+      "description": "Script grants for a simulated script actor.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "contextOverrides": {
+      "description": "Hypothetical context: minutesOfDay, dayOfWeek, screenOn, keyguardLocked, phoneInHand, foregroundPackage, activeProfileId, activeContextModeId, charging, batteryPercent, safeMode.",
+      "type": "object"
+    },
+    "document": {
+      "description": "Hypothetical policy document instead of the stored one.",
+      "type": "object"
+    },
+    "recordDryRun": {
+      "description": "Record this simulation as the bound dry run for a later dryRunFirst requirement (same actor/arguments).",
+      "type": "boolean"
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  },
+  "required": []
+}
+```
+
+## dikciz_policy_update
+
+Replace the owner policy document under compare-and-swap: expectedRevision must match the current revision from dikciz_policy_get. Rules only ever restrict existing grants; they cannot grant or widen access. Owner only; emergencyDisabled changes require the phone UI.
+
+Ordinary command: `policyUpdate`. [Token scope definitions](token-permissions.md#policyupdate). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("policyUpdate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "policyUpdate"}))`. Lua: set `request.type = "policyUpdate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `document` | Yes | `object` | `Not declared` | {version:1, emergencyDisabled?, rules:[{id, effect:deny\|require\|allow, enabled?, commands?, families?, actions?, actors?{kinds,ids}, when?, require?, reason?}]}. Closed vocabularies; at most 64 rules. |
+| `expectedRevision` | Yes | `string` | `Not declared` | Current policy revision (sha256:...) for CAS. {"maxLength": 80} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "document": {
+      "description": "{version:1, emergencyDisabled?, rules:[{id, effect:deny|require|allow, enabled?, commands?, families?, actions?, actors?{kinds,ids}, when?, require?, reason?}]}. Closed vocabularies; at most 64 rules.",
+      "type": "object"
+    },
+    "expectedRevision": {
+      "description": "Current policy revision (sha256:...) for CAS.",
+      "type": "string",
+      "maxLength": 80
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "document",
+    "expectedRevision"
+  ]
+}
+```
+
+## dikciz_policy_validate
+
+Validate a candidate policy document without storing it: errors, warnings (including automation-action twins a command rule does not cover) and the revision it would have. Owner only.
+
+Ordinary command: `policyValidate`. [Token scope definitions](token-permissions.md#policyvalidate). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("policyValidate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "policyValidate"}))`. Lua: set `request.type = "policyValidate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `document` | Yes | `object` | `Not declared` | Candidate policy document. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "document": {
+      "description": "Candidate policy document.",
+      "type": "object"
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "document"
+  ]
+}
+```
+
 ## dikciz_presence_get
 
 Read screen/keyguard/user-present state and a heuristic phone-in-hand signal (inHand/onSurface/unknown with confidence and the signals used; never certainty). Sampling is on demand over a short sensor window, not continuous monitoring. Explicit command.presenceGet grant only; not widget-safe.
@@ -9501,9 +9742,9 @@ WebView invocation: `await dikciz.command("profileSwitch", fields)`. Headless Ja
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `profileId` | Yes | `string` | `Not declared` | Profile id to activate. |
 | `dryRun` | No | `boolean` | `Not declared` | Preview only: return diff, write nothing. |
-| `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. |
+| `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. {"maxLength": 80} |
+| `profileId` | Yes | `string` | `Not declared` | Profile id to activate. {"maxLength": 80} |
 
 
 
@@ -9577,8 +9818,8 @@ WebView invocation: `await dikciz.command("profilesUpdate", fields)`. Headless J
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. {"maxLength": 80} |
 | `patch` | Yes | `object` | `Not declared` | Patch object: upsert, delete, activeProfileId, saveCurrentAs. |
-| `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. |
 
 
 
@@ -9619,8 +9860,8 @@ WebView invocation: `await dikciz.command("providerCatalogue", fields)`. Headles
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `limit` | No | `integer` | `512` | Maximum entries to return. Defaults to 512. {"minimum": 1, "maximum": 512, "default": 512} |
-| `offset` | No | `integer` | `0` | Entries to skip. Defaults to 0; follow nextOffset while hasMore. {"minimum": 0, "maximum": 100000, "default": 0} |
+| `limit` | No | `integer` | `512` | Maximum entries to return. Defaults to 512. {"minimum": 1, "maximum": 512} |
+| `offset` | No | `integer` | `0` | Entries to skip. Defaults to 0; follow nextOffset while hasMore. {"minimum": 0, "maximum": 100000} |
 | `query` | No | `string` | `Not declared` | Case-insensitive filter matched against the app label and its package name. {"maximum": 256} |
 
 
@@ -9985,7 +10226,7 @@ WebView invocation: `await dikciz.command("resourceControl", fields)`. Headless 
 | `pageId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
 | `scriptId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
 | `target` | No | `string` | `Not declared` | See the complete schema below. {"enum": ["script", "widget", "imageStream", "speechStream", "activation"]} |
-| `units` | No | `array` | `Not declared` | See the complete schema below. {"items": {"type": "string", "maxLength": 160}, "maxItems": 512, "minItems": 1, "uniqueItems": true} |
+| `units` | No | `array` | `Not declared` | See the complete schema below. {"minItems": 1, "maxItems": 512} |
 
 
 
@@ -10388,10 +10629,10 @@ WebView invocation: `await dikciz.command("searchProviderExecute", fields)`. Hea
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `actionId` | Yes | `string` | `Not declared` | Action id from the query result. {"maxLength": 512} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `providerId` | Yes | `string` | `Not declared` | Provider id from the query result. |
-| `actionId` | Yes | `string` | `Not declared` | Action id from the query result. |
-| `query` | No | `string` | `Not declared` | Original query; required for the web provider. |
+| `providerId` | Yes | `string` | `Not declared` | Provider id from the query result. {"maxLength": 80} |
+| `query` | No | `string` | `Not declared` | Original query; required for the web provider. {"maxLength": 128} |
 
 
 
@@ -10467,8 +10708,8 @@ WebView invocation: `await dikciz.command("searchProvidersQuery", fields)`. Head
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `query` | Yes | `string` | `Not declared` | Search query, at most 128 characters. |
-| `limit` | No | `integer` | `Not declared` | Maximum results, 1 to 100. Defaults to 30. |
+| `limit` | No | `integer` | `Not declared` | Maximum results, 1 to 100. Defaults to 30. {"minimum": 1, "maximum": 100} |
+| `query` | Yes | `string` | `Not declared` | Search query, at most 128 characters. {"maxLength": 128} |
 
 
 
@@ -10511,8 +10752,8 @@ WebView invocation: `await dikciz.command("searchProvidersUpdate", fields)`. Hea
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. {"maxLength": 80} |
 | `patch` | Yes | `object` | `Not declared` | Patch object: providers, customActions, fileRoots, webSearchUrlTemplate. |
-| `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. |
 
 
 
@@ -13242,10 +13483,10 @@ WebView invocation: `await dikciz.command("verifiedAction", fields)`. Headless J
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `action` | Yes | `object` | `Not declared` | Inner action object: {type, request} with the inner command type and its fields. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. {"default": false} |
-| `pollIntervalMilliseconds` | No | `integer` | `250` | Postcondition poll interval, 50 to 5000 ms. Defaults to 250. {"minimum": 50, "maximum": 5000, "default": 250} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `pollIntervalMilliseconds` | No | `integer` | `250` | Postcondition poll interval, 50 to 5000 ms. Defaults to 250. {"minimum": 50, "maximum": 5000} |
 | `postcondition` | Yes | `object` | `Not declared` | Postcondition object: {kind, packageName?, pageId?, semanticId?, text?, revision?, changedFromActionStart?, field?, value?}. |
-| `timeoutMilliseconds` | No | `integer` | `5000` | Postcondition timeout, 100 to 60000 ms. Defaults to 5000. {"minimum": 100, "maximum": 60000, "default": 5000} |
+| `timeoutMilliseconds` | No | `integer` | `5000` | Postcondition timeout, 100 to 60000 ms. Defaults to 5000. {"minimum": 100, "maximum": 60000} |
 
 
 
@@ -13505,7 +13746,7 @@ WebView invocation: `await dikciz.command("widgetManage", fields)`. Headless Jav
 | `action` | Yes | `string` | `Not declared` | One of delete, patch, or saveToLibrary. {"enum": ["delete", "patch", "saveToLibrary"], "maximum": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `component` | No | `string` | `Not declared` | Flattened Android component from dikciz_app_catalogue, such as com.example/com.example.MainActivity. {"maximum": 512} |
-| `components` | No | `array` | `Not declared` | Required for appGroup. Unique Android component strings from dikciz_app_catalogue, in display order. {"items": {"type": "string", "maxLength": 512}, "minItems": 1, "maxItems": 32} |
+| `components` | No | `array` | `Not declared` | Required for appGroup. Unique Android component strings from dikciz_app_catalogue, in display order. {"minItems": 1, "maxItems": 32} |
 | `confirm` | No | `boolean` | `Not declared` | Must be true for destructive actions (page/widget delete, replacing a library package). |
 | `displayStyle` | No | `string` | `Not declared` | App widget display style: iconLabel, button, or buttonIconLabel. {"maximum": 32} |
 | `enabled` | No | `boolean` | `Not declared` | New enabled state for widgetManage patch. |

@@ -97,6 +97,7 @@ internal class DikcizNativeData(
                 in DikcizStateSnapshot.TYPES -> DikcizStateSnapshot.execute(context, command.type, command.request, command.actor)
                 in DikcizUndoCommands.TYPES -> DikcizUndoCommands.execute(context, command.type, command.request, command.actor)
                 in DikcizPresence.TYPES -> DikcizPresence.execute(context, command.type, command.request, command.actor)
+                in DikcizPolicy.TYPES -> DikcizPolicy.execute(context, command.type, command.request, command.actor)
                 in DikcizSearch.TYPES -> DikcizSearch.get(context, logger).execute(command)
                 in DikcizAndroidSdkCommands.TYPES -> androidSdk.execute(command)
                 DikcizAssistantLibrary.TYPE -> DikcizAssistantLibrary(context).execute(command.request)

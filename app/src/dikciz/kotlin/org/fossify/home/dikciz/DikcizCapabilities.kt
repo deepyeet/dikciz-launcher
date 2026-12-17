@@ -81,6 +81,13 @@ internal object DikcizCapabilities {
         ),
         Feature("state.snapshot", listOf("stateSnapshot", "stateDiff")),
         Feature("presence", listOf("presenceGet")),
+        Feature(
+            "policy",
+            listOf(
+                "policyGet", "policyUpdate", "policyValidate",
+                "policySimulate", "policyConfirm",
+            ),
+        ),
         Feature("wake", listOf("wake", "keepAwake", "keepAwakeRelease")),
         Feature(
             "apps.catalogue",
@@ -315,6 +322,7 @@ internal object DikcizCapabilities {
                 .put("checkpoint", DikcizAudit.checkpoint() ?: JSONObject.NULL)
                 .put("unauthenticated", DikcizAudit.unauthenticatedCounters()),
         )
+        result.put("policy", DikcizPolicy.capabilitiesJson())
         DikcizUndo.recoveryNotice?.let { result.put("undoRecoveryNotice", it) }
         return result
     }

@@ -259,6 +259,29 @@ compartments as the primary surface.
   (read-only), aligning registry with docs; the security snapshot
   records these cell changes as the reviewed G1 record.
 
+## Policy core (T5, 0.45.0)
+- Owner-authored declarative rules, restrict-only and fail-closed,
+  evaluated in the actor pipeline after grant checks on every entry
+  point (nested/wrapper inner commands and automation actions
+  included). No effect grants or widens; no code/regex/arithmetic;
+  closed vocabularies, bounded rules, lazy server-side context,
+  unknown context fails closed for deny/require and allow gates.
+- Authoring is owner-only and non-delegable: explicit
+  `command.policy*` grants and the `commandPolicy` script bucket are
+  inert (a scoped holder rewriting policy could unrestrict itself);
+  confirmation and emergency disable are phone-UI only. Protected
+  recovery commands always remain available to the owner and cannot
+  be targeted for owner actors at authoring.
+- Policy state is private `filesDir/control/` state, excluded from
+  backup/sync/undo and the public config document. Corrupt stored
+  rules deny (degraded, surfaced in capabilities and the phone UI);
+  an unreadable document with no last-good denies mutating calls
+  except owner UI/protected recovery. Confirmations and dry-run
+  bindings are HMAC-bound to actor + canonical arguments (+ policy /
+  config revision), single-use where applicable, short-lived.
+  Denials audit with coalescing. No new Android permissions; merged
+  total stays 22. Downgrade note: older builds enforce no policy.
+
 ## Bundled defaults
 - Starter home: one page, quick-apps search + most-used-apps.
 - Bundled widget packages reduced to search/frequent oriented set; no

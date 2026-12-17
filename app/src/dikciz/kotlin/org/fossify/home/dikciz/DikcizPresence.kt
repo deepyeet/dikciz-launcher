@@ -276,6 +276,27 @@ internal object DikcizPresence {
         }
     }
 
+    /**
+     * Policy context sample: true/false when the classifier is
+     * confident, null when unknown (policy fails closed on null).
+     * Shares the input gate's two-second cache so a burst of
+     * policy-checked calls pays one sensor window.
+     */
+    fun inHandForPolicy(context: Context): Boolean? {
+        val now = System.currentTimeMillis()
+        val sample = gateSample?.takeIf { now - gateSampleAt < 2000 }
+            ?: presence(context, null).also {
+                gateSample = it
+                gateSampleAt = now
+            }
+        val inHand = sample.optJSONObject("phoneInHand") ?: return null
+        return when (inHand.optString("state")) {
+            "inHand" -> true
+            "onSurface" -> false
+            else -> null
+        }
+    }
+
     fun presence(context: Context, actor: DikcizActor?): JSONObject {
         val power = context.getSystemService(PowerManager::class.java)
         val keyguard = context.getSystemService(KeyguardManager::class.java)

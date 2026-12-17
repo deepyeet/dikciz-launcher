@@ -7,6 +7,10 @@ nav_order: 10
 
 # Changelog
 
+## [0.45.0] - 2026-12-17
+
+- T5 tranche: policy core (272 tools, no new Android permissions, merged total stays 22). Five owner-only commands — `policyGet`/`policyUpdate`/`policyValidate`/`policySimulate`/`policyConfirm` — for declarative restrict-only rules (`deny` / `require` / allow-with-conditions) evaluated in the actor pipeline after grant checks on every entry point, nested wrappers, scripts, widgets, automation actions, gestures and system context-mode activation included. Rules target exact command types (optionally selector-narrowed), closed family aliases covering command and automation-action cells, or exact actions, scoped by actor kind/id, conditioned on server-side time/day/screen/keyguard/phone-in-hand/foreground/profile/mode/charging/battery/safe-mode/grant/mutating context, and can require a recent relevant state snapshot, single-use HMAC-bound owner confirmation on the phone, a bound dry run first, a persisted rate limit, or the undo journal. Policy can only narrow existing grants — never widen — and fails closed on unknown context or invalid stored rules (degraded state surfaced in capabilities and the phone Policy dialog). Protected recovery commands always remain available to the owner; authoring cannot be delegated (explicit `command.policy*` grants and the `commandPolicy` script bucket are inert), confirmation and emergency disable are phone-only, and the versioned document updates under compare-and-swap. State is private `filesDir/control/` storage excluded from backup/sync/undo; denials audit with coalescing; `policySimulate` explains decisions with labelled hypothetical overrides. Older builds enforce no policy (downgrade note).
+
 ## [0.44.1] - 2026-12-17
 
 ### Fixed

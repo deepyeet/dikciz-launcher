@@ -4,11 +4,11 @@ These controls operate with the owner's Frecency permissions: clients can change
 
 The password API reports status but never returns, replaces or clears the password remotely. `/sdcard/Dikciz/control/remote-auth.json` holds the owner bcrypt verifier and token digests, not plaintext. File commands reject this record, its .bak/.new aliases, lock file and canonical aliases; management commands also protect ancestor moves/deletes — across HTTP, WebSocket, MCP, HTML and Lua. An unrestricted app-UID or approved root shell can still reach what its Android identity permits, so the verifier is not ADB-only. Never retrieve or publish authentication records as routine diagnostics.
 
-Permission prompts require owner review and explicit retry; a notification is not a grant. Accessibility, unknown-source installation, notification access and root stay separate capabilities; an app shell is not ADB shell. [Permissions](dikciz://docs/guides/permissions). [Shell](dikciz://docs/guides/shell).
+Permission prompts need owner review and explicit retry; a notification is not a grant. Accessibility, install, notification access and root stay separate; app shell is not ADB shell. [Permissions](dikciz://docs/guides/permissions). [Shell](dikciz://docs/guides/shell).
 
 ## Named token grants
 
-Read `dikciz_remote_access_info` first. Discovery hides unauthorized commands; direct attempts fail with `remote_permission_denied` before prompts or effects. Documentation is not a grant.
+Read `dikciz_remote_access_info` first. Discovery hides unauthorized commands; direct attempts fail `remote_permission_denied`. Documentation is not a grant.
 
 Owner credentials or matching explicit grants can use `dikciz_remote_tokens` (catalog/list/create/update/revoke/rotate), which can delegate owner access. create returns the secret once; list never returns verifiers or secrets. Full owner access is the separate owner grant. Revocation/updates need no listener restart; reconnect persistent clients after editing their token.
 
@@ -19,3 +19,7 @@ Every command has an explicit command.<type> grant; enum selectors add narrower 
 ## Classification and attenuation (0.39.0)
 
 Commands/actions are classified by selector cell; scripts need policy bucket grants (`commandDataRead.<domain>`, `commandDataWrite.<domain>`, `commandAudit`, etc.), HTML widgets/custom apps keep only allowlisted cells (appInventory/deviceTelemetry included, usage/foreground denied), and wrappers re-check inner commands under the originating actor. Delegation is attenuated: a token mints only authority it holds, `owner` is ungrantable by non-owners, restricted `smsAddresses` need non-empty subset children, and parent disable/narrowing/revocation disables descendants. Owner automation units are activation-pinned, inactive after change until explicit owner activation (`resourceControl` target `activation`, exact unit keys; saving never pins); `automationStatus` lists `inactiveUnits` with diffs.
+
+## Policy core (0.45.0)
+
+Owner-only restrict-only rules (`dikciz_policy_*`) only deny, never widen; `command.policy*`/`commandPolicy` inert. Protected recovery stays owner-available.

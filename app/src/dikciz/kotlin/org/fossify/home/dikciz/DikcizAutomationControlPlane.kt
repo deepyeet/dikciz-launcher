@@ -622,7 +622,13 @@ internal class DikcizAutomationControlPlane(
                 DikcizActorPipeline.ERROR_DENIED,
                 "Local command has no actor",
             )
-        DikcizActorPipeline.requireCommand(effectiveActor, commandType, request)
+        // Pre-validation check probes policy (no commits on a
+        // request that may still fail exact-key validation); the
+        // post-validation check below executes and commits once.
+        DikcizActorPipeline.requireCommand(
+            effectiveActor, commandType, request,
+            recordAudit = false, policyMode = DikcizPolicy.Mode.PROBE,
+        )
         if (readOnly) DikcizMcpControlPlane.requireReadOnlyCommand(commandType, rawRequest)
         if (commandType in setOf(DikcizShellStreams.TYPE_START, DikcizShellStreams.TYPE_STOP)) {
             throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "shell streaming requires a network stream connection")
@@ -708,8 +714,13 @@ internal class DikcizAutomationControlPlane(
                 DikcizActorPipeline.ERROR_DENIED, it,
             )
         }
-        // N1 pre-check: inner cell under originating actor, before acting.
-        DikcizActorPipeline.requireCommand(actor, innerType, innerRequest)
+        // N1 pre-check: inner cell under originating actor, before
+        // acting. Probe: the inner dispatch below is the execution
+        // check that commits policy state.
+        DikcizActorPipeline.requireCommand(
+            actor, innerType, innerRequest,
+            recordAudit = false, policyMode = DikcizPolicy.Mode.PROBE,
+        )
         val context = target.hostContext()
         val revisionAtStart = context?.let {
             DikcizStateSnapshot.sectionsFor(it, actor, listOf("launcher"))

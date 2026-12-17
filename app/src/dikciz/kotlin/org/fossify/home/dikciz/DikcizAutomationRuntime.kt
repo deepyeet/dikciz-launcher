@@ -373,8 +373,9 @@ internal class DikcizAutomationRuntime(
             // script-chosen action. Direct actions run as the originating
             // actor (htmlWidget:<address> for widget dispatch) and only
             // action-registry cells that actor may run execute.
-            val execution = if (!DikcizActorPipeline.allowsAction(actor, action)) {
-                AutomationActionExecution(activeConfiguration, REASON_CAPABILITY_DENIED)
+            val denial = actionDenial(actor, action)
+            val execution = if (denial != null) {
+                AutomationActionExecution(activeConfiguration, denial)
             } else {
                 executeAction(
                     configuration = activeConfiguration,
@@ -738,6 +739,22 @@ internal class DikcizAutomationRuntime(
      * A script returns whatever its Lua decides, so the policy is the only
      * place the owner limits it, and a missing policy grants nothing.
      */
+    /**
+     * Execution-time action check (grant + T5 policy). Returns the
+     * denial outcome code — capability_denied, policy_denied or
+     * policy_requirement_unmet — or null when the action may run.
+     * Unlike the debugger's probe, this commits policy state.
+     */
+    private fun actionDenial(
+        actor: DikcizActor,
+        action: DikcizLuaAutomationAction,
+    ): String? = try {
+        DikcizActorPipeline.requireAction(actor, action)
+        null
+    } catch (exception: DikcizAutomationRequestException) {
+        exception.code
+    }
+
     private fun executeScriptAction(
         configuration: HomeConfiguration,
         scriptID: String,
@@ -750,13 +767,18 @@ internal class DikcizAutomationRuntime(
             scriptID,
             policy?.actions?.map(DikcizAutomationActionCapability::persistedValue)?.toSet().orEmpty(),
         )
-        if (policy == null || !DikcizActorPipeline.allowsAction(actor, action)) {
-            val rejected = DikcizAutomationDebugger.begin("action", capability.persistedValue)
-            DikcizAutomationDebugger.finish(rejected, "rejected", REASON_CAPABILITY_DENIED)
-            logAction(scriptID, policy?.id, event.name, capability, REASON_CAPABILITY_DENIED)
-            return AutomationActionExecution(configuration, REASON_CAPABILITY_DENIED)
+        val denial = if (policy == null) {
+            REASON_CAPABILITY_DENIED
+        } else {
+            actionDenial(actor, action)
         }
-        return executeAction(configuration, actor, scriptID, policy.id, event, action, policy)
+        if (denial != null) {
+            val rejected = DikcizAutomationDebugger.begin("action", capability.persistedValue)
+            DikcizAutomationDebugger.finish(rejected, "rejected", denial)
+            logAction(scriptID, policy?.id, event.name, capability, denial)
+            return AutomationActionExecution(configuration, denial)
+        }
+        return executeAction(configuration, actor, scriptID, policy?.id, event, action, policy)
     }
 
     private fun executeAction(

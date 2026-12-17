@@ -245,6 +245,11 @@ Basic device/control/authentication status, self access information and packaged
 | [openAutomationSetup](#openautomationsetup) | [dikciz_open_automation_setup](command-reference.md#dikciz_open_automation_setup) |
 | [packageInfo](#packageinfo) | [dikciz_package_info](command-reference.md#dikciz_package_info) |
 | [pageManage](#pagemanage) | [dikciz_page_manage](command-reference.md#dikciz_page_manage) |
+| [policyConfirm](#policyconfirm) | [dikciz_policy_confirm](command-reference.md#dikciz_policy_confirm) |
+| [policyGet](#policyget) | [dikciz_policy_get](command-reference.md#dikciz_policy_get) |
+| [policySimulate](#policysimulate) | [dikciz_policy_simulate](command-reference.md#dikciz_policy_simulate) |
+| [policyUpdate](#policyupdate) | [dikciz_policy_update](command-reference.md#dikciz_policy_update) |
+| [policyValidate](#policyvalidate) | [dikciz_policy_validate](command-reference.md#dikciz_policy_validate) |
 | [presenceGet](#presenceget) | [dikciz_presence_get](command-reference.md#dikciz_presence_get) |
 | [profileSwitch](#profileswitch) | [dikciz_profile_switch](command-reference.md#dikciz_profile_switch) |
 | [profilesList](#profileslist) | [dikciz_profiles_list](command-reference.md#dikciz_profiles_list) |
@@ -2310,6 +2315,56 @@ MCP: [`dikciz_page_manage`](command-reference.md#dikciz_page_manage). The linked
 | `command.pageManage.action.move` | action=move | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.pageManage.action.lock` | action=lock | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.pageManage.action.setHome` | action=setHome | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## policyConfirm
+
+Approve or deny a pending policy owner-confirmation. Phone UI only; approvals are single-use, bound to the exact actor and canonical arguments, and expire in 120 seconds. Policy authoring cannot be delegated: the explicit grant below is inert for scoped tokens (hidden from their catalogue, denied in the pipeline), because a token that could rewrite policy could remove restrictions on itself. Scripts, HTML widgets and custom apps are denied whatever bucket they hold.
+
+MCP: [`dikciz_policy_confirm`](command-reference.md#dikciz_policy_confirm). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.policyConfirm` | All accepted arguments | Inert for scoped tokens: owner-only command, listed for catalogue completeness. |
+
+## policyGet
+
+Read the owner policy document (restrict-only rules), its revision, degraded state and pending confirmations. Owner only; policy state is private and excluded from backup, sync and undo. Policy authoring cannot be delegated: the explicit grant below is inert for scoped tokens (hidden from their catalogue, denied in the pipeline), because a token that could rewrite policy could remove restrictions on itself. Scripts, HTML widgets and custom apps are denied whatever bucket they hold.
+
+MCP: [`dikciz_policy_get`](command-reference.md#dikciz_policy_get). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.policyGet` | All accepted arguments | Inert for scoped tokens: owner-only command, listed for catalogue completeness. |
+
+## policySimulate
+
+Dry-run/explain a policy decision for a command type or automation action, optionally as another actor kind with hypothetical context overrides or a hypothetical document. Overrides are labelled hypothetical and can never authorise a real call. Owner only. Policy authoring cannot be delegated: the explicit grant below is inert for scoped tokens (hidden from their catalogue, denied in the pipeline), because a token that could rewrite policy could remove restrictions on itself. Scripts, HTML widgets and custom apps are denied whatever bucket they hold.
+
+MCP: [`dikciz_policy_simulate`](command-reference.md#dikciz_policy_simulate). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.policySimulate` | All accepted arguments | Inert for scoped tokens: owner-only command, listed for catalogue completeness. |
+
+## policyUpdate
+
+Replace the owner policy document under compare-and-swap: expectedRevision must match the current revision from dikciz_policy_get. Rules only ever restrict existing grants; they cannot grant or widen access. Owner only; emergencyDisabled changes require the phone UI. Policy authoring cannot be delegated: the explicit grant below is inert for scoped tokens (hidden from their catalogue, denied in the pipeline), because a token that could rewrite policy could remove restrictions on itself. Scripts, HTML widgets and custom apps are denied whatever bucket they hold.
+
+MCP: [`dikciz_policy_update`](command-reference.md#dikciz_policy_update). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.policyUpdate` | All accepted arguments | Inert for scoped tokens: owner-only command, listed for catalogue completeness. |
+
+## policyValidate
+
+Validate a candidate policy document without storing it: errors, warnings (including automation-action twins a command rule does not cover) and the revision it would have. Owner only. Policy authoring cannot be delegated: the explicit grant below is inert for scoped tokens (hidden from their catalogue, denied in the pipeline), because a token that could rewrite policy could remove restrictions on itself. Scripts, HTML widgets and custom apps are denied whatever bucket they hold.
+
+MCP: [`dikciz_policy_validate`](command-reference.md#dikciz_policy_validate). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.policyValidate` | All accepted arguments | Inert for scoped tokens: owner-only command, listed for catalogue completeness. |
 
 ## presenceGet
 
