@@ -131,15 +131,6 @@ android {
         includeInApk = false
     }
 
-    testOptions {
-        unitTests.all {
-            // Docs discovery dump (DikcizT7Test): only when the
-            // invoking build passes the property explicitly.
-            System.getProperty("dikciz.docsDiscoveryDir")?.let { dir ->
-                systemProperty("dikciz.docsDiscoveryDir", dir)
-            }
-        }
-    }
 
     androidResources {
         @Suppress("UnstableApiUsage")
@@ -253,4 +244,12 @@ listOf("DikcizDebug", "DikcizRelease", "DikcizMinified").forEach { variant ->
         }
     }
     tasks.matching { it.name == "pre${variant}Build" }.configureEach { dependsOn(verification) }
+}
+
+// Docs discovery dump (DikcizT7Test): only when the invoking
+// build passes the property explicitly.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    System.getProperty("dikciz.docsDiscoveryDir")?.let { dir ->
+        systemProperty("dikciz.docsDiscoveryDir", dir)
+    }
 }
