@@ -457,10 +457,17 @@ internal class DikcizAutomationRuntime(
                 DikcizAutomationStatus.androidAccessDocument(context),
                 { serialized ->
                     val current = loadConfiguration()
-                    val reply = if (current != null && ownerScriptEnabled(current, script.id)) {
-                        DikcizLocalCommands.executeJson(LOCAL_COMMAND_OWNER_PREFIX + script.id, serialized)
-                    } else {
-                        DikcizLocalCommands.failure(null, REASON_SCRIPT_DISABLED, MESSAGE_OWNER_SCRIPT_DISABLED)
+                    val requiredGrant = requiredCommandGrant(serialized)
+                    val reply = when {
+                        current == null || !ownerScriptEnabled(current, script.id) ->
+                            DikcizLocalCommands.failure(null, REASON_SCRIPT_DISABLED, MESSAGE_OWNER_SCRIPT_DISABLED)
+                        requiredGrant != null && requiredGrant !in deliveryPolicy.actions ->
+                            DikcizLocalCommands.failure(
+                                null,
+                                REASON_CAPABILITY_DENIED,
+                                "Script policy does not grant " + requiredGrant.persistedValue,
+                            )
+                        else -> DikcizLocalCommands.executeJson(LOCAL_COMMAND_OWNER_PREFIX + script.id, serialized)
                     }
                     commandReplies += reply
                     reply.response.toString()
@@ -555,6 +562,15 @@ internal class DikcizAutomationRuntime(
             } finally { DikcizAutomationDebugger.finish(span) }
         }
         return actionConfiguration
+    }
+
+    private fun requiredCommandGrant(serialized: String): DikcizAutomationActionCapability? {
+        val type = try {
+            org.json.JSONObject(serialized).optString("type")
+        } catch (_: Exception) {
+            return null
+        }
+        return DikcizSensitiveCommands.requiredGrant(type)
     }
 
     private fun ownerScriptEnabled(configuration: HomeConfiguration, scriptID: String): Boolean {

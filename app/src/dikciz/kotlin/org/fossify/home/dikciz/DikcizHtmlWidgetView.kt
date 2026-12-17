@@ -140,6 +140,24 @@ internal class DikcizHtmlWidgetView(
                     return request.isForMainFrame && request.url.host != LOCAL_HOST
                 }
 
+                override fun shouldInterceptRequest(
+                    view: WebView,
+                    request: WebResourceRequest,
+                ): android.webkit.WebResourceResponse? {
+                    // Hardened fork: widgets get no network. Block every
+                    // http(s) subresource except the local widget origin;
+                    // CSP above is the second layer.
+                    val scheme = request.url.scheme
+                    if ((scheme == "http" || scheme == HTTPS) && request.url.host != LOCAL_HOST) {
+                        return android.webkit.WebResourceResponse(
+                            "text/plain",
+                            "utf-8",
+                            java.io.ByteArrayInputStream(ByteArray(0)),
+                        )
+                    }
+                    return null
+                }
+
                 override fun onPageFinished(view: WebView, url: String) {
                     val uri = Uri.parse(url)
                     if (
@@ -486,6 +504,7 @@ internal object DikcizHtmlWidgetDocument {
             <html>
               <head>
                 <meta name="viewport" content="width=device-width, initial-scale=1">
+                <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
                 <style>html,body{margin:0;width:100%;$heightStyle;background:transparent;color:#e8eaed;font-family:sans-serif}</style>
                 <style>${widget.css}</style>
                 <style>$DOCUMENT_SCROLLBAR_STYLE*{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}</style>

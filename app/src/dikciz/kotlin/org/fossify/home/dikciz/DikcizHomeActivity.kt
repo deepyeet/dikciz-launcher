@@ -2980,6 +2980,15 @@ class DikcizHomeActivity : Activity() {
         sourceWidgetAddress: String,
         request: JSONObject,
     ): DikcizLocalCommands.Reply {
+        // Hardened fork: HTML widgets have no policy grants, so owner-equivalent
+        // command types are denied outright on this bridge.
+        if (request.optString(DikcizAutomationControlPlane.KEY_TYPE) in DikcizSensitiveCommands.ALL) {
+            return DikcizLocalCommands.failure(
+                request.opt(DikcizAutomationControlPlane.KEY_REQUEST_ID),
+                "capability_denied",
+                "HTML widgets cannot run shell, install, token or config-replace commands",
+            )
+        }
         if (request.optString(DikcizAutomationControlPlane.KEY_TYPE) ==
             DikcizAutomationControlPlane.TYPE_AUTOMATION_DISPATCH
         ) {
@@ -5323,7 +5332,7 @@ class DikcizHomeActivity : Activity() {
 
     private fun runAutomationShell(command: DikcizAutomationCommand): JSONObject {
         val shellCommand = command.request.getString(DikcizAutomationControlPlane.KEY_COMMAND)
-        val useRoot = command.request.opt(DikcizAutomationControlPlane.KEY_ROOT) as? Boolean ?: true
+        val useRoot = command.request.opt(DikcizAutomationControlPlane.KEY_ROOT) as? Boolean ?: false
         val startedAtMilliseconds = SystemClock.elapsedRealtime()
         dikcizLogger.debug(
             EVENT_AUTOMATION_SHELL_STARTED,

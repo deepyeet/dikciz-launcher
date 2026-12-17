@@ -57,7 +57,7 @@ internal class DikcizShellStreams(
         private val killed = AtomicBoolean()
         private val started = SystemClock.elapsedRealtime()
         private val timeout = request.optLong(KEY_TIMEOUT, DEFAULT_TIMEOUT_MILLISECONDS)
-        private val useRoot = request.optBoolean(KEY_ROOT, true)
+        private val useRoot = request.optBoolean(KEY_ROOT, false)
         private var sequence = 0L
         private var outputBytes = 0L
         @Volatile private var process: Process? = null

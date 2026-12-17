@@ -247,12 +247,39 @@ internal enum class DikcizAutomationActionCapability(
     AccessibilityAction("accessibilityAction"),
     AccessibilityGesture("accessibilityGesture"),
     AccessibilityGlobalAction("accessibilityGlobalAction"),
+    // Hardened fork: explicit policy grants for owner-equivalent command
+    // types reached through context.request / dikciz.command. Absent grant
+    // means the script/widget bridge denies the command.
+    CommandShell("commandShell"),
+    CommandInstall("commandInstall"),
+    CommandTokens("commandTokens"),
+    CommandConfig("commandConfig"),
     ;
 
     companion object {
         fun fromPersistedValue(value: String): DikcizAutomationActionCapability? {
             return entries.firstOrNull { it.persistedValue == value }
         }
+    }
+}
+
+/** Owner-equivalent command types that local code may only reach with an explicit policy grant. */
+internal object DikcizSensitiveCommands {
+    val SHELL = setOf(
+        "shell", "shellSessionStart", "shellSessionRead", "shellSessionsList",
+        "shellSessionStop", "shellSessionForget", "shellStreamStart", "shellStreamStop",
+    )
+    val INSTALL = setOf("apkInstall", "apkInstallSet", "apkInstallCancel", "apkInstallStatus")
+    val TOKENS = setOf("remoteTokens", "remoteAuthEnable", "remoteAuthDisable")
+    val CONFIG = setOf("configReplace", "configSeed", "reset")
+    val ALL = SHELL + INSTALL + TOKENS + CONFIG
+
+    fun requiredGrant(type: String): DikcizAutomationActionCapability? = when (type) {
+        in SHELL -> DikcizAutomationActionCapability.CommandShell
+        in INSTALL -> DikcizAutomationActionCapability.CommandInstall
+        in TOKENS -> DikcizAutomationActionCapability.CommandTokens
+        in CONFIG -> DikcizAutomationActionCapability.CommandConfig
+        else -> null
     }
 }
 

@@ -446,6 +446,13 @@ internal object DikcizCustomApps {
             val app = DikcizCustomAppStore(context).read(id)
             requireEnabled(context, app)
             val type = request.getString("type")
+            // Hardened fork: custom apps have no policy grants for owner-equivalent commands.
+            if (type in DikcizSensitiveCommands.ALL) {
+                DikcizNativeCommands.failure(
+                    "capability_denied",
+                    "Custom apps cannot run shell, install, token or config-replace commands",
+                )
+            }
             val cleanup = type == DikcizSensorStreams.STOP || type == DikcizCustomAppMotion.COMMAND && request.optString("action") == "stop" ||
                 type == DikcizJourneys.FENCE_DELETE || type == DikcizCustomAppCommands.STATE || type == DikcizCustomAppCommands.ALERT && request.optString("action") == "close" ||
                 type == DikcizCustomAppCommands.SCHEDULE && request.optString("action") in setOf("cancel", "cancelAll") ||

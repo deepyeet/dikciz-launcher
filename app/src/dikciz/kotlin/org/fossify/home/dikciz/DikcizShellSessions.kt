@@ -79,7 +79,7 @@ internal object DikcizShellSessions {
         DikcizShellStreams.START_FIELDS.filter(request::has).forEach { command.put(it, request.get(it)) }
         if (!command.has(DikcizShellStreams.KEY_TIMEOUT)) command.put(DikcizShellStreams.KEY_TIMEOUT, DEFAULT_TIMEOUT)
         val stream = manager.open(OWNER, command)
-        val current = Session(stream, capacity, request.optInt(KEY_EVENTS, DEFAULT_EVENTS), request.optInt(KEY_RETENTION, DEFAULT_RETENTION), request.optBoolean(DikcizShellStreams.KEY_ROOT, true))
+        val current = Session(stream, capacity, request.optInt(KEY_EVENTS, DEFAULT_EVENTS), request.optInt(KEY_RETENTION, DEFAULT_RETENTION), request.optBoolean(DikcizShellStreams.KEY_ROOT, false))
         current.append(stream.description())
         records[stream.id] = current
         workers.execute {
@@ -229,10 +229,10 @@ internal object DikcizShellSessions {
 
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(TYPE_START, "dikciz_shell_session_start",
-            "Start a process-owned shell session using the existing shell-stream runner. Read incremental events from any ordinary binding, including HTML/Lua, after transport disconnects. root defaults true; use false for the app sandbox. Output history is bounded and gaps are explicit. Sessions end with the app process.",
+            "Start a process-owned shell session using the existing shell-stream runner. Read incremental events from any ordinary binding, including HTML/Lua, after transport disconnects. root defaults false (app sandbox); set true only for explicit root. Output history is bounded and gaps are explicit. Sessions end with the app process.",
             mapOf(
                 DikcizShellStreams.KEY_COMMAND to text(DikcizAutomationControlPlane.MAXIMUM_SHELL_COMMAND_CHARACTERS),
-                DikcizShellStreams.KEY_ROOT to JSONObject().put("type", "boolean").put("default", true),
+                DikcizShellStreams.KEY_ROOT to JSONObject().put("type", "boolean").put("default", false),
                 DikcizShellStreams.KEY_TIMEOUT to integer(0, Int.MAX_VALUE.toLong(), DEFAULT_TIMEOUT),
                 DikcizShellStreams.KEY_CHUNK_BYTES to integer(1, DikcizShellStreams.MAXIMUM_CHUNK_BYTES.toLong(), DikcizShellStreams.DEFAULT_CHUNK_BYTES.toLong()),
                 KEY_BUFFER to integer(MINIMUM_BUFFER.toLong(), MAXIMUM_BUFFER.toLong(), DEFAULT_BUFFER.toLong()),
