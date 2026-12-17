@@ -127,6 +127,11 @@ internal object DikcizCommandJobs {
         DikcizActorPipeline.requireCommand(
             origin, command.getString("type"), command,
             recordAudit = false, policyMode = DikcizPolicy.Mode.PRECHECK,
+            // Submission is not the execution dispatch: its
+            // pre-check identity is its own, and execution below
+            // mints a fresh one in the control plane, so a job can
+            // never ride a claim made at submission time.
+            executionId = DikcizActorPipeline.newExecutionId(),
         )
         if (readOnly) DikcizMcpControlPlane.requireReadOnlyCommand(command.getString("type"), command)
         val digest = MessageDigest.getInstance("SHA-256").digest(canonical(command).toString().toByteArray(Charsets.UTF_8))

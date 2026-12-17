@@ -7,6 +7,12 @@ nav_order: 10
 
 # Changelog
 
+## [0.45.2] - 2026-12-17
+
+### Fixed
+
+- T5 claim-identity blocker (no new commands or Android permissions; merged total stays 22). Policy claim identity is now a server-generated execution identity minted at each dispatch entry and threaded through the command object and audit frame to pre-checks, the committing check and handler re-checks; it is never derived from the client-supplied `requestId`. A second dispatch replaying the same `requestId` and arguments is a new dispatch: it claims a new rate slot (denied once the budget is spent) and cannot ride the first dispatch's claimed owner approval. Inner operations (layoutApply, native batch, applied profile/mode targets) derive their identities from the outer dispatch's server identity, verified-action and resource-control inner dispatches mint their own, and MCP shell-stream start/stop now run the full pipeline like the websocket path. `policySimulate recordDryRun` is refused on a policy deny (a deny carries no unmet requirements, and that empty set no longer vacuously counts as only-`dryRunFirst`); recording requires a non-empty unmet set of only `dryRunFirst`, or an otherwise allowed call, and no deny.
+
 ## [0.45.1] - 2026-12-17
 
 ### Fixed

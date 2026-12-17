@@ -1051,6 +1051,7 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
                     DikcizActor.system("contextModes"),
                     "contextModeActivate",
                     JSONObject().apply { target?.let { put("modeId", it) } },
+                    executionId = DikcizActorPipeline.newExecutionId(),
                 )
                 // System trigger evaluator: DND portion applies
                 // only for owner-pinned mode documents.

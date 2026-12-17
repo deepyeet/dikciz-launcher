@@ -446,7 +446,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
         DikcizLocalCommands.attach(
             automationInstanceID,
-            { request, actor, access, readOnly -> DikcizOperations.withActor(actor.label) { automationControlPlane.executeLocalCommand(request, readOnly = readOnly, verifiedAccess = access, actor = actor) } },
+            { request, actor, access, readOnly, executionId -> DikcizOperations.withActor(actor.label) { automationControlPlane.executeLocalCommand(request, readOnly = readOnly, verifiedAccess = access, actor = actor, executionId = executionId) } },
             automationTarget::responseSent,
         )
         mcpControlPlane = DikcizMcpControlPlane(
@@ -2283,6 +2283,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         .put("component", action.optString("component"))
                         .put("action", "android.intent.action.VIEW"),
                     safeMode = isSafeMode,
+                    executionId = DikcizActorPipeline.newExecutionId(),
                 )
             } catch (exception: DikcizAutomationRequestException) {
                 Toast.makeText(
@@ -6293,19 +6294,20 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // inner operations share one claim identity.
         val innerChecks = mutableListOf<Triple<String, JSONObject, String>>()
         if (actor != null) {
-            val outerId = command.request.optString("requestId")
-                .takeIf { it.isNotEmpty() }
             for (index in 0 until operations.length()) {
                 val (innerType, innerRequest) =
                     DikcizLayoutApply.innerCommand(operations.getJSONObject(index))
-                val executionId = outerId?.let {
-                    it + ":layout:" + DikcizCanonicalJson.sha256Hex(
+                // Inner identity derives from this dispatch's
+                // server execution identity, never the client
+                // requestId: replaying the layoutApply requestId
+                // is a new dispatch and claims afresh per inner op.
+                val executionId = command.executionId + ":layout:" +
+                    DikcizCanonicalJson.sha256Hex(
                         (innerType + "\n" +
                             DikcizCanonicalJson.canonicalize(innerRequest))
                             .toByteArray(Charsets.UTF_8),
                     )
-                }
-                innerChecks += Triple(innerType, innerRequest, executionId ?: "")
+                innerChecks += Triple(innerType, innerRequest, executionId)
                 DikcizActorPipeline.requireCommand(
                     actor, innerType, innerRequest,
                     recordAudit = false,
@@ -6373,7 +6375,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 for ((innerType, innerRequest, executionId) in innerChecks) {
                     DikcizActorPipeline.requireCommand(
                         actor, innerType, innerRequest,
-                        executionId = executionId.takeIf { it.isNotEmpty() },
+                        executionId = executionId,
                     )
                 }
             }
@@ -8587,10 +8589,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         "profileSwitch",
                         JSONObject().put("profileId", appliedProfileId),
                         safeMode = isSafeMode,
-                        executionId = command.request
-                            .optString("requestId")
-                            .takeIf { it.isNotEmpty() }
-                            ?.let { "$it:profileSwitch:$appliedProfileId" },
+                        executionId = "${command.executionId}" +
+                            ":profileSwitch:$appliedProfileId",
                     )
                 }
                 next = DikcizProfiles.applySwitch(
@@ -8720,12 +8720,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         appliedModeId?.let { put("modeId", it) }
                     },
                     safeMode = isSafeMode,
-                    executionId = command.request.optString("requestId")
-                        .takeIf { it.isNotEmpty() }
-                        ?.let {
-                            "$it:contextModeActivate:" +
-                                (appliedModeId ?: "none")
-                        },
+                    executionId = "${command.executionId}" +
+                        ":contextModeActivate:" +
+                        (appliedModeId ?: "none"),
                 )
                 val computed = if (!activeUpsert.enabled) {
                     planManual = true
@@ -11313,6 +11310,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         "searchProviderExecute",
                         JSONObject().put("providerId", result.providerId),
                         safeMode = isSafeMode,
+                        executionId = DikcizActorPipeline.newExecutionId(),
                     )
                     false
                 } catch (exception: DikcizAutomationRequestException) {
@@ -11845,6 +11843,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 "contextModeActivate"
             else -> null
         }
+        // One server execution identity for this gesture dispatch,
+        // shared by the policy check and any command it constructs.
+        val gestureExecutionId = DikcizActorPipeline.newExecutionId()
         if (policyType != null) {
             try {
                 DikcizPolicy.requireCommandTarget(
@@ -11860,6 +11861,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         action.component?.let { put("component", it) }
                     },
                     safeMode = isSafeMode,
+                    executionId = gestureExecutionId,
                 )
             } catch (exception: DikcizAutomationRequestException) {
                 Toast.makeText(
@@ -11890,6 +11892,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     actor = DikcizActor(
                         DikcizActorKind.Gesture, gesture.persistedValue,
                     ),
+                    executionId = gestureExecutionId,
                 )
                 runCatching { profileSwitchAutomation(command) }
                     .onFailure {
@@ -12002,6 +12005,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     actor = DikcizActor(
                         DikcizActorKind.Gesture, gesture.persistedValue,
                     ),
+                    executionId = gestureExecutionId,
                 )
                 runCatching { contextModeActivateAutomation(command) }
                     .onFailure {
@@ -12097,6 +12101,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             freshTarget?.let { put("modeId", it) }
                         },
                         safeMode = isSafeMode,
+                        executionId = command.executionId,
                     )
                     val computed = DikcizContextModeActivation.plan(
                         applicationContext, current, freshTarget,

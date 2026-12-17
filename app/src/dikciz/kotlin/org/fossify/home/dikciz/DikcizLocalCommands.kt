@@ -16,7 +16,7 @@ internal object DikcizLocalCommands {
     @Synchronized
     fun attach(
         ownerID: String,
-        execute: (JSONObject, DikcizActor, DikcizRemoteAccess?, Boolean) -> String,
+        execute: (JSONObject, DikcizActor, DikcizRemoteAccess?, Boolean, String?) -> String,
         delivered: (String, JSONObject) -> Unit,
     ) {
         endpoint = Endpoint(ownerID, execute, delivered)
@@ -41,7 +41,15 @@ internal object DikcizLocalCommands {
         return execute(actor, request)
     }
 
-    fun execute(actor: DikcizActor, request: JSONObject, access: DikcizRemoteAccess? = null, readOnly: Boolean = false): Reply {
+    /**
+     * [executionId] is set only when this call continues a dispatch
+     * that already entered (and may already have claimed) under
+     * that server-generated identity — e.g. a custom-app scoped
+     * command falling through to the control plane. A fresh local
+     * dispatch passes null and the control plane mints its own;
+     * the request's requestId is never used as claim identity.
+     */
+    fun execute(actor: DikcizActor, request: JSONObject, access: DikcizRemoteAccess? = null, readOnly: Boolean = false, executionId: String? = null): Reply {
         val command = JSONObject(request.toString())
         if (!command.has(DikcizAutomationControlPlane.KEY_REQUEST_ID)) {
             command.put(DikcizAutomationControlPlane.KEY_REQUEST_ID, UUID.randomUUID().toString())
@@ -58,7 +66,7 @@ internal object DikcizLocalCommands {
             ERROR_UNAVAILABLE,
             MESSAGE_UNAVAILABLE,
         )
-        val response = JSONObject(DikcizActorContext.withActor(actor) { serving.execute(command, actor, access, readOnly) })
+        val response = JSONObject(DikcizActorContext.withActor(actor) { serving.execute(command, actor, access, readOnly, executionId) })
         val commandType = command.optString(DikcizAutomationControlPlane.KEY_TYPE)
         return Reply(response, commandType) {
             if (endpoint === serving && response.optString(DikcizAutomationControlPlane.KEY_TYPE) ==
@@ -100,7 +108,7 @@ internal object DikcizLocalCommands {
 
     private data class Endpoint(
         val ownerID: String,
-        val execute: (JSONObject, DikcizActor, DikcizRemoteAccess?, Boolean) -> String,
+        val execute: (JSONObject, DikcizActor, DikcizRemoteAccess?, Boolean, String?) -> String,
         val delivered: (String, JSONObject) -> Unit,
     )
 

@@ -259,7 +259,7 @@ compartments as the primary surface.
   (read-only), aligning registry with docs; the security snapshot
   records these cell changes as the reviewed G1 record.
 
-## Policy core (T5, 0.45.0; review fixes 0.45.1)
+## Policy core (T5, 0.45.0; review fixes 0.45.1, 0.45.2)
 - Owner-authored declarative rules, restrict-only and fail-closed,
   evaluated in the actor pipeline after grant checks on every entry
   point (nested/wrapper inner commands and automation actions
@@ -294,6 +294,15 @@ compartments as the primary surface.
   runtime state reaches policy context (unknown fails closed);
   applied mode/profile targets are policy-checked (fresh trigger
   target inside the lock, target selectors, action bindings).
+- Claim identity (0.45.2): a server-generated execution identity is
+  minted at each dispatch entry and threaded through the command
+  object and audit frame to every re-check; claim identity is never
+  derived from the client `requestId`, so replaying a requestId and
+  arguments is a new dispatch that claims a new rate slot / approval
+  (inner-operation identities derive from the outer server identity).
+  `policySimulate recordDryRun` refuses on a deny: recording requires
+  a non-empty unmet set of only `dryRunFirst` (or an allowed call)
+  and no deny — an empty unmet set does not vacuously qualify.
 
 ## Bundled defaults
 - Starter home: one page, quick-apps search + most-used-apps.

@@ -48,6 +48,15 @@ internal data class DikcizAutomationCommand(
     val access: DikcizRemoteAccess? = null,
     /** Originating actor (T1a); wrappers propagate it unchanged (N1). */
     val actor: DikcizActor? = null,
+    /**
+     * Server-generated identity of this dispatch, minted at the
+     * dispatch entry (construction here, or explicitly by the
+     * control plane so its pre-checks share it) and threaded to
+     * dispatch/handler re-checks. Never the client requestId,
+     * which a client may replay. copy() preserves it; a new
+     * dispatch constructs a new command and gets a fresh one.
+     */
+    val executionId: String = DikcizActorPipeline.newExecutionId(),
 )
 
 internal class DikcizAutomationRequestException(
@@ -448,14 +457,26 @@ internal class DikcizAutomationControlPlane(
     }
 
     private fun handleShellStream(client: ClientConnection, rawRequest: JSONObject, requestID: String) {
-        DikcizOperations.trace(rawRequest, client.access, remote = true, transport = "websocket") {
-            handleTrackedShellStream(client, rawRequest, requestID)
+        // Dispatch entry: mint the server execution identity here
+        // and thread it through the audit frame, the pipeline
+        // check and the command to handler re-checks.
+        val executionId = DikcizActorPipeline.newExecutionId()
+        DikcizOperations.trace(
+            rawRequest, client.access, remote = true,
+            transport = "websocket", executionId = executionId,
+        ) {
+            handleTrackedShellStream(client, rawRequest, requestID, executionId)
         }
     }
 
-    private fun handleTrackedShellStream(client: ClientConnection, rawRequest: JSONObject, requestID: String) {
+    private fun handleTrackedShellStream(client: ClientConnection, rawRequest: JSONObject, requestID: String, executionId: String) {
         val request = DikcizPermissionRequests.operation(rawRequest)
-        client.access?.let { DikcizActorPipeline.requireCommand(DikcizActor.token(it), request.getString(KEY_TYPE), request) }
+        client.access?.let {
+            DikcizActorPipeline.requireCommand(
+                DikcizActor.token(it), request.getString(KEY_TYPE),
+                request, executionId = executionId,
+            )
+        }
         val stop = request.getString(KEY_TYPE) == DikcizShellStreams.TYPE_STOP
         DikcizShellStreams.validate(request, stop, envelope = true)
         client.access?.let(DikcizOperations::consume)
@@ -465,7 +486,11 @@ internal class DikcizAutomationControlPlane(
         }
         dispatchCommand(
             DikcizPermissionRequests.command(DikcizShellStreams.TYPE_START, rawRequest)
-                .copy(access = client.access, actor = client.access?.let(DikcizActor::token)),
+                .copy(
+                    access = client.access,
+                    actor = client.access?.let(DikcizActor::token),
+                    executionId = executionId,
+                ),
         )
         val stream = shellStreams.open(client.id, request)
         val isAuthorized = remoteAccessAuth.authorizationMonitor(client.authorization)
@@ -555,7 +580,7 @@ internal class DikcizAutomationControlPlane(
             .toString()
     }
 
-    internal fun executeLocalCommand(request: JSONObject, authorization: String? = null, readOnly: Boolean = false, remote: Boolean = false, verifiedAccess: DikcizRemoteAccess? = null, actor: DikcizActor? = null, transport: String = if (remote) "remote" else "local"): String {
+    internal fun executeLocalCommand(request: JSONObject, authorization: String? = null, readOnly: Boolean = false, remote: Boolean = false, verifiedAccess: DikcizRemoteAccess? = null, actor: DikcizActor? = null, transport: String = if (remote) "remote" else "local", executionId: String? = null): String {
         val requestID = request.opt(KEY_REQUEST_ID) as? String
         if (requestID == null || !isValidRequestID(requestID)) {
             return errorResponse(null, ERROR_VALIDATION_FAILED, MESSAGE_INVALID_REQUEST_ID)
@@ -566,7 +591,7 @@ internal class DikcizAutomationControlPlane(
         )
         logger.debug(EVENT_COMMAND_RECEIVED, fields)
         return try {
-            val response = handleCommand(request, requestID, authorization, readOnly, remote, verifiedAccess, actor, transport)
+            val response = handleCommand(request, requestID, authorization, readOnly, remote, verifiedAccess, actor, transport, executionId)
             publishCommandCompletion(requestID, request, OUTCOME_SUCCEEDED)
             logger.info(EVENT_COMMAND_COMPLETED, fields)
             response
@@ -590,13 +615,26 @@ internal class DikcizAutomationControlPlane(
         verifiedAccess: DikcizRemoteAccess? = null,
         actor: DikcizActor? = null,
         transport: String = if (remote) "remote" else "local",
+        executionId: String? = null,
     ): String {
         val access = verifiedAccess ?: if (remote) remoteAccessAuth.resolve(authorization) else null
-        return DikcizOperations.trace(rawRequest, access, remote, transport) {
+        // Dispatch entry: mint the server-generated execution
+        // identity for this dispatch (unless an outer in-process
+        // dispatch already entered under one and is continuing
+        // here) and thread it through the audit frame and command
+        // to every re-check. The client requestId is correlation
+        // only — replaying it is a new dispatch with a fresh
+        // identity, so it claims a new rate slot / approval.
+        val dispatchExecutionId = executionId
+            ?: DikcizActorPipeline.newExecutionId()
+        return DikcizOperations.trace(
+            rawRequest, access, remote, transport,
+            executionId = dispatchExecutionId,
+        ) {
             // Explicit actor propagation: remote callers get their token
             // actor here, not whatever a previous thread-local held.
             DikcizActorContext.withActor(actor ?: access?.let(DikcizActor::token)) {
-                handleVerifiedCommand(rawRequest, requestID, authorization, readOnly, remote, verifiedAccess, actor)
+                handleVerifiedCommand(rawRequest, requestID, authorization, readOnly, remote, verifiedAccess, actor, dispatchExecutionId)
             }
         }
     }
@@ -609,6 +647,7 @@ internal class DikcizAutomationControlPlane(
         remote: Boolean = false,
         verifiedAccess: DikcizRemoteAccess? = null,
         actor: DikcizActor? = null,
+        executionId: String = DikcizActorPipeline.newExecutionId(),
     ): String {
         val request = DikcizPermissionRequests.operation(rawRequest)
         val commandType = request.requireString(KEY_TYPE)
@@ -627,11 +666,13 @@ internal class DikcizAutomationControlPlane(
         // needs something to approve), but claims no rate slot or
         // approval on a request that may still fail exact-key
         // validation. The post-validation EXECUTE below is the one
-        // committing check; dispatch/handler re-checks carry the
-        // same requestId and recognise its claim.
+        // committing check; dispatch/handler re-checks carry this
+        // dispatch's server execution identity and recognise its
+        // claim.
         DikcizActorPipeline.requireCommand(
             effectiveActor, commandType, request,
             recordAudit = false, policyMode = DikcizPolicy.Mode.PRECHECK,
+            executionId = executionId,
         )
         if (readOnly) DikcizMcpControlPlane.requireReadOnlyCommand(commandType, rawRequest)
         if (commandType in setOf(DikcizShellStreams.TYPE_START, DikcizShellStreams.TYPE_STOP)) {
@@ -646,7 +687,10 @@ internal class DikcizAutomationControlPlane(
             requireExactKeys(request, expectedKeys)
         }
         validateCommand(request, commandType)
-        DikcizActorPipeline.requireCommand(effectiveActor, commandType, request)
+        DikcizActorPipeline.requireCommand(
+            effectiveActor, commandType, request,
+            executionId = executionId,
+        )
         access?.let(DikcizOperations::consume)
         val result = if (commandType in REMOTE_AUTH_COMMAND_TYPES) {
             try {
@@ -656,7 +700,7 @@ internal class DikcizAutomationControlPlane(
                 throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty())
             }
         } else {
-            dispatchCommand(DikcizPermissionRequests.command(commandType, rawRequest).copy(readOnly = readOnly, access = access, actor = effectiveActor))
+            dispatchCommand(DikcizPermissionRequests.command(commandType, rawRequest).copy(readOnly = readOnly, access = access, actor = effectiveActor, executionId = executionId))
         }
         return JSONObject()
             .put(KEY_TYPE, TYPE_RESULT)
@@ -672,7 +716,10 @@ internal class DikcizAutomationControlPlane(
                 DikcizActorPipeline.ERROR_DENIED,
                 "Command has no actor",
             )
-        DikcizActorPipeline.requireCommand(actor, command.type, command.request)
+        DikcizActorPipeline.requireCommand(
+            actor, command.type, command.request,
+            executionId = command.executionId,
+        )
         if (command.readOnly) DikcizMcpControlPlane.requireReadOnlyCommand(command.type, command.request)
         if (command.type == TYPE_WAIT_FOR) {
             return waitForAutomationView(command)
@@ -721,10 +768,17 @@ internal class DikcizAutomationControlPlane(
         // N1 pre-check: inner cell under originating actor, before
         // acting. PRECHECK creates the pending confirmation when
         // required; the inner dispatch below is the committing
-        // EXECUTE (binding ignores the added requestId/type).
+        // EXECUTE (binding ignores the added requestId/type). The
+        // inner dispatch is its own dispatch: it mints a fresh
+        // server execution identity here, threaded through its
+        // pre-check, committing check and handler re-checks —
+        // distinct from the outer verifiedAction dispatch, so it
+        // claims its own rate slot / approval.
+        val innerExecutionId = DikcizActorPipeline.newExecutionId()
         DikcizActorPipeline.requireCommand(
             actor, innerType, innerRequest,
             recordAudit = false, policyMode = DikcizPolicy.Mode.PRECHECK,
+            executionId = innerExecutionId,
         )
         val context = target.hostContext()
         val revisionAtStart = context?.let {
@@ -746,6 +800,7 @@ internal class DikcizAutomationControlPlane(
                     remote = command.access != null,
                     verifiedAccess = command.access,
                     actor = actor,
+                    executionId = innerExecutionId,
                 ),
             )
             envelope.optJSONObject(KEY_RESULT) ?: JSONObject()

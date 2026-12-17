@@ -59,9 +59,11 @@ class DikcizT5ReviewTest {
         type: String,
         request: JSONObject? = null,
         safeMode: Boolean? = false,
+        executionId: String? = null,
     ) = DikcizPolicy.Call(
         actor, type, null, request, false, null,
         DikcizPolicy.selectorsFor(type, request), safeMode = safeMode,
+        executionId = executionId,
     )
 
     private fun denied(block: () -> Unit): String {
@@ -100,7 +102,10 @@ class DikcizT5ReviewTest {
         val request = JSONObject().put("type", "smsSend")
             .put("requestId", "call-1")
             .put("recipient", "+1").put("body", "hi")
-        val target = call(script(), "smsSend", request)
+        val target = call(
+            script(), "smsSend", request,
+            executionId = DikcizActorPipeline.newExecutionId(),
+        )
 
         val probeMessage = denied {
             DikcizPolicy.enforce(target, DikcizPolicy.Mode.PROBE)
@@ -127,10 +132,11 @@ class DikcizT5ReviewTest {
         DikcizPolicy.enforce(target, DikcizPolicy.Mode.EXECUTE)
         DikcizPolicy.enforce(target, DikcizPolicy.Mode.EXECUTE)
 
-        // Distinct call, same arguments: approval is spent.
+        // Distinct dispatch, same arguments: approval is spent.
         val distinct = call(
             script(), "smsSend",
             JSONObject(request.toString()).put("requestId", "call-2"),
+            executionId = DikcizActorPipeline.newExecutionId(),
         )
         denied { DikcizPolicy.enforce(distinct, DikcizPolicy.Mode.EXECUTE) }
     }
@@ -141,7 +147,10 @@ class DikcizT5ReviewTest {
         install(rateRule(maxCalls = 1))
         val request = JSONObject().put("type", "torchControl")
             .put("requestId", "call-1").put("state", true)
-        val target = call(owner(), "torchControl", request)
+        val target = call(
+            owner(), "torchControl", request,
+            executionId = DikcizActorPipeline.newExecutionId(),
+        )
         DikcizPolicy.enforce(target, DikcizPolicy.Mode.PRECHECK)
         DikcizPolicy.enforce(target, DikcizPolicy.Mode.EXECUTE)
         DikcizPolicy.enforce(target, DikcizPolicy.Mode.EXECUTE)
@@ -149,6 +158,7 @@ class DikcizT5ReviewTest {
         val distinct = call(
             owner(), "torchControl",
             JSONObject(request.toString()).put("requestId", "call-2"),
+            executionId = DikcizActorPipeline.newExecutionId(),
         )
         denied { DikcizPolicy.enforce(distinct, DikcizPolicy.Mode.PRECHECK) }
         denied { DikcizPolicy.enforce(distinct, DikcizPolicy.Mode.EXECUTE) }
@@ -162,7 +172,10 @@ class DikcizT5ReviewTest {
             val request = JSONObject().put("requestId", "call-$index")
                 .put("state", true)
             DikcizPolicy.evaluate(
-                call(owner(), "torchControl", request),
+                call(
+                    owner(), "torchControl", request,
+                    executionId = DikcizActorPipeline.newExecutionId(),
+                ),
                 DikcizPolicy.Mode.EXECUTE,
             ).allowed
         }
@@ -191,6 +204,7 @@ class DikcizT5ReviewTest {
                     script(), "smsSend",
                     JSONObject(base.toString())
                         .put("requestId", "call-$index"),
+                    executionId = DikcizActorPipeline.newExecutionId(),
                 ),
                 DikcizPolicy.Mode.EXECUTE,
             ).allowed
@@ -533,24 +547,202 @@ class DikcizT5ReviewTest {
     }
 
     // Entry points: pipeline requireCommand sequence as control
-    // plane + dispatch + handler run it (same requestId).
+    // plane + dispatch + handler run it, threaded by the
+    // dispatch's server execution identity.
     @Test
     fun pipelineEntryPointSequenceClaimsOnce() {
         install(rateRule(maxCalls = 1))
         val request = JSONObject().put("type", "torchControl")
             .put("requestId", "call-1").put("state", true)
+        val executionId = DikcizActorPipeline.newExecutionId()
         DikcizActorPipeline.requireCommand(
             owner(), "torchControl", request,
             recordAudit = false,
             policyMode = DikcizPolicy.Mode.PRECHECK,
+            executionId = executionId,
         )
-        DikcizActorPipeline.requireCommand(owner(), "torchControl", request)
-        DikcizActorPipeline.requireCommand(owner(), "torchControl", request)
-        DikcizActorPipeline.requireCommand(owner(), "torchControl", request)
+        DikcizActorPipeline.requireCommand(
+            owner(), "torchControl", request, executionId = executionId,
+        )
+        DikcizActorPipeline.requireCommand(
+            owner(), "torchControl", request, executionId = executionId,
+        )
+        DikcizActorPipeline.requireCommand(
+            owner(), "torchControl", request, executionId = executionId,
+        )
         denied {
             DikcizActorPipeline.requireCommand(
                 owner(), "torchControl",
                 JSONObject(request.toString()).put("requestId", "call-2"),
+                executionId = DikcizActorPipeline.newExecutionId(),
+            )
+        }
+    }
+
+    // Claim-identity blocker: a second dispatch replaying the same
+    // client requestId and arguments is a new dispatch. It claims
+    // a new rate slot (max 2: both pass, third denied) instead of
+    // recognising the first dispatch's claim, and at max 1 it is
+    // denied outright.
+    @Test
+    fun secondDispatchSameRequestIdClaimsNewRateSlot() {
+        install(rateRule(maxCalls = 2))
+        val request = JSONObject().put("type", "torchControl")
+            .put("requestId", "replayed").put("state", true)
+        fun dispatch() {
+            val executionId = DikcizActorPipeline.newExecutionId()
+            DikcizActorPipeline.requireCommand(
+                owner(), "torchControl", request,
+                recordAudit = false,
+                policyMode = DikcizPolicy.Mode.PRECHECK,
+                executionId = executionId,
+            )
+            DikcizActorPipeline.requireCommand(
+                owner(), "torchControl", request,
+                executionId = executionId,
+            )
+            // Handler re-check of the same dispatch recognises it.
+            DikcizActorPipeline.requireCommand(
+                owner(), "torchControl", request,
+                executionId = executionId,
+            )
+        }
+        dispatch()
+        // Same requestId, same arguments, new dispatch: new slot.
+        dispatch()
+        denied { dispatch() }
+    }
+
+    @Test
+    fun secondDispatchSameRequestIdCannotReuseApproval() {
+        install(confirmationRule())
+        val request = JSONObject().put("type", "smsSend")
+            .put("requestId", "replayed")
+            .put("recipient", "+1").put("body", "hi")
+        val first = call(
+            script(), "smsSend", request,
+            executionId = DikcizActorPipeline.newExecutionId(),
+        )
+        val message = denied {
+            DikcizPolicy.enforce(first, DikcizPolicy.Mode.PRECHECK)
+        }
+        val confirmationId = Regex("confirmationId ([0-9a-f-]{36})")
+            .find(message)!!.groupValues[1]
+        DikcizPolicy.confirm(confirmationId, "approve", owner())
+        DikcizPolicy.enforce(first, DikcizPolicy.Mode.EXECUTE)
+        DikcizPolicy.enforce(first, DikcizPolicy.Mode.EXECUTE)
+        // Replay: identical requestId and arguments, fresh server
+        // identity — the claimed approval does not carry over.
+        val replay = call(
+            script(), "smsSend", JSONObject(request.toString()),
+            executionId = DikcizActorPipeline.newExecutionId(),
+        )
+        denied { DikcizPolicy.enforce(replay, DikcizPolicy.Mode.EXECUTE) }
+    }
+
+    // The audit frame threads the dispatch identity to same-type
+    // re-checks that carry no explicit id; a new frame (second
+    // dispatch, same requestId) claims afresh and is denied.
+    @Test
+    fun auditFrameThreadsExecutionIdentityToRechecks() {
+        install(rateRule(maxCalls = 1))
+        val request = JSONObject().put("type", "torchControl")
+            .put("requestId", "replayed").put("state", true)
+        val firstFrame = DikcizAuditContext.Frame("activity-1", "torchControl")
+        DikcizAuditContext.withFrame(firstFrame) {
+            assertEquals(
+                firstFrame.executionId,
+                DikcizAuditContext.executionIdFor("torchControl"),
+            )
+            // Inner checks for other types never ride the frame.
+            assertEquals(
+                null, DikcizAuditContext.executionIdFor("smsSend"),
+            )
+            DikcizActorPipeline.requireCommand(
+                owner(), "torchControl", request,
+            )
+            DikcizActorPipeline.requireCommand(
+                owner(), "torchControl", request,
+            )
+        }
+        val secondFrame =
+            DikcizAuditContext.Frame("activity-2", "torchControl")
+        assertFalse(firstFrame.executionId == secondFrame.executionId)
+        DikcizAuditContext.withFrame(secondFrame) {
+            denied {
+                DikcizActorPipeline.requireCommand(
+                    owner(), "torchControl", request,
+                )
+            }
+        }
+    }
+
+    // Command objects mint a fresh identity per dispatch and
+    // preserve it across copy() (dispatch/handler threading).
+    @Test
+    fun commandExecutionIdentityFreshPerDispatchPreservedOnCopy() {
+        val request = JSONObject().put("type", "torchControl")
+            .put("requestId", "replayed").put("state", true)
+        val first = DikcizAutomationCommand("torchControl", request)
+        val second = DikcizAutomationCommand(
+            "torchControl", JSONObject(request.toString()),
+        )
+        assertFalse(first.executionId == second.executionId)
+        assertFalse(first.executionId == "replayed")
+        assertEquals(
+            first.executionId,
+            first.copy(actor = owner()).executionId,
+        )
+    }
+
+    // Simulate recordDryRun: a deny carries no unmet requirements,
+    // and that empty set must not vacuously count as "only
+    // dryRunFirst" — recording is refused and nothing is recorded.
+    @Test
+    fun simulateRecordDryRunRefusedOnDeny() {
+        install(
+            rule("no-config", "deny") {
+                put("commands", JSONArray(listOf("configReplace")))
+            },
+            rule("dry-first", "require") {
+                put("commands", JSONArray(listOf("configReplace")))
+                put("require", JSONObject().put("dryRunFirst", true))
+            },
+        )
+        val simulate = JSONObject()
+            .put("commandType", "configReplace")
+            .put(
+                "request",
+                JSONObject().put("config", JSONObject().put("a", 1)),
+            )
+            .put("recordDryRun", true)
+        denied { DikcizPolicy.policySimulate(simulate, owner()) }
+        // Remove the deny (dry runs survive a document update): if
+        // the refused simulation had recorded, the real call would
+        // now pass dryRunFirst. It must still be blocked.
+        DikcizPolicy.updateDocument(
+            document(
+                rule("dry-first", "require") {
+                    put("commands", JSONArray(listOf("configReplace")))
+                    put(
+                        "require",
+                        JSONObject().put("dryRunFirst", true),
+                    )
+                },
+            ),
+            DikcizPolicy.policyGet().optString("revision"),
+            owner(),
+        ) {}
+        denied {
+            DikcizPolicy.enforce(
+                call(
+                    owner(), "configReplace",
+                    JSONObject().put("type", "configReplace")
+                        .put("requestId", "call-1")
+                        .put("config", JSONObject().put("a", 1)),
+                    executionId = DikcizActorPipeline.newExecutionId(),
+                ),
+                DikcizPolicy.Mode.EXECUTE,
             )
         }
     }

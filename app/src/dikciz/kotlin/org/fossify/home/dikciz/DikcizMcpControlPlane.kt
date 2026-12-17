@@ -397,7 +397,8 @@ internal class DikcizMcpControlPlane(
         val requestID = rawCommand.optString(DikcizAutomationControlPlane.KEY_REQUEST_ID)
         try {
             val command = DikcizPermissionRequests.operation(rawCommand)
-            requireAccess(request.headers[HEADER_AUTHORIZATION])
+            val streamAccess = requireAccess(request.headers[HEADER_AUTHORIZATION])
+            streamAccess
                 .requireCommand(command.getString(DikcizAutomationControlPlane.KEY_TYPE), command)
             if (requestID.length != 36 || runCatching { UUID.fromString(requestID).toString() }.getOrNull() != requestID) {
                 throw DikcizAutomationRequestException(DikcizAutomationControlPlane.ERROR_VALIDATION_FAILED, DikcizAutomationControlPlane.MESSAGE_INVALID_REQUEST_ID)
@@ -406,6 +407,14 @@ internal class DikcizMcpControlPlane(
             DikcizShellStreams.validate(command, stop, envelope = true)
             val owner = HTTP_STREAM_OWNER_PREFIX + (request.headers[HEADER_AUTHORIZATION] ?: HTTP_ANONYMOUS_OWNER)
             if (stop) {
+                // Stop is its own dispatch through the pipeline,
+                // like the websocket path, under a fresh server
+                // execution identity.
+                DikcizActorPipeline.requireCommand(
+                    DikcizActor.token(streamAccess),
+                    DikcizShellStreams.TYPE_STOP, command,
+                    executionId = DikcizActorPipeline.newExecutionId(),
+                )
                 writeJson(output, streamEnvelope(requestID, shellStreams.stop(owner, command), false))
                 return
             }
@@ -444,10 +453,16 @@ internal class DikcizMcpControlPlane(
             else HTTP_STREAM_OWNER_PREFIX + (request.headers[HEADER_AUTHORIZATION] ?: HTTP_ANONYMOUS_OWNER)
         try {
             val arguments = DikcizPermissionRequests.operation(rawArguments)
-            requireAccess(request.headers[HEADER_AUTHORIZATION])
+            val streamAccess = requireAccess(request.headers[HEADER_AUTHORIZATION])
+            streamAccess
                 .requireCommand(if (stop) DikcizShellStreams.TYPE_STOP else DikcizShellStreams.TYPE_START, arguments)
             DikcizShellStreams.validate(arguments, stop)
             if (stop) {
+                DikcizActorPipeline.requireCommand(
+                    DikcizActor.token(streamAccess),
+                    DikcizShellStreams.TYPE_STOP, arguments,
+                    executionId = DikcizActorPipeline.newExecutionId(),
+                )
                 writeJson(output, jsonRpcSuccess(requestID, toolSuccess(shellStreams.stop(owner, arguments))))
                 return
             }
@@ -704,6 +719,14 @@ internal class DikcizMcpControlPlane(
             }
         }
         val actor = DikcizActor.token(access)
+        // Full pipeline (grant + safe mode + policy), not only the
+        // remote-grant check above, under the command's
+        // server-generated execution identity minted at dispatch
+        // entry; handler re-checks carry the same identity.
+        DikcizActorPipeline.requireCommand(
+            actor, command.type, command.request,
+            executionId = command.executionId,
+        )
         if (command.type == DikcizAutomationControlPlane.TYPE_WAIT_FOR) {
             return waitForAutomationView(command.copy(access = access, actor = actor))
         }

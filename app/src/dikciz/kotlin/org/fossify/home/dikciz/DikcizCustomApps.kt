@@ -479,7 +479,15 @@ internal object DikcizCustomApps {
             if (type in DikcizCustomAppCommands.SCOPED && !request.has("appId")) {
                 request.put("appId", id)
             }
-            DikcizActorPipeline.requireCommand(actor, type, request)
+            // Dispatch entry: mint the server execution identity
+            // and thread it through the command, audit frame and
+            // any control-plane continuation below. The app-supplied
+            // requestId is reply correlation only — replaying it is
+            // a new dispatch and claims afresh.
+            val executionId = DikcizActorPipeline.newExecutionId()
+            DikcizActorPipeline.requireCommand(
+                actor, type, request, executionId = executionId,
+            )
             val cleanup = type == DikcizSensorStreams.STOP || type == DikcizCustomAppMotion.COMMAND && request.optString("action") == "stop" ||
                 type == DikcizJourneys.FENCE_DELETE || type == DikcizCustomAppCommands.STATE || type == DikcizCustomAppCommands.ALERT && request.optString("action") == "close" ||
                 type == DikcizCustomAppCommands.SCHEDULE && request.optString("action") in setOf("cancel", "cancelAll") ||
@@ -516,12 +524,12 @@ internal object DikcizCustomApps {
                     .put("state", state).put("requestId", requestId))
             }
             if (type in DikcizNativeCommands.FIELDS) {
-                val command = DikcizPermissionRequests.command(type, request).copy(readOnly = readOnly, actor = actor)
+                val command = DikcizPermissionRequests.command(type, request).copy(readOnly = readOnly, actor = actor, executionId = executionId)
                 val call = {
                     checkCancellation()
                     DikcizActorContext.withActor(actor) {
                     DikcizOperations.withActor(actor.label) {
-                        DikcizOperations.trace(request, null, false) {
+                        DikcizOperations.trace(request, null, false, executionId = executionId) {
                             val executor = native ?: DikcizNativeData(context.applicationContext, logger(context)).also { native = it }
                             executor.execute(command)
                         }
@@ -533,17 +541,19 @@ internal object DikcizCustomApps {
                 return DikcizLocalCommands.Reply(JSONObject().put("type", "result").put("requestId", requestId).put("result", result), type) {}
             }
             if (type in DikcizFileCommands.FIELDS) {
-                val command = DikcizPermissionRequests.command(type, request).copy(readOnly = readOnly, actor = actor)
+                val command = DikcizPermissionRequests.command(type, request).copy(readOnly = readOnly, actor = actor, executionId = executionId)
                 val result = DikcizActorContext.withActor(actor) {
                     DikcizOperations.withActor(actor.label) {
-                        DikcizOperations.trace(request, null, false) {
+                        DikcizOperations.trace(request, null, false, executionId = executionId) {
                             DikcizDeviceFiles(context.applicationContext, logger(context)).execute(command)
                         }
                     }
                 }
                 return DikcizLocalCommands.Reply(JSONObject().put("type", "result").put("requestId", requestId).put("result", result), type) {}
             }
-            return DikcizLocalCommands.execute(actor, request)
+            return DikcizLocalCommands.execute(
+                actor, request, executionId = executionId,
+            )
         } catch (exception: DikcizAutomationRequestException) {
             val reply = DikcizLocalCommands.failure(requestId, exception.code, exception.message ?: "App command failed")
             val recovery = permissionRequests ?: DikcizPermissionRequests(context.applicationContext, logger(context)) {}.also { permissionRequests = it }

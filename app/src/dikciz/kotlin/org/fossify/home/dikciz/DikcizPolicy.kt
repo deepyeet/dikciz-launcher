@@ -892,14 +892,16 @@ internal object DikcizPolicy {
         /** Runtime safe-mode state; null is unknown and fails closed. */
         val safeMode: Boolean?,
         /**
-         * Identity of this one call across its pre-check, committing
-         * check and handler re-checks (the transport requestId, or a
-         * synthetic inner-operation id). Claims recognise their own
-         * execution by it; a distinct call carries a distinct id and
-         * can never ride another call's claimed approval or rate slot.
+         * Server-generated identity of this one dispatch across its
+         * pre-check, committing check and handler re-checks, minted
+         * at the dispatch entry and threaded through the command /
+         * audit frame (or a synthetic inner-operation id derived
+         * from it). Never derived from the client requestId: a
+         * replayed requestId is a distinct dispatch. Null means
+         * unthreaded — each evaluation then claims afresh and can
+         * never recognise another call's claim.
          */
-        val executionId: String? = request?.optString("requestId")
-            ?.takeIf { it.isNotEmpty() },
+        val executionId: String? = null,
         /** Automation-action discriminator (appAction launch vs uninstall). */
         val discriminator: String? = null,
     ) {
@@ -1451,13 +1453,11 @@ internal object DikcizPolicy {
      * per EXECUTE, so it can never recognise (or be recognised by)
      * another call's claim.
      */
-    private fun claimKey(call: Call, mode: Mode): String {
-        val execution = call.executionId
-            ?: if (mode == Mode.EXECUTE) {
-                "fresh:" + UUID.randomUUID()
-            } else {
-                "probe"
-            }
+    private fun claimKey(call: Call): String {
+        // Unthreaded calls get a fresh identity per evaluation in
+        // every mode: a constant probe/precheck key could recognise
+        // a claim it never made.
+        val execution = call.executionId ?: "fresh:" + UUID.randomUUID()
         return hmacHex("claim\n$execution\n${commitKey(call, state().document)}")
     }
 
@@ -1540,7 +1540,7 @@ internal object DikcizPolicy {
         nowMilliseconds: Long,
         plan: RequirementPlan,
     ): Boolean {
-        val claimKey = claimKey(call, mode)
+        val claimKey = claimKey(call)
         synchronized(lock) {
             pruneRateLocked(nowMilliseconds)
             pruneConfirmationsLocked(nowMilliseconds)
@@ -1950,8 +1950,7 @@ internal object DikcizPolicy {
                 selectors = selectorsFor(type, request),
                 safeMode = safeMode,
                 executionId = executionId
-                    ?: request?.optString("requestId")
-                        ?.takeIf { it.isNotEmpty() },
+                    ?: DikcizAuditContext.executionIdFor(type),
             ),
             Mode.EXECUTE,
         )
@@ -2454,11 +2453,16 @@ internal object DikcizPolicy {
             // Recording is exactly how a dryRunFirst requirement
             // gets satisfied, so that unmet requirement alone does
             // not block recording; any deny or other unmet
-            // requirement does.
-            val onlyDryRunFirst = decision.unmet.all {
-                it.optString("requirement") == "dryRunFirst"
-            }
+            // requirement does. The unmet set must be non-empty:
+            // a deny (or allow-gate failure) carries no unmet
+            // requirements, and an empty set must not vacuously
+            // satisfy "only dryRunFirst".
+            val onlyDryRunFirst = decision.unmet.isNotEmpty() &&
+                decision.unmet.all {
+                    it.optString("requirement") == "dryRunFirst"
+                }
             if (!grantAllowed ||
+                decision.code == ERROR_DENIED ||
                 (!decision.allowed && !onlyDryRunFirst)
             ) {
                 throw DikcizAutomationRequestException(

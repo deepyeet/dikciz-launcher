@@ -749,7 +749,12 @@ internal class DikcizAutomationRuntime(
         actor: DikcizActor,
         action: DikcizLuaAutomationAction,
     ): String? = try {
-        DikcizActorPipeline.requireAction(actor, action)
+        // Each action execution is its own dispatch with a fresh
+        // server identity; it claims its own rate slot / approval.
+        DikcizActorPipeline.requireAction(
+            actor, action,
+            executionId = DikcizActorPipeline.newExecutionId(),
+        )
         null
     } catch (exception: DikcizAutomationRequestException) {
         exception.code

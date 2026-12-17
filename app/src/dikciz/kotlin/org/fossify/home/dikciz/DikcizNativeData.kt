@@ -57,22 +57,26 @@ internal class DikcizNativeData(
         if (command.readOnly && command.type !in DikcizNativeCommands.READ_ONLY_TYPES) DikcizNativeCommands.failure("native_read_only", "Read-only execution cannot mutate the phone")
         // Defense in depth: direct native dispatch (custom apps, owner UI)
         // re-runs the pipeline; control-plane callers already passed it
-        // under the same requestId, so the claim is recognised.
-        command.actor?.let { DikcizActorPipeline.requireCommand(it, command.type, command.request) }
+        // under this dispatch's server execution identity, so the
+        // claim is recognised.
+        command.actor?.let {
+            DikcizActorPipeline.requireCommand(
+                it, command.type, command.request,
+                executionId = command.executionId,
+            )
+        }
         if (command.type == DikcizNativeCommands.TYPE_BATCH) {
             // N1: every inner operation is checked as its own cell at
             // execution time under the originating actor, each with
             // its own execution identity derived from the outer call.
             val operations = command.request.optJSONArray("operations")
             if (operations != null && command.actor != null) {
-                val outerId = command.request.optString("requestId")
-                    .takeIf { it.isNotEmpty() }
                 for (index in 0 until operations.length()) {
                     DikcizActorPipeline.requireCommand(
                         command.actor,
                         DikcizNativeCommands.TYPE_WRITE,
                         operations.getJSONObject(index),
-                        executionId = outerId?.let { "$it:batch:$index" },
+                        executionId = "${command.executionId}:batch:$index",
                     )
                 }
             }

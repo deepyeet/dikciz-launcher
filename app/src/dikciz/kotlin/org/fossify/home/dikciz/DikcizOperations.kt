@@ -68,6 +68,7 @@ internal object DikcizOperations {
         access: DikcizRemoteAccess?,
         remote: Boolean,
         transport: String = if (remote) "remote" else "local",
+        executionId: String = DikcizActorPipeline.newExecutionId(),
         action: () -> T,
     ): T {
         if (store == null) return action()
@@ -103,7 +104,12 @@ internal object DikcizOperations {
         var outcome = "failed"
         var code: String? = null
         var known = false
-        val frame = DikcizAuditContext.Frame(id, type)
+        // The audit frame carries this dispatch's server-generated
+        // execution identity; same-type re-checks on this thread
+        // recognise the dispatch's policy claim through it. The
+        // client requestId (stored on the activity row for
+        // correlation only) is never claim identity.
+        val frame = DikcizAuditContext.Frame(id, type, executionId)
         try {
             val result = DikcizAuditContext.withFrame(frame, action)
             outcome = "completed"
@@ -244,11 +250,15 @@ internal object DikcizOperations {
             // PRECHECK here (creates a pending confirmation when
             // required); the local-command execution below is the
             // one committing check for the inner stop.
+            val innerExecutionId = DikcizActorPipeline.newExecutionId()
             DikcizActorPipeline.requireInnerCommand(
                 origin, stopType, stopRequest,
                 policyMode = DikcizPolicy.Mode.PRECHECK,
+                executionId = innerExecutionId,
             )
-            val reply = DikcizLocalCommands.execute(origin, stopRequest)
+            val reply = DikcizLocalCommands.execute(
+                origin, stopRequest, executionId = innerExecutionId,
+            )
             if (reply.response.optString("type") != "result") {
                 throw DikcizAutomationRequestException(
                     reply.response.optString("code", "native_operation_failed"),

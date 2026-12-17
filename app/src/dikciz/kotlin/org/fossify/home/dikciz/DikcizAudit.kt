@@ -346,11 +346,19 @@ internal object DikcizAuditChain {
     )
 }
 
-/** Thread-local audit linkage: parent activity + authorizedBy capture. */
+/**
+ * Thread-local audit linkage: parent activity + authorizedBy capture.
+ * The frame also carries the dispatch's server-generated execution
+ * identity (never the client requestId): same-type re-checks on this
+ * thread recognise the dispatch's policy claim through it, while a
+ * second dispatch — even one reusing the same client requestId and
+ * arguments — runs under a fresh frame identity and claims afresh.
+ */
 internal object DikcizAuditContext {
     data class Frame(
         val activityId: String,
         val commandType: String,
+        val executionId: String = DikcizActorPipeline.newExecutionId(),
         var authorizedBy: String? = null,
     )
 
@@ -377,6 +385,15 @@ internal object DikcizAuditContext {
         val frame = current.get() ?: return
         if (frame.commandType == type) frame.authorizedBy = authorizedBy
     }
+
+    /**
+     * Execution identity of the traced dispatch, for a re-check of
+     * the same command type only. Inner-wrapper checks for other
+     * types are distinct operations and must carry (or derive)
+     * their own identity, never ride the outer dispatch's claim.
+     */
+    fun executionIdFor(type: String): String? =
+        current.get()?.takeIf { it.commandType == type }?.executionId
 }
 
 internal data class DikcizAuditRetention(

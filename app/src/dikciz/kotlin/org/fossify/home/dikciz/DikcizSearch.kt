@@ -18,7 +18,12 @@ internal class DikcizSearch private constructor(context: Context, private val lo
         val request = command.request
         val collection = request.optString(KEY_COLLECTION, COLLECTION_DOCS)
         val access = command.access?.takeUnless { it.isOwner }
-        command.actor?.let { DikcizActorPipeline.requireCommand(it, command.type, request) }
+        command.actor?.let {
+            DikcizActorPipeline.requireCommand(
+                it, command.type, request,
+                executionId = command.executionId,
+            )
+        }
             ?: access?.requireCommand(command.type, request)
         val effectiveCollection = if (access != null && collection == COLLECTION_TOOLS) {
             ensureScopedTools(access)

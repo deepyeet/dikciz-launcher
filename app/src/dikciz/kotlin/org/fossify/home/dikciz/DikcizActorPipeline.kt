@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import java.util.UUID
 import org.json.JSONObject
 
 /**
@@ -117,6 +118,18 @@ internal data class DikcizActor(
  */
 internal object DikcizActorPipeline {
     const val ERROR_DENIED = "capability_denied"
+
+    /**
+     * Server-generated identity for one dispatch, minted at the
+     * dispatch entry and threaded through the command object and
+     * audit frame to every re-check of that dispatch. Claim
+     * identity is never derived from the client-supplied
+     * requestId: a client replaying the same requestId and
+     * arguments is a new dispatch, so it claims a new rate slot
+     * (and is denied once the budget is spent) and can never ride
+     * the first dispatch's claimed approval.
+     */
+    fun newExecutionId(): String = "exec:" + UUID.randomUUID()
 
     fun requireCommand(
         actor: DikcizActor,
@@ -270,9 +283,11 @@ internal object DikcizActorPipeline {
                 family = cell?.policyFamily,
                 selectors = DikcizPolicy.selectorsFor(type, request),
                 safeMode = safeMode,
+                // Explicit threaded identity wins; otherwise the
+                // traced dispatch's frame identity for this type.
+                // The client requestId is never claim identity.
                 executionId = executionId
-                    ?: request?.optString("requestId")
-                        ?.takeIf { it.isNotEmpty() },
+                    ?: DikcizAuditContext.executionIdFor(type),
             ),
             policyMode,
         )
