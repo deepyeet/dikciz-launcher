@@ -28,11 +28,19 @@ internal object DikcizAutomationEventAccess {
         event: DikcizAutomationEvent,
     ): DikcizAutomationEvent {
         val contentRule = CONTENT_RULES[event.type] ?: return event
-        if (contentRule.capability in policy.capabilities) {
-            return event
-        }
         val visiblePayload = JSONObject(event.payload.toString())
-        contentRule.payloadKeys.forEach(visiblePayload::remove)
+        if (contentRule.capability !in policy.capabilities) {
+            contentRule.payloadKeys.forEach(visiblePayload::remove)
+        }
+        // Live notification action tokens are redeemable authority, not
+        // metadata: they reach a script only when its policy grants
+        // notificationControl for that exact package.
+        if (event.type == DikcizAutomationEventType.NotificationPosted &&
+            (DikcizAutomationActionCapability.NotificationControl !in policy.actions ||
+                visiblePayload.optString("packageName") !in policy.notificationActionPackages)
+        ) {
+            visiblePayload.remove("actionTokens")
+        }
         return event.copy(payload = visiblePayload)
     }
 

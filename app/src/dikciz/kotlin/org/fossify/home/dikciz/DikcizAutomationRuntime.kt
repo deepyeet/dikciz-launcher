@@ -110,10 +110,11 @@ internal object DikcizAutomationEventBus {
 
     fun dispatchDirectActions(
         context: Context,
+        actor: DikcizActor,
         sourceWidgetAddress: String,
         actions: List<DikcizLuaAutomationAction>,
     ): List<DikcizAutomationDirectActionResult> {
-        return runtime(context.applicationContext).dispatchDirectActions(sourceWidgetAddress, actions)
+        return runtime(context.applicationContext).dispatchDirectActions(actor, sourceWidgetAddress, actions)
     }
 
     fun acceptConfiguration(context: Context, configuration: HomeConfiguration) {
@@ -347,6 +348,7 @@ internal class DikcizAutomationRuntime(
     fun lastAcceptedConfiguration(): HomeConfiguration? = lastAcceptedConfiguration
 
     fun dispatchDirectActions(
+        actor: DikcizActor,
         sourceWidgetAddress: String,
         actions: List<DikcizLuaAutomationAction>,
     ): List<DikcizAutomationDirectActionResult> {
@@ -367,13 +369,22 @@ internal class DikcizAutomationRuntime(
         )
         var activeConfiguration = configuration
         return actions.map { action ->
-            val execution = executeAction(
-                configuration = activeConfiguration,
-                scriptID = sourceWidgetAddress,
-                policyID = null,
-                event = directEvent,
-                action = action,
-            )
+            // T1a: a tap on placed content is not owner authorisation for a
+            // script-chosen action. Direct actions run as the originating
+            // actor (htmlWidget:<address> for widget dispatch) and only
+            // action-registry cells that actor may run execute.
+            val execution = if (!DikcizActorPipeline.allowsAction(actor, action)) {
+                AutomationActionExecution(activeConfiguration, REASON_CAPABILITY_DENIED)
+            } else {
+                executeAction(
+                    configuration = activeConfiguration,
+                    actor = actor,
+                    scriptID = sourceWidgetAddress,
+                    policyID = null,
+                    event = directEvent,
+                    action = action,
+                )
+            }
             activeConfiguration = execution.configuration
             DikcizAutomationDirectActionResult(
                 type = actionCapability(action).persistedValue,
@@ -456,17 +467,22 @@ internal class DikcizAutomationRuntime(
                 DikcizAutomationStatus.androidAccessDocument(context),
                 { serialized ->
                     val current = loadConfiguration()
-                    val requiredGrant = requiredCommandGrant(serialized)
+                    // Fresh policy at execution time: a widening or narrowing
+                    // saved while the script ran applies to the next request.
+                    val currentPolicy = current?.automation?.scripts
+                        ?.firstOrNull { it.scriptID == script.id }
+                        ?.let { automation -> current.automation.policy(automation.policyID) }
+                        ?.takeIf(DikcizAutomationPolicy::enabled)
                     val reply = when {
-                        current == null || !ownerScriptEnabled(current, script.id) ->
+                        current == null || !ownerScriptEnabled(current, script.id) || currentPolicy == null ->
                             DikcizLocalCommands.failure(null, REASON_SCRIPT_DISABLED, MESSAGE_OWNER_SCRIPT_DISABLED)
-                        requiredGrant != null && requiredGrant !in deliveryPolicy.actions ->
-                            DikcizLocalCommands.failure(
-                                null,
-                                REASON_CAPABILITY_DENIED,
-                                "Script policy does not grant " + requiredGrant.persistedValue,
-                            )
-                        else -> DikcizLocalCommands.executeJson(LOCAL_COMMAND_OWNER_PREFIX + script.id, serialized)
+                        else -> DikcizLocalCommands.executeJson(
+                            DikcizActor.script(
+                                script.id,
+                                currentPolicy.actions.map(DikcizAutomationActionCapability::persistedValue).toSet(),
+                            ),
+                            serialized,
+                        )
                     }
                     commandReplies += reply
                     reply.response.toString()
@@ -561,15 +577,6 @@ internal class DikcizAutomationRuntime(
             } finally { DikcizAutomationDebugger.finish(span) }
         }
         return actionConfiguration
-    }
-
-    private fun requiredCommandGrant(serialized: String): DikcizAutomationActionCapability? {
-        val type = try {
-            org.json.JSONObject(serialized).optString("type")
-        } catch (_: Exception) {
-            return null
-        }
-        return DikcizSensitiveCommands.requiredGrant(type)
     }
 
     private fun ownerScriptEnabled(configuration: HomeConfiguration, scriptID: String): Boolean {
@@ -712,9 +719,7 @@ internal class DikcizAutomationRuntime(
      * capability.
      *
      * A script returns whatever its Lua decides, so the policy is the only
-     * place the owner limits it, and a missing policy grants nothing. Direct
-     * widget actions do not pass through here, because the owner invokes those
-     * on the device instead of a background subscription.
+     * place the owner limits it, and a missing policy grants nothing.
      */
     private fun executeScriptAction(
         configuration: HomeConfiguration,
@@ -724,21 +729,27 @@ internal class DikcizAutomationRuntime(
         action: DikcizLuaAutomationAction,
     ): AutomationActionExecution {
         val capability = actionCapability(action)
-        if (policy == null || capability !in policy.actions) {
+        val actor = DikcizActor.script(
+            scriptID,
+            policy?.actions?.map(DikcizAutomationActionCapability::persistedValue)?.toSet().orEmpty(),
+        )
+        if (policy == null || !DikcizActorPipeline.allowsAction(actor, action)) {
             val rejected = DikcizAutomationDebugger.begin("action", capability.persistedValue)
             DikcizAutomationDebugger.finish(rejected, "rejected", REASON_CAPABILITY_DENIED)
             logAction(scriptID, policy?.id, event.name, capability, REASON_CAPABILITY_DENIED)
             return AutomationActionExecution(configuration, REASON_CAPABILITY_DENIED)
         }
-        return executeAction(configuration, scriptID, policy.id, event, action)
+        return executeAction(configuration, actor, scriptID, policy.id, event, action, policy)
     }
 
     private fun executeAction(
         configuration: HomeConfiguration,
+        actor: DikcizActor,
         scriptID: String,
         policyID: String?,
         event: DikcizAutomationEvent,
         action: DikcizLuaAutomationAction,
+        policy: DikcizAutomationPolicy? = null,
     ): AutomationActionExecution {
         val capability = actionCapability(action)
         val span = DikcizAutomationDebugger.begin("action", capability.persistedValue)
@@ -757,9 +768,9 @@ internal class DikcizAutomationRuntime(
             is DikcizLuaAutomationAction.PostNotification -> postNotification(configuration, action.title, action.text)
             is DikcizLuaAutomationAction.SendSms -> sendSms(configuration, action)
             is DikcizLuaAutomationAction.ExplicitIntent -> dispatchExplicitIntent(configuration, action)
-            is DikcizLuaAutomationAction.MediaControl -> mediaControl(configuration, action)
+            is DikcizLuaAutomationAction.MediaControl -> mediaControl(configuration, actor, policy, action)
             is DikcizLuaAutomationAction.SetMediaVolume -> setMediaVolume(configuration, action)
-            is DikcizLuaAutomationAction.NotificationControl -> notificationControl(configuration, action)
+            is DikcizLuaAutomationAction.NotificationControl -> notificationControl(configuration, actor, policy, action)
             is DikcizLuaAutomationAction.EmitEvent -> emitEvent(configuration, event, scriptID, action)
             is DikcizLuaAutomationAction.AccessibilityAction -> accessibilityAction(configuration, action)
             is DikcizLuaAutomationAction.AccessibilityGesture -> accessibilityGesture(configuration, action)
@@ -1225,8 +1236,17 @@ internal class DikcizAutomationRuntime(
 
     private fun mediaControl(
         configuration: HomeConfiguration,
+        actor: DikcizActor,
+        policy: DikcizAutomationPolicy?,
         action: DikcizLuaAutomationAction.MediaControl,
     ): AutomationActionExecution {
+        // Script media control is bound to the policy's package allowlist;
+        // an empty list allows no package.
+        if (actor.effective.kind in setOf(DikcizActorKind.Script, DikcizActorKind.Rule) &&
+            action.packageName !in policy?.mediaSessionPackages.orEmpty()
+        ) {
+            return AutomationActionExecution(configuration, REASON_CAPABILITY_DENIED)
+        }
         if (!DikcizMediaSessionMonitor.hasAccess(context)) {
             return AutomationActionExecution(configuration, REASON_ANDROID_PERMISSION_DENIED)
         }
@@ -1288,13 +1308,23 @@ internal class DikcizAutomationRuntime(
 
     private fun notificationControl(
         configuration: HomeConfiguration,
+        actor: DikcizActor,
+        policy: DikcizAutomationPolicy?,
         action: DikcizLuaAutomationAction.NotificationControl,
     ): AutomationActionExecution {
         if (!DikcizAutomationStatus.hasNotificationListenerAccess(context)) {
             return AutomationActionExecution(configuration, REASON_ANDROID_PERMISSION_DENIED)
         }
+        // Redeem is bound to the redeeming actor: scripts may only consume
+        // tokens for packages in their policy allowlist, checked against
+        // the token's recorded package at consume time.
+        val allowedPackages = if (actor.effective.kind in setOf(DikcizActorKind.Script, DikcizActorKind.Rule)) {
+            policy?.notificationActionPackages?.toSet().orEmpty()
+        } else {
+            null
+        }
         return when (
-            DikcizNotificationActionRegistry.consume(action.actionToken)
+            DikcizNotificationActionRegistry.consume(action.actionToken, allowedPackages)
         ) {
             DikcizNotificationActionResult.Executed -> {
                 AutomationActionExecution(configuration, OUTCOME_EXECUTED)

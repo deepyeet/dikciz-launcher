@@ -28,6 +28,7 @@ internal class DikcizDeviceFiles(
 
     fun execute(command: DikcizAutomationCommand): JSONObject {
         try {
+            command.actor?.let { DikcizActorPipeline.requireCommand(it, command.type, command.request) }
             DikcizFileCommands.validate(command.type, command.request, true)
             return when (command.type) {
                 DikcizFileCommands.TYPE_FILE_LIST -> list(command.request)

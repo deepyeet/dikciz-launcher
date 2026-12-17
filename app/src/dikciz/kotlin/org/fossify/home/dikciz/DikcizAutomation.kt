@@ -255,40 +255,46 @@ internal enum class DikcizAutomationActionCapability(
     CommandTokens("commandTokens"),
     CommandConfig("commandConfig"),
     CommandLauncher("commandLauncher"),
+    // T1a (design R1): every command cell names exactly one bucket grant.
+    // DATA_READ/DATA_WRITE are split by resource domain; granting a script
+    // calendar reads never implies SMS reads, and no umbrella grant exists.
+    CommandUiControl("commandUiControl"),
+    CommandDeviceControl("commandDeviceControl"),
+    CommandComms("commandComms"),
+    CommandAudit("commandAudit"),
+    CommandWrapper("commandWrapper"),
+    CommandAutomation("commandAutomation"),
+    CommandBackup("commandBackup"),
+    CommandCustomApps("commandCustomApps"),
+    CommandIntent("commandIntent"),
+    CommandApps("commandApps"),
+    CommandClipboard("commandClipboard"),
+    CommandDataReadContacts("commandDataRead.contacts"),
+    CommandDataReadCalendar("commandDataRead.calendar"),
+    CommandDataReadSms("commandDataRead.sms"),
+    CommandDataReadCallLog("commandDataRead.callLog"),
+    CommandDataReadMedia("commandDataRead.media"),
+    CommandDataReadFiles("commandDataRead.files"),
+    CommandDataReadHealth("commandDataRead.health"),
+    CommandDataReadLocation("commandDataRead.location"),
+    CommandDataReadNotifications("commandDataRead.notifications"),
+    CommandDataReadUsage("commandDataRead.usage"),
+    CommandDataReadSearchOwner("commandDataRead.searchOwner"),
+    CommandDataReadAppInventory("commandDataRead.appInventory"),
+    CommandDataReadDeviceTelemetry("commandDataRead.deviceTelemetry"),
+    CommandDataWriteContacts("commandDataWrite.contacts"),
+    CommandDataWriteCalendar("commandDataWrite.calendar"),
+    CommandDataWriteFiles("commandDataWrite.files"),
+    CommandDataWriteHealth("commandDataWrite.health"),
+    CommandDataWriteLocation("commandDataWrite.location"),
+    CommandDataWriteNotifications("commandDataWrite.notifications"),
+    CommandDataWriteSearchOwner("commandDataWrite.searchOwner"),
     ;
 
     companion object {
         fun fromPersistedValue(value: String): DikcizAutomationActionCapability? {
             return entries.firstOrNull { it.persistedValue == value }
         }
-    }
-}
-
-/** Owner-equivalent command types that local code may only reach with an explicit policy grant. */
-internal object DikcizSensitiveCommands {
-    val SHELL = setOf(
-        "shell", "shellSessionStart", "shellSessionRead", "shellSessionsList",
-        "shellSessionStop", "shellSessionForget", "shellStreamStart", "shellStreamStop",
-    )
-    val INSTALL = setOf("apkInstall", "apkInstallSet", "apkInstallCancel", "apkInstallStatus")
-    val TOKENS = setOf("remoteTokens", "remoteAuthEnable", "remoteAuthDisable")
-    val CONFIG = setOf("configReplace", "configSeed", "reset")
-    // Launcher-structure mutations: page/widget/theme/provider management
-    // and restart (including safe-mode entry). A script needs the explicit
-    // commandLauncher policy grant; HTML widgets and custom apps, which
-    // have no grant mechanism, are denied outright on their bridges.
-    val LAUNCHER = setOf(
-        "pageManage", "widgetManage", "themeApply", "providerManage", "restart",
-    )
-    val ALL = SHELL + INSTALL + TOKENS + CONFIG + LAUNCHER
-
-    fun requiredGrant(type: String): DikcizAutomationActionCapability? = when (type) {
-        in SHELL -> DikcizAutomationActionCapability.CommandShell
-        in INSTALL -> DikcizAutomationActionCapability.CommandInstall
-        in TOKENS -> DikcizAutomationActionCapability.CommandTokens
-        in CONFIG -> DikcizAutomationActionCapability.CommandConfig
-        in LAUNCHER -> DikcizAutomationActionCapability.CommandLauncher
-        else -> null
     }
 }
 

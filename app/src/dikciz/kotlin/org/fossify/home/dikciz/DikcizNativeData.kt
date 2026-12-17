@@ -51,6 +51,23 @@ internal class DikcizNativeData(
     }
 
     fun execute(command: DikcizAutomationCommand): JSONObject {
+        // Defense in depth: direct native dispatch (custom apps, owner UI)
+        // re-runs the pipeline; control-plane callers already passed it.
+        command.actor?.let { DikcizActorPipeline.requireCommand(it, command.type, command.request) }
+        if (command.type == DikcizNativeCommands.TYPE_BATCH) {
+            // N1: every inner operation is re-checked as its own cell at
+            // execution time under the originating actor.
+            val operations = command.request.optJSONArray("operations")
+            if (operations != null && command.actor != null) {
+                for (index in 0 until operations.length()) {
+                    DikcizActorPipeline.requireCommand(
+                        command.actor,
+                        DikcizNativeCommands.TYPE_WRITE,
+                        operations.getJSONObject(index),
+                    )
+                }
+            }
+        }
         DikcizNativeCommands.validate(command.type, command.request, true)
         if (command.readOnly && command.type !in DikcizNativeCommands.READ_ONLY_TYPES) DikcizNativeCommands.failure("native_read_only", "Read-only execution cannot mutate the phone")
         if (command.type == DikcizJourneys.CONTROL && command.request.optString("action") in setOf("cancel", "checkIn")) {
@@ -97,7 +114,7 @@ internal class DikcizNativeData(
                 DikcizLocationServices.TYPE_GNSS -> locationServices.gnss(command.request)
                 DikcizUsbControl.TYPE_ACCESS -> usbControl.requestAccess(command.request)
                 DikcizUsbControl.TYPE_TRANSFER -> usbControl.transfer(command.request, command.autoRequestPermissions)
-                in DikcizCommandJobs.TYPES -> DikcizCommandJobs.execute(context.applicationContext, logger, command.type, command.request, command.autoRequestPermissions, command.access, command.readOnly)
+                in DikcizCommandJobs.TYPES -> DikcizCommandJobs.execute(context.applicationContext, logger, command.type, command.request, command.autoRequestPermissions, command.access, command.readOnly, command.actor)
                 DikcizFileManagement.TYPE -> fileManagement.execute(command.request)
                 DikcizNotificationControl.TYPE -> notificationControl.execute(command.request)
                 DikcizNativeCommands.TYPE_STATUS -> content.status()

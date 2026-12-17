@@ -144,8 +144,10 @@ internal open class DikcizCustomAppActivity : androidx.activity.ComponentActivit
 
     private fun owner(type: String, fields: JSONObject = JSONObject()): JSONObject {
         val request = JSONObject(fields.toString()).put("type", type)
-        return DikcizOperations.withActor("apps:settings") {
-            DikcizOperations.trace(request, null, false) { commands.execute(DikcizAutomationCommand(type, request)) }
+        return DikcizOperations.withActor("ownerUi:apps:settings") {
+            DikcizOperations.trace(request, null, false) {
+                commands.execute(DikcizAutomationCommand(type, request, actor = DikcizActor.ownerUi("apps:settings")))
+            }
         }
     }
     private fun perform(

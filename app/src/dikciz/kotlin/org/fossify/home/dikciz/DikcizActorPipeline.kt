@@ -1,0 +1,323 @@
+package org.fossify.home.dikciz
+
+import org.json.JSONObject
+
+/**
+ * T1a actor model (design R1/R7). Every entry point constructs an explicit
+ * actor and enters the one pipeline in [DikcizActorPipeline]; a path that
+ * cannot name its actor does not execute. The owner string on local
+ * bindings is a label, never identity: identity comes from the in-process
+ * call site that constructed the actor.
+ */
+internal enum class DikcizActorKind(val label: String) {
+    OwnerUi("ownerUi"),
+    OwnerToken("ownerToken"),
+    ScopedToken("scopedToken"),
+    Script("script"),
+    HtmlWidget("htmlWidget"),
+    CustomApp("customApp"),
+    Rule("rule"),
+    Gesture("gesture"),
+    Job("job"),
+    Playbook("playbook"),
+    BridgeTermux("bridgeTermux"),
+    BridgeTasker("bridgeTasker"),
+    BridgeShare("bridgeShare"),
+    ExternalFile("externalFile"),
+    System("system"),
+}
+
+internal data class DikcizActor(
+    val kind: DikcizActorKind,
+    val id: String,
+    /** Persisted automation-policy grants (script/rule actors). */
+    val scriptGrants: Set<String> = emptySet(),
+    /** Verified remote access (owner/scoped token actors). */
+    val access: DikcizRemoteAccess? = null,
+    /** Originating actor for wrappers (job/playbook); authority never widens. */
+    val origin: DikcizActor? = null,
+    /** Parent linkage for audit (job ID, wrapper command type). */
+    val parent: String? = null,
+    val readOnly: Boolean = false,
+) {
+    val label: String
+        get() = when (kind) {
+            DikcizActorKind.OwnerToken, DikcizActorKind.ScopedToken -> access?.id ?: id
+            else -> kind.label + ":" + id
+        }
+
+    val isOwner: Boolean
+        get() = kind == DikcizActorKind.OwnerUi || kind == DikcizActorKind.OwnerToken ||
+            access?.isOwner == true
+
+    /** The actor whose authority actually decides (wrappers delegate). */
+    val effective: DikcizActor get() = origin?.effective ?: this
+
+    companion object {
+        fun ownerUi(surface: String) = DikcizActor(DikcizActorKind.OwnerUi, surface)
+
+        fun token(access: DikcizRemoteAccess) = DikcizActor(
+            if (access.isOwner) DikcizActorKind.OwnerToken else DikcizActorKind.ScopedToken,
+            access.id,
+            access = access,
+        )
+
+        fun script(id: String, grants: Set<String>) =
+            DikcizActor(DikcizActorKind.Script, id, scriptGrants = grants)
+
+        fun rule(id: String, grants: Set<String>) =
+            DikcizActor(DikcizActorKind.Rule, id, scriptGrants = grants)
+
+        fun htmlWidget(address: String) = DikcizActor(DikcizActorKind.HtmlWidget, address)
+
+        fun customApp(id: String, readOnly: Boolean = false) =
+            DikcizActor(DikcizActorKind.CustomApp, id, readOnly = readOnly)
+
+        fun job(jobId: String, origin: DikcizActor) =
+            DikcizActor(DikcizActorKind.Job, jobId, origin = origin, parent = jobId)
+
+        fun system(component: String) = DikcizActor(DikcizActorKind.System, component)
+
+        fun externalFile(source: String) = DikcizActor(DikcizActorKind.ExternalFile, source)
+    }
+}
+
+/**
+ * The single authorization pipeline: classification cell -> grant/token
+ * rules -> read-only -> safe mode. Policy-DSL evaluation (T5) slots in
+ * after safe mode; until then no policy layer exists to skip.
+ *
+ * Wrapper rule N1: any command carrying another command/action/operation
+ * re-runs this pipeline for each inner type at execution time with the
+ * originating actor propagated unchanged ([requireInnerCommand],
+ * [requireAction]).
+ */
+internal object DikcizActorPipeline {
+    const val ERROR_DENIED = "capability_denied"
+
+    fun requireCommand(
+        actor: DikcizActor,
+        type: String,
+        request: JSONObject?,
+        safeMode: Boolean = false,
+    ): DikcizCommandCell? {
+        val effective = actor.effective
+        val cell = DikcizCommandRegistry.cellFor(type, DikcizCommandRegistry.selectors(type, request))
+        if (safeMode && cell?.safeModeAllowed != true && type != "tap") {
+            throw denied(type, "safe mode blocks this operation")
+        }
+        when (effective.kind) {
+            DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken -> {
+                effective.access?.requireCommand(type, request)
+                if (effective.readOnly) requireReadOnlyCell(type, cell)
+                return cell
+            }
+            DikcizActorKind.ScopedToken -> {
+                val access = effective.access ?: throw denied(type, "scoped token actor has no access")
+                access.requireCommand(type, request)
+                if (effective.readOnly) requireReadOnlyCell(type, cell)
+                return cell
+            }
+            else -> Unit
+        }
+        val required = cell ?: throw denied(type, "unclassified or invalid selector")
+        if (effective.readOnly && !required.readOnly) {
+            throw DikcizAutomationRequestException(
+                DikcizMcpControlPlane.ERROR_READ_ONLY_VIOLATION,
+                "Read-only mode blocks this operation.",
+            )
+        }
+        val allowed = when (effective.kind) {
+            DikcizActorKind.Script, DikcizActorKind.Rule ->
+                required.scriptGrant == null || required.scriptGrant in effective.scriptGrants
+            DikcizActorKind.HtmlWidget, DikcizActorKind.Gesture -> required.widgetAllowed
+            DikcizActorKind.CustomApp -> required.customAppAllowed && ownScopeSatisfied(effective, type, request)
+            DikcizActorKind.System -> systemAllowed(required)
+            // Bridges, external files and bare wrappers have no command
+            // authority of their own; they may only act through a validated
+            // originating actor.
+            else -> false
+        }
+        if (!allowed) {
+            val grant = required.scriptGrant
+            throw denied(
+                type,
+                if (grant != null && effective.kind in setOf(DikcizActorKind.Script, DikcizActorKind.Rule)) {
+                    "automation policy does not grant $grant"
+                } else {
+                    "actor ${effective.label} may not run $type (${required.bucket})"
+                },
+            )
+        }
+        return required
+    }
+
+    /** N1: inner commands of a wrapper re-check with the originating actor. */
+    fun requireInnerCommand(
+        actor: DikcizActor,
+        type: String,
+        request: JSONObject?,
+        safeMode: Boolean = false,
+    ): DikcizCommandCell? = requireCommand(actor, type, request, safeMode)
+
+    fun requireAction(actor: DikcizActor, action: DikcizLuaAutomationAction): DikcizActionCell {
+        val cell = DikcizActionRegistry.cellFor(action)
+            ?: throw denied(DikcizAutomationActionDocument.type(action), "unclassified automation action")
+        val effective = actor.effective
+        val allowed = when (effective.kind) {
+            DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken -> true
+            DikcizActorKind.ScopedToken -> {
+                // Remote dispatch: the token must also hold the action's
+                // remote-equivalent command grant, not only automationDispatch.
+                val access = effective.access ?: false
+                access is DikcizRemoteAccess && cell.remoteCommandType != null &&
+                    DikcizRemotePolicy.permits(access, cell.remoteCommandType, cell.remoteRequest(action)) &&
+                    access.rules.permits(cell.remoteCommandType, cell.remoteRequest(action))
+            }
+            DikcizActorKind.Script, DikcizActorKind.Rule ->
+                cell.scriptCapability in effective.scriptGrants
+            DikcizActorKind.HtmlWidget, DikcizActorKind.Gesture ->
+                cell.widgetAllowed ||
+                    // Own-widget state/DOM patching: patchState arrives as
+                    // PatchWidget(source, {state}); a widget may patch only
+                    // itself, never another placed widget.
+                    (action is DikcizLuaAutomationAction.PatchWidget && action.widgetAddress == effective.id) ||
+                    (action is DikcizLuaAutomationAction.PatchDom && action.widgetAddress == effective.id) &&
+                ownWidgetTargetSatisfied(effective, action)
+            DikcizActorKind.CustomApp -> cell.customAppAllowed
+            DikcizActorKind.System -> false
+            else -> false
+        }
+        if (!allowed) {
+            throw denied(cell.action, "actor ${effective.label} may not run action ${cell.action} (${cell.bucket})")
+        }
+        return cell
+    }
+
+    fun allowsCommand(actor: DikcizActor, type: String, request: JSONObject?): Boolean = try {
+        requireCommand(actor, type, request)
+        true
+    } catch (_: DikcizAutomationRequestException) {
+        false
+    }
+
+    fun allowsAction(actor: DikcizActor, action: DikcizLuaAutomationAction): Boolean = try {
+        requireAction(actor, action)
+        true
+    } catch (_: DikcizAutomationRequestException) {
+        false
+    }
+
+    private fun requireReadOnlyCell(type: String, cell: DikcizCommandCell?) {
+        if (cell?.readOnly != true) {
+            throw DikcizAutomationRequestException(
+                DikcizMcpControlPlane.ERROR_READ_ONLY_VIOLATION,
+                "Read-only mode blocks this operation.",
+            )
+        }
+    }
+
+    private fun ownScopeSatisfied(actor: DikcizActor, type: String, request: JSONObject?): Boolean {
+        if (type !in DikcizCommandRegistry.OWN_SCOPE_TYPES) return true
+        val appId = request?.optString("appId").orEmpty()
+        // Absent appId is bound to the caller by the dispatch site before
+        // execution; a present appId must be the caller's own.
+        return appId.isEmpty() || appId == actor.id
+    }
+
+    private fun ownWidgetTargetSatisfied(actor: DikcizActor, action: DikcizLuaAutomationAction): Boolean =
+        when (action) {
+            is DikcizLuaAutomationAction.PatchDom -> action.widgetAddress == actor.id
+            is DikcizLuaAutomationAction.PatchWidget -> action.widgetAddress == actor.id
+            else -> true
+        }
+
+    private fun systemAllowed(cell: DikcizCommandCell): Boolean =
+        cell.bucket in setOf("NAVIGATION", "SEARCH_DOCS") ||
+            (cell.bucket == "DATA_READ.deviceTelemetry" && cell.readOnly)
+
+    private fun denied(type: String, reason: String) =
+        DikcizAutomationRequestException(ERROR_DENIED, "$type denied: $reason")
+}
+
+/**
+ * Automation-action registry (design R1): every action variant, partitioned
+ * by its discriminators, mapped to classification bucket, the script
+ * capability grant that authorises it, widget direct-action verdict,
+ * remote-equivalent command grant and undo class. A tap on placed content
+ * is not owner authorisation for a script-chosen action: direct actions run
+ * as htmlWidget:<address> and only widget-allowed cells execute.
+ */
+internal data class DikcizActionCell(
+    val action: String,
+    val discriminator: String?,
+    val bucket: String,
+    val scriptCapability: String,
+    val widgetAllowed: Boolean,
+    val customAppAllowed: Boolean,
+    val remoteCommandType: String?,
+    val undoClass: String,
+    val policyFamily: String,
+) {
+    /** Synthetic request for the remote-equivalent grant probe. */
+    fun remoteRequest(action: DikcizLuaAutomationAction): JSONObject = when (action) {
+        is DikcizLuaAutomationAction.AppAction ->
+            JSONObject().put("action", action.action.persistedValue)
+        is DikcizLuaAutomationAction.AccessibilityAction ->
+            JSONObject().put("action", action.action)
+        is DikcizLuaAutomationAction.SendSms ->
+            JSONObject().put("recipient", action.recipient)
+        else -> JSONObject()
+    }
+}
+
+internal object DikcizActionRegistry {
+    private fun cell(
+        action: String,
+        discriminator: String?,
+        bucket: String,
+        scriptCapability: String,
+        widget: Boolean,
+        custom: Boolean = false,
+        remote: String?,
+        undo: String = "none",
+        family: String,
+    ) = DikcizActionCell(action, discriminator, bucket, scriptCapability, widget, custom, remote, undo, family)
+
+    val CELLS: List<DikcizActionCell> = listOf(
+        cell("selectPage", null, "NAVIGATION", "selectPage", widget = true, remote = "selectPage", family = "navigation"),
+        cell("patchWidget", null, "LAUNCHER", "patchWidget", widget = false, remote = "widgetManage", undo = "snapshot", family = "layoutMutation"),
+        cell("patchState", null, "LAUNCHER", "patchState", widget = true, custom = true, remote = null, undo = "snapshot", family = "layoutMutation"),
+        cell("patchDom", null, "LAUNCHER", "patchDom", widget = true, remote = null, family = "layoutMutation"),
+        cell("launchApp", null, "APPS", "launchApp", widget = true, remote = "launchApp", family = "apps"),
+        cell("appAction", "launch", "APPS", "appAction", widget = true, remote = "appAction", family = "apps"),
+        cell("appAction", "appInfo", "APPS", "appAction", widget = true, remote = "appAction", family = "apps"),
+        cell("appAction", "addShortcut", "LAUNCHER", "appAction", widget = false, remote = "appAction", undo = "snapshot", family = "layoutMutation"),
+        cell("appAction", "uninstall", "DEVICE_CONTROL", "appAction", widget = false, remote = "appAction", undo = "nonUndoable", family = "deviceControl"),
+        cell("appAction", "forceStop", "DEVICE_CONTROL", "appAction", widget = false, remote = "appAction", undo = "nonUndoable", family = "deviceControl"),
+        cell("postNotification", null, "DEVICE_CONTROL", "postNotification", widget = true, remote = null, family = "deviceControl"),
+        cell("sendSms", null, "COMMS", "sendSms", widget = false, remote = "smsSend", undo = "nonUndoable", family = "smsSend"),
+        cell("explicitIntent", null, "INTENT", "explicitIntent", widget = false, remote = "intent", family = "bridgeRun"),
+        cell("emitEvent", null, "WRAPPER", "emitEvent", widget = false, custom = true, remote = null, family = "wrapper"),
+        cell("mediaControl", null, "DEVICE_CONTROL", "mediaControl", widget = true, remote = null, family = "deviceControl"),
+        cell("mediaVolume", null, "DEVICE_CONTROL", "mediaVolume", widget = true, remote = null, undo = "inverse", family = "deviceControl"),
+        cell("notificationControl", null, "DATA_WRITE.notifications", "notificationControl", widget = false, remote = "notificationManage", undo = "nonUndoable", family = "notificationAct"),
+        cell("lockDevice", null, "DEVICE_CONTROL", "lockDevice", widget = true, remote = null, family = "deviceControl"),
+        cell("accessibilityAction", null, "UI_CONTROL", "accessibilityAction", widget = false, remote = "accessibilityAction", family = "inputInjection"),
+        cell("accessibilityGesture", null, "UI_CONTROL", "accessibilityGesture", widget = false, remote = null, family = "inputInjection"),
+        cell("accessibilityGlobalAction", null, "UI_CONTROL", "accessibilityGlobalAction", widget = false, remote = null, family = "inputInjection"),
+    )
+
+    fun cellFor(action: DikcizLuaAutomationAction): DikcizActionCell? {
+        val name = DikcizAutomationActionDocument.type(action)
+        val discriminator = when (action) {
+            is DikcizLuaAutomationAction.AppAction -> action.action.persistedValue
+            else -> null
+        }
+        return CELLS.singleOrNull { it.action == name && it.discriminator == discriminator }
+            ?: CELLS.singleOrNull { it.action == name && it.discriminator == null }
+    }
+
+    /** Action names with at least one cell; completeness is test-asserted. */
+    val ACTIONS: Set<String> get() = CELLS.map(DikcizActionCell::action).toSet()
+}

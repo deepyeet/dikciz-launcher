@@ -86,10 +86,13 @@ internal object DikcizNotificationActionRegistry {
         }
     }
 
-    fun consume(token: String): DikcizNotificationActionResult {
+    fun consume(token: String, allowedPackages: Set<String>? = null): DikcizNotificationActionResult {
         val pendingIntent = synchronized(this) {
             removeExpiredEntries(SystemClock.elapsedRealtime())
             val entry = entries[token] ?: return DikcizNotificationActionResult.TargetUnavailable
+            if (allowedPackages != null && entry.packageName !in allowedPackages) {
+                return DikcizNotificationActionResult.AndroidRejected
+            }
             removeEntryLocked(token)
             entry.pendingIntent
         }

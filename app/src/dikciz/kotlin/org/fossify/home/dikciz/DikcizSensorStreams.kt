@@ -91,8 +91,10 @@ internal object DikcizSensorStreams {
         (manager.getSensorList(Sensor.TYPE_ALL) + manager.getDynamicSensorList(Sensor.TYPE_ALL)).distinct()
 
     fun execute(context: Context, command: DikcizAutomationCommand): JSONObject {
-        val actor = DikcizOperations.currentActor() ?: OWNER_LOCAL
-        val owner = command.access?.let { "remote:" + it.id } ?: actor
+        val owner = command.access?.let { "remote:" + it.id }
+            ?: command.actor?.effective?.label
+            ?: DikcizOperations.currentActor()
+            ?: OWNER_LOCAL
         return when (command.type) {
             START -> start(context.applicationContext as Application, command, owner)
             STATUS -> find(command.request, owner).status()
@@ -125,7 +127,8 @@ internal object DikcizSensorStreams {
             DikcizNativeCommands.failure("sensor_foreground_required", "Open Frecency or explicitly request background capture.")
         }
         val interval = request.optInt("deliveryIntervalMilliseconds", 0)
-        val appId = owner.takeIf { it.startsWith(APP_PREFIX) }?.removePrefix(APP_PREFIX)
+        val appId = command.actor?.effective?.takeIf { it.kind == DikcizActorKind.CustomApp }?.id
+            ?: owner.takeIf { it.startsWith(APP_PREFIX) }?.removePrefix(APP_PREFIX)
         if (interval != 0 && appId == null && command.access == null) {
             DikcizNativeCommands.invalid("Event delivery requires a custom app or authenticated remote caller.")
         }

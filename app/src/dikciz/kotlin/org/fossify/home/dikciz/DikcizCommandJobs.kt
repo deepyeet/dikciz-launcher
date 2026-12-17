@@ -59,17 +59,17 @@ internal object DikcizCommandJobs {
     val TYPES = setOf(TYPE_START, TYPE_STATUS, TYPE_LIST, TYPE_CANCEL)
 
     @Synchronized
-    fun execute(context: Context, logger: DikcizLogger, type: String, request: JSONObject, autoRequestPermissions: Boolean, access: DikcizRemoteAccess? = null, readOnly: Boolean = false): JSONObject {
+    fun execute(context: Context, logger: DikcizLogger, type: String, request: JSONObject, autoRequestPermissions: Boolean, access: DikcizRemoteAccess? = null, readOnly: Boolean = false, actor: DikcizActor? = null): JSONObject {
         initialize(context, logger)
         prune()
         return when (type) {
-            TYPE_START -> start(request, logger, autoRequestPermissions, access, readOnly)
+            TYPE_START -> start(request, logger, autoRequestPermissions, access, readOnly, actor)
             TYPE_LIST -> {
-                val items = records.values.filter { access == null || access.isOwner || it.optString("actorId", "owner") == access.id }.sortedByDescending { it.getLong(KEY_CREATED) }.map(::metadata)
+                val items = records.values.filter { visibleTo(it, access, actor) }.sortedByDescending { it.getLong(KEY_CREATED) }.map(::metadata)
                 DikcizNativeCommands.page(items, request).put("total", items.size)
             }
-            TYPE_STATUS -> JSONObject(record(request, access).toString()).apply { remove(KEY_FINGERPRINT); remove(KEY_REQUEST) }
-            TYPE_CANCEL -> cancel(record(request, access))
+            TYPE_STATUS -> JSONObject(record(request, access, actor).toString()).apply { remove(KEY_FINGERPRINT); remove(KEY_REQUEST) }
+            TYPE_CANCEL -> cancel(record(request, access, actor))
             else -> DikcizNativeCommands.invalid()
         }
     }
@@ -111,12 +111,16 @@ internal object DikcizCommandJobs {
         directory = root
     }
 
-    private fun start(request: JSONObject, logger: DikcizLogger, autoRequestPermissions: Boolean, access: DikcizRemoteAccess? = null, readOnly: Boolean = false): JSONObject {
+    private fun start(request: JSONObject, logger: DikcizLogger, autoRequestPermissions: Boolean, access: DikcizRemoteAccess? = null, readOnly: Boolean = false, actor: DikcizActor? = null): JSONObject {
         val key = request.getString(KEY_REQUEST)
-        val actorId = access?.id ?: "owner"
+        val origin = actor ?: access?.let(DikcizActor::token)
+            ?: DikcizNativeCommands.failure(DikcizActorPipeline.ERROR_DENIED, "Job has no originating actor")
+        val actorId = access?.id ?: origin.label
         val command = JSONObject(request.getJSONObject(KEY_COMMAND).toString()).apply { remove("requestId") }
         if (autoRequestPermissions && !command.has(DikcizPermissionRequests.KEY_AUTO_REQUEST)) command.put(DikcizPermissionRequests.KEY_AUTO_REQUEST, true)
-        access?.requireCommand(command.getString("type"), command)
+        // N1: inner command checked under the originating actor at
+        // submission and again at execution below.
+        DikcizActorPipeline.requireCommand(origin, command.getString("type"), command)
         if (readOnly) DikcizMcpControlPlane.requireReadOnlyCommand(command.getString("type"), command)
         val digest = MessageDigest.getInstance("SHA-256").digest(canonical(command).toString().toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
@@ -140,7 +144,7 @@ internal object DikcizCommandJobs {
                     persist(record)
                 }
                 logger.info("command_job_started", mapOf("job_id" to id, "command_type" to command.getString("type")))
-                val reply = DikcizLocalCommands.execute("job:" + id, command, access, readOnly)
+                val reply = DikcizLocalCommands.execute(DikcizActor.job(id, origin), command, access, readOnly)
                 synchronized(this) {
                     val response = reply.response
                     record.put("response", response).put("outcomeKnown", true)
@@ -199,10 +203,21 @@ internal object DikcizCommandJobs {
         }
     }
 
-    private fun record(request: JSONObject, access: DikcizRemoteAccess?): JSONObject {
+    private fun visibleTo(record: JSONObject, access: DikcizRemoteAccess?, actor: DikcizActor?): Boolean {
+        val owner = record.optString("actorId", "owner")
+        return when {
+            access?.isOwner == true -> true
+            access != null -> owner == access.id
+            actor == null -> false
+            actor.effective.kind == DikcizActorKind.OwnerUi -> true
+            else -> owner == actor.effective.label
+        }
+    }
+
+    private fun record(request: JSONObject, access: DikcizRemoteAccess?, actor: DikcizActor?): JSONObject {
         val record = records[request.getString(KEY_JOB)]
             ?: DikcizNativeCommands.failure("job_not_found", "No retained command job with that ID")
-        if (access != null && !access.isOwner && record.optString("actorId", "owner") != access.id) {
+        if (!visibleTo(record, access, actor)) {
             DikcizNativeCommands.failure(DikcizRemotePolicy.ERROR_DENIED, "This job belongs to another caller")
         }
         return record

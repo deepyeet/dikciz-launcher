@@ -18,7 +18,8 @@ internal class DikcizSearch private constructor(context: Context, private val lo
         val request = command.request
         val collection = request.optString(KEY_COLLECTION, COLLECTION_DOCS)
         val access = command.access?.takeUnless { it.isOwner }
-        access?.requireCommand(command.type, request)
+        command.actor?.let { DikcizActorPipeline.requireCommand(it, command.type, request) }
+            ?: access?.requireCommand(command.type, request)
         val effectiveCollection = if (access != null && collection == COLLECTION_TOOLS) {
             ensureScopedTools(access)
             DikcizRemotePolicy.SCOPED_TOOLS_COLLECTION
@@ -48,9 +49,14 @@ internal class DikcizSearch private constructor(context: Context, private val lo
                 documentJson(doc, command.readOnly, true).put(KEY_COLLECTION, collection)
             }
             TYPE_COLLECTIONS -> {
+                val ownerVisible = command.actor?.effective?.kind in
+                    setOf(DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken) ||
+                    command.access?.isOwner == true ||
+                    (access != null && "search.read" in access.permissions) ||
+                    command.actor?.effective?.scriptGrants?.contains("commandDataRead.searchOwner") == true
                 val all = index.collections().filter {
                     it.first != DikcizRemotePolicy.SCOPED_TOOLS_COLLECTION &&
-                        (access == null || "search.read" in access.permissions || it.first in BUILT_INS)
+                        (ownerVisible || it.first in BUILT_INS)
                 }.map {
                     if (access != null && it.first == COLLECTION_TOOLS) {
                         it.first to DikcizRemotePolicy.filterCatalogue(DikcizMcpControlPlane.toolCatalogue(command.readOnly), access)

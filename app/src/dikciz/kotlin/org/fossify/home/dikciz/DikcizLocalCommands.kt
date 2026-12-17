@@ -16,7 +16,7 @@ internal object DikcizLocalCommands {
     @Synchronized
     fun attach(
         ownerID: String,
-        execute: (JSONObject, String, DikcizRemoteAccess?, Boolean) -> String,
+        execute: (JSONObject, DikcizActor, DikcizRemoteAccess?, Boolean) -> String,
         delivered: (String, JSONObject) -> Unit,
     ) {
         endpoint = Endpoint(ownerID, execute, delivered)
@@ -29,7 +29,7 @@ internal object DikcizLocalCommands {
         }
     }
 
-    fun executeJson(sourceOwner: String, serialized: String): Reply {
+    fun executeJson(actor: DikcizActor, serialized: String): Reply {
         if (serialized.toByteArray(StandardCharsets.UTF_8).size > MAXIMUM_REQUEST_BYTES) {
             return failure(null, DikcizAutomationControlPlane.ERROR_VALIDATION_FAILED, MESSAGE_TOO_LARGE)
         }
@@ -38,10 +38,10 @@ internal object DikcizLocalCommands {
         } catch (_: JSONException) {
             return failure(null, DikcizAutomationControlPlane.ERROR_VALIDATION_FAILED, MESSAGE_INVALID_JSON)
         }
-        return execute(sourceOwner, request)
+        return execute(actor, request)
     }
 
-    fun execute(sourceOwner: String, request: JSONObject, access: DikcizRemoteAccess? = null, readOnly: Boolean = false): Reply {
+    fun execute(actor: DikcizActor, request: JSONObject, access: DikcizRemoteAccess? = null, readOnly: Boolean = false): Reply {
         val command = JSONObject(request.toString())
         if (!command.has(DikcizAutomationControlPlane.KEY_REQUEST_ID)) {
             command.put(DikcizAutomationControlPlane.KEY_REQUEST_ID, UUID.randomUUID().toString())
@@ -58,7 +58,7 @@ internal object DikcizLocalCommands {
             ERROR_UNAVAILABLE,
             MESSAGE_UNAVAILABLE,
         )
-        val response = JSONObject(serving.execute(command, sourceOwner, access, readOnly))
+        val response = JSONObject(serving.execute(command, actor, access, readOnly))
         val commandType = command.optString(DikcizAutomationControlPlane.KEY_TYPE)
         return Reply(response, commandType) {
             if (endpoint === serving && response.optString(DikcizAutomationControlPlane.KEY_TYPE) ==
@@ -100,7 +100,7 @@ internal object DikcizLocalCommands {
 
     private data class Endpoint(
         val ownerID: String,
-        val execute: (JSONObject, String, DikcizRemoteAccess?, Boolean) -> String,
+        val execute: (JSONObject, DikcizActor, DikcizRemoteAccess?, Boolean) -> String,
         val delivered: (String, JSONObject) -> Unit,
     )
 

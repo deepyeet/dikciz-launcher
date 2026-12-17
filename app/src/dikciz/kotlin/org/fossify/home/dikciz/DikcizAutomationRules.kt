@@ -54,7 +54,15 @@ internal object DikcizAutomationRules {
                     request.optJSONObject("sample") ?: JSONObject(), customEventName = rule.optString("customEventName").takeIf(String::isNotBlank)),
                 store.loadOrCreate().limits, JSONObject(), null, JSONObject(),
             ) { raw ->
-                commands.put(JSONObject(raw))
+                val intercepted = JSONObject(raw)
+                // Preview checks against the rule actor's grants and reports
+                // denial; it never executes.
+                val ruleActor = DikcizActor.rule("rule-preview", setOf("commandDeviceControl"))
+                intercepted.put(
+                    "simulatedDenial",
+                    !DikcizActorPipeline.allowsCommand(ruleActor, intercepted.optString("type"), intercepted),
+                )
+                commands.put(intercepted)
                 JSONObject().put("type", "result").put("result", JSONObject().put("state", "simulated")).toString()
             }
             if (result is DikcizLuaAutomationResult.Failure) {
@@ -82,7 +90,12 @@ internal object DikcizAutomationRules {
                 customEventName = if (event == DikcizAutomationEventType.Custom) rule.getString("customEventName") else null,
             )
             val script = DikcizLuaScript(id, rule.getString("title"), savedRule.getBoolean("enabled"), source)
-            val policy = DikcizAutomationPolicy(id, rule.getString("title"), true, setOf(event.capability), emptySet())
+            // Rule commands are limited to speech/vibration/torch; the
+            // policy carries exactly that device-control grant.
+            val policy = DikcizAutomationPolicy(
+                id, rule.getString("title"), true, setOf(event.capability),
+                setOf(DikcizAutomationActionCapability.CommandDeviceControl),
+            )
             store.save(configuration.copy(
                 scripts = configuration.scripts.filterNot { it.id == id } + script,
                 rootNamespaces = JSONObject(configuration.rootNamespaces.toString()).put(NAMESPACE, definitions),

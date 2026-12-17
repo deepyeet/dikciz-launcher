@@ -375,7 +375,7 @@ class DikcizHomeActivity : Activity() {
         )
         DikcizLocalCommands.attach(
             automationInstanceID,
-            { request, source, access, readOnly -> DikcizOperations.withActor(source) { automationControlPlane.executeLocalCommand(request, readOnly = readOnly, verifiedAccess = access) } },
+            { request, actor, access, readOnly -> DikcizOperations.withActor(actor.label) { automationControlPlane.executeLocalCommand(request, readOnly = readOnly, verifiedAccess = access, actor = actor) } },
             automationTarget::responseSent,
         )
         mcpControlPlane = DikcizMcpControlPlane(
@@ -3006,21 +3006,14 @@ class DikcizHomeActivity : Activity() {
         sourceWidgetAddress: String,
         request: JSONObject,
     ): DikcizLocalCommands.Reply {
-        // Hardened fork: HTML widgets have no policy grants, so owner-equivalent
-        // command types are denied outright on this bridge.
-        if (request.optString(DikcizAutomationControlPlane.KEY_TYPE) in DikcizSensitiveCommands.ALL) {
-            return DikcizLocalCommands.failure(
-                request.opt(DikcizAutomationControlPlane.KEY_REQUEST_ID),
-                "capability_denied",
-                "HTML widgets cannot run shell, install, token, config-replace or launcher-management commands",
-            )
-        }
+        // T1a: HTML widgets run as htmlWidget:<address>; the classification
+        // registry decides per cell, and sensitive cells stay denied.
         if (request.optString(DikcizAutomationControlPlane.KEY_TYPE) ==
             DikcizAutomationControlPlane.TYPE_AUTOMATION_DISPATCH
         ) {
             request.put(DikcizAutomationControlPlane.KEY_SOURCE_WIDGET_ADDRESS, sourceWidgetAddress)
         }
-        return DikcizLocalCommands.execute(LOCAL_HTML_COMMAND_OWNER_PREFIX + sourceWidgetAddress, request)
+        return DikcizLocalCommands.execute(DikcizActor.htmlWidget(sourceWidgetAddress), request)
     }
 
     private fun recoverHtmlWidgetRenderer(
@@ -4478,8 +4471,11 @@ class DikcizHomeActivity : Activity() {
     }
 
     private fun executeAutomationCommand(command: DikcizAutomationCommand): JSONObject {
-        if (isSafeMode && command.type !in SAFE_MODE_READ_ONLY_COMMAND_TYPES &&
-            command.type != DikcizAutomationControlPlane.TYPE_TAP
+        if (isSafeMode && command.type != DikcizAutomationControlPlane.TYPE_TAP &&
+            DikcizCommandRegistry.cellFor(
+                command.type,
+                DikcizCommandRegistry.selectors(command.type, command.request),
+            )?.safeModeAllowed != true
         ) {
             dikcizLogger.warn(
                 EVENT_SAFE_MODE_MUTATION_REJECTED,
@@ -4759,8 +4755,17 @@ class DikcizHomeActivity : Activity() {
         } catch (exception: IllegalArgumentException) {
             throw automationFailure(exception.message ?: MESSAGE_INVALID_AUTOMATION_ACTIONS)
         }
+        val actor = command.actor ?: command.access?.let(DikcizActor::token)
+            ?: throw automationFailure(MESSAGE_CONFIGURATION_UNAVAILABLE)
+        if (actor.effective.kind == DikcizActorKind.HtmlWidget && actor.effective.id != sourceWidgetAddress) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Widget dispatch source does not match the calling widget",
+            )
+        }
         val results = DikcizAutomationEventBus.dispatchDirectActions(
             applicationContext,
+            actor,
             sourceWidgetAddress,
             actions,
         )
@@ -13973,33 +13978,10 @@ class DikcizHomeActivity : Activity() {
             DikcizAutomationControlPlane.TYPE_PROVIDER_CATALOGUE,
             DikcizAutomationControlPlane.TYPE_CONFIG_VALIDATE,
         ) + DikcizFileCommands.FIELDS.keys + DikcizNativeCommands.FIELDS.keys
-        val SAFE_MODE_READ_ONLY_COMMAND_TYPES = setOf(
-            DikcizDeviceInspection.TYPE_LAUNCHER_HANDOFF,
-            DikcizDeviceInspection.TYPE_DISPLAY_SCREENSHOT,
-            DikcizDeviceInspection.TYPE_DEVICE_INFO,
-            DikcizDeviceInspection.TYPE_PACKAGE_INFO,
-            DikcizDeviceInspection.TYPE_RESTART,
-            DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_SNAPSHOT,
-            DikcizAutomationControlPlane.TYPE_APP_CATALOGUE,
-            DikcizAutomationControlPlane.TYPE_CONFIG_GET,
-            DikcizAutomationControlPlane.TYPE_AUTOMATION_STATUS,
-            DikcizAutomationControlPlane.TYPE_CONTROL_STATUS,
-            DikcizAutomationControlPlane.TYPE_DIAGNOSTICS,
-            DikcizAutomationControlPlane.TYPE_HOME_GET,
-            DikcizAutomationControlPlane.TYPE_SCREENSHOT,
-            DikcizAutomationControlPlane.TYPE_SNAPSHOT,
-            DikcizAutomationControlPlane.TYPE_SCRIPT_LOGS,
-            DikcizAutomationControlPlane.TYPE_UI_DUMP,
-            DikcizAutomationControlPlane.TYPE_WIDGET_GET,
-            DikcizAutomationControlPlane.TYPE_RESET,
-            DikcizAutomationControlPlane.TYPE_LAUNCHER_CATALOGUE,
-            DikcizAutomationControlPlane.TYPE_PROVIDER_CATALOGUE,
-            DikcizAutomationControlPlane.TYPE_CONFIG_VALIDATE,
-            // Save-only in safe mode: validated and written, never rendered
-            // or activated until a normal restart. See
-            // replaceAutomationConfiguration.
-            DikcizAutomationControlPlane.TYPE_CONFIG_REPLACE,
-            DikcizAutomationControlPlane.TYPE_CONFIG_SEED,
-        ) + DikcizFileCommands.READ_ONLY_TYPES + DikcizNativeCommands.READ_ONLY_TYPES
+        // T1a: safe-mode status is a registry cell property. Native
+        // readOnly=true no longer auto-joins: content-bearing reads
+        // (content, notifications, files, health, location, audit) are
+        // excluded; recovery types stay listed in the registry.
+        val SAFE_MODE_READ_ONLY_COMMAND_TYPES: Set<String> = DikcizCommandRegistry.SAFE_MODE_TYPES
     }
 }

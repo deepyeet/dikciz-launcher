@@ -82,7 +82,14 @@ internal object DikcizEventJournal {
     }
 
     fun append(event: DikcizAutomationEvent): JSONObject {
-        val document = event.toDocument().toString()
+        // Live notification action tokens are redeemable authority with a
+        // 60-second life; they never enter durable journal storage.
+        val journalEvent = if (event.payload.has("actionTokens")) {
+            event.copy(payload = JSONObject(event.payload.toString()).apply { remove("actionTokens") })
+        } else {
+            event
+        }
+        val document = journalEvent.toDocument().toString()
         val bytes = document.toByteArray(Charsets.UTF_8).size
         synchronized(lock) {
             val sequence = nextSequence++

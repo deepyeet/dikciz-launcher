@@ -167,6 +167,20 @@ internal object DikcizAutomationDebugger {
             val fixture = fixtures.optJSONObject(index) ?: DikcizNativeCommands.invalid("Each fixture must be an object")
             if (fixture.opt("type") !is String || fixture.opt("result") !is JSONObject || fixture.keys().asSequence().any { it !in setOf("type", "result") }) DikcizNativeCommands.invalid("Fixture requires only type and result")
         }
+        // Simulated actor: the real script/app authority, checked and
+        // reported per command/action, never executed.
+        val simulatedActor = when {
+            request.has("appId") -> DikcizActor.customApp(request.getString("appId"))
+            request.has("scriptId") -> {
+                val automation = configuration.automation.scripts.firstOrNull { it.scriptID == script.id }
+                val policy = automation?.let { configuration.automation.policy(it.policyID) }
+                DikcizActor.script(
+                    script.id,
+                    policy?.actions?.map(DikcizAutomationActionCapability::persistedValue)?.toSet().orEmpty(),
+                )
+            }
+            else -> DikcizActor.script(script.id, emptySet())
+        }
         var outputBytes = 0
         val lua = DikcizLuaRuntime()
         val execute = if (script.language == DikcizScriptLanguage.JavaScript) DikcizJavaScriptRuntime(lua::decodeJsonEventResult)::executeEvent else lua::executeEvent
@@ -176,6 +190,10 @@ internal object DikcizAutomationDebugger {
             }
             outputBytes += raw.toByteArray(Charsets.UTF_8).size
             val command = JSONObject(raw)
+            command.put(
+                "simulatedDenial",
+                !DikcizActorPipeline.allowsCommand(simulatedActor, command.optString("type"), command),
+            )
             commands.put(command)
             val fixture = fixtures.optJSONObject(commands.length() - 1)
             if (fixture != null && fixture.getString("type") != command.optString("type")) DikcizNativeCommands.invalid("Fixture command type does not match the intercepted command")
@@ -183,13 +201,16 @@ internal object DikcizAutomationDebugger {
                 .put("requestId", command.opt("requestId") ?: JSONObject.NULL).toString()
         }
         val response = JSONObject().put("simulated", true).put("androidAccessSource", "current_android_grants").put("commands", commands).put("sourceRevision", revision(script.source))
-            .put("message", "No phone commands, state writes, schedules or output events were executed. Uses current source and a state snapshot; subscription policies are not replayed.")
+            .put("message", "No phone commands, state writes, schedules or output events were executed. Uses current source and a state snapshot; each intercepted command and returned action is checked against the simulated actor's grants and annotated with simulatedDenial.")
         when (result) {
             is DikcizLuaAutomationResult.Failure -> response.put("outcome", "failed").put("code", result.reason.persistedValue)
             is DikcizLuaAutomationResult.Actions -> {
                 response.put("outcome", "completed").put("status", result.status ?: JSONObject.NULL).put("result", result.result ?: JSONObject.NULL)
                     .put("actions", JSONArray(result.actions.map(DikcizAutomationActionDocument::type)))
                     .put("actionDetails", JSONArray(result.actions.map(::actionDocument)))
+                    .put("simulatedActionDenials", JSONArray(result.actions.map {
+                        !DikcizActorPipeline.allowsAction(simulatedActor, it)
+                    }))
             }
             DikcizLuaAutomationResult.NoHandler -> response.put("outcome", "no_handler")
             DikcizLuaAutomationResult.Disabled -> response.put("outcome", "disabled")

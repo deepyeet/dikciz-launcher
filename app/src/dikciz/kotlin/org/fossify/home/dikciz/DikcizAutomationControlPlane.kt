@@ -43,6 +43,8 @@ internal data class DikcizAutomationCommand(
     val autoRequestPermissions: Boolean = false,
     val readOnly: Boolean = false,
     val access: DikcizRemoteAccess? = null,
+    /** Originating actor (T1a); wrappers propagate it unchanged (N1). */
+    val actor: DikcizActor? = null,
 )
 
 internal class DikcizAutomationRequestException(
@@ -338,7 +340,7 @@ internal class DikcizAutomationControlPlane(
 
     private fun handleTrackedShellStream(client: ClientConnection, rawRequest: JSONObject, requestID: String) {
         val request = DikcizPermissionRequests.operation(rawRequest)
-        client.access?.requireCommand(request.getString(KEY_TYPE), request)
+        client.access?.let { DikcizActorPipeline.requireCommand(DikcizActor.token(it), request.getString(KEY_TYPE), request) }
         val stop = request.getString(KEY_TYPE) == DikcizShellStreams.TYPE_STOP
         DikcizShellStreams.validate(request, stop, envelope = true)
         client.access?.let(DikcizOperations::consume)
@@ -427,7 +429,7 @@ internal class DikcizAutomationControlPlane(
             .toString()
     }
 
-    internal fun executeLocalCommand(request: JSONObject, authorization: String? = null, readOnly: Boolean = false, remote: Boolean = false, verifiedAccess: DikcizRemoteAccess? = null): String {
+    internal fun executeLocalCommand(request: JSONObject, authorization: String? = null, readOnly: Boolean = false, remote: Boolean = false, verifiedAccess: DikcizRemoteAccess? = null, actor: DikcizActor? = null): String {
         val requestID = request.opt(KEY_REQUEST_ID) as? String
         if (requestID == null || !isValidRequestID(requestID)) {
             return errorResponse(null, ERROR_VALIDATION_FAILED, MESSAGE_INVALID_REQUEST_ID)
@@ -438,7 +440,7 @@ internal class DikcizAutomationControlPlane(
         )
         logger.debug(EVENT_COMMAND_RECEIVED, fields)
         return try {
-            val response = handleCommand(request, requestID, authorization, readOnly, remote, verifiedAccess)
+            val response = handleCommand(request, requestID, authorization, readOnly, remote, verifiedAccess, actor)
             publishCommandCompletion(requestID, request, OUTCOME_SUCCEEDED)
             logger.info(EVENT_COMMAND_COMPLETED, fields)
             response
@@ -460,10 +462,11 @@ internal class DikcizAutomationControlPlane(
         readOnly: Boolean = false,
         remote: Boolean = false,
         verifiedAccess: DikcizRemoteAccess? = null,
+        actor: DikcizActor? = null,
     ): String {
         val access = verifiedAccess ?: if (remote) remoteAccessAuth.resolve(authorization) else null
         return DikcizOperations.trace(rawRequest, access, remote) {
-            handleVerifiedCommand(rawRequest, requestID, authorization, readOnly, remote, verifiedAccess)
+            handleVerifiedCommand(rawRequest, requestID, authorization, readOnly, remote, verifiedAccess, actor)
         }
     }
 
@@ -474,12 +477,21 @@ internal class DikcizAutomationControlPlane(
         readOnly: Boolean = false,
         remote: Boolean = false,
         verifiedAccess: DikcizRemoteAccess? = null,
+        actor: DikcizActor? = null,
     ): String {
         val request = DikcizPermissionRequests.operation(rawRequest)
         val commandType = request.requireString(KEY_TYPE)
         val access = verifiedAccess ?: if (!remote) null else (remoteAccessAuth.resolve(authorization)
             ?: throw DikcizAutomationRequestException(ERROR_REMOTE_AUTH_REQUIRED, MESSAGE_REMOTE_AUTH_REQUIRED))
-        access?.requireCommand(commandType, request)
+        // T1a: one pipeline for every entry point. A local path that cannot
+        // name its actor does not execute; access == null no longer means
+        // unrestricted local authority.
+        val effectiveActor = actor ?: access?.let(DikcizActor::token)
+            ?: throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Local command has no actor",
+            )
+        DikcizActorPipeline.requireCommand(effectiveActor, commandType, request)
         if (readOnly) DikcizMcpControlPlane.requireReadOnlyCommand(commandType, rawRequest)
         if (commandType in setOf(DikcizShellStreams.TYPE_START, DikcizShellStreams.TYPE_STOP)) {
             throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "shell streaming requires a network stream connection")
@@ -493,7 +505,7 @@ internal class DikcizAutomationControlPlane(
             requireExactKeys(request, expectedKeys)
         }
         validateCommand(request, commandType)
-        access?.requireCommand(commandType, request)
+        DikcizActorPipeline.requireCommand(effectiveActor, commandType, request)
         access?.let(DikcizOperations::consume)
         val result = if (commandType in REMOTE_AUTH_COMMAND_TYPES) {
             try {
@@ -503,7 +515,7 @@ internal class DikcizAutomationControlPlane(
                 throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty())
             }
         } else {
-            dispatchCommand(DikcizPermissionRequests.command(commandType, rawRequest).copy(readOnly = readOnly, access = access))
+            dispatchCommand(DikcizPermissionRequests.command(commandType, rawRequest).copy(readOnly = readOnly, access = access, actor = effectiveActor))
         }
         return JSONObject()
             .put(KEY_TYPE, TYPE_RESULT)
@@ -514,7 +526,12 @@ internal class DikcizAutomationControlPlane(
     }
 
     private fun dispatchCommand(command: DikcizAutomationCommand): JSONObject {
-        command.access?.requireCommand(command.type, command.request)
+        val actor = command.actor ?: command.access?.let(DikcizActor::token)
+            ?: throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Command has no actor",
+            )
+        DikcizActorPipeline.requireCommand(actor, command.type, command.request)
         if (command.readOnly) DikcizMcpControlPlane.requireReadOnlyCommand(command.type, command.request)
         if (command.type == TYPE_WAIT_FOR) {
             return waitForAutomationView(command)
