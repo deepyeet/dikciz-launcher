@@ -172,6 +172,14 @@ dependencies {
     add("dikcizImplementation", "com.google.mlkit:barcode-scanning:17.3.0")
     add("dikcizImplementation", "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     add("dikcizImplementation", "at.favre.lib:bcrypt:0.10.2")
+    // Embedded tsnet node AAR: a build artifact of tsnet/ (see
+    // scripts/build-tsnet-aar.sh), never committed. Builds without it
+    // are identical except the default-off feature reports
+    // not_compiled_in; DikcizTsnetNode bridges by reflection.
+    val tsnetAar = file("libs/tsnetmobile.aar")
+    if (tsnetAar.exists()) {
+        add("dikcizImplementation", files(tsnetAar))
+    }
     add("testDikcizImplementation", "junit:junit:4.13.2")
     // Real org.json for JVM unit tests: attenuation probes construct
     // request JSON, which the android stub cannot serve.

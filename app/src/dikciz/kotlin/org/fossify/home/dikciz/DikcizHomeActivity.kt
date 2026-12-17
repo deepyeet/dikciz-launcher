@@ -1685,6 +1685,22 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         ) {
             dikcizLogger.warn(EVENT_CONTROL_PLANE_SERVICE_START_FAILED)
         }
+        // Embedded tailnet node: no-op unless the owner enabled it on
+        // the phone (default off), the AAR is compiled in, and enrollment
+        // state exists. It proxies tailnet TLS to these loopback
+        // listeners; the existing ingress path is untouched.
+        DikcizTsnetNode.startAsync(
+            this,
+            listenerConfiguration.mcpPort,
+            listenerConfiguration.websocketPort,
+        ) { error ->
+            if (error != null && error != "disabled") {
+                dikcizLogger.warn(
+                    "tsnet_node_start_failed",
+                    mapOf(FIELD_ERROR_CLASS to error),
+                )
+            }
+        }
     }
 
     private fun startControlConfigurationObserver() {
@@ -1809,6 +1825,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun restartControlPlanesLocked() {
+        // Stop the embedded node with the listeners: its proxy targets
+        // the old ports. startControlPlanesLocked restarts it (serialized
+        // behind this stop) if it is enabled.
+        DikcizTsnetNode.stopAsync()
         DikcizControlPlaneService.setListenersRunning(this, false)
         mainHandler.removeCallbacks(retryControlPlaneStartRunnable)
         isControlPlaneStartRetryScheduled = false
@@ -13584,6 +13604,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_CONTROL_PORTS, this)
             })
             addView(Button(this@DikcizHomeActivity).apply {
+                text = getString(R.string.dikciz_tsnet_open)
+                contentDescription = text
+                setOnClickListener { showTsnetSettings() }
+                registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_TSNET, this)
+            })
+            addView(Button(this@DikcizHomeActivity).apply {
                 text = "Policy"
                 contentDescription = text
                 setOnClickListener { showPolicySettings() }
@@ -13996,6 +14022,118 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }
             },
         )
+    }
+
+
+    /**
+     * Embedded tailnet node enrollment, phone-only by construction: the
+     * dialog views are deliberately NOT registered in the semantic
+     * automation snapshot, the auth-key field is a password field cleared
+     * on dismiss, and the key is passed straight to the Go node without
+     * being persisted or logged. No remote tool can enable this.
+     */
+    private fun showTsnetSettings() {
+        val config = DikcizTsnetNode.config(this)
+        val status = TextView(this).apply {
+            text = DikcizTsnetNode.statusJson(this@DikcizHomeActivity)
+            contentDescription = text
+        }
+        val hostnameInput = EditText(this).apply {
+            hint = getString(R.string.dikciz_tsnet_hostname)
+            contentDescription = hint
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setText(config.hostname)
+        }
+        val tagsInput = EditText(this).apply {
+            hint = getString(R.string.dikciz_tsnet_tags)
+            contentDescription = hint
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setText(config.tags)
+        }
+        val authKeyInput = EditText(this).apply {
+            hint = getString(R.string.dikciz_tsnet_auth_key)
+            contentDescription = hint
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
+            addView(TextView(this@DikcizHomeActivity).apply {
+                text = getString(R.string.dikciz_tsnet_message)
+                contentDescription = text
+            })
+            addView(status)
+            addView(hostnameInput)
+            addView(tagsInput)
+            addView(authKeyInput)
+        }
+        val enableButton = Button(this).apply {
+            text = getString(R.string.dikciz_tsnet_enable)
+            contentDescription = text
+            setOnClickListener {
+                val hostname = hostnameInput.text.toString().trim()
+                val tags = tagsInput.text.toString().trim()
+                if (!DikcizTsnetNode.isValidHostname(hostname)) {
+                    hostnameInput.error = getString(R.string.dikciz_tsnet_invalid_hostname)
+                    return@setOnClickListener
+                }
+                if (!DikcizTsnetNode.isValidTags(tags)) {
+                    tagsInput.error = getString(R.string.dikciz_tsnet_invalid_tags)
+                    return@setOnClickListener
+                }
+                val authStatus = remoteAccessAuth.status()
+                if (!(authStatus.enabled && authStatus.valid)) {
+                    Toast.makeText(
+                        this@DikcizHomeActivity,
+                        R.string.dikciz_tsnet_requires_auth,
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    return@setOnClickListener
+                }
+                DikcizTsnetNode.saveConfig(
+                    this@DikcizHomeActivity,
+                    DikcizTsnetNode.Config(enabled = true, hostname = hostname, tags = tags),
+                )
+                val ports = controlPorts.status()
+                val authKey = authKeyInput.text.toString().trim()
+                authKeyInput.text.clear()
+                status.text = getString(R.string.dikciz_tsnet_starting)
+                DikcizTsnetNode.startAsync(
+                    this@DikcizHomeActivity,
+                    ports.mcpPort,
+                    ports.websocketPort,
+                    authKey,
+                ) { error ->
+                    runOnUiThread {
+                        status.text = error
+                            ?: DikcizTsnetNode.statusJson(this@DikcizHomeActivity)
+                        status.contentDescription = status.text
+                    }
+                }
+            }
+        }
+        val disableButton = Button(this).apply {
+            text = getString(R.string.dikciz_tsnet_disable)
+            contentDescription = text
+            setOnClickListener {
+                val current = DikcizTsnetNode.config(this@DikcizHomeActivity)
+                DikcizTsnetNode.saveConfig(
+                    this@DikcizHomeActivity,
+                    current.copy(enabled = false),
+                )
+                DikcizTsnetNode.stopAsync()
+                status.text = getString(R.string.dikciz_tsnet_disabled)
+                status.contentDescription = status.text
+            }
+        }
+        form.addView(enableButton)
+        form.addView(disableButton)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.dikciz_tsnet_title)
+            .setView(form)
+            .setNegativeButton(R.string.dikciz_dialog_close, null)
+            .create()
+        showActiveDialog(dialog, onDismiss = { authKeyInput.text.clear() })
     }
 
     private fun showControlPortsSettings() {
@@ -18998,6 +19136,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val SEMANTIC_SETTINGS_AUTOMATION_OPEN_NOTIFICATION_POLICY =
             "${SEMANTIC_SETTINGS_AUTOMATION_ACCESS_PREFIX}open-notification-policy"
         const val SEMANTIC_SETTINGS_AUTOMATION_CONTROL_PORTS = "settings:automation:control-ports"
+        const val SEMANTIC_SETTINGS_AUTOMATION_TSNET = "settings:automation:tsnet"
         const val SEMANTIC_SETTINGS_POLICY = "settings:policy"
         const val SEMANTIC_SETTINGS_BRIDGES = "settings:bridges"
         const val SEMANTIC_POLICY_EMERGENCY_TOGGLE = "policy:emergency-toggle"

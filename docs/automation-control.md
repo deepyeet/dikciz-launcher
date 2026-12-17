@@ -50,6 +50,12 @@ Use [native device control](native-device-control.md) for contacts, tracked SMS,
 
 ## Connect without USB
 
+An embedded tailnet node (tsnet, default off) can replace the
+phone-Tailscale-app plus ingress-proxy path: Frecency joins the tailnet
+as its own tagged node and serves both planes over tailnet TLS. See
+[Embedded tailnet node](tsnet-embedded-node.md). The setup below remains
+the fallback until that node is proven on device.
+
 A signed release APK includes both interfaces. Direct access needs Python on the controlling computer or a native Streamable HTTP MCP client, a reachable private network, and the phone's own Android access grants. It does not need Android Lab, an emulator, ADB, root or a USB cable.
 
 ### Set up the phone

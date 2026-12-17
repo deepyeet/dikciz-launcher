@@ -7,6 +7,12 @@ nav_order: 10
 
 # Changelog
 
+## [0.46.4] - 2026-12-17
+
+### Added
+
+- Embedded tailnet node spike (default off; no new commands or Android permissions). Frecency can join the tailnet as its own tagged tsnet node (Go via gomobile, `tsnet/` + `scripts/build-tsnet-aar.sh`) and proxy tailnet TLS on 443/8443 to the existing loopback MCP/WebSocket listeners, replacing the ingress reverse-proxy hop once proven on device. Enrollment is phone-only (Settings → Automation → Embedded tailnet node; one-off tagged auth key, never persisted or logged, dialog outside the semantic automation snapshot) and requires remote bearer auth. Builds without the AAR artifact behave identically and report `not_compiled_in`. Measured: AAR 8.0 MB, `libgojni.so` 22.25 MB, release APK +22.26 MB with stored native libs. Design, ACL, battery measurement plan and migration steps: `docs/tsnet-embedded-node.md`.
+
 ## [0.46.3] - 2026-12-17
 
 ### Fixed

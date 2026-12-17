@@ -78,3 +78,6 @@ __pycache__/
 
 # Local provider credential
 /.zai
+
+# Embedded tsnet AAR build artifact (scripts/build-tsnet-aar.sh)
+app/libs/*.aar
