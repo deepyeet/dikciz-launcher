@@ -437,7 +437,7 @@ internal object DikcizPrivilegedCommands {
         DikcizPrivileged.FEATURE_NOTIFICATION to setOf(
             "commandDataRead.notifications",
             "commandDataWrite.notifications",
-            "commandNotificationsImportant",
+            "commandDataRead.notificationsImportant",
             "commandDataWrite.media",
             "notificationControl", "mediaControl",
         ),

@@ -399,7 +399,7 @@ internal enum class DikcizAutomationActionCapability(
     CommandPrivilegedAdmin("commandPrivilegedAdmin"),
     CommandAccessibilityGesture("commandAccessibilityGesture"),
     CommandAccessibilityGlobal("commandAccessibilityGlobal"),
-    CommandNotificationsImportant("commandNotificationsImportant"),
+    CommandNotificationsImportant("commandDataRead.notificationsImportant"),
     CommandDataWriteMedia("commandDataWrite.media"),
     // T4 automation actions (script-returned / dispatch).
     SwitchProfile("switchProfile"),

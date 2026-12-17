@@ -890,7 +890,7 @@ internal object DikcizCommandRegistry {
         cell("accessibilityGlobalAction", "action=quickSettings", "UI_CONTROL.global", "commandAccessibilityGlobal", false, false, false, false, "standard", "standard", "inputInjection"),
         cell("accessibilityGlobalAction", "action=lockScreen", "UI_CONTROL.global", "commandAccessibilityGlobal", false, false, false, false, "standard", "standard", "inputInjection"),
         cell("accessibilityGlobalAction", "action=takeScreenshot", "UI_CONTROL.global", "commandAccessibilityGlobal", false, false, false, false, "standard", "standard", "inputInjection"),
-        cell("notificationsImportant", "", "DATA_READ.notificationsImportant", "commandNotificationsImportant", true, false, false, true, "standard", "standard", "dataRead"),
+        cell("notificationsImportant", "", "DATA_READ.notificationsImportant", "commandDataRead.notificationsImportant", true, false, false, true, "standard", "standard", "dataRead"),
         cell("mediaControl", "command=play", "DATA_WRITE.media", "commandDataWrite.media", false, false, false, false, "standard", "standard", "notificationAct"),
         cell("mediaControl", "command=pause", "DATA_WRITE.media", "commandDataWrite.media", false, false, false, false, "standard", "standard", "notificationAct"),
         cell("mediaControl", "command=playPause", "DATA_WRITE.media", "commandDataWrite.media", false, false, false, false, "standard", "standard", "notificationAct"),

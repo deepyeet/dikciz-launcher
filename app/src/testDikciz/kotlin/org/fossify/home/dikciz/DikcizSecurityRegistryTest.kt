@@ -173,6 +173,13 @@ class DikcizSecurityRegistryTest {
         // Usage (foreground time) is never widget/custom, however reached:
         // sort=foreground is denied outright, and the appInventory cells
         // strip foregroundMilliseconds for actors without usage authority.
+        val importantCells = DikcizCommandRegistry.CELLS
+            .filter { it.bucket == "DATA_READ.notificationsImportant" }
+        assertTrue(importantCells.isNotEmpty())
+        for (cell in importantCells) {
+            assertTrue("${cell.id} widget", cell.widgetAllowed)
+            assertFalse("${cell.id} custom", cell.customAppAllowed)
+        }
         val usageCells = DikcizCommandRegistry.CELLS.filter { it.bucket == "DATA_READ.usage" }
         assertTrue(usageCells.isNotEmpty())
         for (cell in usageCells) {
@@ -580,7 +587,13 @@ class DikcizSecurityRegistryTest {
          * appInventory (app list/icons for launcher widgets) and
          * deviceTelemetry (device status). Usage is deliberately absent.
          */
-        val WIDGET_DATA_CARVE_OUT = setOf("DATA_READ.appInventory", "DATA_READ.deviceTelemetry")
+        val WIDGET_DATA_CARVE_OUT = setOf(
+            "DATA_READ.appInventory", "DATA_READ.deviceTelemetry",
+            // T7: placed-widget important-notification projection;
+            // handler requires owner-enrolled widget address +
+            // notification gate/policy. Custom apps stay denied.
+            "DATA_READ.notificationsImportant",
+        )
         const val INTENT_VIEW_CELL =
             "intent[action=android.intent.action.VIEW,intentType=activity]"
     }

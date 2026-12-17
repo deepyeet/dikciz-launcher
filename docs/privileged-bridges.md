@@ -200,7 +200,7 @@ only.
   requires the media allowlist. Existing `notifications.*` and
   `media.read` bundles do not widen to important/mediaControl;
   both are explicit selector grants, with dedicated script
-  buckets (`commandNotificationsImportant`,
+  buckets (`commandDataRead.notificationsImportant`,
   `commandDataWrite.media`).
 
 Automation rules gain `notificationPosted`/`notificationRemoved`
