@@ -344,12 +344,14 @@ internal class DikcizTouchModel(
         private const val SETTLE_MIN_SHARE = 0.25
         private const val SETTLE_MAX_SHARE = 0.6
         // About 2 mm of spread when the target size is unknown; FFitts law (Bi, Li and
-        // Zhai 2013) puts the finger's absolute precision near that.
-        private const val UNSIZED_LANDING_SPREAD_MM = 0.6f
+        // Zhai 2013) puts the finger's absolute precision near that. Internal so
+        // the dock long-press gate expands its bounds by the same landing
+        // spread the planner draws from.
+        internal const val UNSIZED_LANDING_SPREAD_MM = 0.6f
         private const val LANDING_SPREAD_SHARE = 0.12f
         private const val LANDING_DOWN_BIAS_SHARE = 0.06f
         private const val LANDING_INSET_SHARE = 0.35f
-        private const val SECOND_TAP_SPREAD_MM = 0.35f
+        internal const val SECOND_TAP_SPREAD_MM = 0.35f
         private const val END_SPREAD_MM = 0.3
         private const val APEX_MIN = 0.35
         private const val APEX_MAX = 0.65

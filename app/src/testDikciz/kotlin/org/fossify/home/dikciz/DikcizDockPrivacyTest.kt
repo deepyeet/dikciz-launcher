@@ -91,6 +91,220 @@ class DikcizDockPrivacyTest {
         assertFalse(dikcizKeepaliveShouldStart(true, stopOptOutLatched = false, isRunning = true))
     }
 
+    // The dock long-press gate is on press physics, not gesture
+    // kind: any stroke starting in/near the row whose effective
+    // dwell can reach the long-press timeout with margin (>= 200 ms
+    // at the default 400 ms timeout) is denied without usage
+    // authority, whatever it calls itself.
+
+    @Test
+    fun longTapAndSlowSwipeOverDockDeniedWithoutUsageAuthority() {
+        // A 1000 ms tap is a hold with a different name.
+        assertTrue(denied(gesture(DikcizAccessibilityGestureKind.Tap, duration = 1_000)))
+        assertTrue(
+            denied(gesture(DikcizAccessibilityGestureKind.Tap, duration = 1_000, humanize = false)),
+        )
+        // A slow swipe starting on the row can dwell inside touch
+        // slop past the timeout before it moves.
+        assertTrue(
+            denied(
+                gesture(
+                    DikcizAccessibilityGestureKind.Swipe,
+                    duration = 2_000,
+                    coordinates = swipeFromDock,
+                ),
+            ),
+        )
+        // Defaults dwell long enough too: a humanized tap press can
+        // draw up to 380 ms and a default swipe is 520 ms before
+        // jitter, so neither is a short press near the dock.
+        assertTrue(denied(gesture(DikcizAccessibilityGestureKind.Tap, duration = null)))
+        assertTrue(
+            denied(gesture(DikcizAccessibilityGestureKind.Swipe, duration = null, coordinates = swipeFromDock)),
+        )
+        // The original hold gate still holds.
+        assertTrue(denied(gesture(DikcizAccessibilityGestureKind.Hold, duration = null)))
+        // Humanize jitter counts toward the dwell: 130 ms requested
+        // can press for over 200 ms, 120 ms cannot reach the gate.
+        assertTrue(denied(gesture(DikcizAccessibilityGestureKind.Tap, duration = 130)))
+        assertFalse(denied(gesture(DikcizAccessibilityGestureKind.Tap, duration = 120)))
+    }
+
+    @Test
+    fun twoFingerSwipeGatesBothStrokes() {
+        val secondOnDock = mapOf(
+            "startX" to 400, "startY" to 400, "endX" to 400, "endY" to 200,
+            "secondStartX" to DOCK_CENTER_X, "secondStartY" to DOCK_CENTER_Y,
+            "secondEndX" to DOCK_CENTER_X, "secondEndY" to 800,
+        )
+        assertTrue(
+            denied(
+                gesture(
+                    DikcizAccessibilityGestureKind.TwoFingerSwipe,
+                    duration = 1_000,
+                    coordinates = secondOnDock,
+                ),
+            ),
+        )
+        val firstOnDock = mapOf(
+            "startX" to DOCK_CENTER_X, "startY" to DOCK_CENTER_Y,
+            "endX" to DOCK_CENTER_X, "endY" to 800,
+            "secondStartX" to 400, "secondStartY" to 400,
+            "secondEndX" to 400, "secondEndY" to 200,
+        )
+        assertTrue(
+            denied(
+                gesture(
+                    DikcizAccessibilityGestureKind.TwoFingerSwipe,
+                    duration = 1_000,
+                    coordinates = firstOnDock,
+                ),
+            ),
+        )
+        // Both strokes short: allowed even starting on the row.
+        assertFalse(
+            denied(
+                gesture(
+                    DikcizAccessibilityGestureKind.TwoFingerSwipe,
+                    duration = 80,
+                    humanize = false,
+                    coordinates = firstOnDock,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun shortPressOverDockAllowed() {
+        assertFalse(denied(gesture(DikcizAccessibilityGestureKind.Tap, duration = 80)))
+        assertFalse(
+            denied(gesture(DikcizAccessibilityGestureKind.Tap, duration = 100, humanize = false)),
+        )
+        // The gate boundary itself: 199 ms lifts before it, 200 ms
+        // is treated as able to reach the timeout with margin.
+        assertFalse(
+            denied(gesture(DikcizAccessibilityGestureKind.Tap, duration = 199, humanize = false)),
+        )
+        assertTrue(
+            denied(gesture(DikcizAccessibilityGestureKind.Tap, duration = 200, humanize = false)),
+        )
+        // A double tap's presses are each capped well under the
+        // gate, and a fast swipe lifts before it too.
+        assertFalse(denied(gesture(DikcizAccessibilityGestureKind.DoubleTap, duration = null)))
+        assertFalse(
+            denied(
+                gesture(
+                    DikcizAccessibilityGestureKind.Swipe,
+                    duration = 100,
+                    humanize = false,
+                    coordinates = swipeFromDock,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun usageAuthorityAndOtherAppsAllowed() {
+        val longTap = gesture(DikcizAccessibilityGestureKind.Tap, duration = 1_000)
+        assertFalse(denied(longTap, allowDockLongPress = true))
+        // The same rectangle in another app is that app's content.
+        assertFalse(denied(longTap, foregroundIsFrecency = false))
+        // No dock row published: nothing to protect.
+        assertFalse(denied(longTap, dockBounds = null))
+    }
+
+    @Test
+    fun outsideDockBoundsAllowedNearBoundsGatedByLandingRadius() {
+        // Well above the row: a long press there is not the dock's.
+        assertFalse(
+            denied(
+                gesture(
+                    DikcizAccessibilityGestureKind.Tap,
+                    duration = 1_000,
+                    coordinates = mapOf("x" to DOCK_CENTER_X, "y" to 800),
+                ),
+            ),
+        )
+        // Just above the row, a humanized landing can reach into it
+        // (unsized spread plus drift is 37 px at the test density),
+        // so a long press there is gated; the exact gesture lands
+        // where asked and stays allowed outside the bounds.
+        val nearDock = mapOf("x" to DOCK_CENTER_X, "y" to DOCK_TOP - 20)
+        assertTrue(
+            denied(gesture(DikcizAccessibilityGestureKind.Tap, duration = 1_000, coordinates = nearDock)),
+        )
+        assertFalse(
+            denied(
+                gesture(
+                    DikcizAccessibilityGestureKind.Tap,
+                    duration = 1_000,
+                    humanize = false,
+                    coordinates = nearDock,
+                ),
+            ),
+        )
+        // A named target expands by its radius: a 200 px target
+        // centred 80 px above the row can land in it, one centred
+        // 130 px above cannot.
+        assertTrue(
+            denied(
+                gesture(
+                    DikcizAccessibilityGestureKind.Tap,
+                    duration = 1_000,
+                    targetWidth = 200,
+                    targetHeight = 200,
+                    coordinates = mapOf("x" to DOCK_CENTER_X, "y" to DOCK_TOP - 80),
+                ),
+            ),
+        )
+        assertFalse(
+            denied(
+                gesture(
+                    DikcizAccessibilityGestureKind.Tap,
+                    duration = 1_000,
+                    targetWidth = 200,
+                    targetHeight = 200,
+                    coordinates = mapOf("x" to DOCK_CENTER_X, "y" to DOCK_TOP - 130),
+                ),
+            ),
+        )
+    }
+
+    private val swipeFromDock = mapOf(
+        "startX" to DOCK_CENTER_X, "startY" to DOCK_CENTER_Y,
+        "endX" to DOCK_CENTER_X, "endY" to 800,
+    )
+
+    private fun gesture(
+        kind: DikcizAccessibilityGestureKind,
+        duration: Long?,
+        humanize: Boolean = true,
+        targetWidth: Int? = null,
+        targetHeight: Int? = null,
+        coordinates: Map<String, Int> = mapOf("x" to DOCK_CENTER_X, "y" to DOCK_CENTER_Y),
+    ): DikcizAccessibilityGesture = DikcizAccessibilityGesture.fromFields(
+        snapshotID = "snapshot",
+        kind = kind,
+        durationMilliseconds = duration,
+        humanize = humanize,
+        targetWidth = targetWidth,
+        targetHeight = targetHeight,
+    ) { field -> coordinates.getValue(field) }
+
+    private fun denied(
+        gesture: DikcizAccessibilityGesture,
+        allowDockLongPress: Boolean = false,
+        foregroundIsFrecency: Boolean = true,
+        dockBounds: IntArray? = intArrayOf(100, DOCK_TOP, 700, DOCK_TOP + 120),
+    ): Boolean = dikcizDockLongPressGestureDenied(
+        gesture = gesture,
+        allowDockLongPress = allowDockLongPress,
+        foregroundIsFrecency = foregroundIsFrecency,
+        dockBounds = dockBounds,
+        pixelsPerMillimetre = 10f,
+        longPressTimeoutMilliseconds = 400L,
+    )
+
     private fun token(vararg permissions: String): DikcizActor = DikcizActor.token(
         DikcizRemoteAccess(
             id = "0123456789abcdef",
@@ -98,4 +312,10 @@ class DikcizDockPrivacyTest {
             permissions = permissions.toSet(),
         ) { true },
     )
+
+    private companion object {
+        const val DOCK_TOP = 1_000
+        const val DOCK_CENTER_X = 400
+        const val DOCK_CENTER_Y = DOCK_TOP + 60
+    }
 }

@@ -885,7 +885,7 @@ internal class DikcizAutomationRuntime(
         return try {
             val result = DikcizAccessibilityAutomation.performGesture(
                 action.gesture,
-                allowDockHold = DikcizActorPipeline.mayReadUsage(actor),
+                allowDockLongPress = DikcizActorPipeline.mayReadUsage(actor),
             )
             AutomationActionExecution(configuration, result.getString(FIELD_OUTCOME))
         } catch (exception: DikcizAccessibilityAutomationException) {

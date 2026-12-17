@@ -685,7 +685,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         bottomChromeRow = findViewById(R.id.dikciz_bottom_chrome_row)
         dockView = findViewById(R.id.dikciz_dock)
         // Keep the accessibility layer's dock bounds current for
-        // screenshot masking and dock-hold gating.
+        // screenshot masking and dock long-press gesture gating.
         dockView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             publishDockBounds()
         }
@@ -8550,7 +8550,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     /**
      * Publishes the dock row's screen bounds for screenshot masking
-     * and dock-hold gating in the accessibility layer. Hidden or
+     * and dock long-press gesture gating in the accessibility layer. Hidden or
      * empty rows publish null; the layout listener republishes after
      * every layout pass, so bounds track rotation and entry changes.
      */

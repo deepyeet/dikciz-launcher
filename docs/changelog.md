@@ -7,6 +7,10 @@ nav_order: 10
 
 # Changelog
 
+## [0.40.3] - 2026-12-17
+
+- Dock long-press gesture gate fixed on press physics, not gesture kind: without usage authority, any accessibility gesture stroke starting in or near the dock row (bounds expanded by the humanize landing radius) whose effective press can dwell at or above 200 ms — a long-duration tap, a slow swipe, either stroke of a two-finger swipe, and the default humanized tap/swipe, whose dwell can exceed the gate — is denied (`capability_denied`) while a Frecency window is foreground, since dwelling there opens the dialog naming the app and package. Short presses and click launching a slot remain allowed. No new commands or Android permissions.
+
 ## [0.40.2] - 2026-12-17
 
 - Dock privacy completed: the accessibility snapshot no longer bypasses semantic-snapshot redaction. Without usage authority (being able to run `appCatalogue` with `sort: "foreground"`), dock labels/text redact in both snapshots — including the snapshot handed to a script's accessibility-window event handler — screenshot/display-screenshot and display image-stream frames mask the dock row's pixels while a Frecency window is foreground, and dock long-press is denied (`capability_denied`) as semantic `longPress`, accessibility `longClick`, and a hold gesture over the row, since its dialog names the app and package. Tap/click launching a slot remains allowed. Owner labels and the default `recents` dock mode are unchanged; no new commands or Android permissions.

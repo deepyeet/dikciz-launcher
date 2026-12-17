@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.os.Build
 import android.view.Display
+import android.view.ViewConfiguration
 import android.graphics.Path
 import android.graphics.Rect
 import android.os.Bundle
@@ -75,6 +76,59 @@ internal fun dikcizDockMaskRect(
     return intArrayOf(left, top, right, bottom)
 }
 
+/**
+ * Press dwell at or above this many milliseconds is treated as able
+ * to reach Android's long-press timeout (400 ms by default) with a
+ * twofold margin. A shorter press lifts before the timeout can fire,
+ * whatever the gesture kind calls itself.
+ */
+internal const val DIKCIZ_DOCK_LONG_PRESS_GATE_MILLISECONDS = 200L
+
+/**
+ * Whether a gesture must be denied as a dock long-press for an actor
+ * without usage authority. The gate is on press physics, not gesture
+ * kind: a tap, hold, swipe or two-finger stroke that starts in or
+ * near the dock row and can dwell there at or above
+ * [DIKCIZ_DOCK_LONG_PRESS_GATE_MILLISECONDS] (or half a shorter
+ * device long-press timeout) can open the dialog naming the dock
+ * app — a long tap is a hold, and a slow swipe can sit inside touch
+ * slop past the timeout before it moves. Movement does not excuse a
+ * long dwell, and a short press is allowed whatever its kind.
+ * Bounds expand per stroke by the humanize landing radius (target
+ * radius when a target size is named, otherwise the landing spread)
+ * plus press drift, so a stroke aimed just outside the row whose
+ * finger can land inside it is gated too. Only while a Frecency
+ * window is foreground: the same rectangle in another app is that
+ * app's content. Pure so the decision is unit-testable.
+ */
+internal fun dikcizDockLongPressGestureDenied(
+    gesture: DikcizAccessibilityGesture,
+    allowDockLongPress: Boolean,
+    foregroundIsFrecency: Boolean,
+    dockBounds: IntArray?,
+    pixelsPerMillimetre: Float,
+    longPressTimeoutMilliseconds: Long,
+): Boolean {
+    if (allowDockLongPress || !foregroundIsFrecency) return false
+    val bounds = dockBounds ?: return false
+    // Malformed bounds fail closed; the only producer is the dock
+    // row's own published rectangle.
+    if (bounds.size != DOCK_BOUNDS_FIELD_COUNT) return true
+    val threshold = minOf(
+        DIKCIZ_DOCK_LONG_PRESS_GATE_MILLISECONDS,
+        (longPressTimeoutMilliseconds / 2).coerceAtLeast(1L),
+    )
+    return gesture.dockPressStrokes(pixelsPerMillimetre).any { stroke ->
+        stroke.effectivePressMilliseconds >= threshold &&
+            stroke.startX.toLong() >= bounds[0].toLong() - stroke.expansionXPixels &&
+            stroke.startX.toLong() < bounds[2].toLong() + stroke.expansionXPixels &&
+            stroke.startY.toLong() >= bounds[1].toLong() - stroke.expansionYPixels &&
+            stroke.startY.toLong() < bounds[3].toLong() + stroke.expansionYPixels
+    }
+}
+
+private const val DOCK_BOUNDS_FIELD_COUNT = 4
+
 internal class DikcizAccessibilityAutomationService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -119,9 +173,10 @@ internal object DikcizAccessibilityAutomation {
      * Dock row bounds in screen coordinates, published by the home
      * activity whenever the row lays out or its entries change; null
      * when the row is hidden. Used only to mask dock pixels in
-     * screenshots and to refuse dock hold gestures for actors without
-     * usage authority, and only while a Frecency window is foreground,
-     * so stale bounds can never mask or block another app.
+     * screenshots and to refuse dock long-press gestures (any kind
+     * whose press can dwell long enough) for actors without usage
+     * authority, and only while a Frecency window is foreground, so
+     * stale bounds can never mask or block another app.
      */
     @Volatile
     private var dockBoundsInScreen: Rect? = null
@@ -379,10 +434,12 @@ internal object DikcizAccessibilityAutomation {
 
     fun performGesture(
         gesture: DikcizAccessibilityGesture,
-        // A hold over the dock row is the gesture form of dock
-        // long-press: it opens the dialog naming the app, so it needs
-        // usage authority like the other dock-identity paths.
-        allowDockHold: Boolean =
+        // Any gesture whose press can dwell on the dock row long
+        // enough to long-press it opens the dialog naming the app,
+        // whatever kind it calls itself, so it needs usage authority
+        // like the other dock-identity paths. Short presses (a tap
+        // that lifts well before the timeout) stay allowed.
+        allowDockLongPress: Boolean =
             DikcizActorPipeline.mayReadUsage(DikcizActorContext.current()),
     ): JSONObject {
         val activeService = requireService()
@@ -395,16 +452,27 @@ internal object DikcizAccessibilityAutomation {
         if (!matchesDescriptor(descriptor, root)) {
             throw DikcizAccessibilityAutomationException(ERROR_SNAPSHOT_STALE, MESSAGE_SNAPSHOT_STALE)
         }
-        if (!allowDockHold && gesture.kind == DikcizAccessibilityGestureKind.Hold &&
-            isDikcizPackage(root.packageName?.toString()) &&
-            dockBoundsInScreen?.contains(gesture.startX, gesture.startY) == true
+        val metrics = activeService.resources.displayMetrics
+        if (dikcizDockLongPressGestureDenied(
+                gesture = gesture,
+                allowDockLongPress = allowDockLongPress,
+                foregroundIsFrecency = isDikcizPackage(root.packageName?.toString()),
+                dockBounds = dockBoundsInScreen?.let { bounds ->
+                    intArrayOf(bounds.left, bounds.top, bounds.right, bounds.bottom)
+                },
+                pixelsPerMillimetre = dockGatePixelsPerMillimetre(
+                    metrics.xdpi,
+                    metrics.densityDpi,
+                ),
+                longPressTimeoutMilliseconds =
+                    ViewConfiguration.getLongPressTimeout().toLong(),
+            )
         ) {
             throw DikcizAccessibilityAutomationException(
                 DikcizActorPipeline.ERROR_DENIED,
                 "Dock long-press requires usage authority",
             )
         }
-        val metrics = activeService.resources.displayMetrics
         if (!gesture.isWithin(metrics.widthPixels, metrics.heightPixels)) {
             throw DikcizAccessibilityAutomationException(ERROR_GESTURE_INVALID, MESSAGE_GESTURE_INVALID)
         }
@@ -442,6 +510,17 @@ internal object DikcizAccessibilityAutomation {
             random = kotlin.random.Random(java.security.SecureRandom().nextLong()),
             pixelsPerMillimetre = (if (xdpi > 0f) xdpi else FALLBACK_DPI) / MILLIMETRES_PER_INCH,
         ).also { touchModel = it }
+
+    /**
+     * Pixels per millimetre for the dock gate's landing expansion:
+     * the larger of the panel's physical dpi and its density bucket,
+     * so a panel reporting a low xdpi cannot shrink the expansion
+     * below the planner's own spread.
+     */
+    private fun dockGatePixelsPerMillimetre(xdpi: Float, densityDpi: Int): Float {
+        val dpi = maxOf(xdpi, densityDpi.toFloat())
+        return (if (dpi > 0f) dpi else FALLBACK_DPI) / MILLIMETRES_PER_INCH
+    }
 
     private fun dispatchAndWait(
         service: DikcizAccessibilityAutomationService,
@@ -1033,6 +1112,19 @@ private data class DikcizGestureStroke(
 }
 
 /**
+ * One finger press as the dock long-press gate sees it: where it
+ * starts, the longest it can dwell there, and how far outside the
+ * dock bounds its landing can still reach into the row.
+ */
+internal data class DikcizDockPressStroke(
+    val startX: Int,
+    val startY: Int,
+    val effectivePressMilliseconds: Long,
+    val expansionXPixels: Int,
+    val expansionYPixels: Int,
+)
+
+/**
  * A requested screen gesture. Humanized gestures (the default) are planned by
  * DikcizTouchModel; `humanize: false` dispatches the exact straight, fixed-time
  * gesture that was asked for.
@@ -1049,9 +1141,103 @@ internal class DikcizAccessibilityGesture private constructor(
 ) {
     val durationMilliseconds: Long get() = requestedDurationMilliseconds ?: kind.defaultDurationMilliseconds
 
-    /** First stroke's start point, for dock hold gating. */
-    val startX: Int get() = first.startX
-    val startY: Int get() = first.startY
+    /**
+     * Every finger press this gesture can make, for dock long-press
+     * gating: both strokes of a two-finger swipe, and one entry for
+     * a double tap's two presses (same start, same dwell bound, and
+     * the expansion already covers the second landing). The
+     * effective dwell is the longest the press can sit where it
+     * landed: the exact duration when not humanized; when humanized,
+     * the planner's own caps for a default tap/double-tap press
+     * (380/140 ms) and a four-sigma upper bound on its lognormal
+     * duration jitter otherwise. Combined with the gate's
+     * half-timeout threshold, an allowed press reaching the real
+     * long-press timeout would need a roughly ten-sigma draw.
+     */
+    internal fun dockPressStrokes(pixelsPerMillimetre: Float): List<DikcizDockPressStroke> {
+        val effective = effectivePressMilliseconds()
+        val (expansionX, expansionY) = dockExpansionPixels(pixelsPerMillimetre)
+        val strokes = if (second == null) listOf(first) else listOf(first, second)
+        return strokes.map { stroke ->
+            DikcizDockPressStroke(
+                startX = stroke.startX,
+                startY = stroke.startY,
+                effectivePressMilliseconds = effective,
+                expansionXPixels = expansionX,
+                expansionYPixels = expansionY,
+            )
+        }
+    }
+
+    private fun effectivePressMilliseconds(): Long {
+        if (!humanize) return durationMilliseconds
+        val requested = requestedDurationMilliseconds
+        return when (kind) {
+            DikcizAccessibilityGestureKind.Tap -> requested?.let {
+                humanizedUpperBound(it, DikcizTouchModel.PRESS_JITTER_LOG_SIGMA)
+            } ?: DikcizTouchModel.MAX_TAP_MILLISECONDS
+            DikcizAccessibilityGestureKind.DoubleTap -> requested?.let {
+                humanizedUpperBound(it, DikcizTouchModel.PRESS_JITTER_LOG_SIGMA)
+            } ?: DikcizTouchModel.MAX_DOUBLE_TAP_PRESS_MILLISECONDS
+            DikcizAccessibilityGestureKind.Hold -> humanizedUpperBound(
+                requested ?: kind.defaultDurationMilliseconds,
+                DikcizTouchModel.PRESS_JITTER_LOG_SIGMA,
+            )
+            DikcizAccessibilityGestureKind.Swipe,
+            DikcizAccessibilityGestureKind.TwoFingerSwipe -> humanizedUpperBound(
+                requested ?: kind.defaultDurationMilliseconds,
+                DikcizTouchModel.SWIPE_DURATION_JITTER_LOG_SIGMA,
+            )
+        }
+    }
+
+    private fun humanizedUpperBound(milliseconds: Long, logSigma: Double): Long =
+        kotlin.math.ceil(
+            milliseconds * kotlin.math.exp(HUMANIZE_SIGMA_BOUND * logSigma),
+        ).toLong().coerceIn(
+            DIKCIZ_ACCESSIBILITY_MINIMUM_GESTURE_DURATION_MILLISECONDS,
+            DIKCIZ_ACCESSIBILITY_MAXIMUM_GESTURE_DURATION_MILLISECONDS,
+        )
+
+    /**
+     * How far outside the dock bounds a stroke start can still land
+     * in the row. Exact gestures land where asked. Humanized point
+     * gestures land within the named target's radius (or a
+     * four-sigma unsized landing spread, plus the second press's
+     * spread for a double tap) and can then roll by the planner's
+     * maximum tap drift; humanized swipes start on the asked point
+     * but bow and tremor, so they take the unsized spread as a
+     * near-boundary margin.
+     */
+    private fun dockExpansionPixels(pixelsPerMillimetre: Float): Pair<Int, Int> {
+        if (!humanize) return 0 to 0
+        val ppm = pixelsPerMillimetre.takeIf { it.isFinite() && it > 0f }
+            ?: FALLBACK_PIXELS_PER_MILLIMETRE
+        val unsized = kotlin.math.ceil(
+            HUMANIZE_SIGMA_BOUND * DikcizTouchModel.UNSIZED_LANDING_SPREAD_MM * ppm,
+        ).toInt()
+        return when (kind) {
+            DikcizAccessibilityGestureKind.Tap,
+            DikcizAccessibilityGestureKind.Hold,
+            DikcizAccessibilityGestureKind.DoubleTap -> {
+                val drift = kotlin.math.ceil(DikcizTouchModel.MAX_TAP_DRIFT_MM * ppm).toInt()
+                val secondSpread = if (kind == DikcizAccessibilityGestureKind.DoubleTap) {
+                    kotlin.math.ceil(
+                        HUMANIZE_SIGMA_BOUND * DikcizTouchModel.SECOND_TAP_SPREAD_MM * ppm,
+                    ).toInt()
+                } else {
+                    0
+                }
+                val expansionX = (targetWidth?.let { kotlin.math.ceil(it / 2.0).toInt() }
+                    ?: (unsized + secondSpread)) + drift
+                val expansionY = (targetHeight?.let { kotlin.math.ceil(it / 2.0).toInt() }
+                    ?: (unsized + secondSpread)) + drift
+                expansionX to expansionY
+            }
+            DikcizAccessibilityGestureKind.Swipe,
+            DikcizAccessibilityGestureKind.TwoFingerSwipe -> unsized to unsized
+        }
+    }
 
     private val secondTapOffset: Long get() = durationMilliseconds + DOUBLE_TAP_GAP_MILLISECONDS
 
@@ -1112,6 +1298,11 @@ internal class DikcizAccessibilityGesture private constructor(
     companion object {
         private const val DOUBLE_TAP_GAP_MILLISECONDS = 60L
         private const val DOUBLE_TAP_MAX_PRESS_MILLISECONDS = 100L
+
+        // Practical upper bound on the planner's gaussian draws
+        // (duration jitter, landing spread) for gate decisions.
+        private const val HUMANIZE_SIGMA_BOUND = 4.0
+        private const val FALLBACK_PIXELS_PER_MILLIMETRE = 420f / 25.4f
 
         fun fromFields(
             snapshotID: String,
