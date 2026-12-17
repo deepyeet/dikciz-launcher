@@ -423,6 +423,8 @@
     <string name="dikciz_script_source_invalid">Invalid script source.</string>
     <string name="dikciz_launcher_control_add_to_page">Add to this page</string>
     <string name="dikciz_launcher_control_manage_page">Manage this page</string>
+    <string name="dikciz_launcher_control_add_page_right">Add page to the right</string>
+    <string name="dikciz_launcher_control_add_page_below">Add page below</string>
     <string name="dikciz_launcher_control_settings">Open Frecency settings</string>
     <string name="dikciz_app_drawer_title">Apps</string>
     <string name="dikciz_app_drawer_close">Close</string>

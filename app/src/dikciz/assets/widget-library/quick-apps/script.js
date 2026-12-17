@@ -12,7 +12,7 @@
             else window.addEventListener("dikciz-ready", listener, {once:true});
         };
 
-    const MAX_VISIBLE = 6;
+    const MAX_VISIBLE = 8;
     const status = root.querySelector('[data-role="status"]');
     const list = root.querySelector('[data-role="apps"]');
     const iconCache = new Map();
@@ -30,8 +30,8 @@
             const label = document.createElement("span");
             label.textContent = app.label;
             const icon = document.createElement("img");
-            icon.width = 40;
-            icon.height = 40;
+            icon.width = 48;
+            icon.height = 48;
             icon.alt = "";
             icon.hidden = true;
             button.append(icon, label);

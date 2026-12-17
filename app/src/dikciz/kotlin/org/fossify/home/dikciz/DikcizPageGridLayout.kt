@@ -48,6 +48,26 @@ internal class DikcizPageGridLayout @JvmOverloads constructor(
             invalidate()
         }
 
+    /**
+     * Whether the right-hand page rail is taking layout space. When it is
+     * collapsed (fewer than two columns) the grid gets the full width and no
+     * outer-padding credit, so cells centre symmetrically.
+     */
+    var isVerticalRailVisible: Boolean = true
+        set(value) {
+            if (field == value) return
+            field = value
+            requestLayout()
+        }
+
+    /** Same as [isVerticalRailVisible] for the bottom rail and height. */
+    var isHorizontalRailVisible: Boolean = true
+        set(value) {
+            if (field == value) return
+            field = value
+            requestLayout()
+        }
+
     var dropPreviewCell: DikcizGridRectangle? = null
         set(value) {
             if (field == value) return
@@ -198,15 +218,20 @@ internal class DikcizPageGridLayout @JvmOverloads constructor(
     }
 
     private fun contentWidth(size: Int): Int {
-        return (size - paddingLeft - paddingRight).coerceAtLeast(NO_SIZE) + pagerOuterPaddingPixels()
+        val credit = if (isVerticalRailVisible) pagerOuterPaddingPixels() else NO_SIZE
+        return (size - paddingLeft - paddingRight).coerceAtLeast(NO_SIZE) + credit
     }
 
     private fun contentHeight(size: Int): Int {
-        return (size - paddingTop - paddingBottom).coerceAtLeast(NO_SIZE) + pagerOuterPaddingPixels()
+        val credit = if (isHorizontalRailVisible) pagerOuterPaddingPixels() else NO_SIZE
+        return (size - paddingTop - paddingBottom).coerceAtLeast(NO_SIZE) + credit
     }
 
-    // The right and bottom rails already supply outer spacing. Credit their inset
-    // to the engine's symmetric viewport so cells and hit testing share one geometry.
+    // A visible right/bottom rail already supplies outer spacing on that side.
+    // Credit its inset to the engine's symmetric viewport so cells and hit
+    // testing share one geometry. A collapsed rail supplies nothing, so no
+    // credit is taken and the engine's symmetric outer padding centres the
+    // grid in the full extent instead of leaving it flush to one edge.
     private fun pagerOuterPaddingPixels(): Int =
         (grid.outerPaddingDP * resources.displayMetrics.density).toInt()
 

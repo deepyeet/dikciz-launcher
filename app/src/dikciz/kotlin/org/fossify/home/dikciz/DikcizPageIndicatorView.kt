@@ -140,7 +140,8 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (pageTitles.isEmpty()) {
+        // A single page has nothing to indicate; draw no dot.
+        if (pageTitles.size < MINIMUM_PAGES_TO_DRAW) {
             return
         }
         val first = firstVisibleDot()
@@ -463,6 +464,7 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
         const val DOT_GAP_DP = 14
         const val FIRST_PAGE_POSITION = 1
         const val INACTIVE_DOT_RADIUS_DP = 3
+        const val MINIMUM_PAGES_TO_DRAW = 2
         const val MINIMUM_TOUCH_SIZE_DP = 48
         const val EDGE_TARGET_DP = 24
         const val NEXT_PAGE_OFFSET = 1

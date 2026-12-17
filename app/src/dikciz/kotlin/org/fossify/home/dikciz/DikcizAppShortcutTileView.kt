@@ -8,7 +8,8 @@ import android.view.ViewGroup
  * An app shortcut tile: one icon above one label, centred together in the grid cell.
  *
  * The icon takes the largest square left once the label has its line, measured against
- * the narrower side of the cell. A tile is a grid cell rather than a fixed box, so one
+ * the narrower side of the cell and capped by the caller (48dp for launcher tiles, so
+ * native dock icons match the HTML starter grids). A tile is a grid cell rather than a fixed box, so one
  * fixed icon size would sit marooned in a large cell and overflow a small one.
  *
  * A LinearLayout cannot centre the pair. Its weight accounting reserves the space it
@@ -21,6 +22,7 @@ import android.view.ViewGroup
 internal class DikcizAppShortcutTileView(
     context: Context,
     private val iconLabelGapPixels: Int,
+    private val maximumIconSidePixels: Int = Int.MAX_VALUE,
 ) : ViewGroup(context) {
 
     private val iconView: View?
@@ -43,6 +45,7 @@ internal class DikcizAppShortcutTileView(
             val iconSide = minOf(
                 availableWidth,
                 availableHeight - labelHeight - gapFor(icon, label),
+                maximumIconSidePixels,
             ).coerceAtLeast(NO_SIZE)
             val iconSpec = MeasureSpec.makeMeasureSpec(iconSide, MeasureSpec.EXACTLY)
             icon.measure(iconSpec, iconSpec)

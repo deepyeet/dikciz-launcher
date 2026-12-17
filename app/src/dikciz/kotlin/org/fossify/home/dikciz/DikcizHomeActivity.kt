@@ -792,6 +792,41 @@ class DikcizHomeActivity : Activity() {
         onPageSelectionRequested: (Int) -> Unit,
     ) {
         indicator.axis = axis.indicatorAxis
+        // Collapse the rail when its axis has fewer than two pages: no dot is
+        // drawn and the space returns to the grid. Page creation stays
+        // reachable through the launcher control sheet (Add page actions),
+        // and automation long-press on the registered rail view still works
+        // because the view remains in the hierarchy.
+        indicator.visibility = if (pageTitles.size >= MINIMUM_PAGES_FOR_RAIL) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
+        val railVisible = indicator.visibility == View.VISIBLE
+        (cachedPageCanvases.values + widgetContainer).forEach { canvas ->
+            when (axis) {
+                PageNavigationAxis.Horizontal -> canvas.isHorizontalRailVisible = railVisible
+                PageNavigationAxis.Vertical -> canvas.isVerticalRailVisible = railVisible
+            }
+        }
+        if (axis == PageNavigationAxis.Horizontal) {
+            // The control pill shares the bottom row with the horizontal
+            // rail. When the rail collapses, stretch the control across the
+            // row and keep its buttons at the end instead of jumping left.
+            val parameters = launcherControl.layoutParams as LinearLayout.LayoutParams
+            parameters.width = if (railVisible) {
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            } else {
+                NO_SIZE
+            }
+            parameters.weight = if (railVisible) NO_WEIGHT else FULL_WEIGHT
+            launcherControl.layoutParams = parameters
+            launcherControl.gravity = if (railVisible) {
+                Gravity.CENTER_VERTICAL
+            } else {
+                Gravity.CENTER_VERTICAL or Gravity.END
+            }
+        }
         indicator.setPages(pageTitles)
         indicator.setSelectedPageIndex(selectedIndex)
         indicator.onPageSelectionRequested = onPageSelectionRequested
@@ -3424,22 +3459,33 @@ class DikcizHomeActivity : Activity() {
                 isLaunchEnabled,
             )
         }
-        container.addView(appShortcutView.also { view ->
-            view.layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                if (isAvailable) {
-                    LinearLayout.LayoutParams.MATCH_PARENT
-                } else {
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                },
-            )
-            registerAutomationView(appSemanticID(widget.id), view)
-        })
-        if (!isAvailable) {
-            container.addView(TextView(this).apply {
-                text = getString(R.string.dikciz_unavailable_app)
-                setTextColor(getColor(R.color.dikciz_muted_foreground))
-                dikcizStyleRenderer.applyTextStyle(this, style)
+        // The placeholder fills the tile whether or not the app resolves, so
+        // an unavailable dock slot keeps the same geometry (and label centre)
+        // as its available neighbours instead of collapsing to wrap content.
+        appShortcutView.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.MATCH_PARENT,
+        )
+        registerAutomationView(appSemanticID(widget.id), appShortcutView)
+        if (isAvailable) {
+            container.addView(appShortcutView)
+        } else {
+            container.addView(FrameLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                )
+                addView(appShortcutView)
+                addView(TextView(this@DikcizHomeActivity).apply {
+                    layoutParams = FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                        Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+                    )
+                    text = getString(R.string.dikciz_unavailable_app)
+                    setTextColor(getColor(R.color.dikciz_muted_foreground))
+                    dikcizStyleRenderer.applyTextStyle(this, style)
+                })
             })
         }
     }
@@ -3653,6 +3699,7 @@ class DikcizHomeActivity : Activity() {
         return DikcizAppShortcutTileView(
             this,
             densityPixels(APP_SHORTCUT_ICON_LABEL_GAP_DP),
+            densityPixels(APP_SHORTCUT_ICON_MAXIMUM_DP),
         ).apply {
             layoutParams = LinearLayout.LayoutParams(
                 densityPixels(APP_GROUP_MEMBER_SIZE_DP),
@@ -3837,6 +3884,7 @@ class DikcizHomeActivity : Activity() {
         return DikcizAppShortcutTileView(
             this,
             densityPixels(APP_SHORTCUT_ICON_LABEL_GAP_DP),
+            densityPixels(APP_SHORTCUT_ICON_MAXIMUM_DP),
         ).apply {
             contentDescription = appShortcutContentDescription(widget)
             icon?.let { drawable ->
@@ -6991,6 +7039,10 @@ class DikcizHomeActivity : Activity() {
             DikcizLauncherControlAction.AssistantLibrary -> startActivity(Intent(this, DikcizOperationsActivity::class.java).putExtra("section", "library"))
             DikcizLauncherControlAction.AddToPage -> showWidgetPicker(page, page.widgets.size)
             DikcizLauncherControlAction.ManagePage -> showPageMenu(page)
+            DikcizLauncherControlAction.AddPageRight ->
+                createPageAtRailExtremity(PageNavigationAxis.Horizontal, PageInsertionSide.After)
+            DikcizLauncherControlAction.AddPageBelow ->
+                createPageAtRailExtremity(PageNavigationAxis.Vertical, PageInsertionSide.After)
             DikcizLauncherControlAction.DikcizSettings -> showSettingsDialog()
         }
     }
@@ -12557,6 +12609,11 @@ class DikcizHomeActivity : Activity() {
         const val SEMANTIC_STARTUP_VERSION = "startup:version"
         const val APP_SHORTCUT_BUTTON_ICON_GAP_DP = 8
         const val APP_SHORTCUT_ICON_LABEL_GAP_DP = 4
+        const val APP_SHORTCUT_ICON_MAXIMUM_DP = 48
+        const val MINIMUM_PAGES_FOR_RAIL = 2
+        const val NO_WEIGHT = 0f
+        const val FULL_WEIGHT = 1f
+        const val NO_SIZE = 0
         const val APP_GROUP_ICON_SIZE_DP = 18
         const val APP_GROUP_PREVIEW_SIZE_DP = 50
         const val APP_GROUP_MEMBER_SIZE_DP = 76

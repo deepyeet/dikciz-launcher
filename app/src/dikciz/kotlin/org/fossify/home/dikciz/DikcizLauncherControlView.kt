@@ -46,6 +46,19 @@ internal enum class DikcizLauncherControlAction(
         R.string.dikciz_launcher_control_manage_page,
         R.drawable.dikciz_icon_route_page,
     ),
+    // Page creation also lives here, not only on the indicator rails: a rail
+    // collapses when its axis has fewer than two pages, so the long-press
+    // target is gone exactly when a second page is most likely to be wanted.
+    AddPageRight(
+        "add-page-right",
+        R.string.dikciz_launcher_control_add_page_right,
+        R.drawable.dikciz_icon_route_add,
+    ),
+    AddPageBelow(
+        "add-page-below",
+        R.string.dikciz_launcher_control_add_page_below,
+        R.drawable.dikciz_icon_route_add,
+    ),
     DikcizSettings(
         "dikciz-settings",
         R.string.dikciz_launcher_control_settings,

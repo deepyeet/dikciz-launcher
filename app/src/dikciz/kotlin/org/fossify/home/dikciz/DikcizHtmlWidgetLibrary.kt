@@ -28,10 +28,41 @@ internal class DikcizHtmlWidgetLibrary(
             recoverInterruptedReplacement(packageID)
             val target = packageDirectory(packageID)
             if (target.exists()) {
+                migrateLegacyMostUsedPackage(packageID, target)
                 return@forEach
             }
             ensureDirectory(target, packageID)
             PACKAGE_FILE_NAMES.forEach { name ->
+                writeAtomicFile(
+                    File(target, name),
+                    context.assets.open("$ASSET_DIRECTORY/$packageID/$name")
+                        .bufferedReader(StandardCharsets.UTF_8)
+                        .use { reader -> reader.readText() },
+                )
+            }
+        }
+    }
+
+    /**
+     * Signature-gated one-time refresh of the seeded most-used-apps library
+     * copy: homes seeded before the Frecency rename still hold the old
+     * footer/speech source on disk. Only a copy still carrying the old
+     * markers is overwritten from assets; afterwards the markers are gone,
+     * so this never re-runs against an owner's edited copy.
+     */
+    private fun migrateLegacyMostUsedPackage(packageID: String, target: File) {
+        if (packageID != LEGACY_MOST_USED_PACKAGE_ID) {
+            return
+        }
+        val htmlFile = File(target, HTML_FILE_NAME)
+        val scriptFile = File(target, JAVASCRIPT_FILE_NAME)
+        val html = runCatching { htmlFile.readText(StandardCharsets.UTF_8) }.getOrNull() ?: return
+        val script = runCatching { scriptFile.readText(StandardCharsets.UTF_8) }.getOrNull() ?: return
+        if (LEGACY_HTML_MARKER !in html || LEGACY_SCRIPT_MARKER !in script) {
+            return
+        }
+        PACKAGE_FILE_NAMES.forEach { name ->
+            runCatching {
                 writeAtomicFile(
                     File(target, name),
                     context.assets.open("$ASSET_DIRECTORY/$packageID/$name")
@@ -448,6 +479,9 @@ internal class DikcizHtmlWidgetLibrary(
         const val KEY_ROW_SPAN = "rowSpan"
         const val KEY_TITLE = "title"
         const val KEY_VERSION = "version"
+        const val LEGACY_HTML_MARKER = "quick-actions"
+        const val LEGACY_MOST_USED_PACKAGE_ID = "most-used-apps"
+        const val LEGACY_SCRIPT_MARKER = "speechSpeak"
         const val KEY_SPAN = "span"
         const val MANIFEST_FILE_NAME = "widget.json"
         const val MAXIMUM_DESCRIPTION_CHARACTERS = 512
@@ -461,8 +495,7 @@ internal class DikcizHtmlWidgetLibrary(
         const val RECOVERY_PACKAGE_ID_GROUP = 1
         const val STAGING_SUFFIX = ".staging"
         // Hardened fork: only search/frequent-apps oriented packages are
-        // seeded. Goblin/agenda/voice-notes/device-status and other
-        // sensor/notification/markets packages are not installed by default.
+        // seeded; sensor/notification/markets packages are not installed.
         val BUNDLED_PACKAGE_IDS = listOf(
             "app-launcher",
             "home-dashboard",
