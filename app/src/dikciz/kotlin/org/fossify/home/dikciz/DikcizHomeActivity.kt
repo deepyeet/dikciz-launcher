@@ -163,6 +163,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private val agentCardListener: () -> Unit = {
         runOnUiThread { if (::agentCardsContainer.isInitialized) renderAgentCards() }
     }
+    /** Semantic ID -> posting actor label, for snapshot gating. */
+    private val agentCardSemanticActors = mutableMapOf<String, String>()
+    private val agentCardTimerRunnable = Runnable {
+        if (!isFinishing && !isDestroyed) renderAgentCards()
+    }
     private lateinit var safeModeExitButton: Button
     private lateinit var safeModeResetButton: Button
     private lateinit var widgetContainer: DikcizPageGridLayout
@@ -559,6 +564,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         dockExecutor.shutdown()
         mainHandler.removeCallbacks(hidePageIndicatorsRunnable)
         mainHandler.removeCallbacks(retryControlPlaneStartRunnable)
+        mainHandler.removeCallbacks(agentCardTimerRunnable)
+        DikcizAccessibilityAutomation.publishAgentCardBounds(null)
         DikcizClipboardMonitor.stop()
         DikcizAutomationEventBus.setHtmlDomPatchListener(applicationContext, null)
         DikcizAutomationEventBus.setRemoteEventListener(applicationContext, null)
@@ -1801,7 +1808,34 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      * allowlist, revalidated in DikcizAgentCards.ownerAct at tap time.
      */
     private fun renderAgentCards() {
+        renderAgentCardsNow()
+        scheduleAgentCardTimer()
+    }
+
+    /**
+     * Re-render when the visible set changes on its own (expiry,
+     * snooze end, quiet-hours boundary) instead of leaving expired
+     * cards up or snoozed cards down until an unrelated render.
+     */
+    private fun scheduleAgentCardTimer() {
+        mainHandler.removeCallbacks(agentCardTimerRunnable)
+        if (isFinishing || isDestroyed) return
+        val next = DikcizAgentCards.nextTransitionAt(this) ?: return
+        val delay = (next - System.currentTimeMillis() + 250L)
+            .coerceIn(250L, 24L * 60 * 60 * 1000)
+        mainHandler.postDelayed(agentCardTimerRunnable, delay)
+    }
+
+    private fun renderAgentCardsNow() {
         if (!::agentCardsContainer.isInitialized) return
+        // Deregister every prior card view first: a stale detached
+        // button must not stay tappable through automationViews
+        // after expiry, dismissal, snooze or re-render.
+        automationViews.keys.removeAll {
+            DikcizAgentCards.isCardSemanticId(it)
+        }
+        agentCardSemanticActors.clear()
+        DikcizAccessibilityAutomation.publishAgentCardBounds(null)
         agentCardsContainer.removeAllViews()
         if (isSafeMode) {
             agentCardsContainer.visibility = View.GONE
@@ -1828,6 +1862,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 contentDescription = card.optString("title")
             }
             registerAutomationView("launcher:agentCard:$cardId", container)
+            agentCardSemanticActors["launcher:agentCard:$cardId"] =
+                card.optString("actor")
             container.addView(TextView(this).apply {
                 text = card.optString("title")
                 setTextColor(getColor(R.color.dikciz_foreground))
@@ -1864,16 +1900,66 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             for (action in buttons) {
                 val actionId = action.optString("actionId")
+                // Real owner touch only: the button arms on a
+                // qualifying physical touch-down and the click is
+                // honoured only with that arm still fresh. Semantic
+                // tap (performClick), verifiedAction, accessibility
+                // clicks and keyboard activation have no arm and are
+                // ignored, so a posting agent cannot approve its
+                // own card through any automation path.
+                var armedDownTime = -1L
                 val button = Button(this).apply {
                     text = action.optString("label", actionId)
                     minHeight = dp(48)
                     contentDescription =
                         "${action.optString("label", actionId)}: ${card.optString("title")}"
-                    setOnClickListener { onAgentCardAction(cardId, actionId) }
+                    setOnTouchListener { view, event ->
+                        val pointer = event.actionIndex
+                        val qualifies = DikcizAgentCards.isRealOwnerTouch(
+                            action = event.actionMasked,
+                            toolType = event.getToolType(pointer),
+                            deviceId = event.deviceId,
+                            source = event.source,
+                            downTime = event.downTime,
+                            eventTime = event.eventTime,
+                            x = event.getX(pointer),
+                            y = event.getY(pointer),
+                            width = view.width,
+                            height = view.height,
+                        )
+                        when (event.actionMasked) {
+                            MotionEvent.ACTION_DOWN ->
+                                armedDownTime =
+                                    if (qualifies) event.downTime else -1L
+                            MotionEvent.ACTION_UP -> {
+                                if (!qualifies ||
+                                    armedDownTime != event.downTime
+                                ) {
+                                    armedDownTime = -1L
+                                }
+                            }
+                            MotionEvent.ACTION_CANCEL ->
+                                armedDownTime = -1L
+                        }
+                        false
+                    }
+                    setOnClickListener {
+                        val armed = armedDownTime
+                        armedDownTime = -1L
+                        if (armed < 0L ||
+                            SystemClock.uptimeMillis() - armed > 10_000L
+                        ) {
+                            return@setOnClickListener
+                        }
+                        onAgentCardAction(cardId, actionId)
+                    }
                 }
                 registerAutomationView(
                     "launcher:agentCard:$cardId:action:$actionId", button,
                 )
+                agentCardSemanticActors[
+                    "launcher:agentCard:$cardId:action:$actionId"
+                ] = card.optString("actor")
                 row.addView(button)
             }
             container.addView(row)
@@ -1885,6 +1971,23 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 setTextColor(getColor(R.color.dikciz_foreground))
                 textSize = 12f
             })
+        }
+        // Publish bounds for accessibility gesture denial and
+        // screenshot masking once laid out.
+        agentCardsContainer.post {
+            if (agentCardsContainer.visibility == View.VISIBLE &&
+                agentCardsContainer.width > 0
+            ) {
+                val location = IntArray(2)
+                agentCardsContainer.getLocationOnScreen(location)
+                DikcizAccessibilityAutomation.publishAgentCardBounds(
+                    Rect(
+                        location[0], location[1],
+                        location[0] + agentCardsContainer.width,
+                        location[1] + agentCardsContainer.height,
+                    ),
+                )
+            }
         }
     }
 
@@ -3670,6 +3773,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             automationControlPlane.publish(
                 DikcizAutomationControlPlane.EVENT_HTML_WIDGET_EVENT,
                 mapOf(DikcizAutomationControlPlane.EVENT_FIELD_EVENT to eventDocument),
+                feedType = event.name,
             )
         }
     }
@@ -3678,6 +3782,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         automationControlPlane.publish(
             DikcizAutomationControlPlane.EVENT_AUTOMATION_EVENT,
             mapOf(DikcizAutomationControlPlane.EVENT_FIELD_EVENT to event.toDocument()),
+            feedType = event.name,
         )
     }
 
@@ -5029,6 +5134,21 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun actorMayReadUsage(): Boolean =
         DikcizActorPipeline.mayReadUsage(DikcizActorContext.current())
 
+    private fun actorMayReadAgentCards(): Boolean =
+        DikcizActorPipeline.mayReadAgentCards(DikcizActorContext.current())
+
+    /**
+     * Card titles/action IDs in a snapshot require agent-cards
+     * authority, and a scoped actor sees only its own cards (the
+     * same boundary as agentCardsList); the owner sees all.
+     */
+    private fun actorMayReadAgentCard(semanticID: String): Boolean {
+        val actor = DikcizActorContext.current() ?: return false
+        if (!DikcizActorPipeline.mayReadAgentCards(actor)) return false
+        if (actor.effective.isOwner) return true
+        return agentCardSemanticActors[semanticID] == actor.effective.label
+    }
+
     private fun describeAutomationView(semanticID: String, view: View): JSONObject {
         val bounds = Rect()
         val isVisible = view.getGlobalVisibleRect(bounds)
@@ -5039,8 +5159,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // The owner's accessibility label on the view itself is untouched.
         val redactDockLabel = semanticID.startsWith("$SEMANTIC_DOCK:") &&
             !actorMayReadUsage()
+        val redactCard = DikcizAgentCards.isCardSemanticId(semanticID) &&
+            !actorMayReadAgentCard(semanticID)
+        val redactLabel = redactDockLabel || redactCard
         return JSONObject()
-            .put(KEY_SEMANTIC_ID, semanticID)
+            .put(
+                KEY_SEMANTIC_ID,
+                if (redactCard) "launcher:agentCard:redacted" else semanticID,
+            )
             .put(KEY_RESOURCE_ID, automationResourceID(view))
             .put(KEY_ROLE, automationRole(view))
             .put(KEY_CLASS_NAME, view.javaClass.name)
@@ -5050,7 +5176,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .put(KEY_VISIBLE, isVisible)
             .put(
                 KEY_CONTENT_DESCRIPTION,
-                if (redactDockLabel) {
+                if (redactLabel) {
                     JSONObject.NULL
                 } else {
                     boundedAutomationText(view.contentDescription?.toString())
@@ -5058,7 +5184,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             )
             .put(
                 KEY_TEXT,
-                if (redactDockLabel) {
+                if (redactLabel) {
                     JSONObject.NULL
                 } else boundedAutomationText(if (view is EditText &&
                     view.transformationMethod is android.text.method.PasswordTransformationMethod) null
@@ -5140,6 +5266,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     encodeAutomationScreenshot(
                         DikcizAccessibilityAutomation.screenshot(
                             maskDock = !actorMayReadUsage(),
+                            maskAgentCards = !actorMayReadAgentCards(),
                         ),
                     )
                 } catch (exception: DikcizAccessibilityAutomationException) {
@@ -5355,7 +5482,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             // accessibility tree otherwise hands ordered recents
             // (button content descriptions, bounds order) to a bare
             // ui.read/ui.control or commandUiControl holder.
-            DikcizAccessibilityAutomation.snapshot(redactDock = !actorMayReadUsage())
+            DikcizAccessibilityAutomation.snapshot(
+                redactDock = !actorMayReadUsage(),
+                redactAgentCards = !actorMayReadAgentCards(),
+            )
         } catch (exception: DikcizAccessibilityAutomationException) {
             dikcizLogger.warn(
                 EVENT_ACCESSIBILITY_SNAPSHOT_REJECTED,
@@ -5372,6 +5502,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 snapshotID = command.request.getString(DikcizAutomationControlPlane.KEY_SNAPSHOT_ID),
                 nodeID = command.request.getString(DikcizAutomationControlPlane.KEY_NODE_ID),
                 actionName = action,
+                actor = command.actor,
                 allowDikcizControl = command.access?.isOwner != false,
                 allowDockLongClick = actorMayReadUsage(),
                 text = if (command.request.has(DikcizAutomationControlPlane.KEY_TEXT)) {
@@ -5601,7 +5732,19 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val expectedRevision = command.request.getString("expectedConfigRevision")
         val dryRun = command.request.optBoolean("dryRun", false)
         return homeConfigStore.withConfigurationLock {
-            val current = homeConfigStore.loadOrCreate()
+            // Dry-run writes nothing: loadOrCreate can create the
+            // starter configuration and migrate/save, so a dry run
+            // uses the already-loaded configuration only and fails
+            // if none is loaded. The expected-revision check below
+            // still guards against a stale in-memory copy.
+            val current = if (dryRun) {
+                homeConfiguration
+                    ?: throw automationFailure(
+                        MESSAGE_CONFIGURATION_UNAVAILABLE,
+                    )
+            } else {
+                homeConfigStore.loadOrCreate()
+            }
             val beforeDocument = homeConfigStore.configurationDocument(current)
             val beforeRevision = DikcizCanonicalJson.structuralRevision(beforeDocument)
             if (beforeRevision != expectedRevision) {
@@ -7233,6 +7376,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun tapAutomationView(command: DikcizAutomationCommand): JSONObject {
         val semanticID = command.request.getString(DikcizAutomationControlPlane.KEY_SEMANTIC_ID)
+        if (DikcizAgentCards.isCardSemanticId(semanticID)) {
+            // Card actions require a real owner touch; semantic tap
+            // (and verifiedAction's inner tap) is refused for every
+            // actor, owner token included.
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Agent card actions require a real owner touch",
+            )
+        }
         if (isSafeMode && semanticID !in SAFE_MODE_ACTION_SEMANTIC_IDS) {
             dikcizLogger.warn(
                 EVENT_SAFE_MODE_MUTATION_REJECTED,
@@ -7332,6 +7484,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 "Dock long-press requires usage authority",
             )
         }
+        if (DikcizAgentCards.isCardSemanticId(semanticID)) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Agent card actions require a real owner touch",
+            )
+        }
         val view = requireAutomationView(semanticID)
         val pageInsertionTarget = pageInsertionTargetForSemanticID(semanticID)
         if (pageInsertionTarget != null) {
@@ -7407,6 +7565,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun setAutomationText(command: DikcizAutomationCommand): JSONObject {
         val semanticID = command.request.getString(DikcizAutomationControlPlane.KEY_SEMANTIC_ID)
+        if (DikcizAgentCards.isCardSemanticId(semanticID)) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Agent card actions require a real owner touch",
+            )
+        }
         val text = command.request.getString(DikcizAutomationControlPlane.KEY_TEXT)
         val input = automationViewForSemanticID(semanticID) as? EditText
         if (input != null) {
@@ -7827,29 +7991,42 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // a screenshot holder without usage authority, before any
         // dialog overlay draws (an owner-opened dialog stays visible
         // screen content). Only the home window contains the dock.
-        if (root === window.decorView && warningRoot == null && !actorMayReadUsage() &&
-            dockView.entries.isNotEmpty() && dockView.visibility == View.VISIBLE
-        ) {
+        if (root === window.decorView && warningRoot == null) {
             val rootLocation = IntArray(2)
-            val dockLocation = IntArray(2)
             root.getLocationOnScreen(rootLocation)
-            dockView.getLocationOnScreen(dockLocation)
-            val rect = dikcizDockMaskRect(
-                dockLocation[0] - rootLocation[0],
-                dockLocation[1] - rootLocation[1],
-                dockLocation[0] - rootLocation[0] + dockView.width,
-                dockLocation[1] - rootLocation[1] + dockView.height,
-                source.width,
-                source.height,
+            val maskViews = listOfNotNull(
+                dockView.takeIf {
+                    !actorMayReadUsage() && it.entries.isNotEmpty() &&
+                        it.visibility == View.VISIBLE
+                },
+                // Card pixels are agent content: mask unless the
+                // actor holds agent-cards authority.
+                agentCardsContainer.takeIf {
+                    ::agentCardsContainer.isInitialized &&
+                        !actorMayReadAgentCards() &&
+                        it.visibility == View.VISIBLE && it.width > 0
+                },
             )
-            if (rect != null) {
-                canvas.drawRect(
-                    rect[0].toFloat(), rect[1].toFloat(),
-                    rect[2].toFloat(), rect[3].toFloat(),
-                    android.graphics.Paint().apply {
-                        color = android.graphics.Color.BLACK
-                    },
+            for (maskView in maskViews) {
+                val location = IntArray(2)
+                maskView.getLocationOnScreen(location)
+                val rect = dikcizDockMaskRect(
+                    location[0] - rootLocation[0],
+                    location[1] - rootLocation[1],
+                    location[0] - rootLocation[0] + maskView.width,
+                    location[1] - rootLocation[1] + maskView.height,
+                    source.width,
+                    source.height,
                 )
+                if (rect != null) {
+                    canvas.drawRect(
+                        rect[0].toFloat(), rect[1].toFloat(),
+                        rect[2].toFloat(), rect[3].toFloat(),
+                        android.graphics.Paint().apply {
+                            color = android.graphics.Color.BLACK
+                        },
+                    )
+                }
             }
         }
         dialog?.takeIf { warningRoot == null && it.isShowing }?.window?.let { dialogWindow ->

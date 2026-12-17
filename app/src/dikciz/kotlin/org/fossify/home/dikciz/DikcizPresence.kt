@@ -219,10 +219,17 @@ internal object DikcizPresence {
         }
     }
 
-    /** Input-injecting command types gated by presence (design §3.7). */
+    /**
+     * Input-injecting command/action types gated by presence
+     * (design §3.7). Accessibility gesture/global-action names are
+     * automation action types reached through scripts and
+     * automationDispatch, not ordinary commands; every path that
+     * can inject input names one of these at the gate.
+     */
     val INPUT_INJECTION_TYPES = setOf(
         "tap", "longPress", "setText", "scrollBy", "scrollTo",
-        "accessibilityAction",
+        "accessibilityAction", "accessibilityGesture",
+        "accessibilityGlobalAction",
     )
 
     @Volatile

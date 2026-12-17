@@ -37,6 +37,8 @@ internal object DikcizImageStreams {
          * has no actor context of its own.
          */
         val maskDock = !DikcizActorPipeline.mayReadUsage(DikcizActorContext.current())
+        val maskAgentCards =
+            !DikcizActorPipeline.mayReadAgentCards(DikcizActorContext.current())
         val started = SystemClock.elapsedRealtime()
         val ready = CountDownLatch(1)
         val replay = DikcizBoundedReplay(request.optInt("bufferBytes", 1048576), request.optInt("maximumEvents", 16))
@@ -181,7 +183,10 @@ internal object DikcizImageStreams {
                     val bytes = camera.frame(session.request.optLong("startupTimeoutMilliseconds", 10000))
                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                         ?: DikcizNativeCommands.failure("camera_image_invalid", "Camera returned an invalid JPEG")
-                } else DikcizAccessibilityAutomation.screenshot(maskDock = session.maskDock)
+                } else DikcizAccessibilityAutomation.screenshot(
+                        maskDock = session.maskDock,
+                        maskAgentCards = session.maskAgentCards,
+                    )
                 val scale = minOf(1.0, maximum.toDouble() / maxOf(original.width, original.height))
                 var image = if (scale < 1.0) Bitmap.createScaledBitmap(original,
                     (original.width * scale).toInt().coerceAtLeast(1), (original.height * scale).toInt().coerceAtLeast(1), true) else original

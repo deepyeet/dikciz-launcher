@@ -504,7 +504,7 @@ internal object DikcizCommandRegistry {
         cell("journeysList", "", "DATA_READ.location", "commandDataRead.location", false, false, false, true, "standard", "standard", "dataRead"),
         cell("keepAwake", "", "DEVICE_CONTROL.wake", "commandWake", false, false, false, false, "standard", "standard", "device_control"),
         cell("keepAwakeRelease", "", "DEVICE_CONTROL.wake", "commandWake", false, false, false, false, "standard", "standard", "device_control"),
-        cell("layoutApply", "", "LAUNCHER", "commandLauncher", false, false, false, false, "standard", "standard", "layoutMutation"),
+        cell("layoutApply", "", "LAUNCHER.layoutApply", "commandLayoutApply", false, false, false, false, "standard", "standard", "layoutMutation"),
         cell("launchApp", "", "APPS", "commandApps", true, true, false, false, "standard", "standard", "apps"),
         cell("launcherCatalogue", "", "DATA_READ.appInventory", "commandDataRead.appInventory", true, true, true, true, "standard", "standard", "dataRead"),
         cell("launcherHandoff", "", "LAUNCHER", "commandLauncher", false, false, true, false, "standard", "standard", "layoutMutation"),

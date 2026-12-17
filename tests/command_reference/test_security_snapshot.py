@@ -96,11 +96,12 @@ def test_denial_matrix_widget_and_custom():
         assert cells[0]["scriptGrant"] == grant, cells[0]
         assert not cells[0]["widgetAllowed"] and not cells[0]["customAppAllowed"]
     # T2 + agent cards: new buckets/grants, placed content denied,
-    # safe mode denied; layoutApply rides commandLauncher only with
-    # per-operation re-checks, never a widened legacy bundle.
+    # safe mode denied; layoutApply has its own dedicated script
+    # bucket (commandLayoutApply) with per-operation re-checks, so
+    # existing commandLauncher scripts gain nothing (G1).
     t2 = {
         "verifiedAction": ("WRAPPER", "commandVerifiedAction"),
-        "layoutApply": ("LAUNCHER", "commandLauncher"),
+        "layoutApply": ("LAUNCHER.layoutApply", "commandLayoutApply"),
         "intentCatalogue": ("DATA_READ.intentCatalogue",
                             "commandDataRead.intentCatalogue"),
         "agentCardPost": ("AGENT_CARDS", "commandAgentCards"),

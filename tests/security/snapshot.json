@@ -4808,7 +4808,7 @@
    "widgetAllowed": false
   },
   {
-   "bucket": "LAUNCHER",
+   "bucket": "LAUNCHER.layoutApply",
    "customAppAllowed": false,
    "policyFamily": "layoutMutation",
    "predicate": "",
@@ -4816,7 +4816,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
+   "scriptGrant": "commandLayoutApply",
    "type": "layoutApply",
    "widgetAllowed": false
   },

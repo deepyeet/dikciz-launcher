@@ -123,10 +123,11 @@ internal object DikcizVerifiedAction {
             "accessibilityNodePresent" -> DikcizActorPipeline.allowsCommand(
                 actor, "accessibilitySnapshot", JSONObject(),
             )
+            // notificationsList only: the state-snapshot
+            // notifications section is itself gated by that grant,
+            // so stateSnapshot alone cannot verify absence.
             "notificationAbsent" -> DikcizActorPipeline.allowsCommand(
                 actor, "notificationsList", JSONObject(),
-            ) || DikcizActorPipeline.allowsCommand(
-                actor, "stateSnapshot", JSONObject(),
             )
             "deviceState" -> DikcizActorPipeline.allowsCommand(
                 actor, "stateSnapshot", JSONObject(),

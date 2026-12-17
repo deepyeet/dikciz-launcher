@@ -12,7 +12,8 @@ import org.json.JSONObject
  * Provider-widget add is excluded: owner bind approval is not atomic.
  * Each operation maps to the existing single command whose grant the
  * caller must also hold (N1); layoutApply itself needs its own
- * explicit grant or launcher.edit.v3, never an older bundle.
+ * explicit grant, launcher.edit.v3, or the dedicated script bucket
+ * commandLayoutApply — never commandLauncher or an older bundle.
  */
 internal object DikcizLayoutApply {
     const val TYPE = "layoutApply"

@@ -182,7 +182,13 @@ internal class DikcizAutomationControlPlane(
         logger.info(EVENT_CONTROL_PLANE_STOPPED)
     }
 
-    fun publish(event: String, fields: Map<String, Any> = emptyMap()) {
+    fun publish(
+        event: String,
+        fields: Map<String, Any> = emptyMap(),
+        // Automation feed type for epoch filtering; null keeps the
+        // legacy events.read gate for control-plane events.
+        feedType: String? = null,
+    ) {
         if (clients.isEmpty()) {
             return
         }
@@ -199,7 +205,12 @@ internal class DikcizAutomationControlPlane(
             runCatching {
                 val access = client.access ?: return@runCatching
                 if (!access.isCurrent()) return@runCatching
-                if (!access.isOwner && "events.read" !in access.permissions) return@runCatching
+                if (!DikcizChangeFeed.liveDeliveryAllowed(
+                        access.permissions, access.isOwner, feedType,
+                    )
+                ) {
+                    return@runCatching
+                }
                 if (!client.sendText(message)) {
                     logger.warn(EVENT_CLIENT_BACKPRESSURE, mapOf(FIELD_CLIENT_ID to client.id))
                 }

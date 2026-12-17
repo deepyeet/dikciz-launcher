@@ -1,6 +1,8 @@
 package org.fossify.home.dikciz
 
 import android.content.Context
+import android.view.InputDevice
+import android.view.MotionEvent
 import java.io.File
 import java.util.Calendar
 import java.util.UUID
@@ -26,6 +28,15 @@ import org.json.JSONObject
  * per actor, deduplicated by actor-scoped key, expiry-mandatory, and
  * subject to owner quiet hours and priority caps. A scoped actor sees
  * and manages only its own cards; the owner sees all.
+ *
+ * Card actions require a real owner touch on the home surface: the
+ * semantic tap, verifiedAction, accessibility action/gesture and
+ * owner-token paths are all refused for card controls, so a posting
+ * agent cannot approve its own card. Rate stamps live in their own
+ * store, separate from cards, so expiry/prune cannot reset an
+ * actor's budget. A corrupt card/policy/stamp store fails closed
+ * (no cards shown, no posts accepted) instead of resetting to an
+ * empty store or default policy.
  */
 internal object DikcizAgentCards {
     const val TYPE_POST = "agentCardPost"
@@ -42,6 +53,14 @@ internal object DikcizAgentCards {
 
     private const val FILE_NAME = "agent-cards.json"
     private const val POLICY_FILE_NAME = "agent-cards-policy.json"
+    private const val STAMPS_FILE_NAME = "agent-cards-post-stamps.json"
+    const val SEMANTIC_PREFIX = "launcher:agentCard:"
+    const val ERROR_STORE_CORRUPT = "agent_card_store_corrupt"
+    private const val MAXIMUM_STAMP_ACTORS = 256
+    // Above every policy cap (240/hour, 1440/day), so retaining this
+    // many stamps per actor can never undercount below a cap.
+    private const val MAXIMUM_STAMPS_PER_ACTOR = 4096
+    private const val STAMP_RETENTION_MILLISECONDS = 24L * 60 * 60 * 1000
     private const val MAXIMUM_TITLE = 120
     private const val MAXIMUM_BODY = 600
     private const val MAXIMUM_ACTIONS = 4
@@ -67,6 +86,60 @@ internal object DikcizAgentCards {
         val snapshot = synchronized(lock) { listeners.toList() }
         snapshot.forEach { runCatching(it) }
     }
+
+    /** Semantic IDs of card containers/buttons on the home surface. */
+    fun isCardSemanticId(semanticId: String): Boolean =
+        semanticId.startsWith(SEMANTIC_PREFIX)
+
+    /**
+     * Whether a motion event is a real owner touch on a card
+     * control: a finger/stylus press from a physical touchscreen
+     * device, landing inside the control. Semantic tap
+     * (performClick), accessibility clicks and injected gestures
+     * produce no such event, or one from a virtual device, so card
+     * buttons arm only on a qualifying down and fire only when the
+     * matching up arrives. Pure for unit tests.
+     */
+    internal fun isRealOwnerTouch(
+        action: Int,
+        toolType: Int,
+        deviceId: Int,
+        source: Int,
+        downTime: Long,
+        eventTime: Long,
+        x: Float,
+        y: Float,
+        width: Int,
+        height: Int,
+    ): Boolean {
+        if (action != MotionEvent.ACTION_DOWN &&
+            action != MotionEvent.ACTION_UP
+        ) {
+            return false
+        }
+        if (toolType != MotionEvent.TOOL_TYPE_FINGER &&
+            toolType != MotionEvent.TOOL_TYPE_STYLUS
+        ) {
+            return false
+        }
+        // Injected/virtual devices report a negative id; a physical
+        // touchscreen has a real one.
+        if (deviceId < 0) return false
+        if (source and InputDevice.SOURCE_TOUCHSCREEN == 0 &&
+            source and InputDevice.SOURCE_STYLUS == 0
+        ) {
+            return false
+        }
+        if (eventTime < downTime ||
+            eventTime - downTime > MAXIMUM_TOUCH_MILLISECONDS
+        ) {
+            return false
+        }
+        return x >= 0f && x <= width.toFloat() &&
+            y >= 0f && y <= height.toFloat()
+    }
+
+    private const val MAXIMUM_TOUCH_MILLISECONDS = 10_000L
 
     // --- Policy -------------------------------------------------------
 
@@ -105,9 +178,42 @@ internal object DikcizAgentCards {
         }
     }
 
+    /** Restrictive stand-in when the policy file is corrupt. */
+    private fun restrictivePolicy(): Policy = Policy(
+        quietHoursEnabled = true,
+        quietStartMinute = 0,
+        quietEndMinute = 1439,
+        urgentDuringQuietHours = false,
+        maximumActiveCards = 1,
+        maximumPostsPerHour = 1,
+        maximumPostsPerDay = 1,
+        scopedMaximumPriority = "low",
+    )
+
+    internal fun policyFileCorrupt(context: Context): Boolean {
+        val file = File(context.filesDir, POLICY_FILE_NAME)
+        if (!file.isFile) return false
+        return runCatching {
+            val json = JSONObject(file.readText())
+            val numeric = listOf(
+                "quietStartMinute", "quietEndMinute", "maximumActiveCards",
+                "maximumPostsPerHour", "maximumPostsPerDay",
+            )
+            numeric.any { json.has(it) && json.opt(it) !is Number } ||
+                listOf("quietHoursEnabled", "urgentDuringQuietHours")
+                    .any { json.has(it) && json.opt(it) !is Boolean } ||
+                (json.has("scopedMaximumPriority") &&
+                    json.optString("scopedMaximumPriority") !in PRIORITIES)
+        }.getOrDefault(true)
+    }
+
     fun policy(context: Context): Policy = synchronized(lock) {
         val file = File(context.filesDir, POLICY_FILE_NAME)
         if (!file.isFile) return Policy()
+        // Fail closed: a corrupt policy must not silently loosen to
+        // defaults (quiet hours off, caps raised). The owner repairs
+        // it by setting a new policy, which overwrites the file.
+        if (policyFileCorrupt(context)) return restrictivePolicy()
         runCatching {
             val json = JSONObject(file.readText())
             Policy(
@@ -128,7 +234,7 @@ internal object DikcizAgentCards {
                     json.optString("scopedMaximumPriority", "high")
                         .takeIf { it in PRIORITIES } ?: "high",
             )
-        }.getOrDefault(Policy())
+        }.getOrDefault(restrictivePolicy())
     }
 
     private fun savePolicy(context: Context, policy: Policy) {
@@ -138,25 +244,130 @@ internal object DikcizAgentCards {
 
     // --- Store ----------------------------------------------------------
 
+    /**
+     * Strict load: a corrupt card store fails closed with
+     * [ERROR_STORE_CORRUPT] for commands and hides every card on
+     * the home surface, instead of resetting to empty (which would
+     * also wipe dedupe/rate history). The owner repairs it by
+     * deleting the file or the store being rewritten after repair.
+     */
     private fun load(context: Context): MutableList<JSONObject> {
         val file = File(context.filesDir, FILE_NAME)
         if (!file.isFile) return mutableListOf()
         return runCatching {
-            val array = JSONObject(file.readText()).optJSONArray("cards")
-                ?: JSONArray()
-            (0 until array.length()).map { array.getJSONObject(it) }
-                .toMutableList()
-        }.getOrDefault(mutableListOf())
+            val array = JSONObject(file.readText()).getJSONArray("cards")
+            (0 until array.length()).map { index ->
+                val card = array.getJSONObject(index)
+                require(card.optString("cardId").isNotEmpty())
+                require(card.optString("actor").isNotEmpty())
+                card
+            }.toMutableList()
+        }.getOrElse {
+            DikcizNativeCommands.failure(
+                ERROR_STORE_CORRUPT,
+                "Agent card store is corrupt; failing closed",
+            )
+        }
     }
 
     private fun save(context: Context, cards: List<JSONObject>) {
+        // Legacy per-card rate stamps migrate to the stamp store on
+        // first use; never write them back into cards.
+        cards.forEach { it.remove("postStamps") }
+        val kept = cards.toMutableList()
+        while (kept.size > MAXIMUM_CARDS) {
+            val resolvedIndex = kept.indexOfFirst {
+                it.optString("state") !in setOf("active", "snoozed")
+            }
+            kept.removeAt(if (resolvedIndex >= 0) resolvedIndex else 0)
+        }
         val array = JSONArray()
-        cards.takeLast(MAXIMUM_CARDS).forEach(array::put)
+        kept.forEach(array::put)
         writeAtomically(
             File(context.filesDir, FILE_NAME),
             JSONObject().put("cards", array),
         )
         notifyChanged()
+    }
+
+    // --- Rate stamps ------------------------------------------------------
+    // Separate from cards: expiring, pruning, dismissing or resolving
+    // a card must not hand its actor a fresh posting budget.
+
+    internal fun pruneStamps(
+        stamps: MutableMap<String, MutableList<Long>>,
+        now: Long,
+    ): MutableMap<String, MutableList<Long>> {
+        val cutoff = now - STAMP_RETENTION_MILLISECONDS
+        val iterator = stamps.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            entry.value.removeAll { it <= cutoff }
+            if (entry.value.isEmpty()) iterator.remove()
+        }
+        return stamps
+    }
+
+    internal fun stampCounts(
+        stamps: List<Long>,
+        now: Long,
+    ): Pair<Int, Int> {
+        val hour = stamps.count { it > now - 60L * 60 * 1000 }
+        val day = stamps.count { it > now - STAMP_RETENTION_MILLISECONDS }
+        return hour to day
+    }
+
+    private fun loadStamps(
+        context: Context,
+        legacyCards: List<JSONObject>,
+    ): MutableMap<String, MutableList<Long>> {
+        val file = File(context.filesDir, STAMPS_FILE_NAME)
+        if (!file.isFile) {
+            // One-time migration from legacy per-card stamps.
+            val seeded = mutableMapOf<String, MutableList<Long>>()
+            for (card in legacyCards) {
+                val actor = card.optString("actor")
+                val legacy = card.optJSONArray("postStamps") ?: continue
+                if (actor.isEmpty()) continue
+                val list = seeded.getOrPut(actor) { mutableListOf() }
+                for (index in 0 until legacy.length()) {
+                    list += legacy.optLong(index)
+                }
+            }
+            return seeded
+        }
+        return runCatching {
+            val json = JSONObject(file.readText()).getJSONObject("stamps")
+            val stamps = mutableMapOf<String, MutableList<Long>>()
+            for (actor in json.keys()) {
+                val array = json.getJSONArray(actor)
+                stamps[actor] = (0 until array.length())
+                    .map { array.getLong(it) }.toMutableList()
+            }
+            stamps
+        }.getOrElse {
+            DikcizNativeCommands.failure(
+                ERROR_STORE_CORRUPT,
+                "Agent card rate-stamp store is corrupt; failing closed",
+            )
+        }
+    }
+
+    private fun saveStamps(
+        context: Context,
+        stamps: Map<String, List<Long>>,
+    ) {
+        val json = JSONObject()
+        for ((actor, list) in stamps) {
+            if (list.isEmpty()) continue
+            val array = JSONArray()
+            list.takeLast(MAXIMUM_STAMPS_PER_ACTOR).forEach(array::put)
+            json.put(actor, array)
+        }
+        writeAtomically(
+            File(context.filesDir, STAMPS_FILE_NAME),
+            JSONObject().put("stamps", json),
+        )
     }
 
     private fun writeAtomically(file: File, json: JSONObject) {
@@ -205,20 +416,84 @@ internal object DikcizAgentCards {
         return true
     }
 
+    internal fun sortedVisible(
+        cards: List<JSONObject>,
+        policy: Policy,
+        now: Long,
+    ): List<JSONObject> = cards.filter { isVisible(it, policy, now) }
+        .sortedWith(
+            compareByDescending<JSONObject> {
+                PRIORITIES.indexOf(it.optString("priority"))
+            }.thenByDescending { it.optLong("createdAt") },
+        )
+
     /** Cards for the home surface: visible, priority-ordered, bounded. */
     fun visibleCards(context: Context): Pair<List<JSONObject>, Int> {
         val now = System.currentTimeMillis()
         val policy = policy(context)
         return synchronized(lock) {
-            val cards = prune(load(context), now)
-            val visible = cards.filter { isVisible(it, policy, now) }
-                .sortedWith(
-                    compareByDescending<JSONObject> {
-                        PRIORITIES.indexOf(it.optString("priority"))
-                    }.thenByDescending { it.optLong("createdAt") },
-                )
+            // Corrupt store: show nothing rather than reset.
+            val cards = runCatching { prune(load(context), now) }
+                .getOrDefault(mutableListOf())
+            val visible = sortedVisible(cards, policy, now)
             visible.take(MAXIMUM_VISIBLE) to
                 (visible.size - MAXIMUM_VISIBLE).coerceAtLeast(0)
+        }
+    }
+
+    /**
+     * Next instant the visible set can change on its own (card
+     * expiry, snooze end, quiet-hours boundary), so the home
+     * surface can schedule a re-render timer instead of leaving
+     * expired cards up or snoozed cards down until the next
+     * unrelated render. Null when nothing is pending.
+     */
+    internal fun nextTransitionAt(
+        cards: List<JSONObject>,
+        policy: Policy,
+        now: Long,
+    ): Long? {
+        var next: Long? = null
+        fun consider(candidate: Long) {
+            if (candidate > now && (next == null || candidate < next!!)) {
+                next = candidate
+            }
+        }
+        for (card in cards) {
+            val state = card.optString("state")
+            if (state !in setOf("active", "snoozed")) continue
+            consider(card.optLong("expiresAt"))
+            if (state == "snoozed") consider(card.optLong("snoozeUntil"))
+        }
+        if (policy.quietHoursEnabled &&
+            policy.quietStartMinute != policy.quietEndMinute
+        ) {
+            for (minute in listOf(
+                policy.quietStartMinute, policy.quietEndMinute,
+            )) {
+                val calendar = Calendar.getInstance().apply {
+                    timeInMillis = now
+                    set(Calendar.HOUR_OF_DAY, minute / 60)
+                    set(Calendar.MINUTE, minute % 60)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
+                if (calendar.timeInMillis <= now) {
+                    calendar.add(Calendar.DAY_OF_YEAR, 1)
+                }
+                consider(calendar.timeInMillis)
+            }
+        }
+        return next
+    }
+
+    fun nextTransitionAt(context: Context): Long? {
+        val now = System.currentTimeMillis()
+        val policy = policy(context)
+        return synchronized(lock) {
+            runCatching {
+                nextTransitionAt(prune(load(context), now), policy, now)
+            }.getOrNull()
         }
     }
 
@@ -233,6 +508,18 @@ internal object DikcizAgentCards {
         }
         if (trimmed.any { it.isISOControl() && it != '\n' }) {
             DikcizNativeCommands.invalid("$field contains control characters")
+        }
+        // Bidi controls/marks can make rendered text read differently
+        // from the stored text (Trojan-Source style spoofing of an
+        // approval title); card text is plain and has no use for them.
+        if (trimmed.any {
+                it in '\u202A'..'\u202E' || it in '\u2066'..'\u2069' ||
+                    it == '\u200E' || it == '\u200F' || it == '\u061C'
+            }
+        ) {
+            DikcizNativeCommands.invalid(
+                "$field contains bidirectional control characters",
+            )
         }
         return trimmed
     }
@@ -357,6 +644,85 @@ internal object DikcizAgentCards {
         validateActions(request.optJSONArray("actions"), kind)
     }
 
+    /**
+     * Global active-cap fairness: one scoped actor must not fill the
+     * whole cap and starve the owner or other actors. A scoped actor
+     * holds at most half the cap, and scoped actors together leave a
+     * quarter (at least one slot) reserved for the owner. Dedupe
+     * updates take no new slot. Returns a denial message or null.
+     */
+    internal fun activeCapDenial(
+        owner: Boolean,
+        label: String,
+        cards: List<JSONObject>,
+        policy: Policy,
+        existing: Boolean,
+    ): String? {
+        if (existing) return null
+        val live = cards.filter {
+            it.optString("state") in setOf("active", "snoozed")
+        }
+        if (live.size >= policy.maximumActiveCards) {
+            return "Maximum active agent cards reached"
+        }
+        if (owner) return null
+        val perActorCap = maxOf(1, (policy.maximumActiveCards + 1) / 2)
+        if (live.count { it.optString("actor") == label } >= perActorCap) {
+            return "Maximum active agent cards for this actor reached"
+        }
+        val reserve = maxOf(1, policy.maximumActiveCards / 4)
+        // The last reserve slots are owner-only, whoever holds the
+        // rest: scoped posting stops before the cap is full.
+        if (live.size >= policy.maximumActiveCards - reserve) {
+            return "Active agent card capacity is reserved for the owner"
+        }
+        return null
+    }
+
+    private fun actionSignature(actions: JSONArray?): List<String> {
+        if (actions == null) return emptyList()
+        return (0 until actions.length()).map { index ->
+            val action = actions.getJSONObject(index)
+            listOf(
+                "actionId", "kind", "label", "pageId", "component", "url",
+                "snoozeMinutes",
+            ).joinToString("|") { key -> action.optString(key) }
+        }
+    }
+
+    /**
+     * Dedupe bait-switch guard: re-posting under a dedupeKey may
+     * refresh a card, but must not change what the owner is being
+     * asked to approve after they have seen it. Kind and the action
+     * set are immutable on update; for approval cards the title and
+     * body are too. Returns a denial message or null.
+     */
+    internal fun dedupeDenial(
+        existing: JSONObject,
+        kind: String,
+        title: String,
+        body: String,
+        actions: JSONArray,
+    ): String? {
+        if (existing.optString("kind") != kind) {
+            return "dedupeKey already holds a " +
+                "${existing.optString("kind")} card; kind cannot change"
+        }
+        if (actionSignature(existing.optJSONArray("actions")) !=
+            actionSignature(actions)
+        ) {
+            return "dedupe update cannot change card actions"
+        }
+        if (kind == "approval" &&
+            (existing.optString("title") != title ||
+                existing.optString("body") != body)
+        ) {
+            return "dedupe update cannot change an approval card's " +
+                "title or body"
+        }
+        return null
+    }
+
     // --- Commands ---------------------------------------------------------
 
     fun execute(
@@ -386,6 +752,12 @@ internal object DikcizAgentCards {
         val effective = actor?.effective
         val owner = effective?.isOwner == true
         val label = actorLabel(actor)
+        if (policyFileCorrupt(context)) {
+            DikcizNativeCommands.failure(
+                ERROR_STORE_CORRUPT,
+                "Agent card policy is corrupt; owner must set a new policy",
+            )
+        }
         val policy = policy(context)
         val priority = request.optString("priority", "normal")
         if (!owner &&
@@ -403,25 +775,35 @@ internal object DikcizAgentCards {
             "expiresInMinutes", DEFAULT_EXPIRY_MINUTES,
         ).coerceIn(1, MAXIMUM_EXPIRY_MINUTES)
         val dedupeKey = request.optString("dedupeKey").takeIf { it.isNotEmpty() }
+        val kind = request.optString("kind", "status")
+        val title = cleanText(request.getString("title"), MAXIMUM_TITLE, "title")
+        val body = if (request.has("body")) {
+            cleanText(request.getString("body"), MAXIMUM_BODY, "body")
+        } else {
+            ""
+        }
+        val actions = validateActions(request.optJSONArray("actions"), kind)
         return synchronized(lock) {
             val cards = prune(load(context), now)
             // Anti-spam: per-actor post rate over rolling windows,
-            // counted from card creation stamps (dedupe updates count
-            // as posts too, so a hot loop cannot hide behind one key).
-            val mine = cards.filter { it.optString("actor") == label }
-            // Each card stores its post stamps (updates included).
-            val stamps = mine.flatMap { card ->
-                val array = card.optJSONArray("postStamps") ?: JSONArray()
-                (0 until array.length()).map { array.optLong(it) }
-            }
-            if (stamps.count { now - it < 60L * 60 * 1000 } >=
-                policy.maximumPostsPerHour ||
-                stamps.count { now - it < 24L * 60 * 60 * 1000 } >=
-                policy.maximumPostsPerDay
+            // counted from the separate stamp store (dedupe updates
+            // count too, so a hot loop cannot hide behind one key;
+            // expiry/prune of cards cannot reset the budget).
+            val stamps = pruneStamps(loadStamps(context, cards), now)
+            val mine = stamps[label].orEmpty()
+            val (hourCount, dayCount) = stampCounts(mine, now)
+            if (hourCount >= policy.maximumPostsPerHour ||
+                dayCount >= policy.maximumPostsPerDay
             ) {
                 DikcizNativeCommands.failure(
                     "rate_limited",
                     "Agent card posting rate limit reached for this actor",
+                )
+            }
+            if (label !in stamps && stamps.size >= MAXIMUM_STAMP_ACTORS) {
+                DikcizNativeCommands.failure(
+                    "rate_limited",
+                    "Too many distinct agent card actors",
                 )
             }
             val existing = dedupeKey?.let { key ->
@@ -431,50 +813,38 @@ internal object DikcizAgentCards {
                         it.optString("state") in setOf("active", "snoozed")
                 }
             }
-            val active = cards.count {
-                it.optString("state") in setOf("active", "snoozed")
+            if (existing != null) {
+                dedupeDenial(existing, kind, title, body, actions)?.let {
+                    DikcizNativeCommands.failure("dedupe_conflict", it)
+                }
             }
-            if (existing == null && active >= policy.maximumActiveCards) {
-                DikcizNativeCommands.failure(
-                    "rate_limited",
-                    "Maximum active agent cards reached",
-                )
+            activeCapDenial(
+                owner, label, cards, policy, existing != null,
+            )?.let {
+                DikcizNativeCommands.failure("rate_limited", it)
             }
+            // Record the stamp before the card: a crash between the
+            // two counts the post without showing the card (fail
+            // closed), never the reverse.
+            stamps.getOrPut(label) { mutableListOf() } += now
+            saveStamps(context, stamps)
             val card = existing ?: JSONObject()
                 .put("cardId", "card-" + UUID.randomUUID().toString().take(12))
                 .put("createdAt", now)
-                .put("postStamps", JSONArray())
             card.put("actor", label)
-                .put("kind", request.optString("kind", "status"))
+                .put("kind", kind)
                 .put("priority", priority)
-                .put("title", cleanText(request.getString("title"), MAXIMUM_TITLE, "title"))
-                .put(
-                    "body",
-                    if (request.has("body")) {
-                        cleanText(request.getString("body"), MAXIMUM_BODY, "body")
-                    } else {
-                        ""
-                    },
-                )
+                .put("title", title)
+                .put("body", body)
                 .put("state", "active")
                 .put("updatedAt", now)
                 .put("lastPostedAt", now)
                 .put("expiresAt", now + expiryMinutes * 60_000L)
-                .put(
-                    "actions",
-                    validateActions(
-                        request.optJSONArray("actions"),
-                        request.optString("kind", "status"),
-                    ),
-                )
+                .put("actions", actions)
             dedupeKey?.let { card.put("dedupeKey", it) }
             card.remove("snoozeUntil")
             card.remove("resolution")
             card.remove("resolvedAt")
-            val cardStamps = card.optJSONArray("postStamps") ?: JSONArray()
-            cardStamps.put(now)
-            while (cardStamps.length() > 64) cardStamps.remove(0)
-            card.put("postStamps", cardStamps)
             if (existing == null) cards += card
             save(context, cards)
             DikcizChangeFeed.agentCardPosted(
@@ -527,8 +897,9 @@ internal object DikcizAgentCards {
         val label = actorLabel(actor)
         val includeResolved = request.optBoolean("includeResolved", false)
         return synchronized(lock) {
-            val cards = prune(load(context), now)
-            save(context, cards)
+            val loaded = load(context)
+            val cards = prune(loaded, now)
+            if (cards.size != loaded.size) save(context, cards)
             val mine = cards.filter { owner || it.optString("actor") == label }
                 .filter {
                     includeResolved ||
@@ -567,6 +938,12 @@ internal object DikcizAgentCards {
             if (card == null || (!owner && card.optString("actor") != label)) {
                 DikcizNativeCommands.failure(
                     DikcizNativeCommands.ERROR_NOT_FOUND, "Card not found",
+                )
+            }
+            if (card.optString("state") !in setOf("active", "snoozed")) {
+                DikcizNativeCommands.failure(
+                    DikcizNativeCommands.ERROR_NOT_FOUND,
+                    "Card is already resolved",
                 )
             }
             when (action) {
@@ -612,11 +989,20 @@ internal object DikcizAgentCards {
         actionId: String,
     ): JSONObject? {
         val now = System.currentTimeMillis()
+        val policy = policy(context)
         return synchronized(lock) {
-            val cards = prune(load(context), now)
+            // Corrupt store fails closed: no card can be acted on.
+            val cards = runCatching { prune(load(context), now) }
+                .getOrNull() ?: return null
             val card = cards.firstOrNull { it.optString("cardId") == cardId }
                 ?: return null
-            if (card.optString("state") !in setOf("active", "snoozed")) {
+            // Only a card the owner can currently see may be acted
+            // on: snoozed, quiet-hours-hidden, expired and
+            // overflow-hidden cards reject, so a stale view or a
+            // replayed tap cannot approve what is not on screen.
+            val visible = sortedVisible(cards, policy, now)
+                .take(MAXIMUM_VISIBLE)
+            if (visible.none { it.optString("cardId") == cardId }) {
                 return null
             }
             val actions = card.optJSONArray("actions") ?: JSONArray()
@@ -668,8 +1054,10 @@ internal object DikcizAgentCards {
     ): JSONObject {
         val action = request.getString("action")
         if (action == "get") {
-            return policy(context).toJson()
-                .put("quietHoursActive", policy(context).inQuietHours())
+            val current = policy(context)
+            return current.toJson()
+                .put("quietHoursActive", current.inQuietHours())
+                .put("policyCorrupt", policyFileCorrupt(context))
         }
         if (action != "set") {
             DikcizNativeCommands.invalid("action must be get or set")
@@ -718,6 +1106,7 @@ internal object DikcizAgentCards {
         savePolicy(context, updated)
         return updated.toJson()
             .put("quietHoursActive", updated.inQuietHours())
+            .put("policyCorrupt", false)
     }
 
     // --- Definitions ------------------------------------------------------
@@ -737,12 +1126,16 @@ internal object DikcizAgentCards {
             "Post a structured proactive agent card to the home surface: " +
                 "kind briefing/alert/approval/status, priority " +
                 "low/normal/high/urgent, plain-text title/body, mandatory " +
-                "expiry, optional dedupeKey (re-posting updates your card), " +
+                "expiry, optional dedupeKey (re-posting updates your card; " +
+                "kind/actions and, for approvals, title/body cannot " +
+                "change on update), " +
                 "and at most 4 allowlisted actions (approve, decline, " +
                 "dismiss, snooze, openPage, launchApp, openUrl https). " +
                 "Cards are data, never HTML or arbitrary intents. Approval " +
                 "cards require approve+decline and only record the owner " +
-                "decision on the change feed. Subject to owner quiet hours, " +
+                "decision on the change feed; card actions require a real " +
+                "owner touch and cannot be tapped by automation. " +
+                "Subject to owner quiet hours, " +
                 "scoped priority cap and per-actor anti-spam rate limits. " +
                 "Explicit command.agentCardPost grant or agentCards.post.",
             mapOf(
@@ -814,7 +1207,9 @@ internal object DikcizAgentCards {
             "Get or set the owner agent-card posting policy: quiet hours " +
                 "(device-local minutes), urgent during quiet hours, maximum " +
                 "active cards, per-actor hourly/daily post caps and the " +
-                "maximum priority scoped actors may post. Set is owner-only " +
+                "maximum priority scoped actors may post. A corrupt policy " +
+                "fails closed and is reported as policyCorrupt; set " +
+                "repairs it. Set is owner-only " +
                 "in the handler whatever grant is presented; policy is " +
                 "private state outside configuration, backup and sync.",
             mapOf(

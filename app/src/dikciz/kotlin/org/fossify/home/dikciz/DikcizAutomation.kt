@@ -311,10 +311,17 @@ internal enum class DikcizAutomationActionCapability(
     // rollback and pre-image diffs.
     CommandUndo("commandUndo"),
     CommandConfigDiff("commandConfigDiff"),
-    // T2: new buckets get their own grants (G1). layoutApply rides
-    // commandLauncher because its operations are exactly the launcher
-    // mutations that grant already covers, re-checked per operation.
+    // T2: new buckets get their own grants (G1). layoutApply has a
+    // dedicated bucket: riding commandLauncher would silently widen
+    // every existing launcher script to atomic batches (0.42.1 review).
+    // Per-operation grants are still re-checked at execution.
     CommandVerifiedAction("commandVerifiedAction"),
+    CommandLayoutApply("commandLayoutApply"),
+    // Change-feed journal reads for scripts: commandAudit is the
+    // legacy-epoch journal grant and never sees T2 feed types;
+    // commandChangeFeed is the new-epoch grant (journal-always set,
+    // actor-namespaced consumers). Both together read the full journal.
+    CommandChangeFeed("commandChangeFeed"),
     CommandDataReadIntentCatalogue("commandDataRead.intentCatalogue"),
     CommandAgentCards("commandAgentCards"),
     CommandAgentCardsPolicy("commandAgentCardsPolicy"),

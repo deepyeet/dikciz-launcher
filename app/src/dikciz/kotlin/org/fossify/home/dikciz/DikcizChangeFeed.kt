@@ -33,6 +33,44 @@ internal object DikcizChangeFeed {
     val JOURNAL_ALWAYS_NAMES: Set<String> =
         JOURNAL_ALWAYS_TYPES.map(DikcizAutomationEventType::persistedValue).toSet()
 
+    /**
+     * Event types introduced with the T2 change feed (grant epoch 2).
+     * `packageChanged` predates T2 and stays in the legacy epoch.
+     * Legacy-epoch holders (events.read, explicit journal grants,
+     * script commandAudit) must never receive these types, live or
+     * from the journal; only events.read.v2 / commandChangeFeed
+     * (or the owner) unlock them (G1, 0.42.1 review).
+     */
+    val NEW_FEED_TYPES = setOf(
+        DikcizAutomationEventType.ConfigChanged,
+        DikcizAutomationEventType.AppLaunched,
+        DikcizAutomationEventType.AgentCardPosted,
+        DikcizAutomationEventType.AgentCardAction,
+    )
+
+    val NEW_FEED_NAMES: Set<String> =
+        NEW_FEED_TYPES.map(DikcizAutomationEventType::persistedValue).toSet()
+
+    /**
+     * Live websocket delivery by grant epoch. A null [feedType] is a
+     * legacy control-plane event (command completion and peers) and
+     * keeps the pre-T2 events.read gate. New feed types require
+     * events.read.v2; every other automation event requires
+     * events.read. Holding one epoch never implies the other.
+     */
+    fun liveDeliveryAllowed(
+        permissions: Set<String>,
+        isOwner: Boolean,
+        feedType: String?,
+    ): Boolean {
+        if (isOwner) return true
+        return if (feedType != null && feedType in NEW_FEED_NAMES) {
+            DikcizRemotePolicy.PERMISSION_EVENTS_READ_V2 in permissions
+        } else {
+            DikcizRemotePolicy.PERMISSION_EVENTS_READ in permissions
+        }
+    }
+
     fun isJournalAlways(type: DikcizAutomationEventType): Boolean =
         type in JOURNAL_ALWAYS_TYPES
 

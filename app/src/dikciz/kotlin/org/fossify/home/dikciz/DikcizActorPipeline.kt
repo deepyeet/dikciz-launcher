@@ -144,7 +144,17 @@ internal object DikcizActorPipeline {
         }
         val allowed = when (effective.kind) {
             DikcizActorKind.Script, DikcizActorKind.Rule ->
-                required.scriptGrant == null || required.scriptGrant in effective.scriptGrants
+                required.scriptGrant == null ||
+                    required.scriptGrant in effective.scriptGrants ||
+                    // Change-feed epoch grant: journal read/consumer
+                    // commands accept commandChangeFeed as an
+                    // alternative to legacy commandAudit. Configure
+                    // (retention admin) is not included. The journal
+                    // handler filters feed types by which epoch
+                    // grant(s) the script holds and namespaces its
+                    // consumers either way.
+                    (type in CHANGE_FEED_COMMANDS &&
+                        "commandChangeFeed" in effective.scriptGrants)
             DikcizActorKind.HtmlWidget, DikcizActorKind.Gesture ->
                 required.widgetAllowed && placedContentIntentSatisfied(type, request)
             DikcizActorKind.CustomApp -> required.customAppAllowed &&
@@ -245,6 +255,27 @@ internal object DikcizActorPipeline {
      * everywhere it could leak: semantic and accessibility snapshots,
      * screenshots, and the dock long-press dialog.
      */
+    /** Journal commands the commandChangeFeed script grant unlocks. */
+    val CHANGE_FEED_COMMANDS = setOf(
+        "eventJournalStatus", "eventJournalRead", "eventConsumerRead",
+        "eventConsumerAck", "eventConsumersList", "eventConsumerForget",
+    )
+
+    /**
+     * Whether [actor] may read agent-card titles/action IDs in
+     * snapshots: exactly the agentCardsList cell (owner,
+     * agentCards.post bundle, explicit command.agentCardsList, or
+     * script commandAgentCards). A bare ui.read/ui.control or
+     * commandUiControl holder does not. Null fails closed. Card
+     * actions themselves are never automation actions: they require
+     * a real owner touch on the home surface.
+     */
+    fun mayReadAgentCards(actor: DikcizActor?): Boolean {
+        if (actor == null) return false
+        if (actor.effective.isOwner) return true
+        return allowsCommand(actor, "agentCardsList", JSONObject())
+    }
+
     fun mayReadUsage(actor: DikcizActor?): Boolean {
         if (actor == null) return false
         return allowsCommand(

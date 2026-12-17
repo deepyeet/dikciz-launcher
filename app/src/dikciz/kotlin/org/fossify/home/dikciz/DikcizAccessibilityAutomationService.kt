@@ -40,6 +40,7 @@ internal const val DIKCIZ_ACCESSIBILITY_MINIMUM_GESTURE_DURATION_MILLISECONDS = 
  * exactly as it is in the semantic snapshot.
  */
 internal const val DIKCIZ_DOCK_VIEW_ID_NAME = "dikciz_dock"
+internal const val DIKCIZ_AGENT_CARDS_VIEW_ID_NAME = "dikciz_agent_cards"
 
 internal fun dikcizIsDockResourceName(viewIdResourceName: String?): Boolean =
     viewIdResourceName != null &&
@@ -55,6 +56,21 @@ internal fun dikcizAccessibilityNodeDockRedacted(
     viewIdResourceName: String?,
     parentDockRedacted: Boolean,
 ): Boolean = parentDockRedacted || dikcizIsDockResourceName(viewIdResourceName)
+
+internal fun dikcizIsAgentCardsResourceName(viewIdResourceName: String?): Boolean =
+    viewIdResourceName != null &&
+        (viewIdResourceName == DIKCIZ_AGENT_CARDS_VIEW_ID_NAME ||
+            viewIdResourceName.endsWith(":id/$DIKCIZ_AGENT_CARDS_VIEW_ID_NAME"))
+
+/**
+ * Agent-card subtree redaction, same propagation rule as the dock:
+ * card titles/bodies/action labels are agent content, readable in
+ * snapshots only with agent-cards authority. Bounds/class stay.
+ */
+internal fun dikcizAccessibilityNodeAgentCardsRedacted(
+    viewIdResourceName: String?,
+    parentRedacted: Boolean,
+): Boolean = parentRedacted || dikcizIsAgentCardsResourceName(viewIdResourceName)
 
 /**
  * The dock rectangle clamped to a bitmap of [width]x[height], or null
@@ -127,6 +143,31 @@ internal fun dikcizDockLongPressGestureDenied(
     }
 }
 
+/**
+ * Whether a gesture must be denied as an agent-card press. Card
+ * actions require a real owner touch, so any automation gesture
+ * whose press can land inside the card container (humanize
+ * expansion included, any dwell — a short tap approves) is denied
+ * while a Frecency window is foreground, for every actor. Pure so
+ * the decision is unit-testable.
+ */
+internal fun dikcizAgentCardGestureDenied(
+    gesture: DikcizAccessibilityGesture,
+    foregroundIsFrecency: Boolean,
+    cardBounds: IntArray?,
+    pixelsPerMillimetre: Float,
+): Boolean {
+    if (!foregroundIsFrecency) return false
+    val bounds = cardBounds ?: return false
+    if (bounds.size != DOCK_BOUNDS_FIELD_COUNT) return true
+    return gesture.dockPressStrokes(pixelsPerMillimetre).any { stroke ->
+        stroke.startX.toLong() >= bounds[0].toLong() - stroke.expansionXPixels &&
+            stroke.startX.toLong() < bounds[2].toLong() + stroke.expansionXPixels &&
+            stroke.startY.toLong() >= bounds[1].toLong() - stroke.expansionYPixels &&
+            stroke.startY.toLong() < bounds[3].toLong() + stroke.expansionYPixels
+    }
+}
+
 private const val DOCK_BOUNDS_FIELD_COUNT = 4
 
 internal class DikcizAccessibilityAutomationService : AccessibilityService() {
@@ -185,6 +226,21 @@ internal object DikcizAccessibilityAutomation {
         dockBoundsInScreen = bounds?.let { Rect(it) }
     }
 
+    /**
+     * Agent-card container bounds in screen coordinates, published
+     * by the home activity on render/layout; null when no cards are
+     * visible. Used to mask card pixels in screenshots for actors
+     * without agent-cards authority and to refuse automation
+     * gestures that could press a card action, only while a
+     * Frecency window is foreground.
+     */
+    @Volatile
+    private var agentCardBoundsInScreen: Rect? = null
+
+    fun publishAgentCardBounds(bounds: Rect?) {
+        agentCardBoundsInScreen = bounds?.let { Rect(it) }
+    }
+
     fun connect(service: DikcizAccessibilityAutomationService) {
         this.service = service
         snapshots.clear()
@@ -238,6 +294,8 @@ internal object DikcizAccessibilityAutomation {
     @Synchronized
     fun snapshot(
         redactDock: Boolean = !DikcizActorPipeline.mayReadUsage(DikcizActorContext.current()),
+        redactAgentCards: Boolean =
+            !DikcizActorPipeline.mayReadAgentCards(DikcizActorContext.current()),
     ): JSONObject {
         val activeService = requireService()
         val root = activeService.rootInActiveWindow
@@ -252,7 +310,7 @@ internal object DikcizAccessibilityAutomation {
                 MESSAGE_SNAPSHOT_LIMIT,
             )
         }
-        return captureSnapshot(root, redactDock)
+        return captureSnapshot(root, redactDock, redactAgentCards)
     }
 
     /**
@@ -265,6 +323,8 @@ internal object DikcizAccessibilityAutomation {
      */
     fun screenshot(
         maskDock: Boolean = !DikcizActorPipeline.mayReadUsage(DikcizActorContext.current()),
+        maskAgentCards: Boolean =
+            !DikcizActorPipeline.mayReadAgentCards(DikcizActorContext.current()),
     ): Bitmap {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             throw DikcizAccessibilityAutomationException(
@@ -325,7 +385,15 @@ internal object DikcizAccessibilityAutomation {
                 "Android rejected display screenshot with status ${failure.get()}",
             )
         }
-        return if (maskDock) maskDockPixels(activeService, bitmap) else bitmap
+        val maskRects = listOfNotNull(
+            if (maskDock) dockBoundsInScreen else null,
+            if (maskAgentCards) agentCardBoundsInScreen else null,
+        )
+        return if (maskRects.isEmpty()) {
+            bitmap
+        } else {
+            maskProtectedPixels(activeService, bitmap, maskRects)
+        }
     }
 
     private fun isDikcizPackage(packageName: String?): Boolean =
@@ -338,11 +406,11 @@ internal object DikcizAccessibilityAutomation {
      * active window is Frecency's own: the same rectangle in another
      * app is that app's content and stays untouched.
      */
-    private fun maskDockPixels(
+    private fun maskProtectedPixels(
         activeService: DikcizAccessibilityAutomationService,
         bitmap: Bitmap,
+        maskRects: List<Rect>,
     ): Bitmap {
-        val bounds = dockBoundsInScreen ?: return bitmap
         val root = activeService.rootInActiveWindow ?: return bitmap
         val foregroundIsDikciz = try {
             isDikcizPackage(root.packageName?.toString())
@@ -350,16 +418,23 @@ internal object DikcizAccessibilityAutomation {
             root.recycle()
         }
         if (!foregroundIsDikciz) return bitmap
-        val rect = dikcizDockMaskRect(
-            bounds.left, bounds.top, bounds.right, bounds.bottom,
-            bitmap.width, bitmap.height,
-        ) ?: return bitmap
+        val rects = maskRects.mapNotNull { bounds ->
+            dikcizDockMaskRect(
+                bounds.left, bounds.top, bounds.right, bounds.bottom,
+                bitmap.width, bitmap.height,
+            )
+        }
+        if (rects.isEmpty()) return bitmap
         val mutable = bitmap.copy(Bitmap.Config.ARGB_8888, true) ?: return bitmap
         bitmap.recycle()
-        Canvas(mutable).drawRect(
-            rect[0].toFloat(), rect[1].toFloat(), rect[2].toFloat(), rect[3].toFloat(),
-            Paint().apply { color = Color.BLACK },
-        )
+        val canvas = Canvas(mutable)
+        val paint = Paint().apply { color = Color.BLACK }
+        for (rect in rects) {
+            canvas.drawRect(
+                rect[0].toFloat(), rect[1].toFloat(),
+                rect[2].toFloat(), rect[3].toFloat(), paint,
+            )
+        }
         return mutable
     }
 
@@ -368,6 +443,7 @@ internal object DikcizAccessibilityAutomation {
         nodeID: String,
         actionName: String,
         text: String?,
+        actor: DikcizActor? = DikcizActorContext.current(),
         allowDikcizControl: Boolean = true,
         // Long-clicking a dock slot opens a dialog naming the app and
         // package, so it needs the same usage authority as reading the
@@ -377,6 +453,12 @@ internal object DikcizAccessibilityAutomation {
             DikcizActorPipeline.mayReadUsage(DikcizActorContext.current()),
     ): JSONObject {
         val activeService = requireService()
+        // Presence gate at the choke point: every accessibility
+        // input path (command, script, automationDispatch,
+        // verifiedAction inner) passes here.
+        DikcizPresence.requireInputAllowed(
+            activeService, actor, "accessibilityAction",
+        )
         val descriptor = snapshots[snapshotID]
             ?: throw DikcizAccessibilityAutomationException(
                 ERROR_SNAPSHOT_UNAVAILABLE,
@@ -407,6 +489,14 @@ internal object DikcizAccessibilityAutomation {
         }
         val node = resolveNode(root, nodeID)
             ?: throw DikcizAccessibilityAutomationException(ERROR_NODE_UNAVAILABLE, MESSAGE_NODE_UNAVAILABLE)
+        if (node.isInAgentCardsSubtree()) {
+            // Card actions require a real owner touch; no automation
+            // actor, owner token included, may act on a card node.
+            throw DikcizAccessibilityAutomationException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Agent card actions require a real owner touch",
+            )
+        }
         if (action == DikcizAccessibilityNodeAction.LongClick && !allowDockLongClick &&
             node.isInDockSubtree()
         ) {
@@ -434,6 +524,7 @@ internal object DikcizAccessibilityAutomation {
 
     fun performGesture(
         gesture: DikcizAccessibilityGesture,
+        actor: DikcizActor? = DikcizActorContext.current(),
         // Any gesture whose press can dwell on the dock row long
         // enough to long-press it opens the dialog naming the app,
         // whatever kind it calls itself, so it needs usage authority
@@ -443,6 +534,9 @@ internal object DikcizAccessibilityAutomation {
             DikcizActorPipeline.mayReadUsage(DikcizActorContext.current()),
     ): JSONObject {
         val activeService = requireService()
+        DikcizPresence.requireInputAllowed(
+            activeService, actor, "accessibilityGesture",
+        )
         val descriptor = requireSnapshotDescriptor(gesture.snapshotID)
         val root = activeService.rootInActiveWindow
             ?: throw DikcizAccessibilityAutomationException(
@@ -453,6 +547,23 @@ internal object DikcizAccessibilityAutomation {
             throw DikcizAccessibilityAutomationException(ERROR_SNAPSHOT_STALE, MESSAGE_SNAPSHOT_STALE)
         }
         val metrics = activeService.resources.displayMetrics
+        if (dikcizAgentCardGestureDenied(
+                gesture = gesture,
+                foregroundIsFrecency = isDikcizPackage(root.packageName?.toString()),
+                cardBounds = agentCardBoundsInScreen?.let { bounds ->
+                    intArrayOf(bounds.left, bounds.top, bounds.right, bounds.bottom)
+                },
+                pixelsPerMillimetre = dockGatePixelsPerMillimetre(
+                    metrics.xdpi,
+                    metrics.densityDpi,
+                ),
+            )
+        ) {
+            throw DikcizAccessibilityAutomationException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Agent card actions require a real owner touch",
+            )
+        }
         if (dikcizDockLongPressGestureDenied(
                 gesture = gesture,
                 allowDockLongPress = allowDockLongPress,
@@ -676,10 +787,17 @@ internal object DikcizAccessibilityAutomation {
 
     private fun clampCoordinate(value: Float, size: Int): Float = value.coerceIn(0f, (size - 1).toFloat())
 
-    fun performGlobalAction(actionName: String): JSONObject {
+    fun performGlobalAction(
+        actionName: String,
+        actor: DikcizActor? = DikcizActorContext.current(),
+    ): JSONObject {
         val action = DikcizAccessibilityGlobalAction.fromPersistedValue(actionName)
             ?: throw DikcizAccessibilityAutomationException(ERROR_GLOBAL_ACTION_UNSUPPORTED, MESSAGE_GLOBAL_ACTION_UNSUPPORTED)
-        val accepted = requireService().performGlobalAction(action.androidActionID)
+        val activeService = requireService()
+        DikcizPresence.requireInputAllowed(
+            activeService, actor, "accessibilityGlobalAction",
+        )
+        val accepted = activeService.performGlobalAction(action.androidActionID)
         return JSONObject()
             .put(KEY_ACTION, action.persistedValue)
             .put(KEY_OUTCOME, if (accepted) OUTCOME_EXECUTED else OUTCOME_ANDROID_REJECTED)
@@ -753,7 +871,11 @@ internal object DikcizAccessibilityAutomation {
         )
     }
 
-    private fun captureSnapshot(root: AccessibilityNodeInfo, redactDock: Boolean): JSONObject {
+    private fun captureSnapshot(
+        root: AccessibilityNodeInfo,
+        redactDock: Boolean,
+        redactAgentCards: Boolean,
+    ): JSONObject {
         val nodes = JSONArray()
         val nodeFingerprints = linkedMapOf<String, String>()
         val queue = ArrayDeque<AccessibilityPendingNode>()
@@ -774,7 +896,16 @@ internal object DikcizAccessibilityAutomation {
                 pending.node.viewIdResourceName,
                 pending.dockRedacted,
             )
-            nodes.put(pending.node.toDocument(pending.id, dockRedacted))
+            val agentCardsRedacted = redactAgentCards &&
+                dikcizAccessibilityNodeAgentCardsRedacted(
+                    pending.node.viewIdResourceName,
+                    pending.agentCardsRedacted,
+                )
+            nodes.put(
+                pending.node.toDocument(
+                    pending.id, dockRedacted || agentCardsRedacted,
+                ),
+            )
             nodeFingerprints[pending.id] = pending.node.fingerprint()
             if (pending.depth == MAXIMUM_NODE_DEPTH) {
                 isTruncated = isTruncated || pending.node.childCount > NO_CHILDREN
@@ -788,6 +919,7 @@ internal object DikcizAccessibilityAutomation {
                         "${pending.id}$NODE_ID_SEPARATOR$index",
                         pending.depth + NEXT_DEPTH,
                         dockRedacted,
+                        agentCardsRedacted,
                     ),
                 )
             }
@@ -943,6 +1075,20 @@ internal object DikcizAccessibilityAutomation {
         isEnabled && isFocused && isVisibleToUser && !isPassword &&
             actionList.any { it.id == action.androidActionID }
 
+    /** True for the agent-card container and every node inside it. */
+    private fun AccessibilityNodeInfo.isInAgentCardsSubtree(): Boolean {
+        var current: AccessibilityNodeInfo? = this
+        var depth = 0
+        while (current != null && depth <= MAXIMUM_NODE_DEPTH) {
+            if (dikcizIsAgentCardsResourceName(current.viewIdResourceName)) {
+                return true
+            }
+            current = current.parent
+            depth += 1
+        }
+        return false
+    }
+
     /** True for the dock container and every node inside it. */
     private fun AccessibilityNodeInfo.isInDockSubtree(): Boolean {
         var current: AccessibilityNodeInfo? = this
@@ -977,6 +1123,7 @@ internal object DikcizAccessibilityAutomation {
         val id: String,
         val depth: Int,
         val dockRedacted: Boolean = false,
+        val agentCardsRedacted: Boolean = false,
     )
 
     private data class AccessibilitySnapshotDescriptor(
