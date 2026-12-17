@@ -50,7 +50,7 @@ Shell limit scenarios verify the 30-second default, longer per-command timeouts,
 make dikciz-test-existing-apk DIKCIZ_TEST_SELECTOR=test_shell_request_
 ```
 
-Launcher regression checks cover Android Back events in button and gesture navigation modes, app tasks after Home, state retention in a standard third-party activity, Recent apps resumption and the splash version. Build both APKs, then run against minified Dikciz:
+Launcher regression checks cover Android Back events in button and gesture navigation modes, app tasks after Home, state retention in a standard third-party activity, Recent apps resumption. Build both APKs, then run against minified Dikciz:
 
 ```bash
 make gradle GRADLE_TASK=:app:assembleDikcizMinified

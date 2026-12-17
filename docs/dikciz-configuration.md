@@ -75,6 +75,10 @@ The control planes expose a complete assembled document. They validate a full re
 
 `configReplace` is a complete replacement, never a partial patch. Start by reading `configGet`, edit the returned document, then replace it. The command result contains the normalized saved configuration and a fresh semantic UI snapshot.
 
+`configGet` and save results carry `configRevision` (structural) and `configFullRevision`. Both are SHA-256 over canonical JSON — object keys sorted by code point, numbers normalised (`1`, `1.0` and `1e2`/`100` hash alike), duplicate keys rejected, no Unicode normalisation. The structural revision strips script and HTML-widget runtime state and the selected page, so runtime churn and page selection do not change it; the full revision includes them. Pass `expectedCurrentRevision` to `configReplace`, `configSeed` or `reset` as a compare-and-swap guard against concurrent edits; a mismatch fails with `revision_conflict` and writes nothing. `configDiff` diffs two documents (or a retained undo pre-image by `fromRevision`) by stable page/widget/script ID, with source fields redacted to hashes unless the caller holds config authority and passes `includeSource:true`.
+
+Every structural save first writes an undo pre-image to the private journal, then writes the configuration tree; a crash mid-save is recovered at startup by comparing revisions (committed, aborted, or pre-image restored with a recovery notice). Pre-images are capped at 2 MiB compressed; a larger pre-image refuses the mutation with `undo_unavailable` unless the owner passes `allowWithoutUndo:true`. Selected-page-only and runtime-state-only saves create no journal entry. See [operations](operations.md#capabilities-state-undo-and-presence) for undo scope and eviction.
+
 ## Root document
 
 `config.json` has a version and Frecency-owned namespaces:
@@ -236,7 +240,7 @@ The native drawer and the `appCatalogue` and `appAction` commands share the same
 "chrome": {
   "dockMode": "recents",
   "dockCount": 6,
-  "pageIndicatorMode": "compact",
+  "pageIndicatorMode": "autoHide",
   "chromeShortcuts": [
     { "kind": "action", "action": "appDrawer" },
     { "kind": "action", "action": "pageSearch" },
@@ -248,7 +252,7 @@ The native drawer and the `appCatalogue` and `appAction` commands share the same
 
 `dockMode` controls the native dock row above the bottom chrome. `static` hides it, leaving any dock as ordinary page widgets. `recents` (default) shows the most recently foregrounded apps first and `frecency` ranks by a frequency-plus-recency score (log-scaled resumes and foreground minutes, 72-hour half-life) over a 14-day usage window. Both need Android Usage access, exclude Frecency itself, hide the row when usage access is missing or nothing has resumed, and are native first-party UI: usage data is never exposed to HTML widgets or custom apps. The default is `recents` by owner choice, so recent apps are visible to anyone who can see the Home screen. Automation surfaces do not repeat that exposure: dock entries use opaque slot IDs (`launcher:dock:<slot>`), semantic and accessibility snapshot labels are redacted, screenshot dock pixels are masked, and dock long-press — including any long-dwell gesture over the row, whatever its kind — is denied unless the actor also holds usage authority (see [automation control](automation-control.md)). Tap a dock entry to resume the app; long-press opens its app actions. `dockCount` is 1 to 8. Existing static dock widgets are not removed automatically; delete them or set `dockMode` to `static` to avoid two dock rows.
 
-`pageIndicatorMode` controls both page rails, which still collapse when an axis has fewer than two pages. `auto` is the full 48dp rail, `compact` (default) is a 24dp rail with smaller dots, `overlay` floats the compact rails over the page canvas taking no layout space, `autoHide` fades the compact rails out shortly after each page change while keeping their space, and `hidden` removes them. Page creation stays reachable from the launcher control sheet in every mode.
+`pageIndicatorMode` controls both page rails identically; a rail is present only when its axis has at least two pages, so a vertical-only home shows only the vertical rail and adding a horizontal page brings the horizontal rail back. `auto` is the full 48dp in-layout rail, `compact` is a 24dp in-layout rail with smaller dots, `overlay` floats the compact rails over the page canvas taking no layout space, `autoHide` (default) floats them the same way and fades them out shortly after each page change, and `hidden` removes them. Page creation stays reachable from the launcher control sheet in every mode.
 
 `chromeShortcuts` replaces the bottom mini-shortcut row with 0 to 8 ordered entries. Each entry is `{ "kind": "app", "component": "package/.Activity", "label": "optional" }` or `{ "kind": "action", "action": "appDrawer|pageSearch|assistant|launcherControl", "label": "optional" }`. An empty list hides the row; restore it through `chromeSet` or by editing this file. The row is hidden in safe mode regardless. One exception: empty `chromeShortcuts` together with `pageIndicatorMode: "hidden"` would leave no touch path to the drawer, page creation or settings, so that combination renders a single launcher-control pill anyway. The file is not rewritten; add a shortcut or unhide the indicators to render exactly as configured. The drawer swipe-up gesture works regardless of chrome visibility.
 
@@ -457,6 +461,8 @@ If using ADB forwarding, update the mappings after a port change, for example `m
 `launcher.home.selectedThemeId` selects a reusable JSON file under `themes/`. Theme data is never copied into every widget. The selected theme supplies the base widget style, `styleDefaults.widget` overrides it, and a widget's `style` object overrides individual background, border, spacing, text, and font fields. Applying a theme from the picker clears the launcher background override, style defaults, and widget style overrides; later appearance edits mark the theme as modified. A missing selected theme is reported as missing.
 
 Fonts can be bundled, Android system choices, or a plain `.ttf`, `.otf`, or `.ttc` filename in `fonts/`. Wallpapers are PNG, JPEG, or WebP files in `wallpapers/`.
+
+The home surface is transparent over the system wallpaper by default, including the starting window, so returning home never flashes black over the wallpaper. Theme background colours apply to sheets, dialogs and widgets, not the home surface. Only an explicit launcher background override paints home: a wallpaper file from `wallpapers/` renders as the home background, and an explicit background colour with no wallpaper file paints it opaque, as an owner choice.
 
 Remotely, `launcherCatalogue` lists template packages, themes (with selected state), fonts, wallpapers and limits without exposing template source; `themeApply` applies a theme like the picker except style overrides on locked pages/widgets are preserved. `pageManage`/`widgetManage` edit page and widget structure (create/delete/rename/move/lock/set-home; delete/patch/save-to-library) with the same lock rules as the native menus, and `configValidate` dry-runs a complete document before `configReplace`. See [automation control](automation-control.md#page-and-widget-management).
 

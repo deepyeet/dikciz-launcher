@@ -371,8 +371,6 @@ The bottom chrome includes launcher controls and page search. `launcher:controls
 
 A snapshot contains a stable `semanticId`, role, enabled and checked state, clickability, visibility, bounds, text, content description, and an Android resource ID where one exists. Use semantic IDs for automation. Do not derive coordinate taps from text. Provider child IDs include an opaque render token and expire after provider updates, page changes, and removals.
 
-While the cold-start brand covers the screen, the snapshot includes `startup:dismiss`, which a `tap` skips, `startup:message`, whose text is the current line, and `startup:version`, whose text identifies the running version and build type. All disappear when the brand does. Until then a physical touch only dismisses the brand.
-
 A snapshot also reports the page grid. `grid` carries `columns`, `rows`, `gapDp`, and `outerPaddingDp`. Every entry in `widgetReferences` carries its logical `cell` with `column`, `row`, `columnSpan`, and `rowSpan`, plus the rendered screen `bounds` when that widget is on the selected page, or null when it is not. Only the cell is persistent; the bounds are render-time values.
 
 `homeGet` returns pages keyed by page ID, one-based page address such as `1H2V`, and the `home` alias. Each page contains widgets by simple ID and full address. That is also the map exposed to HTML widgets.
@@ -428,6 +426,10 @@ All three return the widget document, including its saved `cell`. A rejection re
 | `grid_bounds` | The rectangle leaves the configured grid. |
 
 `controlStatus` publishes the same finite list as `placementFailures`. The WebSocket error envelope carries the value in `code`. The matching MCP tools `dikciz_add_widget`, `dikciz_widget_move`, and `dikciz_widget_resize` return `isError` with the same value in `structuredContent.code`, so both planes report one taxonomy.
+
+## Capabilities, state, config diff, undo and presence (0.41.0)
+
+Twelve foundations commands are classified in the registry and reachable only through explicit `command.*` grants — no bundle gained them and none is a baseline tool. `capabilities` answers from a per-actor field allowlist (scoped callers never see transports, bridges, audit counters or other actors). `stateSnapshot`/`stateDiff` are actor-bound with capture-time and read-time grant filtering and capped diffs. Configuration documents carry canonical-JSON structural and full revisions (`configRevision`/`configFullRevision` on `configGet` and save results); `configDiff` matches pages, widgets and scripts by stable ID with source redacted to hashes by default. Every structural save is journal-first; `undoList`/`undoPreview`/`undoApply` expose the journal with mandatory CAS on apply and privilege-rollback gating. `activityRead` joins audit digest, `authorizedBy` and hash-chain fields, with denial coalescing and `verifyChain`; `activityConfigure` is owner-only. `presenceGet` is an on-demand in-hand heuristic with confidence, `wake` is rate-limited, and `keepAwake` leases are bounded, notified and actor-filtered. See [operations](operations.md#capabilities-state-undo-and-presence) and HARDENING.md.
 
 ## Chrome settings
 
@@ -590,7 +592,7 @@ Background scripts accept `language: "javascript"` through the existing configur
 
 ## Classification, actors and activation (0.39.0)
 
-Every command type is classified by selector cell `(commandType, selectorPredicate)` over all 230 types, and the 17 automation actions likewise. Each cell carries a bucket (data read/write split by resource domain), a script bucket grant, HTML-widget and custom-app verdicts, safe-mode status and honest readOnly. One actor pipeline enforces the classification at every entry point (MCP/HTTP/WebSocket, local commands, owner-UI surfaces, HTML bridge, custom-app scoped commands, script `context.request` and returned actions, visual rules, simulate/preview, jobs and other wrappers with inner re-check at execution, notification redeem, restore/sync/external-file). Unknown types and invalid selectors deny non-owner actors with `capability_denied`; a tap on placed content is not owner authorisation for a script-chosen action.
+Every command type is classified by selector cell `(commandType, selectorPredicate)` over all 242 types, and the 17 automation actions likewise. Each cell carries a bucket (data read/write split by resource domain), a script bucket grant, HTML-widget and custom-app verdicts, safe-mode status and honest readOnly. One actor pipeline enforces the classification at every entry point (MCP/HTTP/WebSocket, local commands, owner-UI surfaces, HTML bridge, custom-app scoped commands, script `context.request` and returned actions, visual rules, simulate/preview, jobs and other wrappers with inner re-check at execution, notification redeem, restore/sync/external-file). Unknown types and invalid selectors deny non-owner actors with `capability_denied`; a tap on placed content is not owner authorisation for a script-chosen action.
 
 Scripts need the bucket grant for each command family they use (`commandDataRead.<domain>`, `commandDataWrite.<domain>`, `commandAudit`, `commandDeviceControl`, `commandWrapper`, and peers alongside the existing `commandShell/Install/Tokens/Config/Launcher`). HTML widgets and custom apps have no grants and keep only their allowlisted cells. Safe mode is a registry property and excludes content-bearing reads; recovery commands remain.
 

@@ -14,7 +14,7 @@ Open **Frecency settings**, **Backup and restore**. Enter a passphrase of at lea
 
 A backup contains home configuration, page and widget documents and state, scripts, reusable HTML templates, themes, fonts, wallpapers, automation configuration and assistant instructions. Every archive is encrypted. Archives written before the built-in chat was removed may contain a chat section; preview accepts and ignores it.
 
-Remote passwords, access tokens, control listener settings, logs and unrelated operational databases are excluded. Custom-app runtime records are the explicit exception described below. A restore preserves the destination device's authentication and listener address/ports. Android permissions and special access are device settings and must be granted separately. Package installations are not backed up.
+Remote passwords, access tokens, control listener settings, logs and unrelated operational databases are excluded. The undo journal, audit database and keys, state snapshots, keep-awake leases and token lineage are private operational state and are likewise excluded from backups; restoring a backup never resurrects them. Custom-app runtime records are the explicit exception described below. A restore preserves the destination device's authentication and listener address/ports. Android permissions and special access are device settings and must be granted separately. Package installations are not backed up.
 
 [Custom apps](custom-apps.md) are included with their complete `apps/` source, JSON state, data files and private installation/timer/run records. This includes SOS plan/run state and recordings within the archive limits. [Assistant skills, agents and rules](assistant-library.md) under `assistant/` are also included. Source-only app exports remain separate reusable bundles. An app backup holds up to 8192 runtime records and 4 MiB of runtime JSON in addition to the public-file limits.
 
@@ -39,7 +39,7 @@ Archive format 2 includes apps and assistant files. Use v0.31.4 or newer to rest
 | backupCreate | Create an encrypted archive. Requires passphrase. |
 | backupsList | List retained archives with pagination. |
 | backupPreview | Decrypt and validate path with passphrase. Returns previewId, sha256 and counts. |
-| backupRestore | Replace data using previewId, its exact sha256 and confirm=true. activateAutomation defaults false. |
+| backupRestore | Replace data using previewId, its exact sha256 and confirm=true. activateAutomation defaults false. The previous configuration document is kept in the undo journal (partial scope: themes, fonts, wallpapers, widget-library files and custom-app runtime are not in the undo pre-image); the owner may pass allowWithoutUndo when the pre-image exceeds the journal cap. |
 
 These operations use the shared HTTP, WebSocket, MCP, HTML and Lua command target. Remote clients need owner access or explicit backup operation grants from the [permission reference](token-permissions.md). A backup grant can expose private data, and restore can replace executable configuration. Create, preview and restore are hidden and blocked in read-only assistant mode because they write files or staging data. Listing is read-only. Inspect the installed schemas for exact bounds.
 

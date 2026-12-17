@@ -12,7 +12,7 @@ Use the [main tutorial](tutorial.md) for the complete first-run path and the [ho
 
 ## Contents
 
-- [Startup and version](#startup-and-version)
+- [First run and version](#first-run-and-version)
 - [Apps and complete bundles](#apps-and-complete-bundles)
 - [Assistant](#assistant)
 - [Remote access tokens](#remote-access-tokens)
@@ -25,14 +25,12 @@ Use the [main tutorial](tutorial.md) for the complete first-run path and the [ho
 - [Permission setup and logs](#permission-setup-and-logs)
 - [Script creation and transfer](#script-creation-and-transfer)
 
-## Startup and version
+## First run and version
 
-The cold-start splash shows the running version and build type at its bottom. Tap it to continue early. The launcher controls also show the serving version, so release and debug installs can be distinguished. Installation and shared-storage setup are in the [home user guide](user-guide.md#install-dikciz-and-make-it-your-home-screen).
+Cold start goes straight to the home screen; there is no startup splash. The launcher controls show the serving version, so release and debug installs can be distinguished. Installation and shared-storage setup are in the [home user guide](user-guide.md#install-dikciz-and-make-it-your-home-screen).
 
 <details>
 <summary>View the screens</summary>
-
-<p><a href="images/screens/startup-version.png"><img src="images/screens/startup-version.png" alt="Cold-start version and build label" width="280"></a><br>Cold-start version and build label.</p>
 
 <p><a href="images/screens/first-run-storage.png"><img src="images/screens/first-run-storage.png" alt="First-run shared-storage handoff" width="280"></a><br>First-run shared-storage handoff.</p>
 

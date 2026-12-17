@@ -8,7 +8,7 @@ parent: "Remote control"
 
 # Token permission reference
 
-<!-- Regenerate with make dikciz-permission-docs from installed discovery. The launcher.read/launcher.edit/launcher.safeMode bundles and launcher-management command sections were hand-edited in generator format ahead of the next device capture. -->
+<!-- Regenerate with make dikciz-permission-docs from installed discovery. The launcher.read/launcher.edit/launcher.safeMode bundles and launcher-management/T1b foundations command sections were hand-edited in generator format ahead of the next device capture. -->
 
 Every current remote grant is listed below. Grant IDs are exact and case-sensitive. Existing named grants remain compatible; command grants add explicit operation/action/resource access. HTTP, WebSocket and MCP share discovery and enforcement. Android permissions are separate. See [token setup](remote-access-tokens.md) and the [developer manual](developer-manual.md).
 
@@ -69,6 +69,7 @@ Basic device/control/authentication status, self access information and packaged
 | [accessibilityAction](#accessibilityaction) | [dikciz_accessibility_action](command-reference.md#dikciz_accessibility_action) |
 | [accessibilitySnapshot](#accessibilitysnapshot) | [dikciz_accessibility_snapshot](command-reference.md#dikciz_accessibility_snapshot) |
 | [activityCancel](#activitycancel) | [dikciz_activity_cancel](command-reference.md#dikciz_activity_cancel) |
+| [activityConfigure](#activityconfigure) | [dikciz_activity_configure](command-reference.md#dikciz_activity_configure) |
 | [activityRead](#activityread) | [dikciz_activity_read](command-reference.md#dikciz_activity_read) |
 | [addWidget](#addwidget) | [dikciz_add_widget](command-reference.md#dikciz_add_widget) |
 | [androidApiCallback](#androidapicallback) | [dikciz_android_api_callback](command-reference.md#dikciz_android_api_callback) |
@@ -115,10 +116,12 @@ Basic device/control/authentication status, self access information and packaged
 | [cameraCapture](#cameracapture) | [dikciz_camera_capture](command-reference.md#dikciz_camera_capture) |
 | [cameraList](#cameralist) | [dikciz_camera_list](command-reference.md#dikciz_camera_list) |
 | [cameraVideoRecord](#cameravideorecord) | [dikciz_camera_video_record](command-reference.md#dikciz_camera_video_record) |
+| [capabilities](#capabilities) | [dikciz_capabilities](command-reference.md#dikciz_capabilities) |
 | [clipboardGet](#clipboardget) | [dikciz_clipboard_get](command-reference.md#dikciz_clipboard_get) |
 | [clipboardSet](#clipboardset) | [dikciz_clipboard_set](command-reference.md#dikciz_clipboard_set) |
 | [chromeGet](#chromeget) | [dikciz_chrome_get](command-reference.md#dikciz_chrome_get) |
 | [chromeSet](#chromeset) | [dikciz_chrome_set](command-reference.md#dikciz_chrome_set) |
+| [configDiff](#configdiff) | [dikciz_config_diff](command-reference.md#dikciz_config_diff) |
 | [configGet](#configget) | [dikciz_config_get](command-reference.md#dikciz_config_get) |
 | [configReplace](#configreplace) | [dikciz_config_replace](command-reference.md#dikciz_config_replace) |
 | [configSeed](#configseed) | [dikciz_config_seed](command-reference.md#dikciz_config_seed) |
@@ -188,6 +191,8 @@ Basic device/control/authentication status, self access information and packaged
 | [journeyDelete](#journeydelete) | [dikciz_journey_delete](command-reference.md#dikciz_journey_delete) |
 | [journeyRead](#journeyread) | [dikciz_journey_read](command-reference.md#dikciz_journey_read) |
 | [journeysList](#journeyslist) | [dikciz_journeys_list](command-reference.md#dikciz_journeys_list) |
+| [keepAwake](#keepawake) | [dikciz_keep_awake](command-reference.md#dikciz_keep_awake) |
+| [keepAwakeRelease](#keepawakerelease) | [dikciz_keep_awake_release](command-reference.md#dikciz_keep_awake_release) |
 | [launchApp](#launchapp) | [dikciz_launch_app](command-reference.md#dikciz_launch_app) |
 | [launcherCatalogue](#launchercatalogue) | [dikciz_launcher_catalogue](command-reference.md#dikciz_launcher_catalogue) |
 | [launcherHandoff](#launcherhandoff) | [dikciz_launcher_handoff](command-reference.md#dikciz_launcher_handoff) |
@@ -213,6 +218,7 @@ Basic device/control/authentication status, self access information and packaged
 | [openAutomationSetup](#openautomationsetup) | [dikciz_open_automation_setup](command-reference.md#dikciz_open_automation_setup) |
 | [packageInfo](#packageinfo) | [dikciz_package_info](command-reference.md#dikciz_package_info) |
 | [pageManage](#pagemanage) | [dikciz_page_manage](command-reference.md#dikciz_page_manage) |
+| [presenceGet](#presenceget) | [dikciz_presence_get](command-reference.md#dikciz_presence_get) |
 | [providerCatalogue](#providercatalogue) | [dikciz_provider_catalogue](command-reference.md#dikciz_provider_catalogue) |
 | [providerManage](#providermanage) | [dikciz_provider_manage](command-reference.md#dikciz_provider_manage) |
 | [remoteAccessInfo](#remoteaccessinfo) | [dikciz_remote_access_info](command-reference.md#dikciz_remote_access_info) |
@@ -271,17 +277,23 @@ Basic device/control/authentication status, self access information and packaged
 | [speechStreamsList](#speechstreamslist) | [dikciz_speech_streams_list](command-reference.md#dikciz_speech_streams_list) |
 | [speechSynthesize](#speechsynthesize) | [dikciz_speech_synthesize](command-reference.md#dikciz_speech_synthesize) |
 | [speechVoices](#speechvoices) | [dikciz_speech_voices](command-reference.md#dikciz_speech_voices) |
+| [stateDiff](#statediff) | [dikciz_state_diff](command-reference.md#dikciz_state_diff) |
+| [stateSnapshot](#statesnapshot) | [dikciz_state_snapshot](command-reference.md#dikciz_state_snapshot) |
 | [systemSetting](#systemsetting) | [dikciz_system_setting](command-reference.md#dikciz_system_setting) |
 | [tap](#tap) | [dikciz_tap](command-reference.md#dikciz_tap) |
 | [themeApply](#themeapply) | [dikciz_theme_apply](command-reference.md#dikciz_theme_apply) |
 | [torchControl](#torchcontrol) | [dikciz_torch_control](command-reference.md#dikciz_torch_control) |
 | [uiDump](#uidump) | [dikciz_ui_dump](command-reference.md#dikciz_ui_dump) |
+| [undoApply](#undoapply) | [dikciz_undo_apply](command-reference.md#dikciz_undo_apply) |
+| [undoList](#undolist) | [dikciz_undo_list](command-reference.md#dikciz_undo_list) |
+| [undoPreview](#undopreview) | [dikciz_undo_preview](command-reference.md#dikciz_undo_preview) |
 | [usbDevices](#usbdevices) | [dikciz_usb_devices](command-reference.md#dikciz_usb_devices) |
 | [usbRequestAccess](#usbrequestaccess) | [dikciz_usb_request_access](command-reference.md#dikciz_usb_request_access) |
 | [usbTransfer](#usbtransfer) | [dikciz_usb_transfer](command-reference.md#dikciz_usb_transfer) |
 | [ussdRequest](#ussdrequest) | [dikciz_ussd_request](command-reference.md#dikciz_ussd_request) |
 | [vibrationControl](#vibrationcontrol) | [dikciz_vibration_control](command-reference.md#dikciz_vibration_control) |
 | [waitFor](#waitfor) | [dikciz_wait_for](command-reference.md#dikciz_wait_for) |
+| [wake](#wake) | [dikciz_wake](command-reference.md#dikciz_wake) |
 | [widgetGet](#widgetget) | [dikciz_widget_get](command-reference.md#dikciz_widget_get) |
 | [widgetManage](#widgetmanage) | [dikciz_widget_manage](command-reference.md#dikciz_widget_manage) |
 | [widgetMove](#widgetmove) | [dikciz_widget_move](command-reference.md#dikciz_widget_move) |
@@ -337,9 +349,19 @@ MCP: [`dikciz_activity_cancel`](command-reference.md#dikciz_activity_cancel). Th
 | --- | --- | --- |
 | `command.activityCancel` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## activityConfigure
+
+Configure audit retention (retentionDays 1..90, maximumRecords 100..100000) and optionally rotate audit keys (new digest epoch; old chain keys retained for verification). Owner-only even for explicit-grant holders. Explicit command.activityConfigure grant only. Owner-only in the handler even when a scoped token or script holds the explicit grant.
+
+MCP: [`dikciz_activity_configure`](command-reference.md#dikciz_activity_configure). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.activityConfigure` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## activityRead
 
-Read persistent command metadata without arguments or payloads. Requires the matching explicit operation grant for scoped remote clients. Includes actor, request ID, duration and completed/rejected/failed/interrupted/running state. Interrupted outcomes may be unknown. Seven-day retention and bounded pagination.
+Read persistent command metadata without arguments or payloads, joined with audit fields (argumentsDigest, digestEpoch, authorizedBy, parentActivityId, seq/prevHash/rowHash, auditKind) when available. Filters: actor, outcome, command, since/until epoch milliseconds, mutatingOnly. Denied attempts coalesce per minute window into chained summaries plus live aggregates flagged unfinalised. Every response carries the audit chain head and prune checkpoint; verifyChain=true verifies the returned page plus checkpoint continuity. Retention is configurable with activityConfigure (default 7 days / 10000 records). Requires the matching explicit operation grant for scoped remote clients.
 
 MCP: [`dikciz_activity_read`](command-reference.md#dikciz_activity_read). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -695,7 +717,7 @@ MCP: [`dikciz_backup_preview`](command-reference.md#dikciz_backup_preview). The 
 
 ## backupRestore
 
-Replace home from a validated preview, with rollback recovery. A legacy chat section in an older archive is ignored. Requires previewId, exact sha256 and confirm=true. Future automation remains disabled unless activateAutomation=true. Imported pending or claimed app timers always require review; active alerts and native sessions are not resumed. Remote auth and ports remain.
+Replace home from a validated preview, with rollback recovery and an undo-journal entry for the previous configuration document (partial scope: assets and custom-app runtime are not in the undo pre-image; owner allowWithoutUndo proceeds when the pre-image exceeds the journal cap). A legacy chat section in an older archive is ignored. Requires previewId, exact sha256 and confirm=true. Future automation remains disabled unless activateAutomation=true. Imported pending or claimed app timers always require review; active alerts and native sessions are not resumed. Remote auth and ports remain.
 
 MCP: [`dikciz_backup_restore`](command-reference.md#dikciz_backup_restore). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -838,25 +860,15 @@ MCP: [`dikciz_camera_video_record`](command-reference.md#dikciz_camera_video_rec
 | --- | --- | --- |
 | `command.cameraVideoRecord` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
-## clipboardGet
+## capabilities
 
-Read clipboard text while Android permits the calling app to access it. Background restrictions return available=false.
+Discover what this build can do, what is blocked and by what, and what the caller may use: build identity, caller grants, feature registry with state/blockedBy/tools, and (owner only) transports, device access, bridges, limits and audit chain head. Scoped callers receive a fail-closed allowlisted view: only their own caller block, features whose tools they can call, and blockers for those features. Explicit command.capabilities grant only; not a base tool. Explicit grant only; not a baseline tool and in no bundle. The result is built from a per-actor field allowlist: scoped callers never see transports, bridges, audit counters or other actors.
 
-MCP: [`dikciz_clipboard_get`](command-reference.md#dikciz_clipboard_get). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.clipboardGet` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
-## clipboardSet
-
-Set plain clipboard text through ClipboardManager.
-
-MCP: [`dikciz_clipboard_set`](command-reference.md#dikciz_clipboard_set). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+MCP: [`dikciz_capabilities`](command-reference.md#dikciz_capabilities). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
-| `command.clipboardSet` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.capabilities` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## chromeGet
 
@@ -881,6 +893,36 @@ Also covered by launcher.edit.v2; launcher.edit does not include it. Sensitive o
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.chromeSet` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## clipboardGet
+
+Read clipboard text while Android permits the calling app to access it. Background restrictions return available=false.
+
+MCP: [`dikciz_clipboard_get`](command-reference.md#dikciz_clipboard_get). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.clipboardGet` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## clipboardSet
+
+Set plain clipboard text through ClipboardManager.
+
+MCP: [`dikciz_clipboard_set`](command-reference.md#dikciz_clipboard_set). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.clipboardSet` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## configDiff
+
+Diff configuration documents by stable ID (pages/widgets/scripts/automation matched by ID, so moves read as moves). from defaults to current; fromRevision resolves a retained undo pre-image; to defaults to current. An invalid to document returns valid=false with the validation error instead of throwing. Script/HTML sources diff as hash+line counts unless includeSource and the caller is owner or holds configGet. Explicit command.configDiff grant only; never part of launcher.read. Explicit grant only; never part of launcher.read. Source text is included only for the owner or a configGet holder who asks.
+
+MCP: [`dikciz_config_diff`](command-reference.md#dikciz_config_diff). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.configDiff` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## configGet
 
@@ -1095,6 +1137,16 @@ MCP: [`dikciz_custom_app_schedule`](command-reference.md#dikciz_custom_app_sched
 | `command.customAppSchedule.action.cancel` | action=cancel | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.customAppSchedule.action.cancelAll` | action=cancelAll | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## customAppsList
+
+List installed editable Frecency apps. Follow hasMore; disabled apps cannot execute background code. Apps are independent of Android APKs.
+
+MCP: [`dikciz_custom_apps_list`](command-reference.md#dikciz_custom_apps_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.customAppsList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## customAppState
 
 Read or atomically replace app state.json. replace requires state. Backends and UI share this state. Script patchState actions merge keys. Use customAppRead for a read-only agent. App bindings default to their own appId and may explicitly address another app.
@@ -1106,16 +1158,6 @@ MCP: [`dikciz_custom_app_state`](command-reference.md#dikciz_custom_app_state). 
 | `command.customAppState` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.customAppState.action.read` | action=read | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.customAppState.action.replace` | action=replace | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
-## customAppsList
-
-List installed editable Frecency apps. Follow hasMore; disabled apps cannot execute background code. Apps are independent of Android APKs.
-
-MCP: [`dikciz_custom_apps_list`](command-reference.md#dikciz_custom_apps_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.customAppsList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## deviceConnectionClose
 
@@ -1650,6 +1692,16 @@ MCP: [`dikciz_image_stream_read`](command-reference.md#dikciz_image_stream_read)
 | --- | --- | --- |
 | `command.imageStreamRead` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## imageStreamsList
+
+List retained visual stream metadata without frame payloads.
+
+MCP: [`dikciz_image_streams_list`](command-reference.md#dikciz_image_streams_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.imageStreamsList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## imageStreamStart
 
 Start bounded camera JPEG preview or Accessibility display frames with an owner Stop notification. Requires source camera/display and foreground startup. A persistent camera session is reused; display follows Android screenshot limits and secure-window restrictions. Poll imageStreamRead for actual frames/errors. Requires the matching explicit operation grant for scoped remote clients.
@@ -1672,16 +1724,6 @@ MCP: [`dikciz_image_stream_stop`](command-reference.md#dikciz_image_stream_stop)
 | --- | --- | --- |
 | `command.imageStreamStop` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
-## imageStreamsList
-
-List retained visual stream metadata without frame payloads.
-
-MCP: [`dikciz_image_streams_list`](command-reference.md#dikciz_image_streams_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.imageStreamsList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
 ## intent
 
 Dispatch an Android activity or broadcast intent using the launcher app's permissions.
@@ -1702,6 +1744,16 @@ MCP: [`dikciz_job_cancel`](command-reference.md#dikciz_job_cancel). The linked r
 | --- | --- | --- |
 | `command.jobCancel` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## jobsList
+
+List retained job metadata newest first. Includes queued/running/completed/failed/cancelled/interrupted state and cancellation requests; results are read separately with jobStatus.
+
+MCP: [`dikciz_jobs_list`](command-reference.md#dikciz_jobs_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.jobsList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## jobStart
 
 Persist and run one ordinary Frecency command asynchronously. Required idempotencyKey prevents duplicate submissions. Results survive disconnect and process death; interrupted work is never replayed automatically. Poll jobStatus for the original complete response including permission recovery. Jobs cannot start other jobs or change remote authentication.
@@ -1721,16 +1773,6 @@ MCP: [`dikciz_job_status`](command-reference.md#dikciz_job_status). The linked r
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.jobStatus` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
-## jobsList
-
-List retained job metadata newest first. Includes queued/running/completed/failed/cancelled/interrupted state and cancellation requests; results are read separately with jobStatus.
-
-MCP: [`dikciz_jobs_list`](command-reference.md#dikciz_jobs_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.jobsList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## journeyControl
 
@@ -1773,6 +1815,26 @@ MCP: [`dikciz_journeys_list`](command-reference.md#dikciz_journeys_list). The li
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.journeysList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## keepAwake
+
+Hold a bounded keep-awake lease (max 1800 seconds, per-actor cap, visible notification, auto-expire, cleared on restart). Pass leaseId to renew your own lease. Explicit command.keepAwake grant only. Bounded lease with a visible ongoing notification; leases never survive process death.
+
+MCP: [`dikciz_keep_awake`](command-reference.md#dikciz_keep_awake). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.keepAwake` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## keepAwakeRelease
+
+Release one of your keep-awake leases early. Explicit command.keepAwakeRelease grant only. Releases the caller own lease; the owner may release any.
+
+MCP: [`dikciz_keep_awake_release`](command-reference.md#dikciz_keep_awake_release). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.keepAwakeRelease` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## launchApp
 
@@ -1902,6 +1964,16 @@ MCP: [`dikciz_microphone_stream_read`](command-reference.md#dikciz_microphone_st
 | --- | --- | --- |
 | `command.microphoneStreamRead` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## microphoneStreamsList
+
+Page process-owned microphone-stream metadata without returning audio. Follow hasMore. Process death loses these records.
+
+MCP: [`dikciz_microphone_streams_list`](command-reference.md#dikciz_microphone_streams_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.microphoneStreamsList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## microphoneStreamStart
 
 Start actual microphone PCM16 little-endian capture with a dedicated Android foreground service and Stop notification. Start requires foreground eligibility and microphone access; recording can continue in the background. Replay survives client disconnect, not process death. Microphone ownership is shared with recording, recognition and video. No cellular call audio.
@@ -1921,16 +1993,6 @@ MCP: [`dikciz_microphone_stream_stop`](command-reference.md#dikciz_microphone_st
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.microphoneStreamStop` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
-## microphoneStreamsList
-
-Page process-owned microphone-stream metadata without returning audio. Follow hasMore. Process death loses these records.
-
-MCP: [`dikciz_microphone_streams_list`](command-reference.md#dikciz_microphone_streams_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.microphoneStreamsList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## nativeDataStatus
 
@@ -2047,6 +2109,16 @@ MCP: [`dikciz_page_manage`](command-reference.md#dikciz_page_manage). The linked
 | `command.pageManage.action.move` | action=move | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.pageManage.action.lock` | action=lock | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.pageManage.action.setHome` | action=setHome | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## presenceGet
+
+Read screen/keyguard/user-present state and a heuristic phone-in-hand signal (inHand/onSurface/unknown with confidence and the signals used; never certainty). Sampling is on demand over a short sensor window, not continuous monitoring. Explicit command.presenceGet grant only; not widget-safe. Keep-awake leases are filtered to the caller unless owner.
+
+MCP: [`dikciz_presence_get`](command-reference.md#dikciz_presence_get). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.presenceGet` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## providerCatalogue
 
@@ -2364,6 +2436,16 @@ MCP: [`dikciz_shell_session_read`](command-reference.md#dikciz_shell_session_rea
 | --- | --- | --- |
 | `command.shellSessionRead` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## shellSessionsList
+
+List process-owned active and retained terminal shell sessions, newest first, without output contents.
+
+MCP: [`dikciz_shell_sessions_list`](command-reference.md#dikciz_shell_sessions_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.shellSessionsList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## shellSessionStart
 
 Start a process-owned shell session using the existing shell-stream runner. Read incremental events from any ordinary binding, including HTML/Lua, after transport disconnects. root defaults true; use false for the app sandbox. Output history is bounded and gaps are explicit. Sessions end with the app process.
@@ -2383,16 +2465,6 @@ MCP: [`dikciz_shell_session_stop`](command-reference.md#dikciz_shell_session_sto
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.shellSessionStop` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
-## shellSessionsList
-
-List process-owned active and retained terminal shell sessions, newest first, without output contents.
-
-MCP: [`dikciz_shell_sessions_list`](command-reference.md#dikciz_shell_sessions_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.shellSessionsList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## shellStream
 
@@ -2604,6 +2676,16 @@ MCP: [`dikciz_speech_stream_read`](command-reference.md#dikciz_speech_stream_rea
 | --- | --- | --- |
 | `command.speechStreamRead` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## speechStreamsList
+
+List at most four retained speech streams without transcript payloads.
+
+MCP: [`dikciz_speech_streams_list`](command-reference.md#dikciz_speech_streams_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.speechStreamsList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## speechStreamStart
 
 Start foreground microphone speech recognition with partial-result replay. Requires Android microphone access and a recognition provider. Accepted is not recognized; read state/events. Provider may emit only a final result. No automatic fallback from onDevice to system.
@@ -2626,16 +2708,6 @@ MCP: [`dikciz_speech_stream_stop`](command-reference.md#dikciz_speech_stream_sto
 | --- | --- | --- |
 | `command.speechStreamStop` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
-## speechStreamsList
-
-List at most four retained speech streams without transcript payloads.
-
-MCP: [`dikciz_speech_streams_list`](command-reference.md#dikciz_speech_streams_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.speechStreamsList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
 ## speechSynthesize
 
 Synthesize text into a saved WAV audio file without playing it. Shares voice, language, rate, pitch, timeout and cancellation with speechSpeak. Read the saved path through fileRead/download.
@@ -2655,6 +2727,26 @@ MCP: [`dikciz_speech_voices`](command-reference.md#dikciz_speech_voices). The li
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.speechVoices` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## stateDiff
+
+Diff two of your state snapshots (fromId/toId) or two client-supplied documents (from/to, each capped at 256 KiB). Stored snapshots are re-filtered under your current authority before diffing. Output is capped and reports truncated plus per-cap counts. Explicit command.stateDiff grant only. Stored snapshots resolve only for their owning actor (owner excepted); another actor snapshot ID reads as not found.
+
+MCP: [`dikciz_state_diff`](command-reference.md#dikciz_state_diff). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.stateDiff` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## stateSnapshot
+
+Capture a bounded, actor-bound state snapshot (device, launcher, foreground, notifications counts, apps) filtered by the caller's authority at capture time and re-filtered on read. Returns snapshotId and the captured sections; pass baselineId to also diff against an earlier snapshot of yours. Stored privately, capped and expiring. Explicit command.stateSnapshot grant only. Sections are filtered at capture and again at read against the caller grants; snapshots are actor-bound.
+
+MCP: [`dikciz_state_snapshot`](command-reference.md#dikciz_state_snapshot). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.stateSnapshot` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## systemSetting
 
@@ -2726,6 +2818,36 @@ MCP: [`dikciz_ui_dump`](command-reference.md#dikciz_ui_dump). The linked referen
 | --- | --- | --- |
 | `command.uiDump` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## undoApply
+
+Apply one undo entry. Requires confirm=true and expectedCurrentRevision (mandatory CAS: the structural revision you previewed against). The undo is itself journaled, so it can be undone. Restoring scripts/automation/unknown namespaces requires owner or config authority. Restored units stay inactive unless already pinned. Explicit command.undoApply grant only. Mandatory expectedCurrentRevision CAS and confirm=true. Privilege-touching rollbacks need owner or config authority.
+
+MCP: [`dikciz_undo_apply`](command-reference.md#dikciz_undo_apply). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.undoApply` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## undoList
+
+List undo journal entries (metadata only, never documents). Non-owners see only their own entries; the owner sees all. Includes per-partition evicted counts so lost history is visible. Explicit command.undoList grant only. Metadata only. Non-owners see only their own entries.
+
+MCP: [`dikciz_undo_list`](command-reference.md#dikciz_undo_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.undoList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## undoPreview
+
+Preview restoring one undo entry: structural config diff from current to the pre-image, appliesCleanly/diverged, and the partial-scope notes (runtime state, provider bindings, assets and activations are not restored). Explicit command.undoPreview grant only. Non-owners preview only their own entries; source inclusion needs owner or configGet authority.
+
+MCP: [`dikciz_undo_preview`](command-reference.md#dikciz_undo_preview). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.undoPreview` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## usbDevices
 
 List attached USB host devices and per-device access. Does not request USB permission or transfer bytes.
@@ -2793,6 +2915,16 @@ MCP: [`dikciz_wait_for`](command-reference.md#dikciz_wait_for). The linked refer
 | --- | --- | --- |
 | `command.waitFor` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## wake
+
+Wake the screen with a bounded wake lease and report screen_on only when verified, otherwise wake_requested. Rate-limited. Explicit command.wake grant only. Rate-limited; the reason text is not stored in the audit digest.
+
+MCP: [`dikciz_wake`](command-reference.md#dikciz_wake). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.wake` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## widgetGet
 
 Read one widget by its stable H/V widget address.
@@ -2836,6 +2968,16 @@ MCP: [`dikciz_widget_resize`](command-reference.md#dikciz_widget_resize). The li
 | --- | --- | --- |
 | `command.widgetResize` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## wifiConnectionsList
+
+List retained local network/hotspot requests with pagination. Hotspot credentials require full owner access or this explicit command grant.
+
+MCP: [`dikciz_wifi_connections_list`](command-reference.md#dikciz_wifi_connections_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.wifiConnectionsList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## wifiConnectionStart
 
 Request an owner-approved local-only Wi-Fi connection and retain its callback. Android may reject or time out. Poll wifiConnectionStatus. A returned networkHandle identifies this process-scoped network; the phone's default internet route is not changed. Start with Frecency foreground.
@@ -2868,16 +3010,6 @@ MCP: [`dikciz_wifi_connection_stop`](command-reference.md#dikciz_wifi_connection
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.wifiConnectionStop` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
-## wifiConnectionsList
-
-List retained local network/hotspot requests with pagination. Hotspot credentials require full owner access or this explicit command grant.
-
-MCP: [`dikciz_wifi_connections_list`](command-reference.md#dikciz_wifi_connections_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.wifiConnectionsList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## wifiHotspotStart
 

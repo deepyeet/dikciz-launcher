@@ -29,7 +29,7 @@ compartments as the primary surface.
 
 ## Classification, actors, activation (T1a)
 - Every command is classified by cell `(commandType, selectorPredicate)`:
-  a total disjoint partition over all 230 command types (566 cells with
+  a total disjoint partition over all 242 command types (578 cells with
   the local `customAppMotion`/`customAppLog` cells), each with a bucket
   (data read/write split by resource domain, no umbrella grant), script
   bucket grant, HTML-widget and custom-app verdicts, safe-mode status,
@@ -156,6 +156,69 @@ compartments as the primary surface.
   save-only, strictly validated and atomically written, but nothing
   from the document is rendered, synced or executed until a normal
   restart.
+
+## Foundations (T1b)
+- Capabilities (`capabilities`, explicit `command.capabilities` only —
+  never a baseline tool, in no bundle) is built from a per-actor field
+  allowlist, not by deleting fields from an owner document. Scoped
+  callers see only their own caller block, callable features/tools and
+  their own keep-awake leases; transports, bridges, limits beyond own
+  rate/expiry, audit/denial counters and other actors are owner-only.
+- State snapshot/diff (`stateSnapshot`/`stateDiff`,
+  `DATA_READ.state`/`commandDataRead.state`): sections are filtered
+  against the caller's underlying grants at capture and again at read
+  (revocation shrinks stored views), snapshots are actor-bound
+  (another actor's ID is not-found), capped at 64 snapshots / 256 KiB /
+  24 h, and diffs are capped (200 changes, depth 8, 64 KiB encoded).
+  Notification sections carry counts only; foreground package needs
+  usage authority.
+- Config revisions are canonical-JSON SHA-256 (sorted keys by code
+  point, number normalisation, duplicate keys rejected): structural
+  revision strips script/widget runtime state and selected page, full
+  revision includes them. `configDiff` matches pages/widgets/scripts
+  by stable ID and redacts source to hashes unless the caller holds
+  config authority and asks.
+- Audit: separate private DB (`dikciz-audit.db`, operations DB stays
+  v2 for downgrade). Argument digests are HMAC-SHA256 over an
+  allowlist-inverted projection — free text, passphrases, tokens,
+  bodies, shell text and file data are excluded by construction.
+  Finalised rows form an HMAC hash chain; pruning is prefix-only with
+  a signed checkpoint in the same transaction. `authorizedBy` records
+  the deterministic granting rule (explicit > bundle > base, owner).
+  Authenticated denials coalesce per actor/type/code/minute into
+  chained summaries plus live aggregates; unauthenticated attempts
+  only increment per-transport counters and never chain. Keys are
+  generated on device, wrapped with an Android Keystore AES-GCM key
+  when available (private-file fallback is reported, not hidden);
+  `activityConfigure` (owner-only in handler) sets retention
+  (default 7 days / 10000) and rotates digest epochs.
+- Undo journal: every structural configuration save is journal-first
+  two-phase (pre-image fsynced before the tree write), with startup
+  crash recovery (committed/aborted/restore-pre-image) and a recovery
+  notice. Pre-images are structural documents, gzip-capped at 2 MiB;
+  refusal is `undo_unavailable` unless the owner passes
+  `allowWithoutUndo`. Eviction is per-actor partitioned (owner 40,
+  placed/external/system/each token 10; 100 entries / 32 MiB global,
+  non-owner evicted first) so flooding cannot erase owner history.
+  `undoApply` requires confirm plus mandatory
+  `expectedCurrentRevision` CAS, is itself journaled (redoable), and
+  privilege-touching rollbacks (scripts/automation/unknown namespaces)
+  need owner or config authority. Undo scope is the configuration
+  document only: runtime state resets, provider bindings, assets,
+  activations and security policy are reported, never silently
+  claimed restored. Existing structural commands accept optional CAS;
+  making it mandatory there is a separate breaking-change decision.
+- Presence/wake (`presenceGet` `DATA_READ.presence`, `wake`/
+  `keepAwake`/`keepAwakeRelease` `DEVICE_CONTROL.wake`/
+  `commandWake`): in-hand is an on-demand heuristic with reported
+  confidence, never certainty, and no always-on sensor monitoring.
+  Wake is rate-limited (6/min); keep-awake leases are bounded
+  (1800 s, 4 per actor, 16 global), visibly notified, actor-filtered,
+  and never resurrect after process death. No new Android
+  permissions; merged total stays 21.
+- No new token bundles and no silent bundle expansion: all twelve
+  T1b commands are explicit `command.*` grants (config diff/undo ride
+  the existing CONFIG bucket, activityConfigure the AUDIT bucket).
 
 ## Bundled defaults
 - Starter home: one page, quick-apps search + most-used-apps.

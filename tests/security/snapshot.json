@@ -366,6 +366,19 @@
    "customAppAllowed": false,
    "policyFamily": "audit",
    "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAudit",
+   "type": "activityConfigure",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "AUDIT",
+   "customAppAllowed": false,
+   "policyFamily": "audit",
+   "predicate": "",
    "readOnly": true,
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
@@ -1415,6 +1428,19 @@
    "widgetAllowed": false
   },
   {
+   "bucket": "CAPABILITIES",
+   "customAppAllowed": false,
+   "policyFamily": "capabilities",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandCapabilities",
+   "type": "capabilities",
+   "widgetAllowed": false
+  },
+  {
    "bucket": "CLIPBOARD",
    "customAppAllowed": false,
    "policyFamily": "clipboard",
@@ -1464,6 +1490,19 @@
    "schemaFilterClass": "standard",
    "scriptGrant": "commandLauncherChrome",
    "type": "chromeSet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "CONFIG",
+   "customAppAllowed": false,
+   "policyFamily": "config",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandConfig",
+   "type": "configDiff",
    "widgetAllowed": false
   },
   {
@@ -4613,6 +4652,32 @@
    "widgetAllowed": false
   },
   {
+   "bucket": "DEVICE_CONTROL.wake",
+   "customAppAllowed": false,
+   "policyFamily": "device_control",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandWake",
+   "type": "keepAwake",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DEVICE_CONTROL.wake",
+   "customAppAllowed": false,
+   "policyFamily": "device_control",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandWake",
+   "type": "keepAwakeRelease",
+   "widgetAllowed": false
+  },
+  {
    "bucket": "APPS",
    "customAppAllowed": true,
    "policyFamily": "apps",
@@ -5403,6 +5468,19 @@
    "schemaFilterClass": "standard",
    "scriptGrant": "commandLauncher",
    "type": "pageManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_READ.presence",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.presence",
+   "type": "presenceGet",
    "widgetAllowed": false
   },
   {
@@ -6732,6 +6810,32 @@
    "widgetAllowed": true
   },
   {
+   "bucket": "DATA_READ.state",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.state",
+   "type": "stateDiff",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_READ.state",
+   "customAppAllowed": false,
+   "policyFamily": "dataRead",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.state",
+   "type": "stateSnapshot",
+   "widgetAllowed": false
+  },
+  {
    "bucket": "DATA_READ.deviceTelemetry",
    "customAppAllowed": true,
    "policyFamily": "dataRead",
@@ -6940,6 +7044,45 @@
    "widgetAllowed": false
   },
   {
+   "bucket": "CONFIG",
+   "customAppAllowed": false,
+   "policyFamily": "config",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandConfig",
+   "type": "undoApply",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "CONFIG",
+   "customAppAllowed": false,
+   "policyFamily": "config",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandConfig",
+   "type": "undoList",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "CONFIG",
+   "customAppAllowed": false,
+   "policyFamily": "config",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandConfig",
+   "type": "undoPreview",
+   "widgetAllowed": false
+  },
+  {
    "bucket": "DATA_READ.deviceTelemetry",
    "customAppAllowed": false,
    "policyFamily": "dataRead",
@@ -7080,6 +7223,19 @@
    "schemaFilterClass": "standard",
    "scriptGrant": "commandUiControl",
    "type": "waitFor",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DEVICE_CONTROL.wake",
+   "customAppAllowed": false,
+   "policyFamily": "device_control",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandWake",
+   "type": "wake",
    "widgetAllowed": false
   },
   {
@@ -7669,6 +7825,9 @@
   "activityCancel": [
    "command.activityCancel"
   ],
+  "activityConfigure": [
+   "command.activityConfigure"
+  ],
   "activityRead": [
    "command.activityRead"
   ],
@@ -7848,6 +8007,9 @@
   "cameraVideoRecord": [
    "command.cameraVideoRecord"
   ],
+  "capabilities": [
+   "command.capabilities"
+  ],
   "chromeGet": [
    "command.chromeGet"
   ],
@@ -7859,6 +8021,9 @@
   ],
   "clipboardSet": [
    "command.clipboardSet"
+  ],
+  "configDiff": [
+   "command.configDiff"
   ],
   "configGet": [
    "command.configGet"
@@ -8269,6 +8434,12 @@
   "journeysList": [
    "command.journeysList"
   ],
+  "keepAwake": [
+   "command.keepAwake"
+  ],
+  "keepAwakeRelease": [
+   "command.keepAwakeRelease"
+  ],
   "launchApp": [
    "command.launchApp"
   ],
@@ -8363,6 +8534,9 @@
    "command.pageManage.action.move",
    "command.pageManage.action.rename",
    "command.pageManage.action.setHome"
+  ],
+  "presenceGet": [
+   "command.presenceGet"
   ],
   "providerCatalogue": [
    "command.providerCatalogue"
@@ -8566,6 +8740,12 @@
   "speechVoices": [
    "command.speechVoices"
   ],
+  "stateDiff": [
+   "command.stateDiff"
+  ],
+  "stateSnapshot": [
+   "command.stateSnapshot"
+  ],
   "systemSetting": [
    "command.systemSetting",
    "command.systemSetting.action.get",
@@ -8601,6 +8781,15 @@
   "uiDump": [
    "command.uiDump"
   ],
+  "undoApply": [
+   "command.undoApply"
+  ],
+  "undoList": [
+   "command.undoList"
+  ],
+  "undoPreview": [
+   "command.undoPreview"
+  ],
   "usbDevices": [
    "command.usbDevices"
   ],
@@ -8625,6 +8814,9 @@
   ],
   "waitFor": [
    "command.waitFor"
+  ],
+  "wake": [
+   "command.wake"
   ],
   "widgetGet": [
    "command.widgetGet"
@@ -10186,6 +10378,32 @@
    ],
    "type": "object"
   },
+  "dikciz_activity_configure": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "maximumRecords": {
+     "maximum": 100000,
+     "minimum": 100,
+     "type": "integer"
+    },
+    "retentionDays": {
+     "maximum": 90,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "rotateAuditKeys": {
+     "default": false,
+     "type": "boolean"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
   "dikciz_activity_read": {
    "additionalProperties": false,
    "properties": {
@@ -10197,6 +10415,10 @@
      "default": false,
      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
      "type": "boolean"
+    },
+    "command": {
+     "maxLength": 64,
+     "type": "string"
     },
     "limit": {
      "maximum": 200,
@@ -10215,6 +10437,18 @@
     "outcome": {
      "maxLength": 32,
      "type": "string"
+    },
+    "since": {
+     "minimum": 0,
+     "type": "integer"
+    },
+    "until": {
+     "minimum": 0,
+     "type": "integer"
+    },
+    "verifyChain": {
+     "default": false,
+     "type": "boolean"
     }
    },
    "required": [],
@@ -11641,6 +11875,10 @@
      "default": false,
      "type": "boolean"
     },
+    "allowWithoutUndo": {
+     "default": false,
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
@@ -12108,6 +12346,18 @@
    "required": [],
    "type": "object"
   },
+  "dikciz_capabilities": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
   "dikciz_chrome_get": {
    "additionalProperties": false,
    "properties": {
@@ -12174,7 +12424,7 @@
      "type": "string"
     },
     "pageIndicatorMode": {
-     "description": "Page rail mode: auto, compact (default), overlay, autoHide or hidden.",
+     "description": "Page rail mode: auto, compact, overlay, autoHide (default, floating overlay that fades after page changes and takes no layout space) or hidden. Both axes use the same mode; a rail appears only when its axis has at least two pages.",
      "maxLength": 32,
      "type": "string"
     }
@@ -12212,6 +12462,32 @@
    ],
    "type": "object"
   },
+  "dikciz_config_diff": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "from": {
+     "type": "object"
+    },
+    "fromRevision": {
+     "maxLength": 80,
+     "type": "string"
+    },
+    "includeSource": {
+     "default": false,
+     "type": "boolean"
+    },
+    "to": {
+     "type": "object"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
   "dikciz_config_get": {
    "additionalProperties": false,
    "properties": {
@@ -12226,6 +12502,10 @@
   "dikciz_config_replace": {
    "additionalProperties": false,
    "properties": {
+    "allowWithoutUndo": {
+     "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -12234,6 +12514,11 @@
     "config": {
      "description": "Complete Frecency configuration document.",
      "type": "object"
+    },
+    "expectedCurrentRevision": {
+     "description": "Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict.",
+     "maxLength": 80,
+     "type": "string"
     }
    },
    "required": [
@@ -12244,10 +12529,19 @@
   "dikciz_config_reset": {
    "additionalProperties": false,
    "properties": {
+    "allowWithoutUndo": {
+     "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
      "type": "boolean"
+    },
+    "expectedCurrentRevision": {
+     "description": "Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict.",
+     "maxLength": 80,
+     "type": "string"
     }
    },
    "type": "object"
@@ -12255,6 +12549,10 @@
   "dikciz_config_seed": {
    "additionalProperties": false,
    "properties": {
+    "allowWithoutUndo": {
+     "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -12263,6 +12561,11 @@
     "config": {
      "description": "Complete Frecency configuration document.",
      "type": "object"
+    },
+    "expectedCurrentRevision": {
+     "description": "Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict.",
+     "maxLength": 80,
+     "type": "string"
     }
    },
    "required": [
@@ -14611,6 +14914,51 @@
    "required": [],
    "type": "object"
   },
+  "dikciz_keep_awake": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "leaseId": {
+     "description": "Existing lease to renew.",
+     "maxLength": 36,
+     "type": "string"
+    },
+    "leaseSeconds": {
+     "default": 300,
+     "maximum": 1800,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "reason": {
+     "maxLength": 120,
+     "type": "string"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_keep_awake_release": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "leaseId": {
+     "maxLength": 36,
+     "type": "string"
+    }
+   },
+   "required": [
+    "leaseId"
+   ],
+   "type": "object"
+  },
   "dikciz_launch_app": {
    "additionalProperties": false,
    "properties": {
@@ -15291,6 +15639,18 @@
    "required": [
     "action"
    ],
+   "type": "object"
+  },
+  "dikciz_presence_get": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
    "type": "object"
   },
   "dikciz_provider_catalogue": {
@@ -16877,6 +17237,59 @@
    "required": [],
    "type": "object"
   },
+  "dikciz_state_diff": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "from": {
+     "type": "object"
+    },
+    "fromId": {
+     "maxLength": 36,
+     "type": "string"
+    },
+    "to": {
+     "type": "object"
+    },
+    "toId": {
+     "maxLength": 36,
+     "type": "string"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_state_snapshot": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "baselineId": {
+     "description": "Earlier snapshotId of yours to diff against.",
+     "maxLength": 36,
+     "type": "string"
+    },
+    "sections": {
+     "description": "Subset of device, launcher, foreground, notifications, apps.",
+     "items": {
+      "maxLength": 32,
+      "type": "string"
+     },
+     "maxItems": 5,
+     "type": "array",
+     "uniqueItems": true
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
   "dikciz_system_setting": {
    "additionalProperties": false,
    "properties": {
@@ -17007,6 +17420,86 @@
      "type": "boolean"
     }
    },
+   "type": "object"
+  },
+  "dikciz_undo_apply": {
+   "additionalProperties": false,
+   "properties": {
+    "allowWithoutUndo": {
+     "default": false,
+     "type": "boolean"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "confirm": {
+     "default": false,
+     "type": "boolean"
+    },
+    "expectedCurrentRevision": {
+     "maxLength": 80,
+     "type": "string"
+    },
+    "undoId": {
+     "maxLength": 36,
+     "type": "string"
+    }
+   },
+   "required": [
+    "undoId",
+    "confirm",
+    "expectedCurrentRevision"
+   ],
+   "type": "object"
+  },
+  "dikciz_undo_list": {
+   "additionalProperties": false,
+   "properties": {
+    "actor": {
+     "maxLength": 80,
+     "type": "string"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "limit": {
+     "maximum": 200,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "offset": {
+     "maximum": 1000000,
+     "minimum": 0,
+     "type": "integer"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_undo_preview": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "includeSource": {
+     "default": false,
+     "type": "boolean"
+    },
+    "undoId": {
+     "maxLength": 36,
+     "type": "string"
+    }
+   },
+   "required": [
+    "undoId"
+   ],
    "type": "object"
   },
   "dikciz_usb_devices": {
@@ -17252,6 +17745,23 @@
     "semanticId",
     "timeoutMilliseconds"
    ],
+   "type": "object"
+  },
+  "dikciz_wake": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "reason": {
+     "description": "Why the screen is being woken; recorded in audit metadata summary only.",
+     "maxLength": 120,
+     "type": "string"
+    }
+   },
+   "required": [],
    "type": "object"
   },
   "dikciz_widget_get": {
