@@ -213,6 +213,13 @@
   {
    "authorities": null,
    "exported": "false",
+   "name": "org.fossify.home.dikciz.DikcizControlPlaneService",
+   "permission": null,
+   "tag": "service"
+  },
+  {
+   "authorities": null,
+   "exported": "false",
    "name": "org.fossify.home.dikciz.DikcizCustomAppService",
    "permission": null,
    "tag": "service"
