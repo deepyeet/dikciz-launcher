@@ -7,6 +7,12 @@ nav_order: 10
 
 # Changelog
 
+## [0.50.1] - 2026-12-18
+
+### Fixed
+
+- T10 review blockers. Keystore wrapping now lets the cipher generate the GCM IV (AndroidKeyStore refuses caller-supplied IVs under randomized encryption, so wrapped secrets could not be stored on device) and key generation is serialized. A `-1` packages-watch baseline (watched package not installed) now reloads instead of corrupting lifecycle state, and state is validated before it is persisted. Config-sync revision now covers the whole archive — structural configuration plus archived file hashes and custom-app install records, runtime churn excluded — and is derived from the exact snapshot inside the bundle; sync status/publish/apply CAS therefore sees theme/script/automation/assistant/app changes that leave config.json untouched. Note the revision semantics change: a base/manifest revision recorded by 0.50.0 will read as diverged/unknown until one owner-forced publish or apply re-bases it, and mixed 0.50.0/0.50.1 sync refuses rather than guessing. Sync apply no longer deadlocks against a concurrent backup (canonical backup → custom-app → configuration lock order, local CAS rechecked inside it); publish and apply recheck the remote manifest immediately before the manifest write/restore, the https manifest PUT is conditional (`If-Match`/`If-None-Match`) where the server provides a validator, and a lost folder race is reported as a conflict instead of success. Lifecycle state, folder-target files and backup checkpoint/marker/preview metadata are read through AtomicFile so a crash-leftover `.bak` recovers instead of reading as absent. Retention orders bundles by their embedded timestamp across devices and only deletes exact generated names. Dormant suspension follows token lineage: a token minted after the epoch by a pre-epoch parent suspends (and is enumerable for reaffirmation) instead of laundering the grant. No new commands, grants or Android permissions (336 tools, 27 merged permissions unchanged). See [Lifecycle](lifecycle.md).
+
 ## [0.50.0] - 2026-12-18
 
 ### Added

@@ -7,6 +7,7 @@ import android.os.Environment
 import android.util.AtomicFile
 import android.util.Base64
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URI
@@ -156,7 +157,8 @@ internal object DikcizLifecycleCommands {
         ),
         DikcizNativeCommands.Definition(
             DikcizLifecycle.TYPE_SYNC_STATUS, "dikciz_config_sync_status",
-            "Config sync state: local structural revision, base " +
+            "Config sync state: local archive revision (structural " +
+                "configuration plus archived files/app installs), base " +
                 "revision (last published/applied), remote manifest " +
                 "revision/device when readable, and relationship " +
                 "(in_sync, ahead, behind, diverged, unknown_base, " +
@@ -186,7 +188,7 @@ internal object DikcizLifecycleCommands {
         DikcizNativeCommands.Definition(
             DikcizLifecycle.TYPE_SYNC_APPLY, "dikciz_config_sync_apply",
             "Apply the remote sync bundle: verify manifest sha256 and " +
-                "staged configuration revision, mandatory CAS on " +
+                "staged archive revision, mandatory CAS on " +
                 "expectedLocalRevision and expectedRemoteRevision, " +
                 "confirm=true, then restore with rollback and undo " +
                 "journal. Destination auth/ports/private state are " +
@@ -1208,7 +1210,7 @@ internal object DikcizLifecycleCommands {
     ): JSONObject {
         val state = DikcizLifecycle.state()
         val localRevision = localRevision(context)
-        val remote = readRemoteManifest(context, state)
+        val remote = readRemoteManifest(context, state)?.manifest
         val relationship = DikcizLifecycle.syncRelationship(
             localRevision,
             state.sync.baseRevision,
@@ -1246,23 +1248,27 @@ internal object DikcizLifecycleCommands {
             .put("bundleBytes", manifest.optLong("bundleBytes"))
 
     private fun localRevision(context: Context): String =
-        HomeConfigStore(context).currentDocumentOrNull()?.let {
-            DikcizCanonicalJson.structuralRevision(it)
-        } ?: ""
+        DikcizBackups.currentArchiveRevision(context)
+
+    /** Remote manifest plus its transport validator, when any. */
+    private data class RemoteManifest(
+        val manifest: JSONObject,
+        val etag: String?,
+    )
 
     private fun readRemoteManifest(
         context: Context,
         state: DikcizLifecycle.State,
-    ): JSONObject? {
+    ): RemoteManifest? {
         if (!state.backupTarget.configured) return null
-        val bytes = readTarget(
+        val read = readTargetWithEtag(
             context, state.backupTarget,
             DikcizLifecycle.SYNC_MANIFEST_NAME,
             MAXIMUM_RESPONSE_BYTES,
             missingOk = true,
         ) ?: return null
         val manifest = try {
-            JSONObject(bytes.toString(Charsets.UTF_8))
+            JSONObject(read.first.toString(Charsets.UTF_8))
         } catch (_: Exception) {
             throw DikcizAutomationRequestException(
                 DikcizLifecycle.ERROR_SYNC_CONFLICT,
@@ -1271,8 +1277,36 @@ internal object DikcizLifecycleCommands {
             )
         }
         validateManifest(manifest)
-        return manifest
+        return RemoteManifest(manifest, read.second)
     }
+
+    /**
+     * Conditional-write headers for the manifest PUT, pure for
+     * tests: If-Match with the validator from the recheck read,
+     * or If-None-Match * when no manifest existed. A server that
+     * provides no ETag gets no header; the recheck plus
+     * post-write verification still bound the race there, and a
+     * folder target has no conditional primitive at all.
+     */
+    internal fun conditionalManifestHeaders(
+        expectedRemoteRevision: String,
+        etag: String?,
+    ): Map<String, String> = when {
+        expectedRemoteRevision.isEmpty() ->
+            mapOf("If-None-Match" to "*")
+        !etag.isNullOrEmpty() -> mapOf("If-Match" to etag)
+        else -> emptyMap()
+    }
+
+    /**
+     * Remote CAS recheck decision, pure for tests: the manifest
+     * observed at recheck time must still be the revision the
+     * caller based its CAS on.
+     */
+    internal fun remoteCasSatisfied(
+        expectedRemoteRevision: String,
+        currentRemoteRevision: String,
+    ): Boolean = expectedRemoteRevision == currentRemoteRevision
 
     private fun validateManifest(manifest: JSONObject) {
         val keys = manifest.keys().asSequence().toSet()
@@ -1331,7 +1365,8 @@ internal object DikcizLifecycleCommands {
             )
         }
         val remote = readRemoteManifest(context, state)
-        val remoteRevision = remote?.optString("revision") ?: ""
+        val remoteRevision =
+            remote?.manifest?.optString("revision") ?: ""
         val expectedRemote = request.getString("expectedRemoteRevision")
         val expectedRemoteValue =
             if (expectedRemote == "none") "" else expectedRemote
@@ -1402,16 +1437,85 @@ internal object DikcizLifecycleCommands {
             .put("bundleName", name)
             .put("bundleSha256", sha)
             .put("bundleBytes", bytes.size)
-        writeTarget(
-            context, state.backupTarget,
-            DikcizLifecycle.SYNC_MANIFEST_NAME,
-            manifest.toString().toByteArray(Charsets.UTF_8),
-        )
+        // Remote CAS recheck immediately before the manifest
+        // write: archive creation and bundle upload are slow, and
+        // another device publishing in that window must not be
+        // silently overwritten. The https PUT is conditional on
+        // the recheck validator (If-Match / If-None-Match) where
+        // the server provides one; a folder target has no
+        // conditional primitive, so there the recheck plus the
+        // post-write verification below bound the race and a
+        // lost race is reported as a conflict, never as success.
+        if (DikcizLifecycle.state().backupTarget != state.backupTarget) {
+            throw conflict(
+                "sync target changed while publishing; " +
+                    "manifest was not updated",
+                localRevision,
+                state.sync.baseRevision,
+                remoteRevision,
+            )
+        }
+        val recheck = readRemoteManifest(context, state)
+        val recheckRevision =
+            recheck?.manifest?.optString("revision") ?: ""
+        if (!remoteCasSatisfied(expectedRemoteValue, recheckRevision)) {
+            throw conflict(
+                "remote revision changed while publishing; " +
+                    "manifest was not updated",
+                localRevision,
+                state.sync.baseRevision,
+                recheckRevision,
+            )
+        }
+        try {
+            writeTarget(
+                context, state.backupTarget,
+                DikcizLifecycle.SYNC_MANIFEST_NAME,
+                manifest.toString().toByteArray(Charsets.UTF_8),
+                headers = conditionalManifestHeaders(
+                    expectedRemoteValue, recheck?.etag,
+                ),
+            )
+        } catch (exception: HttpStatusException) {
+            if (exception.status == 412) {
+                throw conflict(
+                    "remote manifest changed while publishing " +
+                        "(conditional write refused)",
+                    localRevision,
+                    state.sync.baseRevision,
+                    recheckRevision,
+                )
+            }
+            throw exception
+        }
+        // Post-write verification: if a concurrent publisher won
+        // the folder race after our recheck, the head manifest is
+        // theirs. A manifest whose parent is our revision means
+        // we published and were then superseded in order; that
+        // is success with the newer head kept. Anything else is
+        // a lost race: do not record our revision as base and do
+        // not run retention against their bundle.
+        val head = readRemoteManifest(context, state)?.manifest
+        val headRevision = head?.optString("revision") ?: ""
+        val superseded = headRevision != localRevision &&
+            head?.optString("parentRevision") == localRevision
+        if (headRevision != localRevision && !superseded) {
+            throw conflict(
+                "remote manifest was overwritten by a concurrent " +
+                    "publish; this publish did not become head",
+                localRevision,
+                state.sync.baseRevision,
+                headRevision,
+            )
+        }
+        val keep = mutableSetOf(name)
+        head?.optString("bundleName")?.takeIf { it.isNotEmpty() }
+            ?.let { keep += it }
         val deleted = applyRetention(
             context, state.backupTarget,
             DikcizLifecycle.SYNC_PREFIX,
             state.backupSchedule.retention,
-            keep = setOf(name),
+            keep = keep,
         )
         DikcizLifecycle.record { current ->
             current.copy(
@@ -1434,6 +1538,7 @@ internal object DikcizLifecycleCommands {
             .put("bundleSha256", sha)
             .put("bundleBytes", bytes.size)
             .put("retentionDeleted", JSONArray(deleted))
+            .put("supersededByRemote", superseded)
     }
 
     private fun syncApply(
@@ -1479,7 +1584,7 @@ internal object DikcizLifecycleCommands {
                 localRevision, state.sync.baseRevision, "",
             )
         }
-        val manifest = readRemoteManifest(context, state)
+        val manifest = readRemoteManifest(context, state)?.manifest
             ?: throw DikcizAutomationRequestException(
                 DikcizLifecycle.ERROR_SYNC_CONFLICT,
                 "No remote sync manifest exists at the target",
@@ -1557,16 +1662,46 @@ internal object DikcizLifecycleCommands {
         ) {
             throw DikcizAutomationRequestException(
                 DikcizLifecycle.ERROR_SYNC_CONFLICT,
-                "Staged configuration revision does not match the " +
+                "Staged archive revision does not match the " +
                     "sync manifest; nothing was applied",
             )
         }
-        // Final CAS immediately before restore, under the config
-        // lock the restore itself re-enters (synchronized is
-        // reentrant), so a concurrent edit cannot slip between
-        // the check and the replace.
-        val store = HomeConfigStore(context)
-        val restored = store.withConfigurationLock {
+        // Remote CAS recheck immediately before restore: bundle
+        // download and preview are slow, and applying a bundle
+        // the remote head has moved past would silently roll
+        // back the newer publish. The head must still name the
+        // exact revision and bundle this apply verified.
+        val head = readRemoteManifest(context, state)?.manifest
+        if (head == null ||
+            !remoteCasSatisfied(
+                remoteRevision, head.optString("revision"),
+            ) ||
+            head.optString("bundleName") != bundleName ||
+            head.optString("bundleSha256") != sha
+        ) {
+            throw conflict(
+                "remote revision changed before apply; " +
+                    "nothing was applied",
+                localRevision,
+                state.sync.baseRevision,
+                head?.optString("revision") ?: "",
+            )
+        }
+        // Final local CAS inside the restore's canonical lock
+        // order (backup -> custom-app -> configuration). Holding
+        // the configuration lock here and then taking the backup
+        // lock inside restore deadlocked against a concurrent
+        // backup create holding the backup lock and waiting for
+        // the configuration lock.
+        val restored = DikcizBackups.restorePreviewCas(
+            context,
+            preview.getString("previewId"),
+            preview.getString("sha256"),
+            activateAutomation = activate,
+            allowWithoutUndo =
+                request.optBoolean("allowWithoutUndo"),
+            actor = actor,
+        ) {
             val currentRevision = localRevision(context)
             if (currentRevision != localRevision) {
                 throw conflict(
@@ -1576,15 +1711,6 @@ internal object DikcizLifecycleCommands {
                     remoteRevision,
                 )
             }
-            DikcizBackups.restorePreview(
-                context,
-                preview.getString("previewId"),
-                preview.getString("sha256"),
-                activateAutomation = activate,
-                allowWithoutUndo =
-                    request.optBoolean("allowWithoutUndo"),
-                actor = actor,
-            )
         }
         val appliedAt = System.currentTimeMillis()
         DikcizLifecycle.record { current ->
@@ -1962,6 +2088,7 @@ internal object DikcizLifecycleCommands {
         target: DikcizLifecycle.BackupTarget,
         name: String,
         bytes: ByteArray,
+        headers: Map<String, String> = emptyMap(),
     ) {
         requireSafeName(name)
         when (target.kind) {
@@ -1994,6 +2121,7 @@ internal object DikcizLifecycleCommands {
                     username = target.username,
                     password = targetPassword(target),
                     maximumResponseBytes = MAXIMUM_RESPONSE_BYTES,
+                    headers = headers,
                     archive = true,
                 )
             }
@@ -2010,23 +2138,32 @@ internal object DikcizLifecycleCommands {
         name: String,
         maximumBytes: Int,
         missingOk: Boolean,
-    ): ByteArray? {
+    ): ByteArray? = readTargetWithEtag(
+        context, target, name, maximumBytes, missingOk,
+    )?.first
+
+    /**
+     * Target read plus the https ETag validator when the server
+     * provides one (folder targets have none). Folder files are
+     * written through AtomicFile, so they are read through it
+     * too: a crash mid-manifest-write can leave only the .bak
+     * copy, and a direct read would report the manifest missing
+     * and let a publish overwrite the real head.
+     */
+    private fun readTargetWithEtag(
+        context: Context,
+        target: DikcizLifecycle.BackupTarget,
+        name: String,
+        maximumBytes: Int,
+        missingOk: Boolean,
+    ): Pair<ByteArray, String?>? {
         requireSafeName(name)
         return when (target.kind) {
             DikcizLifecycle.TARGET_FOLDER -> {
                 val file = File(folderDirectory(context, target), name)
-                if (!file.isFile) {
-                    if (missingOk) {
-                        null
-                    } else {
-                        throw DikcizAutomationRequestException(
-                            DikcizLifecycle.ERROR_EGRESS,
-                            "Target file $name is missing",
-                        )
-                    }
-                } else {
+                for (candidate in listOf(file, File(file.path + ".bak"))) {
                     if (java.nio.file.Files.isSymbolicLink(
-                            file.toPath(),
+                            candidate.toPath(),
                         )
                     ) {
                         throw DikcizAutomationRequestException(
@@ -2035,20 +2172,25 @@ internal object DikcizLifecycleCommands {
                                 "refusing to follow it",
                         )
                     }
-                    if (file.length() > maximumBytes) {
+                }
+                try {
+                    AtomicFile(file).openRead().use { input ->
+                        readBounded(input, maximumBytes) to null
+                    }
+                } catch (_: FileNotFoundException) {
+                    if (missingOk) {
+                        null
+                    } else {
                         throw DikcizAutomationRequestException(
                             DikcizLifecycle.ERROR_EGRESS,
-                            "Target file $name exceeds size cap",
+                            "Target file $name is missing",
                         )
-                    }
-                    file.inputStream().use {
-                        readBounded(it, maximumBytes)
                     }
                 }
             }
             DikcizLifecycle.TARGET_HTTPS -> {
                 try {
-                    httpsRequest(
+                    val response = httpsRequestWithEtag(
                         method = "GET",
                         url = target.baseUrl + "/" + name,
                         username = target.username,
@@ -2056,6 +2198,7 @@ internal object DikcizLifecycleCommands {
                         maximumResponseBytes = maximumBytes,
                         archive = maximumBytes > MAXIMUM_RESPONSE_BYTES,
                     )
+                    response.bytes to response.etag
                 } catch (exception: HttpStatusException) {
                     if (missingOk && exception.status == 404) {
                         null
@@ -2152,8 +2295,19 @@ internal object DikcizLifecycleCommands {
             when (target.kind) {
                 DikcizLifecycle.TARGET_FOLDER -> {
                     val file = File(folderDirectory(context, target), name)
-                    !java.nio.file.Files.isSymbolicLink(file.toPath()) &&
-                        file.delete()
+                    val backup = File(file.path + ".bak")
+                    if (java.nio.file.Files.isSymbolicLink(file.toPath()) ||
+                        java.nio.file.Files.isSymbolicLink(backup.toPath())
+                    ) {
+                        false
+                    } else {
+                        // AtomicFile.delete also removes the .bak
+                        // copy a crashed write may have left, so
+                        // retention does not orphan it.
+                        val existed = file.isFile || backup.isFile
+                        AtomicFile(file).delete()
+                        existed && !file.exists() && !backup.exists()
+                    }
                 }
                 DikcizLifecycle.TARGET_HTTPS -> {
                     httpsRequest(
@@ -2213,12 +2367,11 @@ internal object DikcizLifecycleCommands {
         headers = mapOf("Accept" to accept),
     )
 
-    /**
-     * Bounded HTTPS request to an owner-configured URL. Redirects
-     * are followed manually, same-host https only, at most 3, and
-     * credentials are never forwarded across a redirect. Response
-     * bodies are capped; errors surface as status/class only.
-     */
+    private data class HttpsResponse(
+        val bytes: ByteArray,
+        val etag: String?,
+    )
+
     private fun httpsRequest(
         method: String,
         url: String,
@@ -2230,7 +2383,30 @@ internal object DikcizLifecycleCommands {
         maximumResponseBytes: Int,
         headers: Map<String, String> = emptyMap(),
         archive: Boolean = false,
-    ): ByteArray {
+    ): ByteArray = httpsRequestWithEtag(
+        method, url, body, contentType, username, password,
+        bearerToken, maximumResponseBytes, headers, archive,
+    ).bytes
+
+    /**
+     * Bounded HTTPS request to an owner-configured URL. Redirects
+     * are followed manually, same-host https only, at most 3, and
+     * credentials are never forwarded across a redirect. Response
+     * bodies are capped; errors surface as status/class only.
+     * The final response ETag is returned for conditional writes.
+     */
+    private fun httpsRequestWithEtag(
+        method: String,
+        url: String,
+        body: ByteArray? = null,
+        contentType: String? = null,
+        username: String = "",
+        password: String? = null,
+        bearerToken: String? = null,
+        maximumResponseBytes: Int,
+        headers: Map<String, String> = emptyMap(),
+        archive: Boolean = false,
+    ): HttpsResponse {
         var currentUrl = url
         var redirects = 0
         while (true) {
@@ -2257,6 +2433,14 @@ internal object DikcizLifecycleCommands {
                     "User-Agent", "Frecency lifecycle",
                 )
                 headers.forEach { (name, value) ->
+                    // Conditional-write validators name the exact
+                    // resource first addressed; never replay them
+                    // against a redirect target.
+                    if (redirects > 0 &&
+                        name in setOf("If-Match", "If-None-Match")
+                    ) {
+                        return@forEach
+                    }
                     connection.setRequestProperty(name, value)
                 }
                 if (redirects == 0) {
@@ -2307,9 +2491,14 @@ internal object DikcizLifecycleCommands {
                 if (status !in 200..299) {
                     throw HttpStatusException(status)
                 }
-                return connection.inputStream.use {
-                    readBounded(it, maximumResponseBytes)
-                }
+                val etag = connection.getHeaderField("ETag")
+                    ?.takeIf { it.isNotEmpty() && it.length <= 512 }
+                return HttpsResponse(
+                    connection.inputStream.use {
+                        readBounded(it, maximumResponseBytes)
+                    },
+                    etag,
+                )
             } finally {
                 connection.disconnect()
             }

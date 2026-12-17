@@ -4,11 +4,13 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileNotFoundException
+import java.io.InputStream
 import java.net.URI
 import java.security.KeyStore
 import java.security.MessageDigest
-import java.security.SecureRandom
 import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -96,7 +98,7 @@ internal object DikcizLifecycle {
     private const val VERSION = 1
     private const val KEY_ALIAS = "dikciz-lifecycle-wrap-v1"
     private val lock = Any()
-    private val RANDOM = SecureRandom()
+    private val keyLock = Any()
 
     @android.annotation.SuppressLint("StaticFieldLeak")
     @Volatile private var attachedContext: Context? = null
@@ -325,16 +327,19 @@ internal object DikcizLifecycle {
             cached = State()
             return
         }
-        if (!file.isFile) {
-            cached = State()
-            corruptReason = null
-            return
-        }
         try {
-            if (file.length() > MAXIMUM_DOCUMENT_BYTES) {
-                throw IllegalStateException("lifecycle document too large")
+            // AtomicFile read, not File.readText: a crash inside
+            // startWrite/finishWrite can leave only the .bak copy,
+            // and openRead() is the recovery path that restores it.
+            // A direct read would report "no state" and silently
+            // drop every configured target/epoch.
+            val bytes = AtomicFile(file).openRead().use { input ->
+                readBounded(input, MAXIMUM_DOCUMENT_BYTES)
             }
-            cached = parse(JSONObject(file.readText(Charsets.UTF_8)))
+            cached = parse(JSONObject(bytes.toString(Charsets.UTF_8)))
+            corruptReason = null
+        } catch (_: FileNotFoundException) {
+            cached = State()
             corruptReason = null
         } catch (exception: Exception) {
             cached = State()
@@ -342,7 +347,25 @@ internal object DikcizLifecycle {
         }
     }
 
+    /** Bounded stream read; oversize is corrupt, never truncated. */
+    internal fun readBounded(input: InputStream, maximum: Int): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            if (output.size() + count > maximum) {
+                throw IllegalStateException("document too large")
+            }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
+    }
+
     private fun saveLocked(state: State) {
+        // Never persist a state parse() would reject on reload:
+        // an unparseable file fails closed and loses everything.
+        validateState(state)
         if (inMemoryForTest) return
         val file = file() ?: return
         file.parentFile?.mkdirs()
@@ -576,8 +599,11 @@ internal object DikcizLifecycle {
                 document, "watchPackages",
                 MAXIMUM_WATCH_PACKAGES, 256,
             ),
+            // -1 is the recorded baseline for a watched package
+            // that was not installed when the watch was set.
             watchBaselines = longMap(
                 document, "watchBaselines", MAXIMUM_WATCH_PACKAGES,
+                minimum = -1,
             ),
             tokenPolicy = TokenPolicy(
                 expiryWarningDays = boundedInt(
@@ -662,6 +688,15 @@ internal object DikcizLifecycle {
         ) {
             throw IllegalStateException("duplicate watch package")
         }
+        if (state.watchBaselines.size > MAXIMUM_WATCH_PACKAGES ||
+            state.watchBaselines.values.any { it < -1 }
+        ) {
+            throw IllegalStateException("invalid watch baseline")
+        }
+        state.watchBaselines.keys.forEach { validatePackageName(it) }
+        if (state.tokenRotations.values.any { it < 0 }) {
+            throw IllegalStateException("invalid token rotation")
+        }
     }
 
     private fun boundedString(
@@ -693,11 +728,15 @@ internal object DikcizLifecycle {
         return value.toInt()
     }
 
-    private fun boundedLong(document: JSONObject, key: String): Long {
+    private fun boundedLong(
+        document: JSONObject,
+        key: String,
+        minimum: Long = 0,
+    ): Long {
         val value = document.opt(key)
         if (value !is Number ||
             value.toDouble() != value.toLong().toDouble() ||
-            value.toLong() < 0
+            value.toLong() < minimum
         ) {
             throw IllegalStateException("invalid $key")
         }
@@ -712,6 +751,7 @@ internal object DikcizLifecycle {
         document: JSONObject,
         key: String,
         maximum: Int,
+        minimum: Long = 0,
     ): Map<String, Long> {
         val value = document.optJSONObject(key)
             ?: throw IllegalStateException("invalid $key")
@@ -722,7 +762,7 @@ internal object DikcizLifecycle {
             if (name.length > 256 || name.any(Char::isISOControl)) {
                 throw IllegalStateException("invalid $key entry")
             }
-            boundedLong(value, name)
+            boundedLong(value, name, minimum)
         }
     }
 
@@ -812,11 +852,18 @@ internal object DikcizLifecycle {
         unwrapWithKey(keystoreKey(), wrapped)
 
     internal fun wrapWithKey(key: SecretKey, plaintext: String): String {
-        val iv = ByteArray(12).also(RANDOM::nextBytes)
+        // AndroidKeyStore AES-GCM keys require randomized
+        // encryption (the KeyGenParameterSpec default): supplying
+        // a caller IV in ENCRYPT_MODE throws
+        // InvalidAlgorithmParameterException on device, so the
+        // cipher must generate the IV and we store cipher.iv.
+        // The stored iv:ciphertext format is unchanged.
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(
-            Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv),
-        )
+        cipher.init(Cipher.ENCRYPT_MODE, key)
+        val iv = cipher.iv
+        require(iv != null && iv.size == 12) {
+            "unexpected GCM IV from cipher"
+        }
         cipher.updateAAD(KEY_ALIAS.toByteArray(Charsets.US_ASCII))
         val sealed = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
         val encoder = java.util.Base64.getEncoder()
@@ -842,7 +889,7 @@ internal object DikcizLifecycle {
     internal fun softwareKeyForTest(): SecretKey =
         SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
 
-    private fun keystoreKey(): SecretKey {
+    private fun keystoreKey(): SecretKey = synchronized(keyLock) {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply {
             load(null)
         }
@@ -862,9 +909,12 @@ internal object DikcizLifecycle {
                     KeyProperties.ENCRYPTION_PADDING_NONE,
                 )
                 .setKeySize(256)
+                // Explicit: caller-supplied IVs are refused; the
+                // cipher generates a fresh IV per wrap.
+                .setRandomizedEncryptionRequired(true)
                 .build(),
         )
-        return generator.generateKey()
+        generator.generateKey()
     }
 
     // ---- dormant grants (R4) ----
@@ -900,6 +950,31 @@ internal object DikcizLifecycle {
         now: Long = System.currentTimeMillis(),
     ): State = state.copy(epoch = now, reaffirmedHolders = emptySet())
 
+    /**
+     * Dormant suspension for one scoped token, pure for tests.
+     * A token minted after the epoch by a pre-epoch parent is the
+     * same dormant holder by lineage: checking only the caller's
+     * own creation time would let a suspended holder launder its
+     * grant through a freshly minted child. Suspension lifts when
+     * the owner reaffirms the token itself or every pre-epoch
+     * ancestor in its chain. Unknown ancestor creation (0, e.g. a
+     * revoked parent) fails closed.
+     */
+    internal fun tokenDormantSuspended(
+        tokenId: String,
+        createdAt: Long,
+        ancestors: List<Pair<String, Long>>,
+        epoch: Long,
+        reaffirmedHolders: Set<String>,
+    ): Boolean {
+        if (epoch == 0L) return false
+        if ("token:$tokenId" in reaffirmedHolders) return false
+        return (listOf(tokenId to createdAt) + ancestors).any {
+            (id, created) ->
+            created < epoch && "token:$id" !in reaffirmedHolders
+        }
+    }
+
     fun requireNotDormant(actor: DikcizActor?) {
         val current = state()
         if (current.epoch == 0L) return
@@ -908,8 +983,36 @@ internal object DikcizLifecycle {
             val holder = DikcizBridges.holderId(member) ?: continue
             if (holder in current.reaffirmedHolders) continue
             val suspended = when (member.kind) {
-                DikcizActorKind.ScopedToken ->
-                    (member.access?.createdAt ?: 0) < current.epoch
+                DikcizActorKind.ScopedToken -> {
+                    val tokenId = member.access?.id ?: member.id
+                    val context = attachedContext
+                    // Production entry points attach a context
+                    // before this gate; ancestry then decides. A
+                    // lineage store that cannot be read cannot
+                    // prove the token is not a dormant descendant,
+                    // so egress fails closed. With no context
+                    // (unit tests) only the member itself is known.
+                    val ancestors = if (context == null) {
+                        emptyList()
+                    } else {
+                        DikcizRemoteAccessAuth.tokenAncestry(
+                            context, tokenId,
+                        )?.map { it.id to it.createdAt }
+                            ?: throw DikcizAutomationRequestException(
+                                ERROR_SUSPENDED,
+                                "Token lineage is unavailable; " +
+                                    "lifecycle grants fail closed " +
+                                    "until it recovers",
+                            )
+                    }
+                    tokenDormantSuspended(
+                        tokenId,
+                        member.access?.createdAt ?: 0,
+                        ancestors,
+                        current.epoch,
+                        current.reaffirmedHolders,
+                    )
+                }
                 DikcizActorKind.Script, DikcizActorKind.Rule -> true
                 else -> false
             }
@@ -932,11 +1035,18 @@ internal object DikcizLifecycle {
         val suspended = sortedSetOf<String>()
         DikcizRemoteAccessAuth.holdersOf(context, DORMANT_GRANTS)
             .forEach { holder ->
-                val id = "token:" + holder.id
-                if (holder.createdAt < current.epoch &&
-                    id !in current.reaffirmedHolders
+                // Post-epoch descendants of a pre-epoch holder are
+                // suspended by lineage and must be enumerable so
+                // the owner can reaffirm (or revoke) them.
+                if (tokenDormantSuspended(
+                        holder.id,
+                        holder.createdAt,
+                        holder.ancestors.map { it.id to it.createdAt },
+                        current.epoch,
+                        current.reaffirmedHolders,
+                    )
                 ) {
-                    suspended += id
+                    suspended += "token:" + holder.id
                 }
             }
         runCatching {
@@ -1081,19 +1191,38 @@ internal object DikcizLifecycle {
         else -> "diverged"
     }
 
-    /** Names to delete so only the newest [retention] remain. */
+    /**
+     * Names to delete so only the newest [retention] remain.
+     * Bundle names are prefix + deviceId8 + "-" + UTC timestamp +
+     * "-" + sha8 + suffix, so plain lexicographic order sorts by
+     * device first and would prune another device's newest bundle
+     * while keeping this device's oldest. Order by the embedded
+     * timestamp (name as tie-break) and only ever consider names
+     * matching the exact generated pattern: a foreign file that
+     * merely shares the prefix is never retention's to delete.
+     */
     internal fun retentionDeletions(
         names: List<String>,
         prefix: String,
         retention: Int,
         keep: Set<String> = emptySet(),
     ): List<String> {
+        val pattern = Regex(
+            Regex.escape(prefix) +
+                "[0-9a-f]{8}-(\\d{14})-[0-9a-f]{8}" +
+                Regex.escape(BUNDLE_SUFFIX),
+        )
         val candidates = names
-            .filter {
-                it.startsWith(prefix) && it.endsWith(BUNDLE_SUFFIX) &&
-                    '/' !in it && '\\' !in it
+            .mapNotNull { name ->
+                pattern.matchEntire(name)?.let {
+                    name to it.groupValues[1]
+                }
             }
-            .sortedDescending()
+            .sortedWith(
+                compareByDescending<Pair<String, String>> { it.second }
+                    .thenByDescending { it.first },
+            )
+            .map { it.first }
         return candidates.drop(retention.coerceAtLeast(1))
             .filter { it !in keep }
     }

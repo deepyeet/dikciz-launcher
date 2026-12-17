@@ -748,10 +748,47 @@ internal class DikcizRemoteAccessAuth(
     fun holdersOf(grants: Set<String>): List<Holder> = locked {
         val record = readState().record ?: return@locked emptyList()
         if (!record.enabled) return@locked emptyList()
+        val rows = ensureLineage(record)?.rows.orEmpty()
         record.tokens
             .filter { it.enabled && it.id != OWNER_ID }
             .filter { token -> grants.any { it in token.permissions } }
-            .map { Holder(it.id, it.createdAt) }
+            .map { token ->
+                Holder(
+                    token.id, token.createdAt,
+                    ancestorsOf(record, rows, token.id),
+                )
+            }
+    }
+
+    /**
+     * Ancestor chain for [tokenId], nearest first, with creation
+     * times. Null when lineage cannot be read (callers that gate
+     * on ancestry fail closed); empty for owner-created tokens.
+     * A revoked ancestor keeps its lineage-row creation time, or
+     * 0 when even that is gone.
+     */
+    fun tokenAncestry(tokenId: String): List<Holder>? = locked {
+        val record = readState().record
+            ?: return@locked if (recordExists()) null else emptyList()
+        val lineage = ensureLineage(record) ?: return@locked null
+        ancestorsOf(record, lineage.rows, tokenId)
+    }
+
+    private fun ancestorsOf(
+        record: AuthRecord,
+        rows: List<DikcizTokenLineageRow>,
+        tokenId: String,
+    ): List<Holder> {
+        val tokensById = record.tokens.associateBy(TokenRecord::id)
+        val rowsById = rows.associateBy(DikcizTokenLineageRow::tokenId)
+        return DikcizTokenAttenuation.ancestors(rows, tokenId).map { id ->
+            Holder(
+                id,
+                tokensById[id]?.createdAt
+                    ?: rowsById[id]?.createdAt
+                    ?: 0,
+            )
+        }
     }
 
     private fun readState(): RecordState {
@@ -891,7 +928,11 @@ internal class DikcizRemoteAccessAuth(
     }
 
     internal companion object {
-        data class Holder(val id: String, val createdAt: Long)
+        data class Holder(
+            val id: String,
+            val createdAt: Long,
+            val ancestors: List<Holder> = emptyList(),
+        )
 
         /** Bridge dormant-holder enumeration from any context. */
         fun holdersOf(
@@ -905,6 +946,19 @@ internal class DikcizRemoteAccessAuth(
                 DikcizLogger("bridges", store.logDirectory),
             ).holdersOf(grants)
         }.getOrDefault(emptyList())
+
+        /** Token ancestry from any context; null = unavailable. */
+        fun tokenAncestry(
+            context: android.content.Context,
+            tokenId: String,
+        ): List<Holder>? = runCatching {
+            val store = HomeConfigStore(context)
+            DikcizRemoteAccessAuth(
+                context.filesDir,
+                checkNotNull(store.configurationFile.parentFile),
+                DikcizLogger("bridges", store.logDirectory),
+            ).tokenAncestry(tokenId)
+        }.getOrNull()
 
         const val ACTOR_PHONE = "phone"
         const val ACTOR_REMOTE = "remote"

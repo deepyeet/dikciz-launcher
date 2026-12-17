@@ -46,8 +46,12 @@ the dormant-grant epoch and clears reaffirmations: scoped tokens
 created before that moment and scripts holding lifecycle buckets
 are suspended for lifecycle commands until the owner reaffirms the
 holder on the phone (`lifecycleUpdate reaffirmHolders`, or the
-Lifecycle settings buttons). Suspended holders are listed in
-`lifecycleGet` and owner `lifecycleStatus`.
+Lifecycle settings buttons). Suspension follows token lineage: a
+token minted after the epoch by a pre-epoch parent is the same
+dormant holder and suspends (and is listed) until the owner
+reaffirms it or its pre-epoch chain, so a suspended holder cannot
+launder its grant through a freshly minted child. Suspended
+holders are listed in `lifecycleGet` and owner `lifecycleStatus`.
 
 A corrupt lifecycle file fails closed: nothing is configured, no
 schedule runs, and lifecycle commands refuse until a phone reset.
@@ -131,10 +135,12 @@ owner-configured target:
 
 The run verifies by sha256 read-back (`verified`, or
 `uploaded_unverified` when read-back fails — never claimed as
-verified), then applies retention: only files matching the
-`frecency-backup-` prefix and `.dikciz-backup` suffix inside the
-target are deleted, newest N kept, and the just-written bundle is
-never pruned by its own run.
+verified), then applies retention: only files matching the exact
+generated bundle pattern (`frecency-backup-<device>-<timestamp>-
+<sha>.dikciz-backup`) inside the target are deleted, newest N by
+embedded timestamp kept across devices, and the just-written
+bundle is never pruned by its own run. Foreign files that merely
+share the prefix are never deleted.
 
 Scheduled runs need the passphrase opt-in: the owner enters it once
 on the phone and it is stored Keystore-wrapped (device-bound; the
@@ -160,7 +166,16 @@ versioned manifest at the same target:
 `frecency-sync-manifest.json` with
 `{version, deviceId, revision, parentRevision, createdAt,
 bundleName, bundleSha256, bundleBytes}`, where `revision` is the
-configuration structural revision.
+archive revision: structural configuration plus every archived
+file's path/sha256 and the custom-app install records, with
+runtime churn (selected page, script/widget/app state, timers)
+excluded. A theme, script, automation, assistant or app change
+that leaves `config.json` untouched therefore still moves the
+revision. The revision published with a bundle is derived from
+the exact snapshot inside that bundle. (0.50.1 changed this
+semantics from the configuration-only structural revision: a
+base/manifest recorded by 0.50.0 reads as diverged/unknown until
+one owner-forced publish or apply re-bases it.)
 
 - `dikciz_config_sync_status` reports local revision, base
   revision (last published/applied on this device), the remote
@@ -171,15 +186,26 @@ configuration structural revision.
   (`"none"` when no manifest exists) from a fresh status read.
   The bundle is written and read-back-verified before the manifest
   replaces the head pointer, so a crash leaves the old manifest
-  pointing at its intact bundle. Publishing over `diverged`,
-  `behind` or `unknown_base` remote state refuses unless
-  `force=true` from the owner.
+  pointing at its intact bundle. The remote manifest is rechecked
+  immediately before the manifest write (archive creation and
+  upload are slow; another device publishing in that window must
+  not be silently overwritten), the https manifest PUT is
+  conditional (`If-Match` with the recheck ETag, or
+  `If-None-Match: *` when no manifest existed) where the server
+  provides a validator, and the head is verified after the write:
+  a lost folder race reports `config_sync_conflict`, never
+  success (`supersededByRemote` marks the in-order case where a
+  newer publish already built on this one). Publishing over
+  `diverged`, `behind` or `unknown_base` remote state refuses
+  unless `force=true` from the owner.
 - `dikciz_config_sync_apply` (explicit grant, `confirm=true`)
   requires the same CAS pair, verifies bundle sha256/size against
-  the manifest and the staged configuration revision against the
-  manifest revision, rechecks local CAS under the configuration
-  lock immediately before restore, then restores with rollback
-  recovery and an undo-journal entry. Applying over `diverged`,
+  the manifest and the staged archive revision against the
+  manifest revision, rechecks the remote head immediately before
+  restore (a bundle the head has moved past is never applied),
+  rechecks local CAS inside the restore's canonical
+  backup → custom-app → configuration lock order, then restores
+  with rollback recovery and an undo-journal entry. Applying over `diverged`,
   `ahead` or `unknown_base` local state refuses unless
   `force=true` from the owner. Destination auth, ports and
   private state are preserved; synced executable config (scripts,

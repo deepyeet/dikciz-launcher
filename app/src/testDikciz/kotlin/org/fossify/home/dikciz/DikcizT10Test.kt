@@ -127,16 +127,16 @@ class DikcizT10Test {
     @Test
     fun retentionKeepsNewestAndNeverTouchesOtherFiles() {
         val names = listOf(
-            "frecency-backup-dev-20261201000000-aaaaaaaa.dikciz-backup",
-            "frecency-backup-dev-20261202000000-bbbbbbbb.dikciz-backup",
-            "frecency-backup-dev-20261203000000-cccccccc.dikciz-backup",
-            "frecency-sync-dev-20261203000000-dddddddd.dikciz-backup",
+            "frecency-backup-a1b2c3d4-20261201000000-aaaaaaaa.dikciz-backup",
+            "frecency-backup-a1b2c3d4-20261202000000-bbbbbbbb.dikciz-backup",
+            "frecency-backup-a1b2c3d4-20261203000000-cccccccc.dikciz-backup",
+            "frecency-sync-a1b2c3d4-20261203000000-dddddddd.dikciz-backup",
             "important.txt",
             "frecency-sync-manifest.json",
         )
         assertEquals(
             listOf(
-                "frecency-backup-dev-20261201000000-aaaaaaaa.dikciz-backup",
+                "frecency-backup-a1b2c3d4-20261201000000-aaaaaaaa.dikciz-backup",
             ),
             DikcizLifecycle.retentionDeletions(
                 names, DikcizLifecycle.BACKUP_PREFIX, retention = 2,
@@ -149,7 +149,7 @@ class DikcizT10Test {
                 DikcizLifecycle.BACKUP_PREFIX,
                 retention = 1,
                 keep = setOf(
-                    "frecency-backup-dev-20261201000000-aaaaaaaa.dikciz-backup",
+                    "frecency-backup-a1b2c3d4-20261201000000-aaaaaaaa.dikciz-backup",
                 ),
             ).none { it.contains("20261201") },
         )

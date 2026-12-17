@@ -5004,7 +5004,7 @@ WebView invocation: `await dikciz.command("configSeed", fields)`. Headless JavaS
 
 ## dikciz_config_sync_apply
 
-Apply the remote sync bundle: verify manifest sha256 and staged configuration revision, mandatory CAS on expectedLocalRevision and expectedRemoteRevision, confirm=true, then restore with rollback and undo journal. Destination auth/ports/private state are preserved; synced executable config arrives inactive unless activateAutomation=true from the owner. Diverged local state refuses unless force=true from the owner. Explicit grant only.
+Apply the remote sync bundle: verify manifest sha256 and staged archive revision, mandatory CAS on expectedLocalRevision and expectedRemoteRevision, confirm=true, then restore with rollback and undo journal. Destination auth/ports/private state are preserved; synced executable config arrives inactive unless activateAutomation=true from the owner. Diverged local state refuses unless force=true from the owner. Explicit grant only.
 
 Ordinary command: `configSyncApply`. [Token scope definitions](token-permissions.md#configsyncapply). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -5119,7 +5119,7 @@ WebView invocation: `await dikciz.command("configSyncPublish", fields)`. Headles
 
 ## dikciz_config_sync_status
 
-Config sync state: local structural revision, base revision (last published/applied), remote manifest revision/device when readable, and relationship (in_sync, ahead, behind, diverged, unknown_base, no_remote). No automatic merge exists; diverged is a conflict to resolve by publishing or applying with force.
+Config sync state: local archive revision (structural configuration plus archived files/app installs), base revision (last published/applied), remote manifest revision/device when readable, and relationship (in_sync, ahead, behind, diverged, unknown_base, no_remote). No automatic merge exists; diverged is a conflict to resolve by publishing or applying with force.
 
 Ordinary command: `configSyncStatus`. [Token scope definitions](token-permissions.md#configsyncstatus). [Result envelope and task guides](developer-manual.md#result-contract).
 

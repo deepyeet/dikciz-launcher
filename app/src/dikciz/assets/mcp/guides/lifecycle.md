@@ -37,13 +37,14 @@ validates target/passphrase without writing. A real run returns
 `state=verified` only after sha256 read-back;
 `uploaded_unverified` means the write landed but read-back did
 not verify — say so plainly, do not claim a verified backup.
-Retention only deletes `frecency-backup-*.dikciz-backup` files at
-the target.
+Retention deletes only exact generated bundle names at the
+target, newest by embedded timestamp kept.
 
 ## Config sync: CAS, never merge
 
 1. `dikciz_config_sync_status` — read `localRevision`,
-   `baseRevision`, `remote.revision`, `relationship`.
+   `baseRevision`, `remote.revision`, `relationship`. Revisions
+   cover the whole archive, not only `config.json`.
 2. Publish: `dikciz_config_sync_publish` with
    `expectedLocalRevision` and `expectedRemoteRevision`
    (`"none"` if `remote` is null). Apply:
@@ -58,7 +59,7 @@ the target.
    unless the owner activated them. Report `undoId` so the owner
    can roll back the configuration document.
 
-## Token lifecycle and the downgrade recipe
+## Token lifecycle, downgrade recipe
 
 `dikciz_token_lifecycle action=status` shows expiry,
 rotation-due, lineage and dormant suspension for visible tokens.
@@ -83,8 +84,7 @@ Downgrading from owner-password-over-network to a scoped token:
    immediately) and prune expired tokens with
    `dikciz_token_lifecycle action=pruneExpired`.
 
-Dormant suspension: if a lifecycle call returns
-`lifecycle_grant_suspended`, the grant predates lifecycle
-configuration. Only the owner reaffirming the holder on the phone
-clears it — do not mint a replacement token to route around it
-without telling the owner.
+Dormant suspension: `lifecycle_grant_suspended` means the grant
+(or its token lineage) predates lifecycle configuration. Only
+owner reaffirmation on the phone clears it; minting a child token
+does not route around it.

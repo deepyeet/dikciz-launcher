@@ -1254,7 +1254,7 @@ MCP: [`dikciz_config_seed`](command-reference.md#dikciz_config_seed). The linked
 
 ## configSyncApply
 
-Apply the remote sync bundle: verify manifest sha256 and staged configuration revision, mandatory CAS on expectedLocalRevision and expectedRemoteRevision, confirm=true, then restore with rollback and undo journal. Destination auth/ports/private state are preserved; synced executable config arrives inactive unless activateAutomation=true from the owner. Diverged local state refuses unless force=true from the owner. Explicit grant only.
+Apply the remote sync bundle: verify manifest sha256 and staged archive revision, mandatory CAS on expectedLocalRevision and expectedRemoteRevision, confirm=true, then restore with rollback and undo journal. Destination auth/ports/private state are preserved; synced executable config arrives inactive unless activateAutomation=true from the owner. Diverged local state refuses unless force=true from the owner. Explicit grant only.
 
 MCP: [`dikciz_config_sync_apply`](command-reference.md#dikciz_config_sync_apply). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1274,7 +1274,7 @@ MCP: [`dikciz_config_sync_publish`](command-reference.md#dikciz_config_sync_publ
 
 ## configSyncStatus
 
-Config sync state: local structural revision, base revision (last published/applied), remote manifest revision/device when readable, and relationship (in_sync, ahead, behind, diverged, unknown_base, no_remote). No automatic merge exists; diverged is a conflict to resolve by publishing or applying with force.
+Config sync state: local archive revision (structural configuration plus archived files/app installs), base revision (last published/applied), remote manifest revision/device when readable, and relationship (in_sync, ahead, behind, diverged, unknown_base, no_remote). No automatic merge exists; diverged is a conflict to resolve by publishing or applying with force.
 
 MCP: [`dikciz_config_sync_status`](command-reference.md#dikciz_config_sync_status). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 

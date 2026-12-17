@@ -583,7 +583,7 @@ compartments as the primary surface.
   runs are marked, never replayed. Downgrade ignores the
   definition directories and private state.
 
-## Lifecycle (T10, 0.50.0)
+## Lifecycle (T10, 0.50.0; review fixes 0.50.1)
 
 - No new Android permissions, components or exported surfaces
   (merged total stays 27). Self-update is awareness only: the
@@ -618,7 +618,21 @@ compartments as the primary surface.
   without owner force; there is no automatic merge.
 - Material configuration bumps the dormant epoch: pre-existing
   scoped/script lifecycle holders suspend until phone
-  reaffirmation. Listener healing rebinds only to the configured
+  reaffirmation, and suspension follows token lineage (a
+  post-epoch child of a pre-epoch parent suspends and is
+  enumerable; minting a child does not launder the grant).
+  Keystore wrapping uses cipher-generated GCM IVs
+  (randomized encryption refuses caller IVs on device).
+  Sync revision covers the archive (structural configuration +
+  archived file hashes + app install records, runtime churn
+  excluded) and is derived from the bundle snapshot; publish/
+  apply recheck the remote head at the last moment, https
+  manifest writes are conditional where a validator exists,
+  and apply's local CAS runs inside the canonical
+  backup → custom-app → configuration lock order (no
+  config-then-backup deadlock). AtomicFile-written state is
+  read through AtomicFile (.bak recovery); retention orders by
+  embedded timestamp and deletes only exact generated names. Listener healing rebinds only to the configured
   address (never widens, auth interlock unchanged) with a
   crash-loop degraded latch instead of silent retry forever.
 - Grants (G1): one new bundle `lifecycle.read` (status/watch/
