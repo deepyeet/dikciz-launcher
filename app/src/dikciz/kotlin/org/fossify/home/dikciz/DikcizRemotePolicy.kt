@@ -13,6 +13,10 @@ internal class DikcizRemoteAccess(
     val name: String,
     val permissions: Set<String>,
     val rules: DikcizTokenRules = DikcizTokenRules(),
+    /** Aggregate subtree rate cap from the nearest finite ancestor (R3). */
+    val aggregateRequestsPerMinute: Int = 0,
+    /** Token ids sharing the aggregate cap: this token plus descendants. */
+    val aggregateTokenIds: Set<String> = emptySet(),
     private val current: () -> Boolean,
 ) {
     val isOwner: Boolean get() = DikcizRemotePolicy.OWNER in permissions

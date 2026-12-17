@@ -114,6 +114,19 @@ internal object DikcizOperations {
             if (access.rules.requestsPerMinute > 0 && count >= access.rules.requestsPerMinute) {
                 DikcizNativeCommands.failure("remote_rate_limited", "Token request limit reached. Retry after the rolling minute expires.")
             }
+            // R3: a lineage subtree shares its nearest finite ancestor's
+            // rate as an aggregate cap, in addition to per-token caps, so
+            // minting children cannot multiply throughput.
+            if (access.aggregateRequestsPerMinute > 0 && access.aggregateTokenIds.isNotEmpty()) {
+                val placeholders = access.aggregateTokenIds.joinToString(",") { "?" }
+                val aggregate = db.rawQuery(
+                    "SELECT COUNT(*) FROM usage WHERE actor IN ($placeholders)",
+                    access.aggregateTokenIds.toTypedArray(),
+                ).use { it.moveToFirst(); it.getInt(0) }
+                if (aggregate >= access.aggregateRequestsPerMinute) {
+                    DikcizNativeCommands.failure("remote_rate_limited", "Token subtree request limit reached. Retry after the rolling minute expires.")
+                }
+            }
             db.insertOrThrow("usage", null, ContentValues().apply { put("actor", access.id); put("used_at", now) })
             db.insertWithOnConflict("last_used", null, ContentValues().apply {
                 put("actor", access.id); put("used_at", now)

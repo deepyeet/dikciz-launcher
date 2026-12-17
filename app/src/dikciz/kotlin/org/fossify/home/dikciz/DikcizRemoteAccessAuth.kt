@@ -87,6 +87,102 @@ internal class DikcizRemoteAccessAuth(
     }
 
     private val lockFile = File(recordFile.parentFile, "$RECORD_FILE_NAME.lock")
+    private val lineageStore = DikcizTokenLineageStore(File(recordFile.parentFile, LINEAGE_FILE_NAME))
+    private val attenuationCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    private sealed interface Caller {
+        val isOwner: Boolean
+        val access: DikcizRemoteAccess?
+        val label: String
+        data object Phone : Caller {
+            override val isOwner = true
+            override val access: DikcizRemoteAccess? = null
+            override val label = ACTOR_PHONE
+        }
+        data class Remote(override val access: DikcizRemoteAccess) : Caller {
+            override val isOwner: Boolean get() = access.isOwner
+            override val label: String get() = access.id
+        }
+    }
+
+    /**
+     * Upgrade stamping (R3): first T1a run stamps every pre-existing
+     * token owner-created at the upgrade epoch, written and fsynced
+     * before token administration proceeds. Failure returns null:
+     * token-admin mutations fail closed, ordinary grants continue.
+     */
+    private fun ensureLineage(record: AuthRecord): DikcizTokenLineageStore.State? {
+        return try {
+            val existing = lineageStore.read()
+            if (existing != null) {
+                val tokenIds = record.tokens.map(TokenRecord::id).toSet()
+                val pruned = existing.rows.filter { it.tokenId in tokenIds }
+                if (pruned.size != existing.rows.size) {
+                    val state = existing.copy(rows = pruned)
+                    lineageStore.write(state)
+                    state
+                } else existing
+            } else {
+                val now = System.currentTimeMillis()
+                val state = DikcizTokenLineageStore.State(
+                    epoch = now,
+                    rows = record.tokens.map { DikcizTokenLineageRow(it.id, null, committed = true, createdAt = now) },
+                )
+                lineageStore.write(state)
+                state
+            }
+        } catch (_: Exception) {
+            logger.warn("token_lineage_unavailable", emptyMap())
+            null
+        }
+    }
+
+    private fun linkAttenuated(child: TokenRecord, parent: TokenRecord): Boolean {
+        val key = listOf(
+            child.permissions.sorted().joinToString(","), child.rules.toString(),
+            parent.permissions.sorted().joinToString(","), parent.rules.toString(),
+        ).joinToString("|")
+        return attenuationCache.computeIfAbsent(key) {
+            DikcizTokenAttenuation.grantsAttenuated(parent.permissions, parent.rules, child.permissions, child.rules)
+        }
+    }
+
+    private fun effectiveState(
+        record: AuthRecord,
+        rows: List<DikcizTokenLineageRow>,
+        token: TokenRecord,
+    ): DikcizTokenAttenuation.EffectiveState {
+        val byId = record.tokens.associateBy(TokenRecord::id)
+        return DikcizTokenAttenuation.effectiveState(
+            token.id,
+            record.tokens.associate { it.id to it.enabled },
+            rows,
+        ) { childId, parentId ->
+            val child = byId[childId]
+            val parent = byId[parentId]
+            child != null && parent != null && linkAttenuated(child, parent)
+        }
+    }
+
+    private fun accessFor(record: AuthRecord, rows: List<DikcizTokenLineageRow>, token: TokenRecord): DikcizRemoteAccess {
+        val rates = record.tokens.associate { it.id to it.rules.requestsPerMinute }
+        return DikcizRemoteAccess(
+            token.id, token.name, token.permissions, token.rules,
+            aggregateRequestsPerMinute = DikcizTokenAttenuation.aggregateRate(token.id, rows, rates),
+            aggregateTokenIds = DikcizTokenAttenuation.descendants(rows, token.id) + token.id,
+        ) {
+            locked {
+                val current = readState().record
+                val present = current?.tokens?.find { it.id == token.id }
+                if (current?.enabled != true || present != token || !token.rules.isActive()) {
+                    false
+                } else {
+                    val currentRows = ensureLineage(current)?.rows.orEmpty()
+                    effectiveState(current, currentRows, token).enabled
+                }
+            }
+        }
+    }
 
     private fun <T> locked(write: Boolean = false, action: () -> T): T = synchronized(RECORD_LOCK) {
         if (!write && !recordExists()) return@synchronized action()
@@ -121,13 +217,9 @@ internal class DikcizRemoteAccessAuth(
             record?.tokens?.find { it.id == id && it.enabled && it.rules.isActive() && digestMatches(it.digest, value) }
         }
         if (token != null && record?.enabled == true) {
-            return@locked DikcizRemoteAccess(token.id, token.name, token.permissions, token.rules) {
-                locked {
-                    val current = readState().record
-                    val present = current?.tokens?.find { it.id == token.id }
-                    current?.enabled == true && present == token && token.rules.isActive()
-                }
-            }
+            val rows = ensureLineage(record)?.rows.orEmpty()
+            if (!effectiveState(record, rows, token).enabled) return@locked null
+            return@locked accessFor(record, rows, token)
         }
         // Fail closed: no password configured, or auth disabled, means no
         // remote owner access at all. Headerless is never owner.
@@ -157,7 +249,9 @@ internal class DikcizRemoteAccessAuth(
         }
         if (commandType == DikcizRemotePolicy.TYPE_TOKENS) {
             requireCapability(authorization, commandType, request, localAllowed = false)
-            return@locked manageTokens(request, ACTOR_REMOTE)
+            val caller = resolveUnlocked(authorization)
+                ?: throw DikcizRemoteAccessAuthException(ERROR_AUTH_REQUIRED, MESSAGE_AUTH_REQUIRED)
+            return@locked manageTokens(request, Caller.Remote(caller))
         }
         requireCapability(authorization, commandType, request, localAllowed = false)
         val record = requireValidRecord()
@@ -168,7 +262,7 @@ internal class DikcizRemoteAccessAuth(
         }
         requireMayDisable(record, enabled)
         writeRecord(record.copy(enabled = enabled))
-        logger.info(EVENT_REMOTE_AUTH_CHANGED, mapOf(FIELD_ACTOR to ACTOR_REMOTE, FIELD_ENABLED to enabled))
+        logger.info(EVENT_REMOTE_AUTH_CHANGED, mapOf(FIELD_ACTOR to (resolveUnlocked(authorization)?.id ?: ACTOR_REMOTE), FIELD_ENABLED to enabled))
         record.copy(enabled = enabled).let { RecordState.Valid(it).status(recordFile.absolutePath).toJson() }
     }
 
@@ -177,7 +271,11 @@ internal class DikcizRemoteAccessAuth(
         if (!record.enabled) return null
         val secret = parseBearerPassword(authorization) ?: return null
         val token = record.tokens.find { it.enabled && it.rules.isActive() && digestMatches(it.digest, secret) }
-        if (token != null) return DikcizRemoteAccess(token.id, token.name, token.permissions, token.rules) { true }
+        if (token != null) {
+            val rows = ensureLineage(record)?.rows.orEmpty()
+            if (!effectiveState(record, rows, token).enabled) return null
+            return accessFor(record, rows, token)
+        }
         if (verifies(record, secret)) {
             return DikcizRemoteAccess(OWNER_ID, "Owner", setOf(DikcizRemotePolicy.OWNER)) { true }
         }
@@ -192,20 +290,76 @@ internal class DikcizRemoteAccessAuth(
     }
 
     fun tokenCommandFromPhone(request: JSONObject): JSONObject = locked(write = true) {
-        manageTokens(request, ACTOR_PHONE)
+        manageTokens(request, Caller.Phone)
     }
 
-    private fun manageTokens(request: JSONObject, actor: String): JSONObject {
+    private fun metadata(
+        record: AuthRecord,
+        rows: List<DikcizTokenLineageRow>,
+        token: TokenRecord,
+    ): JSONObject {
+        val row = rows.firstOrNull { it.tokenId == token.id }
+        val effective = effectiveState(record, rows, token)
+        return token.metadata()
+            .put("parentId", row?.parentId ?: JSONObject.NULL)
+            .put("lineageMissing", row == null || !row.committed)
+            .put("effectiveEnabled", effective.enabled)
+            .put("disabledReason", effective.reason ?: JSONObject.NULL)
+    }
+
+    private fun manageTokens(request: JSONObject, caller: Caller): JSONObject {
         DikcizNativeCommands.validate(DikcizRemotePolicy.TYPE_TOKENS, request, envelope = true)
         val action = request.getString(KEY_ACTION)
-        if (action == ACTION_CATALOG) return JSONObject().put(KEY_PERMISSIONS, DikcizRemotePolicy.catalogue())
+        if (action == ACTION_CATALOG && caller.isOwner) {
+            return JSONObject().put(KEY_PERMISSIONS, DikcizRemotePolicy.catalogue())
+        }
         val record = requireValidRecord()
-        if (action == ACTION_LIST) return JSONObject().put(KEY_TOKENS, JSONArray(record.tokens.map(TokenRecord::metadata)))
+        val lineage = ensureLineage(record)
+        val rows = lineage?.rows.orEmpty()
+        if (action == ACTION_CATALOG) {
+            // Scoped callers see only grants they could actually delegate.
+            val catalogue = DikcizRemotePolicy.catalogue()
+            val access = caller.access!!
+            val delegable = JSONArray()
+            for (index in 0 until catalogue.length()) {
+                val grant = catalogue.getJSONObject(index)
+                val grantId = grant.getString(KEY_ID)
+                if (DikcizTokenAttenuation.grantsAttenuated(
+                        access.permissions, access.rules, setOf(grantId), DikcizTokenRules(),
+                    )
+                ) delegable.put(grant)
+            }
+            return JSONObject().put(KEY_PERMISSIONS, delegable)
+        }
+        val callerDescendants = caller.access?.let { DikcizTokenAttenuation.descendants(rows, it.id) }.orEmpty()
+        val callerLineageMissing = caller.access?.let { access ->
+            rows.none { it.tokenId == access.id && it.committed }
+        } ?: false
+        fun visible(token: TokenRecord): Boolean = when {
+            caller.isOwner -> true
+            callerLineageMissing -> token.id == caller.access!!.id
+            else -> token.id == caller.access!!.id || token.id in callerDescendants
+        }
+        if (action == ACTION_LIST) {
+            return JSONObject().put(
+                KEY_TOKENS,
+                JSONArray(record.tokens.filter(::visible).map { metadata(record, rows, it) }),
+            )
+        }
         if (!record.enabled) throw DikcizRemoteAccessAuthException(
             ERROR_AUTH_REQUIRED, "Enable owner authentication before managing tokens",
         )
+        if (lineage == null) throw DikcizRemoteAccessAuthException(
+            ERROR_LINEAGE_UNAVAILABLE,
+            "Token lineage could not be stamped; token administration is disabled until storage recovers",
+        )
+        if (callerLineageMissing && action == ACTION_CREATE) throw DikcizRemoteAccessAuthException(
+            ERROR_LINEAGE_MISSING,
+            "This token has no lineage record and cannot administer other tokens; the owner must adopt or revoke it",
+        )
         var createdSecret: String? = null
         var changed: TokenRecord? = null
+        var lineageRows = rows
         val updated = record.tokens.toMutableList()
         when (action) {
             ACTION_CREATE -> {
@@ -214,20 +368,43 @@ internal class DikcizRemoteAccessAuth(
                 )
                 var id: String
                 do { id = randomHex(TOKEN_ID_BYTES) } while (updated.any { it.id == id })
+                val permissions = DikcizRemotePolicy.permissionSet(request.getJSONArray(KEY_PERMISSIONS))
+                val rules = DikcizTokenRules.parse(request)
+                if (!caller.isOwner) {
+                    val access = caller.access!!
+                    if (!DikcizTokenAttenuation.grantsAttenuated(
+                            access.permissions, access.rules, permissions, rules,
+                        )
+                    ) throw DikcizRemoteAccessAuthException(
+                        ERROR_ATTENUATION,
+                        "A token may only delegate authority it holds itself, with rules at least as strict",
+                    )
+                }
+                // Creation ordering: lineage intent (prepared) is durable
+                // before the auth record exists, then committed. A crash
+                // leaves prepared-without-token (pruned) or
+                // token-without-committed-lineage (fail-closed), never a
+                // silently owner-created token.
+                lineageRows = rows + DikcizTokenLineageRow(
+                    id, caller.access?.takeUnless { it.isOwner }?.id, committed = false,
+                    createdAt = System.currentTimeMillis(),
+                )
+                lineageStore.write(lineage.copy(rows = lineageRows))
                 createdSecret = "dkt1.$id." + Base64.encodeToString(
                     ByteArray(TOKEN_SECRET_BYTES).also(RANDOM::nextBytes),
                     Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP,
                 )
                 changed = TokenRecord(
-                    id, request.getString(KEY_NAME).trim(),
-                    DikcizRemotePolicy.permissionSet(request.getJSONArray(KEY_PERMISSIONS)),
-                    true, System.currentTimeMillis(), digest(createdSecret), DikcizTokenRules.parse(request),
+                    id, request.getString(KEY_NAME).trim(), permissions,
+                    true, System.currentTimeMillis(), digest(createdSecret), rules,
                 )
                 updated.add(changed)
             }
             ACTION_UPDATE, ACTION_REVOKE, DikcizRemotePolicy.ACTION_ROTATE -> {
                 val index = updated.indexOfFirst { it.id == request.getString(KEY_ID) }
-                if (index < 0) throw DikcizRemoteAccessAuthException("remote_token_not_found", "Access token not found")
+                if (index < 0 || !visible(updated[index])) throw DikcizRemoteAccessAuthException(
+                    "remote_token_not_found", "Access token not found",
+                )
                 val previous = updated[index]
                 if (action == ACTION_REVOKE) {
                     updated.removeAt(index)
@@ -239,7 +416,7 @@ internal class DikcizRemoteAccessAuth(
                     changed = previous.copy(digest = digest(createdSecret))
                     updated[index] = changed
                 } else {
-                    changed = previous.copy(
+                    val candidate = previous.copy(
                         name = if (request.has(KEY_NAME)) request.getString(KEY_NAME).trim() else previous.name,
                         permissions = if (request.has(KEY_PERMISSIONS)) {
                             DikcizRemotePolicy.permissionSet(request.getJSONArray(KEY_PERMISSIONS))
@@ -247,19 +424,84 @@ internal class DikcizRemoteAccessAuth(
                         enabled = if (request.has("enabled")) request.getBoolean("enabled") else previous.enabled,
                         rules = DikcizTokenRules.parse(request, previous.rules),
                     )
+                    val parentId = rows.firstOrNull { it.tokenId == previous.id }?.parentId
+                    val parent = parentId?.let { id -> record.tokens.firstOrNull { it.id == id } }
+                    if (!caller.isOwner) {
+                        // Self-update is attenuated against the parent, or
+                        // against current grants for an owner-created token:
+                        // it can never widen. Descendant updates are
+                        // attenuated against their own parent chain.
+                        val ceilingPermissions: Set<String>
+                        val ceilingRules: DikcizTokenRules
+                        when {
+                            parent != null -> {
+                                ceilingPermissions = parent.permissions
+                                ceilingRules = parent.rules
+                            }
+                            previous.id == caller.access!!.id -> {
+                                ceilingPermissions = previous.permissions
+                                ceilingRules = previous.rules
+                            }
+                            else -> throw DikcizRemoteAccessAuthException(
+                                ERROR_LINEAGE_MISSING,
+                                "Descendant has no parent record; the owner must adopt or revoke it",
+                            )
+                        }
+                        if (!DikcizTokenAttenuation.grantsAttenuated(
+                                ceilingPermissions, ceilingRules, candidate.permissions, candidate.rules,
+                            )
+                        ) throw DikcizRemoteAccessAuthException(
+                            ERROR_ATTENUATION,
+                            "Updated authority must stay within the parent token's grants and rules",
+                        )
+                        if (candidate.enabled && parent != null &&
+                            !effectiveState(record, rows, parent).enabled
+                        ) throw DikcizRemoteAccessAuthException(
+                            ERROR_ATTENUATION,
+                            "A token cannot be enabled while its parent is effectively disabled",
+                        )
+                    } else if (parent != null &&
+                        !DikcizTokenAttenuation.grantsAttenuated(
+                            parent.permissions, parent.rules, candidate.permissions, candidate.rules,
+                        )
+                    ) {
+                        // Owner adoption: widening a descendant beyond its
+                        // parent (or after parent revocation) re-parents it
+                        // to owner-created instead of leaving it silently
+                        // effectively disabled.
+                        lineageRows = rows.map { row ->
+                            if (row.tokenId == previous.id) row.copy(parentId = null, committed = true) else row
+                        }
+                    } else if (caller.isOwner && parentId != null && parent == null) {
+                        lineageRows = rows.map { row ->
+                            if (row.tokenId == previous.id) row.copy(parentId = null, committed = true) else row
+                        }
+                    }
+                    changed = candidate
                     updated[index] = changed
                 }
             }
         }
-        writeRecord(record.copy(tokens = updated))
+        val updatedRecord = record.copy(tokens = updated)
+        writeRecord(updatedRecord)
+        if (action == ACTION_CREATE && changed != null) {
+            lineageRows = lineageRows.map { row ->
+                if (row.tokenId == changed.id) row.copy(committed = true) else row
+            }
+            lineageStore.write(lineage.copy(rows = lineageRows))
+        } else if (lineageRows != rows) {
+            lineageStore.write(lineage.copy(rows = lineageRows))
+        }
         logger.info("remote_token_changed", mapOf(
-            FIELD_ACTOR to actor, KEY_ACTION to action, KEY_ID to (changed?.id ?: request.optString(KEY_ID)),
+            FIELD_ACTOR to caller.label, KEY_ACTION to action, KEY_ID to (changed?.id ?: request.optString(KEY_ID)),
             KEY_PERMISSIONS to changed?.permissions.orEmpty().sorted(), FIELD_ENABLED to (changed?.enabled ?: false),
         ))
-        return JSONObject().put(KEY_ACTION, action).put(KEY_TOKENS, JSONArray(updated.map(TokenRecord::metadata))).apply {
-            changed?.let { put("item", it.metadata()) }
-            createdSecret?.let { put(KEY_TOKEN, it) }
-        }
+        val visibleUpdated = updated.filter(::visible)
+        return JSONObject().put(KEY_ACTION, action)
+            .put(KEY_TOKENS, JSONArray(visibleUpdated.map { metadata(updatedRecord, lineageRows, it) })).apply {
+                changed?.let { put("item", metadata(updatedRecord, lineageRows, it)) }
+                createdSecret?.let { put(KEY_TOKEN, it) }
+            }
     }
 
     fun setPasswordFromPhone(password: CharArray) {
@@ -555,6 +797,10 @@ internal class DikcizRemoteAccessAuth(
         const val MINIMUM_RECORD_BYTES = 2L
         const val PASSWORD_CLEAR_CHARACTER = '\u0000'
         const val RECORD_FILE_NAME = "remote-auth.json"
+        const val LINEAGE_FILE_NAME = "token-lineage.json"
+        const val ERROR_ATTENUATION = "remote_token_attenuation_denied"
+        const val ERROR_LINEAGE_UNAVAILABLE = "remote_token_lineage_unavailable"
+        const val ERROR_LINEAGE_MISSING = "remote_token_lineage_missing"
         private val RECORD_LOCK = Any()
         private val RANDOM = SecureRandom()
         private val TOKEN_PATTERN = Regex("dkt1\\.([a-f0-9]{16})\\.[A-Za-z0-9_-]{43}")
