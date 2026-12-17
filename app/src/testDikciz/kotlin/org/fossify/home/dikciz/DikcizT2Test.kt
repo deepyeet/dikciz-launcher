@@ -325,6 +325,8 @@ class DikcizT2Test {
             setOf(
                 "configChanged", "packageChanged", "appLaunched",
                 "agentCardPosted", "agentCardAction",
+                // T4 journal-always metadata (epoch-gated on read).
+                "profileChanged", "contextModeChanged",
             ),
             DikcizChangeFeed.JOURNAL_ALWAYS_NAMES,
         )

@@ -320,10 +320,12 @@ internal object DikcizContextEvaluator {
     ): DikcizContextDecision {
         val unavailable = mutableListOf<String>()
         val matched = configuration.modes.filter { mode ->
+            // Evaluate every trigger (no short-circuit) so all
+            // unavailable reasons are reported, not just the first.
             mode.enabled && mode.triggers.isNotEmpty() &&
-                mode.triggers.all { trigger ->
+                mode.triggers.map { trigger ->
                     matches(trigger, snapshot, relaxed = false, unavailable)
-                }
+                }.all { it }
         }
         val matchedIds = matched.map(DikcizContextMode::id)
         val activeId = configuration.activeModeId

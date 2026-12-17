@@ -286,10 +286,21 @@ class DikcizT2ReviewTest {
             DikcizEventJournal.FeedAccess.ChangeFeedOnly,
             DikcizEventJournal.feedAccess(token("v2", "events.read.v2")),
         )
+        // T4: legacy+v2 is FullV2, never T4 types; all three
+        // epochs together read the full journal.
+        assertEquals(
+            DikcizEventJournal.FeedAccess.FullV2,
+            DikcizEventJournal.feedAccess(
+                token("both", "events.read", "events.read.v2"),
+            ),
+        )
         assertEquals(
             DikcizEventJournal.FeedAccess.Full,
             DikcizEventJournal.feedAccess(
-                token("both", "events.read", "events.read.v2"),
+                token(
+                    "all", "events.read", "events.read.v2",
+                    "events.read.v3",
+                ),
             ),
         )
         assertEquals(
@@ -343,7 +354,7 @@ class DikcizT2ReviewTest {
             DikcizEventJournal.feedAccess(feed),
         )
         assertEquals(
-            DikcizEventJournal.FeedAccess.Full,
+            DikcizEventJournal.FeedAccess.FullV2,
             DikcizEventJournal.feedAccess(both),
         )
         // Every non-owner consumer is namespaced; owner stays bare;

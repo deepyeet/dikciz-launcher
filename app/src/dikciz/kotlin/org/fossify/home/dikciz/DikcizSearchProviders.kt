@@ -675,13 +675,21 @@ internal object DikcizSearchProviders {
     )
     private val INTENT_ACTION_PATTERN = Regex("[A-Za-z][A-Za-z0-9_.]{0,127}")
 
+    /** Pure scheme check (unit-testable; no Android Uri). */
+    fun customDataSchemeAllowed(data: String): Boolean {
+        val scheme = data.substringBefore(':', "")
+            .lowercase()
+        return scheme in ALLOWED_CUSTOM_SCHEMES &&
+            data.length > scheme.length + 1 &&
+            data.none { it.isISOControl() || it.isWhitespace() }
+    }
+
     fun validatedCustomIntent(action: DikcizCustomSearchAction): Intent? {
         if (!INTENT_ACTION_PATTERN.matches(action.intentAction)) return null
         val intent = Intent(action.intentAction)
         if (action.data != null) {
-            val uri = Uri.parse(action.data)
-            if (uri.scheme?.lowercase() !in ALLOWED_CUSTOM_SCHEMES) return null
-            intent.data = uri
+            if (!customDataSchemeAllowed(action.data)) return null
+            intent.data = Uri.parse(action.data)
         }
         return intent
     }
@@ -697,7 +705,9 @@ internal object DikcizSearchProviders {
         action.aliases.forEach { alias ->
             DikcizStrictJson.validateText(alias, "$context.aliases", 64)
         }
-        if (validatedCustomIntent(action) == null) {
+        if (!INTENT_ACTION_PATTERN.matches(action.intentAction) ||
+            (action.data != null && !customDataSchemeAllowed(action.data))
+        ) {
             throw HomeConfigException(
                 "$context intent is invalid: action must be a dotted " +
                     "action name and data scheme one of " +
@@ -714,8 +724,14 @@ internal object DikcizSearchProviders {
                 "$context must be an https/http URL template containing {query}",
             )
         }
-        val uri = Uri.parse(template.replace("{query}", "test"))
-        if (uri.scheme !in setOf("https", "http") || uri.host.isNullOrBlank()) {
+        val host = template
+            .substringAfter("://", "")
+            .substringBefore('/')
+            .substringBefore('?')
+        if (!template.startsWith("https://") &&
+            !template.startsWith("http://") || host.isBlank() ||
+            host.any { it.isWhitespace() }
+        ) {
             throw HomeConfigException(
                 "$context must be an https/http URL template containing {query}",
             )

@@ -1870,7 +1870,7 @@
    "widgetAllowed": false
   },
   {
-   "bucket": "DATA_READ.searchProviders",
+   "bucket": "LAUNCHER.searchProviders",
    "customAppAllowed": false,
    "policyFamily": "dataRead",
    "predicate": "",

@@ -274,7 +274,7 @@ internal object DikcizCommandRegistry {
         cell("gesturesUpdate", "", "LAUNCHER.gestures", "commandGestures", false, false, false, false, "standard", "standard", "layoutMutation"),
         cell("searchProvidersGet", "", "LAUNCHER.searchProviders", "commandSearchProviders", false, false, true, true, "standard", "standard", "t4PrivateState"),
         cell("searchProvidersUpdate", "", "LAUNCHER.searchProviders", "commandSearchProviders", false, false, false, false, "standard", "standard", "layoutMutation"),
-        cell("searchProvidersQuery", "", "DATA_READ.searchProviders", "commandSearchProviders", false, false, false, true, "standard", "standard", "dataRead"),
+        cell("searchProvidersQuery", "", "LAUNCHER.searchProviders", "commandSearchProviders", false, false, false, true, "standard", "standard", "dataRead"),
         cell("searchProviderExecute", "", "DEVICE_CONTROL.searchProvider", "commandSearchProviders", false, false, false, false, "standard", "standard", "deviceControl"),
         cell("profilesList", "", "LAUNCHER.profiles", "commandProfiles", false, false, true, true, "standard", "standard", "layoutMutation"),
         cell("profileSwitch", "dryRun=true", "LAUNCHER.profiles", "commandProfiles", false, false, false, true, "standard", "standard", "layoutMutation"),
