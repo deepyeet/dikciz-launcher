@@ -1,10 +1,14 @@
 package org.fossify.home.dikciz
 
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Color
 import android.net.Uri
+import android.os.SystemClock
 import android.view.GestureDetector
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -61,6 +65,21 @@ internal class DikcizHtmlWidgetView(
     private var publishedVisibility: Boolean? = null
     private var loadedDocumentBytes = EMPTY_DOCUMENT_BYTES
     private var pageScale = context.resources.displayMetrics.density
+
+    // On-widget data-consent prompt (DikcizDataConsentPrompt):
+    // placed widgets only, never custom apps (they hold no
+    // consent). The address is host-bound from the widget
+    // context, never supplied by widget JavaScript.
+    private val consentAddress: String? =
+        widgetContext.optString(FIELD_ADDRESS)
+            .takeIf {
+                it.isNotEmpty() &&
+                    widgetContext.opt(FIELD_APP_ID) !is String
+            }
+    private val consentState = DikcizDataConsentPrompt.State()
+    private var consentOverlay: View? = null
+    private var consentOverlayKind: String? = null
+    private var consentDialog: AlertDialog? = null
     private val documentGestures = GestureDetector(
         context,
         object : GestureDetector.SimpleOnGestureListener() {
@@ -254,7 +273,15 @@ internal class DikcizHtmlWidgetView(
         messagePort?.close()
         messagePort = channel[0]
         commandBridge?.close()
-        commandBridge = DikcizWebCommandBridge(widget.id, executeCommand, logger) { response ->
+        commandBridge = DikcizWebCommandBridge(
+            widget.id,
+            { request ->
+                val reply = executeCommand(request)
+                observeDataProjection(request, reply.response)
+                reply
+            },
+            logger,
+        ) { response ->
             if (documentGeneration == generation) {
                 channel[0].postMessage(WebMessage(response))
             }
@@ -283,6 +310,109 @@ internal class DikcizHtmlWidgetView(
                 publishVisibility()
             }
         }
+    }
+
+    /**
+     * Watch bridge replies for data-projection consent state.
+     * Runs on the bridge worker thread; UI work posts to the
+     * main thread. A no-consent refusal raises the native
+     * Allow overlay on this widget (this is also the prompt on
+     * widget add: the first load's failed read shows it, no
+     * modal interrupts placement). A successful read clears
+     * the prompt for that kind.
+     */
+    private fun observeDataProjection(
+        request: JSONObject,
+        response: JSONObject,
+    ) {
+        if (consentAddress == null) return
+        val refused = DikcizDataConsentPrompt
+            .noConsentKind(request, response)
+        val succeeded = if (refused == null) {
+            DikcizDataConsentPrompt.successKind(request, response)
+        } else {
+            null
+        }
+        if (refused == null && succeeded == null) return
+        post {
+            if (isReleased) return@post
+            when {
+                refused != null ->
+                    if (consentState.onNoConsent(refused)) {
+                        refreshConsentOverlay()
+                    }
+                succeeded != null ->
+                    if (consentState.onResolved(succeeded)) {
+                        refreshConsentOverlay()
+                    }
+            }
+        }
+    }
+
+    /** Render the consent overlay for the current pending kind. */
+    private fun refreshConsentOverlay() {
+        val address = consentAddress ?: return
+        val kind = consentState.current()
+        if (kind == null) {
+            consentOverlay?.let(::removeView)
+            consentOverlay = null
+            consentOverlayKind = null
+            return
+        }
+        // Same kind already showing (periodic refresh failed
+        // again): keep the card and its arming clock untouched.
+        if (kind == consentOverlayKind && consentOverlay != null) {
+            return
+        }
+        val activity = context as? Activity ?: return
+        if (activity.isFinishing || activity.isDestroyed) return
+        consentOverlay?.let(::removeView)
+        val request = DikcizDataConsentPrompt.Request(
+            kind = kind,
+            widgetAddress = address,
+            widgetTitle = widget.title,
+        )
+        val margin = (CONSENT_OVERLAY_MARGIN_DP *
+            context.resources.displayMetrics.density).toInt()
+        val overlay = DikcizDataConsentPrompt.createOverlay(
+            context = context,
+            request = request,
+            shownAtUptimeMilliseconds = SystemClock.uptimeMillis(),
+            onAllow = {
+                if (!isReleased &&
+                    !activity.isFinishing && !activity.isDestroyed
+                ) {
+                    consentDialog?.dismiss()
+                    consentDialog =
+                        DikcizDataConsentPrompt.showConfirmation(
+                            activity,
+                            request,
+                        ) {
+                            // Consented: clear this kind, show
+                            // any next pending kind, and reload
+                            // so the widget reads its data now.
+                            consentState.onResolved(kind)
+                            refreshConsentOverlay()
+                            if (!isReleased) loadWidget()
+                        }
+                }
+            },
+            onDismiss = {
+                consentState.onDismiss(kind)
+                refreshConsentOverlay()
+            },
+            onLongClick = onLongClick,
+        )
+        consentOverlay = overlay
+        consentOverlayKind = kind
+        addView(
+            overlay,
+            LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM,
+            ).apply { setMargins(margin, margin, margin, margin) },
+        )
     }
 
     fun requestContentHeight(): Boolean {
@@ -446,6 +576,11 @@ internal class DikcizHtmlWidgetView(
             return
         }
         isReleased = true
+        consentDialog?.dismiss()
+        consentDialog = null
+        consentOverlay?.let(::removeView)
+        consentOverlay = null
+        consentOverlayKind = null
         val address = widgetContext.optString("address")
         if (address.isNotEmpty()) DikcizSensorStreams.stopOwner("htmlWidget:" + address)
         generation++
@@ -465,6 +600,7 @@ internal class DikcizHtmlWidgetView(
         const val API_ASSET = "web/page-api.js"
         const val BRIDGE_MESSAGE = "dikciz-slots"
         const val CHARSET = "UTF-8"
+        const val CONSENT_OVERLAY_MARGIN_DP = 12
         const val CONTENT_HEIGHT_MESSAGE_TYPE = "htmlContentHeight"
         const val CONTENT_HEIGHT_REQUEST_JAVASCRIPT = "window.dikciz?.fitContent?.()"
         const val EMPTY_DOCUMENT_BYTES = 0
@@ -473,6 +609,8 @@ internal class DikcizHtmlWidgetView(
         const val EVENT_DELIVERY_JAVASCRIPT_SUFFIX = ")"
         const val EVENT_RENDERER_GONE = "html_widget_renderer_gone"
         const val EVENT_WIDGET_LOADING = "html_widget_loading"
+        const val FIELD_ADDRESS = "address"
+        const val FIELD_APP_ID = "appId"
         const val FIELD_CONSOLE_LEVEL = "console_level"
         const val FIELD_LINE_NUMBER = "line_number"
         const val FIELD_REASON = "reason"
