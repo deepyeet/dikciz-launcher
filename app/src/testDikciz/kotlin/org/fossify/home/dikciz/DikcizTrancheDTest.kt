@@ -211,7 +211,7 @@ class DikcizTrancheDTest {
     @Test
     fun transliterationPinyinAndTypoMatcher() {
         assertEquals("cafe", DikcizTextMatcher.fold("café"))
-        assertEquals("strasse", DikcizTextMatcher.fold("Straße"))
+        assertEquals("Strasse", DikcizTextMatcher.fold("Straße"))
         assertNotNull(DikcizFuzzySearch.score("cafe", "Café"))
         assertEquals("weixin", DikcizTextMatcher.pinyin("微信"))
         assertEquals("wx", DikcizTextMatcher.pinyinInitials("微信"))

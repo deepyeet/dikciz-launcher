@@ -107,7 +107,6 @@ internal object DikcizTextMatcher {
         }
         return Normalizer.normalize(replaced, Normalizer.Form.NFD)
             .replace(Regex("\\p{Mn}+"), "")
-            .lowercase()
     }
 
     /** Pinyin syllables for [value], or null if none transliterate. */
