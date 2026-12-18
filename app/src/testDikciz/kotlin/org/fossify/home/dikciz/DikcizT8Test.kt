@@ -229,6 +229,7 @@ class DikcizT8Test {
                 "dataSurfaceGet",
                 "dataProjection[kind=device]",
                 "dataProjection[kind=clock]",
+                "dataProjection[kind=weather]",
                 "fileIndexStatus",
                 "sensorTriggerStatus",
             ),
