@@ -5,13 +5,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import java.io.File
 import java.io.FileInputStream
 import java.security.MessageDigest
-import java.util.Locale
 import java.util.concurrent.Executors
 import org.json.JSONException
 import org.json.JSONObject
@@ -249,11 +246,8 @@ internal class DikcizApkInstaller(
         private const val KEY_SETTINGS_OPENED = "settingsRequested"
         private const val STATE_SUBMITTED = "submitted"
         private const val STATE_PERMISSION_REQUIRED = "permission_required"
-        private const val PACKAGE_URI_PREFIX = "package:"
         private const val APK_SESSION_FILE_NAME = "base.apk"
         private const val SHA256_ALGORITHM = "SHA-256"
-        private const val HEX_BYTE_FORMAT = "%02x"
-        private const val EMPTY_STRING = ""
         private const val ERROR_INVALID_APK = "invalid_apk"
         private const val ERROR_INSTALL_BUSY = "apk_install_busy"
         private const val ERROR_CHECKSUM_MISMATCH = "apk_checksum_mismatch"

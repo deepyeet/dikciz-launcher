@@ -1209,10 +1209,6 @@ internal class DikcizAutomationRuntime(
         return true
     }
 
-    private fun JSONObject.optBooleanOrCurrent(key: String, current: Boolean): Boolean {
-        return if (has(key)) getBoolean(key) else current
-    }
-
     private fun JSONObject.optStringOrCurrent(key: String, current: String): String {
         return if (has(key)) getString(key) else current
     }

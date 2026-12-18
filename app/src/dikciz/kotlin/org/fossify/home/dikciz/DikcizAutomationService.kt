@@ -1601,54 +1601,6 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
         }
     }
 
-    private fun packageLifecycleEvent(intent: Intent): DikcizAutomationEvent? {
-        val packageName = intent.data
-            ?.takeIf { uri -> uri.scheme == PACKAGE_URI_SCHEME }
-            ?.schemeSpecificPart
-        if (!isValidAndroidPackageName(packageName)) {
-            logger.warn(
-                EVENT_PACKAGE_LIFECYCLE_IGNORED,
-                mapOf(FIELD_REASON to REASON_PACKAGE_NAME_INVALID),
-            )
-            return null
-        }
-        val change = when (intent.action) {
-            Intent.ACTION_PACKAGE_ADDED -> {
-                if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
-                    return null
-                }
-                PACKAGE_CHANGE_INSTALLED
-            }
-
-            Intent.ACTION_PACKAGE_CHANGED -> PACKAGE_CHANGE_CHANGED
-
-            Intent.ACTION_PACKAGE_REMOVED -> {
-                if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
-                    return null
-                }
-                PACKAGE_CHANGE_REMOVED
-            }
-
-            Intent.ACTION_PACKAGE_REPLACED -> PACKAGE_CHANGE_UPDATED
-
-            else -> return null
-        }
-        return automationEvent(
-            DikcizAutomationEventType.PackageChanged,
-            "$SOURCE_PACKAGE_PREFIX$packageName",
-            "$COALESCING_PACKAGE_PREFIX$packageName",
-            JSONObject()
-                .put(PAYLOAD_CHANGE, change)
-                .put(PAYLOAD_PACKAGE_NAME, packageName),
-        )
-    }
-
-    private fun isValidAndroidPackageName(value: String?): Boolean {
-        return value != null &&
-            value.length <= MAXIMUM_ANDROID_PACKAGE_NAME_CHARACTERS &&
-            ANDROID_PACKAGE_NAME_PATTERN.matches(value)
-    }
-
     private fun bluetoothStateEvent(intent: Intent): DikcizAutomationEvent? {
         val enabled = when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
             BluetoothAdapter.STATE_OFF -> false
@@ -2327,7 +2279,6 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
         const val COALESCING_DEVICE_IDLE = "device-idle"
         const val COALESCING_INTERRUPTION_FILTER = "interruption-filter"
         const val COALESCING_NIGHT_MODE = "night-mode"
-        const val COALESCING_PACKAGE_PREFIX = "package:"
         const val COALESCING_POWER_SAVE = "power-save"
         const val COALESCING_RINGER_MODE = "ringer-mode"
         const val COALESCING_THERMAL_STATUS = "thermal"
@@ -2366,7 +2317,6 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
         const val EVENT_PHONE_STATE_REGISTERED = "automation_phone_state_registered"
         const val EVENT_PHONE_STATE_REGISTRATION_REJECTED = "automation_phone_state_registration_rejected"
         const val EVENT_PHONE_STATE_REGISTRATION_SKIPPED = "automation_phone_state_registration_skipped"
-        const val EVENT_PACKAGE_LIFECYCLE_IGNORED = "automation_package_lifecycle_ignored"
         const val EVENT_SENSOR_REGISTRATION_REJECTED = "automation_sensor_registration_rejected"
         const val EVENT_THERMAL_STATUS_IGNORED = "automation_thermal_status_ignored"
         const val EVENT_THERMAL_STATUS_REGISTERED = "automation_thermal_status_registered"
@@ -2414,7 +2364,6 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
         const val LOG_TAG = "DikcizAutomationService"
         const val MAXIMUM_SENSOR_NAME_CHARACTERS = 120
         const val MAXIMUM_SENSOR_VALUES = 16
-        const val MAXIMUM_ANDROID_PACKAGE_NAME_CHARACTERS = 255
         const val MAXIMUM_CALENDAR_EVENT_TEXT_CHARACTERS = 512
         const val MAXIMUM_CALENDAR_EVENT_RECONCILIATION_RECORDS = 256
         const val MAXIMUM_FONT_SCALE_PERCENT = 300
@@ -2467,7 +2416,6 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
         const val REASON_CALENDAR_URI_MISSING = "calendar_uri_missing"
         const val REASON_PROVIDER_DISABLED = "provider_disabled"
         const val REASON_PHONE_STATE_UNSUPPORTED = "phone_state_unsupported"
-        const val REASON_PACKAGE_NAME_INVALID = "package_name_invalid"
         const val REASON_SUBSCRIPTION_MISSING = "subscription_missing"
         const val REASON_TELEPHONY_UNAVAILABLE = "telephony_unavailable"
         const val REASON_THERMAL_STATUS_UNSUPPORTED = "thermal_status_unsupported"
@@ -2480,7 +2428,6 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
         const val SOURCE_DEVICE_IDLE = "device-idle"
         const val SOURCE_INTERRUPTION_FILTER = "interruption-filter"
         const val SOURCE_NIGHT_MODE = "night-mode"
-        const val SOURCE_PACKAGE_PREFIX = "package:"
         const val SOURCE_LOCATION_PREFIX = "location:"
         const val SOURCE_PHONE = "phone"
         const val SOURCE_POWER = "power"
@@ -2515,10 +2462,6 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
         const val ORIENTATION_LANDSCAPE = "landscape"
         const val ORIENTATION_PORTRAIT = "portrait"
         const val ORIENTATION_UNDEFINED = "undefined"
-        const val PACKAGE_CHANGE_CHANGED = "changed"
-        const val PACKAGE_CHANGE_INSTALLED = "installed"
-        const val PACKAGE_CHANGE_REMOVED = "removed"
-        const val PACKAGE_CHANGE_UPDATED = "updated"
         const val CONTACTS_CHANGE_CHANGED = "changed"
         const val INTERRUPTION_FILTER_ALL = "all"
         const val INTERRUPTION_FILTER_PRIORITY = "priority"
@@ -2527,9 +2470,6 @@ internal class DikcizAutomationService : Service(), SensorEventListener, Locatio
         const val INTERRUPTION_FILTER_UNKNOWN = "unknown"
         const val UNKNOWN_LEVEL = -1
         const val UNKNOWN_STATUS = -1
-        private val ANDROID_PACKAGE_NAME_PATTERN = Regex(
-            "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$",
-        )
     }
 
     private data class ConnectivityTransport(

@@ -264,16 +264,12 @@ internal class DikcizSosWarning(
     companion object {
         const val CHANNEL = "dikciz-sos-warning-v1"
         const val NOTIFICATION_ID = DikcizNotificationIds.SOS_WARNING
-        private const val TITLE_ID = "sos:warning:title"
-        private const val COUNTDOWN_ID = "sos:warning:countdown"
-        private const val DETAIL_ID = "sos:warning:details"
         const val CANCEL_ID = "sos:warning:cancel"
         private const val PULSE_INTERVAL = 5000L
         private const val FINAL_SECONDS = 10L
         private const val TONE_VOLUME = 80
         private const val TONE_MILLISECONDS = 350
         private const val VIBRATION_MILLISECONDS = 300L
-        private const val BACKDROP_ID = "sos:warning:backdrop"
         private const val IDLE = "{\"active\":false,\"screenVisible\":false,\"speechState\":\"idle\"}"
         @Volatile private var published = IDLE
         @Volatile private var current = WeakReference<DikcizSosWarning>(null)

@@ -5,7 +5,6 @@ import java.io.FileOutputStream
 import java.util.UUID
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**

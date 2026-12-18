@@ -3597,14 +3597,6 @@ internal class HomeConfigStore(
         return requireBoundedLong(key, context, minimum, maximum)
     }
 
-    private fun JSONObject.requireNonNegativeInt(key: String, context: String): Int {
-        val value = requireInt(key, context)
-        if (value < 0) {
-            throw HomeConfigException("$context.$key cannot be negative")
-        }
-        return value
-    }
-
     private fun JSONObject.requireValue(key: String, context: String): Any {
         if (!has(key) || isNull(key)) {
             throw HomeConfigException("$context.$key is required")
@@ -3813,7 +3805,6 @@ internal class HomeConfigStore(
         private const val MAX_TEXT_CHARACTERS_KEY = "maxTextCharacters"
         private const val MAX_TITLE_CHARACTERS_KEY = "maxTitleCharacters"
         private const val MAX_WIDGETS_PER_PAGE_KEY = "maxWidgetsPerPage"
-        private const val MAXIMUM_SIZE_LENGTH = 16
         private const val MAXIMUM_LOG_LEVEL_LENGTH = 16
         private const val MAXIMUM_APP_WIDGET_DISPLAY_STYLE_LENGTH = 24
         private const val MAXIMUM_SCRIPT_ARCHIVE_MANIFEST_BYTES = 1_024

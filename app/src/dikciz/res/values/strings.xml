@@ -3,14 +3,6 @@
     <string name="app_launcher_name">Frecency</string>
     <!-- Fossify translates app_launcher_name to "Launcher" in many locales; this name never changes. -->
     <string name="dikciz_app_name" translatable="false">Frecency</string>
-    <string name="dikciz_page_menu_widgets">Widgets</string>
-    <string name="dikciz_page_menu_html_widgets">HTML widgets</string>
-    <string name="dikciz_page_menu_rename">Rename page</string>
-    <string name="dikciz_page_menu_set_home">Set as home page</string>
-    <string name="dikciz_page_menu_commands">Apps and commands</string>
-    <string name="dikciz_page_menu_settings">Settings</string>
-    <string name="dikciz_page_menu_delete">Delete page</string>
-    <string name="dikciz_page_menu_widget_locks">Widget locks</string>
     <string name="dikciz_command_sheet_title">Apps and commands</string>
     <string name="dikciz_command_sheet_search">Search pages and apps</string>
     <string name="dikciz_command_sheet_no_results">Nothing found.</string>
@@ -20,9 +12,6 @@
     <string name="dikciz_app_action_launch">Launch app</string>
     <string name="dikciz_app_action_add_shortcut">Add shortcut</string>
     <string name="dikciz_app_shortcut_rejected">This app cannot be added to the current configuration.</string>
-    <string name="dikciz_dialog_add_text">Add text widget</string>
-    <string name="dikciz_dialog_edit_text">Edit text widget</string>
-    <string name="dikciz_dialog_edit_toggle">Edit toggle widget</string>
     <string name="dikciz_dialog_edit_app">Edit app shortcut</string>
     <string name="dikciz_dialog_add_app_group">Add app group</string>
     <string name="dikciz_dialog_edit_app_group">Edit app group</string>
@@ -32,11 +21,6 @@
     <string name="dikciz_dialog_reconfigure_provider">Reconfigure</string>
     <string name="dikciz_dialog_rename">Rename</string>
     <string name="dikciz_dialog_title_hint">Title</string>
-    <string name="dikciz_dialog_text_hint">Text</string>
-    <string name="dikciz_dialog_text_widget_title_input">Text widget title</string>
-    <string name="dikciz_dialog_text_widget_text_input">Text widget body</string>
-    <string name="dikciz_dialog_toggle_widget_title_input">Toggle widget title</string>
-    <string name="dikciz_dialog_toggle_widget_checked">Toggle widget checked</string>
     <string name="dikciz_dialog_app_widget_title_input">App shortcut title</string>
     <string name="dikciz_dialog_app_group_title_input">App group title</string>
     <string name="dikciz_dialog_app_group_members">Apps in this group</string>
@@ -66,7 +50,6 @@
     <string name="dikciz_settings_grid_value_invalid">%1$s must be a whole number between %2$d and %3$d.</string>
     <string name="dikciz_settings_grid_saved_evicted">Grid saved. Removed %1$d overflow items.</string>
     <string name="dikciz_settings_grid_saved">Page grid saved.</string>
-    <string name="dikciz_settings_grid_conflict">Widget %1$s on page %2$s does not fit a %3$d by %4$d grid. Move or resize it first.</string>
     <string name="dikciz_grid_page_full">Page is full. Resize, move, or remove a widget first.</string>
     <string name="dikciz_grid_collision">Those cells are already used by another widget.</string>
     <string name="dikciz_grid_bounds">That does not fit inside the page grid.</string>
@@ -97,10 +80,6 @@
     <string name="dikciz_settings_page_name">Page name</string>
     <string name="dikciz_page_title_blank">Page name cannot be blank.</string>
     <string name="dikciz_settings_page_name_for">Page name for %1$s (%2$s)</string>
-    <string name="dikciz_settings_move_left">Move %1$s left</string>
-    <string name="dikciz_settings_move_right">Move %1$s right</string>
-    <string name="dikciz_settings_move_left_symbol">←</string>
-    <string name="dikciz_settings_move_right_symbol">→</string>
     <string name="dikciz_settings_save_pages">Save page changes</string>
     <string name="dikciz_settings_reset">Reset Frecency home</string>
     <string name="dikciz_settings_safe_mode">Restart in safe mode</string>
@@ -156,7 +135,6 @@
     <string name="dikciz_script_dashboard_widget_description">View script status, enable trusted scripts and read their logs.</string>
     <string name="dikciz_app_group_widget_title">App group</string>
     <string name="dikciz_app_group_content_description">%1$s app group, %2$d available apps</string>
-    <string name="dikciz_html_widget_library_title">HTML widget library</string>
     <string name="dikciz_html_widget_preview_title">Preview: %1$s</string>
     <string name="dikciz_html_widget_package_label">%1$s\n%2$s</string>
     <string name="dikciz_html_widget_load">Load</string>
@@ -225,9 +203,7 @@
     <string name="dikciz_storage_access_grant">Grant file access</string>
     <string name="dikciz_delete_empty_page">Delete empty page</string>
     <string name="dikciz_new_page">New page</string>
-    <string name="dikciz_native_text_widget_title">Text</string>
     <string name="dikciz_page_not_empty">Only empty pages can be deleted here.</string>
-    <string name="dikciz_toggle_widget_title">Toggle</string>
     <string name="dikciz_unavailable_widget">Widget is unavailable</string>
     <string name="dikciz_widget_picker_search">Filter widgets and apps</string>
     <string name="dikciz_widget_picker_title">Add widget</string>
@@ -248,8 +224,6 @@
     <string name="dikciz_widget_lock_input_description">Lock %1$s</string>
     <string name="dikciz_widget_reference_label">%1$s\n%2$s [%3$s]</string>
     <string name="dikciz_widget_id_unavailable">Frecency cannot generate another unique widget ID with this configuration limit.</string>
-    <string name="dikciz_page_lock">Lock page</string>
-    <string name="dikciz_page_unlock">Unlock page</string>
     <string name="dikciz_widget_resize_fill_width_symbol">&lt;-&gt;</string>
     <string name="dikciz_widget_resize_fill_height_symbol">↕</string>
     <string name="dikciz_widget_resize_fill_width">Fill page width for %1$s</string>
@@ -275,12 +249,6 @@
     <string name="dikciz_appearance_font_bundled_option">Bundled: %1$s</string>
     <string name="dikciz_appearance_font_system_option">System: %1$s</string>
     <string name="dikciz_appearance_font_local_option">Local: %1$s</string>
-    <string name="dikciz_appearance_font_source">Font source</string>
-    <string name="dikciz_appearance_font_name">Font name</string>
-    <string name="dikciz_appearance_font_inherit">Inherit</string>
-    <string name="dikciz_appearance_font_bundled">Bundled</string>
-    <string name="dikciz_appearance_font_system">System</string>
-    <string name="dikciz_appearance_font_local">Local file</string>
     <string name="dikciz_appearance_all">All sides</string>
     <string name="dikciz_appearance_individual_edges">Set individual edges</string>
     <string name="dikciz_appearance_left">Left</string>
@@ -289,7 +257,6 @@
     <string name="dikciz_appearance_bottom">Bottom</string>
     <string name="dikciz_appearance_inherited">Inherited</string>
     <string name="dikciz_appearance_inherited_hint">Inherited</string>
-    <string name="dikciz_appearance_color_hint">#RRGGBB or #RRGGBBAA</string>
     <string name="dikciz_appearance_pick_color">Pick</string>
     <string name="dikciz_appearance_choose_color_title">Choose %1$s</string>
     <string name="dikciz_appearance_choose_color_description">Choose %1$s</string>
@@ -299,24 +266,13 @@
     <string name="dikciz_appearance_increase_value">Increase %1$s</string>
     <string name="dikciz_appearance_stepper_decrease_symbol">−</string>
     <string name="dikciz_appearance_stepper_increase_symbol">+</string>
-    <string name="dikciz_appearance_opacity_hint">0 through 1. Use 0 for transparent.</string>
-    <string name="dikciz_appearance_dimension_hint">Density independent pixels</string>
-    <string name="dikciz_appearance_text_size_hint">Scaled pixels</string>
-    <string name="dikciz_appearance_font_name_hint">comic-neue, monospace, or MyFont.ttf</string>
-    <string name="dikciz_appearance_font_name_required">Enter a font name for the selected source.</string>
     <string name="dikciz_appearance_decimal_required">%1$s must be a number.</string>
     <string name="dikciz_appearance_integer_required">%1$s must be a whole number.</string>
     <string name="dikciz_appearance_description">Leave fields empty to inherit. Set opacity to 0 for a transparent Frecency wrapper.</string>
     <string name="dikciz_appearance_reset">Reset appearance</string>
     <string name="dikciz_appearance_widget_title">Appearance: %1$s</string>
-    <string name="dikciz_appearance_page_title">Page appearance: %1$s</string>
-    <string name="dikciz_appearance_launcher_default_title">Launcher default appearance</string>
-    <string name="dikciz_appearance_page_default_title">New page default appearance</string>
     <string name="dikciz_appearance_widget_default_title">New widget default appearance</string>
     <string name="dikciz_settings_appearance">Appearance defaults</string>
-    <string name="dikciz_settings_launcher_appearance">Launcher appearance</string>
-    <string name="dikciz_settings_page_appearance">New page appearance</string>
-    <string name="dikciz_settings_widget_appearance">New widget appearance</string>
     <string name="dikciz_font_inter">Inter</string>
     <string name="dikciz_font_jetbrains_mono">JetBrains Mono</string>
     <string name="dikciz_font_space_grotesk">Space Grotesk</string>

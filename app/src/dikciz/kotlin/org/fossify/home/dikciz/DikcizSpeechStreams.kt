@@ -1,6 +1,5 @@
 package org.fossify.home.dikciz
 
-import android.Manifest
 import android.content.Context
 import android.os.SystemClock
 import java.util.UUID

@@ -25,8 +25,6 @@ internal object DikcizJourneys {
     const val TRIP_DELETE = "journeyDelete"
     private const val FENCE_KIND = "geofence"
     private const val TRIP_KIND = "trip"
-    private const val SINGLE = "current"
-    private const val SECOND = 1000L
     private const val MAXIMUM_AGE = 120000L
     private const val MAXIMUM_POINTS = 10000
     private const val MAXIMUM_TRIPS = 64

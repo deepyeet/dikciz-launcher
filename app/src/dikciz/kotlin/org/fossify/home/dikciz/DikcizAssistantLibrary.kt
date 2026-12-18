@@ -50,9 +50,6 @@ internal class DikcizAssistantLibrary(private val context: Context) {
         return entry.summary().put("directory", path.substringBeforeLast('/')).put("revision", revision(text)).put("text", text)
     }
 
-    private fun availableOwnerEntries(): List<Entry> =
-        if (HomeConfigStore(context).hasSharedStorageAccess()) entries() else emptyList()
-
     private fun entries(): List<Entry> {
         requireStorageAccess()
         if (!root.exists()) return emptyList()

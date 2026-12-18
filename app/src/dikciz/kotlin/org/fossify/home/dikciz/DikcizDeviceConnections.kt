@@ -4,10 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.bluetooth.BluetoothManager
-import android.bluetooth.BluetoothSocket
 import android.hardware.usb.UsbConstants
-import android.hardware.usb.UsbDeviceConnection
-import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 import android.hardware.usb.UsbRequest
 import android.nfc.NdefMessage
@@ -16,7 +13,6 @@ import android.nfc.tech.*
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import java.io.Closeable
 import java.io.IOException
 import java.lang.ref.WeakReference

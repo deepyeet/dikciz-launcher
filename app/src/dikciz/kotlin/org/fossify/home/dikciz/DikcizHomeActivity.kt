@@ -59,7 +59,6 @@ import android.widget.CheckBox
 import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
@@ -81,7 +80,6 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.InputStream
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
@@ -6358,16 +6356,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
     }
 
-    private fun pageCanvasWidthPixels(): Int {
-        return (widgetContainer.width - widgetContainer.paddingLeft - widgetContainer.paddingRight)
-            .coerceAtLeast(NO_PADDING)
-    }
-
-    private fun pageCanvasHeightPixels(): Int {
-        return (pageScrollView.height - pageScrollView.paddingTop - pageScrollView.paddingBottom)
-            .coerceAtLeast(NO_PADDING)
-    }
-
     /**
      * The span a new item asks for, bounded by the current grid. Insertion resolves the
      * real anchor, so the returned column and row are placeholders only.
@@ -7706,11 +7694,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             rejectedColor = getColor(R.color.dikciz_resize_rejected),
             resizeHandles = resizeHandles,
         )
-    }
-
-    private fun selectedWidgetStyleByID(widgetID: String): DikcizStyle {
-        val widget = homeConfiguration?.selectedPage()?.findWidget(widgetID)
-        return widget?.let(::selectedWidgetStyle) ?: DikcizStyle()
     }
 
     private fun automationSnapshot(): JSONObject {
@@ -15579,21 +15562,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         return if (pageScrollView.getGlobalVisibleRect(page)) page else null
     }
 
-    private fun isHomeGestureEnabled(): Boolean {
-        if (isSafeMode || isConfigurationErrorVisible) {
-            return false
-        }
-        if (homeConfiguration == null || appDrawer.isOpen) {
-            return false
-        }
-        return activeDialog == null &&
-            activeWidgetEdit == null &&
-            activeWidgetResize == null &&
-            activeWidgetMove == null &&
-            pendingWidgetMove?.isMoveReady != true &&
-            armedWidgetMoveID == null
-    }
-
     /**
      * The page child already received the down event before the gesture threshold was
      * reached, so it needs an explicit cancel or it stays visually pressed.
@@ -19575,42 +19543,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             ),
         )
         Toast.makeText(this, R.string.dikciz_unavailable_widget, Toast.LENGTH_SHORT).show()
-    }
-
-    private fun showEditWidgetTitleDialog(
-        widget: HomeWidget,
-        dialogTitle: Int,
-        titleInputDescription: Int,
-        event: String,
-        transform: (HomeWidget, String) -> HomeWidget,
-    ) {
-        val titleInput = EditText(this).apply {
-            hint = getString(R.string.dikciz_dialog_title_hint)
-            contentDescription = getString(titleInputDescription)
-            setText(widget.title)
-            setSelectAllOnFocus(true)
-        }
-        val dialog = DikcizDialogs.builder(this)
-            .setTitle(dialogTitle)
-            .setView(titleInput)
-            .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-            .setPositiveButton(R.string.dikciz_dialog_save, null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                if (!updateSelectedPage { page ->
-                        page.replaceWidget(widget.id) { currentWidget ->
-                            transform(currentWidget, titleInput.text.toString())
-                        }
-                    }
-                ) {
-                    return@setOnClickListener
-                }
-                dikcizLogger.info(event, mapOf(FIELD_WIDGET_ID to widget.id))
-                dialog.dismiss()
-            }
-        }
-        showActiveDialog(dialog)
     }
 
     private fun showWidgetPicker(page: HomePage, insertionIndex: Int) {

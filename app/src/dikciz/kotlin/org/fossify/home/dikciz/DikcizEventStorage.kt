@@ -5,7 +5,6 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.util.UUID
-import org.json.JSONArray
 import org.json.JSONObject
 
 internal class DikcizEventStorage(context: Context) : SQLiteOpenHelper(context, "dikciz-event-journal.db", null, 1) {

@@ -14,7 +14,6 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.util.concurrent.atomic.AtomicLong
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**

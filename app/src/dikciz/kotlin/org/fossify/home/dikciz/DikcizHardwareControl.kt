@@ -9,7 +9,6 @@ import android.hardware.camera2.CameraManager
 import android.hardware.usb.UsbManager
 import android.media.AudioManager
 import android.net.wifi.WifiManager
-import android.nfc.NfcAdapter
 import android.nfc.NfcManager
 import android.os.Build
 import android.provider.Settings
