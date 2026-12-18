@@ -15,7 +15,7 @@ import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.res.Configuration
+import android.content.res.Configuration as AndroidConfiguration
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -223,7 +223,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
 
     /** Last configuration seen, for onConfigurationChanged diffs. */
-    private var lastKnownConfiguration: Configuration? = null
+    private var lastKnownConfiguration: AndroidConfiguration? = null
 
     /** A visual configuration change deferred past an interaction. */
     private var hasPendingConfigurationRender = false
@@ -361,7 +361,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DikcizDeviceInspection.activityCreateCount += 1
-        lastKnownConfiguration = Configuration(resources.configuration)
+        lastKnownConfiguration = AndroidConfiguration(resources.configuration)
         DikcizLegacyChatCleanup.runOnce(applicationContext)
         setContentView(R.layout.activity_dikciz_home)
         bindViews()
@@ -674,10 +674,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      * widget interaction or dialog defers the re-render to the
      * next start instead of tearing it down mid-gesture.
      */
-    override fun onConfigurationChanged(newConfig: Configuration) {
+    override fun onConfigurationChanged(newConfig: AndroidConfiguration) {
         super.onConfigurationChanged(newConfig)
         val changeMask = lastKnownConfiguration?.diff(newConfig) ?: 0
-        lastKnownConfiguration = Configuration(newConfig)
+        lastKnownConfiguration = AndroidConfiguration(newConfig)
         val hasActiveInteraction = activeWidgetEdit != null ||
             activeWidgetMove != null || activeWidgetResize != null ||
             isWidgetDropPending || pendingWidgetMove != null ||
@@ -21606,15 +21606,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // orientation and keyboard changes keep the retained
         // surface and are deliberately absent here.
         const val VISUAL_CONFIGURATION_CHANGE_MASK =
-            Configuration.CONFIG_UI_MODE or
-                Configuration.CONFIG_DENSITY or
-                Configuration.CONFIG_FONT_SCALE or
-                Configuration.CONFIG_LOCALE or
-                Configuration.CONFIG_LAYOUT_DIRECTION or
-                Configuration.CONFIG_COLOR_MODE or
-                Configuration.CONFIG_SCREEN_SIZE or
-                Configuration.CONFIG_SMALLEST_SCREEN_SIZE or
-                Configuration.CONFIG_SCREEN_LAYOUT
+            AndroidConfiguration.CONFIG_UI_MODE or
+                AndroidConfiguration.CONFIG_DENSITY or
+                AndroidConfiguration.CONFIG_FONT_SCALE or
+                AndroidConfiguration.CONFIG_LOCALE or
+                AndroidConfiguration.CONFIG_LAYOUT_DIRECTION or
+                AndroidConfiguration.CONFIG_COLOR_MODE or
+                AndroidConfiguration.CONFIG_SCREEN_SIZE or
+                AndroidConfiguration.CONFIG_SMALLEST_SCREEN_SIZE or
+                AndroidConfiguration.CONFIG_SCREEN_LAYOUT
         // FileObservers carry the instant reload path; this poll only backs
         // them up for writes the FUSE view misses, so 5s keeps the stat
         // scan off the home-return path without losing edits.
