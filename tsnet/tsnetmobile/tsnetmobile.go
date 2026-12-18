@@ -318,6 +318,12 @@ func Start(stateDir, host, authKey, tagsCSV string, mcpPort, wsPort int64) error
 	tmp := filepath.Join(stateDir, "tmp")
 	_ = os.MkdirAll(tmp, 0o700)
 	_ = os.Setenv("TMPDIR", tmp)
+	// Go's x509 root loading on Android needs the platform CA
+	// stores named explicitly; ACME (Let's Encrypt) and control
+	// fetches fail verification without them in some app contexts.
+	if os.Getenv("SSL_CERT_DIR") == "" {
+		_ = os.Setenv("SSL_CERT_DIR", "/apex/com.android.conscrypt/cacerts:/system/etc/security/cacerts")
+	}
 	srv := &tsnet.Server{
 		Dir:           stateDir,
 		Hostname:      host,

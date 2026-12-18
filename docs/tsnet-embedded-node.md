@@ -205,7 +205,13 @@ prewarm retries with backoff and honors rate-limit responses
 (15-minute delay). The TLS handshake deadline (75 s) exceeds the
 certificate-fetch budget, bare-label SNI is expanded by the
 embedded node's own GetCertificate, and wrong-SNI rejections do
-not pollute `certError`. Certificates live under
+not pollute `certError`. Upstream Tailscale excludes the
+`cert/`/`cert-status/` localapi routes on Android
+(tailscale/tailscale#18245), so `CertPair` returned
+`404 page not found` despite MagicDNS/HTTPS being enabled; the
+embedded node re-registers those handlers itself on Android
+(`cert_localapi_android.go`) and sets `SSL_CERT_DIR` to the
+platform CA stores for ACME verification. Certificates live under
 `filesDir/tsnet/certs` (app-private, writable). If `certError`
 shows ACME/control-plane fetch failures while the node otherwise
 runs, check phone VPN split-tunnel exclusion for the app: ACME

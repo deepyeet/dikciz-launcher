@@ -7,6 +7,19 @@ nav_order: 10
 
 # Changelog
 
+## [0.50.7] - 2026-12-18
+
+### Fixed
+
+- Embedded tsnet HTTPS certificates on Android. Upstream
+  Tailscale excludes the `cert/`/`cert-status/` localapi routes
+  on `GOOS=android` (tailscale/tailscale#18245), so cert
+  prewarm/handshakes failed with `404 page not found` even with
+  MagicDNS and HTTPS Certificates enabled. The node now
+  re-registers those handlers itself (Android only, same
+  permission checks as upstream) and sets `SSL_CERT_DIR` to the
+  platform CA stores for ACME verification.
+
 ## [0.50.6] - 2026-12-18
 
 ### Fixed
