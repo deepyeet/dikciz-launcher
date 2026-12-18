@@ -40,6 +40,50 @@ internal data class DikcizFrecencyWeights(
     val foreground: Double = 0.5,
     val search: Double = 0.5,
     val notification: Double = 0.0,
+    /** Two-timescale burst term weight (0.54.0). */
+    val burst: Double = DEFAULT_BURST_WEIGHT,
+) {
+    companion object {
+        const val DEFAULT_BURST_WEIGHT = 0.8
+    }
+}
+
+/**
+ * Tuning presets (0.54.0): derive burst cap, hysteresis margin
+ * and daily churn budget. A preset never rewrites stored
+ * weights/half-life; it is a named stability posture the owner
+ * picks explicitly (preview-diff tuning UI / frecencyUpdate).
+ */
+internal enum class DikcizFrecencyPreset(
+    val persistedValue: String,
+    val burstCap: Double,
+    val hysteresisMargin: Double,
+    val churnBudgetPerDay: Int,
+) {
+    Stable("stable", 0.6, 0.30, 2),
+    Balanced("balanced", 1.1, 0.15, 4),
+    Reactive("reactive", 1.4, 0.05, 8),
+    Project("project", 1.6, 0.10, 6),
+    ;
+
+    companion object {
+        fun fromPersistedValue(value: String): DikcizFrecencyPreset? =
+            entries.firstOrNull { it.persistedValue == value }
+    }
+}
+
+/**
+ * Temporary pin / project-tray entry (0.54.0): ranks after
+ * permanent pins until [expiresAtEpochMilliseconds], then is
+ * inert (pruned on next config write). [tray] names a project
+ * tray grouping several temp pins; it is a label, not a
+ * separate surface. Expiry is the point: project apps rise for
+ * the project and leave on their own.
+ */
+internal data class DikcizTempPin(
+    val pin: String,
+    val expiresAtEpochMilliseconds: Long,
+    val tray: String? = null,
 )
 
 internal data class DikcizFrecencyConfiguration(
@@ -54,9 +98,34 @@ internal data class DikcizFrecencyConfiguration(
     val exclusions: List<String> = emptyList(),
     /** Packages hidden from drawer/search/dock/group previews/catalogue. */
     val hidden: List<String> = emptyList(),
+    /** Stability posture; Balanced is the shipped default. */
+    val preset: DikcizFrecencyPreset = DikcizFrecencyPreset.Balanced,
+    /** Temporary pins / project tray, expiry-ordered by config order. */
+    val tempPins: List<DikcizTempPin> = emptyList(),
+    /** Package -> score multiplier 0..1 (correct-everywhere demote). */
+    val demotions: Map<String, Double> = emptyMap(),
+    /** Packages never learned from: no event log, no training signals. */
+    val dontLearn: List<String> = emptyList(),
+    /** Search alias token (lowercase) -> package. */
+    val aliases: Map<String, String> = emptyMap(),
+    /** Explicit hysteresis margin; null derives from [preset]. */
+    val hysteresisMargin: Double? = null,
+    /** Explicit daily churn budget; null derives from [preset]. */
+    val churnBudgetPerDay: Int? = null,
 ) {
     val hiddenPackages: Set<String> get() = hidden.toSet()
     val excludedPackages: Set<String> get() = exclusions.toSet()
+    val dontLearnPackages: Set<String> get() = dontLearn.toSet()
+
+    fun burstCap(): Double = preset.burstCap
+    fun effectiveHysteresisMargin(): Double =
+        hysteresisMargin ?: preset.hysteresisMargin
+    fun effectiveChurnBudgetPerDay(): Int =
+        churnBudgetPerDay ?: preset.churnBudgetPerDay
+
+    /** Unexpired temp pins in config order at [nowMilliseconds]. */
+    fun activeTempPins(nowMilliseconds: Long): List<DikcizTempPin> =
+        tempPins.filter { it.expiresAtEpochMilliseconds > nowMilliseconds }
 
     companion object {
         const val DEFAULT_HALF_LIFE_DAYS = 7.0
@@ -71,6 +140,12 @@ internal data class DikcizFrecencyConfiguration(
         const val MAXIMUM_BOOSTS = 256
         const val MAXIMUM_EXCLUSIONS = 512
         const val MAXIMUM_HIDDEN = 512
+        const val MAXIMUM_TEMP_PINS = 32
+        const val MAXIMUM_DEMOTIONS = 256
+        const val MAXIMUM_DONT_LEARN = 512
+        const val MAXIMUM_ALIASES = 256
+        const val MAXIMUM_HYSTERESIS_MARGIN = 2.0
+        const val MAXIMUM_CHURN_BUDGET = 32
     }
 }
 
@@ -111,7 +186,57 @@ internal data class DikcizFrecencyBreakdown(
     val pinIndex: Int?,
     val excluded: Boolean,
     val hidden: Boolean,
+    val burstScore: Double = 0.0,
+    val burstCapped: Boolean = false,
+    val activeDays: Int = 0,
+    val tempPinned: Boolean = false,
+    val tempPinIndex: Int? = null,
+    val tempPinExpiresAtEpochMilliseconds: Long? = null,
+    val demotion: Double = 1.0,
+    val dontLearn: Boolean = false,
 ) {
+    /**
+     * Why-labels (item 5): short human reasons for this rank,
+     * strongest first. Explainable everywhere the breakdown is
+     * shown; the sheet and MCP share this exact list.
+     */
+    fun whyLabels(nowMilliseconds: Long): List<String> {
+        val labels = mutableListOf<String>()
+        if (pinned) labels += "Pinned by you"
+        if (tempPinned) {
+            val daysLeft = tempPinExpiresAtEpochMilliseconds?.let {
+                maxOf(
+                    0L,
+                    (it - nowMilliseconds) /
+                        DikcizFrecencyScoring.DAY_MILLISECONDS,
+                )
+            }
+            labels += if (daysLeft != null) {
+                "Project tray, expires in ${daysLeft}d"
+            } else {
+                "Project tray"
+            }
+        }
+        if (dontLearn) labels += "Not learned from (your setting)"
+        if (demotion < 1.0) labels += "Demoted by you"
+        if (boost > 1.0) labels += "Boosted by you"
+        if (burstScore > 0.25) labels += "In a recent burst"
+        daysSinceLastUsed?.let { days ->
+            labels += when {
+                days < 1.0 -> "Used today"
+                days < 2.0 -> "Used yesterday"
+                days < 14.0 -> "Used ${days.toInt()}d ago"
+                else -> "Not used in ${days.toInt()}d"
+            }
+        }
+        if (activeDays >= 7) labels += "Active $activeDays days"
+        if (searchSelections > 0) labels += "Picked from search"
+        if (excluded) labels += "Excluded from frequent surface"
+        if (hidden) labels += "Hidden"
+        if (labels.isEmpty()) labels += "No usage signal yet"
+        return labels
+    }
+
     /**
      * [coarsen] is the non-owner privacy projection: exact
      * daysSinceLastUsed is a last-used timestamp in disguise, and
@@ -153,7 +278,16 @@ internal data class DikcizFrecencyBreakdown(
             .put("pinned", pinned)
             .put("pinIndex", pinIndex ?: JSONObject.NULL)
             .put("excluded", excluded)
-            .put("hidden", hidden))
+            .put("hidden", hidden)
+            .put("burstScore",
+                if (coarsen) DikcizFrecencyScoring.coarsenScore(burstScore)
+                else burstScore)
+            .put("burstCapped", burstCapped)
+            .put("activeDays", activeDays)
+            .put("tempPinned", tempPinned)
+            .put("tempPinIndex", tempPinIndex ?: JSONObject.NULL)
+            .put("demotion", demotion)
+            .put("dontLearn", dontLearn))
 }
 
 internal object DikcizFrecencyScoring {
@@ -208,49 +342,85 @@ internal object DikcizFrecencyScoring {
         nowMilliseconds: Long,
     ): DikcizFrecencyBreakdown {
         val halfLife = configuration.halfLifeDays
-        val decayedLaunches = signals?.let {
+        val dontLearn = packageName in configuration.dontLearnPackages
+        // Dont-learn zeroes every training signal; pins/boosts
+        // (explicit owner choices) still rank the app.
+        val effectiveSignals = if (dontLearn) null else signals
+        // Day-saturation (item 2): active days, not raw taps.
+        // decayedLaunches stays the raw decayed count for
+        // explain continuity; freqScore uses the saturated sum.
+        val decayedLaunches = effectiveSignals?.let {
             decayedCount(it.launchesByDay, nowMilliseconds, halfLife)
         } ?: 0.0
-        val decayedSearch = signals?.let {
-            decayedCount(it.searchSelectionsByDay, nowMilliseconds, halfLife)
+        val saturatedLaunches = effectiveSignals?.let { signal ->
+            DikcizFrecencyMath.decayedSaturated(
+                signal.launchesByDay.mapValues { it.value.toDouble() },
+                nowMilliseconds, halfLife,
+            )
         } ?: 0.0
-        val decayedNotifications = signals?.let {
+        val burst = effectiveSignals?.let { signal ->
+            DikcizFrecencyMath.burstScore(
+                signal.launchesByDay.mapValues { it.value.toDouble() },
+                nowMilliseconds, configuration.burstCap(),
+            )
+        } ?: 0.0
+        val burstUncapped = effectiveSignals?.let { signal ->
+            DikcizFrecencyMath.burstScore(
+                signal.launchesByDay.mapValues { it.value.toDouble() },
+                nowMilliseconds, Double.MAX_VALUE,
+            )
+        } ?: 0.0
+        val decayedSearch = effectiveSignals?.let {
+            DikcizFrecencyMath.decayedSaturated(
+                it.searchSelectionsByDay.mapValues { entry ->
+                    entry.value.toDouble()
+                },
+                nowMilliseconds, halfLife,
+            )
+        } ?: 0.0
+        val decayedNotifications = effectiveSignals?.let {
             decayedCount(it.notificationsByDay, nowMilliseconds, halfLife)
         } ?: 0.0
-        val lastUsed = signals?.lastUsedMilliseconds ?: 0L
+        val lastUsed = effectiveSignals?.lastUsedMilliseconds ?: 0L
         val daysSince = if (lastUsed > 0L) {
             max(0.0, (nowMilliseconds - lastUsed).toDouble() / DAY_MILLISECONDS)
         } else {
             null
         }
-        val foregroundMinutes = (signals?.foregroundMilliseconds ?: 0L)
+        val foregroundMinutes = (effectiveSignals?.foregroundMilliseconds ?: 0L)
             .coerceAtLeast(0) / 60_000.0
-        val freqScore = ln(1.0 + decayedLaunches)
+        val freqScore = ln(1.0 + saturatedLaunches)
         val recencyScore = daysSince?.let { decay(it, halfLife) } ?: 0.0
         val fgScore = ln(1.0 + foregroundMinutes)
         val searchScore = ln(1.0 + decayedSearch)
         val notificationScore = ln(1.0 + decayedNotifications)
         val boost = configuration.boosts[packageName] ?: 1.0
+        val demotion = configuration.demotions[packageName] ?: 1.0
         val weights = configuration.weights
         val score = (weights.frequency * freqScore +
             weights.recency * recencyScore +
             weights.foreground * fgScore +
             weights.search * searchScore +
-            weights.notification * notificationScore) * boost
+            weights.notification * notificationScore +
+            weights.burst * burst) * boost * demotion
         val pinIndex = configuration.pins.indexOfFirst { pin ->
             pin == component || pin == packageName
+        }.takeIf { it >= 0 }
+        val activeTempPins = configuration.activeTempPins(nowMilliseconds)
+        val tempPinIndex = activeTempPins.indexOfFirst { tempPin ->
+            tempPin.pin == component || tempPin.pin == packageName
         }.takeIf { it >= 0 }
         return DikcizFrecencyBreakdown(
             packageName = packageName,
             label = label,
             component = component,
             score = score,
-            launches = signals?.launches ?: 0,
+            launches = effectiveSignals?.launches ?: 0,
             decayedLaunches = decayedLaunches,
             daysSinceLastUsed = daysSince,
             foregroundMinutes = foregroundMinutes,
-            searchSelections = signals?.searchSelections ?: 0,
-            notifications = signals?.notifications ?: 0,
+            searchSelections = effectiveSignals?.searchSelections ?: 0,
+            notifications = effectiveSignals?.notifications ?: 0,
             freqScore = freqScore,
             recencyScore = recencyScore,
             fgScore = fgScore,
@@ -261,6 +431,16 @@ internal object DikcizFrecencyScoring {
             pinIndex = pinIndex,
             excluded = packageName in configuration.excludedPackages,
             hidden = packageName in configuration.hiddenPackages,
+            burstScore = burst,
+            burstCapped = burstUncapped > burst + 1e-9,
+            activeDays = effectiveSignals?.activeDays ?: 0,
+            tempPinned = tempPinIndex != null,
+            tempPinIndex = tempPinIndex,
+            tempPinExpiresAtEpochMilliseconds = tempPinIndex?.let {
+                activeTempPins[it].expiresAtEpochMilliseconds
+            },
+            demotion = demotion,
+            dontLearn = dontLearn,
         )
     }
 
@@ -273,6 +453,7 @@ internal object DikcizFrecencyScoring {
         breakdowns: List<DikcizFrecencyBreakdown>,
     ): List<DikcizFrecencyBreakdown> = breakdowns.sortedWith(
         compareBy<DikcizFrecencyBreakdown> { it.pinIndex ?: Int.MAX_VALUE }
+            .thenBy { it.tempPinIndex ?: Int.MAX_VALUE }
             .thenByDescending { it.score }
             .thenBy(String.CASE_INSENSITIVE_ORDER) { it.label }
             .thenBy { it.component },
@@ -313,7 +494,10 @@ internal object DikcizFrecencyScoring {
         usageAvailable: Boolean,
     ): List<String> = rank(breakdowns)
         .filter { !it.hidden && !it.excluded }
-        .filter { it.pinned || (usageAvailable && it.score > 0.0) }
+        .filter {
+            it.pinned || it.tempPinned ||
+                (usageAvailable && it.score > 0.0)
+        }
         .distinctBy { it.packageName }
         .map { it.packageName }
 
@@ -334,6 +518,8 @@ internal object DikcizFrecencyScoring {
         query: String,
         scoresByPackage: Map<String, Double>,
         pinIndexByPackage: Map<String, Int> = emptyMap(),
+        contextByPackage: Map<String, Double> = emptyMap(),
+        aliasPackages: Set<String> = emptySet(),
     ): List<DikcizLaunchableApp> = rankSearchBy(
         applications, query,
         label = { it.label },
@@ -341,6 +527,10 @@ internal object DikcizFrecencyScoring {
         component = { it.component.flattenToString() },
         score = { scoresByPackage[it.component.packageName] ?: 0.0 },
         pinIndex = { pinIndexByPackage[it.component.packageName] },
+        contextMultiplier = {
+            contextByPackage[it.component.packageName] ?: 1.0
+        },
+        aliasMatch = { it.component.packageName in aliasPackages },
     )
 
     fun <T> rankSearchBy(
@@ -351,11 +541,14 @@ internal object DikcizFrecencyScoring {
         component: (T) -> String,
         score: (T) -> Double,
         pinIndex: (T) -> Int? = { null },
+        contextMultiplier: (T) -> Double = { 1.0 },
+        aliasMatch: (T) -> Boolean = { false },
     ): List<T> = decoratedSort(
         items.map { item ->
             item to searchScore(query, label(item), packageName(item))
         },
-        label, component, score, pinIndex,
+        query, label, component, score, pinIndex,
+        contextMultiplier, aliasMatch,
     )
 
     /**
@@ -370,6 +563,8 @@ internal object DikcizFrecencyScoring {
         query: String,
         scoresByPackage: Map<String, Double>,
         pinIndexByPackage: Map<String, Int> = emptyMap(),
+        contextByPackage: Map<String, Double> = emptyMap(),
+        aliasPackages: Set<String> = emptySet(),
     ): List<DikcizLaunchableApp> = rankSearchMatchingBy(
         applications, query,
         label = { it.label },
@@ -377,6 +572,10 @@ internal object DikcizFrecencyScoring {
         component = { it.component.flattenToString() },
         score = { scoresByPackage[it.component.packageName] ?: 0.0 },
         pinIndex = { pinIndexByPackage[it.component.packageName] },
+        contextMultiplier = {
+            contextByPackage[it.component.packageName] ?: 1.0
+        },
+        aliasMatch = { it.component.packageName in aliasPackages },
     )
 
     fun <T> rankSearchMatchingBy(
@@ -387,14 +586,27 @@ internal object DikcizFrecencyScoring {
         component: (T) -> String,
         score: (T) -> Double,
         pinIndex: (T) -> Int? = { null },
+        contextMultiplier: (T) -> Double = { 1.0 },
+        aliasMatch: (T) -> Boolean = { false },
     ): List<T> = decoratedSort(
         items.mapNotNull { item ->
-            DikcizFuzzySearch.appScore(
+            // Alias matches are admitted even when the label
+            // does not fuzzy-match the alias token at all.
+            val fuzzy = DikcizFuzzySearch.appScore(
                 query, label(item), packageName(item),
-            )?.let { item to it }
+            )
+            when {
+                fuzzy != null -> item to fuzzy
+                aliasMatch(item) -> item to ALIAS_MATCH_SCORE
+                else -> null
+            }
         },
-        label, component, score, pinIndex,
+        query, label, component, score, pinIndex,
+        contextMultiplier, aliasMatch,
     )
+
+    /** Fuzzy score granted to an alias-only match. */
+    const val ALIAS_MATCH_SCORE = 48
 
     /**
      * Decorated sort: every ranking key is computed once per
@@ -405,30 +617,58 @@ internal object DikcizFrecencyScoring {
      */
     private fun <T> decoratedSort(
         scored: List<Pair<T, Int>>,
+        query: String,
         label: (T) -> String,
         component: (T) -> String,
         score: (T) -> Double,
         pinIndex: (T) -> Int?,
+        contextMultiplier: (T) -> Double,
+        aliasMatch: (T) -> Boolean,
     ): List<T> {
         class Decorated(
             val item: T,
+            val tier: Int,
             val searchScore: Int,
             val pin: Int,
             val frecency: Double,
             val label: String,
             val component: String,
         )
+        val normalizedQuery = query.trim().lowercase()
         return scored.map { (item, searchScore) ->
+            val itemLabel = label(item)
+            // Exact-prefix wins (item 5): tier 0 exact label,
+            // tier 1 label prefix or owner alias, tier 2 other
+            // fuzzy. Context can only reorder inside a tier.
+            val tier = when {
+                normalizedQuery.isEmpty() -> 2
+                itemLabel.equals(normalizedQuery, ignoreCase = true) -> 0
+                itemLabel.lowercase().startsWith(normalizedQuery) -> 1
+                aliasMatch(item) -> 1
+                else -> 2
+            }
+            val context = contextMultiplier(item).coerceIn(
+                1.0, DikcizFrecencyMath.MAXIMUM_CONTEXT_MULTIPLIER,
+            )
+            // Context bonus: at most ~11 fuzzy points (under one
+            // matched character) at the 2x cap.
+            val contextBonus = if (tier == 2) {
+                kotlin.math.round(16.0 * ln(context)).toInt()
+            } else {
+                0
+            }
             Decorated(
                 item = item,
-                searchScore = searchScore,
+                tier = tier,
+                searchScore = searchScore + contextBonus,
                 pin = pinIndex(item) ?: Int.MAX_VALUE,
-                frecency = score(item),
-                label = label(item),
+                frecency = score(item) * context,
+                label = itemLabel,
                 component = component(item),
             )
         }.sortedWith(
-            compareByDescending<Decorated> { it.searchScore }
+            compareBy<Decorated> { it.tier }
+                .thenByDescending { it.searchScore }
                 .thenBy { it.pin }
                 .thenByDescending { it.frecency }
                 .thenBy(String.CASE_INSENSITIVE_ORDER) { it.label }
@@ -453,15 +693,25 @@ internal object DikcizFrecencyCodec {
     private const val BOOSTS_KEY = "boosts"
     private const val EXCLUSIONS_KEY = "exclusions"
     private const val HIDDEN_KEY = "hidden"
+    private const val PRESET_KEY = "preset"
+    private const val TEMP_PINS_KEY = "tempPins"
+    private const val DEMOTIONS_KEY = "demotions"
+    private const val DONT_LEARN_KEY = "dontLearn"
+    private const val ALIASES_KEY = "aliases"
+    private const val HYSTERESIS_KEY = "hysteresisMargin"
+    private const val CHURN_KEY = "churnBudgetPerDay"
     private const val VERSION = 1
     private const val MAXIMUM_PACKAGE_CHARACTERS = 256
     private const val MAXIMUM_COMPONENT_CHARACTERS = 512
     private val KEYS = setOf(
         VERSION_KEY, WEIGHTS_KEY, HALF_LIFE_KEY, WINDOW_KEY,
         PINS_KEY, BOOSTS_KEY, EXCLUSIONS_KEY, HIDDEN_KEY,
+        PRESET_KEY, TEMP_PINS_KEY, DEMOTIONS_KEY, DONT_LEARN_KEY,
+        ALIASES_KEY, HYSTERESIS_KEY, CHURN_KEY,
     )
     private val WEIGHT_KEYS = setOf(
         "frequency", "recency", "foreground", "search", "notification",
+        "burst",
     )
 
     fun parseOptional(launcher: JSONObject, context: String): DikcizFrecencyConfiguration {
@@ -516,6 +766,20 @@ internal object DikcizFrecencyCodec {
                 document, HIDDEN_KEY, context,
                 DikcizFrecencyConfiguration.MAXIMUM_HIDDEN,
             ) { isValidPackage(it) },
+            preset = parsePreset(document, context, defaults.preset),
+            tempPins = parseTempPins(document, context),
+            demotions = parseDemotions(document, context),
+            dontLearn = optionalStringList(
+                document, DONT_LEARN_KEY, context,
+                DikcizFrecencyConfiguration.MAXIMUM_DONT_LEARN,
+            ) { isValidPackage(it) },
+            aliases = parseAliases(document, context),
+            hysteresisMargin = optionalNullableNumber(
+                document, HYSTERESIS_KEY, context,
+            ),
+            churnBudgetPerDay = optionalNullableInt(
+                document, CHURN_KEY, context,
+            ),
         )
         validate(configuration, context)
         return configuration
@@ -583,6 +847,40 @@ internal object DikcizFrecencyCodec {
             } else {
                 current.hidden
             },
+            preset = parsePreset(patch, context, current.preset),
+            tempPins = if (patch.has(TEMP_PINS_KEY)) {
+                parseTempPins(patch, context)
+            } else {
+                current.tempPins
+            },
+            demotions = if (patch.has(DEMOTIONS_KEY)) {
+                parseDemotions(patch, context)
+            } else {
+                current.demotions
+            },
+            dontLearn = if (patch.has(DONT_LEARN_KEY)) {
+                optionalStringList(
+                    patch, DONT_LEARN_KEY, context,
+                    DikcizFrecencyConfiguration.MAXIMUM_DONT_LEARN,
+                ) { isValidPackage(it) }
+            } else {
+                current.dontLearn
+            },
+            aliases = if (patch.has(ALIASES_KEY)) {
+                parseAliases(patch, context)
+            } else {
+                current.aliases
+            },
+            hysteresisMargin = if (patch.has(HYSTERESIS_KEY)) {
+                optionalNullableNumber(patch, HYSTERESIS_KEY, context)
+            } else {
+                current.hysteresisMargin
+            },
+            churnBudgetPerDay = if (patch.has(CHURN_KEY)) {
+                optionalNullableInt(patch, CHURN_KEY, context)
+            } else {
+                current.churnBudgetPerDay
+            },
         )
         validate(updated, context)
         return updated
@@ -596,6 +894,7 @@ internal object DikcizFrecencyCodec {
             "foreground" to weights.foreground,
             "search" to weights.search,
             "notification" to weights.notification,
+            "burst" to weights.burst,
         )) {
             if (!value.isFinite() || value < 0.0 ||
                 value > DikcizFrecencyConfiguration.MAXIMUM_WEIGHT
@@ -648,8 +947,104 @@ internal object DikcizFrecencyCodec {
                 )
             }
         }
+        if (configuration.tempPins.size >
+            DikcizFrecencyConfiguration.MAXIMUM_TEMP_PINS
+        ) {
+            throw HomeConfigException(
+                "$context.$TEMP_PINS_KEY must contain at most " +
+                    "${DikcizFrecencyConfiguration.MAXIMUM_TEMP_PINS} entries",
+            )
+        }
+        for (tempPin in configuration.tempPins) {
+            if (!isValidPin(tempPin.pin) ||
+                tempPin.expiresAtEpochMilliseconds <= 0L ||
+                (tempPin.tray != null &&
+                    (tempPin.tray.isBlank() || tempPin.tray.length > 64))
+            ) {
+                throw HomeConfigException(
+                    "$context.$TEMP_PINS_KEY entries must be " +
+                        "{pin, expiresAtEpochMilliseconds, tray?}",
+                )
+            }
+        }
+        if (configuration.tempPins.map { it.pin }.distinct().size !=
+            configuration.tempPins.size
+        ) {
+            throw HomeConfigException(
+                "$context.$TEMP_PINS_KEY must not contain duplicates",
+            )
+        }
+        if (configuration.demotions.size >
+            DikcizFrecencyConfiguration.MAXIMUM_DEMOTIONS
+        ) {
+            throw HomeConfigException(
+                "$context.$DEMOTIONS_KEY must contain at most " +
+                    "${DikcizFrecencyConfiguration.MAXIMUM_DEMOTIONS} entries",
+            )
+        }
+        for ((packageName, demotion) in configuration.demotions) {
+            if (!isValidPackage(packageName) || !demotion.isFinite() ||
+                demotion < 0.0 || demotion > 1.0
+            ) {
+                throw HomeConfigException(
+                    "$context.$DEMOTIONS_KEY entries must map a package to 0 to 1",
+                )
+            }
+        }
+        validateList(configuration.dontLearn, "$context.$DONT_LEARN_KEY",
+            DikcizFrecencyConfiguration.MAXIMUM_DONT_LEARN) {
+            isValidPackage(it)
+        }
+        if (configuration.aliases.size >
+            DikcizFrecencyConfiguration.MAXIMUM_ALIASES
+        ) {
+            throw HomeConfigException(
+                "$context.$ALIASES_KEY must contain at most " +
+                    "${DikcizFrecencyConfiguration.MAXIMUM_ALIASES} entries",
+            )
+        }
+        for ((alias, packageName) in configuration.aliases) {
+            if (!isValidAlias(alias) || !isValidPackage(packageName)) {
+                throw HomeConfigException(
+                    "$context.$ALIASES_KEY entries must map a lowercase " +
+                        "alias token to a package",
+                )
+            }
+        }
+        configuration.hysteresisMargin?.let { margin ->
+            if (!margin.isFinite() || margin < 0.0 ||
+                margin > DikcizFrecencyConfiguration.MAXIMUM_HYSTERESIS_MARGIN
+            ) {
+                throw HomeConfigException(
+                    "$context.$HYSTERESIS_KEY must be 0 to " +
+                        "${DikcizFrecencyConfiguration.MAXIMUM_HYSTERESIS_MARGIN}",
+                )
+            }
+        }
+        configuration.churnBudgetPerDay?.let { budget ->
+            if (budget !in 0..DikcizFrecencyConfiguration.MAXIMUM_CHURN_BUDGET) {
+                throw HomeConfigException(
+                    "$context.$CHURN_KEY must be 0 to " +
+                        "${DikcizFrecencyConfiguration.MAXIMUM_CHURN_BUDGET}",
+                )
+            }
+        }
     }
 
+    /** Alias token: one lowercase word, no scope/operator chars. */
+    fun isValidAlias(alias: String): Boolean =
+        alias.length in 1..32 &&
+            alias == alias.lowercase() &&
+            alias.all { it.isLetterOrDigit() || it == '-' || it == '_' }
+
+    /**
+     * Serializes with 0.54 keys omitted when default/empty, so a
+     * config that never used the new fields round-trips byte-
+     * compatibly and stays loadable by 0.43-0.53 builds (their
+     * strict codec rejects unknown keys). Using a new field is
+     * the explicit downgrade break, named in frecencyUpdate's
+     * downgrade warning.
+     */
     fun DikcizFrecencyConfiguration.toJson(): JSONObject = JSONObject()
         .put(VERSION_KEY, VERSION)
         .put(WEIGHTS_KEY, JSONObject()
@@ -657,7 +1052,14 @@ internal object DikcizFrecencyCodec {
             .put("recency", weights.recency)
             .put("foreground", weights.foreground)
             .put("search", weights.search)
-            .put("notification", weights.notification))
+            .put("notification", weights.notification)
+            .apply {
+                if (weights.burst !=
+                    DikcizFrecencyWeights.DEFAULT_BURST_WEIGHT
+                ) {
+                    put("burst", weights.burst)
+                }
+            })
         .put(HALF_LIFE_KEY, halfLifeDays)
         .put(WINDOW_KEY, windowDays)
         .put(PINS_KEY, JSONArray(pins))
@@ -666,6 +1068,43 @@ internal object DikcizFrecencyCodec {
         })
         .put(EXCLUSIONS_KEY, JSONArray(exclusions))
         .put(HIDDEN_KEY, JSONArray(hidden))
+        .apply {
+            if (preset != DikcizFrecencyPreset.Balanced) {
+                put(PRESET_KEY, preset.persistedValue)
+            }
+            if (tempPins.isNotEmpty()) {
+                put(TEMP_PINS_KEY, JSONArray().apply {
+                    tempPins.forEach { tempPin ->
+                        put(JSONObject()
+                            .put("pin", tempPin.pin)
+                            .put(
+                                "expiresAtEpochMilliseconds",
+                                tempPin.expiresAtEpochMilliseconds,
+                            )
+                            .apply {
+                                tempPin.tray?.let { put("tray", it) }
+                            })
+                    }
+                })
+            }
+            if (demotions.isNotEmpty()) {
+                put(DEMOTIONS_KEY, JSONObject().apply {
+                    demotions.entries.sortedBy { it.key }
+                        .forEach { put(it.key, it.value) }
+                })
+            }
+            if (dontLearn.isNotEmpty()) {
+                put(DONT_LEARN_KEY, JSONArray(dontLearn))
+            }
+            if (aliases.isNotEmpty()) {
+                put(ALIASES_KEY, JSONObject().apply {
+                    aliases.entries.sortedBy { it.key }
+                        .forEach { put(it.key, it.value) }
+                })
+            }
+            hysteresisMargin?.let { put(HYSTERESIS_KEY, it) }
+            churnBudgetPerDay?.let { put(CHURN_KEY, it) }
+        }
 
     private fun parseWeights(
         document: JSONObject,
@@ -679,7 +1118,146 @@ internal object DikcizFrecencyCodec {
             foreground = optionalNumber(document, "foreground", context, base.foreground),
             search = optionalNumber(document, "search", context, base.search),
             notification = optionalNumber(document, "notification", context, base.notification),
+            burst = optionalNumber(document, "burst", context, base.burst),
         )
+    }
+
+    private fun parsePreset(
+        document: JSONObject,
+        context: String,
+        base: DikcizFrecencyPreset,
+    ): DikcizFrecencyPreset {
+        if (!document.has(PRESET_KEY)) return base
+        val value = document.opt(PRESET_KEY) as? String
+            ?: throw HomeConfigException("$context.$PRESET_KEY must be a string")
+        return DikcizFrecencyPreset.fromPersistedValue(value)
+            ?: throw HomeConfigException(
+                "$context.$PRESET_KEY must be stable|balanced|reactive|project",
+            )
+    }
+
+    private fun parseTempPins(
+        document: JSONObject,
+        context: String,
+    ): List<DikcizTempPin> {
+        if (!document.has(TEMP_PINS_KEY)) return emptyList()
+        val array = document.opt(TEMP_PINS_KEY) as? JSONArray
+            ?: throw HomeConfigException("$context.$TEMP_PINS_KEY must be an array")
+        if (array.length() > DikcizFrecencyConfiguration.MAXIMUM_TEMP_PINS) {
+            throw HomeConfigException(
+                "$context.$TEMP_PINS_KEY must contain at most " +
+                    "${DikcizFrecencyConfiguration.MAXIMUM_TEMP_PINS} entries",
+            )
+        }
+        return List(array.length()) { index ->
+            val row = array.opt(index) as? JSONObject
+                ?: throw HomeConfigException(
+                    "$context.$TEMP_PINS_KEY[$index] must be an object",
+                )
+            requireOnlyKeys(
+                row,
+                setOf("pin", "expiresAtEpochMilliseconds", "tray"),
+                "$context.$TEMP_PINS_KEY[$index]",
+            )
+            val pin = row.opt("pin") as? String
+                ?: throw HomeConfigException(
+                    "$context.$TEMP_PINS_KEY[$index].pin must be a string",
+                )
+            val expires = row.opt("expiresAtEpochMilliseconds") as? Number
+                ?: throw HomeConfigException(
+                    "$context.$TEMP_PINS_KEY[$index]" +
+                        ".expiresAtEpochMilliseconds must be a number",
+                )
+            val tray = if (row.has("tray")) {
+                row.opt("tray") as? String
+                    ?: throw HomeConfigException(
+                        "$context.$TEMP_PINS_KEY[$index].tray must be a string",
+                    )
+            } else {
+                null
+            }
+            DikcizTempPin(pin, expires.toLong(), tray)
+        }
+    }
+
+    private fun parseDemotions(
+        document: JSONObject,
+        context: String,
+    ): Map<String, Double> {
+        if (!document.has(DEMOTIONS_KEY)) return emptyMap()
+        val map = document.opt(DEMOTIONS_KEY) as? JSONObject
+            ?: throw HomeConfigException("$context.$DEMOTIONS_KEY must be an object")
+        if (map.length() > DikcizFrecencyConfiguration.MAXIMUM_DEMOTIONS) {
+            throw HomeConfigException(
+                "$context.$DEMOTIONS_KEY must contain at most " +
+                    "${DikcizFrecencyConfiguration.MAXIMUM_DEMOTIONS} entries",
+            )
+        }
+        val demotions = linkedMapOf<String, Double>()
+        val iterator = map.keys()
+        while (iterator.hasNext()) {
+            val packageName = iterator.next()
+            val value = map.opt(packageName)
+            if (value !is Number) {
+                throw HomeConfigException(
+                    "$context.$DEMOTIONS_KEY.$packageName must be a number",
+                )
+            }
+            demotions[packageName] = value.toDouble()
+        }
+        return demotions
+    }
+
+    private fun parseAliases(
+        document: JSONObject,
+        context: String,
+    ): Map<String, String> {
+        if (!document.has(ALIASES_KEY)) return emptyMap()
+        val map = document.opt(ALIASES_KEY) as? JSONObject
+            ?: throw HomeConfigException("$context.$ALIASES_KEY must be an object")
+        if (map.length() > DikcizFrecencyConfiguration.MAXIMUM_ALIASES) {
+            throw HomeConfigException(
+                "$context.$ALIASES_KEY must contain at most " +
+                    "${DikcizFrecencyConfiguration.MAXIMUM_ALIASES} entries",
+            )
+        }
+        val aliases = linkedMapOf<String, String>()
+        val iterator = map.keys()
+        while (iterator.hasNext()) {
+            val alias = iterator.next()
+            val value = map.opt(alias) as? String
+                ?: throw HomeConfigException(
+                    "$context.$ALIASES_KEY.$alias must be a package string",
+                )
+            aliases[alias] = value
+        }
+        return aliases
+    }
+
+    private fun optionalNullableNumber(
+        document: JSONObject,
+        key: String,
+        context: String,
+    ): Double? {
+        if (!document.has(key) || document.isNull(key)) return null
+        val value = document.opt(key)
+        if (value !is Number || !value.toDouble().isFinite()) {
+            throw HomeConfigException("$context.$key must be a finite number")
+        }
+        return value.toDouble()
+    }
+
+    private fun optionalNullableInt(
+        document: JSONObject,
+        key: String,
+        context: String,
+    ): Int? {
+        if (!document.has(key) || document.isNull(key)) return null
+        val value = document.opt(key)
+        if (value !is Number || value.toDouble() != value.toInt().toDouble()) {
+            throw HomeConfigException("$context.$key must be an integer")
+        }
+        return value.toInt()
     }
 
     private fun parseBoosts(document: JSONObject, context: String): Map<String, Double> {

@@ -1,0 +1,438 @@
+package org.fossify.home.dikciz
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 0.54.0 frecency-everywhere engine: saturation, session
+ * dedupe, source weights, two-timescale burst (DEPSTECH
+ * acceptance), hysteresis/churn, temp pins, demote/dont-learn,
+ * context cap, shadow replay, codec back-compat.
+ */
+class DikcizFrecencyEngineTest {
+    private val day = DikcizFrecencyScoring.DAY_MILLISECONDS
+    private val now = 400L * day
+
+    private fun breakdown(
+        label: String,
+        packageName: String,
+        signals: DikcizAppSignals?,
+        configuration: DikcizFrecencyConfiguration =
+            DikcizFrecencyConfiguration(),
+        at: Long = now,
+    ) = DikcizFrecencyScoring.breakdown(
+        label, packageName, "$packageName/.Main", signals,
+        configuration, at,
+    )
+
+    @Test
+    fun daySaturationCapsBinges() {
+        assertEquals(0.0, DikcizFrecencyMath.saturatedDayCount(0.0), 0.0)
+        assertTrue(
+            DikcizFrecencyMath.saturatedDayCount(1.0) in 0.8..0.9,
+        )
+        assertTrue(
+            DikcizFrecencyMath.saturatedDayCount(30.0) <= 3.0,
+        )
+        // 30 taps in one day < 3 taps on each of 7 days.
+        val binge = DikcizFrecencyMath.decayedSaturated(
+            mapOf(400L to 30.0), now, 7.0,
+        )
+        val habit = DikcizFrecencyMath.decayedSaturated(
+            (394L..400L).associateWith { 3.0 }, now, 7.0,
+        )
+        assertTrue(habit > binge * 2)
+    }
+
+    @Test
+    fun sessionDedupeAndSourceWeights() {
+        val base = now
+        val events = listOf(
+            // One session: notification summon then dock taps.
+            DikcizLaunchEvent(
+                "com.a", base, DikcizLaunchSource.Notification,
+            ),
+            DikcizLaunchEvent(
+                "com.a", base + 5 * 60_000, DikcizLaunchSource.Dock,
+            ),
+            DikcizLaunchEvent(
+                "com.a", base + 10 * 60_000, DikcizLaunchSource.Dock,
+            ),
+            // New session after >30min idle, deliberate search pick.
+            DikcizLaunchEvent(
+                "com.a", base + 2 * 3_600_000, DikcizLaunchSource.Search,
+            ),
+        )
+        val effective = DikcizFrecencyMath.effectiveCountsByDay(events)
+        // Session 1 counts once at dock weight 0.5 (max in
+        // session), session 2 at search weight 1.0.
+        assertEquals(1.5, effective.values.sum(), 1e-9)
+        // Notification-only training is near zero.
+        val notifOnly = DikcizFrecencyMath.effectiveCountsByDay(
+            listOf(
+                DikcizLaunchEvent(
+                    "com.b", base, DikcizLaunchSource.Notification,
+                ),
+            ),
+        )
+        assertEquals(0.05, notifOnly.values.sum(), 1e-9)
+    }
+
+    /**
+     * DEPSTECH acceptance: a project app used heavily for 3
+     * days rises into the top-8 during the burst, leaves the
+     * top-8 by ~3 idle days, leaves the top-16 by ~7 idle
+     * days, and returns fast on reuse.
+     */
+    @Test
+    fun depstechBurstAcceptance() {
+        val today = now / day
+        // 24 baseline apps, graded daily habits over 28 days.
+        fun baseline(index: Int): DikcizAppSignals {
+            val perDay = when {
+                index < 4 -> 6
+                index < 8 -> 4
+                index < 16 -> 3
+                else -> 2
+            }
+            return DikcizAppSignals(
+                packageName = "com.base$index",
+                launchesByDay = (today - 27..today)
+                    .associateWith { perDay },
+                foregroundMilliseconds = 30 * 60_000,
+                lastUsedMilliseconds = now - 3_600_000,
+            )
+        }
+        fun rankOfDepstech(at: Long, extraDays: Map<Long, Int>): Int {
+            val depstech = DikcizAppSignals(
+                packageName = "com.depstech",
+                launchesByDay = extraDays,
+                foregroundMilliseconds = 20 * 60_000,
+                lastUsedMilliseconds =
+                    (extraDays.keys.max() * day) + day / 2,
+            )
+            val breakdowns = (0 until 24).map { index ->
+                breakdown(
+                    "Base$index", "com.base$index", baseline(index),
+                    at = at,
+                )
+            } + breakdown(
+                "DEPSTECH", "com.depstech", depstech, at = at,
+            )
+            val ranked = DikcizFrecencyScoring.rank(breakdowns)
+            return ranked.indexOfFirst {
+                it.packageName == "com.depstech"
+            } + 1
+        }
+        // Burst days: today-2..today, 20 launches/day.
+        val burst = mapOf(
+            today - 2 to 20, today - 1 to 20, today to 20,
+        )
+        val duringBurst = rankOfDepstech(now, burst)
+        assertTrue(
+            "during burst rank=$duringBurst must be top-8",
+            duringBurst <= 8,
+        )
+        // 3 idle days later: out of top-8. Baselines keep
+        // being used (their buckets shift with `at` only via
+        // decay, which is the conservative direction).
+        val idle3 = rankOfDepstech(now + 3 * day, burst)
+        assertTrue("idle3 rank=$idle3 must leave top-8", idle3 > 8)
+        val idle7 = rankOfDepstech(now + 7 * day, burst)
+        assertTrue("idle7 rank=$idle7 must leave top-16", idle7 > 16)
+        // Fast return: one heavy reuse day after idle week.
+        val reuse = burst + (today + 7 to 12)
+        val returned = rankOfDepstech(now + 7 * day, reuse)
+        assertTrue(
+            "reuse rank=$returned must return to top-8",
+            returned <= 8,
+        )
+    }
+
+    @Test
+    fun burstIsCapped() {
+        val today = now / day
+        val huge = mapOf(today to 500.0)
+        val score = DikcizFrecencyMath.burstScore(huge, now, cap = 1.1)
+        assertEquals(1.1, score, 1e-9)
+    }
+
+    @Test
+    fun hysteresisHoldsMarginalChallengerAndBudgetCapsChurn() {
+        val previous = listOf("a", "b", "c", "d", "e", "f", "g", "h")
+        // Challenger i barely beats h: held out of top-8.
+        val scores = previous.associateWith { 2.0 } +
+            mapOf("i" to 2.05)
+        val held = DikcizStability.stabilize(
+            previous, listOf("a", "b", "c", "d", "e", "f", "g", "i", "h"),
+            scores, margin = 0.15, churnBudget = 4,
+        )
+        assertEquals("h", held.order[7])
+        // Clear winner clears the margin.
+        val clear = DikcizStability.stabilize(
+            previous, listOf("a", "b", "c", "d", "e", "f", "g", "i", "h"),
+            scores + ("i" to 3.0), margin = 0.15, churnBudget = 4,
+        )
+        assertEquals("i", clear.order[7])
+        // Full reshuffle with budget 2: at most 2 protected
+        // positions change identity.
+        val reversed = previous.reversed()
+        val capped = DikcizStability.stabilize(
+            previous, reversed,
+            reversed.mapIndexed { index, pkg ->
+                pkg to (10.0 - index)
+            }.toMap(),
+            margin = 0.0, churnBudget = 2,
+        )
+        assertTrue("churn=${capped.churn}", capped.churn <= 2)
+        // Pins are exempt from hysteresis.
+        val pinned = DikcizStability.stabilize(
+            previous, listOf("i") + previous,
+            scores + ("i" to 0.0), pinned = setOf("i"),
+            margin = 0.15, churnBudget = 4,
+        )
+        assertEquals("i", pinned.order.first())
+    }
+
+    @Test
+    fun tempPinRanksAfterPinsAndExpires() {
+        val configuration = DikcizFrecencyConfiguration(
+            pins = listOf("com.pinned"),
+            tempPins = listOf(
+                DikcizTempPin("com.project", now + 7 * day, "tray"),
+                DikcizTempPin("com.expired", now - day),
+            ),
+        )
+        val breakdowns = listOf(
+            breakdown("Popular", "com.popular", DikcizAppSignals(
+                "com.popular",
+                launchesByDay = mapOf(now / day to 5),
+                lastUsedMilliseconds = now,
+            ), configuration),
+            breakdown("Project", "com.project", null, configuration),
+            breakdown("Pinned", "com.pinned", null, configuration),
+            breakdown("Expired", "com.expired", null, configuration),
+        )
+        val ranked = DikcizFrecencyScoring.rank(breakdowns)
+        assertEquals("com.pinned", ranked[0].packageName)
+        assertEquals("com.project", ranked[1].packageName)
+        assertFalse(
+            ranked.first { it.packageName == "com.expired" }.tempPinned,
+        )
+        // Temp pin renders on the dock without usage access.
+        val dock = DikcizFrecencyScoring.dockPackages(
+            breakdowns, usageAvailable = false,
+        )
+        assertTrue("com.project" in dock)
+        assertFalse("com.popular" in dock)
+    }
+
+    @Test
+    fun demoteAndDontLearn() {
+        val signals = DikcizAppSignals(
+            "com.a",
+            launchesByDay = mapOf(now / day to 5),
+            lastUsedMilliseconds = now,
+        )
+        val plain = breakdown("A", "com.a", signals)
+        val demoted = breakdown(
+            "A", "com.a", signals,
+            DikcizFrecencyConfiguration(
+                demotions = mapOf("com.a" to 0.25),
+            ),
+        )
+        assertEquals(plain.score * 0.25, demoted.score, 1e-9)
+        val notLearned = breakdown(
+            "A", "com.a", signals,
+            DikcizFrecencyConfiguration(dontLearn = listOf("com.a")),
+        )
+        assertEquals(0.0, notLearned.score, 1e-9)
+        assertEquals(0, notLearned.launches)
+        assertTrue(notLearned.whyLabels(now).any {
+            it.contains("Not learned")
+        })
+    }
+
+    @Test
+    fun whyLabelsExplain() {
+        val signals = DikcizAppSignals(
+            "com.a",
+            launchesByDay = (now / day - 9..now / day)
+                .associateWith { 3 },
+            lastUsedMilliseconds = now - 3_600_000,
+            searchSelectionsByDay = mapOf(now / day to 2),
+        )
+        val labels = breakdown("A", "com.a", signals).whyLabels(now)
+        assertTrue(labels.any { it == "Used today" })
+        assertTrue(labels.any { it.contains("Active 10 days") })
+        assertTrue(labels.any { it.contains("search") })
+    }
+
+    @Test
+    fun contextMultiplierCappedAndEvidenceGated() {
+        val events = (0 until 20).map { index ->
+            DikcizLaunchEvent(
+                "com.morning",
+                now - index * day + 8 * 3_600_000,
+                DikcizLaunchSource.Drawer,
+                previousPackage = "com.alarm",
+            )
+        }
+        val multiplier = DikcizContextBoost.multiplier(
+            "com.morning", events,
+            DikcizSearchContext(
+                hourOfDay = 8, previousPackage = "com.alarm",
+            ),
+        ) { timestamp -> ((timestamp / 3_600_000) % 24).toInt() }
+        assertTrue(multiplier > 1.0)
+        assertTrue(multiplier <= 2.0)
+        // No evidence: exactly 1.0.
+        assertEquals(
+            1.0,
+            DikcizContextBoost.multiplier(
+                "com.unknown", events,
+                DikcizSearchContext(hourOfDay = 8),
+            ) { 8 },
+            0.0,
+        )
+    }
+
+    @Test
+    fun exactPrefixBeatsContextBoost() {
+        data class App(val label: String, val pkg: String)
+        val apps = listOf(
+            App("Maps", "com.maps"),
+            App("Maple Story", "com.maple"),
+            App("Mango App", "com.mango"),
+        )
+        val ranked = DikcizFrecencyScoring.rankSearchMatchingBy(
+            apps, "map",
+            label = { it.label },
+            packageName = { it.pkg },
+            component = { "${it.pkg}/.Main" },
+            score = { if (it.pkg == "com.mango") 100.0 else 0.0 },
+            contextMultiplier = {
+                if (it.pkg == "com.mango") 2.0 else 1.0
+            },
+        )
+        // Prefix tier (Maps, Maple) ahead of fuzzy Mango
+        // despite max context + frecency.
+        assertEquals("com.mango", ranked.last().pkg)
+    }
+
+    @Test
+    fun shadowReplayWalkForwardNoLeakage() {
+        // com.daily every day, com.rare once at the end.
+        val events = mutableListOf<DikcizLaunchEvent>()
+        for (index in 0 until 40) {
+            events += DikcizLaunchEvent(
+                "com.daily", now - (40 - index) * day,
+                DikcizLaunchSource.Drawer,
+            )
+            events += DikcizLaunchEvent(
+                "com.other${index % 5}",
+                now - (40 - index) * day + 3_600_000,
+                DikcizLaunchSource.Search,
+            )
+        }
+        events += DikcizLaunchEvent(
+            "com.rare", now, DikcizLaunchSource.Search,
+        )
+        val metrics = DikcizShadowEval.replay(events)
+        assertEquals(81, metrics.events)
+        assertTrue(metrics.evaluated > 0)
+        assertTrue(metrics.hitAt8 > 0.8)
+        assertTrue(metrics.meanReciprocalRank > 0.5)
+        assertTrue(metrics.searchFallbackRate in 0.0..1.0)
+        // Empty log: honest zeros, no NaN.
+        val empty = DikcizShadowEval.replay(emptyList())
+        assertEquals(0, empty.evaluated)
+        assertEquals(0.0, empty.hitAt8, 0.0)
+    }
+
+    @Test
+    fun eventLogCodecRoundTripAndPrune() {
+        val events = listOf(
+            DikcizLaunchEvent(
+                "com.a", now, DikcizLaunchSource.Search,
+                queryLength = 3, rankShown = 1,
+                previousPackage = "com.b",
+            ),
+            DikcizLaunchEvent(
+                "com.b", now - 100 * day, DikcizLaunchSource.Dock,
+            ),
+        )
+        val decoded = DikcizLaunchEventLog.decode(
+            DikcizLaunchEventLog.encode(events),
+        )
+        assertEquals(events, decoded)
+        val pruned = DikcizLaunchEventLog.prune(events, now)
+        assertEquals(1, pruned.size)
+        assertEquals("com.a", pruned[0].packageName)
+    }
+
+    @Test
+    fun codecOmitsNewKeysWhenDefaultAndParsesWhenPresent() {
+        val defaultsJson = with(DikcizFrecencyCodec) {
+            DikcizFrecencyConfiguration().toJson()
+        }
+        for (key in listOf(
+            "preset", "tempPins", "demotions", "dontLearn",
+            "aliases", "hysteresisMargin", "churnBudgetPerDay",
+        )) {
+            assertFalse("default json must omit $key", defaultsJson.has(key))
+        }
+        assertFalse(
+            defaultsJson.getJSONObject("weights").has("burst"),
+        )
+        val configured = DikcizFrecencyConfiguration(
+            preset = DikcizFrecencyPreset.Project,
+            tempPins = listOf(
+                DikcizTempPin("com.project", now + 7 * day, "depstech"),
+            ),
+            demotions = mapOf("com.noisy" to 0.25),
+            dontLearn = listOf("com.private"),
+            aliases = mapOf("gm" to "com.google.android.gm"),
+            hysteresisMargin = 0.2,
+            churnBudgetPerDay = 3,
+            weights = DikcizFrecencyWeights(burst = 1.5),
+        )
+        val roundTripped = DikcizFrecencyCodec.parse(
+            with(DikcizFrecencyCodec) { configured.toJson() },
+            "test",
+        )
+        assertEquals(configured, roundTripped)
+        // Patch path accepts the new fields.
+        val patched = DikcizFrecencyCodec.applyPatch(
+            DikcizFrecencyConfiguration(),
+            JSONObject().put("preset", "stable")
+                .put("aliases", JSONObject().put("yt", "com.yt")),
+            "patch",
+        )
+        assertEquals(DikcizFrecencyPreset.Stable, patched.preset)
+        assertEquals("com.yt", patched.aliases["yt"])
+        // Invalid values reject.
+        for (bad in listOf(
+            JSONObject().put("preset", "wild"),
+            JSONObject().put(
+                "demotions", JSONObject().put("com.a", 2.0),
+            ),
+            JSONObject().put(
+                "aliases", JSONObject().put("GM", "com.a"),
+            ),
+            JSONObject().put("hysteresisMargin", 9.0),
+        )) {
+            try {
+                DikcizFrecencyCodec.applyPatch(
+                    DikcizFrecencyConfiguration(), bad, "patch",
+                )
+                throw AssertionError("expected rejection: $bad")
+            } catch (expected: HomeConfigException) {
+                // expected
+            }
+        }
+    }
+}

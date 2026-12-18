@@ -7,6 +7,47 @@ nav_order: 10
 
 # Changelog
 
+## [0.54.0] - 2026-12-18
+
+### Added
+
+- Frecency-everywhere top-5 tranche. Shadow evaluation: a private
+  on-device launch-event log (package/time/source/query-length
+  bucket/rank, never query text; dont-learn and hidden packages
+  excluded; 4000 events / 90 days) with walk-forward replay
+  reported as aggregates in `frecencyExplain.shadowEval`
+  (Hit@4/8/16, MRR, regret, search-fallback, top-8 churn).
+- Day-saturation scoring (active days beat raw taps), session
+  dedupe and source-weighted training in the event model
+  (notification launches near-zero), and a stability engine:
+  hysteresis margin plus per-day churn budget over the dock
+  order, pins exempt. Presets stable/balanced/reactive/project.
+- Two-timescale burst model: long configured half-life plus an
+  18h burst term, hard-capped, so project apps rise during a
+  burst and decay out after ~3-7 idle days (DEPSTECH
+  acceptance test). Temporary pins / project tray with expiry
+  rank after permanent pins.
+- Search grammar with scoped prefixes (`a:` `g:` `s:` `>` `c:`
+  `f:` `?`; `n:` parses and reports notification search
+  deferred), `-exclude`, `"exact phrase"`, `in:group` /
+  `tag:name`, scope chips in the drawer, owner aliases,
+  group-aware search, app shortcuts/deep links as fzf results
+  with confirm-before-run, and a settings fuzzy index with
+  synonyms.
+- Explain + correct everywhere: why-labels in the app action
+  sheet and `frecencyExplain`, pin / project-tray / demote /
+  don't-learn corrections from the sheet and via
+  `frecencyUpdate`, and context-boosted search ranking
+  (hour/previous-app, capped 2x, exact-prefix tier always wins).
+
+### Changed
+
+- Frequency score uses day-saturated counts; search selections
+  saturate likewise. New frecency config fields are omitted
+  when default/empty, so unused configs stay loadable by
+  0.43-0.53 builds; setting one is the downgrade break.
+- No new permissions, no new MCP tools (189).
+
 ## [0.53.0] - 2026-12-18
 
 ### Removed

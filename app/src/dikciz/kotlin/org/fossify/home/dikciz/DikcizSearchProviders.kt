@@ -361,7 +361,7 @@ internal object DikcizSearchProviders {
     val SETTINGS_DEEP_LINKS = listOf(
         DikcizSettingsDeepLink(
             "wifi", "Wi-Fi settings", Settings.ACTION_WIFI_SETTINGS,
-            listOf("wifi", "wi-fi", "network"),
+            listOf("wifi", "wi-fi", "network", "internet", "hotspot", "vpn"),
         ),
         DikcizSettingsDeepLink(
             "bluetooth", "Bluetooth settings", Settings.ACTION_BLUETOOTH_SETTINGS,
@@ -373,16 +373,19 @@ internal object DikcizSearchProviders {
         ),
         DikcizSettingsDeepLink(
             "display", "Display settings", Settings.ACTION_DISPLAY_SETTINGS,
-            listOf("display", "brightness", "screen"),
+            listOf(
+                "display", "brightness", "screen", "font", "wallpaper",
+                "dark mode", "theme", "refresh rate",
+            ),
         ),
         DikcizSettingsDeepLink(
             "sound", "Sound settings", Settings.ACTION_SOUND_SETTINGS,
-            listOf("sound", "volume", "ringer"),
+            listOf("sound", "volume", "ringer", "vibrate", "silent"),
         ),
         DikcizSettingsDeepLink(
             "battery", "Battery settings",
             Settings.ACTION_BATTERY_SAVER_SETTINGS,
-            listOf("battery", "power"),
+            listOf("battery", "power", "charging", "battery saver"),
         ),
         DikcizSettingsDeepLink(
             "notifications", "Notification settings",
@@ -401,7 +404,10 @@ internal object DikcizSearchProviders {
         ),
         DikcizSettingsDeepLink(
             "security", "Security settings", Settings.ACTION_SECURITY_SETTINGS,
-            listOf("security", "lock screen"),
+            listOf(
+                "security", "lock screen", "fingerprint", "face unlock",
+                "pin", "password", "privacy",
+            ),
         ),
         DikcizSettingsDeepLink(
             "date-time", "Date and time settings", Settings.ACTION_DATE_SETTINGS,
@@ -410,7 +416,7 @@ internal object DikcizSearchProviders {
         DikcizSettingsDeepLink(
             "storage", "Storage settings",
             Settings.ACTION_INTERNAL_STORAGE_SETTINGS,
-            listOf("storage", "space"),
+            listOf("storage", "space", "disk", "free space"),
         ),
         DikcizSettingsDeepLink(
             "home-app", "Default home app", Settings.ACTION_HOME_SETTINGS,
@@ -420,6 +426,21 @@ internal object DikcizSearchProviders {
             "usage-access", "Usage access",
             Settings.ACTION_USAGE_ACCESS_SETTINGS,
             listOf("usage access", "frecency"),
+        ),
+        DikcizSettingsDeepLink(
+            "language", "Language and input",
+            Settings.ACTION_LOCALE_SETTINGS,
+            listOf("language", "locale", "keyboard", "input method"),
+        ),
+        DikcizSettingsDeepLink(
+            "about", "About phone",
+            Settings.ACTION_DEVICE_INFO_SETTINGS,
+            listOf("about", "device info", "android version", "build"),
+        ),
+        DikcizSettingsDeepLink(
+            "privacy", "Privacy settings",
+            Settings.ACTION_PRIVACY_SETTINGS,
+            listOf("privacy", "permissions", "tracking"),
         ),
     )
 
@@ -453,13 +474,46 @@ internal object DikcizSearchProviders {
         apps: List<AppCandidate>,
         limit: Int,
         includeKinds: Set<DikcizSearchProviderKind>? = null,
+        // Grammar group filter + hidden set for shortcut rows.
+        groupMembersByPackage: Map<String, Set<String>> = emptyMap(),
+        hiddenPackages: Set<String> = emptySet(),
         // Owner drawer only: custom-action rows name their exact
         // destination (anti-spoof). Command query results carry
         // the scheme class only, never the private destination.
         includePrivateDestinations: Boolean = false,
     ): QueryOutcome {
+        // Search grammar (item 4): scope prefixes restrict
+        // kinds, operators filter; matching runs on the
+        // remaining text. Scope can only narrow includeKinds,
+        // never widen a scoped caller's authority.
+        val parsed = DikcizSearchGrammar.parse(query)
+        val scopeKinds = parsed.allowedKinds()
+        val effectiveKinds = when {
+            scopeKinds == null -> includeKinds
+            includeKinds == null -> scopeKinds
+            else -> includeKinds intersect scopeKinds
+        }
+        val text = parsed.text
         val results = mutableListOf<DikcizSearchResult>()
         val status = JSONArray()
+        if (parsed.scope == DikcizSearchScope.Help) {
+            results += DikcizSearchResult(
+                providerId = "grammar",
+                kind = DikcizSearchProviderKind.Actions,
+                actionId = "grammar-help",
+                title = DikcizSearchGrammar.HELP_TEXT,
+                subtitle = "Search grammar",
+                tier = 0, score = 0.0, providerOrder = -1,
+            )
+        }
+        if (parsed.scope == DikcizSearchScope.Notifications) {
+            status.put(JSONObject()
+                .put("providerId", "notifications")
+                .put("kind", "notifications")
+                .put("enabled", false)
+                .put("state", "unavailable")
+                .put("reason", "notification_search_deferred_privacy"))
+        }
         configuration.providers.forEachIndexed { order, provider ->
             val providerStatus = JSONObject()
                 .put("providerId", provider.id)
@@ -472,7 +526,7 @@ internal object DikcizSearchProviders {
                 providerStatus.put("state", "disabled")
                 return@forEachIndexed
             }
-            if (includeKinds != null && provider.kind !in includeKinds) {
+            if (effectiveKinds != null && provider.kind !in effectiveKinds) {
                 providerStatus.put("state", "skipped")
                     .put("reason", "grant_required")
                 return@forEachIndexed
@@ -481,14 +535,22 @@ internal object DikcizSearchProviders {
                 DikcizSearchProviderKind.Apps -> {
                     providerStatus.put("state", "available")
                     for (app in apps) {
+                        if (parsed.isExcluded(app.label, app.packageName) ||
+                            !parsed.matchesExact(app.label, app.packageName) ||
+                            !parsed.matchesGroup(
+                                app.packageName, groupMembersByPackage,
+                            )
+                        ) {
+                            continue
+                        }
                         // Apps fuzzy-match (fzf subsequence +
                         // smart case); a match with no substring
                         // tier ranks after every substring match.
                         val fuzzyScore = DikcizFuzzySearch.appScore(
-                            query, app.label, app.packageName,
+                            text, app.label, app.packageName,
                         ) ?: continue
                         val tier = DikcizSearchRanking.tier(
-                            query, app.label, subtitle = app.packageName,
+                            text, app.label, subtitle = app.packageName,
                         ) ?: FUZZY_ONLY_TIER
                         results += DikcizSearchResult(
                             providerId = provider.id,
@@ -507,9 +569,25 @@ internal object DikcizSearchProviders {
                 DikcizSearchProviderKind.Settings -> {
                     providerStatus.put("state", "available")
                     for (link in SETTINGS_DEEP_LINKS) {
+                        if (parsed.isExcluded(link.title, link.id)) {
+                            continue
+                        }
+                        // Settings fuzzy index: substring tiers
+                        // first, fzf subsequence as tier 5, so
+                        // "bt" finds Bluetooth and synonyms
+                        // ("hotspot", "font") match by alias.
                         val tier = DikcizSearchRanking.tier(
-                            query, link.title, link.aliases,
-                        ) ?: continue
+                            text, link.title, link.aliases,
+                        ) ?: if (text.isNotBlank() &&
+                            DikcizFuzzySearch.matches(
+                                text, link.title,
+                                *link.aliases.toTypedArray(),
+                            )
+                        ) {
+                            FUZZY_ONLY_TIER
+                        } else {
+                            continue
+                        }
                         results += DikcizSearchResult(
                             provider.id, provider.kind, link.id, link.title,
                             "Android Settings", tier, 0.0, order,
@@ -520,7 +598,7 @@ internal object DikcizSearchProviders {
                     providerStatus.put("state", "available")
                     for (action in privateState.customActions) {
                         val tier = DikcizSearchRanking.tier(
-                            query, action.title, action.aliases,
+                            text, action.title, action.aliases,
                         ) ?: continue
                         results += DikcizSearchResult(
                             provider.id, provider.kind, action.id,
@@ -531,13 +609,56 @@ internal object DikcizSearchProviders {
                             tier, 0.0, order,
                         )
                     }
+                    // App shortcuts/deep links as first-class
+                    // fzf results (item 4): own rows under
+                    // Actions, ranked by fuzzy score plus the
+                    // owning app's frecency. Hidden apps'
+                    // shortcuts never appear. Execution
+                    // re-validates via LauncherApps and the
+                    // drawer confirms before firing.
+                    if (text.isNotBlank()) {
+                        val appScores = apps.associate {
+                            it.packageName to it.score
+                        }
+                        for (shortcut in appShortcuts(
+                            context, hiddenPackages,
+                        )) {
+                            if (parsed.isExcluded(
+                                    shortcut.label, shortcut.packageName,
+                                )
+                            ) {
+                                continue
+                            }
+                            val fuzzy = DikcizFuzzySearch.appScore(
+                                text, shortcut.label,
+                                shortcut.packageName,
+                            ) ?: continue
+                            val tier = DikcizSearchRanking.tier(
+                                text, shortcut.label,
+                                subtitle = shortcut.appLabel,
+                            ) ?: FUZZY_ONLY_TIER
+                            results += DikcizSearchResult(
+                                providerId = provider.id,
+                                kind = provider.kind,
+                                actionId = shortcut.actionId,
+                                title = shortcut.label,
+                                subtitle =
+                                    "App shortcut · ${shortcut.appLabel}",
+                                tier = tier,
+                                score = appScores[shortcut.packageName]
+                                    ?: 0.0,
+                                providerOrder = order,
+                                fuzzyScore = fuzzy,
+                            )
+                        }
+                    }
                 }
                 DikcizSearchProviderKind.Web -> {
                     providerStatus.put("state", "available")
-                    if (query.isNotBlank()) {
+                    if (text.isNotBlank()) {
                         results += DikcizSearchResult(
                             provider.id, provider.kind, "web",
-                            "Search the web for \"${query.trim()}\"",
+                            "Search the web for \"${text.trim()}\"",
                             "Query leaves the device only when opened",
                             tier = 5, score = 0.0, providerOrder = order,
                         )
@@ -552,7 +673,7 @@ internal object DikcizSearchProviders {
                             )
                     } else {
                         providerStatus.put("state", "available")
-                        results += contactResults(context, provider, query, order)
+                        results += contactResults(context, provider, text, order)
                     }
                 }
                 DikcizSearchProviderKind.Muse -> {
@@ -569,10 +690,10 @@ internal object DikcizSearchProviders {
                                 .put("reason", "muse_not_installed")
                         else -> {
                             providerStatus.put("state", "available")
-                            if (query.isNotBlank()) {
+                            if (text.isNotBlank()) {
                                 results += DikcizSearchResult(
                                     provider.id, provider.kind, "muse",
-                                    "Ask Muse: \"${query.trim()}\"",
+                                    "Ask Muse: \"${text.trim()}\"",
                                     "Query is shared to Muse only " +
                                         "when opened",
                                     tier = 5, score = 0.0,
@@ -589,7 +710,7 @@ internal object DikcizSearchProviders {
                     } else {
                         providerStatus.put("state", "available")
                         results += fileResults(
-                            privateState.fileRoots, provider, query, order,
+                            privateState.fileRoots, provider, text, order,
                         )
                     }
                 }
@@ -784,6 +905,14 @@ internal object DikcizSearchProviders {
                 ) ?: outcome("target_unavailable")
             }
             DikcizSearchProviderKind.Actions -> {
+                if (actionId == "grammar-help") {
+                    return outcome("unsupported", "grammar_help")
+                }
+                if (actionId.startsWith(SHORTCUT_ACTION_PREFIX)) {
+                    return executeShortcut(context, actionId) { state, reason ->
+                        outcome(state, reason)
+                    }
+                }
                 val action = privateState.customActions
                     .firstOrNull { it.id == actionId }
                     ?: return outcome("invalid_action")
@@ -840,6 +969,96 @@ internal object DikcizSearchProviders {
                 outcome("unsupported", "file_results_are_informational")
             }
         }
+    }
+
+    const val SHORTCUT_ACTION_PREFIX = "shortcut:"
+
+    internal data class AppShortcutRow(
+        val actionId: String,
+        val packageName: String,
+        val label: String,
+        val appLabel: String,
+    )
+
+    /**
+     * Launcher shortcuts (manifest/dynamic/pinned) for the
+     * current user. Requires the home role; any failure
+     * (no role, binder error) yields no rows, never a crash.
+     * Bounded: at most 4 per package, 200 total.
+     */
+    internal fun appShortcuts(
+        context: Context,
+        hiddenPackages: Set<String>,
+    ): List<AppShortcutRow> = runCatching {
+        val launcherApps = context.getSystemService(
+            android.content.pm.LauncherApps::class.java,
+        ) ?: return@runCatching emptyList()
+        if (!launcherApps.hasShortcutHostPermission()) {
+            return@runCatching emptyList()
+        }
+        val query = android.content.pm.LauncherApps.ShortcutQuery()
+            .setQueryFlags(
+                android.content.pm.LauncherApps.ShortcutQuery
+                    .FLAG_MATCH_DYNAMIC or
+                    android.content.pm.LauncherApps.ShortcutQuery
+                        .FLAG_MATCH_MANIFEST or
+                    android.content.pm.LauncherApps.ShortcutQuery
+                        .FLAG_MATCH_PINNED,
+            )
+        val shortcuts = launcherApps.getShortcuts(
+            query, android.os.Process.myUserHandle(),
+        ).orEmpty()
+        val packageManager = context.packageManager
+        shortcuts
+            .filter { it.`package` !in hiddenPackages && it.isEnabled }
+            .groupBy { it.`package` }
+            .values.flatMap { it.take(4) }
+            .take(200)
+            .map { shortcut ->
+                val appLabel = runCatching {
+                    packageManager.getApplicationLabel(
+                        packageManager.getApplicationInfo(
+                            shortcut.`package`, 0,
+                        ),
+                    ).toString()
+                }.getOrElse { shortcut.`package` }
+                AppShortcutRow(
+                    actionId = SHORTCUT_ACTION_PREFIX +
+                        shortcut.`package` + "/" + shortcut.id,
+                    packageName = shortcut.`package`,
+                    label = (shortcut.longLabel
+                        ?: shortcut.shortLabel)?.toString()
+                        ?: shortcut.id,
+                    appLabel = appLabel,
+                )
+            }
+    }.getOrElse { emptyList() }
+
+    private fun executeShortcut(
+        context: Context,
+        actionId: String,
+        outcome: (String, String?) -> JSONObject,
+    ): JSONObject {
+        val rest = actionId.removePrefix(SHORTCUT_ACTION_PREFIX)
+        val separator = rest.indexOf('/')
+        if (separator <= 0 || separator == rest.lastIndex) {
+            return outcome("invalid_action", null)
+        }
+        val packageName = rest.substring(0, separator)
+        val shortcutId = rest.substring(separator + 1)
+        if (!DikcizFrecencyCodec.isValidPackage(packageName)) {
+            return outcome("invalid_action", null)
+        }
+        return runCatching {
+            val launcherApps = context.getSystemService(
+                android.content.pm.LauncherApps::class.java,
+            ) ?: return outcome("target_unavailable", null)
+            launcherApps.startShortcut(
+                packageName, shortcutId, null, null,
+                android.os.Process.myUserHandle(),
+            )
+            outcome("launched", null)
+        }.getOrElse { outcome("target_unavailable", null) }
     }
 
     private fun startActivity(

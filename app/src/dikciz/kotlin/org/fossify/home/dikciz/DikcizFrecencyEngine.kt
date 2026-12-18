@@ -1,0 +1,694 @@
+package org.fossify.home.dikciz
+
+import android.content.Context
+import java.io.File
+import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.max
+import kotlin.math.min
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Frecency-everywhere engine (0.54.0, backlog top-5 items 1-3 + 5):
+ * the pure ranking mathematics behind day-saturation, session
+ * dedupe, source-weighted training, the two-timescale burst model,
+ * stability hysteresis with a churn budget, context boosts, why
+ * labels, and the shadow-evaluation / walk-forward replay harness.
+ *
+ * Principles (owner-set): prediction is additive, never
+ * substitutive; pinned/spatial order is stable; nothing
+ * auto-launches; hysteresis and cooldowns gate visible change;
+ * learning stays on-device and only aggregates leave via MCP;
+ * every rank is explainable and correctable; instrument before
+ * tuning (the shadow harness measures the model that ships, it
+ * does not silently replace it).
+ *
+ * Everything here is pure and deterministic given its inputs so
+ * the DEPSTECH acceptance shape (rises during a project burst,
+ * out of the top-8 ~3 idle days, out of the top-16 ~7 idle days,
+ * fast return on reuse) is a unit test, not a hope.
+ */
+
+/** Where a launch came from. Training weight differs by source. */
+internal enum class DikcizLaunchSource(val persistedValue: String, val trainingWeight: Double) {
+    // Typed a query and picked it: strongest intent signal.
+    Search("search", 1.0),
+    // Picked from the alphabetical drawer: deliberate.
+    Drawer("drawer", 0.9),
+    // Tapped a home tile / group / chrome shortcut: deliberate
+    // but spatially habitual, so slightly less informative.
+    Home("home", 0.8),
+    // Tapped the frecency dock: the model suggested it, so
+    // training on it at full weight is a feedback loop.
+    Dock("dock", 0.5),
+    // Deep link / shortcut / provider result.
+    Shortcut("shortcut", 0.7),
+    // Notification tap: the app summoned the user, not the
+    // reverse. Near-zero training weight.
+    Notification("notification", 0.05),
+    // Anything else the launcher merely observed.
+    External("external", 0.3),
+    ;
+
+    companion object {
+        fun fromPersistedValue(value: String): DikcizLaunchSource? =
+            entries.firstOrNull { it.persistedValue == value }
+    }
+}
+
+/**
+ * One launcher-observed launch. Metadata only: package, time,
+ * source, query-length bucket (never query text), the rank the
+ * chosen app held on the surface it was picked from (-1 unknown),
+ * and the previously launched package (transition learning).
+ * Private derived data: deletable, never backed up or synced,
+ * and only aggregates leave the device (shadow metrics).
+ */
+internal data class DikcizLaunchEvent(
+    val packageName: String,
+    val timestampMilliseconds: Long,
+    val source: DikcizLaunchSource,
+    val queryLength: Int = 0,
+    val rankShown: Int = -1,
+    val previousPackage: String? = null,
+)
+
+internal object DikcizFrecencyMath {
+    /** Launches within this gap for one package are one session. */
+    const val SESSION_GAP_MILLISECONDS = 30L * 60 * 1000
+
+    /** Burst (short) timescale half-life: 18 hours. */
+    const val BURST_HALF_LIFE_DAYS = 0.75
+
+    /** Hard cap on the burst contribution before its weight. */
+    const val DEFAULT_BURST_CAP = 1.1
+
+    /** Context multiplier ceiling: context never dominates text. */
+    const val MAXIMUM_CONTEXT_MULTIPLIER = 2.0
+
+    /**
+     * Day saturation: the effective launch count for one day.
+     * sat(c) = 3 * (1 - exp(-c/3)): 1 -> 0.85, 3 -> 1.90,
+     * 10 -> 2.89, 30 -> 3.00. Active days beat raw taps, so a
+     * notification storm or a project binge cannot buy the
+     * long-term rank in one afternoon.
+     */
+    fun saturatedDayCount(count: Double): Double {
+        if (count <= 0.0) return 0.0
+        return 3.0 * (1.0 - exp(-count / 3.0))
+    }
+
+    /**
+     * Session dedupe + source weighting over raw events:
+     * events for one package sorted by time, a new session
+     * starts after [SESSION_GAP_MILLISECONDS] idle, and each
+     * session contributes the maximum source weight inside it
+     * (a search pick followed by dock taps is still one
+     * deliberate session). Returns epoch-day -> effective count.
+     */
+    fun effectiveCountsByDay(
+        events: List<DikcizLaunchEvent>,
+    ): Map<Long, Double> {
+        if (events.isEmpty()) return emptyMap()
+        val sorted = events.sortedBy { it.timestampMilliseconds }
+        val byDay = mutableMapOf<Long, Double>()
+        var sessionStartDay = -1L
+        var sessionWeight = 0.0
+        var lastTimestamp = Long.MIN_VALUE
+        fun flush() {
+            if (sessionStartDay >= 0L && sessionWeight > 0.0) {
+                byDay[sessionStartDay] =
+                    (byDay[sessionStartDay] ?: 0.0) + sessionWeight
+            }
+        }
+        for (event in sorted) {
+            val day = event.timestampMilliseconds /
+                DikcizFrecencyScoring.DAY_MILLISECONDS
+            if (lastTimestamp == Long.MIN_VALUE ||
+                event.timestampMilliseconds - lastTimestamp >
+                SESSION_GAP_MILLISECONDS
+            ) {
+                flush()
+                sessionStartDay = day
+                sessionWeight = event.source.trainingWeight
+            } else {
+                sessionWeight = max(sessionWeight, event.source.trainingWeight)
+            }
+            lastTimestamp = event.timestampMilliseconds
+        }
+        flush()
+        return byDay
+    }
+
+    /** Decayed saturated sum over day buckets (Double counts). */
+    fun decayedSaturated(
+        byDay: Map<Long, Double>,
+        nowMilliseconds: Long,
+        halfLifeDays: Double,
+    ): Double {
+        var total = 0.0
+        for ((day, count) in byDay) {
+            if (count <= 0.0) continue
+            val bucketMidpoint = day * DikcizFrecencyScoring.DAY_MILLISECONDS +
+                DikcizFrecencyScoring.DAY_MILLISECONDS / 2
+            val ageDays = max(
+                0.0,
+                (nowMilliseconds - bucketMidpoint).toDouble() /
+                    DikcizFrecencyScoring.DAY_MILLISECONDS,
+            )
+            total += saturatedDayCount(count) *
+                DikcizFrecencyScoring.decay(ageDays, halfLifeDays)
+        }
+        return total
+    }
+
+    /**
+     * Two-timescale burst term: saturated recent activity at an
+     * 18h half-life, log-compressed and hard-capped. The cap is
+     * what makes the burst temporary by construction: no amount
+     * of project-day tapping can store more than [cap] of score,
+     * and at 18h half-life ~3 idle days erase ~94% of it.
+     */
+    fun burstScore(
+        byDay: Map<Long, Double>,
+        nowMilliseconds: Long,
+        cap: Double = DEFAULT_BURST_CAP,
+    ): Double {
+        val decayed = decayedSaturated(
+            byDay, nowMilliseconds, BURST_HALF_LIFE_DAYS,
+        )
+        return min(cap.coerceAtLeast(0.0), ln(1.0 + decayed))
+    }
+}
+
+/**
+ * Stability engine: hysteresis margin + churn budget over an
+ * ordered surface (dock / frequent row). An incumbent keeps its
+ * slot unless a challenger beats it by [margin]; at most
+ * [churnBudget] of the first [protectedSlots] positions may
+ * change identity per call (the caller persists a per-day
+ * budget). Pins are exempt: explicit owner order always wins.
+ * This is spatial stability, not score denial: the underlying
+ * scores still move, the visible order just refuses to jitter.
+ */
+internal object DikcizStability {
+    data class Result(
+        val order: List<String>,
+        /** Positions in the protected window whose identity changed. */
+        val churn: Int,
+        /** Swaps the margin/budget refused this call. */
+        val heldSwaps: Int,
+    )
+
+    fun stabilize(
+        previousOrder: List<String>,
+        ranked: List<String>,
+        scores: Map<String, Double>,
+        pinned: Set<String> = emptySet(),
+        margin: Double = 0.15,
+        churnBudget: Int = 4,
+        protectedSlots: Int = 8,
+    ): Result {
+        if (previousOrder.isEmpty() || ranked.isEmpty()) {
+            return Result(ranked, 0, 0)
+        }
+        val rankedSet = ranked.toSet()
+        // Start from the previous order (survivors only), then
+        // admit newcomers at their ranked position only when
+        // they clear the margin against the incumbent they
+        // would displace from the protected window.
+        val order = previousOrder.filter { it in rankedSet }.toMutableList()
+        var held = 0
+        for (candidate in ranked) {
+            if (candidate in order) continue
+            val rankedIndex = ranked.indexOf(candidate)
+            if (candidate in pinned || rankedIndex >= protectedSlots) {
+                order.add(min(rankedIndex, order.size), candidate)
+                continue
+            }
+            val incumbent = order.getOrNull(protectedSlots - 1)
+            val candidateScore = scores[candidate] ?: 0.0
+            val incumbentScore = incumbent?.let { scores[it] ?: 0.0 } ?: 0.0
+            if (incumbent == null || incumbent in pinned ||
+                candidateScore > incumbentScore + margin
+            ) {
+                order.add(min(rankedIndex, order.size), candidate)
+            } else {
+                held += 1
+                order.add(candidate)
+            }
+        }
+        // Adjacent-swap hysteresis inside the protected window:
+        // a challenger directly below an incumbent swaps only
+        // when it beats it by the margin (or is pinned).
+        var swapped = true
+        var guard = 0
+        while (swapped && guard < order.size * 2) {
+            swapped = false
+            guard += 1
+            for (index in 0 until min(protectedSlots, order.size - 1)) {
+                val incumbent = order[index]
+                val challenger = order[index + 1]
+                if (incumbent in pinned) continue
+                val challengerScore = scores[challenger] ?: 0.0
+                val incumbentScore = scores[incumbent] ?: 0.0
+                val rankedAhead = ranked.indexOf(challenger) <
+                    ranked.indexOf(incumbent)
+                if (rankedAhead &&
+                    (challenger in pinned ||
+                        challengerScore > incumbentScore + margin)
+                ) {
+                    order[index] = challenger
+                    order[index + 1] = incumbent
+                    swapped = true
+                } else if (rankedAhead) {
+                    held += 1
+                }
+            }
+        }
+        // Churn budget: if too many protected positions changed
+        // identity, restore incumbents from the bottom of the
+        // window up (least visible first) until within budget.
+        fun churnOf(candidateOrder: List<String>): Int {
+            val window = min(protectedSlots, previousOrder.size)
+            var churn = 0
+            for (index in 0 until window) {
+                if (candidateOrder.getOrNull(index) != previousOrder[index]) {
+                    churn += 1
+                }
+            }
+            return churn
+        }
+        var churn = churnOf(order)
+        if (churn > churnBudget) {
+            val restored = order.toMutableList()
+            var index = min(protectedSlots, previousOrder.size) - 1
+            while (churn > churnBudget && index >= 0) {
+                val incumbent = previousOrder[index]
+                if (incumbent in rankedSet && incumbent !in pinned &&
+                    restored.getOrNull(index) != incumbent
+                ) {
+                    restored.remove(incumbent)
+                    restored.add(min(index, restored.size), incumbent)
+                    churn = churnOf(restored)
+                }
+                index -= 1
+            }
+            return Result(restored, churn, held)
+        }
+        return Result(order, churn, held)
+    }
+}
+
+/**
+ * Context for search ranking: hour bucket, charging, and the
+ * previously launched package (transition affinity). Learned
+ * from the on-device event log as counts; the multiplier is
+ * capped at [DikcizFrecencyMath.MAXIMUM_CONTEXT_MULTIPLIER] and
+ * exact/prefix text matches always outrank it (enforced by the
+ * search ranker tier, not here).
+ */
+internal data class DikcizSearchContext(
+    val hourOfDay: Int,
+    val charging: Boolean = false,
+    val previousPackage: String? = null,
+)
+
+internal object DikcizContextBoost {
+    /** 4-hour buckets: night/morning/midday/afternoon/evening/late. */
+    fun hourBucket(hourOfDay: Int): Int =
+        (hourOfDay.coerceIn(0, 23)) / 4
+
+    /**
+     * Multiplier in [1.0, 2.0] from how often [packageName] was
+     * launched in this hour bucket / while charging / right
+     * after [DikcizSearchContext.previousPackage], relative to
+     * its overall rate. Laplace-smoothed; no history means 1.0
+     * (confidence-gated: context only speaks with evidence).
+     */
+    fun multiplier(
+        packageName: String,
+        events: List<DikcizLaunchEvent>,
+        context: DikcizSearchContext,
+        hourOf: (Long) -> Int,
+    ): Double {
+        val own = events.filter { it.packageName == packageName }
+        if (own.size < 4) return 1.0
+        var lift = 0.0
+        val bucket = hourBucket(context.hourOfDay)
+        val inBucket = own.count {
+            hourBucket(hourOf(it.timestampMilliseconds)) == bucket
+        }
+        // Expected share if uniform over 6 buckets.
+        val bucketShare = (inBucket + 1.0) / (own.size + 6.0)
+        lift += max(0.0, bucketShare - 1.0 / 6.0) * 1.5
+        val previous = context.previousPackage
+        if (previous != null && previous != packageName) {
+            val transitions = events.count {
+                it.previousPackage == previous
+            }
+            val followed = own.count { it.previousPackage == previous }
+            if (transitions >= 3 && followed > 0) {
+                lift += min(0.6, followed.toDouble() / transitions)
+            }
+        }
+        return min(
+            DikcizFrecencyMath.MAXIMUM_CONTEXT_MULTIPLIER,
+            1.0 + lift,
+        )
+    }
+}
+
+/**
+ * Shadow evaluation + walk-forward replay (item 1). Replays the
+ * event log in time order; at each event the model ranks all
+ * packages seen so far using ONLY earlier events (no leakage),
+ * then scores where the actually-chosen package landed.
+ * Metrics: Hit@4/8/16, MRR, mean regret rank, search-fallback
+ * rate (chosen via search while outside the predicted top-8:
+ * the surface failed and typing rescued it), and top-8 churn
+ * between successive predictions. Aggregates only; per-event
+ * detail never leaves the device.
+ */
+internal object DikcizShadowEval {
+    data class Metrics(
+        val events: Int,
+        val evaluated: Int,
+        val hitAt4: Double,
+        val hitAt8: Double,
+        val hitAt16: Double,
+        val meanReciprocalRank: Double,
+        val meanRegretRank: Double,
+        val searchFallbackRate: Double,
+        val meanTop8Churn: Double,
+        val bySource: Map<String, Int>,
+    ) {
+        fun toJson(): JSONObject = JSONObject()
+            .put("events", events)
+            .put("evaluated", evaluated)
+            .put("hitAt4", hitAt4)
+            .put("hitAt8", hitAt8)
+            .put("hitAt16", hitAt16)
+            .put("meanReciprocalRank", meanReciprocalRank)
+            .put("meanRegretRank", meanRegretRank)
+            .put("searchFallbackRate", searchFallbackRate)
+            .put("meanTop8Churn", meanTop8Churn)
+            .put("bySource", JSONObject(bySource))
+    }
+
+    /**
+     * [rankAt] receives the prior events and the event time and
+     * returns predicted package order (best first). The default
+     * ranker is the shipped model over event-derived signals, so
+     * the harness measures production, and a candidate model can
+     * be shadow-compared by passing a different ranker.
+     */
+    fun replay(
+        events: List<DikcizLaunchEvent>,
+        minimumHistory: Int = 20,
+        rankAt: (List<DikcizLaunchEvent>, Long) -> List<String> =
+            ::defaultRank,
+    ): Metrics {
+        val sorted = events.sortedBy { it.timestampMilliseconds }
+        val bySource = sorted.groupingBy { it.source.persistedValue }
+            .eachCount()
+        var evaluated = 0
+        var hit4 = 0
+        var hit8 = 0
+        var hit16 = 0
+        var reciprocalRankSum = 0.0
+        var regretSum = 0.0
+        var searchFallbacks = 0
+        var searchEvents = 0
+        var churnSum = 0.0
+        var churnSamples = 0
+        var previousTop8: List<String> = emptyList()
+        val prior = mutableListOf<DikcizLaunchEvent>()
+        for (event in sorted) {
+            if (prior.size >= minimumHistory) {
+                val predicted = rankAt(prior, event.timestampMilliseconds)
+                val rank = predicted.indexOf(event.packageName)
+                evaluated += 1
+                if (rank in 0 until 4) hit4 += 1
+                if (rank in 0 until 8) hit8 += 1
+                if (rank in 0 until 16) hit16 += 1
+                if (rank >= 0) {
+                    reciprocalRankSum += 1.0 / (rank + 1)
+                    regretSum += rank
+                } else {
+                    // Unseen package: regret is the full list.
+                    regretSum += predicted.size
+                }
+                if (event.source == DikcizLaunchSource.Search) {
+                    searchEvents += 1
+                    if (rank !in 0 until 8) searchFallbacks += 1
+                }
+                val top8 = predicted.take(8)
+                if (previousTop8.isNotEmpty()) {
+                    churnSum += top8.count { it !in previousTop8 }
+                    churnSamples += 1
+                }
+                previousTop8 = top8
+            }
+            prior += event
+        }
+        fun rate(numerator: Int): Double =
+            if (evaluated == 0) 0.0 else numerator.toDouble() / evaluated
+        return Metrics(
+            events = sorted.size,
+            evaluated = evaluated,
+            hitAt4 = rate(hit4),
+            hitAt8 = rate(hit8),
+            hitAt16 = rate(hit16),
+            meanReciprocalRank = rate(0) +
+                if (evaluated == 0) 0.0 else reciprocalRankSum / evaluated,
+            meanRegretRank =
+                if (evaluated == 0) 0.0 else regretSum / evaluated,
+            searchFallbackRate =
+                if (searchEvents == 0) 0.0
+                else searchFallbacks.toDouble() / searchEvents,
+            meanTop8Churn =
+                if (churnSamples == 0) 0.0 else churnSum / churnSamples,
+            bySource = bySource,
+        )
+    }
+
+    /** Shipped-model ranker over event-derived signals only. */
+    fun defaultRank(
+        prior: List<DikcizLaunchEvent>,
+        nowMilliseconds: Long,
+        configuration: DikcizFrecencyConfiguration =
+            DikcizFrecencyConfiguration(),
+    ): List<String> {
+        val byPackage = prior.groupBy { it.packageName }
+        return byPackage.entries.map { (packageName, packageEvents) ->
+            val effective = DikcizFrecencyMath.effectiveCountsByDay(
+                packageEvents,
+            )
+            val longScore = ln(
+                1.0 + DikcizFrecencyMath.decayedSaturated(
+                    effective, nowMilliseconds, configuration.halfLifeDays,
+                ),
+            )
+            val lastUsed = packageEvents.maxOf { it.timestampMilliseconds }
+            val recency = DikcizFrecencyScoring.decay(
+                max(
+                    0.0,
+                    (nowMilliseconds - lastUsed).toDouble() /
+                        DikcizFrecencyScoring.DAY_MILLISECONDS,
+                ),
+                configuration.halfLifeDays,
+            )
+            val burst = DikcizFrecencyMath.burstScore(
+                effective, nowMilliseconds, configuration.burstCap(),
+            )
+            val weights = configuration.weights
+            packageName to (
+                weights.frequency * longScore +
+                    weights.recency * recency +
+                    weights.burst * burst
+                )
+        }.sortedWith(
+            compareByDescending<Pair<String, Double>> { it.second }
+                .thenBy { it.first },
+        ).map { it.first }
+    }
+}
+
+/**
+ * Private launch-event log store. Bounded ring: at most
+ * [MAXIMUM_EVENTS] events and [RETENTION_DAYS] days, whichever
+ * prunes first. Dont-learn packages are never recorded (the
+ * caller checks config; the store also refuses invalid
+ * packages). Writes are best-effort: a failed log write must
+ * never break a launch.
+ */
+internal object DikcizLaunchEventLog {
+    private const val FILE_NAME = "frecency-events.json"
+    private const val MAXIMUM_FILE_BYTES = 2 * 1024 * 1024
+    const val MAXIMUM_EVENTS = 4000
+    const val RETENTION_DAYS = 90L
+    private val lock = Any()
+
+    fun record(
+        context: Context,
+        packageName: String,
+        source: DikcizLaunchSource,
+        queryLength: Int = 0,
+        rankShown: Int = -1,
+        dontLearn: Set<String> = emptySet(),
+        nowMilliseconds: Long = System.currentTimeMillis(),
+    ) {
+        if (packageName in dontLearn) return
+        if (!DikcizFrecencyCodec.isValidPackage(packageName)) return
+        synchronized(lock) {
+            runCatching {
+                val events = readLocked(context).toMutableList()
+                val previous = events.lastOrNull()?.packageName
+                events += DikcizLaunchEvent(
+                    packageName = packageName,
+                    timestampMilliseconds = nowMilliseconds,
+                    source = source,
+                    queryLength = queryLength.coerceIn(0, 64),
+                    rankShown = rankShown,
+                    previousPackage =
+                        previous?.takeIf { it != packageName },
+                )
+                writeLocked(context, prune(events, nowMilliseconds))
+            }
+        }
+    }
+
+    fun read(context: Context): List<DikcizLaunchEvent> =
+        synchronized(lock) {
+            runCatching { readLocked(context) }.getOrElse { emptyList() }
+        }
+
+    fun clear(context: Context) {
+        synchronized(lock) {
+            runCatching { File(context.filesDir, FILE_NAME).delete() }
+        }
+    }
+
+    internal fun prune(
+        events: List<DikcizLaunchEvent>,
+        nowMilliseconds: Long,
+    ): List<DikcizLaunchEvent> {
+        val earliest = nowMilliseconds -
+            RETENTION_DAYS * DikcizFrecencyScoring.DAY_MILLISECONDS
+        return events
+            .filter { it.timestampMilliseconds >= earliest }
+            .sortedBy { it.timestampMilliseconds }
+            .takeLast(MAXIMUM_EVENTS)
+    }
+
+    internal fun encode(events: List<DikcizLaunchEvent>): String {
+        val array = JSONArray()
+        for (event in events) {
+            array.put(JSONObject()
+                .put("p", event.packageName)
+                .put("t", event.timestampMilliseconds)
+                .put("s", event.source.persistedValue)
+                .put("q", event.queryLength)
+                .put("r", event.rankShown)
+                .apply {
+                    event.previousPackage?.let { put("v", it) }
+                })
+        }
+        return JSONObject().put("version", 1).put("events", array).toString()
+    }
+
+    internal fun decode(text: String): List<DikcizLaunchEvent> {
+        val document = runCatching { JSONObject(text) }.getOrNull()
+            ?: return emptyList()
+        val array = document.optJSONArray("events") ?: return emptyList()
+        val events = mutableListOf<DikcizLaunchEvent>()
+        for (index in 0 until array.length()) {
+            val row = array.optJSONObject(index) ?: continue
+            val packageName = row.optString("p")
+            if (!DikcizFrecencyCodec.isValidPackage(packageName)) continue
+            val source = DikcizLaunchSource.fromPersistedValue(
+                row.optString("s"),
+            ) ?: continue
+            events += DikcizLaunchEvent(
+                packageName = packageName,
+                timestampMilliseconds = row.optLong("t"),
+                source = source,
+                queryLength = row.optInt("q", 0).coerceIn(0, 64),
+                rankShown = row.optInt("r", -1),
+                previousPackage = row.optString("v")
+                    .takeIf { it.isNotEmpty() },
+            )
+        }
+        return events
+    }
+
+    private fun readLocked(context: Context): List<DikcizLaunchEvent> {
+        val file = File(context.filesDir, FILE_NAME)
+        if (!file.isFile || file.length() > MAXIMUM_FILE_BYTES) {
+            return emptyList()
+        }
+        return decode(file.readText())
+    }
+
+    private fun writeLocked(context: Context, events: List<DikcizLaunchEvent>) {
+        val file = File(context.filesDir, FILE_NAME)
+        val temporary = File(context.filesDir, "$FILE_NAME.tmp")
+        temporary.writeText(encode(events))
+        if (!temporary.renameTo(file)) {
+            file.writeText(encode(events))
+            temporary.delete()
+        }
+    }
+}
+
+/**
+ * Persisted dock stability state: previous visible order plus
+ * today's spent churn. Private derived data, same rules as the
+ * event log.
+ */
+internal object DikcizDockStabilityState {
+    private const val FILE_NAME = "frecency-dock-stability.json"
+    private val lock = Any()
+
+    data class State(
+        val order: List<String> = emptyList(),
+        val epochDay: Long = -1,
+        val churnSpent: Int = 0,
+    )
+
+    fun read(context: Context): State = synchronized(lock) {
+        runCatching {
+            val file = File(context.filesDir, FILE_NAME)
+            if (!file.isFile) return@runCatching State()
+            val document = JSONObject(file.readText())
+            val array = document.optJSONArray("order") ?: JSONArray()
+            State(
+                order = List(array.length()) { array.optString(it) }
+                    .filter { DikcizFrecencyCodec.isValidPackage(it) },
+                epochDay = document.optLong("epochDay", -1),
+                churnSpent = document.optInt("churnSpent", 0),
+            )
+        }.getOrElse { State() }
+    }
+
+    fun write(context: Context, state: State) {
+        synchronized(lock) {
+            runCatching {
+                val file = File(context.filesDir, FILE_NAME)
+                val temporary = File(context.filesDir, "$FILE_NAME.tmp")
+                val text = JSONObject()
+                    .put("order", JSONArray(state.order))
+                    .put("epochDay", state.epochDay)
+                    .put("churnSpent", state.churnSpent)
+                    .toString()
+                temporary.writeText(text)
+                if (!temporary.renameTo(file)) {
+                    file.writeText(text)
+                    temporary.delete()
+                }
+            }
+        }
+    }
+}

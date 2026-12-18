@@ -104,6 +104,21 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     /** Pin index by package; pins rank first within a match tier. */
     var frecencyPins: Map<String, Int> = emptyMap()
 
+    /** Context multipliers by package (capped 2x in the ranker). */
+    var contextByPackage: Map<String, Double> = emptyMap()
+
+    /** Owner search aliases: lowercase token -> package. */
+    var searchAliases: Map<String, String> = emptyMap()
+
+    /** Package -> group titles it belongs to (in:/g: search). */
+    var groupMembersByPackage: Map<String, Set<String>> = emptyMap()
+
+    /** Rank the app currently holds in the visible list, -1 if absent. */
+    fun rankOf(application: DikcizLaunchableApp): Int =
+        visibleApplications.indexOfFirst {
+            it.component == application.component
+        }
+
     val currentQuery: String get() = searchInput.text?.toString().orEmpty()
 
     val isOpen: Boolean
@@ -325,6 +340,13 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 ).apply { topMargin = densityPixels(SEARCH_FIELD_TOP_MARGIN_DP) },
             )
             addView(
+                scopeChipsRow(),
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = densityPixels(SEARCH_FIELD_TOP_MARGIN_DP) },
+            )
+            addView(
                 listArea,
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -337,6 +359,64 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             content,
             LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
         )
+    }
+
+    /**
+     * Scope chips (item 4): tapping inserts/replaces the scope
+     * prefix in the query, so grammar is discoverable without
+     * memorising prefixes. Chips are plain buttons with real
+     * labels for TalkBack.
+     */
+    private fun scopeChipsRow(): View {
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val chips = listOf(
+            "All" to "",
+            "Apps" to "a:",
+            "Groups" to "g:",
+            "Settings" to "s:",
+            "Actions" to ">",
+            "Files" to "f:",
+            "Help" to "?",
+        )
+        for ((label, prefix) in chips) {
+            row.addView(
+                TextView(context).apply {
+                    text = label
+                    contentDescription = "Search scope $label"
+                    setTextColor(
+                        context.getColor(R.color.dikciz_foreground),
+                    )
+                    textSize = COUNT_TEXT_SIZE_SP
+                    setPadding(
+                        densityPixels(10), densityPixels(6),
+                        densityPixels(10), densityPixels(6),
+                    )
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { applyScopePrefix(prefix) }
+                },
+            )
+        }
+        return android.widget.HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row)
+        }
+    }
+
+    private fun applyScopePrefix(prefix: String) {
+        val parsed = DikcizSearchGrammar.parse(currentQuery)
+        val rest = parsed.text
+        val next = when {
+            prefix.isEmpty() -> rest
+            prefix == ">" || prefix == "?" ->
+                if (rest.isEmpty()) prefix else "$prefix $rest"
+            else -> prefix + rest
+        }
+        searchInput.setText(next)
+        searchInput.setSelection(next.length)
+        searchInput.requestFocus()
     }
 
     fun open(loadedApplications: List<DikcizLaunchableApp>) {
@@ -497,9 +577,33 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         visibleApplications = if (query.isBlank()) {
             applications
         } else {
-            DikcizFrecencyScoring.rankSearchMatching(
-                applications, query, frecencyScores, frecencyPins,
-            )
+            // Grammar (item 4): scope prefixes/operators parse
+            // here; the app list searches the remaining text,
+            // provider rows get the scoped query in the activity.
+            val parsed = DikcizSearchGrammar.parse(query)
+            val aliasPackages = parsed.aliasPackages(searchAliases)
+            if (parsed.scope != null &&
+                parsed.scope != DikcizSearchScope.Apps &&
+                parsed.scope != DikcizSearchScope.Groups
+            ) {
+                // Scoped away from apps: no app rows.
+                emptyList()
+            } else {
+                DikcizFrecencyScoring.rankSearchMatching(
+                    applications.filter { application ->
+                        parsed.matchesGroup(
+                            application.component.packageName,
+                            groupMembersByPackage,
+                        ) && !parsed.isExcluded(
+                            application.label,
+                            application.component.packageName,
+                        )
+                    },
+                    parsed.text, frecencyScores, frecencyPins,
+                    contextByPackage = contextByPackage,
+                    aliasPackages = aliasPackages,
+                )
+            }
         }
         if (query.isBlank()) {
             providerGeneration += 1

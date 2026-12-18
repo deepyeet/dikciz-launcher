@@ -9839,6 +9839,40 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun frecencyGetAutomation(): JSONObject {
         val configuration = frecencyConfiguration()
         return with(DikcizFrecencyCodec) { configuration.toJson() }
+            // Effective 0.54 posture (stored JSON omits defaults
+            // for downgrade compatibility; readers see truth).
+            .put("preset", configuration.preset.persistedValue)
+            .put("burstCap", configuration.burstCap())
+            .put(
+                "hysteresisMargin",
+                configuration.effectiveHysteresisMargin(),
+            )
+            .put(
+                "churnBudgetPerDay",
+                configuration.effectiveChurnBudgetPerDay(),
+            )
+            .put(
+                "tempPins",
+                org.json.JSONArray().apply {
+                    configuration.tempPins.forEach { tempPin ->
+                        put(JSONObject()
+                            .put("pin", tempPin.pin)
+                            .put(
+                                "expiresAtEpochMilliseconds",
+                                tempPin.expiresAtEpochMilliseconds,
+                            )
+                            .apply {
+                                tempPin.tray?.let { put("tray", it) }
+                            })
+                    }
+                },
+            )
+            .put("demotions", JSONObject(configuration.demotions))
+            .put(
+                "dontLearn",
+                org.json.JSONArray(configuration.dontLearn),
+            )
+            .put("aliases", JSONObject(configuration.aliases))
             .put("usageAvailable", usageAccessGranted())
             .put("signals", JSONObject()
                 .put("launch", usageAccessGranted())
@@ -9872,7 +9906,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val installedPackages = launchableApps()
             .map { it.component.packageName }.toSet()
         val referenced = frecency.pins.map { it.substringBefore('/') } +
-            frecency.boosts.keys + frecency.exclusions + frecency.hidden
+            frecency.tempPins.map { it.pin.substringBefore('/') } +
+            frecency.boosts.keys + frecency.demotions.keys +
+            frecency.exclusions + frecency.hidden +
+            frecency.dontLearn + frecency.aliases.values
         val unknown = referenced.distinct()
             .filter { it !in installedPackages }.sorted()
         dikcizLogger.info(
@@ -9887,7 +9924,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .put(
                 KEY_DOWNGRADE_WARNING,
                 "launcher.frecency is preserved but ignored by builds " +
-                    "before 0.43.0; hidden apps reappear in their drawer.",
+                    "before 0.43.0; hidden apps reappear in their drawer. " +
+                    "0.54 fields (preset/tempPins/demotions/dontLearn/" +
+                    "aliases/hysteresis/churn/burst weight) are omitted " +
+                    "when default/empty; once set, 0.43-0.53 builds " +
+                    "reject the frecency document.",
             )
     }
 
@@ -9952,7 +9993,42 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val (breakdowns, _) = frecencyBreakdowns(configuration, launchableApps())
         return breakdowns.associate { it.packageName to it.score } to
             breakdowns.mapNotNull { breakdown ->
-                breakdown.pinIndex?.let { breakdown.packageName to it }
+                // Permanent pins first, then temp pins offset
+                // behind them (search tie-break order only).
+                val index = breakdown.pinIndex
+                    ?: breakdown.tempPinIndex?.let {
+                        DikcizFrecencyConfiguration.MAXIMUM_PINS + it
+                    }
+                index?.let { breakdown.packageName to it }
+            }.toMap()
+    }
+
+    /**
+     * Context multipliers (item 5) for drawer search: hour
+     * bucket + previous-app transitions from the event log,
+     * capped at 2x inside the ranker, exact-prefix tier above
+     * it. Only packages with evidence appear.
+     */
+    private fun searchContextByPackage(): Map<String, Double> {
+        val events = DikcizLaunchEventLog.read(applicationContext)
+        if (events.size < 4) return emptyMap()
+        val calendar = java.util.Calendar.getInstance()
+        val context = DikcizSearchContext(
+            hourOfDay = calendar.get(java.util.Calendar.HOUR_OF_DAY),
+            previousPackage = events.lastOrNull()?.packageName,
+        )
+        val hourOf: (Long) -> Int = { timestamp ->
+            java.util.Calendar.getInstance().apply {
+                timeInMillis = timestamp
+            }.get(java.util.Calendar.HOUR_OF_DAY)
+        }
+        return events.map { it.packageName }.distinct()
+            .mapNotNull { packageName ->
+                val multiplier = DikcizContextBoost.multiplier(
+                    packageName, events, context, hourOf,
+                )
+                if (multiplier > 1.0) packageName to multiplier
+                else null
             }.toMap()
     }
 
@@ -10006,9 +10082,30 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // Non-owner privacy: coarsened daysSince/scores (see
         // DikcizFrecencyBreakdown.toJson).
         val coarsen = command.actor?.effective?.isOwner != true
+        val explainNow = System.currentTimeMillis()
         page.forEachIndexed { index, breakdown ->
-            entries.put(breakdown.toJson(offset + index + 1, coarsen))
+            entries.put(
+                breakdown.toJson(offset + index + 1, coarsen)
+                    .put(
+                        "why",
+                        org.json.JSONArray(
+                            breakdown.whyLabels(explainNow),
+                        ),
+                    ),
+            )
         }
+        // Shadow evaluation (item 1): walk-forward replay of
+        // the on-device event log against the shipped model.
+        // Aggregates only, same authority as this breakdown;
+        // hidden/dont-learn packages never enter the log.
+        val shadowEval = runCatching {
+            DikcizShadowEval.replay(
+                DikcizLaunchEventLog.read(applicationContext)
+                    .filter {
+                        it.packageName !in configuration.hiddenPackages
+                    },
+            ).toJson()
+        }.getOrElse { JSONObject().put("evaluated", 0) }
         return JSONObject()
             .put(KEY_APPS, entries)
             .put(KEY_ENTRY_COUNT, ranked.size)
@@ -10026,6 +10123,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .put("windowDays", configuration.windowDays)
             .put("halfLifeDays", configuration.halfLifeDays)
             .put("notificationSignalAvailable", notificationSignalAvailable())
+            .put("preset", configuration.preset.persistedValue)
+            .put("burstCap", configuration.burstCap())
+            .put("shadowEval", shadowEval)
     }
 
     private fun usageAnalyticsAutomation(command: DikcizAutomationCommand): JSONObject {
@@ -11235,6 +11335,24 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 },
             )
             .put("configRevision", t4Revision(updated))
+    }
+
+    /** Package -> app-group titles, for g:/in:/tag: search. */
+    private fun groupMembersByPackage(): Map<String, Set<String>> {
+        val configuration = homeConfiguration ?: return emptyMap()
+        val members = mutableMapOf<String, MutableSet<String>>()
+        for (page in configuration.pages) {
+            for (widget in page.widgets) {
+                if (widget is AppGroupHomeWidget) {
+                    for (component in widget.components) {
+                        val packageName = component.substringBefore('/')
+                        members.getOrPut(packageName) { mutableSetOf() }
+                            .add(widget.title)
+                    }
+                }
+            }
+        }
+        return members
     }
 
     private fun searchAppCandidates(
@@ -13859,16 +13977,103 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         registerAutomationView(SEMANTIC_DRAWER_CLOSE, appDrawer.closeButton)
     }
 
+    private fun executeProviderResult(
+        result: DikcizSearchResult,
+        query: String,
+    ) {
+        val configuration = homeConfiguration
+        val provider = configuration?.searchProviders
+            ?.provider(result.providerId)
+        if (configuration != null && provider != null) {
+            // T5: provider execute is a configured action; policy
+            // applies as ownerUi (query text never enters policy).
+            val policyDenied = try {
+                DikcizPolicy.requireCommandTarget(
+                    DikcizActor.ownerUi("drawer"),
+                    "searchProviderExecute",
+                    JSONObject().put("providerId", result.providerId),
+                    safeMode = isSafeMode,
+                    executionId = DikcizActorPipeline.newExecutionId(),
+                )
+                false
+            } catch (exception: DikcizAutomationRequestException) {
+                Toast.makeText(
+                    this, exception.message ?: "Blocked by policy",
+                    Toast.LENGTH_SHORT,
+                ).show()
+                true
+            }
+            if (!policyDenied) {
+                val outcome = DikcizSearchProviders.execute(
+                    applicationContext,
+                    provider,
+                    DikcizSearchProviderStore.read(applicationContext),
+                    result.actionId,
+                    query,
+                ) { component ->
+                    component.packageName !in
+                        configuration.frecency.hiddenPackages &&
+                        launchExplicitComponent(
+                            component,
+                            DikcizLaunchSource.Shortcut,
+                        )
+                }
+                when (outcome.optString("outcome")) {
+                    "launched" -> {
+                        if (result.actionId.startsWith(
+                                DikcizSearchProviders
+                                    .SHORTCUT_ACTION_PREFIX,
+                            )
+                        ) {
+                            recordLaunchEvent(
+                                result.actionId
+                                    .removePrefix(
+                                        DikcizSearchProviders
+                                            .SHORTCUT_ACTION_PREFIX,
+                                    )
+                                    .substringBefore('/'),
+                                DikcizLaunchSource.Shortcut,
+                                queryLength = query.trim().length,
+                            )
+                        }
+                        closeAppDrawer()
+                    }
+                    "unsupported" -> Toast.makeText(
+                        this,
+                        "File results are informational; open via " +
+                            "a file manager",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    else -> Toast.makeText(
+                        this, "Search result unavailable",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
+    }
+
     private fun bindAppDrawer() {
         appDrawer.onCloseRequested = ::closeAppDrawer
         appDrawer.onLaunchRequested = { application ->
-            if (appDrawer.currentQuery.isNotBlank()) {
+            val query = appDrawer.currentQuery
+            if (query.isNotBlank()) {
                 // Search-selection signal: package + day only, never
                 // the query text.
                 DikcizFrecencySignals.recordSearchSelection(
                     applicationContext, application.component.packageName,
                 )
             }
+            recordLaunchEvent(
+                application.component.packageName,
+                if (query.isNotBlank()) {
+                    DikcizLaunchSource.Search
+                } else {
+                    DikcizLaunchSource.Drawer
+                },
+                queryLength = query.trim().length,
+                rankShown = appDrawer.rankOf(application),
+            )
             runAppActionFromUI(application, DikcizAppActionType.Launch)
         }
         appDrawer.providerResultsProvider = { query ->
@@ -13881,8 +14086,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     configuration.searchProviders,
                     DikcizSearchProviderStore.read(applicationContext),
                     query,
-                    emptyList(),
+                    // Candidates carry frecency for shortcut
+                    // ranking; Apps kind itself is excluded
+                    // below (drawer owns app rows).
+                    searchAppCandidates(configuration),
                     limit = 12,
+                    groupMembersByPackage = groupMembersByPackage(),
+                    hiddenPackages = configuration.frecency.hiddenPackages,
                     includeKinds = DikcizSearchProviderKind.entries
                         .filter { it != DikcizSearchProviderKind.Apps }
                         .toSet(),
@@ -13893,54 +14103,36 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
         }
         appDrawer.onProviderResultRequested = { result, query ->
-            val configuration = homeConfiguration
-            val provider = configuration?.searchProviders
-                ?.provider(result.providerId)
-            if (configuration != null && provider != null) {
-                // T5: provider execute is a configured action; policy
-                // applies as ownerUi (query text never enters policy).
-                val policyDenied = try {
-                    DikcizPolicy.requireCommandTarget(
-                        DikcizActor.ownerUi("drawer"),
-                        "searchProviderExecute",
-                        JSONObject().put("providerId", result.providerId),
-                        safeMode = isSafeMode,
-                        executionId = DikcizActorPipeline.newExecutionId(),
-                    )
-                    false
-                } catch (exception: DikcizAutomationRequestException) {
-                    Toast.makeText(
-                        this, exception.message ?: "Blocked by policy",
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                    true
+            // App shortcuts can have side effects (send, pay,
+            // call): confirm before firing (item 4). Grammar
+            // help rows are informational.
+            when {
+                result.actionId == "grammar-help" -> Unit
+                result.actionId.startsWith(
+                    DikcizSearchProviders.SHORTCUT_ACTION_PREFIX,
+                ) -> {
+                    val confirmDialog = panelDialogBuilder()
+                        .setTitle(result.title)
+                        .setMessage(
+                            getString(
+                                R.string.dikciz_shortcut_confirm,
+                                result.subtitle ?: result.title,
+                            ),
+                        )
+                        .setPositiveButton(
+                            R.string.dikciz_shortcut_run,
+                        ) { _, _ ->
+                            executeProviderResult(result, query)
+                        }
+                        .setNegativeButton(
+                            R.string.dikciz_dialog_cancel, null,
+                        )
+                        .create()
+                    showActiveDialog(confirmDialog) {
+                        publishAutomationUIRendered()
+                    }
                 }
-                if (!policyDenied) {
-                val outcome = DikcizSearchProviders.execute(
-                    applicationContext,
-                    provider,
-                    DikcizSearchProviderStore.read(applicationContext),
-                    result.actionId,
-                    query,
-                ) { component ->
-                    component.packageName !in
-                        configuration.frecency.hiddenPackages &&
-                        launchExplicitComponent(component)
-                }
-                when (outcome.optString("outcome")) {
-                    "launched" -> closeAppDrawer()
-                    "unsupported" -> Toast.makeText(
-                        this,
-                        "File results are informational; open via " +
-                            "a file manager",
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                    else -> Toast.makeText(
-                        this, "Search result unavailable",
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
-                }
+                else -> executeProviderResult(result, query)
             }
         }
         appDrawer.onActionsRequested = ::showAppDrawerActions
@@ -14292,9 +14484,50 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             usageAvailable = detailed.available
             // Pins render without usage; non-pins need a positive
             // score (score floor). See dockPackages.
-            rankedPackages = DikcizFrecencyScoring.dockPackages(
+            val dockRanked = DikcizFrecencyScoring.dockPackages(
                 breakdowns, detailed.available,
             )
+            // Stability engine (item 2): hysteresis margin +
+            // per-day churn budget over the visible order.
+            // Pins/temp-pins exempt. State is private derived
+            // data; a failed read degrades to plain ranking.
+            rankedPackages = runCatching {
+                val state = DikcizDockStabilityState.read(
+                    applicationContext,
+                )
+                val today = System.currentTimeMillis() /
+                    DikcizFrecencyScoring.DAY_MILLISECONDS
+                val spent = if (state.epochDay == today) {
+                    state.churnSpent
+                } else {
+                    0
+                }
+                val budget = (
+                    frecency.effectiveChurnBudgetPerDay() - spent
+                    ).coerceAtLeast(0)
+                val pinnedPackages = breakdowns
+                    .filter { it.pinned || it.tempPinned }
+                    .map { it.packageName }.toSet()
+                val stabilized = DikcizStability.stabilize(
+                    previousOrder = state.order,
+                    ranked = dockRanked,
+                    scores = breakdowns.associate {
+                        it.packageName to it.score
+                    },
+                    pinned = pinnedPackages,
+                    margin = frecency.effectiveHysteresisMargin(),
+                    churnBudget = budget,
+                )
+                DikcizDockStabilityState.write(
+                    applicationContext,
+                    DikcizDockStabilityState.State(
+                        order = stabilized.order.take(16),
+                        epochDay = today,
+                        churnSpent = spent + stabilized.churn,
+                    ),
+                )
+                stabilized.order
+            }.getOrElse { dockRanked }
         } else {
             val usage = DikcizAppUsage.dockSamples(applicationContext)
             usageAvailable = usage.available
@@ -14367,7 +14600,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             // Placeholder; refreshDock assigns the opaque slot index once
             // filtering settles which entries actually render.
             semanticID = SEMANTIC_DOCK,
-            onSelected = { launchExplicitComponent(component) },
+            onSelected = {
+                launchExplicitComponent(
+                    component, DikcizLaunchSource.Dock,
+                )
+            },
             onLongPressed = { showAppDrawerActions(application) },
         )
     }
@@ -15042,13 +15279,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // ranks by label. The dock executor is the usage-scan lane.
         appDrawer.frecencyScores = emptyMap()
         appDrawer.frecencyPins = emptyMap()
+        appDrawer.searchAliases = frecency?.aliases ?: emptyMap()
+        appDrawer.groupMembersByPackage = groupMembersByPackage()
         dockExecutor.execute {
             val (scores, pins) = runCatching { frecencyScoresByPackage() }
                 .getOrElse { emptyMap<String, Double>() to emptyMap() }
+            val context = runCatching { searchContextByPackage() }
+                .getOrElse { emptyMap() }
             mainHandler.post {
                 if (appDrawer.isOpen) {
                     // Setting scores re-applies the current query.
                     appDrawer.frecencyPins = pins
+                    appDrawer.contextByPackage = context
                     appDrawer.frecencyScores = scores
                 }
             }
@@ -15111,6 +15353,135 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 actionButtons[action] = button
                 addView(button, panelRouteLayoutParameters())
             }
+            // Explain + correct (item 5): why-labels load
+            // async (usage scan off main), corrections write
+            // config immediately and refresh the dock.
+            val whyView = createPanelSubtitle(
+                getString(R.string.dikciz_why_loading),
+            )
+            addView(whyView)
+            dockExecutor.execute {
+                val breakdown = runCatching {
+                    val configuration = homeConfiguration?.frecency
+                        ?: DikcizFrecencyConfiguration()
+                    frecencyBreakdowns(
+                        configuration, listOf(application),
+                    ).first.firstOrNull()
+                }.getOrNull()
+                mainHandler.post {
+                    if (breakdown != null) {
+                        whyView.text = getString(
+                            R.string.dikciz_why_here,
+                            breakdown.whyLabels(
+                                System.currentTimeMillis(),
+                            ).joinToString(" · "),
+                        )
+                    }
+                }
+            }
+            val frecencyConfig = homeConfiguration?.frecency
+            val packageName = application.component.packageName
+            val component = application.component.flattenToString()
+            fun correctionButton(
+                label: String,
+                action: (DikcizFrecencyConfiguration) ->
+                    DikcizFrecencyConfiguration,
+            ) {
+                addView(
+                    createPanelRouteButton(
+                        label = label,
+                        iconResourceID = NO_DRAWABLE,
+                        isDestructive = false,
+                    ) {
+                        dialog.dismiss()
+                        updateFrecencyCorrection(action)
+                    },
+                    panelRouteLayoutParameters(),
+                )
+            }
+            val isPinned = frecencyConfig?.pins?.any {
+                it == component || it == packageName
+            } == true
+            correctionButton(
+                getString(
+                    if (isPinned) R.string.dikciz_unpin_app
+                    else R.string.dikciz_pin_app,
+                ),
+            ) { config ->
+                config.copy(
+                    pins = if (isPinned) {
+                        config.pins.filter {
+                            it != component && it != packageName
+                        }
+                    } else {
+                        (config.pins + component).distinct()
+                    },
+                )
+            }
+            val activeTempPin = frecencyConfig
+                ?.activeTempPins(System.currentTimeMillis())
+                ?.any { it.pin == component || it.pin == packageName }
+                == true
+            correctionButton(
+                getString(
+                    if (activeTempPin) {
+                        R.string.dikciz_project_tray_remove
+                    } else {
+                        R.string.dikciz_project_tray_add
+                    },
+                ),
+            ) { config ->
+                config.copy(
+                    tempPins = if (activeTempPin) {
+                        config.tempPins.filter {
+                            it.pin != component && it.pin != packageName
+                        }
+                    } else {
+                        config.tempPins.filter {
+                            it.pin != component && it.pin != packageName
+                        } + DikcizTempPin(
+                            pin = component,
+                            expiresAtEpochMilliseconds =
+                                System.currentTimeMillis() +
+                                    7 * DikcizFrecencyScoring
+                                        .DAY_MILLISECONDS,
+                            tray = "project",
+                        )
+                    },
+                )
+            }
+            val isDemoted =
+                (frecencyConfig?.demotions?.get(packageName) ?: 1.0) < 1.0
+            correctionButton(
+                getString(
+                    if (isDemoted) R.string.dikciz_undemote_app
+                    else R.string.dikciz_demote_app,
+                ),
+            ) { config ->
+                config.copy(
+                    demotions = if (isDemoted) {
+                        config.demotions - packageName
+                    } else {
+                        config.demotions + (packageName to 0.25)
+                    },
+                )
+            }
+            val isDontLearn = packageName in
+                (frecencyConfig?.dontLearnPackages ?: emptySet())
+            correctionButton(
+                getString(
+                    if (isDontLearn) R.string.dikciz_learn_app
+                    else R.string.dikciz_dont_learn_app,
+                ),
+            ) { config ->
+                config.copy(
+                    dontLearn = if (isDontLearn) {
+                        config.dontLearn - packageName
+                    } else {
+                        (config.dontLearn + packageName).distinct()
+                    },
+                )
+            }
             val isHidden = application.component.packageName in
                 (homeConfiguration?.frecency?.hiddenPackages ?: emptySet())
             addView(
@@ -15149,6 +15520,30 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 publishAutomationUIRendered()
             },
         )
+    }
+
+    /** Correct-everywhere config write (pin/tray/demote/dont-learn). */
+    private fun updateFrecencyCorrection(
+        transform: (DikcizFrecencyConfiguration) ->
+            DikcizFrecencyConfiguration,
+    ) {
+        val updated = updateConfiguration { configuration ->
+            // Prune expired temp pins on write so config does
+            // not accumulate dead tray entries.
+            val now = System.currentTimeMillis()
+            val pruned = configuration.frecency.copy(
+                tempPins = configuration.frecency
+                    .activeTempPins(now),
+            )
+            configuration.copy(frecency = transform(pruned))
+        }
+        if (!updated) return
+        configureLauncherControl()
+        refreshDock()
+        if (appDrawer.isOpen) {
+            val frecency = homeConfiguration?.frecency
+            appDrawer.searchAliases = frecency?.aliases ?: emptyMap()
+        }
     }
 
     private fun setAppHidden(application: DikcizLaunchableApp, hidden: Boolean) {
@@ -20522,7 +20917,34 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun startTrackedActivity(intent: Intent): DikcizActivityLaunches.Launch =
         DikcizActivityLaunches.start(this, intent, dikcizLogger)
 
-    private fun launchExplicitComponent(component: ComponentName): Boolean {
+    /**
+     * Record one owner launch into the private event log
+     * (item 1). Remote/script actors never train the model:
+     * only owner UI launches count, and dont-learn packages
+     * are refused by the store. Best-effort, never blocks.
+     */
+    private fun recordLaunchEvent(
+        packageName: String,
+        source: DikcizLaunchSource,
+        queryLength: Int = 0,
+        rankShown: Int = -1,
+    ) {
+        val actor = DikcizActorContext.current()
+        if (actor != null && !actor.effective.isOwner) return
+        val dontLearn = homeConfiguration?.frecency?.dontLearnPackages
+            ?: emptySet()
+        DikcizLaunchEventLog.record(
+            applicationContext, packageName, source,
+            queryLength = queryLength,
+            rankShown = rankShown,
+            dontLearn = dontLearn,
+        )
+    }
+
+    private fun launchExplicitComponent(
+        component: ComponentName,
+        source: DikcizLaunchSource = DikcizLaunchSource.Home,
+    ): Boolean {
         if (!resolvesActivity(component)) {
             dikcizLogger.warn(
                 EVENT_EXPLICIT_APP_LAUNCH_REJECTED,
@@ -20542,6 +20964,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 this, component.flattenToString(),
                 DikcizActorContext.current()?.effective?.label ?: "ownerUi:home",
             )
+            recordLaunchEvent(component.packageName, source)
             dikcizLogger.info(
                 EVENT_EXPLICIT_APP_LAUNCH_STARTED,
                 mapOf(
