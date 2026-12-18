@@ -10,7 +10,7 @@ parent: "Remote control"
 
 <!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. -->
 
-This reference contains 336 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 352 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -52,6 +52,8 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`appStateMachineStatus`](#dikciz_app_state_machine_status) | [`dikciz_app_state_machine_status`](#dikciz_app_state_machine_status) |
 | [`appStateMachineValidate`](#dikciz_app_state_machine_validate) | [`dikciz_app_state_machine_validate`](#dikciz_app_state_machine_validate) |
 | [`appStateMachinesList`](#dikciz_app_state_machines_list) | [`dikciz_app_state_machines_list`](#dikciz_app_state_machines_list) |
+| [`appearanceGet`](#dikciz_appearance_get) | [`dikciz_appearance_get`](#dikciz_appearance_get) |
+| [`appearanceSet`](#dikciz_appearance_set) | [`dikciz_appearance_set`](#dikciz_appearance_set) |
 | [`assistantLibrary`](#dikciz_assistant_library) | [`dikciz_assistant_library`](#dikciz_assistant_library) |
 | [`assistantLibraryManage`](#dikciz_assistant_library_manage) | [`dikciz_assistant_library_manage`](#dikciz_assistant_library_manage) |
 | [`assistantLibraryValidate`](#dikciz_assistant_library_validate) | [`dikciz_assistant_library_validate`](#dikciz_assistant_library_validate) |
@@ -105,7 +107,10 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`contextModeActivate`](#dikciz_context_mode_activate) | [`dikciz_context_mode_activate`](#dikciz_context_mode_activate) |
 | [`contextModesGet`](#dikciz_context_modes_get) | [`dikciz_context_modes_get`](#dikciz_context_modes_get) |
 | [`contextModesUpdate`](#dikciz_context_modes_update) | [`dikciz_context_modes_update`](#dikciz_context_modes_update) |
+| [`controlPortsGet`](#dikciz_control_ports_get) | [`dikciz_control_ports_get`](#dikciz_control_ports_get) |
+| [`controlPortsSet`](#dikciz_control_ports_set) | [`dikciz_control_ports_set`](#dikciz_control_ports_set) |
 | [`controlStatus`](#dikciz_control_status) | [`dikciz_control_status`](#dikciz_control_status) |
+| [`crashLogs`](#dikciz_crash_logs) | [`dikciz_crash_logs`](#dikciz_crash_logs) |
 | [`customAppAlert`](#dikciz_custom_app_alert) | [`dikciz_custom_app_alert`](#dikciz_custom_app_alert) |
 | [`customAppControl`](#dikciz_custom_app_control) | [`dikciz_custom_app_control`](#dikciz_custom_app_control) |
 | [`customAppEvent`](#dikciz_custom_app_event) | [`dikciz_custom_app_event`](#dikciz_custom_app_event) |
@@ -126,6 +131,7 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`deviceInfo`](#dikciz_device_info) | [`dikciz_device_info`](#dikciz_device_info) |
 | [`deviceState`](#dikciz_device_state) | [`dikciz_device_state`](#dikciz_device_state) |
 | [`diagnostics`](#dikciz_diagnostics) | [`dikciz_diagnostics`](#dikciz_diagnostics) |
+| [`diagnosticsBundle`](#dikciz_diagnostics_bundle) | [`dikciz_diagnostics_bundle`](#dikciz_diagnostics_bundle) |
 | [`displayScreenshot`](#dikciz_display_screenshot) | [`dikciz_display_screenshot`](#dikciz_display_screenshot) |
 | [`dndGet`](#dikciz_dnd_get) | [`dikciz_dnd_get`](#dikciz_dnd_get) |
 | [`dndSet`](#dikciz_dnd_set) | [`dikciz_dnd_set`](#dikciz_dnd_set) |
@@ -186,14 +192,20 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`launchApp`](#dikciz_launch_app) | [`dikciz_launch_app`](#dikciz_launch_app) |
 | [`launcherCatalogue`](#dikciz_launcher_catalogue) | [`dikciz_launcher_catalogue`](#dikciz_launcher_catalogue) |
 | [`launcherHandoff`](#dikciz_launcher_handoff) | [`dikciz_launcher_handoff`](#dikciz_launcher_handoff) |
+| [`launcherLogsTail`](#dikciz_launcher_logs_tail) | [`dikciz_launcher_logs_tail`](#dikciz_launcher_logs_tail) |
 | [`layoutApply`](#dikciz_layout_apply) | [`dikciz_layout_apply`](#dikciz_layout_apply) |
 | [`lifecycleGet`](#dikciz_lifecycle_get) | [`dikciz_lifecycle_get`](#dikciz_lifecycle_get) |
 | [`lifecycleStatus`](#dikciz_lifecycle_status) | [`dikciz_lifecycle_status`](#dikciz_lifecycle_status) |
 | [`lifecycleUpdate`](#dikciz_lifecycle_update) | [`dikciz_lifecycle_update`](#dikciz_lifecycle_update) |
+| [`limitsGet`](#dikciz_limits_get) | [`dikciz_limits_get`](#dikciz_limits_get) |
+| [`limitsSet`](#dikciz_limits_set) | [`dikciz_limits_set`](#dikciz_limits_set) |
 | [`listenerHeal`](#dikciz_listener_heal) | [`dikciz_listener_heal`](#dikciz_listener_heal) |
 | [`listenerKeepaliveGet`](#dikciz_listener_keepalive_get) | [`dikciz_listener_keepalive_get`](#dikciz_listener_keepalive_get) |
 | [`listenerKeepaliveSet`](#dikciz_listener_keepalive_set) | [`dikciz_listener_keepalive_set`](#dikciz_listener_keepalive_set) |
+| [`listenerStatus`](#dikciz_listener_status) | [`dikciz_listener_status`](#dikciz_listener_status) |
 | [`locationGet`](#dikciz_location_get) | [`dikciz_location_get`](#dikciz_location_get) |
+| [`loggingGet`](#dikciz_logging_get) | [`dikciz_logging_get`](#dikciz_logging_get) |
+| [`loggingSet`](#dikciz_logging_set) | [`dikciz_logging_set`](#dikciz_logging_set) |
 | [`longPress`](#dikciz_long_press) | [`dikciz_long_press`](#dikciz_long_press) |
 | [`mediaControl`](#dikciz_media_control) | [`dikciz_media_control`](#dikciz_media_control) |
 | [`mediaSessionsList`](#dikciz_media_sessions_list) | [`dikciz_media_sessions_list`](#dikciz_media_sessions_list) |
@@ -260,7 +272,9 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`roleRequest`](#dikciz_role_request) | [`dikciz_role_request`](#dikciz_role_request) |
 | [`rolesList`](#dikciz_roles_list) | [`dikciz_roles_list`](#dikciz_roles_list) |
 | [`screenshot`](#dikciz_screenshot) | [`dikciz_screenshot`](#dikciz_screenshot) |
+| [`scriptAuthorityManage`](#dikciz_script_authority) | [`dikciz_script_authority`](#dikciz_script_authority) |
 | [`scriptLogs`](#dikciz_script_logs) | [`dikciz_script_logs`](#dikciz_script_logs) |
+| [`scriptManage`](#dikciz_script_manage) | [`dikciz_script_manage`](#dikciz_script_manage) |
 | [`scrollBy`](#dikciz_scroll_by) | [`dikciz_scroll_by`](#dikciz_scroll_by) |
 | [`scrollTo`](#dikciz_scroll_to) | [`dikciz_scroll_to`](#dikciz_scroll_to) |
 | [`searchCollections`](#dikciz_search_collections) | [`dikciz_search_collections`](#dikciz_search_collections) |
@@ -326,6 +340,8 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`themeApply`](#dikciz_theme_apply) | [`dikciz_theme_apply`](#dikciz_theme_apply) |
 | [`tokenLifecycle`](#dikciz_token_lifecycle) | [`dikciz_token_lifecycle`](#dikciz_token_lifecycle) |
 | [`torchControl`](#dikciz_torch_control) | [`dikciz_torch_control`](#dikciz_torch_control) |
+| [`tsnetSet`](#dikciz_tsnet_set) | [`dikciz_tsnet_set`](#dikciz_tsnet_set) |
+| [`tsnetStatus`](#dikciz_tsnet_status) | [`dikciz_tsnet_status`](#dikciz_tsnet_status) |
 | [`uiDump`](#dikciz_ui_dump) | [`dikciz_ui_dump`](#dikciz_ui_dump) |
 | [`undoApply`](#dikciz_undo_apply) | [`dikciz_undo_apply`](#dikciz_undo_apply) |
 | [`undoList`](#dikciz_undo_list) | [`dikciz_undo_list`](#dikciz_undo_list) |
@@ -2242,6 +2258,107 @@ WebView invocation: `await dikciz.command("appStateMachinesList", fields)`. Head
     }
   },
   "required": []
+}
+```
+
+## dikciz_appearance_get
+
+Read appearance by scope: widgetDefault (default widget style), background (launcher background), themeFile (one theme document by themeId; explicit command.appearanceGet grant only, never bundle authority). launcher.read.v5 for the first two scopes.
+
+Ordinary command: `appearanceGet`. [Token scope definitions](token-permissions.md#appearanceget). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("appearanceGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "appearanceGet"}))`. Lua: set `request.type = "appearanceGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `scope` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["widgetDefault", "background", "themeFile"], "maxLength": 64} |
+| `themeId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "scope": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "widgetDefault",
+        "background",
+        "themeFile"
+      ]
+    },
+    "themeId": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "scope"
+  ]
+}
+```
+
+## dikciz_appearance_set
+
+Write appearance by scope: widgetDefault or background (launcher.edit.v6). document is the style/background object; clear=true resets background to none or the widget default style to factory. scope=themeFile is refused: theme-file write has no undo pre-image this tranche. Optional expectedConfigRevision CAS; undo-journalled.
+
+Ordinary command: `appearanceSet`. [Token scope definitions](token-permissions.md#appearanceset). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("appearanceSet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "appearanceSet"}))`. Lua: set `request.type = "appearanceSet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `clear` | No | `boolean` | `Not declared` | See the complete schema below. |
+| `document` | No | `object` | `Not declared` | Style or background document. |
+| `expectedConfigRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+| `scope` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["widgetDefault", "background", "themeFile"], "maxLength": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "scope": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "widgetDefault",
+        "background",
+        "themeFile"
+      ]
+    },
+    "document": {
+      "description": "Style or background document.",
+      "type": "object"
+    },
+    "clear": {
+      "type": "boolean"
+    },
+    "expectedConfigRevision": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "scope"
+  ]
 }
 ```
 
@@ -4229,7 +4346,7 @@ WebView invocation: `await dikciz.command("bridgesGet", fields)`. Headless JavaS
 
 ## dikciz_bridges_update
 
-Update bridge allowlists/destinations (owner only). Enabling or disabling a bridge, Tasker secret rotation, plugin-mapping revocation, dormant-holder reaffirmation and corrupt-state reset are phone-only owner-UI acts and are refused for owner tokens and jobs. patch fields: termux{enabled,allowedRoots}, tasker{enabled,inboundEnabled,allowedTasks,rotateSecret,revokePluginMappings}, muse{enabled}, share{enabled,destinations,autoForwardTextDestinationId}, reaffirmHolders (bridge:holder ids), reset. Optional expectedRevision CAS from bridgesGet. Enabling bumps the dormant-grant epoch: pre-existing scoped/script holders are suspended until reaffirmed on the phone.
+Update bridge allowlists/destinations (owner only, sensitive admin). Enabling or disabling a bridge, Tasker secret rotation, dormant-holder reaffirmation and corrupt-state reset are phone-only enrolment acts and are refused for owner tokens and jobs. patch fields: termux{enabled,allowedRoots}, tasker{enabled,inboundEnabled,allowedTasks,rotateSecret,revokePluginMappings}, muse{enabled}, share{enabled,destinations,autoForwardTextDestinationId}, reaffirmHolders (bridge:holder ids), reset. Optional expectedRevision CAS from bridgesGet. Enabling bumps the dormant-grant epoch: pre-existing scoped/script holders are suspended until reaffirmed on the phone.
 
 Ordinary command: `bridgesUpdate`. [Token scope definitions](token-permissions.md#bridgesupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -4239,6 +4356,7 @@ WebView invocation: `await dikciz.command("bridgesUpdate", fields)`. Headless Ja
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
 | `expectedRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+| `fieldClass` | No | `string` | `Not declared` | Optional claim: admin or enrolment. Derived server-side from patch keys; a mismatched claim is denied. Absent is accepted for admin patches only. {"maxLength": 16} |
 | `patch` | Yes | `object` | `Not declared` | Bridge patch document; unknown fields are rejected. |
 
 
@@ -4255,6 +4373,11 @@ WebView invocation: `await dikciz.command("bridgesUpdate", fields)`. Headless Ja
     "expectedRevision": {
       "type": "string",
       "maxLength": 128
+    },
+    "fieldClass": {
+      "description": "Optional claim: admin or enrolment. Derived server-side from patch keys; a mismatched claim is denied. Absent is accepted for admin patches only.",
+      "type": "string",
+      "maxLength": 16
     },
     "autoRequestPermissions": {
       "default": false,
@@ -5540,6 +5663,79 @@ WebView invocation: `await dikciz.command("contextModesUpdate", fields)`. Headle
 }
 ```
 
+## dikciz_control_ports_get
+
+Read configured control listener ports, listen address, keepalive and record validity. Non-sensitive: launcher.read.v5. Never returns a file path. Works in safe mode.
+
+Ordinary command: `controlPortsGet`. [Token scope definitions](token-permissions.md#controlportsget). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("controlPortsGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "controlPortsGet"}))`. Lua: set `request.type = "controlPortsGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
+}
+```
+
+## dikciz_control_ports_set
+
+Set control listener ports (1024..65535, distinct). Sensitive and owner-only. There is deliberately no listen-address field: the address is phone-only and is preserved, as is keepalive. Listeners restart and existing connections close; reconnect on the new ports.
+
+Ordinary command: `controlPortsSet`. [Token scope definitions](token-permissions.md#controlportsset). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("controlPortsSet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "controlPortsSet"}))`. Lua: set `request.type = "controlPortsSet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `mcpPort` | Yes | `integer` | `Not declared` | See the complete schema below. {"minimum": 1024, "maximum": 65535} |
+| `websocketPort` | Yes | `integer` | `Not declared` | See the complete schema below. {"minimum": 1024, "maximum": 65535} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "mcpPort": {
+      "maximum": 65535,
+      "type": "integer",
+      "minimum": 1024
+    },
+    "websocketPort": {
+      "maximum": 65535,
+      "type": "integer",
+      "minimum": 1024
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "websocketPort",
+    "mcpPort"
+  ]
+}
+```
+
 ## dikciz_control_status
 
 Read the complete local command contract, limits, transports, and safe-mode state.
@@ -5565,6 +5761,47 @@ WebView invocation: `await dikciz.command("controlStatus", fields)`. Headless Ja
       "type": "boolean"
     }
   }
+}
+```
+
+## dikciz_crash_logs
+
+List crash logs, or read one by name (crash-<epochMillis>-<pid>.log) with head-kept redacted text. No path argument is accepted. diagnostics.read.
+
+Ordinary command: `crashLogs`. [Token scope definitions](token-permissions.md#crashlogs). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("crashLogs", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "crashLogs"}))`. Lua: set `request.type = "crashLogs"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `maxBytes` | No | `integer` | `32768` | See the complete schema below. {"minimum": 4096, "maximum": 65536} |
+| `name` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "maxBytes": {
+      "default": 32768,
+      "maximum": 65536,
+      "type": "integer",
+      "minimum": 4096
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
 }
 ```
 
@@ -6239,6 +6476,7 @@ WebView invocation: `await dikciz.command("dataSurfaceUpdate", fields)`. Headles
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
 | `expectedRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
+| `fieldClass` | No | `string` | `Not declared` | Optional claim: admin or enrolment. Derived server-side from patch keys; a mismatched claim is denied. Absent is accepted for admin patches only. {"maxLength": 16} |
 | `patch` | Yes | `object` | `Not declared` | See the complete schema below. |
 
 
@@ -6254,6 +6492,11 @@ WebView invocation: `await dikciz.command("dataSurfaceUpdate", fields)`. Headles
     "expectedRevision": {
       "type": "string",
       "maxLength": 80
+    },
+    "fieldClass": {
+      "description": "Optional claim: admin or enrolment. Derived server-side from patch keys; a mismatched claim is denied. Absent is accepted for admin patches only.",
+      "type": "string",
+      "maxLength": 16
     },
     "autoRequestPermissions": {
       "default": false,
@@ -6705,6 +6948,55 @@ WebView invocation: `await dikciz.command("diagnostics", fields)`. Headless Java
       "type": "boolean"
     }
   }
+}
+```
+
+## dikciz_diagnostics_bundle
+
+One redacted diagnostics bundle (256 KiB hard cap): status, listener and tsnet projections, launcher log tail, newest crash log, script logs. Components the caller may not read are omitted explicitly, never silently included. Never contains the config document, tokens, screenshots, file contents, absolute paths or the tsnet auth URL. diagnostics.read; not safe-mode allowed.
+
+Ordinary command: `diagnosticsBundle`. [Token scope definitions](token-permissions.md#diagnosticsbundle). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("diagnosticsBundle", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "diagnosticsBundle"}))`. Lua: set `request.type = "diagnosticsBundle"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `includeCrash` | No | `boolean` | `true` | See the complete schema below. |
+| `includeLogs` | No | `boolean` | `true` | See the complete schema below. |
+| `includeScriptLogs` | No | `boolean` | `true` | See the complete schema below. |
+| `includeTsnetLogs` | No | `boolean` | `false` | See the complete schema below. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "includeCrash": {
+      "default": true,
+      "type": "boolean"
+    },
+    "includeScriptLogs": {
+      "default": true,
+      "type": "boolean"
+    },
+    "includeLogs": {
+      "default": true,
+      "type": "boolean"
+    },
+    "includeTsnetLogs": {
+      "default": false,
+      "type": "boolean"
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
 }
 ```
 
@@ -9692,6 +9984,69 @@ WebView invocation: `await dikciz.command("launcherHandoff", fields)`. Headless 
 }
 ```
 
+## dikciz_launcher_logs_tail
+
+Tail launcher logs, newest first, parsed and redacted at read time (auth URLs, signed-URL parameters, emails, phone numbers, tskey/JWT/bearer values and absolute paths are stripped). diagnostics.read. Filters: minLevel debug|info|warn|error, component exact, eventContains substring, since ISO instant.
+
+Ordinary command: `launcherLogsTail`. [Token scope definitions](token-permissions.md#launcherlogstail). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("launcherLogsTail", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "launcherLogsTail"}))`. Lua: set `request.type = "launcherLogsTail"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `component` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
+| `eventContains` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
+| `maxBytes` | No | `integer` | `65536` | See the complete schema below. {"minimum": 4096, "maximum": 262144} |
+| `maxLines` | No | `integer` | `100` | See the complete schema below. {"minimum": 1, "maximum": 500} |
+| `minLevel` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 16} |
+| `since` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "minLevel": {
+      "type": "string",
+      "maxLength": 16
+    },
+    "component": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "maxLines": {
+      "default": 100,
+      "maximum": 500,
+      "type": "integer",
+      "minimum": 1
+    },
+    "maxBytes": {
+      "default": 65536,
+      "maximum": 262144,
+      "type": "integer",
+      "minimum": 4096
+    },
+    "eventContains": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "since": {
+      "type": "string",
+      "maxLength": 64
+    }
+  },
+  "required": []
+}
+```
+
 ## dikciz_layout_apply
 
 Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/scriptDashboard, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.
@@ -9805,7 +10160,7 @@ WebView invocation: `await dikciz.command("lifecycleStatus", fields)`. Headless 
 
 ## dikciz_lifecycle_update
 
-Owner-only lifecycle administration. Phone-only: updateSource, backupTarget (folder under shared storage outside the config tree, or https base URL with optional username/password), backupPassphrase (Keystore-wrapped opt-in for scheduled backups; empty string clears), backupSchedule, heartbeat (https URL + token), reaffirmHolders and reset. Owner token may set watchPackages and tokenPolicy only. Material configuration bumps the dormant epoch: pre-existing scoped/script lifecycle holders suspend until phone reaffirmation. expectedRevision CAS from lifecycleGet. No credential is stored in config; passwords/tokens/passphrases are Keystore-wrapped in private state and never returned.
+Owner-only lifecycle administration (sensitive admin; owner token allowed). updateSource, backupTarget (folder under shared storage outside the config tree, or https base URL with optional username/password), backupPassphrase (Keystore-wrapped opt-in for scheduled backups; empty string clears), backupSchedule, heartbeat (https URL + token), watchPackages and tokenPolicy are admin; reaffirmHolders and reset are phone-only enrolment acts. Material configuration bumps the dormant epoch: pre-existing scoped/script lifecycle holders suspend until phone reaffirmation. expectedRevision CAS from lifecycleGet. No credential is stored in config; passwords/tokens/passphrases are Keystore-wrapped in private state and never returned.
 
 Ordinary command: `lifecycleUpdate`. [Token scope definitions](token-permissions.md#lifecycleupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -9818,6 +10173,7 @@ WebView invocation: `await dikciz.command("lifecycleUpdate", fields)`. Headless 
 | `backupSchedule` | No | `object` | `Not declared` | {enabled, intervalHours, retention} |
 | `backupTarget` | No | `object` | `Not declared` | {kind: folder\|https\|"", folderPath?, baseUrl?, username?, password?} |
 | `expectedRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+| `fieldClass` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 16} |
 | `heartbeat` | No | `object` | `Not declared` | {enabled, url, token?, intervalMinutes} |
 | `reaffirmHolders` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 256} |
 | `reset` | No | `boolean` | `Not declared` | See the complete schema below. |
@@ -9881,6 +10237,10 @@ WebView invocation: `await dikciz.command("lifecycleUpdate", fields)`. Headless 
       "type": "string",
       "maxLength": 128
     },
+    "fieldClass": {
+      "type": "string",
+      "maxLength": 16
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
@@ -9888,6 +10248,76 @@ WebView invocation: `await dikciz.command("lifecycleUpdate", fields)`. Headless 
     }
   },
   "required": []
+}
+```
+
+## dikciz_limits_get
+
+Read launcher resource limits with the config revision. launcher.read.v5. Works in safe mode.
+
+Ordinary command: `limitsGet`. [Token scope definitions](token-permissions.md#limitsget). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("limitsGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "limitsGet"}))`. Lua: set `request.type = "limitsGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
+}
+```
+
+## dikciz_limits_set
+
+Update launcher resource limits. Sensitive and owner-only: explicit grants are inert for scoped tokens. fields: maxConfigBytes, maxComponentCharacters, maxHtmlWidgetDocumentBytes, maxHtmlWidgetsPerPage, maxIdentifierCharacters, maxPages, maxTextCharacters, maxTitleCharacters, maxWidgetsPerPage. Whole-config validation applies, so existing content must still fit. Optional expectedConfigRevision CAS; undo-journalled.
+
+Ordinary command: `limitsSet`. [Token scope definitions](token-permissions.md#limitsset). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("limitsSet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "limitsSet"}))`. Lua: set `request.type = "limitsSet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `expectedConfigRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+| `fields` | Yes | `object` | `Not declared` | Partial limits fields; unknown keys rejected. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "fields": {
+      "description": "Partial limits fields; unknown keys rejected.",
+      "type": "object"
+    },
+    "expectedConfigRevision": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "fields"
+  ]
 }
 ```
 
@@ -9984,6 +10414,35 @@ WebView invocation: `await dikciz.command("listenerKeepaliveSet", fields)`. Head
 }
 ```
 
+## dikciz_listener_status
+
+Control listener status: configured vs applied vs live accepting per plane (websocket/mcp/http), bind refusal for non-loopback, keepalive, watchdog and remote-auth booleans. No file paths. diagnostics.read; works in safe mode.
+
+Ordinary command: `listenerStatus`. [Token scope definitions](token-permissions.md#listenerstatus). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("listenerStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "listenerStatus"}))`. Lua: set `request.type = "listenerStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
+}
+```
+
 ## dikciz_location_get
 
 Read a recent permitted location or wait for a bounded new fix. Returns age, accuracy and source. timeoutMilliseconds=0 reads cache only; unavailable is explicit.
@@ -10024,6 +10483,76 @@ WebView invocation: `await dikciz.command("locationGet", fields)`. Headless Java
     }
   },
   "required": []
+}
+```
+
+## dikciz_logging_get
+
+Read launcher logging configuration (level, retention, size cap, script-error notification policy) with the config revision. launcher.read.v5. Works in safe mode.
+
+Ordinary command: `loggingGet`. [Token scope definitions](token-permissions.md#loggingget). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("loggingGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "loggingGet"}))`. Lua: set `request.type = "loggingGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
+}
+```
+
+## dikciz_logging_set
+
+Update launcher logging configuration. launcher.edit.v6. fields: level debug|info|warn|error, retentionDays 1..90, maxTotalBytes 65536..134217728, notifyOnScriptError, scriptErrorNotificationMinimumIntervalMilliseconds 10000..3600000. Hard caps are enforced server-side. Optional expectedConfigRevision CAS; undo-journalled.
+
+Ordinary command: `loggingSet`. [Token scope definitions](token-permissions.md#loggingset). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("loggingSet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "loggingSet"}))`. Lua: set `request.type = "loggingSet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `expectedConfigRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+| `fields` | Yes | `object` | `Not declared` | Partial logging fields; unknown keys rejected. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "fields": {
+      "description": "Partial logging fields; unknown keys rejected.",
+      "type": "object"
+    },
+    "expectedConfigRevision": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "fields"
+  ]
 }
 ```
 
@@ -11854,7 +12383,7 @@ WebView invocation: `await dikciz.command("policySimulate", fields)`. Headless J
 
 ## dikciz_policy_update
 
-Replace the owner policy document under compare-and-swap: expectedRevision must match the current revision from dikciz_policy_get. Rules only ever restrict existing grants; they cannot grant or widen access. Owner only; emergencyDisabled changes require the phone UI.
+Replace the owner policy document under compare-and-swap: expectedRevision must match the current revision from dikciz_policy_get. Rules only ever restrict existing grants; they cannot grant or widen access. Owner only; emergencyDisabled is sensitive admin (owner token allowed).
 
 Ordinary command: `policyUpdate`. [Token scope definitions](token-permissions.md#policyupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -12314,7 +12843,7 @@ WebView invocation: `await dikciz.command("privilegedState", fields)`. Headless 
 
 ## dikciz_privileged_update
 
-Update privileged bridge state. Owner-only, and every mutation is phone-only (owner UI): gate enablement, target enrolment, root-server opt-in, caps, notification policy, confirmation approval and dormant-holder reaffirmation are refused for owner tokens and jobs. patch fields: reset, shizuku{enabled}, rootServerAllowed, enrolments[{packageName,operationClass,subTarget}], caps{clearDataPerDay,disablePerDay,permissionGrantPerDay,writesPerHour}, accessibility{enabled}, notification{enabled}, notificationPolicy{defaultMode,apps,replyAllowedApps,actionAllowedApps,mediaAllowedApps,importantWidgetAddresses}, reaffirmHolders (feature:holder ids), confirmations{approve,deny}. Optional expectedRevision CAS from privilegedGet. Enabling a gate bumps its dormant-grant epoch: pre-existing scoped/script holders are suspended until reaffirmed on the phone.
+Update privileged bridge state. Owner-only. Gate enablement, target enrolment, root-server opt-in, confirmation approval, dormant-holder reaffirmation and reset are phone-only enrolment acts refused for owner tokens and jobs; caps and notification policy are sensitive admin (owner token allowed). patch fields: reset, shizuku{enabled}, rootServerAllowed, enrolments[{packageName,operationClass,subTarget}], caps{clearDataPerDay,disablePerDay,permissionGrantPerDay,writesPerHour}, accessibility{enabled}, notification{enabled}, notificationPolicy{defaultMode,apps,replyAllowedApps,actionAllowedApps,mediaAllowedApps,importantWidgetAddresses}, reaffirmHolders (feature:holder ids), confirmations{approve,deny}. Optional expectedRevision CAS from privilegedGet. Enabling a gate bumps its dormant-grant epoch: pre-existing scoped/script holders are suspended until reaffirmed on the phone.
 
 Ordinary command: `privilegedUpdate`. [Token scope definitions](token-permissions.md#privilegedupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -12324,6 +12853,7 @@ WebView invocation: `await dikciz.command("privilegedUpdate", fields)`. Headless
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
 | `expectedRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
+| `fieldClass` | No | `string` | `Not declared` | Optional claim: admin or enrolment. Derived server-side from patch keys; a mismatched claim is denied. Absent is accepted for admin patches only. {"maxLength": 16} |
 | `patch` | Yes | `object` | `Not declared` | See the complete schema below. |
 
 
@@ -12339,6 +12869,11 @@ WebView invocation: `await dikciz.command("privilegedUpdate", fields)`. Headless
     "expectedRevision": {
       "type": "string",
       "maxLength": 80
+    },
+    "fieldClass": {
+      "description": "Optional claim: admin or enrolment. Derived server-side from patch keys; a mismatched claim is denied. Absent is accepted for admin patches only.",
+      "type": "string",
+      "maxLength": 16
     },
     "autoRequestPermissions": {
       "default": false,
@@ -13060,6 +13595,69 @@ WebView invocation: `await dikciz.command("screenshot", fields)`. Headless JavaS
 }
 ```
 
+## dikciz_script_authority
+
+Manage automation policy and subscription authority: policyUpsert, policyDelete, subscriptionUpsert, subscriptionDelete. Owner-only and non-delegable: explicit grants are inert for scoped tokens. policy: {id,title,enabled,capabilities,actions,mediaSessionPackages,notificationActionPackages}. subscription: {scriptId,policyId,enabled,subscriptions:[{event,minimumIntervalMilliseconds,...}]}. Optional expectedConfigRevision CAS; undo-journalled.
+
+Ordinary command: `scriptAuthorityManage`. [Token scope definitions](token-permissions.md#scriptauthoritymanage). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("scriptAuthorityManage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "scriptAuthorityManage"}))`. Lua: set `request.type = "scriptAuthorityManage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["policyUpsert", "policyDelete", "subscriptionUpsert", "subscriptionDelete"], "maxLength": 64} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `expectedConfigRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+| `id` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+| `policy` | No | `object` | `Not declared` | Automation policy document. |
+| `subscription` | No | `object` | `Not declared` | Automation script subscription document. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "policyUpsert",
+        "policyDelete",
+        "subscriptionUpsert",
+        "subscriptionDelete"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "subscription": {
+      "description": "Automation script subscription document.",
+      "type": "object"
+    },
+    "expectedConfigRevision": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "policy": {
+      "description": "Automation policy document.",
+      "type": "object"
+    }
+  },
+  "required": [
+    "action",
+    "id"
+  ]
+}
+```
+
 ## dikciz_script_logs
 
 Read the bounded, sanitized script-log snapshot.
@@ -13085,6 +13683,74 @@ WebView invocation: `await dikciz.command("scriptLogs", fields)`. Headless JavaS
       "type": "boolean"
     }
   }
+}
+```
+
+## dikciz_script_manage
+
+Manage script records: create, update, delete, enable, setSource. Sensitive explicit command.scriptManage grant only; no bundle. Source is syntax-checked before save. Automation policy/subscription authority is separate and owner-only (dikciz_script_authority). record: {title, enabled, language lua|javascript, apiVersion}. Optional expectedConfigRevision CAS; undo-journalled.
+
+Ordinary command: `scriptManage`. [Token scope definitions](token-permissions.md#scriptmanage). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("scriptManage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "scriptManage"}))`. Lua: set `request.type = "scriptManage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["create", "update", "delete", "enable", "setSource"], "maxLength": 64} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `enabled` | No | `boolean` | `Not declared` | See the complete schema below. |
+| `expectedConfigRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+| `id` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
+| `record` | No | `object` | `Not declared` | Script record fields. |
+| `source` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 1000000} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "record": {
+      "description": "Script record fields.",
+      "type": "object"
+    },
+    "action": {
+      "type": "string",
+      "maxLength": 64,
+      "enum": [
+        "create",
+        "update",
+        "delete",
+        "enable",
+        "setSource"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "source": {
+      "type": "string",
+      "maxLength": 1000000
+    },
+    "expectedConfigRevision": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "action",
+    "id"
+  ]
 }
 ```
 
@@ -16198,6 +16864,79 @@ WebView invocation: `await dikciz.command("torchControl", fields)`. Headless Jav
   "required": [
     "action"
   ]
+}
+```
+
+## dikciz_tsnet_set
+
+Set embedded tsnet node enabled/hostname/tags. Sensitive and owner-only when enrolled; enabling an unenrolled node is phone-only. There is deliberately no auth-key field: enrolment happens on the phone. Status is dikciz_tsnet_status (diagnostics.read).
+
+Ordinary command: `tsnetSet`. [Token scope definitions](token-permissions.md#tsnetset). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("tsnetSet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "tsnetSet"}))`. Lua: set `request.type = "tsnetSet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `enabled` | No | `boolean` | `Not declared` | See the complete schema below. |
+| `hostname` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 63} |
+| `tags` | No | `string` | `Not declared` | Comma-separated tag:<name> list. {"maxLength": 256} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "hostname": {
+      "type": "string",
+      "maxLength": 63
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "tags": {
+      "description": "Comma-separated tag:<name> list.",
+      "type": "string",
+      "maxLength": 256
+    }
+  },
+  "required": []
+}
+```
+
+## dikciz_tsnet_status
+
+Embedded tsnet node status: enabled/compiledIn/supportedAbi/enrolled/running, hostname, tags, fqdn, IPs, certDomains, certReady/certError/prewarmState, handshake errors, lastError and lastStartError, and a bounded redacted log tail. The auth URL is never returned. diagnostics.read; works in safe mode. healthy requires running and certReady.
+
+Ordinary command: `tsnetStatus`. [Token scope definitions](token-permissions.md#tsnetstatus). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await dikciz.command("tsnetStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "tsnetStatus"}))`. Lua: set `request.type = "tsnetStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "type": "object",
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": []
 }
 ```
 
