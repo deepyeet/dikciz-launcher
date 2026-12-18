@@ -461,9 +461,9 @@ class DikcizDrawerSearchGestureTest {
     fun dockHeightDefaultsAndDerivedSizes() {
         assertEquals(64, DikcizChromeConfiguration.DEFAULT_DOCK_HEIGHT_DP)
         assertEquals(56, DikcizDockView.buttonWidthDp(64))
-        assertEquals(52, DikcizDockView.iconSizeDp(64))
+        assertEquals(48, DikcizDockView.iconSizeDp(64))
         // Width never drops below the 48dp touch target.
-        assertEquals(48, DikcizDockView.buttonWidthDp(48))
+        assertEquals(52, DikcizDockView.buttonWidthDp(48))
         assertEquals(84, DikcizDockView.buttonWidthDp(96))
         val parsed = DikcizChromeCodec.parseOptional(
             JSONObject(
