@@ -2,4 +2,6 @@
 <resources>
     <!-- View tag key holding a button's DikcizButtonRole. -->
     <item name="dikciz_button_role" type="id" />
+    <!-- View tag: dialog tree styling keeps this button's own background. -->
+    <item name="dikciz_preserve_background" type="id" />
 </resources>

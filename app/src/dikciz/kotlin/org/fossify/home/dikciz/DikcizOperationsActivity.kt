@@ -389,7 +389,7 @@ internal class DikcizOperationsActivity : Activity() {
         value.startsWith("lua:") -> "Script · " + value.substringAfter(':').replace('-', ' ')
         value == "chat" || value.startsWith("chat:") -> "Assistant (removed)"
         value == "remote-owner" -> "Remote owner"
-        value == "settings:rules" -> "Automation rules"
+        value == "settings:rules" -> "Visual automation rules"
         value == "settings:backups" -> "Backup settings"
         value in setOf("settings:resources", "settings:operations") -> "Activity & resources"
         else -> value

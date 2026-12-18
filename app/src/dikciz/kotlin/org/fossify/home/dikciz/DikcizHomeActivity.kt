@@ -37,6 +37,10 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.text.TextWatcher
 import android.text.TextUtils
 import android.util.Base64
@@ -69,6 +73,7 @@ import android.widget.Toast
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.doOnLayout
 import androidx.health.connect.client.PermissionController
 import android.webkit.WebResourceRequest
@@ -1063,6 +1068,19 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 if (armed < 0L ||
                     SystemClock.uptimeMillis() - armed > 10_000L
                 ) {
+                    // Refused clicks explain themselves: this
+                    // surface only accepts a real finger touch on
+                    // the phone, so automation, keyboard and
+                    // accessibility activation cannot confirm a
+                    // security change. Arming is unchanged.
+                    Toast.makeText(
+                        this@DikcizHomeActivity,
+                        R.string.dikciz_real_touch_required,
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    announceForAccessibility(
+                        getString(R.string.dikciz_real_touch_required),
+                    )
                     return@setOnClickListener
                 }
                 action()
@@ -1175,8 +1193,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         val dialog = DikcizDialogs.builder(this)
             .setTitle("Policy")
-            .setView(form)
-            .setNegativeButton(android.R.string.cancel, null)
+            .setView(ScrollView(this).apply { addView(form) })
+            .setNegativeButton(R.string.dikciz_dialog_close, null)
             .create()
         showActiveDialog(dialog, policyDialog = true, settingsBack = settingsBack)
     }
@@ -1451,7 +1469,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val dialog = DikcizDialogs.builder(this)
             .setTitle("Bridges")
             .setView(scroll)
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(R.string.dikciz_dialog_close, null)
             .create()
         showActiveDialog(dialog, policyDialog = true, settingsBack = settingsBack)
     }
@@ -1995,7 +2013,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val dialog = DikcizDialogs.builder(this)
             .setTitle("Privileged")
             .setView(scroll)
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(R.string.dikciz_dialog_close, null)
             .create()
         showActiveDialog(dialog, policyDialog = true, settingsBack = settingsBack)
     }
@@ -2145,20 +2163,54 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             // real H/V spelling (1H1V-<widgetId>); the picker
             // lists placed HTML widgets so the owner never has
             // to type one from memory.
-            label(
-                "Widget consents:\n" +
-                    DikcizStatusSummary.consentLines(consents)
-                        .joinToString("\n")
-                        .ifEmpty { "(none)" },
-            )
+            label("Widget consents:")
+            val consentLines = DikcizStatusSummary.consentLines(consents)
+            if (consentLines.isEmpty()) {
+                label("(none)")
+            }
+            for (index in 0 until consents.length()) {
+                val row = consents.optJSONObject(index) ?: continue
+                val address = row.optString("widgetAddress")
+                val kind = row.optString("kind")
+                if (address.isBlank() || kind.isBlank()) continue
+                label(
+                    DikcizStatusSummary.consentLines(
+                        JSONArray().put(row),
+                    ).firstOrNull() ?: "$address — $kind",
+                )
+                addView(policyDialogButton(
+                    "Revoke $kind for $address",
+                    "policy:dataSurface:consent:revoke:$address:$kind",
+                ) {
+                    dataSurfaceUpdateFromUi(
+                        DikcizDataSurfaceUiPatch.consentPatch(
+                            address,
+                            kind,
+                            false,
+                        ),
+                        revision,
+                    )
+                    showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
+                })
+            }
+            label("Add a consent: pick a widget, then a data kind.")
             val consentAddress = field(
                 "Widget address (1H1V-widgetId)",
                 "policy:dataSurface:consent:address",
             )
             val consentKind = field(
-                "Kind: agenda, contacts, frecency, notifications, device, clock",
+                "Data kind",
                 "policy:dataSurface:consent:kind",
             )
+            consentKind.setText(DikcizDataSurface.PROJECTION_KINDS.first())
+            for (kind in DikcizDataSurface.PROJECTION_KINDS) {
+                addView(policyDialogButton(
+                    "Kind: $kind",
+                    "policy:dataSurface:consent:kind:$kind",
+                ) {
+                    consentKind.setText(kind)
+                })
+            }
             val candidates = homeConfiguration?.let {
                 DikcizDataSurfaceUiPatch.consentCandidates(it)
             }.orEmpty()
@@ -2355,7 +2407,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val dialog = DikcizDialogs.builder(this)
             .setTitle("Data surface")
             .setView(scroll)
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(R.string.dikciz_dialog_close, null)
             .create()
         showActiveDialog(dialog, policyDialog = true, settingsBack = settingsBack)
     }
@@ -2468,7 +2520,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val dialog = DikcizDialogs.builder(this)
             .setTitle("Playbooks")
             .setView(scroll)
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(R.string.dikciz_dialog_close, null)
             .create()
         showActiveDialog(dialog, policyDialog = true, settingsBack = settingsBack)
     }
@@ -2916,7 +2968,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val dialog = DikcizDialogs.builder(this)
             .setTitle("Lifecycle")
             .setView(scroll)
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(R.string.dikciz_dialog_close, null)
             .create()
         showActiveDialog(dialog, policyDialog = true, settingsBack = settingsBack)
     }
@@ -15584,6 +15636,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         return Button(this).apply {
             background = getDrawable(R.drawable.dikciz_panel_route)
+            setTag(R.id.dikciz_preserve_background, true)
             compoundDrawablePadding = densityPixels(PANEL_ROUTE_ICON_GAP_DP)
             contentDescription = label
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
@@ -15616,6 +15669,89 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         ).apply { topMargin = densityPixels(PANEL_ROUTE_GAP_DP) }
     }
 
+    /**
+     * Settings section heading: a real accessibility heading, so
+     * TalkBack heading navigation walks the settings sections
+     * instead of reading every row.
+     */
+    private fun createSettingsSectionHeading(title: String): TextView {
+        return TextView(this).apply {
+            text = title
+            contentDescription = title
+            setTextColor(getColor(R.color.dikciz_muted_foreground))
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            textSize = PANEL_ROUTE_TEXT_SIZE_SP
+            setPadding(
+                NO_PADDING,
+                densityPixels(SETTINGS_HEADING_TOP_PADDING_DP),
+                NO_PADDING,
+                densityPixels(SETTINGS_HEADING_BOTTOM_PADDING_DP),
+            )
+            ViewCompat.setAccessibilityHeading(this, true)
+        }
+    }
+
+    /**
+     * One settings navigation row: title, optional status/subtitle
+     * line, and a chevron, on the panel-route surface. It stays a
+     * plain [Button] so its semantic class and label are unchanged;
+     * the caller registers its automation ID and click action.
+     * [contentDescription] defaults to title plus subtitle.
+     */
+    private fun createSettingsNavRow(
+        title: String,
+        subtitle: String? = null,
+        contentDescription: String? = null,
+        onSelected: () -> Unit,
+    ): Button {
+        return Button(this).apply {
+            background = getDrawable(R.drawable.dikciz_panel_route)
+            setTag(R.id.dikciz_preserve_background, true)
+            compoundDrawablePadding = densityPixels(PANEL_ROUTE_ICON_GAP_DP)
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            isAllCaps = false
+            minHeight = densityPixels(PANEL_ROUTE_HEIGHT_DP)
+            minimumHeight = densityPixels(PANEL_ROUTE_HEIGHT_DP)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(
+                NO_DRAWABLE,
+                NO_DRAWABLE,
+                R.drawable.dikciz_icon_chevron,
+                NO_DRAWABLE,
+            )
+            setPadding(
+                densityPixels(PANEL_ROUTE_HORIZONTAL_PADDING_DP),
+                densityPixels(SETTINGS_NAV_ROW_VERTICAL_PADDING_DP),
+                densityPixels(PANEL_ROUTE_HORIZONTAL_PADDING_DP),
+                densityPixels(SETTINGS_NAV_ROW_VERTICAL_PADDING_DP),
+            )
+            setTextColor(getColor(R.color.dikciz_foreground))
+            text = if (subtitle.isNullOrBlank()) {
+                title
+            } else {
+                SpannableString("$title\n$subtitle").apply {
+                    setSpan(
+                        RelativeSizeSpan(SETTINGS_NAV_SUBTITLE_SCALE),
+                        title.length + 1,
+                        length,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                    )
+                    setSpan(
+                        ForegroundColorSpan(
+                            getColor(R.color.dikciz_muted_foreground),
+                        ),
+                        title.length + 1,
+                        length,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                    )
+                }
+            }
+            textSize = PANEL_ROUTE_TEXT_SIZE_SP
+            this.contentDescription = contentDescription
+                ?: listOfNotNull(title, subtitle).joinToString(". ")
+            setOnClickListener { onSelected() }
+        }
+    }
+
     private fun showLauncherControlSheet() {
         val page = homeConfiguration?.selectedPage() ?: return
         lateinit var dialog: AlertDialog
@@ -15627,6 +15763,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 createPanelSubtitle(
                     getString(R.string.dikciz_page_menu_title, page.title, page.scriptPageAddress()),
                 ),
+            )
+            // Version is a label, not a button: it was a disabled
+            // neutral button, which read as a tappable action.
+            addView(
+                TextView(this@DikcizHomeActivity).apply {
+                    text = "v" + BuildConfig.VERSION_NAME
+                    contentDescription = "Frecency version " + BuildConfig.VERSION_NAME
+                    setTextColor(getColor(R.color.dikciz_muted_foreground))
+                    registerAutomationView("launcher:controls:version", this)
+                },
             )
             DikcizLauncherControlAction.entries.forEach { action ->
                 val button = createPanelRouteButton(
@@ -15644,19 +15790,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         dialog = panelDialogBuilder()
             .setTitle(R.string.dikciz_launcher_control_title)
             .setView(ScrollView(this).apply { addView(actionList) })
-            .setNeutralButton("v" + BuildConfig.VERSION_NAME, null)
             .setNegativeButton(R.string.dikciz_dialog_close, null)
             .create()
         dikcizLogger.info(EVENT_LAUNCHER_CONTROL_OPENED, mapOf(FIELD_SELECTED_PAGE_ID to page.id))
         showActiveDialog(
             dialog,
             onShown = {
-                val version = dialog.getButton(AlertDialog.BUTTON_NEUTRAL).apply {
-                    isClickable = false
-                    isFocusable = false
-                    contentDescription = "Frecency version " + BuildConfig.VERSION_NAME
-                }
-                registerAutomationView("launcher:controls:version", version)
                 actionButtons.forEach { (action, button) ->
                     registerAutomationView(launcherControlActionSemanticID(action), button)
                 }
@@ -16333,47 +16472,99 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-            addView(Button(this@DikcizHomeActivity).apply {
-                text = "Getting started"; contentDescription = "Getting started with Frecency"
-                setOnClickListener { showGettingStarted(SettingsBack.To(settingsReopen(::showSettingsDialog))) }
-                registerAutomationView("settings:getting-started", this)
-            })
-            addView(Button(this@DikcizHomeActivity).apply {
-                text = "Safety, journeys and devices"
-                contentDescription = "Open phone companion"
-                setOnClickListener {
+            addView(
+                createSettingsNavRow(
+                    title = getString(R.string.dikciz_settings_getting_started),
+                    subtitle = getString(
+                        R.string.dikciz_settings_getting_started_subtitle,
+                    ),
+                    contentDescription = "Getting started with Frecency",
+                ) {
+                    showGettingStarted(
+                        SettingsBack.To(settingsReopen(::showSettingsDialog)),
+                    )
+                }.also { registerAutomationView("settings:getting-started", it) },
+                panelRouteLayoutParameters(),
+            )
+            // Diagnostics is top-level: it is the first stop when
+            // something is wrong, not buried under Logging.
+            addView(
+                createSettingsNavRow(
+                    title = getString(R.string.dikciz_diagnostics_button),
+                    subtitle = getString(
+                        R.string.dikciz_settings_diagnostics_subtitle,
+                    ),
+                    contentDescription = getString(
+                        R.string.dikciz_diagnostics_button,
+                    ),
+                ) {
+                    showDiagnosticsSettings(
+                        SettingsBack.To(settingsReopen(::showSettingsDialog)),
+                    )
+                }.also { registerAutomationView("settings:diagnostics", it) },
+                panelRouteLayoutParameters(),
+            )
+            addView(
+                createSettingsNavRow(
+                    title = getString(R.string.dikciz_settings_companion),
+                    subtitle = getString(
+                        R.string.dikciz_settings_companion_subtitle,
+                    ),
+                    contentDescription = "Open phone companion",
+                ) {
                     activeDialog?.dismiss()
-                    startActivity(Intent(this@DikcizHomeActivity, DikcizCompanionActivity::class.java))
-                }
-                registerAutomationView("settings:companion", this)
-            })
-            addView(createWidgetTitle(getString(R.string.dikciz_settings_appearance)))
+                    startActivity(
+                        Intent(
+                            this@DikcizHomeActivity,
+                            DikcizCompanionActivity::class.java,
+                        ),
+                    )
+                }.also { registerAutomationView("settings:companion", it) },
+                panelRouteLayoutParameters(),
+            )
+            addView(createSettingsSectionHeading(getString(R.string.dikciz_settings_appearance)))
             AppearanceDefaultScope.entries.forEach { scope ->
                 addView(
-                    Button(this@DikcizHomeActivity).apply {
-                        text = getString(scope.titleResourceID)
-                        contentDescription = text
-                        setOnClickListener { showDefaultAppearanceDialog(scope, SettingsBack.To(settingsReopen(::showSettingsDialog))) }
-                        registerAutomationView(settingsAppearanceSemanticID(scope), this)
+                    createSettingsNavRow(
+                        title = getString(scope.titleResourceID),
+                        contentDescription = getString(scope.titleResourceID),
+                    ) {
+                        showDefaultAppearanceDialog(
+                            scope,
+                            SettingsBack.To(settingsReopen(::showSettingsDialog)),
+                        )
+                    }.also {
+                        registerAutomationView(settingsAppearanceSemanticID(scope), it)
                     },
+                    panelRouteLayoutParameters(),
                 )
             }
-            addView(createWidgetTitle(getString(R.string.dikciz_settings_themes)))
+            addView(createSettingsSectionHeading(getString(R.string.dikciz_settings_themes)))
             addView(
-                Button(this@DikcizHomeActivity).apply {
-                    text = getString(
+                createSettingsNavRow(
+                    title = getString(
                         R.string.dikciz_settings_themes_button,
                         themeSelectionDescription(configuration),
+                    ),
+                    contentDescription = getString(
+                        R.string.dikciz_settings_themes_button,
+                        themeSelectionDescription(configuration),
+                    ),
+                ) {
+                    showThemePicker(
+                        SettingsBack.To(settingsReopen(::showSettingsDialog)),
                     )
-                    contentDescription = text
-                    setOnClickListener { showThemePicker(SettingsBack.To(settingsReopen(::showSettingsDialog))) }
-                    registerAutomationView(SEMANTIC_SETTINGS_THEMES, this)
-                },
+                }.also { registerAutomationView(SEMANTIC_SETTINGS_THEMES, it) },
+                panelRouteLayoutParameters(),
             )
-            addView(Button(this@DikcizHomeActivity).apply {
-                text = "Automation rules"
-                contentDescription = "Create and manage visual automation rules"
-                setOnClickListener {
+            addView(
+                createSettingsNavRow(
+                    title = getString(R.string.dikciz_settings_visual_rules),
+                    subtitle = getString(
+                        R.string.dikciz_settings_visual_rules_subtitle,
+                    ),
+                    contentDescription = "Create and manage visual automation rules",
+                ) {
                     var firstRuleDialog = true
                     DikcizAutomationRuleEditor(this@DikcizHomeActivity) { ruleDialog, views ->
                         ruleDialog.setOnShowListener {
@@ -16391,22 +16582,31 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         ) { publishAutomationUIRendered() }
                         firstRuleDialog = false
                     }.manage()
-                }
-                registerAutomationView("settings:automation-rule", this)
-            })
-            addView(createWidgetTitle(getString(R.string.dikciz_settings_scripts)))
-            addView(
-                Button(this@DikcizHomeActivity).apply {
-                    text = getString(R.string.dikciz_settings_scripts_button)
-                    contentDescription = text
-                    setOnClickListener { showLuaScriptManager(SettingsBack.To(settingsReopen(::showSettingsDialog))) }
-                    registerAutomationView(SEMANTIC_SETTINGS_SCRIPTS, this)
-                },
+                }.also { registerAutomationView("settings:automation-rule", it) },
+                panelRouteLayoutParameters(),
             )
-            addView(Button(this@DikcizHomeActivity).apply {
-                text = "Backup and restore"
-                contentDescription = "Encrypted backup and restore"
-                setOnClickListener {
+            addView(createSettingsSectionHeading(getString(R.string.dikciz_settings_scripts)))
+            addView(
+                createSettingsNavRow(
+                    title = getString(R.string.dikciz_settings_scripts_button),
+                    contentDescription = getString(
+                        R.string.dikciz_settings_scripts_button,
+                    ),
+                ) {
+                    showLuaScriptManager(
+                        SettingsBack.To(settingsReopen(::showSettingsDialog)),
+                    )
+                }.also { registerAutomationView(SEMANTIC_SETTINGS_SCRIPTS, it) },
+                panelRouteLayoutParameters(),
+            )
+            addView(
+                createSettingsNavRow(
+                    title = getString(R.string.dikciz_settings_backup),
+                    subtitle = getString(
+                        R.string.dikciz_settings_backup_subtitle,
+                    ),
+                    contentDescription = "Encrypted backup and restore",
+                ) {
                     var firstBackupDialog = true
                     DikcizBackupSettings(this@DikcizHomeActivity) { backupDialog, views ->
                         backupDialog.setOnShowListener {
@@ -16424,66 +16624,73 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         ) { publishAutomationUIRendered() }
                         firstBackupDialog = false
                     }.show()
-                }
-                registerAutomationView("settings:backups", this)
-            })
-            addView(Button(this@DikcizHomeActivity).apply {
-                text = "Activity & resources"
-                contentDescription = "Activity history and resource usage"
-                setOnClickListener { startActivity(Intent(this@DikcizHomeActivity, DikcizOperationsActivity::class.java)) }
-                registerAutomationView("settings:operations", this)
-            })
-            addView(createWidgetTitle(getString(R.string.dikciz_settings_logging)))
-            addView(
-                Button(this@DikcizHomeActivity).apply {
-                    text = getString(R.string.dikciz_settings_logging_button)
-                    contentDescription = text
-                    setOnClickListener { showLoggingSettings(SettingsBack.To(settingsReopen(::showSettingsDialog))) }
-                    registerAutomationView(SEMANTIC_SETTINGS_LOGGING, this)
-                },
+                }.also { registerAutomationView("settings:backups", it) },
+                panelRouteLayoutParameters(),
             )
             addView(
-                Button(this@DikcizHomeActivity).apply {
-                    text = getString(R.string.dikciz_settings_script_logs_button)
-                    contentDescription = text
-                    setOnClickListener { showScriptLogViewer(settingsBack = SettingsBack.To(settingsReopen(::showSettingsDialog))) }
-                    registerAutomationView(SEMANTIC_SETTINGS_SCRIPT_LOGS, this)
-                },
+                createSettingsNavRow(
+                    title = getString(R.string.dikciz_settings_operations),
+                    subtitle = getString(
+                        R.string.dikciz_settings_operations_subtitle,
+                    ),
+                    contentDescription = "Activity history and resource usage",
+                ) {
+                    startActivity(
+                        Intent(
+                            this@DikcizHomeActivity,
+                            DikcizOperationsActivity::class.java,
+                        ),
+                    )
+                }.also { registerAutomationView("settings:operations", it) },
+                panelRouteLayoutParameters(),
+            )
+            addView(createSettingsSectionHeading(getString(R.string.dikciz_settings_logging)))
+            addView(
+                createSettingsNavRow(
+                    title = getString(R.string.dikciz_settings_logging_button),
+                    contentDescription = getString(R.string.dikciz_settings_logging_button),
+                ) { showLoggingSettings(SettingsBack.To(settingsReopen(::showSettingsDialog))) }
+                    .also { registerAutomationView(SEMANTIC_SETTINGS_LOGGING, it) },
+                panelRouteLayoutParameters(),
             )
             addView(
-                Button(this@DikcizHomeActivity).apply {
-                    text = getString(R.string.dikciz_diagnostics_button)
-                    contentDescription = text
-                    setOnClickListener {
-                        showDiagnosticsSettings(
-                            SettingsBack.To(settingsReopen(::showSettingsDialog)),
-                        )
-                    }
-                    registerAutomationView("settings:diagnostics", this)
-                },
+                createSettingsNavRow(
+                    title = getString(R.string.dikciz_settings_script_logs_button),
+                    contentDescription = getString(R.string.dikciz_settings_script_logs_button),
+                ) { showScriptLogViewer(settingsBack = SettingsBack.To(settingsReopen(::showSettingsDialog))) }
+                    .also { registerAutomationView(SEMANTIC_SETTINGS_SCRIPT_LOGS, it) },
+                panelRouteLayoutParameters(),
             )
-            addView(createWidgetTitle(getString(R.string.dikciz_settings_automation)))
+            addView(createSettingsSectionHeading(getString(R.string.dikciz_settings_automation)))
             addView(
-                Button(this@DikcizHomeActivity).apply {
-                    text = getString(R.string.dikciz_settings_automation_button)
-                    contentDescription = text
-                    setOnClickListener { showAutomationSettings(SettingsBack.To(settingsReopen(::showSettingsDialog))) }
-                    registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION, this)
-                },
+                createSettingsNavRow(
+                    title = getString(R.string.dikciz_settings_automation_button),
+                    contentDescription = getString(R.string.dikciz_settings_automation_button),
+                ) { showAutomationSettings(SettingsBack.To(settingsReopen(::showSettingsDialog))) }
+                    .also { registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION, it) },
+                panelRouteLayoutParameters(),
             )
-            addView(createWidgetTitle(getString(R.string.dikciz_hidden_apps)))
+            addView(createSettingsSectionHeading(getString(R.string.dikciz_hidden_apps)))
             addView(
-                Button(this@DikcizHomeActivity).apply {
-                    text = getString(
+                createSettingsNavRow(
+                    title = getString(
                         R.string.dikciz_hidden_apps_button,
                         configuration.frecency.hidden.size,
+                    ),
+                    contentDescription = getString(
+                        R.string.dikciz_hidden_apps_button,
+                        configuration.frecency.hidden.size,
+                    ),
+                ) {
+                    showHiddenAppsDialog(
+                        SettingsBack.To(settingsReopen(::showSettingsDialog)),
                     )
-                    contentDescription = text
-                    setOnClickListener { showHiddenAppsDialog(SettingsBack.To(settingsReopen(::showSettingsDialog))) }
-                    registerAutomationView(SEMANTIC_SETTINGS_HIDDEN_APPS, this)
+                }.also {
+                    registerAutomationView(SEMANTIC_SETTINGS_HIDDEN_APPS, it)
                 },
+                panelRouteLayoutParameters(),
             )
-            addView(createWidgetTitle(getString(R.string.dikciz_settings_page_grid)))
+            addView(createSettingsSectionHeading(getString(R.string.dikciz_settings_page_grid)))
             addView(
                 TextView(this@DikcizHomeActivity).apply {
                     text = getString(R.string.dikciz_settings_page_grid_hint)
@@ -16535,11 +16742,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     registerAutomationView(SEMANTIC_SETTINGS_SAVE_PAGE_GRID, this)
                 },
             )
-            addView(createWidgetTitle(getString(R.string.dikciz_settings_pages)))
+            addView(createSettingsSectionHeading(getString(R.string.dikciz_settings_pages)))
         }
         configuration.pages.forEach { page ->
             val input = EditText(this).apply {
-                contentDescription = getString(R.string.dikciz_settings_page_name)
+                contentDescription = getString(
+                    R.string.dikciz_settings_page_name_for,
+                    page.title,
+                    page.scriptPageAddress(),
+                )
                 hint = getString(R.string.dikciz_settings_page_name)
                 setText(page.title)
                 setSelectAllOnFocus(true)
@@ -16566,6 +16777,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             registerAutomationView(SEMANTIC_SETTINGS_SAVE_PAGES, this)
         })
         form.addView(Button(this).apply {
+            DikcizDialogs.markRole(this, DikcizButtonRole.Destructive)
             text = getString(R.string.dikciz_settings_reset)
             setOnClickListener {
                 showResetConfirmation(SettingsBack.To(settingsReopen(::showSettingsDialog)))
@@ -16573,6 +16785,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             registerAutomationView(SEMANTIC_SETTINGS_RESET, this)
         })
         form.addView(Button(this).apply {
+            DikcizDialogs.markRole(this, DikcizButtonRole.Destructive)
             text = getString(R.string.dikciz_settings_safe_mode)
             setOnClickListener { restartInMode(true) }
             registerAutomationView(SEMANTIC_SETTINGS_SAFE_MODE, this)
@@ -16586,7 +16799,70 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             EVENT_SETTINGS_OPENED,
             mapOf(FIELD_PAGE_COUNT to configuration.pages.size),
         )
-        showActiveDialog(dialog, settingsBack = settingsBack) {
+        // Dirty-input guard: edited page names / grid values that
+        // were never saved must not vanish on Close or Back.
+        fun hasUnsavedInput(): Boolean {
+            val current = homeConfiguration ?: return false
+            val titlesDirty = titleInputs.any { (pageID, input) ->
+                val saved = current.pages
+                    .firstOrNull { it.id == pageID }?.title.orEmpty()
+                input.text.toString().trim() != saved
+            }
+            val gridDirty = gridInputs.any { (setting, input) ->
+                input.text.toString().trim() !=
+                    setting.read(current.nativeGrid).toString()
+            }
+            return titlesDirty || gridDirty
+        }
+        fun confirmDiscard(onDiscard: () -> Unit) {
+            val confirmation = DikcizDialogs.confirm(
+                context = this,
+                title = getString(R.string.dikciz_settings_discard_title),
+                message = getString(R.string.dikciz_settings_discard_message),
+                confirmLabel = getString(
+                    R.string.dikciz_settings_discard_confirm,
+                ),
+                role = DikcizButtonRole.Destructive,
+                onConfirm = onDiscard,
+            )
+            confirmation.setOnShowListener {
+                confirmation.getButton(AlertDialog.BUTTON_NEGATIVE)?.text =
+                    getString(R.string.dikciz_settings_keep_editing)
+                DikcizDialogs.style(
+                    confirmation,
+                    positiveRole = DikcizButtonRole.Destructive,
+                )
+            }
+            confirmation.show()
+        }
+        showActiveDialog(
+            dialog,
+            settingsBack = settingsBack,
+            onShown = {
+                dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+                    ?.setOnClickListener {
+                        if (hasUnsavedInput()) {
+                            confirmDiscard { dialog.dismiss() }
+                        } else {
+                            dialog.dismiss()
+                        }
+                    }
+                dialog.setOnKeyListener { _, keyCode, event ->
+                    if (keyCode == android.view.KeyEvent.KEYCODE_BACK &&
+                        event.action == android.view.KeyEvent.ACTION_UP &&
+                        hasUnsavedInput()
+                    ) {
+                        confirmDiscard {
+                            dialog.dismiss()
+                            popSettingsBack()
+                        }
+                        true
+                    } else {
+                        false
+                    }
+                }
+            },
+        ) {
             if (activeDialog !== dialog) {
                 return@showActiveDialog
             }
@@ -17062,7 +17338,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_remote_auth_title)
-            .setView(form)
+            .setView(ScrollView(this).apply { addView(form) })
             .setNegativeButton(R.string.dikciz_dialog_close, null)
             .create()
         showActiveDialog(
@@ -17203,7 +17479,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         form.addView(disableButton)
         val dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_tsnet_title)
-            .setView(form)
+            .setView(ScrollView(this).apply { addView(form) })
             .setNegativeButton(R.string.dikciz_dialog_close, null)
             .create()
         showActiveDialog(
@@ -17334,7 +17610,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         form.addView(resetButton)
         val dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_control_ports_title)
-            .setView(form)
+            .setView(ScrollView(this).apply { addView(form) })
             .setNegativeButton(R.string.dikciz_dialog_close, null)
             .create()
         showActiveDialog(
@@ -18000,12 +18276,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-            addView(createWidgetTitle(getString(R.string.dikciz_theme_current_title)))
+            addView(createSettingsSectionHeading(getString(R.string.dikciz_theme_current_title)))
             addView(TextView(this@DikcizHomeActivity).apply {
                 text = themeSelectionDescription(configuration, catalog)
                 contentDescription = text
             })
-            addView(createWidgetTitle(getString(R.string.dikciz_theme_available_title)))
+            addView(createSettingsSectionHeading(getString(R.string.dikciz_theme_available_title)))
         }
         if (catalog.themes.isEmpty()) {
             form.addView(TextView(this).apply {
@@ -19494,6 +19770,20 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         onShown: () -> Unit = {},
         onDismiss: () -> Unit = {},
     ) {
+        // Self-refresh preservation: a settings page that re-shows
+        // itself (policy/data/tsnet after an action) replaces the
+        // dialog wholesale, which used to reset scroll and focus
+        // to the top. Capture both from the outgoing dialog and
+        // restore them when the incoming dialog re-registers the
+        // same focused semantic ID.
+        val outgoing = activeDialog
+        val outgoingFocusedID = outgoing?.window?.decorView?.findFocus()
+            ?.let { focused ->
+                automationViews.entries
+                    .firstOrNull { it.value === focused }?.key
+            }
+        val outgoingScrollY = outgoing?.window?.decorView
+            ?.let { findFirstScrollView(it)?.scrollY }
         suppressSettingsBackClear = true
         activeDialog?.dismiss()
         suppressSettingsBackClear = false
@@ -19547,7 +19837,29 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
         }
         onShown()
+        if (outgoingFocusedID != null && outgoingScrollY != null) {
+            val restored = automationViews[outgoingFocusedID]
+            if (restored != null) {
+                dialog.window?.decorView?.post {
+                    if (activeDialog !== dialog) return@post
+                    findFirstScrollView(
+                        dialog.window?.decorView ?: return@post,
+                    )?.scrollTo(NO_PADDING, outgoingScrollY)
+                    restored.requestFocus()
+                }
+            }
+        }
         publishAutomationUIRendered()
+    }
+
+    private fun findFirstScrollView(view: View): ScrollView? {
+        if (view is ScrollView) return view
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                findFirstScrollView(view.getChildAt(index))?.let { return it }
+            }
+        }
+        return null
     }
 
     private fun registerDialogCloseAutomationView(dialog: AlertDialog) {
@@ -22291,6 +22603,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val PAGE_CONTENT_EDGE_INSET_DP = 1
         const val PANEL_ROUTE_GAP_DP = 8
         const val PANEL_ROUTE_HEIGHT_DP = 56
+        const val SETTINGS_HEADING_TOP_PADDING_DP = 20
+        const val SETTINGS_HEADING_BOTTOM_PADDING_DP = 6
+        const val SETTINGS_NAV_ROW_VERTICAL_PADDING_DP = 10
+        const val SETTINGS_NAV_SUBTITLE_SCALE = 0.82F
         const val PANEL_ROUTE_HORIZONTAL_PADDING_DP = 16
         const val PANEL_ROUTE_ICON_GAP_DP = 16
         const val PANEL_ROUTE_TEXT_SIZE_SP = 16F

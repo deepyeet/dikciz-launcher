@@ -24,7 +24,7 @@ internal class DikcizAutomationRuleEditor(
         val result = try {
             DikcizUiCommands.execute("settings:rules", DikcizAutomationRules.TYPE_LIST, JSONObject().put("limit", 200))
         } catch (exception: Exception) {
-            val dialog = DikcizDialogs.builder(context).setTitle("Automation rules")
+            val dialog = DikcizDialogs.builder(context).setTitle("Visual automation rules")
                 .setMessage("Could not load rules. Reopen this screen to retry.").setNegativeButton("Close", null).create()
             showDialog(dialog) { emptyMap() }
             return
@@ -34,7 +34,7 @@ internal class DikcizAutomationRuleEditor(
             val rule = rows.getJSONObject(it)
             rule.getString("title") + if (rule.optBoolean("enabled")) " · Enabled" else " · Disabled"
         }
-        val dialog = DikcizDialogs.builder(context).setTitle("Automation rules")
+        val dialog = DikcizDialogs.builder(context).setTitle("Visual automation rules")
             .setItems(choices.toTypedArray()) { _, index -> if (index == 0) show() else show(rows.getJSONObject(index - 1)) }
             .setNegativeButton("Close", null).create()
         showDialog(dialog) { (0 until dialog.listView.childCount).associate { index ->

@@ -164,6 +164,16 @@ internal object DikcizUiStyle {
                 view.isAllCaps = false
             }
             is Button -> {
+                if (view.getTag(org.fossify.home.R.id.dikciz_preserve_background) == true) {
+                    // Panel-route / nav-row buttons carry their own
+                    // surface, chevron and label colours; tree
+                    // styling only guarantees the touch target.
+                    val minimum = (48 * view.resources.displayMetrics.density).toInt()
+                    if (view.minHeight < minimum) view.minHeight = minimum
+                    if (view.minimumHeight < minimum) {
+                        view.minimumHeight = minimum
+                    }
+                } else {
                 val callerColor = view.currentTextColor
                 val markedRole = DikcizDialogs.roleOf(view)
                 button(view, markedRole ?: DikcizButtonRole.Neutral)
@@ -182,6 +192,7 @@ internal object DikcizUiStyle {
                             intArrayOf(MUTED, callerColor),
                         ),
                     )
+                }
                 }
             }
             is EditText -> {
