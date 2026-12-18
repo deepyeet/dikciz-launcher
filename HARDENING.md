@@ -694,6 +694,15 @@ compartments as the primary surface.
   script-log and log-tail reads flush first; crash capture
   flushes with a 2 s bound and never blocks on the writer
   thread itself.
+- Drawer/search: single-pass fuzzy scoring with decorated sort
+  (ranking identical, corpus-tested); provider results computed
+  off the main thread behind a generation guard so stale rows
+  never render under a newer query; search-provider private
+  state cached by file fingerprint (write refreshes the cache,
+  corrupt still fails closed); app catalogue prewarmed off-main
+  at service start and after package changes (generation-
+  guarded); icon-cache hit/miss/eviction/size stats in the
+  diagnostics bundle (counts only).
 - Deferred: a runtime configuration cache for automation
   dispatch. Dispatch deliberately reloads configuration so a
   policy change saved while a script runs applies to its next

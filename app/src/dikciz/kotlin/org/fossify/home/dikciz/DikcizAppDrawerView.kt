@@ -24,6 +24,8 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import androidx.core.view.ViewCompat
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import org.fossify.home.R
 
 /**
@@ -50,6 +52,16 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     var providerResultsProvider: ((String) -> List<DikcizSearchResult>)? = null
     var onProviderResultRequested: ((DikcizSearchResult, String) -> Unit)? = null
     private var providerResults: List<DikcizSearchResult> = emptyList()
+
+    // Provider queries (settings/actions/web/contacts/files plus
+    // the private-state read) run off the main thread: typing
+    // must not wait on disk or contact scans. A generation
+    // counter guards delivery — a result computed for an older
+    // query, or after close, is dropped instead of rendering
+    // under the current query.
+    private var providerExecutor: ExecutorService? = null
+    private var providerGeneration = 0
+    private var providerQuery: String? = null
 
     /** Resolves a row icon at the requested pixel size; backed by the icon cache. */
     var iconProvider: ((ComponentName, Int) -> Drawable?)? = null
@@ -348,6 +360,8 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         applications = emptyList()
         visibleApplications = emptyList()
         providerResults = emptyList()
+        providerGeneration += 1
+        providerQuery = null
         frecencyScores = emptyMap()
         frecencyPins = emptyMap()
         adapter.notifyDataSetChanged()
@@ -457,30 +471,57 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     fun visibleApplication(index: Int): DikcizLaunchableApp? = visibleApplications.getOrNull(index)
 
     private fun applyQuery(query: String) {
-        val matching = applications.filter { application ->
-            DikcizFuzzySearch.matches(
-                query,
-                application.label,
-                application.component.packageName,
-            )
-        }
         // Search ranking: fuzzy score first, pins then frecency
         // break ties, even before async frecency scores land (or
         // without usage access at all). Empty query keeps the
-        // alphabetical drawer.
+        // alphabetical drawer. Single pass: each app is scored
+        // once, non-matches drop, survivors decorated-sort.
         visibleApplications = if (query.isBlank()) {
-            matching
+            applications
         } else {
-            DikcizFrecencyScoring.rankSearch(
-                matching, query, frecencyScores, frecencyPins,
+            DikcizFrecencyScoring.rankSearchMatching(
+                applications, query, frecencyScores, frecencyPins,
             )
         }
-        providerResults = if (query.isBlank()) {
-            emptyList()
-        } else {
-            runCatching { providerResultsProvider?.invoke(query) }
-                .getOrNull().orEmpty()
+        if (query.isBlank()) {
+            providerGeneration += 1
+            providerQuery = null
+            providerResults = emptyList()
+        } else if (query != providerQuery) {
+            // New query: stale provider rows must not render under
+            // it while the fresh query runs off-main. Re-applying
+            // the same query (frecency scores landing) keeps the
+            // in-flight or delivered provider rows.
+            providerQuery = query
+            providerResults = emptyList()
+            val generation = ++providerGeneration
+            val provider = providerResultsProvider
+            if (provider != null) {
+                val executor = providerExecutor
+                    ?: Executors.newSingleThreadExecutor { runnable ->
+                        Thread(runnable, "dikciz-drawer-providers").apply {
+                            isDaemon = true
+                        }
+                    }.also { providerExecutor = it }
+                executor.execute {
+                    val results = runCatching { provider(query) }
+                        .getOrNull().orEmpty()
+                    post {
+                        if (generation != providerGeneration ||
+                            !isOpen || currentQuery != query
+                        ) {
+                            return@post
+                        }
+                        providerResults = results
+                        renderResults(query)
+                    }
+                }
+            }
         }
+        renderResults(query)
+    }
+
+    private fun renderResults(query: String) {
         val resultCount = visibleApplications.size + providerResults.size
         countView.text = resources.getQuantityString(
             R.plurals.dikciz_app_drawer_count,
@@ -492,6 +533,14 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         appList.visibility = if (resultCount == 0) View.GONE else View.VISIBLE
         adapter.notifyDataSetChanged()
         onResultsRendered?.invoke(resultCount)
+    }
+
+    override fun onDetachedFromWindow() {
+        providerGeneration += 1
+        providerQuery = null
+        providerExecutor?.shutdown()
+        providerExecutor = null
+        super.onDetachedFromWindow()
     }
 
     private fun iconButton(iconResourceID: Int): ImageButton {

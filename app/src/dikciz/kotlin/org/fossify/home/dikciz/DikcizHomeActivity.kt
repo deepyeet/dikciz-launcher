@@ -134,6 +134,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             // change, so without this the row keeps a removed app's old
             // icon and label until the next configuration edit.
             renderedChromeShortcuts = null
+            prewarmCatalogue()
             configureLauncherControl()
             refreshDock()
             cachedPageAutomationViews.values.forEach { views ->
@@ -319,6 +320,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     // Usage-event scans for the dock never run on the main thread and never
     // queue behind configuration loads.
     private val dockExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    // Catalogue prewarm: queryIntentActivities + label loads for
+    // every launcher activity never run on the main thread just
+    // because the drawer opened first.
+    private val catalogueExecutor: ExecutorService =
+        Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "dikciz-catalogue").apply { isDaemon = true }
+        }
+    private var cataloguePrewarmGeneration: Int? = null
     private val appIconCache by lazy { DikcizAppIconCache.shared(this) }
     private val appCatalogueLock = Any()
     private var cachedLaunchableApps: List<DikcizLaunchableApp>? = null
@@ -2977,6 +2986,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         configurationPollExecutor.shutdown()
         lifecycleExecutor.shutdown()
         dockExecutor.shutdown()
+        catalogueExecutor.shutdown()
         mainHandler.removeCallbacks(hidePageIndicatorsRunnable)
         mainHandler.removeCallbacks(retryControlPlaneStartRunnable)
         mainHandler.removeCallbacks(agentCardTimerRunnable)
@@ -3401,6 +3411,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 runCatching { syncAutomationService(configuration) }
             }
         }
+        runCatching { prewarmCatalogue() }
         runCatching { appWidgetHost.startListening() }
         startConfigurationObserver()
         runCatching {
@@ -11417,6 +11428,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             include = true,
         ) { DikcizAccessibilityDemandCoordinator.diagnostics() }
         component(
+            "iconCache",
+            DikcizDiagnosticsCommands.TYPE_LISTENER_STATUS,
+            include = true,
+        ) { appIconCache.stats() }
+        component(
             "scriptLogs",
             DikcizAutomationControlPlane.TYPE_SCRIPT_LOGS,
             include = command.request.optBoolean("includeScriptLogs", true),
@@ -14428,6 +14444,35 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      * open, command sheet and catalogue command used to re-query and
      * re-label every launcher activity.
      */
+    /**
+     * Warms the launchable-apps cache off the main thread.
+     * Generation-guarded: a package change during the load
+     * discards the result (launchableApps re-checks), and a
+     * second prewarm for the same generation is a no-op.
+     */
+    private fun prewarmCatalogue() {
+        val generation = synchronized(appCatalogueLock) {
+            if (cachedLaunchableApps != null ||
+                cataloguePrewarmGeneration == appCatalogueGeneration
+            ) {
+                return
+            }
+            cataloguePrewarmGeneration = appCatalogueGeneration
+            appCatalogueGeneration
+        }
+        catalogueExecutor.execute {
+            try {
+                launchableApps()
+            } finally {
+                synchronized(appCatalogueLock) {
+                    if (cataloguePrewarmGeneration == generation) {
+                        cataloguePrewarmGeneration = null
+                    }
+                }
+            }
+        }
+    }
+
     private fun launchableApps(): List<DikcizLaunchableApp> {
         val generation = synchronized(appCatalogueLock) {
             cachedLaunchableApps?.let { return it }

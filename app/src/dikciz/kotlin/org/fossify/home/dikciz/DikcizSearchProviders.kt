@@ -163,9 +163,44 @@ internal object DikcizSearchProviderStore {
     private fun storeFile(context: Context) =
         File(context.filesDir, "control/$FILE_NAME")
 
+    // Read cache: every drawer keystroke and provider query used
+    // to re-read and re-parse this file. The fingerprint covers
+    // the store file and its AtomicFile backup (path, length,
+    // mtime); any external write invalidates. write() refreshes
+    // the cache with the state it just wrote, so mtime
+    // granularity cannot serve the previous state after our own
+    // write. Corrupt state still fails closed (and is cached as
+    // the fail-closed state until the file changes).
+    private var cachedFingerprint: String? = null
+    private var cachedState: DikcizSearchProviderPrivateState? = null
+
+    internal fun fingerprintOf(file: File): String {
+        fun part(candidate: File): String =
+            if (candidate.exists()) {
+                "${candidate.length()}:${candidate.lastModified()}"
+            } else {
+                "absent"
+            }
+        return "${file.absolutePath}|${part(file)}|" +
+            part(File(file.path + ".bak"))
+    }
+
     @Synchronized
     fun read(context: Context): DikcizSearchProviderPrivateState {
         val file = storeFile(context)
+        val fingerprint = fingerprintOf(file)
+        cachedState?.let { state ->
+            if (fingerprint == cachedFingerprint) return state
+        }
+        val state = readUncached(file)
+        cachedFingerprint = fingerprint
+        cachedState = state
+        return state
+    }
+
+    private fun readUncached(
+        file: File,
+    ): DikcizSearchProviderPrivateState {
         if (!file.exists() && !File(file.path + ".bak").exists()) {
             return DikcizSearchProviderPrivateState()
         }
@@ -238,6 +273,8 @@ internal object DikcizSearchProviderStore {
             output.write(document.toString(2).toByteArray(StandardCharsets.UTF_8))
             output.fd.sync()
             atomicFile.finishWrite(output)
+            cachedFingerprint = fingerprintOf(file)
+            cachedState = state
             true
         } catch (_: Exception) {
             output?.let(atomicFile::failWrite)

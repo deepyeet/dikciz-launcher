@@ -351,13 +351,90 @@ internal object DikcizFrecencyScoring {
         component: (T) -> String,
         score: (T) -> Double,
         pinIndex: (T) -> Int? = { null },
-    ): List<T> = items.sortedWith(
-        compareByDescending<T> { searchScore(query, label(it), packageName(it)) }
-            .thenBy { pinIndex(it) ?: Int.MAX_VALUE }
-            .thenByDescending { score(it) }
-            .thenBy(String.CASE_INSENSITIVE_ORDER) { label(it) }
-            .thenBy { component(it) },
+    ): List<T> = decoratedSort(
+        items.map { item ->
+            item to searchScore(query, label(item), packageName(item))
+        },
+        label, component, score, pinIndex,
     )
+
+    /**
+     * Single-pass drawer search: score each application once,
+     * drop non-matches, decorated-sort the survivors. Ranking is
+     * identical to filtering with `DikcizFuzzySearch.matches`
+     * then [rankSearch] — a match is exactly a non-null app
+     * score — without re-scoring inside every comparison.
+     */
+    fun rankSearchMatching(
+        applications: List<DikcizLaunchableApp>,
+        query: String,
+        scoresByPackage: Map<String, Double>,
+        pinIndexByPackage: Map<String, Int> = emptyMap(),
+    ): List<DikcizLaunchableApp> = rankSearchMatchingBy(
+        applications, query,
+        label = { it.label },
+        packageName = { it.component.packageName },
+        component = { it.component.flattenToString() },
+        score = { scoresByPackage[it.component.packageName] ?: 0.0 },
+        pinIndex = { pinIndexByPackage[it.component.packageName] },
+    )
+
+    fun <T> rankSearchMatchingBy(
+        items: List<T>,
+        query: String,
+        label: (T) -> String,
+        packageName: (T) -> String,
+        component: (T) -> String,
+        score: (T) -> Double,
+        pinIndex: (T) -> Int? = { null },
+    ): List<T> = decoratedSort(
+        items.mapNotNull { item ->
+            DikcizFuzzySearch.appScore(
+                query, label(item), packageName(item),
+            )?.let { item to it }
+        },
+        label, component, score, pinIndex,
+    )
+
+    /**
+     * Decorated sort: every ranking key is computed once per
+     * item instead of inside the comparator, where the fuzzy
+     * score (a DP over label and package) ran O(n log n) times
+     * per keystroke. Key order is the ranking contract: fuzzy
+     * score, pin index, frecency, label, component.
+     */
+    private fun <T> decoratedSort(
+        scored: List<Pair<T, Int>>,
+        label: (T) -> String,
+        component: (T) -> String,
+        score: (T) -> Double,
+        pinIndex: (T) -> Int?,
+    ): List<T> {
+        class Decorated(
+            val item: T,
+            val searchScore: Int,
+            val pin: Int,
+            val frecency: Double,
+            val label: String,
+            val component: String,
+        )
+        return scored.map { (item, searchScore) ->
+            Decorated(
+                item = item,
+                searchScore = searchScore,
+                pin = pinIndex(item) ?: Int.MAX_VALUE,
+                frecency = score(item),
+                label = label(item),
+                component = component(item),
+            )
+        }.sortedWith(
+            compareByDescending<Decorated> { it.searchScore }
+                .thenBy { it.pin }
+                .thenByDescending { it.frecency }
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.label }
+                .thenBy { it.component },
+        ).map { it.item }
+    }
 }
 
 /**

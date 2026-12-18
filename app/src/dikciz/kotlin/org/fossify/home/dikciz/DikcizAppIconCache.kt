@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.LruCache
+import org.json.JSONObject
 
 /**
  * Bounded raster cache for app icons. Before this, every catalogue load ran
@@ -65,6 +66,19 @@ internal class DikcizAppIconCache(context: Context) {
     fun clear() {
         cache.evictAll()
     }
+
+    /**
+     * Cache accounting for diagnostics: counts and bytes only,
+     * never package names. A cached miss counts as a hit (it
+     * saved the PackageManager call it exists to save).
+     */
+    fun stats(): JSONObject = JSONObject()
+        .put("hits", cache.hitCount())
+        .put("misses", cache.missCount())
+        .put("evictions", cache.evictionCount())
+        .put("entries", cache.snapshot().size)
+        .put("sizeBytes", cache.size())
+        .put("maxSizeBytes", cache.maxSize())
 
     /**
      * Halves the cache under memory pressure. Bitmaps the visible
