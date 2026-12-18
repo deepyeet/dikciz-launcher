@@ -46,7 +46,7 @@ internal object DikcizRedaction {
     // Interactive-login / auth URLs are credential-equivalent while
     // enrolment is pending: never return one, in any field.
     private val AUTH_URL_PATTERN = Regex(
-        """(?i)https?://[^\s"'<>]*(?:/auth\b|/login\b|auth[_-]?url|login[_-]?url)[^\s"'<>]*""",
+        """(?i)https?://[^\s"'<>]*(?:/auth\b|/login\b|auth[_-]?url|login[_-]?url|login\.tailscale\.com)[^\s"'<>]*""",
     )
     private val URL_PATTERN = Regex("""https?://[^\s"'<>]+""")
     private val SIGNED_PARAM_PATTERN = Regex(

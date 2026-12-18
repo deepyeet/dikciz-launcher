@@ -606,22 +606,28 @@ class DikcizT5Test {
         ) { }
         assertEquals(1, result.optInt("ruleCount"))
 
-        // Emergency toggle from owner token is denied; phone UI ok.
+        // Emergency toggle is sensitive admin: scoped token denied,
+        // owner token allowed (no fieldClass fragmentation).
         val emergency = JSONObject(next.toString())
             .put("emergencyDisabled", true)
-        val ownerToken = DikcizActor.token(
-            DikcizRemoteAccess("owner", "owner", setOf("owner")) { true },
+        val scopedToken = DikcizActor.token(
+            DikcizRemoteAccess(
+                "scoped", "scoped", setOf("launcher.edit.v6"),
+            ) { true },
         )
         assertEquals(
             DikcizActorPipeline.ERROR_DENIED,
             deniedCode {
                 DikcizPolicy.updateDocument(
-                    emergency, result.optString("revision"), ownerToken,
+                    emergency, result.optString("revision"), scopedToken,
                 ) { }
             },
         )
+        val ownerToken = DikcizActor.token(
+            DikcizRemoteAccess("owner", "owner", setOf("owner")) { true },
+        )
         val toggled = DikcizPolicy.updateDocument(
-            emergency, result.optString("revision"), owner(),
+            emergency, result.optString("revision"), ownerToken,
         ) { }
         assertTrue(toggled.optBoolean("emergencyDisabled"))
         // Emergency disabled: evaluation is skipped entirely.

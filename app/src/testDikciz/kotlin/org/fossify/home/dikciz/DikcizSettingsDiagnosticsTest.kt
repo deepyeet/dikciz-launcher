@@ -551,7 +551,7 @@ class DikcizSettingsDiagnosticsTest {
                 ),
         )
         assertFalse(projection.toString().contains("secret-destination"))
-        assertEquals("admin", projection.optString("fieldClass"))
+        assertEquals("admin", projection.optJSONObject("values")?.optString("fieldClass"))
         val script = DikcizAuditProjection.projection(
             "scriptManage",
             JSONObject().put("action", "setSource").put("id", "s1")
