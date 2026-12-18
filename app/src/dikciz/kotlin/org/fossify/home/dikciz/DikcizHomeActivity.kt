@@ -939,6 +939,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 cachedPageModels.remove(pageID)
                 cachedPageCanvases.remove(pageID)?.let(pageCanvasHost::removeView)
             }
+        pruneSuggestionsWidgetViews()
+        registerSuggestionAutomationViews()
         appIconCache.trimToHalf()
     }
 
@@ -5171,6 +5173,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         cachedPageAutomationViews[selectedPage.id]?.let(automationViews::putAll)
         refreshCachedHtmlWidgets(selectedPage, pageCanvas)
+        // Page switch: rebind suggestions at current capacity/
+        // enabled state and re-register automation views +
+        // masking bounds for the destination page only; the
+        // previous page's nodes must not stay tappable.
+        bindSuggestionsWidgets()
         configurePageIndicators(configuration, selectedPage)
         registerAutomationView(SEMANTIC_ID_PAGE_CANVAS, widgetContainer)
         setEditingControlsEnabled(!isSafeMode)
@@ -5231,6 +5238,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         cachedPageCanvases.clear()
         cachedPageAutomationViews.clear()
         cachedPageModels.clear()
+        pruneSuggestionsWidgetViews()
+        registerSuggestionAutomationViews()
     }
 
     private fun reconcileCachedPageCanvases(configuration: HomeConfiguration) {
@@ -5284,6 +5293,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             cachedPageModels[pageID] = page
             refreshCachedHtmlWidgets(page, canvas)
         }
+        // Reconcile may have removed/resized suggestion widgets:
+        // prune dead views and rebind at current capacity now,
+        // not on the next async dock refresh.
+        bindSuggestionsWidgets()
     }
 
     private fun canReuseWidgetSurface(previous: HomeWidget, current: HomeWidget): Boolean {
@@ -5336,6 +5349,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             cachedPageModels.remove(pageID)
             cachedPageCanvases.remove(pageID)?.let(pageCanvasHost::removeView)
         }
+        pruneSuggestionsWidgetViews()
+        registerSuggestionAutomationViews()
     }
 
     private fun pageSelectionNeighbors(
@@ -15935,11 +15950,61 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
+    /**
+     * Drop suggestions views whose canvas/widget is gone: a view
+     * no longer under [pageCanvasHost] (canvas cleared, trimmed,
+     * reconciled away, widget deleted) or whose widget id left
+     * the configuration. Cached neighbor canvases keep theirs.
+     */
+    private fun pruneSuggestionsWidgetViews() {
+        if (!::pageCanvasHost.isInitialized) {
+            suggestionsWidgetViews.clear()
+            return
+        }
+        val liveIDs = homeConfiguration?.pages
+            ?.flatMap { it.widgets }
+            ?.filterIsInstance<SuggestionsHomeWidget>()
+            ?.map { it.id }?.toSet()
+        val iterator = suggestionsWidgetViews.entries.iterator()
+        while (iterator.hasNext()) {
+            val (widgetID, view) = iterator.next()
+            var ancestor: View? = view
+            var attached = false
+            while (ancestor != null) {
+                if (ancestor === pageCanvasHost) {
+                    attached = true
+                    break
+                }
+                ancestor = ancestor.parent as? View
+            }
+            if (!attached ||
+                (liveIDs != null && widgetID !in liveIDs)
+            ) {
+                iterator.remove()
+            }
+        }
+    }
+
     /** Bind cached entries into every live suggestions widget. */
     private fun bindSuggestionsWidgets() {
+        pruneSuggestionsWidgetViews()
         val configuration = homeConfiguration ?: return
         val widgets = configuration.pages.flatMap { it.widgets }
             .filterIsInstance<SuggestionsHomeWidget>()
+        // Cached entries may predate a suggestions-off toggle or
+        // a hide/exclude/dont-learn correction; re-filter at bind
+        // time so stale cache never resurrects blocked apps.
+        val frecency = configuration.frecency
+        val blocked = frecency.hiddenPackages +
+            frecency.excludedPackages +
+            frecency.dontLearnPackages + packageName
+        val usableEntries = if (frecency.suggestionsEnabled) {
+            lastSuggestionEntries.filter { entry ->
+                entry.key.substringBefore('/') !in blocked
+            }
+        } else {
+            emptyList()
+        }
         widgets.forEach { widget ->
             val view = suggestionsWidgetViews[widget.id]
                 ?: return@forEach
@@ -15947,7 +16012,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 widget.cell.columnSpan, widget.cell.rowSpan,
             )
             val entries = if (widget.enabled && !isSafeMode) {
-                lastSuggestionEntries.take(capacity)
+                usableEntries.take(capacity)
                     .mapIndexed { index, entry ->
                         entry.copy(
                             semanticID =
@@ -15997,12 +16062,23 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         suggestionsWidgetViews[widget.id] = view
         container.addView(view)
         // Bind cache now; refreshDock fans out fresh entries.
+        // Same stale-cache guard as bindSuggestionsWidgets:
+        // suggestions-off or newly blocked apps never render.
+        val frecency = homeConfiguration?.frecency
+        val blocked = (frecency?.hiddenPackages ?: emptySet()) +
+            (frecency?.excludedPackages ?: emptySet()) +
+            (frecency?.dontLearnPackages ?: emptySet()) +
+            packageName
         val capacity = dikcizSuggestionWidgetCapacity(
             widget.cell.columnSpan, widget.cell.rowSpan,
         )
         view.setEntries(
-            if (isEnabled && !isSafeMode) {
-                lastSuggestionEntries.take(capacity)
+            if (isEnabled && !isSafeMode &&
+                frecency?.suggestionsEnabled != false
+            ) {
+                lastSuggestionEntries.filter { entry ->
+                    entry.key.substringBefore('/') !in blocked
+                }.take(capacity)
                     .mapIndexed { index, entry ->
                         entry.copy(
                             semanticID =
