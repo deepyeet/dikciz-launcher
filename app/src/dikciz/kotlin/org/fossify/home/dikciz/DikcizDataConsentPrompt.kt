@@ -438,6 +438,9 @@ internal object DikcizDataConsentPrompt {
     private const val MAX_DISPLAY_TITLE_CHARS = 70
     private const val KEY_KIND = "kind"
     private const val ARM_WINDOW_MS = 10_000L
-    private val OVERLAY_BACKGROUND = Color.argb(242, 24, 30, 42)
-    private val OVERLAY_BORDER = Color.argb(90, 255, 255, 255)
+    // Literal ARGB (Color.argb(242, 24, 30, 42) / (90, 255, 255, 255)):
+    // calling Color.argb in the object initializer breaks JVM unit
+    // tests, where android.graphics.Color is not mocked.
+    private val OVERLAY_BACKGROUND = 0xF2181E2A.toInt()
+    private val OVERLAY_BORDER = 0x5AFFFFFF
 }
