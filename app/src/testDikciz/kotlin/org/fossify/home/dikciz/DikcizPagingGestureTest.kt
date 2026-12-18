@@ -59,6 +59,9 @@ class DikcizPagingGestureTest {
             resolve(DikcizGesture.SwipeLeft, DikcizGestureContext())
                 is DikcizGestureDecision.Ignore,
         )
+        // A default (edgeOnly) explicit mapping still yields to
+        // canvas paging when a neighbour exists; edgeOnly = false
+        // is the deliberate takeover that fires instead.
         val explicit = DikcizGesturesConfiguration(
             mapOf(
                 DikcizGesture.SwipeDown to DikcizGestureMapping(
@@ -66,11 +69,27 @@ class DikcizPagingGestureTest {
                 ),
             ),
         )
-        assertTrue(
+        assertEquals(
+            DikcizGestureDecision.Paging(PageMoveDirection.Up),
             resolve(
                 DikcizGesture.SwipeDown,
                 DikcizGestureContext(hasPageAbove = true),
                 explicit,
+            ),
+        )
+        val takeover = DikcizGesturesConfiguration(
+            mapOf(
+                DikcizGesture.SwipeDown to DikcizGestureMapping(
+                    DikcizGestureAction(DikcizGestureActionKind.OpenSearch),
+                    edgeOnly = false,
+                ),
+            ),
+        )
+        assertTrue(
+            resolve(
+                DikcizGesture.SwipeDown,
+                DikcizGestureContext(hasPageAbove = true),
+                takeover,
             ) is DikcizGestureDecision.Fire,
         )
     }
