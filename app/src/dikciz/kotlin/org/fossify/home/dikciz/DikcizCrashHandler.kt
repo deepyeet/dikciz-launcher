@@ -24,6 +24,7 @@ import org.fossify.home.BuildConfig
 internal object DikcizCrashHandler {
     const val MAXIMUM_CRASH_FILES = 10
     const val MAXIMUM_CRASH_BYTES = 64 * 1024
+    private const val CRASH_FLUSH_TIMEOUT_MILLISECONDS = 2_000L
     private const val MAXIMUM_FRAMES = 200
     private const val MAXIMUM_CAUSES = 10
     private const val MAXIMUM_MESSAGE_CHARACTERS = 300
@@ -58,6 +59,18 @@ internal object DikcizCrashHandler {
                 Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
                     runCatching {
                         val primary = primaryDirectory
+                        // Flush queued log records (bounded) so the
+                        // crash file and log tail agree about what
+                        // happened last; never blocks on the writer
+                        // thread itself.
+                        primary?.let {
+                            runCatching {
+                                DikcizLogger.flushDirectory(
+                                    it,
+                                    CRASH_FLUSH_TIMEOUT_MILLISECONDS,
+                                )
+                            }
+                        }
                         val written = primary?.let {
                             writeCrash(it, thread.name, throwable)
                         }

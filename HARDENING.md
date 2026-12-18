@@ -685,6 +685,15 @@ compartments as the primary surface.
   coalesced and serialized on a dedicated executor shared with
   lifecycle ordering. Diagnostics: `automationStatus.
   accessibilityDemand` and the diagnostics bundle.
+- Asynchronous logging: one bounded single-writer queue per
+  log directory (1024 records; debug/info drop first under
+  overflow, warn/error evict them, drops counted), batched
+  `fd.sync()` (250 ms or warn/error), ordering preserved across
+  components. Serialization/redaction moved to the writer
+  thread; logcat carries the event name only. Diagnostics,
+  script-log and log-tail reads flush first; crash capture
+  flushes with a 2 s bound and never blocks on the writer
+  thread itself.
 - Deferred: a runtime configuration cache for automation
   dispatch. Dispatch deliberately reloads configuration so a
   policy change saved while a script runs applies to its next

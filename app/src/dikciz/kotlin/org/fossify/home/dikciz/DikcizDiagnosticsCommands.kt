@@ -146,6 +146,9 @@ internal object DikcizDiagnosticsCommands {
 
     /** Newest-first redacted records plus scan accounting. */
     fun logTail(logDirectory: File, request: LogTailRequest): JSONObject {
+        // Logging is async: flush before reading so the tail
+        // includes everything logged up to this request.
+        DikcizLogger.flushDirectory(logDirectory)
         val files = logDirectory.listFiles().orEmpty()
             .filter { it.isFile && LOG_FILE_PATTERN.matches(it.name) }
             .sortedByDescending { it.name }
