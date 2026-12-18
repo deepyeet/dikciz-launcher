@@ -7,6 +7,17 @@ nav_order: 10
 
 # Changelog
 
+## [0.50.13] - 2026-12-18
+
+### Added
+
+- The app drawer closes the way it opened: Back closes it (and
+  its keyboard) in one press instead of the keyboard eating the
+  first press, and swiping down from the header, the search
+  field, or the top of the app list pulls it closed with the
+  drawer following the finger. A short drag snaps back; list
+  scrolling away from the top is unchanged.
+
 ## [0.50.12] - 2026-12-18
 
 ### Fixed

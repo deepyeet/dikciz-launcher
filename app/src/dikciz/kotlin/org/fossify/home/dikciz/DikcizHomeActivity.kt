@@ -3072,8 +3072,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         val callback = OnBackInvokedCallback { handleLauncherBack() }
         systemBackCallback = callback
+        // Overlay priority: Back closes the drawer (and its
+        // keyboard, via closeAppDrawer) in one press instead of
+        // the IME consuming the first press to hide itself and
+        // leaving the drawer open for a second.
         onBackInvokedDispatcher.registerOnBackInvokedCallback(
-            OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+            OnBackInvokedDispatcher.PRIORITY_OVERLAY,
             callback,
         )
     }

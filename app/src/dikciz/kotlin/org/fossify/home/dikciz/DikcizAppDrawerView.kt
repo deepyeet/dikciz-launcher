@@ -24,7 +24,6 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import androidx.core.view.ViewCompat
-import kotlin.math.abs
 import org.fossify.home.R
 
 /**
@@ -65,6 +64,11 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     private val countView: TextView
     private val emptyState: View
     private var applications: List<DikcizLaunchableApp> = emptyList()
+    private var dismissDownX = 0f
+    private var dismissDownY = 0f
+    private var dismissStartedAtListTop = false
+    private var dismissDragging = false
+    private var dismissAnimating = false
     private var visibleApplications: List<DikcizLaunchableApp> = emptyList()
 
     /**
@@ -111,26 +115,6 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             orientation = LinearLayout.VERTICAL
             addView(title)
             addView(countView)
-            var downX = 0f
-            var downY = 0f
-            val slop = ViewConfiguration.get(context).scaledTouchSlop
-            setOnTouchListener { view, event ->
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        downX = event.rawX
-                        downY = event.rawY
-                        true
-                    }
-                    MotionEvent.ACTION_UP -> {
-                        val dx = abs(event.rawX - downX)
-                        val dy = event.rawY - downY
-                        if (dy >= densityPixels(DISMISS_SWIPE_DP) && dy > dx) onCloseRequested?.invoke()
-                        else if (dx <= slop && abs(dy) <= slop) view.performClick()
-                        true
-                    }
-                    else -> true
-                }
-            }
         }
         closeButton = iconButton(R.drawable.dikciz_icon_close).apply {
             contentDescription = context.getString(R.string.dikciz_app_drawer_close)
@@ -327,6 +311,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
     fun open(loadedApplications: List<DikcizLaunchableApp>) {
         applications = loadedApplications
+        animate().cancel()
+        translationY = 0f
+        dismissDragging = false
+        dismissAnimating = false
         searchInput.setText(EMPTY_QUERY)
         visibility = View.VISIBLE
         bringToFront()
@@ -351,6 +339,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     }
 
     fun close() {
+        animate().cancel()
+        translationY = 0f
+        dismissDragging = false
+        dismissAnimating = false
         context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(windowToken, 0)
         visibility = View.GONE
         applications = emptyList()
@@ -359,6 +351,107 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         frecencyScores = emptyMap()
         frecencyPins = emptyMap()
         adapter.notifyDataSetChanged()
+    }
+
+
+    /**
+     * Swipe down closes the drawer: from the header/search area,
+     * or pulling the list down while it is already at its top
+     * (overscroll). The drawer follows the finger; release past
+     * the threshold animates it away, a short drag snaps back.
+     * Taps and list scrolling are untouched until the drag is
+     * unambiguously a downward pull.
+     */
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        if (dismissAnimating) return true
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                dismissDownX = event.rawX
+                dismissDownY = event.rawY
+                dismissDragging = false
+                dismissStartedAtListTop = isListAtTop() ||
+                    event.y < appListTopInDrawer()
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!dismissDragging && DikcizDrawerDismiss.shouldIntercept(
+                        dismissStartedAtListTop,
+                        event.rawX - dismissDownX,
+                        event.rawY - dismissDownY,
+                        ViewConfiguration.get(context).scaledTouchSlop,
+                    )
+                ) {
+                    dismissDragging = true
+                    // Children (search field, list) must not keep
+                    // the gesture once the drawer owns it.
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    return true
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                dismissStartedAtListTop = false
+            }
+        }
+        return dismissDragging
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!dismissDragging) return super.onTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> {
+                translationY = DikcizDrawerDismiss.dragTranslation(
+                    event.rawY - dismissDownY,
+                )
+            }
+            MotionEvent.ACTION_UP -> {
+                dismissDragging = false
+                if (DikcizDrawerDismiss.shouldCloseOnRelease(
+                        event.rawY - dismissDownY,
+                        resources.displayMetrics.density,
+                    )
+                ) {
+                    animateClose()
+                } else {
+                    animate().translationY(0f)
+                        .setDuration(SNAP_BACK_MS).start()
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                dismissDragging = false
+                animate().translationY(0f)
+                    .setDuration(SNAP_BACK_MS).start()
+            }
+        }
+        return true
+    }
+
+    private fun animateClose() {
+        dismissAnimating = true
+        context.getSystemService(InputMethodManager::class.java)
+            ?.hideSoftInputFromWindow(windowToken, 0)
+        animate().translationY(height.toFloat())
+            .setDuration(CLOSE_ANIMATION_MS)
+            .withEndAction {
+                dismissAnimating = false
+                onCloseRequested?.invoke()
+            }
+            .start()
+    }
+
+    private fun isListAtTop(): Boolean {
+        if (appList.visibility != View.VISIBLE) return true
+        if (appList.firstVisiblePosition > 0) return false
+        val first = appList.getChildAt(0) ?: return true
+        return first.top >= appList.paddingTop
+    }
+
+    private fun appListTopInDrawer(): Int {
+        var top = 0
+        var view: View = appList
+        while (view !== this) {
+            top += view.top
+            view = view.parent as? View ?: break
+        }
+        return top
     }
 
     fun visibleApplication(index: Int): DikcizLaunchableApp? = visibleApplications.getOrNull(index)
@@ -579,7 +672,8 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         const val EMPTY_TITLE_TEXT_SIZE_SP = 16F
         const val ICON_BUTTON_PADDING_DP = 8
         const val ICON_BUTTON_SIZE_DP = 48
-        const val DISMISS_SWIPE_DP = 48
+        const val CLOSE_ANIMATION_MS = 180L
+        const val SNAP_BACK_MS = 140L
         const val LABELS_WEIGHT = 1F
         const val LABEL_PACKAGE_INDEX = 1
         const val LABEL_TITLE_INDEX = 0
