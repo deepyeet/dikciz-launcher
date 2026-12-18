@@ -196,7 +196,11 @@ survive ring churn. Status reports `certReady`, `certError`,
 `certErrorAt`, `certAttempts`, `prewarmState`, handshake error
 count/last error, and the redacted log tail. `healthy` in
 diagnostics requires running and `certReady`; a node that is
-running without a certificate is not healthy. Certificate
+running without a certificate is not healthy. Cert state resets
+on Start and Stop and clears on any cert failure, so a previous
+run's success never makes a fresh or stopped node look healthy;
+pinned cert log lines are stripped and truncated exactly like
+the main ring, and SNI matching is case-insensitive. Certificate
 prewarm retries with backoff and honors rate-limit responses
 (15-minute delay). The TLS handshake deadline (75 s) exceeds the
 certificate-fetch budget, bare-label SNI is expanded by the

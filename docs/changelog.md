@@ -7,6 +7,28 @@ nav_order: 10
 
 # Changelog
 
+## [0.50.6] - 2026-12-18
+
+### Fixed
+
+- Code-review blockers from the 0.50.5 tranche. Settings Back now
+  unwinds more than one level: parent reopen actions are bound
+  with Keep instead of bare page references whose default Clear
+  wiped every ancestor below the parent (the Settings root gained
+  the same Keep variant); script delete pops before dismissing
+  the editor, and the import confirmation no longer double-pushes
+  the script manager. Tsnet `certReady`/`healthy` no longer lie:
+  cert state resets on Start and Stop (stale-generation results
+  from a previous run are ignored) and clears on any cert
+  failure. Residuals: a null diagnostics-bundle actor denies
+  every component, pinned cert log lines are stripped/truncated
+  like the main ring, tsnet error strings cap at 512 characters
+  in the projection, opaque-token redaction starts at 24
+  characters, SNI matching is case-insensitive, diagnostics
+  copy/share never emit a stale bundle and mark the clip
+  sensitive on API 33+, and log-tail `maxBytes` counts UTF-8
+  bytes. No new commands, grants or permissions.
+
 ## [0.50.5] - 2026-12-18
 
 ### Added

@@ -64,7 +64,9 @@ internal object DikcizRedaction {
     private val ABSOLUTE_PATH_PATTERN = Regex(
         """(?<![\w.-])/(?:sdcard|storage|data|home|Users|var|etc|tmp|mnt|proc|sys)/[^\s"'<>:,;]*""",
     )
-    private val OPAQUE_PATTERN = Regex("""[A-Za-z0-9+/=_-]{32,}""")
+    // >=24 matches the crash-handler rule: a 24-char opaque token
+    // is credential-shaped enough to blank in free text.
+    private val OPAQUE_PATTERN = Regex("""[A-Za-z0-9+/=_-]{24,}""")
     private val CONTROL_PATTERN = Regex("""[\p{Cntrl}]""")
 
     fun isSensitiveKey(key: String): Boolean {

@@ -12,9 +12,15 @@ reopens the parent (posted to the main handler after dismiss).
 Close, programmatic dismiss, and configuration re-render clear
 the whole stack and exit settings. Self-refreshes (a page
 re-showing itself after a toggle/save) keep the stack. Reopen
-actions are argument-free canonical pages: transient state
-(confirmation focus, script selection, one-time secrets) is not
-captured and does not reappear on Back.
+actions are canonical pages bound with Keep (`settingsReopen`):
+a bare page reference would reopen with its default Clear and
+wipe every ancestor below the parent, so Back would work only
+one level. Transient state (confirmation focus, script
+selection, one-time secrets) is not captured and does not
+reappear on Back. The script import confirmation keeps the
+picker's single manager push instead of pushing it again, and
+script delete pops before dismissing the editor so the editor's
+dismiss cannot clear the stack.
 
 ## Transition table
 

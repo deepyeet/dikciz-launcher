@@ -165,7 +165,10 @@ internal object DikcizDiagnosticsCommands {
                     ?: continue
                 if (!matches(parsed, request)) continue
                 val record = DikcizRedaction.redactFields(parsed)
-                val size = record.toString().length
+                // maxBytes is a byte budget: count UTF-8 bytes,
+                // not UTF-16 code units.
+                val size = record.toString()
+                    .toByteArray(Charsets.UTF_8).size
                 if (records.size >= request.maxLines ||
                     resultBytes + size > request.maxBytes
                 ) {
@@ -284,6 +287,9 @@ internal object DikcizDiagnosticsCommands {
 
     // ---- tsnet projection -------------------------------------------
 
+    /** Cap for every tsnet error string in the projection. */
+    const val MAX_TSNET_ERROR_CHARS = 512
+
     /**
      * Fixed-key tsnet status. [goStatus] is the raw Go JSON (may
      * contain authURL); it is never copied through wholesale.
@@ -307,8 +313,9 @@ internal object DikcizDiagnosticsCommands {
             val lines = mutableListOf<String>()
             if (raw != null) {
                 for (index in 0 until raw.length()) {
-                    lines += DikcizRedaction.redactText(raw.optString(index))
-                        .take(512)
+                    lines += DikcizRedaction.redactText(
+                        raw.optString(index), MAX_TSNET_ERROR_CHARS,
+                    )
                 }
             }
             lines.takeLast(50)
@@ -341,6 +348,7 @@ internal object DikcizDiagnosticsCommands {
                 "certError",
                 DikcizRedaction.redactText(
                     goStatus?.optString("certError").orEmpty(),
+                    MAX_TSNET_ERROR_CHARS,
                 ),
             )
             .put("certErrorAt", goStatus?.optLong("certErrorAt") ?: 0L)
@@ -354,6 +362,7 @@ internal object DikcizDiagnosticsCommands {
                 "lastHandshakeError",
                 DikcizRedaction.redactText(
                     goStatus?.optString("lastHandshakeError").orEmpty(),
+                    MAX_TSNET_ERROR_CHARS,
                 ),
             )
             .put(
@@ -368,11 +377,14 @@ internal object DikcizDiagnosticsCommands {
                 "lastError",
                 DikcizRedaction.redactText(
                     goStatus?.optString("lastError").orEmpty(),
+                    MAX_TSNET_ERROR_CHARS,
                 ),
             )
             .put(
                 "lastStartError",
-                lastStartError?.let { DikcizRedaction.redactText(it) }
+                lastStartError?.let {
+                    DikcizRedaction.redactText(it, MAX_TSNET_ERROR_CHARS)
+                }
                     ?: JSONObject.NULL,
             )
             .put("lastStartErrorAt", lastStartErrorAt ?: JSONObject.NULL)

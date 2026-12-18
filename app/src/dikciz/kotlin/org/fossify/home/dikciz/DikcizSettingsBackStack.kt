@@ -8,14 +8,24 @@ package org.fossify.home.dikciz
  * of the parent settings page. [Clear] is a root/non-settings
  * dialog, [Keep] is a self-refresh of the current page, [To] pushes
  * the parent page's reopen lambda. Reopen lambdas must be canonical
- * argument-free page openers: never capture transient secrets,
- * confirmation IDs or script IDs.
+ * page openers bound with [settingsReopen]: never capture transient
+ * secrets, confirmation IDs or script IDs, and never a bare method
+ * reference — page openers default to [Clear], so a bare reopen
+ * wiped every ancestor below the parent and Back worked one level.
  */
 internal sealed interface SettingsBack {
     data object Clear : SettingsBack
     data object Keep : SettingsBack
     data class To(val reopen: () -> Unit) : SettingsBack
 }
+
+/**
+ * Bind a settings page opener as a Back reopen: the parent page is
+ * re-shown with [SettingsBack.Keep], preserving the ancestors still
+ * on the stack below it.
+ */
+internal fun settingsReopen(show: (SettingsBack) -> Unit): () -> Unit =
+    { show(SettingsBack.Keep) }
 
 /** Pure ancestor stack; unit-tested without Android. */
 internal class DikcizSettingsBackStack {

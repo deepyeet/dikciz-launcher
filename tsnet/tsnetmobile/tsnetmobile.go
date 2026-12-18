@@ -53,6 +53,10 @@ type node struct {
 	listeners []net.Listener
 	sem       chan struct{}
 	done      chan struct{}
+	// gen is the cert-state generation this node owns; results
+	// recorded after a Stop/Start reset carry a stale gen and are
+	// ignored instead of resurrecting the previous run's state.
+	gen int64
 }
 
 // mu guards only the fields below and is never held across Up or
@@ -79,6 +83,7 @@ var (
 	handshakeErrors    int64
 	lastHandshakeError string
 	lastHandshakeAt    int64 // unix millis
+	certGeneration     int64
 	logRing            []string
 	// certLog pins cert/prewarm/handshake lines so a chatty node
 	// cannot evict the exact lines that explain a TLS failure from
@@ -88,10 +93,19 @@ var (
 
 const maxCertLogLines = 20
 
+// appendCertLog records a cert/handshake line in both rings. It
+// goes through the same sanitize/truncate as appendLog: previously
+// the pinned copy stored the raw message, so an auth URL or an
+// unbounded error string survived in certLog even though the main
+// ring had stripped it.
 func appendCertLog(msg string) {
-	appendLog(msg)
+	line := sanitizeLogLine(msg)
 	mu.Lock()
-	certLog = append(certLog, msg)
+	logRing = append(logRing, line)
+	if len(logRing) > maxLogLines {
+		logRing = append([]string(nil), logRing[len(logRing)-maxLogLines:]...)
+	}
+	certLog = append(certLog, line)
 	if len(certLog) > maxCertLogLines {
 		certLog = append([]string(nil), certLog[len(certLog)-maxCertLogLines:]...)
 	}
@@ -107,7 +121,9 @@ const (
 // interactive login URL is stripped here, in Go, so no consumer of
 // Status (diagnostics bundle, UI, copy/share) can leak it even if a
 // redactor downstream misses it.
-func appendLog(msg string) {
+// sanitizeLogLine strips the interactive login URL, trims and
+// truncates one log line, and prefixes the UTC time.
+func sanitizeLogLine(msg string) string {
 	if i := strings.Index(msg, "https://login.tailscale.com/"); i >= 0 {
 		rest := msg[i:]
 		if j := strings.IndexAny(rest, " \t\n"); j >= 0 {
@@ -120,7 +136,11 @@ func appendLog(msg string) {
 	if len(msg) > maxLogLineLen {
 		msg = msg[:maxLogLineLen]
 	}
-	line := time.Now().UTC().Format("15:04:05") + " " + msg
+	return time.Now().UTC().Format("15:04:05") + " " + msg
+}
+
+func appendLog(msg string) {
+	line := sanitizeLogLine(msg)
 	mu.Lock()
 	logRing = append(logRing, line)
 	if len(logRing) > maxLogLines {
@@ -144,26 +164,60 @@ func pinnedLogsLocked() []string {
 	return append(out, certLog...)
 }
 
-func recordCertResult(err error) {
+// resetCertStateLocked clears every cert/handshake diagnostic and
+// starts a new generation. Caller holds mu. Start and Stop both
+// reset: certReady from a previous run must never make a fresh or
+// stopped node look healthy.
+func resetCertStateLocked() int64 {
+	certGeneration++
+	certReady = false
+	certError = ""
+	certErrorAt = 0
+	certAttempts = 0
+	prewarmState = ""
+	handshakeErrors = 0
+	lastHandshakeError = ""
+	lastHandshakeAt = 0
+	return certGeneration
+}
+
+func recordCertResult(err error, gen int64) {
 	mu.Lock()
 	defer mu.Unlock()
+	if gen != certGeneration {
+		return // stale node (stopped/restarted since)
+	}
 	certAttempts++
 	if err == nil {
 		certReady = true
 		certError = ""
 		certErrorAt = 0
 	} else {
+		// A failure after an earlier success means the cert is
+		// not currently fetchable; ready must not stay true.
+		certReady = false
 		certError = err.Error()
 		certErrorAt = time.Now().UnixMilli()
 	}
 }
 
-func recordHandshakeError(err error) {
+func recordHandshakeError(err error, gen int64) {
 	mu.Lock()
 	defer mu.Unlock()
+	if gen != certGeneration {
+		return
+	}
 	handshakeErrors++
 	lastHandshakeError = err.Error()
 	lastHandshakeAt = time.Now().UnixMilli()
+}
+
+func setPrewarmState(gen int64, state string) {
+	mu.Lock()
+	defer mu.Unlock()
+	if gen == certGeneration {
+		prewarmState = state
+	}
 }
 
 func setLastErr(err error) {
@@ -207,10 +261,12 @@ func validateStartArgs(stateDir, host, tagsCSV string, mcpPort, wsPort int64) ([
 // LocalClient.GetCertificate expands to the full MagicDNS name).
 func sniMatchesDomains(name string, domains []string) bool {
 	for _, domain := range domains {
-		if name == domain {
+		// DNS names are case-insensitive; SNI preserves the
+		// client's casing.
+		if strings.EqualFold(name, domain) {
 			return true
 		}
-		if label, _, found := strings.Cut(domain, "."); found && name == label {
+		if label, _, found := strings.Cut(domain, "."); found && strings.EqualFold(name, label) {
 			return true
 		}
 	}
@@ -241,6 +297,7 @@ func Start(stateDir, host, authKey, tagsCSV string, mcpPort, wsPort int64) error
 	}
 	starting = true
 	hostname = host
+	gen := resetCertStateLocked()
 	mu.Unlock()
 	defer func() {
 		mu.Lock()
@@ -299,7 +356,7 @@ func Start(stateDir, host, authKey, tagsCSV string, mcpPort, wsPort int64) error
 		setLastErr(err)
 		return err
 	}
-	n := &node{srv: srv, sem: make(chan struct{}, maxConcurrentConns), done: make(chan struct{})}
+	n := &node{srv: srv, sem: make(chan struct{}, maxConcurrentConns), done: make(chan struct{}), gen: gen}
 	// Own TLS listener instead of srv.ListenTLS: identical wire
 	// behaviour (LocalClient.CertPair per handshake), but the
 	// GetCertificate error is recorded for Status instead of only
@@ -332,7 +389,7 @@ func Start(stateDir, host, authKey, tagsCSV string, mcpPort, wsPort int64) error
 				// rejects the name mismatch on its side.
 				if len(domains) == 0 {
 					err := errors.New("tsnetmobile: no cert domains")
-					recordCertResult(err)
+					recordCertResult(err, n.gen)
 					return nil, err
 				}
 				copyHello := *hello
@@ -351,7 +408,7 @@ func Start(stateDir, host, authKey, tagsCSV string, mcpPort, wsPort int64) error
 			// bare-label SNI (ExpandSNIName) and fetches via
 			// CertPair. Record the outcome exactly once here.
 			cert, err := lc.GetCertificate(hello)
-			recordCertResult(err)
+			recordCertResult(err, n.gen)
 			if err != nil {
 				appendCertLog("cert fetch for " + hello.ServerName + " failed: " + err.Error())
 			}
@@ -395,6 +452,10 @@ func Stop() error {
 	}
 	n := current
 	current = nil
+	// Reset even when nothing was running, and before close, so
+	// in-flight prewarm/handshake results from this node carry a
+	// stale generation and cannot resurrect certReady.
+	resetCertStateLocked()
 	mu.Unlock()
 	if n == nil {
 		return nil
@@ -445,7 +506,7 @@ func (n *node) proxy(client net.Conn, loopbackPort int) {
 	if tc, ok := client.(*tls.Conn); ok {
 		_ = tc.SetDeadline(time.Now().Add(75 * time.Second)) // >= cert-fetch budget inside GetCertificate
 		if err := tc.HandshakeContext(context.Background()); err != nil {
-			recordHandshakeError(err)
+			recordHandshakeError(err, n.gen)
 			appendCertLog("tls handshake failed: " + err.Error())
 			return
 		}
@@ -500,21 +561,16 @@ func isRateLimited(err error) bool {
 // GetCertificate retries per handshake.
 func (n *node) prewarmCert() {
 	domains := n.srv.CertDomains()
-	mu.Lock()
 	if len(domains) == 0 {
-		prewarmState = "no_domains"
-		mu.Unlock()
+		setPrewarmState(n.gen, "no_domains")
 		appendCertLog("prewarm: no cert domains")
 		return
 	}
-	prewarmState = "running"
-	mu.Unlock()
+	setPrewarmState(n.gen, "running")
 	lc, err := n.srv.LocalClient()
 	if err != nil {
-		recordCertResult(err)
-		mu.Lock()
-		prewarmState = "failed"
-		mu.Unlock()
+		recordCertResult(err, n.gen)
+		setPrewarmState(n.gen, "failed")
 		appendCertLog("prewarm: local client: " + err.Error())
 		return
 	}
@@ -531,11 +587,9 @@ func (n *node) prewarmCert() {
 		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 		_, _, err := lc.CertPair(ctx, domains[0])
 		cancel()
-		recordCertResult(err)
+		recordCertResult(err, n.gen)
 		if err == nil {
-			mu.Lock()
-			prewarmState = "ok"
-			mu.Unlock()
+			setPrewarmState(n.gen, "ok")
 			appendCertLog("prewarm: certificate ready for " + domains[0])
 			return
 		}
@@ -550,9 +604,7 @@ func (n *node) prewarmCert() {
 			}
 		}
 	}
-	mu.Lock()
-	prewarmState = "failed"
-	mu.Unlock()
+	setPrewarmState(n.gen, "failed")
 }
 
 type status struct {
@@ -566,9 +618,11 @@ type status struct {
 	AuthURL     string   `json:"authURL,omitempty"`
 	LastError   string   `json:"lastError,omitempty"`
 	Tailscale   string   `json:"tailscaleVersion,omitempty"`
-	// Cert/handshake diagnostics: certReady is true once any
-	// CertPair (prewarm or handshake) has succeeded; certError is
-	// the most recent failure verbatim from the control client.
+	// Cert/handshake diagnostics: certReady is true only when the
+	// most recent CertPair (prewarm or handshake) of the current
+	// run succeeded; it resets on Start/Stop and clears on any
+	// failure. certError is the most recent failure verbatim from
+	// the control client.
 	CertReady          bool     `json:"certReady"`
 	CertError          string   `json:"certError,omitempty"`
 	CertErrorAt        int64    `json:"certErrorAt,omitempty"`

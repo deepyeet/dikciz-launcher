@@ -91,20 +91,47 @@ func TestAppendLogStripsAuthURLAndBoundsRing(t *testing.T) {
 
 func TestRecordCertResult(t *testing.T) {
 	mu.Lock()
-	certReady, certError, certAttempts = false, "", 0
+	gen := resetCertStateLocked()
 	mu.Unlock()
-	recordCertResult(errString("cert fetch denied"))
+	recordCertResult(errString("cert fetch denied"), gen)
 	mu.Lock()
 	if certReady || certError != "cert fetch denied" || certAttempts != 1 || certErrorAt == 0 {
 		t.Fatalf("after failure: ready=%v err=%q attempts=%d at=%d", certReady, certError, certAttempts, certErrorAt)
 	}
 	mu.Unlock()
-	recordCertResult(nil)
+	recordCertResult(nil, gen)
 	mu.Lock()
-	defer mu.Unlock()
 	if !certReady || certError != "" || certAttempts != 2 {
 		t.Fatalf("after success: ready=%v err=%q attempts=%d", certReady, certError, certAttempts)
 	}
+	mu.Unlock()
+	// A later failure clears certReady: healthy must not lie.
+	recordCertResult(errString("cert expired"), gen)
+	mu.Lock()
+	if certReady || certError != "cert expired" || certAttempts != 3 {
+		t.Fatalf("after second failure: ready=%v err=%q attempts=%d", certReady, certError, certAttempts)
+	}
+	mu.Unlock()
+	// Reset (Start/Stop) clears everything and stale-generation
+	// results from the previous run are ignored.
+	recordCertResult(nil, gen)
+	mu.Lock()
+	gen2 := resetCertStateLocked()
+	if certReady || certError != "" || certAttempts != 0 || prewarmState != "" || handshakeErrors != 0 {
+		t.Fatalf("after reset: ready=%v err=%q attempts=%d prewarm=%q handshake=%d",
+			certReady, certError, certAttempts, prewarmState, handshakeErrors)
+	}
+	mu.Unlock()
+	recordCertResult(nil, gen) // stale
+	recordHandshakeError(errString("stale"), gen)
+	setPrewarmState(gen, "ok")
+	mu.Lock()
+	defer mu.Unlock()
+	if certReady || certAttempts != 0 || handshakeErrors != 0 || prewarmState != "" {
+		t.Fatalf("stale generation recorded: ready=%v attempts=%d handshake=%d prewarm=%q",
+			certReady, certAttempts, handshakeErrors, prewarmState)
+	}
+	_ = gen2
 }
 
 type errString string
@@ -116,6 +143,8 @@ func TestSNIMatchesDomains(t *testing.T) {
 	for name, want := range map[string]bool{
 		"frecency.tail1234.ts.net": true,
 		"frecency":                 true, // bare label, expanded upstream
+		"FRECENCY.TAIL1234.TS.NET": true, // SNI case is preserved by clients
+		"FrEcEnCy":                 true,
 		"other.tail1234.ts.net":    false,
 		"evil.example.com":         false,
 		"":                         false,
@@ -162,5 +191,32 @@ func TestCertLogPinned(t *testing.T) {
 	}
 	if len(logs) > maxLogLines {
 		t.Fatalf("pinned logs len %d > %d", len(logs), maxLogLines)
+	}
+}
+
+func TestAppendCertLogStripsAndTruncatesLikeAppendLog(t *testing.T) {
+	mu.Lock()
+	logRing, certLog = nil, nil
+	mu.Unlock()
+	appendCertLog("cert failed https://login.tailscale.com/a/secret-token now " + strings.Repeat("x", 2000))
+	mu.Lock()
+	defer mu.Unlock()
+	if len(certLog) != 1 || len(logRing) != 1 {
+		t.Fatalf("ring sizes cert=%d log=%d", len(certLog), len(logRing))
+	}
+	for _, line := range []string{certLog[0], logRing[0]} {
+		if strings.Contains(line, "secret-token") || strings.Contains(line, "login.tailscale.com") {
+			t.Fatalf("auth URL leaked: %q", line)
+		}
+		if !strings.Contains(line, "[auth-url]") {
+			t.Fatalf("auth URL marker missing: %q", line)
+		}
+		// Timestamp prefix + space + at most maxLogLineLen.
+		if len(line) > len("15:04:05 ")+maxLogLineLen {
+			t.Fatalf("line not truncated: %d chars", len(line))
+		}
+	}
+	if certLog[0] != logRing[0] {
+		t.Fatalf("pinned line differs from ring line: %q vs %q", certLog[0], logRing[0])
 	}
 }

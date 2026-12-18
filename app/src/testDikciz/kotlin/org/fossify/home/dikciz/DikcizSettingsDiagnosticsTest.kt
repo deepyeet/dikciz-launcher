@@ -534,6 +534,155 @@ class DikcizSettingsDiagnosticsTest {
     }
 
     @Test
+    fun settingsReopenIsKeepBoundAndPreservesAncestors() {
+        // Pages modeled exactly as the activity declares them:
+        // opener defaults to Clear, showing applies the given
+        // SettingsBack. A bare reopen reference therefore wiped
+        // every ancestor below the parent (Back worked one level);
+        // settingsReopen must bind Keep instead.
+        val stack = DikcizSettingsBackStack()
+        val visited = mutableListOf<String>()
+        fun settings(back: SettingsBack = SettingsBack.Clear) {
+            stack.apply(back); visited += "settings"
+        }
+        fun automation(back: SettingsBack = SettingsBack.Clear) {
+            stack.apply(back); visited += "automation"
+        }
+        fun tsnet(back: SettingsBack = SettingsBack.Clear) {
+            stack.apply(back); visited += "tsnet"
+        }
+        settings() // root: Clear
+        automation(SettingsBack.To(settingsReopen(::settings)))
+        tsnet(SettingsBack.To(settingsReopen(::automation)))
+        assertEquals(2, stack.depth)
+        // Back to Automation: Settings ancestor must survive.
+        stack.pop()?.invoke()
+        assertEquals(1, stack.depth)
+        // Back to Settings root.
+        stack.pop()?.invoke()
+        assertEquals(0, stack.depth)
+        assertEquals(
+            listOf("settings", "automation", "tsnet", "automation", "settings"),
+            visited,
+        )
+        assertEquals(null, stack.pop())
+    }
+
+    @Test
+    fun settingsCallSitesNeverUseBareReopenReferences() {
+        // Structural guard over the real call sites (the activity
+        // needs Android): no bare To(::page) anywhere, the
+        // Settings root takes a SettingsBack (Keep variant), the
+        // import confirmation does not double-push the manager,
+        // script delete pops before dismissing the editor, and a
+        // null bundle actor denies.
+        val relative = "src/dikciz/kotlin/org/fossify/home/dikciz/" +
+            "DikcizHomeActivity.kt"
+        var dir: File? = File(System.getProperty("user.dir"))
+        var source: File? = null
+        while (dir != null && source == null) {
+            source = listOf(
+                File(dir, relative),
+                File(dir, "app/$relative"),
+            ).firstOrNull { it.isFile }
+            dir = dir.parentFile
+        }
+        assertTrue("DikcizHomeActivity.kt not found", source != null)
+        val text = source!!.readText()
+        assertFalse(text.contains("SettingsBack.To(::"))
+        assertTrue(
+            text.contains(
+                "fun showSettingsDialog(" +
+                    "settingsBack: SettingsBack = SettingsBack.Clear)",
+            ),
+        )
+        val confirmation = text.substring(
+            text.indexOf("private fun showLuaScriptImportConfirmation"),
+            text.indexOf("private fun installLuaScriptArchive"),
+        )
+        assertTrue(confirmation.contains("settingsBack = SettingsBack.Keep"))
+        val delete = text.substring(
+            text.indexOf("private fun showLuaScriptDeleteConfirmation"),
+            text.indexOf("private fun themeSelectionDescription"),
+        )
+        assertTrue(
+            delete.indexOf("popSettingsBack()") in
+                0 until delete.indexOf("editorDialog.dismiss()"),
+        )
+        assertTrue(text.contains("actor != null &&"))
+        assertFalse(text.contains("actor == null ||"))
+    }
+
+    @Test
+    fun opaqueRedactionStartsAt24AndTsnetErrorsCapAt512() {
+        val token24 = "abcdefghijklmnopqrstuvwx"
+        assertEquals(24, token24.length)
+        assertFalse(
+            DikcizRedaction.redactText("value $token24 end")
+                .contains(token24),
+        )
+        val token23 = token24.dropLast(1)
+        assertTrue(
+            DikcizRedaction.redactText("value $token23 end")
+                .contains(token23),
+        )
+        val longError = "word ".repeat(300)
+        val projection = DikcizDiagnosticsCommands.tsnetProjection(
+            enabled = true, hostname = "frecency", tags = "tag:frecency",
+            enrolled = true, compiledIn = true, supportedAbi = true,
+            goStatus = JSONObject()
+                .put("certError", longError)
+                .put("lastHandshakeError", longError)
+                .put("lastError", longError),
+            lastStartError = longError, lastStartErrorAt = 1L,
+            includeLogs = false,
+        )
+        for (key in listOf(
+            "certError", "lastHandshakeError", "lastError",
+            "lastStartError",
+        )) {
+            assertTrue(
+                "$key not capped: ${projection.optString(key).length}",
+                projection.optString(key).length <= 512,
+            )
+        }
+    }
+
+    @Test
+    fun logTailMaxBytesCountsUtf8Bytes() {
+        val directory = Files.createTempDirectory("diag-utf8").toFile()
+        try {
+            File(directory, "2026-12-18.log").writeText(
+                "{\"timestamp\":\"2026-12-18T00:00:00Z\"," +
+                    "\"level\":\"info\",\"event\":\"started\"," +
+                    "\"detail\":\"" + "\u00e9".repeat(100) + "\"}\n",
+            )
+            val wide = DikcizDiagnosticsCommands.logTail(
+                directory,
+                DikcizDiagnosticsCommands.LogTailRequest(
+                    maxLines = 10, maxBytes = 65_536,
+                ),
+            )
+            val record = wide.optJSONArray("records").optJSONObject(0)
+            val chars = record.toString().length
+            val bytes = record.toString().toByteArray(Charsets.UTF_8).size
+            assertTrue(bytes > chars)
+            // A budget between char count and byte count fits the
+            // record only if bytes are miscounted as chars.
+            val narrow = DikcizDiagnosticsCommands.logTail(
+                directory,
+                DikcizDiagnosticsCommands.LogTailRequest(
+                    maxLines = 10, maxBytes = (chars + bytes) / 2,
+                ),
+            )
+            assertEquals(0, narrow.optJSONArray("records").length())
+            assertTrue(narrow.optBoolean("truncated"))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun auditProjectionIsFieldNamesOnlyForSettings() {
         val projection = DikcizAuditProjection.projection(
             "bridgesUpdate",
