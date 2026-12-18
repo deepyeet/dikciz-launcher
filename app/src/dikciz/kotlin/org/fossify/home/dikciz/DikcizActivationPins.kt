@@ -132,6 +132,8 @@ internal object DikcizActivationPins {
         "afd4e01759467442a7ca3a6f8022e3ffbb2b5986d2f5439fa43dd9738f73aed7",
         // clock-alarm (0.51.0 title/grid)
         "e21339922bd97cfce2f0370eeb8fd6355d2732f9123f9420aef261cc99b6a6fb",
+        // clock-alarm (0.51.0 timeZone)
+        "1bacbe5ddc1bc0ff99a566cb4eeede0ba592bccb68a4e9687cab5224e806710c",
         // contacts-quick (0.51.0 title/grid)
         "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         // device-status (0.51.0 title/grid)
