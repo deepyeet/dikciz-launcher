@@ -64,6 +64,12 @@ internal class DikcizHtmlWidgetView(
     private var viewPaused = false
     private var publishedVisibility: Boolean? = null
     private var loadedDocumentBytes = EMPTY_DOCUMENT_BYTES
+    // First-frame gate: the WebView stays transparent until its
+    // first page finished and it is laid out at its final grid
+    // size, so a card styled min-height:100vh cannot paint at a
+    // provisional viewport larger than its cell (navy flash).
+    private var firstPageFinished = false
+    private var firstFrameRevealed = false
     private var pageScale = context.resources.displayMetrics.density
 
     // On-widget data-consent prompt (DikcizDataConsentPrompt):
@@ -95,6 +101,10 @@ internal class DikcizHtmlWidgetView(
         clipChildren = true
         clipToPadding = true
         setBackgroundColor(Color.TRANSPARENT)
+        webView.alpha = HIDDEN_FIRST_FRAME_ALPHA
+        webView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            revealFirstFrameIfReady()
+        }
         addView(
             webView,
             LayoutParams(
@@ -206,6 +216,8 @@ internal class DikcizHtmlWidgetView(
                     ) {
                         return
                     }
+                    firstPageFinished = true
+                    revealFirstFrameIfReady()
                     connectCommandBridge(view, generation)
                 }
 
@@ -220,6 +232,20 @@ internal class DikcizHtmlWidgetView(
                 }
             }
         }
+    }
+
+    private fun revealFirstFrameIfReady() {
+        if (!dikcizHtmlWidgetShouldReveal(
+                alreadyRevealed = firstFrameRevealed,
+                pageFinished = firstPageFinished,
+                widthPixels = webView.width,
+                heightPixels = webView.height,
+            )
+        ) {
+            return
+        }
+        firstFrameRevealed = true
+        webView.alpha = REVEALED_ALPHA
     }
 
     private fun logConsoleMessage(message: ConsoleMessage) {
@@ -622,11 +648,13 @@ internal class DikcizHtmlWidgetView(
         const val HEIGHT_KEY = "height"
         const val HTML_MIME = "text/html"
         const val HTTPS = "https"
+        const val HIDDEN_FIRST_FRAME_ALPHA = 0f
         const val INITIAL_GENERATION = 0L
         const val MINIMUM_CONTENT_HEIGHT_CSS_PIXELS = 0.0
         const val OUTCOME_KEY = "outcome"
         const val REASON_RENDERER_GONE = "renderer_gone"
         const val RENDERER_CRASH_TEST_URL = "chrome://crash"
+        const val REVEALED_ALPHA = 1f
         const val SCROLL_BEHAVIOR_SMOOTH = "smooth"
         const val SCRIPT_KIND_HTML = "html"
         const val STATE_DELIVERY_JAVASCRIPT_PREFIX = "window.dikciz?.receiveState?.("

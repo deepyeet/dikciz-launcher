@@ -106,10 +106,23 @@ internal class DikcizAppIconCache(context: Context) {
         return bitmap
     }
 
-    private companion object {
-        const val MAXIMUM_CACHE_BYTES = 8 * 1024 * 1024
-        const val MISS_ENTRY_BYTES = 64
-        const val MAXIMUM_ICON_PIXELS = 512
+    companion object {
+        private const val MAXIMUM_CACHE_BYTES = 8 * 1024 * 1024
+        private const val MISS_ENTRY_BYTES = 64
+        private const val MAXIMUM_ICON_PIXELS = 512
+
+        // Process-lifetime instance: activity recreation must not
+        // re-decode every tile icon on the first frame. Only the
+        // application context is retained, never an activity.
+        @Volatile
+        private var sharedInstance: DikcizAppIconCache? = null
+
+        fun shared(context: Context): DikcizAppIconCache =
+            sharedInstance ?: synchronized(this) {
+                sharedInstance ?: DikcizAppIconCache(context).also {
+                    sharedInstance = it
+                }
+            }
     }
 }
 

@@ -7,6 +7,34 @@ nav_order: 10
 
 # Changelog
 
+## [0.50.12] - 2026-12-18
+
+### Fixed
+
+- Returning Home no longer flashes a navy widget card, then bare
+  background, then the populated page when Android recreated the
+  home activity in the same process. The last applied
+  configuration (and its watched-tree fingerprints) and the app
+  icon cache now live at process scope: a recreated instance
+  renders synchronously from that seed before the first frame,
+  then the existing asynchronous fingerprint reload validates it
+  against disk (unchanged skips the load, a change applies
+  normally, a fatal error still shows the error screen; safe
+  mode never seeds). HTML widget WebViews stay transparent
+  until their first page finished and they are laid out at
+  their final grid size, and bundled data-widget cards use
+  `min-height:100%` instead of `100vh`, so a card cannot paint
+  larger than its cell. Visual configuration changes (uiMode,
+  density, font scale, locale, layout direction, color mode,
+  screen size/layout, keyboard) no longer recreate the activity;
+  they re-render in place from the in-memory configuration,
+  deferred past an active widget interaction or dialog.
+  Diagnostics: `home_return_first_frame` now fires on the
+  recreate path too (process-scoped stop record) with
+  `recreated`, `seeded_from_process_cache`, and `initial_load_ms`
+  fields, plus `configuration_seeded_from_process_cache` and
+  `configuration_changed` events.
+
 ## [0.50.11] - 2026-12-18
 
 ### Fixed

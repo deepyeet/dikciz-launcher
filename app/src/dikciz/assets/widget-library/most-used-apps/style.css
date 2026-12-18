@@ -1,7 +1,7 @@
 :root{color-scheme:dark;--accent:#ffab76;--cyan:#7fe0d1;--muted:#9daabe;--ink:#f3f5fa}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:transparent}
 body{color:var(--ink);font:14px/1.45 system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
-.card{position:relative;min-height:100vh;padding:22px;border:1px solid #ffffff13;border-radius:26px;background:radial-gradient(ellipse at 100% 0,#30405b65,transparent 60%),linear-gradient(145deg,#1b2230,#101621);box-shadow:inset 0 1px #ffffff0a;transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .2s ease;overflow:hidden}
+.card{position:relative;min-height:100%;padding:22px;border:1px solid #ffffff13;border-radius:26px;background:radial-gradient(ellipse at 100% 0,#30405b65,transparent 60%),linear-gradient(145deg,#1b2230,#101621);box-shadow:inset 0 1px #ffffff0a;transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .2s ease;overflow:hidden}
 h1,h2,p{margin:0}h1{font-size:26px;letter-spacing:-.045em;font-weight:650;line-height:1.12}h2{font-size:17px;letter-spacing:-.02em}
 .eyebrow{color:var(--accent);font-size:10px;font-weight:750;letter-spacing:.2em;text-transform:uppercase;margin-bottom:8px}
 header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.row{margin-top:14px;flex-wrap:wrap}

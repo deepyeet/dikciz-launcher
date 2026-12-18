@@ -15,6 +15,7 @@ import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -205,7 +206,33 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private val recoveringHtmlWidgetIDs = mutableSetOf<String>()
     private var providerAutomationRenderTokenSequence = INITIAL_PROVIDER_AUTOMATION_RENDER_TOKEN
     private var activeTheme: DikcizTheme? = null
+
+    /**
+     * The live configuration. Every assignment is a load, save, or
+     * replace that already applied, so it also records the
+     * process-lifetime seed a recreated instance renders from
+     * before its validating reload. Safe mode never stores: its
+     * bundled-only configuration must not become the normal seed.
+     */
     private var homeConfiguration: HomeConfiguration? = null
+        set(value) {
+            field = value
+            if (value != null && !isSafeMode) {
+                DikcizHomeProcessCache.process.storeConfiguration(value)
+            }
+        }
+
+    /** Last configuration seen, for onConfigurationChanged diffs. */
+    private var lastKnownConfiguration: Configuration? = null
+
+    /** A visual configuration change deferred past an interaction. */
+    private var hasPendingConfigurationRender = false
+
+    /** This instance seeded its first frame from the process cache. */
+    private var seededFromProcessCache = false
+
+    /** Automation sync owed by a process-cache seed (after frame). */
+    private var seededAutomationSyncPending = false
     private val controlConfigFileObservers = mutableListOf<ConfigurationFileObserver>()
     private var controlConfigFingerprint: String? = null
     private var appliedControlPorts: DikcizControlPortsStatus? = null
@@ -257,13 +284,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private var lastControlPlaneHealAtElapsed = 0L
     private var isActivityStarted = false
     private var isActivityResumed = false
-    // Home-return diagnostics: how long the surface was stopped,
-    // and what memory pressure it saw meanwhile. Logged with the
-    // first frame after onStart so a flashing/empty return can be
-    // attributed (trim, slow first frame) instead of guessed at.
-    private var lastStoppedElapsedMilliseconds = 0L
-    private var trimCountSinceStop = 0
-    private var maxTrimLevelSinceStop = 0
+    // Home-return diagnostics (stopped duration, trims since
+    // stop) live in DikcizHomeProcessCache: on the recreate path
+    // the instance that stopped is gone, and instance fields lost
+    // the record exactly when the return flashed.
     private var controlPlaneStartAttemptsRemaining = CONTROL_PLANE_START_ATTEMPTS
     // T10 self-healing: heal timestamps for the crash-loop guard,
     // network callback for configured-address rebind, degraded latch.
@@ -294,13 +318,25 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     // Usage-event scans for the dock never run on the main thread and never
     // queue behind configuration loads.
     private val dockExecutor: ExecutorService = Executors.newSingleThreadExecutor()
-    private val appIconCache by lazy { DikcizAppIconCache(this) }
+    private val appIconCache by lazy { DikcizAppIconCache.shared(this) }
     private val appCatalogueLock = Any()
     private var cachedLaunchableApps: List<DikcizLaunchableApp>? = null
     private val cachedAppGroupMembers = mutableMapOf<String, List<DikcizLaunchableApp>>()
     private var cachedWallpaperKey: String? = null
     private var cachedWallpaperBitmap: Bitmap? = null
     private var lastLoadedConfigurationFingerprints: Map<String, String>? = null
+        set(value) {
+            field = value
+            // Keep the process seed's fingerprints in step, so a
+            // recreated instance can skip the validating load only
+            // when the tree still matches what was applied. A null
+            // (observed external change) invalidates the seed's
+            // fingerprints the same way.
+            homeConfiguration?.let { configuration ->
+                DikcizHomeProcessCache.process
+                    .storeFingerprints(configuration, value)
+            }
+        }
     private var dockRefreshGeneration = 0
     private var dockRefreshInFlight = false
     private var dockRefreshPending = false
@@ -325,6 +361,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DikcizDeviceInspection.activityCreateCount += 1
+        lastKnownConfiguration = Configuration(resources.configuration)
         DikcizLegacyChatCleanup.runOnce(applicationContext)
         setContentView(R.layout.activity_dikciz_home)
         bindViews()
@@ -544,14 +581,159 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             hasPendingDefaultHomePageSelection = true
         }
         val startElapsedMilliseconds = SystemClock.elapsedRealtime()
+        // A recreated instance renders synchronously from the
+        // process cache before the first frame; the lifecycle
+        // reload below then validates fingerprints asynchronously
+        // instead of loading the whole tree on the main thread
+        // behind the starting window (the navy-flash path).
+        val recreated = homeConfiguration == null &&
+            DikcizDeviceInspection.activityCreateCount > 1
+        seedFromProcessCacheIfNeeded()
         reselectHomePageSynchronously()
         reloadConfiguration(true, isLifecycleReload = true)
+        val initialLoadMilliseconds =
+            SystemClock.elapsedRealtime() - startElapsedMilliseconds
+        applyPendingConfigurationRenderIfIdle()
         refreshDock()
         startLauncherServicesAfterFirstFrame(resumePrograms = true)
-        logHomeReturnFirstFrame(startElapsedMilliseconds)
+        logHomeReturnFirstFrame(
+            startElapsedMilliseconds,
+            recreated = recreated,
+            initialLoadMilliseconds = initialLoadMilliseconds,
+        )
         openRequestedDeviceAccessSetup()
         openRequestedPolicyConfirmation()
         openRequestedShortcutSurface()
+    }
+
+    /**
+     * Seeds a fresh (recreated) instance from the last applied
+     * configuration in the process cache and renders it
+     * synchronously, so the first frame is the populated home
+     * instead of the transparent starting window. The lifecycle
+     * reload that follows validates the watched-tree fingerprints
+     * on the poll executor: unchanged skips the load entirely, a
+     * change applies through the normal reload path, and a fatal
+     * error still replaces the surface with the error screen.
+     * Safe mode and cold starts (empty cache) never seed.
+     */
+    private fun seedFromProcessCacheIfNeeded() {
+        val cached = DikcizHomeProcessCache.process
+            .seedConfiguration(isSafeMode)
+        if (!dikcizShouldSeedFromProcessCache(
+                hasLiveConfiguration = homeConfiguration != null,
+                safeMode = isSafeMode,
+                hasCachedConfiguration = cached != null,
+            ) || cached == null
+        ) {
+            return
+        }
+        try {
+            homeConfiguration = cached
+            lastLoadedConfigurationFingerprints =
+                DikcizHomeProcessCache.process.seedFingerprints(cached)
+            dikcizLogger.configure(cached.logging)
+            DikcizRuntimeState.publishSelection(
+                cached.selectedPageID,
+                cached.homePageID,
+            )
+            renderConfiguration()
+            seededFromProcessCache = true
+            seededAutomationSyncPending = true
+            dikcizLogger.info(
+                EVENT_CONFIGURATION_SEEDED_FROM_PROCESS_CACHE,
+                mapOf(
+                    FIELD_PAGE_COUNT to cached.pages.size,
+                    FIELD_FINGERPRINTS_KNOWN to
+                        (lastLoadedConfigurationFingerprints != null),
+                ),
+            )
+        } catch (exception: RuntimeException) {
+            // A seed that cannot render must not strand the home:
+            // drop it whole and let the synchronous initial load
+            // run exactly as a cold start would.
+            dikcizLogger.warn(
+                EVENT_CONFIGURATION_SEED_REJECTED,
+                mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+            )
+            DikcizHomeProcessCache.process.invalidateConfiguration()
+            homeConfiguration = null
+            renderedHomeConfiguration = null
+            lastLoadedConfigurationFingerprints = null
+            runCatching { clearCachedPageCanvases() }
+        }
+    }
+
+    /**
+     * Visual configuration changes (uiMode, density, font scale,
+     * locale, layout direction, color mode, screen size/layout)
+     * no longer recreate the activity; they re-render the surface
+     * from the in-memory configuration so colors, dimensions, and
+     * text re-resolve without a load. Keyboard and orientation
+     * changes keep the retained surface as before. An active
+     * widget interaction or dialog defers the re-render to the
+     * next start instead of tearing it down mid-gesture.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val changeMask = lastKnownConfiguration?.diff(newConfig) ?: 0
+        lastKnownConfiguration = Configuration(newConfig)
+        val hasActiveInteraction = activeWidgetEdit != null ||
+            activeWidgetMove != null || activeWidgetResize != null ||
+            isWidgetDropPending || pendingWidgetMove != null ||
+            activeDialog != null
+        val needsRender = dikcizConfigurationChangeNeedsRender(
+            changeMask = changeMask,
+            visualChangeMask = VISUAL_CONFIGURATION_CHANGE_MASK,
+            hasActiveWidgetInteraction = hasActiveInteraction,
+        )
+        if (::dikcizLogger.isInitialized) dikcizLogger.info(
+            EVENT_CONFIGURATION_CHANGED,
+            mapOf(
+                FIELD_CHANGE_MASK to changeMask,
+                FIELD_RENDERED to (needsRender &&
+                    homeConfiguration != null &&
+                    renderedHomeConfiguration != null),
+            ),
+        )
+        if (changeMask and VISUAL_CONFIGURATION_CHANGE_MASK == 0) return
+        if (homeConfiguration == null || renderedHomeConfiguration == null) {
+            // Nothing rendered yet: the initial load renders with
+            // the new resources.
+            return
+        }
+        if (!needsRender) {
+            hasPendingConfigurationRender = true
+            return
+        }
+        // A failed re-render leaves the retained surface stale
+        // rather than crashing the launcher on a system change;
+        // the next reload renders from disk state.
+        runCatching { renderConfiguration(refreshAssets = true) }
+            .onFailure { exception ->
+                if (::dikcizLogger.isInitialized) dikcizLogger.warn(
+                    EVENT_CONFIGURATION_CHANGED,
+                    mapOf(
+                        FIELD_ERROR_CLASS to
+                            exception::class.java.simpleName,
+                    ),
+                )
+            }
+    }
+
+    /** Applies a deferred visual-change re-render once idle. */
+    private fun applyPendingConfigurationRenderIfIdle() {
+        if (!hasPendingConfigurationRender) return
+        if (activeWidgetEdit != null || activeWidgetMove != null ||
+            activeWidgetResize != null || isWidgetDropPending ||
+            pendingWidgetMove != null || activeDialog != null
+        ) {
+            return
+        }
+        hasPendingConfigurationRender = false
+        if (homeConfiguration != null && renderedHomeConfiguration != null) {
+            runCatching { renderConfiguration(refreshAssets = true) }
+        }
     }
 
     /**
@@ -618,29 +800,38 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
-    private fun logHomeReturnFirstFrame(startElapsedMilliseconds: Long) {
-        val stoppedElapsedMilliseconds = lastStoppedElapsedMilliseconds
-        if (stoppedElapsedMilliseconds <= 0L) return
-        lastStoppedElapsedMilliseconds = 0L
-        val trimCount = trimCountSinceStop
-        val maxTrimLevel = maxTrimLevelSinceStop
-        trimCountSinceStop = 0
-        maxTrimLevelSinceStop = 0
+    private fun logHomeReturnFirstFrame(
+        startElapsedMilliseconds: Long,
+        recreated: Boolean,
+        initialLoadMilliseconds: Long,
+    ) {
+        // Process-scoped stop record: fires on the recreate path
+        // too, where the stopped instance no longer exists.
+        val seeded = seededFromProcessCache
+        seededFromProcessCache = false
+        val stopRecord = DikcizHomeProcessCache.process.consumeStopRecord()
+            ?: return
         window.decorView.postOnAnimation {
             if (isFinishing || isDestroyed) return@postOnAnimation
             dikcizLogger.info(
                 EVENT_HOME_RETURN_FIRST_FRAME,
                 mapOf(
                     FIELD_STOPPED_MILLISECONDS to
-                        startElapsedMilliseconds - stoppedElapsedMilliseconds,
+                        startElapsedMilliseconds -
+                        stopRecord.stoppedElapsedMilliseconds,
                     FIELD_START_TO_FRAME_MILLISECONDS to
                         SystemClock.elapsedRealtime() - startElapsedMilliseconds,
-                    FIELD_TRIM_COUNT_SINCE_STOP to trimCount,
-                    FIELD_MAX_TRIM_LEVEL_SINCE_STOP to maxTrimLevel,
+                    FIELD_TRIM_COUNT_SINCE_STOP to
+                        stopRecord.trimCountSinceStop,
+                    FIELD_MAX_TRIM_LEVEL_SINCE_STOP to
+                        stopRecord.maxTrimLevelSinceStop,
                     FIELD_SELECTED_IS_HOME to
                         (homeConfiguration?.let {
                             it.selectedPageID == it.homePageID
                         } ?: false),
+                    FIELD_RECREATED to recreated,
+                    FIELD_SEEDED_FROM_PROCESS_CACHE to seeded,
+                    FIELD_INITIAL_LOAD_MILLISECONDS to initialLoadMilliseconds,
                 ),
             )
         }
@@ -648,8 +839,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        trimCountSinceStop += 1
-        if (level > maxTrimLevelSinceStop) maxTrimLevelSinceStop = level
+        DikcizHomeProcessCache.process.recordTrim(level)
         val action = dikcizTrimAction(level)
         val fields = mapOf(
             FIELD_TRIM_LEVEL to level,
@@ -2727,9 +2917,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     override fun onStop() {
         isActivityStarted = false
-        lastStoppedElapsedMilliseconds = SystemClock.elapsedRealtime()
-        trimCountSinceStop = 0
-        maxTrimLevelSinceStop = 0
+        DikcizHomeProcessCache.process
+            .recordStopped(SystemClock.elapsedRealtime())
         mainHandler.removeCallbacks(cacheNeighborPageRunnable)
         DikcizClipboardMonitor.stop()
         appWidgetHost.stopListening()
@@ -3179,6 +3368,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // render even if a listener, widget host or observer fails.
         runCatching { startControlPlanesIfNeeded() }
         if (homeConfiguration == null) return
+        if (seededAutomationSyncPending) {
+            // The seed rendered without the load path's automation
+            // sync; the unchanged validating reload will not run
+            // it either, so it is owed here, after the first frame.
+            seededAutomationSyncPending = false
+            homeConfiguration?.let { configuration ->
+                runCatching { syncAutomationService(configuration) }
+            }
+        }
         runCatching { appWidgetHost.startListening() }
         startConfigurationObserver()
         runCatching {
@@ -4014,6 +4212,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             ),
         )
         if (homeConfiguration == null || showFatalError) {
+            // The error surface replaces the home; a recreated
+            // instance must not seed the configuration that just
+            // failed validation back onto the screen.
+            DikcizHomeProcessCache.process.invalidateConfiguration()
             showConfigurationError(exception as? HomeConfigException ?: HomeConfigException("Configuration reload failed"))
             return
         }
@@ -12493,6 +12695,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             // next normal restart (restart with safeMode false, or the
             // on-screen safe-mode exit). This is the one configuration
             // mutation safe mode allows besides reset.
+            // Saved pending restart: the cached seed is the
+            // pre-replace configuration and must not render when
+            // normal mode recreates.
+            DikcizHomeProcessCache.process.invalidateConfiguration()
             dikcizLogger.info(
                 EVENT_AUTOMATION_CONFIGURATION_REPLACED,
                 mapOf(FIELD_PAGE_COUNT to configuration.pages.size, FIELD_SAFE_MODE to true),
@@ -18427,6 +18633,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         previousConfiguration?.let { previous ->
             cleanupRemovedProviderWidgets(previous, resetConfiguration)
         }
+        if (isSafeMode) {
+            // The reset takes effect on the next normal restart;
+            // the pre-reset seed must not render there.
+            DikcizHomeProcessCache.process.invalidateConfiguration()
+        }
         homeConfiguration = if (isSafeMode) safeModeConfiguration(resetConfiguration) else resetConfiguration
         dikcizLogger.configure(resetConfiguration.logging)
         dikcizLogger.info(EVENT_CONFIGURATION_RESET_COMPLETED)
@@ -21388,6 +21599,22 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             FileObserver.DELETE or
             FileObserver.MOVED_TO
         const val CONFIGURATION_RELOAD_DEBOUNCE_MS = 150L
+
+        // Configuration changes that re-resolve colors, dimensions,
+        // or text. Declared in the manifest configChanges so they
+        // re-render in place instead of recreating the activity;
+        // orientation and keyboard changes keep the retained
+        // surface and are deliberately absent here.
+        const val VISUAL_CONFIGURATION_CHANGE_MASK =
+            Configuration.CONFIG_UI_MODE or
+                Configuration.CONFIG_DENSITY or
+                Configuration.CONFIG_FONT_SCALE or
+                Configuration.CONFIG_LOCALE or
+                Configuration.CONFIG_LAYOUT_DIRECTION or
+                Configuration.CONFIG_COLOR_MODE or
+                Configuration.CONFIG_SCREEN_SIZE or
+                Configuration.CONFIG_SMALLEST_SCREEN_SIZE or
+                Configuration.CONFIG_SCREEN_LAYOUT
         // FileObservers carry the instant reload path; this poll only backs
         // them up for writes the FUSE view misses, so 5s keeps the stat
         // scan off the home-return path without losing edits.
@@ -21398,6 +21625,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val EVENT_ACTIVITY_STARTED = "activity_started"
         const val EVENT_ACTIVITY_STOPPED = "activity_stopped"
         const val EVENT_HOME_RETURN_FIRST_FRAME = "home_return_first_frame"
+        const val EVENT_CONFIGURATION_CHANGED = "configuration_changed"
+        const val EVENT_CONFIGURATION_SEEDED_FROM_PROCESS_CACHE =
+            "configuration_seeded_from_process_cache"
+        const val EVENT_CONFIGURATION_SEED_REJECTED =
+            "configuration_seed_rejected"
         const val EVENT_TRIM_MEMORY = "trim_memory"
         const val EVENT_DEVICE_ACCESS_REQUEST_STARTED = "device_access_request_started"
         const val EVENT_DEVICE_ACCESS_REQUEST_UNAVAILABLE = "device_access_request_unavailable"
@@ -21633,6 +21865,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val FIELD_TRIM_COUNT_SINCE_STOP = "trim_count_since_stop"
         const val FIELD_MAX_TRIM_LEVEL_SINCE_STOP = "max_trim_level_since_stop"
         const val FIELD_SELECTED_IS_HOME = "selected_is_home"
+        const val FIELD_RECREATED = "recreated"
+        const val FIELD_SEEDED_FROM_PROCESS_CACHE =
+            "seeded_from_process_cache"
+        const val FIELD_INITIAL_LOAD_MILLISECONDS = "initial_load_ms"
+        const val FIELD_CHANGE_MASK = "change_mask"
+        const val FIELD_RENDERED = "rendered"
+        const val FIELD_FINGERPRINTS_KNOWN = "fingerprints_known"
         const val FIELD_TRIM_LEVEL = "trim_level"
         const val FIELD_TRIM_ACTION = "trim_action"
         const val FIELD_ACTIVITY_STARTED = "activity_started"
