@@ -785,6 +785,9 @@ internal class DikcizAutomationControlPlane(
         if (command.type == DikcizVerifiedAction.TYPE) {
             return verifiedAction(command, actor)
         }
+        if (command.type == DikcizSequence.TYPE) {
+            return sequence(command, actor)
+        }
         val result = if (target.requiresMainThread(command)) {
             // Main-thread hop propagates the originating actor unchanged.
             callOnMain {
@@ -805,6 +808,98 @@ internal class DikcizAutomationControlPlane(
      * polling. No presence/in-hand gate applies (removed in
      * 0.53); inner input commands run under grant/policy checks.
      */
+
+    /**
+     * Sequence (0.59): execute allowlisted steps locally with
+     * per-step delays, one round trip total. All steps are
+     * pre-checked under the originating actor before the first
+     * executes; each step then dispatches through the full pipeline
+     * with its own execution identity, exactly like verifiedAction's
+     * inner dispatch. Per-step results are slim acks.
+     */
+    private fun sequence(
+        command: DikcizAutomationCommand,
+        actor: DikcizActor,
+    ): JSONObject {
+        val steps = DikcizSequence.parse(command.request)
+        val continueOnError = command.request.optBoolean("continueOnError")
+        val executionIds = steps.map { step ->
+            val id = DikcizActorPipeline.newExecutionId()
+            DikcizActorPipeline.requireCommand(
+                actor, step.type, step.request,
+                recordAudit = false, policyMode = DikcizPolicy.Mode.PRECHECK,
+                executionId = id,
+            )
+            id
+        }
+        val startedAt = SystemClock.elapsedRealtime()
+        val results = org.json.JSONArray()
+        var completed = 0
+        var failedIndex = -1
+        for ((index, step) in steps.withIndex()) {
+            if (step.delayMilliseconds > 0) {
+                try {
+                    Thread.sleep(step.delayMilliseconds.toLong())
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw DikcizAutomationRequestException(
+                        ERROR_TIMEOUT, "Sequence was interrupted",
+                    )
+                }
+            }
+            command.access?.requireCurrent()
+            val stepStarted = SystemClock.elapsedRealtime()
+            val innerRaw = JSONObject(step.request.toString())
+                .put(KEY_REQUEST_ID, UUID.randomUUID().toString())
+                .put(KEY_TYPE, step.type)
+            try {
+                val envelope = JSONObject(
+                    handleVerifiedCommand(
+                        innerRaw,
+                        innerRaw.getString(KEY_REQUEST_ID),
+                        authorization = null,
+                        readOnly = false,
+                        remote = command.access != null,
+                        verifiedAccess = command.access,
+                        actor = actor,
+                        executionId = executionIds[index],
+                    ),
+                )
+                val result = envelope.optJSONObject(KEY_RESULT) ?: JSONObject()
+                results.put(
+                    JSONObject()
+                        .put("index", index)
+                        .put("type", step.type)
+                        .put("ok", true)
+                        .put("elapsedMilliseconds",
+                            SystemClock.elapsedRealtime() - stepStarted)
+                        .put("ack", DikcizSlimAck.slim(result)),
+                )
+                completed++
+            } catch (exception: DikcizAutomationRequestException) {
+                results.put(
+                    JSONObject()
+                        .put("index", index)
+                        .put("type", step.type)
+                        .put("ok", false)
+                        .put("error", exception.code)
+                        .put("message", exception.message.orEmpty())
+                        .put("elapsedMilliseconds",
+                            SystemClock.elapsedRealtime() - stepStarted),
+                )
+                if (failedIndex < 0) failedIndex = index
+                if (!continueOnError) break
+            }
+        }
+        return JSONObject()
+            .put("ok", failedIndex < 0)
+            .put("steps", steps.size)
+            .put("completed", completed)
+            .put("failedIndex", failedIndex)
+            .put("elapsedMilliseconds", SystemClock.elapsedRealtime() - startedAt)
+            .put("results", results)
+    }
+
     private fun verifiedAction(
         command: DikcizAutomationCommand,
         actor: DikcizActor,
@@ -1293,6 +1388,7 @@ internal class DikcizAutomationControlPlane(
 
             TYPE_SELECT_PAGE -> request.requireBoundedString(KEY_PAGE_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
             DikcizVerifiedAction.TYPE -> DikcizVerifiedAction.validate(request)
+            DikcizSequence.TYPE -> DikcizSequence.validate(request)
             DikcizLayoutApply.TYPE -> DikcizLayoutApply.validate(request)
             TYPE_ADD_WIDGET -> validateAddWidget(request)
             TYPE_PAGE_MANAGE -> validatePageManage(request)
@@ -2450,6 +2546,9 @@ internal class DikcizAutomationControlPlane(
                 KEY_REQUEST_ID, KEY_TYPE, "operations",
                 "expectedConfigRevision",
             ),
+            DikcizSequence.TYPE to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, "steps",
+            ),
             TYPE_FRECENCY_UPDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH),
             TYPE_GESTURES_UPDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH),
             TYPE_SEARCH_PROVIDERS_UPDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH),
@@ -2601,6 +2700,9 @@ internal class DikcizAutomationControlPlane(
             DikcizLayoutApply.TYPE to setOf(
                 KEY_REQUEST_ID, KEY_TYPE, "operations",
                 "expectedConfigRevision", "dryRun",
+            ),
+            DikcizSequence.TYPE to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, "steps", "continueOnError",
             ),
         ) + (DikcizFileCommands.FIELDS + DikcizNativeCommands.FIELDS).mapValues { (_, fields) -> fields + setOf(KEY_REQUEST_ID, KEY_TYPE) }
         val REMOTE_AUTH_COMMAND_TYPES = setOf(

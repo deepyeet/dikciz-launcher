@@ -448,6 +448,8 @@ internal class DikcizMcpControlPlane(
         val params = message.requireObject(KEY_PARAMS)
         val stop = normalizeToolName(params.getString(KEY_NAME)) == TOOL_SHELL_STREAM_STOP
         val rawArguments = params.optJSONObject(KEY_ARGUMENTS) ?: JSONObject()
+        val slimAck = rawArguments.optBoolean(DikcizSlimAck.KEY_ACK)
+        rawArguments.remove(DikcizSlimAck.KEY_ACK)
         val sessionID = request.headers[HEADER_MCP_SESSION_ID]
         val owner = if (sessionID != null) MCP_STREAM_OWNER_PREFIX + sessionID
             else HTTP_STREAM_OWNER_PREFIX + (request.headers[HEADER_AUTHORIZATION] ?: HTTP_ANONYMOUS_OWNER)
@@ -641,7 +643,7 @@ internal class DikcizMcpControlPlane(
             }
             val result = response.getJSONObject(DikcizAutomationControlPlane.KEY_RESULT)
             logger.debug(EVENT_MCP_TOOL_COMPLETED, mapOf(FIELD_TOOL_NAME to toolName))
-            return toolSuccess(result)
+            return toolSuccess(if (slimAck) DikcizSlimAck.slim(result) else result)
         } catch (exception: DikcizAutomationRequestException) {
             logger.warn(
                 EVENT_MCP_TOOL_REJECTED,
@@ -1176,6 +1178,13 @@ internal class DikcizMcpControlPlane(
                 }
             }
             properties.put(
+                DikcizSlimAck.KEY_ACK,
+                JSONObject()
+                    .put(KEY_TYPE, "boolean")
+                    .put(KEY_DESCRIPTION, "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.")
+                    .put(KEY_SCHEMA_DEFAULT, false),
+            )
+            properties.put(
                 DikcizPermissionRequests.KEY_AUTO_REQUEST,
                 JSONObject()
                     .put(KEY_TYPE, "boolean")
@@ -1679,6 +1688,9 @@ internal class DikcizMcpControlPlane(
             DikcizLayoutApply.TYPE to setOf(
                 "operations", "expectedConfigRevision", "dryRun",
             ),
+            DikcizSequence.TYPE to setOf(
+                "steps", "continueOnError",
+            ),
         ) + DikcizFileCommands.FIELDS + DikcizNativeCommands.FIELDS
         val TOOL_COMMANDS = mapOf(
             DikcizPermissionRequests.TOOL_REQUEST to DikcizPermissionRequests.TYPE_REQUEST,
@@ -1757,6 +1769,7 @@ internal class DikcizMcpControlPlane(
             "frecency_config_validate" to DikcizAutomationControlPlane.TYPE_CONFIG_VALIDATE,
             "frecency_verified_action" to DikcizVerifiedAction.TYPE,
             "frecency_layout_apply" to DikcizLayoutApply.TYPE,
+            "frecency_sequence" to DikcizSequence.TYPE,
         ) + DikcizFileCommands.TOOLS + DikcizNativeCommands.TOOLS
         private val FILE_FIELD_DESCRIPTIONS = mapOf(
             DikcizFileCommands.KEY_PATH to "Absolute filesystem path, using Android permissions granted to Frecency.",
@@ -1815,6 +1828,15 @@ internal class DikcizMcpControlPlane(
                     ToolArgument("operations", "Layout operation objects, each {op, ...fields of the equivalent single command}.", SCHEMA_TYPE_ARRAY, true, items = JSONObject().put(KEY_TYPE, SCHEMA_TYPE_OBJECT), itemCount = 1..64),
                     ToolArgument("expectedConfigRevision", "Mandatory CAS: structural configRevision the batch was planned against.", SCHEMA_TYPE_STRING, true, maximumLength = 128),
                     ToolArgument("dryRun", "Preview only: return diff, write nothing. Defaults to false.", SCHEMA_TYPE_BOOLEAN, false),
+                ),
+                false,
+            ),
+            ToolDefinition(
+                "frecency_sequence", "Run a Frecency step sequence on-phone",
+                "Execute 1 to 64 allowlisted steps locally on the phone in one round trip, each step {type, request, delayMs?} with delayMs 0..10000 before that step (total delay capped at 60000). Inner types: selectPage, tap, longPress, setText, scrollBy, scrollTo, launchApp, appAction launch/appInfo, pageManage, widgetManage, addWidget, gridSet, widgetMove, widgetResize, themeApply, layoutApply, accessibilityAction, accessibilityGlobalAction, accessibilityGesture, notificationManage. Every step is grant/policy pre-checked under your actor before the first executes, then dispatched through the full pipeline with its own execution identity. Stops at the first failure unless continueOnError is true. Returns one compact result with a slim ack per step. Needs explicit command.sequence plus each inner command grant; no bundle includes it.",
+                listOf(
+                    ToolArgument("steps", "Step objects: {type, request, delayMs?}.", SCHEMA_TYPE_ARRAY, true, items = JSONObject().put(KEY_TYPE, SCHEMA_TYPE_OBJECT), itemCount = 1..64),
+                    ToolArgument("continueOnError", "Continue past a failed step. Defaults to false.", SCHEMA_TYPE_BOOLEAN, false),
                 ),
                 false,
             ),

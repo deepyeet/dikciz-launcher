@@ -117,6 +117,7 @@ internal object DikcizCapabilities {
             listOf("contentQuery", "contentWrite", "contentBatch", "nativeDataStatus"),
         ),
         Feature("actions.verified", listOf("verifiedAction")),
+        Feature("actions.sequence", listOf("sequence")),
         Feature(
             "launcher.layoutBatch", listOf("layoutApply"),
             listOf("sharedStorage"),

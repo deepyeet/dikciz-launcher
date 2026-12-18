@@ -429,6 +429,7 @@ internal object DikcizCommandRegistry {
         cell("undoList", "", "CONFIG", "commandUndo", false, true, true, "standard", "standard", "config"),
         cell("undoPreview", "", "CONFIG", "commandUndo", false, true, true, "standard", "standard", "config"),
         cell("verifiedAction", "", "WRAPPER", "commandVerifiedAction", false, false, false, "standard", "standard", "wrapper"),
+        cell("sequence", "", "WRAPPER", "commandSequence", false, false, false, "standard", "standard", "wrapper"),
         cell("waitFor", "", "UI_CONTROL", "commandUiControl", false, true, true, "standard", "standard", "ui_control"),
         cell("usageAnalytics", "includeHidden=false", "DATA_READ.usage", "commandFrecencyRead", false, false, true, "standard", "standard", "dataRead"),
         cell("usageAnalytics", "includeHidden=<absent>", "DATA_READ.usage", "commandFrecencyRead", false, false, true, "standard", "standard", "dataRead"),

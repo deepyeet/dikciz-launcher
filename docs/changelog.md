@@ -7,6 +7,25 @@ nav_order: 10
 
 # Changelog
 
+## [0.59.0] - 2026-12-18
+
+### Added
+
+- Speed tranche: server-side slim acks and phone-side sequences.
+  Any MCP tool accepts `"_ack": true` (stripped before dispatch)
+  and returns a compact acknowledgement (ok, scalar fields, nested
+  key names, full-result byte size) instead of full state;
+  selectPage full state was measured at 43,680 bytes. Default
+  behavior unchanged.
+- New `frecency_sequence` tool (191 tools): 1-64 allowlisted steps
+  {type, request, delayMs} execute locally on-phone in one round
+  trip with per-step delays (total capped at 60s), each step
+  grant/policy pre-checked before the first executes and then
+  dispatched through the full actor pipeline; one compact result
+  with a slim ack per step. Needs explicit command.sequence plus
+  each inner command grant; shell/config/token/intent/nested
+  wrappers excluded by construction.
+
 ## [0.58.0] - 2026-12-18
 
 ### Added

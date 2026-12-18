@@ -195,6 +195,7 @@ internal enum class DikcizAutomationActionCapability(
     // every existing launcher script to atomic batches (0.42.1 review).
     // Per-operation grants are still re-checked at execution.
     CommandVerifiedAction("commandVerifiedAction"),
+    CommandSequence("commandSequence"),
     CommandLayoutApply("commandLayoutApply"),
     // Change-feed journal reads for scripts: commandAudit is the
     // legacy-epoch journal grant and never sees T2 feed types;
