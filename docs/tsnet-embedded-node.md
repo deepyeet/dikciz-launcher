@@ -186,3 +186,26 @@ them via `tagOwners`), or enrollment is rejected by the control plane.
 - Tailscale is BSD-3-Clause; the `.so` statically links its dependency
   graph, whose notices must ship in the APK before a public release
   carries the node (see dependency-licenses doc).
+
+## Certificate state and diagnostics (0.50.5)
+
+TLS certificate failures are no longer silent. The Go node
+captures its log output into a bounded ring (200 lines, auth URLs
+stripped before storage) and pins certificate lines so they
+survive ring churn. Status reports `certReady`, `certError`,
+`certErrorAt`, `certAttempts`, `prewarmState`, handshake error
+count/last error, and the redacted log tail. `healthy` in
+diagnostics requires running and `certReady`; a node that is
+running without a certificate is not healthy. Certificate
+prewarm retries with backoff and honors rate-limit responses
+(15-minute delay). The TLS handshake deadline (75 s) exceeds the
+certificate-fetch budget, bare-label SNI is expanded by the
+embedded node's own GetCertificate, and wrong-SNI rejections do
+not pollute `certError`. Certificates live under
+`filesDir/tsnet/certs` (app-private, writable). If `certError`
+shows ACME/control-plane fetch failures while the node otherwise
+runs, check phone VPN split-tunnel exclusion for the app: ACME
+egress through a VPN tunnel that excludes or reroutes the app is
+the leading cause of silent certificate failure. The settings
+Diagnostics page surfaces cert state, `lastError`, and logs
+in-process; the `authURL` is never shown there or over MCP.

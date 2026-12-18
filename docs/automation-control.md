@@ -741,3 +741,69 @@ reaffirmation (dormant grants). Owner `capabilities` carries the
 `health` block and, for owner-over-network callers, a scoped-token
 hint. See [Lifecycle](lifecycle.md); the command reference lists
 the exact schemas.
+
+## Settings and diagnostics commands (0.50.5)
+
+Sixteen command types (352 MCP tools) add typed settings and
+diagnostics. Settings: `loggingGet`/`loggingSet`,
+`limitsGet`/`limitsSet`, `appearanceGet`/`appearanceSet`
+(`scope`: `widgetDefault`, `background`, `themeFile`),
+`scriptManage` (`create`, `update`, `delete`, `enable`,
+`setSource`), `scriptAuthorityManage` (`policyUpsert`,
+`policyDelete`, `subscriptionUpsert`, `subscriptionDelete`),
+`controlPortsGet`/`controlPortsSet`, and `tsnetSet`.
+Diagnostics: `launcherLogsTail`, `crashLogs`, `tsnetStatus`,
+`listenerStatus`, and `diagnosticsBundle`.
+
+Authority split. `limitsSet`, `controlPortsSet`, `tsnetSet`, and
+`scriptAuthorityManage` are sensitive owner-only rows: effective
+owner UI or owner token only, explicit scoped grants are inert,
+and they are in no bundle. `controlPortsGet` is non-sensitive and
+never returns a file path; `controlPortsSet` has no listen-address
+field (the address is phone-only) and schedules a listener restart
+after the response. `tsnetSet` has no auth-key field; enabling an
+unenrolled node is phone-only, and enabled/hostname/tags changes
+on an enrolled node are sensitive owner-only. `appearanceSet` with
+`scope: themeFile` is refused (no undo pre-image exists for theme
+files); `appearanceGet`/`appearanceSet` for `themeFile` pass only
+with an explicit grant, never via a bundle. `loggingSet` enforces
+hard caps (retention 1-90 days, total bytes 64 KiB-128 MiB,
+script-error notification interval 10 s-1 h); `limitsSet` enforces
+per-field hard caps. All settings writes go through whole-config
+validation, CAS (`expectedConfigRevision`), and the undo journal.
+
+Bundles (new IDs only; existing bundles gain nothing):
+`launcher.read.v5` adds `loggingGet`, `limitsGet`,
+`appearanceGet`, and `controlPortsGet` to the read surface;
+`launcher.edit.v6` adds those reads plus `loggingSet` and
+`appearanceSet` (non-themeFile scopes); `diagnostics.read` grants
+the five diagnostics tools. `scriptManage` is explicit-grant or
+script-bucket only, in no bundle.
+
+Classified patch updates (`bridgesUpdate`, `privilegedUpdate`,
+`dataSurfaceUpdate`, `lifecycleUpdate`) derive their field class
+server-side from the patch keys: every key is classified admin or
+enrolment, unknown keys deny, and a client-supplied `fieldClass`
+claim that disagrees denies. An absent claim is accepted for
+admin-class patches only. Enrolment-class patches (second gates,
+confirmations, reaffirmations, resets, Tasker secret rotation,
+bridge/accessibility/notification/content enrolments) are
+phone-only: direct owner UI only, nested job/playbook wrappers
+deny, checked in the actor pipeline before the owner branch.
+`policyUpdate` has no field-class fragmentation; the emergency
+toggle is sensitive admin (owner token allowed, scoped denied).
+Audit digests record field names only for patch/record/subscription/
+policy bodies.
+
+Diagnostics never returns the tsnet `authURL`. `tsnetStatus` is
+the single tsnet status tool; `healthy` requires running and a
+ready certificate. `diagnosticsBundle` re-runs policy per
+component and lists denied or unrequested components in
+`omitted[]` with a reason; it is not safe-mode. All diagnostics
+output passes the shared redactor (auth URLs, signed-URL
+parameters, email/phone, `tskey-`/JWT/bearer credentials,
+absolute paths). Settings dialogs use a back stack: Back returns
+to the parent settings page, Close exits settings; see
+[Settings back navigation](settings-back-navigation.md). The
+in-settings Diagnostics page (Settings root, Diagnostics) shows
+the same redacted bundle in-process with copy/share.

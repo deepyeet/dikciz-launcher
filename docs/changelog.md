@@ -7,6 +7,27 @@ nav_order: 10
 
 # Changelog
 
+## [0.50.5] - 2026-12-18
+
+### Added
+
+- Settings and diagnostics tranche (352 tools). Typed settings
+  commands for logging, limits, appearance, scripts, script
+  authority (owner-only split), control ports, and tsnet;
+  diagnostics commands for launcher logs, crash logs, tsnet
+  status, listener status, and a policy-checked redacted bundle.
+  New bundles `launcher.read.v5`, `launcher.edit.v6`, and
+  `diagnostics.read`; existing bundles gain nothing. Classified
+  patch updates derive field class server-side (unknown keys
+  deny, enrolment class phone-only including nested wrappers).
+  In-settings Diagnostics page with copy/share of the redacted
+  bundle, and a settings back stack (Back returns to the parent
+  page, Close exits). Tsnet certificate failures are surfaced
+  (`certReady`/`certError`/prewarm state/log ring); healthy
+  requires a ready certificate. See
+  [Automation control](automation-control.md) and
+  [Settings back navigation](settings-back-navigation.md).
+
 ## [0.50.3] - 2026-12-18
 
 ### Fixed

@@ -615,3 +615,21 @@ versioned manifest at the owner-configured target; applying one
 preserves destination auth/ports/private state and leaves synced
 executable config inactive unless the owner activates it. See
 [Lifecycle](lifecycle.md).
+
+## Settings command contract (0.50.5)
+
+`logging`, `limits`, widget-default style, background, scripts,
+automation policies, and event subscriptions are editable through
+typed commands (`loggingSet`, `limitsSet`, `appearanceSet`,
+`scriptManage`, `scriptAuthorityManage`) with the same whole-
+document validation, revision CAS, and undo journal as file
+edits. Hard caps apply on the command path even where the file
+format allows more: logging retention 1-90 days and 64 KiB-128 MiB
+total; limits fields are individually capped (for example
+`maxPages` 1-256, `maxConfigBytes` 1 KiB-8 MiB). Theme files are
+read-only over commands (`appearanceGet` with `scope: themeFile`,
+explicit grant only); writes are refused because no undo
+pre-image exists. Script source is syntax-checked on
+`scriptManage` create/setSource and never echoed back. Deleting a
+script or policy that automation subscriptions still reference is
+refused.
