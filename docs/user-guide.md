@@ -138,7 +138,7 @@ Moving a shortcut keeps the other widgets running. Moving or resizing an HTML wi
 
 Hold one app shortcut over another until the target grows and you feel a vibration, then release to make an app group. Passing across an icon briefly keeps the shortcuts separate. Tap a group to open a panel anchored to its tile. Tap an app to launch it. Tap outside the panel or press Back to close it. Use **Edit** to change its name or apps. Hold a member and drag it beyond the group onto an empty home cell. The group clears out of the way as you drag. Once the group clears, keep dragging to an empty home cell. Dropping onto an occupied cell leaves everything in place. Hold and release a member for **Move to page** or **Remove**. A group with one member becomes a normal shortcut again.
 
-Prefer to let chat sort the apps? In a writable conversation, ask it to put your installed travel apps in a folder on main Home. It can look up Android components and [create the populated folder in one call](automation-control.md#placement-commands). Open the folder to check which apps it picked.
+Prefer to let an external agent sort the apps? Through MCP it can look up Android components and [create the populated folder in one call](automation-control.md#placement-commands). Open the folder to check which apps it picked.
 
 ![App group](images/user-guide/10-app-group.png)
 

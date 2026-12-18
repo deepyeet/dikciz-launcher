@@ -1,6 +1,6 @@
 ---
 title: "Screens and guided workflows"
-description: "Find illustrated Frecency menus, editors, dialogs and recovery flows for apps, chat providers, tokens, backups and Android access."
+description: "Find illustrated Frecency menus, editors, dialogs and recovery flows for apps, tokens, backups and Android access."
 permalink: /screens/
 nav_order: 2
 parent: "Tutorial"
@@ -230,7 +230,7 @@ In Scan, choose one or more local images through Android's document picker. Read
 
 ## Reset the home
 
-Open Settings and choose Reset Frecency home. Read the confirmation before continuing. Cancel leaves the current home intact. Reset changes the bundled home configuration; it does not grant Android permissions or erase chat history. Export app source and preserve any data you need separately.
+Open Settings and choose Reset Frecency home. Read the confirmation before continuing. Cancel leaves the current home intact. Reset changes the bundled home configuration; it does not grant Android permissions. Export app source and preserve any data you need separately.
 
 <details>
 <summary>View the screens</summary>

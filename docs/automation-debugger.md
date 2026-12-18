@@ -67,6 +67,6 @@ Traces link dispatched events, synchronous script/app handlers, returned script 
 
 Records contain `id`, `traceId`, `parentId`, `kind`, `name`, `sourceRevision`, `startedAt`, `finishedAt`, `trigger`, `outcome` and `code`. Times are Unix milliseconds. A zero `finishedAt` means completion was not observed. Simulations allow up to 100 intercepted commands and 256 KiB of output.
 
-Remote clients need explicit operation grants. Event-payload and simulation grants can disclose every retained event source and current source/state-derived values, subject to Android access. Simulation remains read-only because it intercepts all effects. Instruction management is mutating and remains hidden and blocked in read-only chat.
+Remote clients need explicit operation grants. Event-payload and simulation grants can disclose every retained event source and current source/state-derived values, subject to Android access. Simulation remains read-only because it intercepts all effects. Instruction management is mutating and remains hidden and blocked for read-only actors.
 
 Read the built-in `dikciz-debug-automation` skill through `assistantLibrary` for the assistant's diagnostic procedure. The [instruction manager](assistant-library.md#manage-instructions-on-the-phone) teaches self-authoring; the [command reference](command-reference.md) contains the installed input schemas.

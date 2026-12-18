@@ -56,7 +56,7 @@ Release packages use `eu.psyb0t.dikciz.launcher`; debug packages use `eu.psyb0t.
 
 ## Bundled widgets and scripts
 
-Add a widget from the picker, then edit its HTML, CSS, JavaScript and state. The [bundled catalog](https://psyb0t.github.io/dikciz-launcher/starter-home/#complete-bundled-widget-catalog) lists the eight bundled templates.
+Add a widget from the picker, then edit its HTML, CSS, JavaScript and state. The [bundled catalog](https://psyb0t.github.io/dikciz-launcher/starter-home/#complete-bundled-widget-catalog) lists the fourteen bundled templates.
 
 Two Lua scripts cover low-battery and charge-ready reminders. They start disabled. [See setup and triggers](https://psyb0t.github.io/dikciz-launcher/starter-home/#optional-lua-utilities).
 
@@ -117,7 +117,7 @@ Phone tools cover contacts, SMS, call history, calendars, notifications, locatio
 
 Browse events and test rules in **Frecency > Automation debugger**. Open **Settings > Activity & resources** for command history, resource usage and controls to pause background work. [Debugger guide](https://psyb0t.github.io/dikciz-launcher/automation-debugger/) · [Activity guide](https://psyb0t.github.io/dikciz-launcher/operations/).
 
-[Encrypted backups](https://psyb0t.github.io/dikciz-launcher/backups/) can save Home, scripts, apps, assistant instructions and chat history. Preview the data before restoring it.
+[Encrypted backups](https://psyb0t.github.io/dikciz-launcher/backups/) can save Home, scripts, apps and assistant instructions. Preview the data before restoring it.
 
 ## Logs and failure reporting
 

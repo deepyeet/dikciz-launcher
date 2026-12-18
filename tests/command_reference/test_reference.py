@@ -23,6 +23,23 @@ def test_complete_schema_and_order():
     assert "2 discovered MCP tools" in output
 
 
+def test_render_is_canonical_under_discovery_key_order():
+    first = tool("alpha")
+    reordered = json.loads(json.dumps(first, sort_keys=True))
+    # Reverse every object key order, as a differently-ordered
+    # discovery capture would present it.
+    def reversed_keys(value):
+        if isinstance(value, dict):
+            return {key: reversed_keys(value[key]) for key in reversed(list(value))}
+        if isinstance(value, list):
+            return [reversed_keys(item) for item in value]
+        return value
+
+    assert REFERENCE.render({"tools": [reversed_keys(first)]}) == REFERENCE.render(
+        {"tools": [reordered]}
+    )
+
+
 @pytest.mark.parametrize("document", [{}, {"tools": []}, {"tools": [tool("same"), tool("same")]}, {"tools": [tool("bad name")]}, {"tools": [{"name": "missing"}]}, {"tools": [1]}])
 def test_reject_invalid_discovery(document):
     with pytest.raises(ValueError):

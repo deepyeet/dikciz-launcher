@@ -154,7 +154,7 @@ def main():
     module.configure_logging(ROOT / ".testing/search-corpus-generation.log")
     try:
         documents = build()
-        rendered = json.dumps(documents, ensure_ascii=False, indent=2) + "\n"
+        rendered = json.dumps(documents, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
         if args.check:
             if not OUTPUT.exists() or OUTPUT.read_text() != rendered:
                 raise ValueError("Search corpus is stale; run make dikciz-search-docs")

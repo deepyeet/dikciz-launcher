@@ -1,6 +1,6 @@
 ---
 title: "Tutorial"
-description: "Install Frecency and follow illustrated exercises for home editing, AI chat, remote commands, event scripts, hardware and Android SDK discovery."
+description: "Install Frecency and follow illustrated exercises for home editing, remote commands, event scripts, hardware and Android SDK discovery."
 permalink: /tutorial/
 nav_order: 2
 has_children: true
@@ -12,7 +12,7 @@ Start with the APK and a home screen you can take apart. You'll edit a widget, w
 
 The examples inspect state and use a local custom-event pipeline. Messaging, calls, recordings and device changes have separate opt-in exercises. Exact accepted fields belong to the installed tool schemas and the [command reference](command-reference.md).
 
-Screenshots use a private Android emulator. The starter, native menus, custom apps, provider forms, templates and command-result illustrations were captured from the current development build. The populated starter uses a configured London location, live weather, sample calendar entries and an emulator recording. Chat replies and model lists use a local demonstration API with example model names; the native chat, database and phone tools are real. Provider forms also show the built-in OpenAI and Anthropic host templates. Command-result screens use a temporary HTML inspector to display actual API responses. Click an image for the full capture.
+Screenshots use a private Android emulator. The starter, native menus, custom apps, templates and command-result illustrations were captured from the current development build. The populated starter uses a configured London location, live weather, sample calendar entries and an emulator recording. Command-result screens use a temporary HTML inspector to display actual API responses. Click an image for the full capture.
 
 For menus, forms and recovery dialogs, use [Screens and guided workflows](screens.md). It includes app Recents, bundle editing, conversation management, provider/model setup, access tokens, backups and companion forms.
 
@@ -34,7 +34,7 @@ For menus, forms and recovery dialogs, use [Screens and guided workflows](screen
 
 Download the signed APK from [GitHub Releases](https://github.com/psyb0t/dikciz-launcher/releases/latest). For ongoing updates, add `https://github.com/psyb0t/dikciz-launcher` to [Obtainium](https://github.com/ImranR98/Obtainium). Open Frecency, choose it as the Android Home app, tap **Grant file access**, allow the requested shared-storage access and return.
 
-Frecency creates `/sdcard/Dikciz/`. The public home is editable files: root configuration, pages, widget documents and state, scripts, automation policies, libraries, themes and logs. Chat history and provider keys live separately in private app storage.
+Frecency creates `/sdcard/Dikciz/`. The public home is editable files: root configuration, pages, widget documents and state, scripts, automation policies, libraries, themes and logs.
 
 Open **Settings**, **Automation**, **Set up full device access**. This is a screen you can return to after Android opens another settings screen. Grant the capabilities you intend to use. For cross-app reading and control, enable **Frecency cross-app automation** in Android Accessibility settings. For most-used app ranking, allow usage access. Location, contacts, notifications, camera and microphone have their own grants.
 
@@ -339,9 +339,9 @@ Daily UTC JSON Lines logs live under `/sdcard/Dikciz/logs/`. **Settings**, **Con
 
 Valid home/configuration and asset edits reload automatically. Invalid input reports an error rather than making a working configuration proof of a valid new edit. If a widget breaks, edit that document or restore its saved source before resetting the home. APK updates preserve placed custom documents; a new bundled template does not overwrite an old placed copy automatically.
 
-When updating, Frecency reopens if it is default Home or has overlay access. If Android prevents it, tap **Frecency updated** or open the app. Recheck device identity and listeners afterward. A home reset and chat-history deletion are separate operations; back up wanted public files and exports before any reset.
+When updating, Frecency reopens if it is default Home or has overlay access. If Android prevents it, tap **Frecency updated** or open the app. Recheck device identity and listeners afterward. Back up wanted public files and exports before any reset.
 
-Finish an experiment by disabling its scripts and chat event rules, stopping recordings/streams/jobs/effects, unregistering SDK callbacks and restoring settings you changed. Closing a chat panel or leaving a page is not a universal undo.
+Finish an experiment by disabling its scripts and event rules, stopping recordings/streams/jobs/effects, unregistering SDK callbacks and restoring settings you changed. Leaving a page is not a universal undo.
 
 For a specific failure, use the [documentation index](index.md), [command schemas](command-reference.md) and [capability coverage](capability-coverage.md). Report the installed version, operation, exact structured error and relevant redacted log lines.
 
@@ -404,7 +404,7 @@ The optional [Vehicle console](device-connections.md#vehicle-document) adds a pa
 
 ## Inspect activity and preserve a setup
 
-Use Settings, Activity & resources to inspect callers, failures and resource measurements. Pause a script, HTML widget or chat event rule there. Create an encrypted backup, preview its counts and confirm the exact archive before replacing home, apps, assistant instructions and chat history. Imported pending or claimed app timers require review and explicit re-arming. See [the guide](backups.md).
+Use Settings, Activity & resources to inspect callers, failures and resource measurements. Pause a script, HTML widget or event rule there. Create an encrypted backup, preview its counts and confirm the exact archive before replacing home, apps and assistant instructions. Imported pending or claimed app timers require review and explicit re-arming. See [the guide](backups.md).
 
 ## Companion workflows
 

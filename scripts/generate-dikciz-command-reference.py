@@ -56,9 +56,9 @@ def parameter_table(schema):
             if key in field
         }
         if constraints:
-            description += " " + json.dumps(constraints, ensure_ascii=False)
+            description += " " + json.dumps(constraints, ensure_ascii=False, sort_keys=True)
         description = description.replace("|", "\\|").replace("\n", " ")
-        default = json.dumps(field["default"]) if "default" in field else "Not declared"
+        default = json.dumps(field["default"], sort_keys=True) if "default" in field else "Not declared"
         rows.append(
             f"| `{name}` | {'Yes' if name in required else 'No'} | `{kind}` | `{default}` | {description} |"
         )
@@ -117,7 +117,7 @@ def render(document):
                 + "\n\n"
                 + binding_reference(tool)
                 + parameter_table(schema),
-                schema=json.dumps(schema, indent=2, ensure_ascii=False),
+                schema=json.dumps(schema, indent=2, ensure_ascii=False, sort_keys=True),
             )
         )
     return (

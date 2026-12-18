@@ -45,7 +45,7 @@ This handler needs an enabled policy allowing `manualTrigger` and actions `patch
 
 `context.request(objectOrJsonString)` synchronously returns the canonical command response as a JavaScript object. `context.requestJson` returns its JSON text. Inspect `type`, errors, permission recovery and the actual operation outcome. Returned actions follow the script policy. These direct commands have the same owner authority as Lua commands and are not restricted by the returned-action allowlist. Enable only trusted code.
 
-Use existing commands for application launch, speech, notifications, files and other Android operations. Use `emitEvent` to invoke other subscribed Lua scripts or rendered HTML widgets. HTTP, WebSocket, MCP and embedded chat manage and trigger the same script records through the existing executor. Remote token grants and chat read-only restrictions still govern those entrypoints.
+Use existing commands for application launch, speech, notifications, files and other Android operations. Use `emitEvent` to invoke other subscribed Lua scripts or rendered HTML widgets. HTTP, WebSocket and MCP manage and trigger the same script records through the existing executor. Remote token grants and read-only actor restrictions still govern those entrypoints.
 
 ## Background lifetime and limits
 

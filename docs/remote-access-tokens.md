@@ -95,7 +95,7 @@ The protected `/sdcard/Dikciz/control/remote-auth.json` record retains the owner
 
 Existing password-only records remain compatible. Token records use an extended version, saved atomically under a shared record lock. Invalid records fail closed. Tokens survive activity recreation and app updates.
 
-The built-in chat, HTML bridge and enabled Lua scripts keep their direct in-process owner bindings. They do not store a bearer token or make a loopback MCP connection. Chat's read-only mode still hides write tools and independently blocks writes in the executor. Remote token grants do not weaken that check.
+The HTML bridge and enabled Lua scripts keep their direct in-process owner bindings. They do not store a bearer token or make a loopback MCP connection. Read-only actors still have write tools hidden and writes independently blocked in the executor. Remote token grants do not weaken that check.
 
 ## Search the complete grant catalog
 

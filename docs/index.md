@@ -35,7 +35,7 @@ Use the [tutorial](tutorial.md) for installation and first steps, or choose a ta
 | Follow short procedures using exact shared commands | [Recipes](recipes.md) |
 | Build apps, scripts and controllers from documented APIs | [Developer manual](developer-manual.md), [JavaScript](javascript-api.md), [Lua](lua-api.md) |
 | Look up every token grant and exact operation/action/resource scope | [Token permission reference](token-permissions.md) |
-| Follow the illustrated setup, chat, scripting and Android-control walkthrough | [Frecency tutorial](tutorial.md) |
+| Follow the illustrated setup, scripting and Android-control walkthrough | [Frecency tutorial](tutorial.md) |
 | Find a screen, dialog, menu or recovery step | [Screens and guided workflows](screens.md) |
 | Discover and invoke public SDK overloads, handles and callbacks | [Android SDK bridge](android-sdk.md) |
 | Install, choose Home, navigate, edit pages/widgets, manage apps and scripts | [Illustrated user guide](user-guide.md) |

@@ -42,7 +42,7 @@ An attached SOS countdown appears as `snapshot.screen: "sosWarning"`, with stabl
 
 ## Offline search
 
-`searchQuery`, `searchRead`, `searchCollections` and `searchIndex` expose the shared persistent SQLite index. Search the protected documentation and installed-tool collections, or explicitly index owner data in separate collections. MCP uses the corresponding `dikciz_search_*` tools. HTML, Lua and embedded chat use the same execution and read-only checks. See [search, ranking, aliases and limits](search.md).
+`searchQuery`, `searchRead`, `searchCollections` and `searchIndex` expose the shared persistent SQLite index. Search the protected documentation and installed-tool collections, or explicitly index owner data in separate collections. MCP uses the corresponding `dikciz_search_*` tools. HTML, Lua and JavaScript use the same execution and read-only checks. See [search, ranking, aliases and limits](search.md).
 
 ## Direct Android data
 
@@ -165,7 +165,7 @@ The public `logging` object controls the minimum level and retention. Native **S
 
 Remote access starts open for deliberate local forwarding. On the phone, open **Settings**, then **Automation**, then **Configure remote bearer authentication** to set a password. The phone can replace it without the old password. Revoke any access tokens before clearing or disabling authentication. The public record stores a bcrypt verifier and enabled state at `/sdcard/Dikciz/control/remote-auth.json`, never the plaintext password.
 
-Create named credentials with per-token grants through **Manage access tokens**. See [remote access tokens](remote-access-tokens.md) for grant selection, native management, API arguments, revocation and discovery filtering. The built-in chat keeps its direct owner binding and independent read-only checks.
+Create named credentials with per-token grants through **Manage access tokens**. See [remote access tokens](remote-access-tokens.md) for grant selection, native management, API arguments, revocation and discovery filtering. Local owner bindings keep their direct owner access; read-only actors are restricted independently.
 
 When enabled, WebSocket upgrades and HTTP/MCP requests need:
 
@@ -637,7 +637,7 @@ HTML receives `dikciz-visibility` with `{visible}` when its native page or windo
 
 [Shell sessions](shell-sessions.md) provide incremental output through every ordinary binding, including HTML and Lua, with reconnectable cursor reads and explicit history gaps. [Speech models](speech-models.md), [audio sessions](audio-playback.md), [durable jobs](command-jobs.md), [notification management](notification-management.md) and [peripheral guides](index.md) describe the additional procedures. JSON state patches preserve nullable API results using the same saved-state format.
 
-Embedded chat supports per-conversation `settings:{"readOnly":true}`. Discovery hides mutating tools and the trusted executor flag blocks direct writes and permission prompts with `read_only_violation`. Tool arguments cannot disable it. Chat history and logs still save; other owner entrypoints retain their configured access. See the embedded chat guide for the full contract.
+Read-only actors (for example a read-only custom app or SOS preview) hide mutating tools in discovery, and the trusted executor flag blocks direct writes and permission prompts with `read_only_violation`. Tool arguments cannot disable it; other owner entrypoints retain their configured access.
 
 
 ## Activity and recoverable automation

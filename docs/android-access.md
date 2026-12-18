@@ -77,4 +77,4 @@ Enabling a Lua script or installing trusted HTML gives its command binding owner
 
 Frecency does not expose every Android SDK method. Ordinary permissions do not grant cellular call-audio capture/injection, silent grants, arbitrary private databases or protected system settings. Camera/microphone privacy controls remain active. A stopped app cannot revive itself over its absent listener; fastboot/bootloader modes run outside the Android process. The [coverage table](capability-coverage.md) lists remaining implementations separately from platform restrictions.
 
-[Named access tokens](remote-access-tokens.md) restrict remote clients before Android access checks. Grants are separate from Android permissions and from local chat read-only mode. Shell, SDK and scripting authority require owner access because they can bypass narrower data grants.
+[Named access tokens](remote-access-tokens.md) restrict remote clients before Android access checks. Grants are separate from Android permissions and from read-only actor restrictions. Shell, SDK and scripting authority require owner access because they can bypass narrower data grants.

@@ -8,7 +8,7 @@ parent: "Remote control"
 
 # Offline search
 
-Forgot the name of a tool? Search for what you're trying to do. Chat, HTTP, WebSocket, MCP, HTML and Lua all search the same SQLite index on the phone. It works offline, even if you've never downloaded a model or set an API key.
+Forgot the name of a tool? Search for what you're trying to do. HTTP, WebSocket, MCP, HTML and Lua all search the same SQLite index on the phone. It works offline, with no model download or API key.
 
 ## Collections
 
@@ -20,7 +20,7 @@ Forgot the name of a tool? Search for what you're trying to do. Chat, HTTP, WebS
 
 The documentation corpus omits the generated command reference, which is represented by live tool schemas, and the changelog. Screenshot gallery markup is omitted. Large sections are split into bounded parts; a part can contain a fragment of a long code example, so fetch adjacent results or the original manual before treating it as a complete script. Short operating recipes remain complete resources.
 
-Collections are separate search scopes. Content is not automatically copied from contacts, messages, chat history or device files. Index data lives in the app's private `local-search.db`, separately from public launcher configuration. Activity recreation and APK updates preserve custom collections; clearing app data or uninstalling removes them. Release and debug packages have separate databases.
+Collections are separate search scopes. Content is not automatically copied from contacts, messages or device files. Index data lives in the app's private `local-search.db`, separately from public launcher configuration. Activity recreation and APK updates preserve custom collections; clearing app data or uninstalling removes them. Release and debug packages have separate databases.
 
 ## Search and read
 
@@ -70,15 +70,15 @@ Send this through `searchIndex` / `dikciz_search_index`. Upsert replaces each su
 
 Use `action:"remove",ids:["device-checklist"]` to delete selected IDs, or `action:"clear"` to remove the collection. Missing IDs are safe to remove repeatedly. `searchCollections` / `dikciz_search_collections` lists collection names and counts using the same limit/offset pagination. Index mutations return `state:"completed"` only after their transaction commits. Capacity failures return `search_capacity_exceeded` and roll back the batch.
 
-## Assistant and access
+## Agents and access
 
-Embedded chat exposes `phone_search` directly. Its required `query` and optional `collection`, `limit` and `offset` are strings. `phone_tools` also uses ranked retrieval; an empty tool query still browses schemas. A returned schema can be used directly with `phone_call`. Agents should search once for the relevant procedure, read the needed section and reuse contracts while the supplied toolCatalogueRevision fingerprint and access context remain current.
+External agents search through `dikciz_search_query` and read sections with `dikciz_search_read`. Search once for the relevant procedure, read the needed section and reuse contracts while the supplied toolCatalogueRevision fingerprint and access context remain current.
 
-Trusted turn access filters writable tool documents before searching or reading them. Returned read-only schemas omit permission-prompt parameters. Forced index writes and permission prompts fail with `read_only_violation`; request arguments cannot relax that access. Read-only search may build its derived local cache, just as chat persists its transcript, but it does not mutate owner collections. External owner clients retain their own access. Documentation can describe write procedures without granting execution rights.
+Trusted turn access filters writable tool documents before searching or reading them. Returned read-only schemas omit permission-prompt parameters. Forced index writes and permission prompts fail with `read_only_violation`; request arguments cannot relax that access. Read-only search may build its derived local cache, but it does not mutate owner collections. External owner clients retain their own access. Documentation can describe write procedures without granting execution rights.
 
 ## Source and verification
 
-The generic `search/LocalSearchIndex.kt` owns SQLite persistence, collection isolation, FTS retrieval, ranking and corrections. `DikcizSearch.kt` adapts it to the shared commands, protected datasets and trusted access. The engine has no documentation, MCP, chat or provider dependency.
+The generic `search/LocalSearchIndex.kt` owns SQLite persistence, collection isolation, FTS retrieval, ranking and corrections. `DikcizSearch.kt` adapts it to the shared commands, protected datasets and trusted access. The engine has no documentation, MCP or provider dependency.
 
 Aliases are reviewed text in [`app/src/dikciz/assets/search/aliases.json`](https://github.com/psyb0t/dikciz-launcher/blob/main/app/src/dikciz/assets/search/aliases.json). `make dikciz-search-docs` deterministically generates the bundled corpus from the current Markdown. Run it after changing documentation or aliases. `make dikciz-search-docs-check` rejects stale assets; normal lint and tooling CI include that check. `make dikciz-search-docs-test` checks generation. Live Android verification uses `make dikciz-test-existing-apk DIKCIZ_TEST_SELECTOR=test_local_search`.
 
