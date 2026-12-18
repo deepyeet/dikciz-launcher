@@ -63,3 +63,50 @@ func TestStatusDoesNotBlockWhileStarting(t *testing.T) {
 		t.Fatalf("Stop during start = %v, want start-in-progress error", err)
 	}
 }
+
+func TestAppendLogStripsAuthURLAndBoundsRing(t *testing.T) {
+	mu.Lock()
+	logRing = nil
+	mu.Unlock()
+	appendLog("login at https://login.tailscale.com/a/secret-token now")
+	appendLog("plain line")
+	mu.Lock()
+	joined := strings.Join(logRing, "\n")
+	mu.Unlock()
+	if strings.Contains(joined, "secret-token") || strings.Contains(joined, "login.tailscale.com") {
+		t.Fatalf("auth URL leaked into log ring: %q", joined)
+	}
+	if !strings.Contains(joined, "[auth-url]") {
+		t.Fatalf("auth URL marker missing: %q", joined)
+	}
+	for i := 0; i < maxLogLines+50; i++ {
+		appendLog("line")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(logRing) != maxLogLines {
+		t.Fatalf("ring len = %d, want %d", len(logRing), maxLogLines)
+	}
+}
+
+func TestRecordCertResult(t *testing.T) {
+	mu.Lock()
+	certReady, certError, certAttempts = false, "", 0
+	mu.Unlock()
+	recordCertResult(errString("cert fetch denied"))
+	mu.Lock()
+	if certReady || certError != "cert fetch denied" || certAttempts != 1 || certErrorAt == 0 {
+		t.Fatalf("after failure: ready=%v err=%q attempts=%d at=%d", certReady, certError, certAttempts, certErrorAt)
+	}
+	mu.Unlock()
+	recordCertResult(nil)
+	mu.Lock()
+	defer mu.Unlock()
+	if !certReady || certError != "" || certAttempts != 2 {
+		t.Fatalf("after success: ready=%v err=%q attempts=%d", certReady, certError, certAttempts)
+	}
+}
+
+type errString string
+
+func (e errString) Error() string { return string(e) }

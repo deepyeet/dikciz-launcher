@@ -14,6 +14,7 @@ package tsnetmobile
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -64,7 +65,75 @@ var (
 	lastErr  string
 	authURL  string
 	hostname string
+
+	// Cert/handshake diagnostics. Previously every TLS failure was
+	// silent: srv.Logf was discarded, prewarmCert swallowed its
+	// error, and ListenTLS's GetCertificate error only reached the
+	// client as TLSV1_ALERT_INTERNAL_ERROR. These fields are the
+	// record Status exposes so the phone can say why.
+	certReady          bool
+	certError          string
+	certErrorAt        int64 // unix millis
+	certAttempts       int64
+	prewarmState       string // "", "running", "ok", "failed", "no_domains"
+	handshakeErrors    int64
+	lastHandshakeError string
+	lastHandshakeAt    int64 // unix millis
+	logRing            []string
 )
+
+const (
+	maxLogLines   = 200
+	maxLogLineLen = 512
+)
+
+// appendLog records one tsnet log line in the bounded ring. The
+// interactive login URL is stripped here, in Go, so no consumer of
+// Status (diagnostics bundle, UI, copy/share) can leak it even if a
+// redactor downstream misses it.
+func appendLog(msg string) {
+	if i := strings.Index(msg, "https://login.tailscale.com/"); i >= 0 {
+		rest := msg[i:]
+		if j := strings.IndexAny(rest, " \t\n"); j >= 0 {
+			msg = msg[:i] + "[auth-url]" + rest[j:]
+		} else {
+			msg = msg[:i] + "[auth-url]"
+		}
+	}
+	msg = strings.TrimRight(msg, "\n")
+	if len(msg) > maxLogLineLen {
+		msg = msg[:maxLogLineLen]
+	}
+	line := time.Now().UTC().Format("15:04:05") + " " + msg
+	mu.Lock()
+	logRing = append(logRing, line)
+	if len(logRing) > maxLogLines {
+		logRing = append([]string(nil), logRing[len(logRing)-maxLogLines:]...)
+	}
+	mu.Unlock()
+}
+
+func recordCertResult(err error) {
+	mu.Lock()
+	defer mu.Unlock()
+	certAttempts++
+	if err == nil {
+		certReady = true
+		certError = ""
+		certErrorAt = 0
+	} else {
+		certError = err.Error()
+		certErrorAt = time.Now().UnixMilli()
+	}
+}
+
+func recordHandshakeError(err error) {
+	mu.Lock()
+	defer mu.Unlock()
+	handshakeErrors++
+	lastHandshakeError = err.Error()
+	lastHandshakeAt = time.Now().UnixMilli()
+}
 
 func setLastErr(err error) {
 	mu.Lock()
@@ -137,23 +206,31 @@ func Start(stateDir, host, authKey, tagsCSV string, mcpPort, wsPort int64) error
 		setLastErr(err)
 		return err
 	}
-	// Go and parts of tsnet consult HOME/TMPDIR, which Android apps do
-	// not get. Point both at private storage before constructing Server.
-	if os.Getenv("HOME") == "" {
-		_ = os.Setenv("HOME", stateDir)
-	}
-	if os.Getenv("TMPDIR") == "" {
-		tmp := filepath.Join(stateDir, "tmp")
-		_ = os.MkdirAll(tmp, 0o700)
-		_ = os.Setenv("TMPDIR", tmp)
-	}
+	// Go and parts of tsnet consult HOME/TMPDIR/XDG_CACHE_HOME (the
+	// cert cache lives under the cache dir). Android apps get none
+	// of these reliably, and gomobile may set HOME to a location the
+	// app cannot write, which makes cert caching fail inside the
+	// handshake. Force all three at private storage unconditionally:
+	// this process is the launcher, nothing else reads its env.
+	_ = os.Setenv("HOME", stateDir)
+	tmp := filepath.Join(stateDir, "tmp")
+	_ = os.MkdirAll(tmp, 0o700)
+	_ = os.Setenv("TMPDIR", tmp)
+	cache := filepath.Join(stateDir, "cache")
+	_ = os.MkdirAll(cache, 0o700)
+	_ = os.Setenv("XDG_CACHE_HOME", cache)
 	srv := &tsnet.Server{
 		Dir:           stateDir,
 		Hostname:      host,
 		AuthKey:       authKey,
 		AdvertiseTags: tags,
 		Ephemeral:     false, // persistent node: stable hostname/IP, tagged => no key expiry
-		Logf:          func(string, ...any) {},
+		// Logf was previously discarded, which hid every cert-fetch
+		// and handshake failure. Capture into the bounded ring;
+		// appendLog strips the login URL before storing.
+		Logf: func(format string, args ...any) {
+			appendLog(fmt.Sprintf(format, args...))
+		},
 		UserLogf: func(format string, args ...any) {
 			// Surface the interactive login URL as a diagnostic only;
 			// enrollment is by auth key entered on the phone.
@@ -163,6 +240,7 @@ func Start(stateDir, host, authKey, tagsCSV string, mcpPort, wsPort int64) error
 				authURL = strings.Fields(msg[i:])[0]
 				mu.Unlock()
 			}
+			appendLog(msg)
 		},
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), upTimeout)
@@ -180,20 +258,73 @@ func Start(stateDir, host, authKey, tagsCSV string, mcpPort, wsPort int64) error
 		return err
 	}
 	n := &node{srv: srv, sem: make(chan struct{}, maxConcurrentConns), done: make(chan struct{})}
+	// Own TLS listener instead of srv.ListenTLS: identical wire
+	// behaviour (LocalClient.CertPair per handshake), but the
+	// GetCertificate error is recorded for Status instead of only
+	// surfacing to the client as TLSV1_ALERT_INTERNAL_ERROR.
+	if len(srv.CertDomains()) == 0 {
+		_ = srv.Close()
+		err := errors.New("tsnetmobile: no cert domains: enable MagicDNS and HTTPS certificates in the Tailscale admin console")
+		setLastErr(err)
+		mu.Lock()
+		prewarmState = "no_domains"
+		mu.Unlock()
+		return err
+	}
+	lc, err := srv.LocalClient()
+	if err != nil {
+		_ = srv.Close()
+		err = fmt.Errorf("tsnetmobile: local client: %w", err)
+		setLastErr(err)
+		return err
+	}
+	tlsConfig := &tls.Config{
+		MinVersion: tls.VersionTLS12,
+		GetCertificate: func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+			name := hello.ServerName
+			if name == "" {
+				// SNI-less client (dialled the IP): serve the
+				// node's own cert rather than failing the
+				// handshake outright; a verifying client still
+				// rejects the name mismatch on its side.
+				domains := srv.CertDomains()
+				if len(domains) == 0 {
+					err := errors.New("tsnetmobile: no cert domains")
+					recordCertResult(err)
+					return nil, err
+				}
+				name = domains[0]
+				appendLog("tls handshake without SNI; serving " + name)
+			}
+			ctx, cancel := context.WithTimeout(hello.Context(), 60*time.Second)
+			defer cancel()
+			certPEM, keyPEM, err := lc.CertPair(ctx, name)
+			recordCertResult(err)
+			if err != nil {
+				appendLog("cert fetch for " + name + " failed: " + err.Error())
+				return nil, err
+			}
+			cert, err := tls.X509KeyPair(certPEM, keyPEM)
+			if err != nil {
+				recordCertResult(err)
+				appendLog("cert parse for " + name + " failed: " + err.Error())
+				return nil, err
+			}
+			return &cert, nil
+		},
+	}
 	for _, p := range []struct{ tlsPort, loopbackPort int64 }{
 		{mcpTLSPort, mcpPort},
 		{wsTLSPort, wsPort},
 	} {
-		ln, err := srv.ListenTLS("tcp", fmt.Sprintf(":%d", p.tlsPort))
+		raw, err := srv.Listen("tcp", fmt.Sprintf(":%d", p.tlsPort))
 		if err != nil {
-			// ListenTLS fails fast when MagicDNS or HTTPS certs are not
-			// enabled in the admin console; say so instead of proxying
-			// plaintext as a fallback. There is no plaintext fallback.
 			_ = n.close()
 			err = fmt.Errorf("tsnetmobile: listen tls :%d: %w", p.tlsPort, err)
 			setLastErr(err)
 			return err
 		}
+		ln := tls.NewListener(raw, tlsConfig)
 		n.listeners = append(n.listeners, ln)
 		go n.acceptLoop(ln, int(p.loopbackPort))
 	}
@@ -263,6 +394,18 @@ func (n *node) acceptLoop(ln net.Listener, loopbackPort int) {
 // in Kotlin, unchanged; plaintext exists only on 127.0.0.1.
 func (n *node) proxy(client net.Conn, loopbackPort int) {
 	defer client.Close()
+	// Drive the TLS handshake explicitly so its failure (cert fetch,
+	// SNI, client abort) is recorded instead of vanishing into the
+	// first io.Copy.
+	if tc, ok := client.(*tls.Conn); ok {
+		_ = tc.SetDeadline(time.Now().Add(30 * time.Second))
+		if err := tc.HandshakeContext(context.Background()); err != nil {
+			recordHandshakeError(err)
+			appendLog("tls handshake failed: " + err.Error())
+			return
+		}
+		_ = tc.SetDeadline(time.Time{})
+	}
 	upstream, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", loopbackPort), dialTimeout)
 	if err != nil {
 		return
@@ -287,22 +430,57 @@ func halfClose(c net.Conn) {
 	}
 }
 
-// prewarmCert fetches the MagicDNS certificate once at startup so the
-// first connector call does not pay Let's Encrypt DNS-01 latency inside
-// its TLS handshake. Failure is non-fatal: ListenTLS retries per
-// handshake, and Status reports certDomains either way.
+// prewarmCert fetches the MagicDNS certificate at startup so the
+// first connector call does not pay Let's Encrypt DNS-01 latency
+// inside its TLS handshake. Issuance can take minutes, so it retries
+// with backoff; every result is recorded for Status (previously the
+// error was swallowed, so a node whose cert could never be fetched
+// looked healthy until a client handshook). Failure stays non-fatal:
+// GetCertificate retries per handshake.
 func (n *node) prewarmCert() {
 	domains := n.srv.CertDomains()
+	mu.Lock()
 	if len(domains) == 0 {
+		prewarmState = "no_domains"
+		mu.Unlock()
+		appendLog("prewarm: no cert domains")
 		return
 	}
+	prewarmState = "running"
+	mu.Unlock()
 	lc, err := n.srv.LocalClient()
 	if err != nil {
+		recordCertResult(err)
+		mu.Lock()
+		prewarmState = "failed"
+		mu.Unlock()
+		appendLog("prewarm: local client: " + err.Error())
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
-	_, _, _ = lc.CertPair(ctx, domains[0])
+	for attempt, delay := range []time.Duration{0, 30 * time.Second, 60 * time.Second, 120 * time.Second} {
+		if delay > 0 {
+			select {
+			case <-n.done:
+				return
+			case <-time.After(delay):
+			}
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+		_, _, err := lc.CertPair(ctx, domains[0])
+		cancel()
+		recordCertResult(err)
+		if err == nil {
+			mu.Lock()
+			prewarmState = "ok"
+			mu.Unlock()
+			appendLog("prewarm: certificate ready for " + domains[0])
+			return
+		}
+		appendLog(fmt.Sprintf("prewarm attempt %d for %s failed: %v", attempt+1, domains[0], err))
+	}
+	mu.Lock()
+	prewarmState = "failed"
+	mu.Unlock()
 }
 
 type status struct {
@@ -316,6 +494,18 @@ type status struct {
 	AuthURL     string   `json:"authURL,omitempty"`
 	LastError   string   `json:"lastError,omitempty"`
 	Tailscale   string   `json:"tailscaleVersion,omitempty"`
+	// Cert/handshake diagnostics: certReady is true once any
+	// CertPair (prewarm or handshake) has succeeded; certError is
+	// the most recent failure verbatim from the control client.
+	CertReady          bool     `json:"certReady"`
+	CertError          string   `json:"certError,omitempty"`
+	CertErrorAt        int64    `json:"certErrorAt,omitempty"`
+	CertAttempts       int64    `json:"certAttempts,omitempty"`
+	PrewarmState       string   `json:"prewarmState,omitempty"`
+	HandshakeErrors    int64    `json:"handshakeErrors,omitempty"`
+	LastHandshakeError string   `json:"lastHandshakeError,omitempty"`
+	LastHandshakeAt    int64    `json:"lastHandshakeAt,omitempty"`
+	Logs               []string `json:"logs,omitempty"`
 }
 
 // Status returns a JSON snapshot for the settings screen and diagnostics.
@@ -325,10 +515,19 @@ type status struct {
 func Status() string {
 	mu.Lock()
 	st := status{
-		Starting:  starting,
-		Hostname:  hostname,
-		AuthURL:   authURL,
-		LastError: lastErr,
+		Starting:           starting,
+		Hostname:           hostname,
+		AuthURL:            authURL,
+		LastError:          lastErr,
+		CertReady:          certReady,
+		CertError:          certError,
+		CertErrorAt:        certErrorAt,
+		CertAttempts:       certAttempts,
+		PrewarmState:       prewarmState,
+		HandshakeErrors:    handshakeErrors,
+		LastHandshakeError: lastHandshakeError,
+		LastHandshakeAt:    lastHandshakeAt,
+		Logs:               append([]string(nil), logRing...),
 	}
 	n := current
 	mu.Unlock()
