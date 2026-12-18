@@ -1591,17 +1591,6 @@ internal object DikcizFrecencyCodec {
         }
 
 
-    private fun optionalBoolean(
-        document: JSONObject,
-        key: String,
-        context: String,
-        defaultValue: Boolean,
-    ): Boolean {
-        if (!document.has(key)) return defaultValue
-        return document.opt(key) as? Boolean
-            ?: throw HomeConfigException("$context.$key must be a boolean")
-    }
-
     private fun optionalNullableLong(
         document: JSONObject,
         key: String,

@@ -10975,7 +10975,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     it.packageName !in configuration.hiddenPackages
             }
         }.getOrElse { emptyList() }
-        val seasonal = if (configuration.seasonalReactivation) {
+        val seasonal: Map<String, Map<Int, Int>> =
+            if (configuration.seasonalReactivation) {
             runCatching { DikcizSeasonalMemory.read(applicationContext) }
                 .getOrElse { emptyMap() }
         } else {
@@ -15765,7 +15766,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 )
             },
             onLongPressed = { showAppDrawerActions(application) },
-            isVariable = isVariable,
         )
     }
 
@@ -17447,6 +17447,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 getString(R.string.dikciz_why_loading),
             )
             addView(unusedView)
+            val panelColumn = this
             dockExecutor.execute {
                 val result = runCatching {
                     JSONObject(
@@ -17490,7 +17491,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             val application =
                                 launchable[packageName]
                                     ?: continue
-                            column.addView(
+                            panelColumn.addView(
                                 createPanelRouteButton(
                                     label = getString(
                                         R.string

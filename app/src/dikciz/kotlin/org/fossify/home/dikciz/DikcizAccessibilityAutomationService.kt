@@ -954,32 +954,6 @@ internal object DikcizAccessibilityAutomation {
                 "Dock long-press requires usage authority",
             )
         }
-        for (suggestionBounds in suggestionBoundsInScreen) {
-            if (dikcizDockLongPressGestureDenied(
-                    gesture = gesture,
-                    allowDockLongPress = allowDockLongPress,
-                    foregroundIsFrecency = isDikcizPackage(
-                        root.packageName?.toString(),
-                    ),
-                    dockBounds = intArrayOf(
-                        suggestionBounds.left, suggestionBounds.top,
-                        suggestionBounds.right,
-                        suggestionBounds.bottom,
-                    ),
-                    pixelsPerMillimetre = dockGatePixelsPerMillimetre(
-                        metrics.xdpi,
-                        metrics.densityDpi,
-                    ),
-                    longPressTimeoutMilliseconds =
-                        ViewConfiguration.getLongPressTimeout().toLong(),
-                )
-            ) {
-                throw DikcizAccessibilityAutomationException(
-                    DikcizActorPipeline.ERROR_DENIED,
-                    "Suggestion long-press requires usage authority",
-                )
-            }
-        }
         // Suggestion strips name predicted apps on long-press,
         // same gate as the dock.
         if (action == DikcizAccessibilityNodeAction.LongClick &&
