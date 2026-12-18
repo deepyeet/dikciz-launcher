@@ -7,6 +7,27 @@ nav_order: 10
 
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Data widgets no longer strand the owner with “Unavailable:
+  consent this widget for the … projection in Data surface
+  settings.” When a placed widget (bundled `frecency-apps`,
+  `clock-alarm`, `agenda`, `contacts-quick`, `device-status`,
+  or any HTML widget reading a projection) lacks consent, a
+  native card on the widget names the data in plain words
+  with an **Allow** button; Allow opens an owner confirmation
+  with the kind prefilled and the widget address/source hash
+  bound automatically, one tap consents through the same
+  phone-only owner-UI `dataSurfaceUpdate` path, and the
+  widget reloads. This also covers the first load after
+  adding the widget. Consent stays hash-bound (editing the
+  source, copying or moving still suspends it), the card and
+  dialog arm only on a real owner touch, and no MCP consent
+  path was added. Bundled widget descriptions use the same
+  plain wording. See [Data surface](data-surface.md).
+
 ## [0.50.10] - 2026-12-18
 
 ### Changed

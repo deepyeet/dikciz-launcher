@@ -64,12 +64,30 @@ Bundled widgets (`agenda`, `contacts-quick`, `frecency-apps`,
 `device-status`, `clock-alarm`, plus the existing
 `notifications-important`) render only an enrolment hint until
 consented, and render through `textContent` only. Custom apps
-hold no consent and are denied every projection. The phone
-consent form lists placed HTML widgets as a picker with their
-real H/V addresses (for example `1H1V-agenda`); device/clock
+hold no consent and are denied every projection. Device/clock
 projection fields are top-level (`batteryPercent`,
 `storageFreeBytes`, `powerSaveMode`, `nextAlarmAtMilliseconds`,
 …), not `items[0]`.
+
+Consent is resolved **on the widget**: when a placed widget's
+projection read is refused for lack of consent — including the
+first load right after the widget is added — the launcher shows
+a native card on the widget naming the data in plain words
+(for example, “Clock and alarm needs access to the time and
+your next alarm”) with **Allow** and **Not now** buttons.
+Allow opens an owner confirmation dialog with the kind
+prefilled and the widget address bound automatically; one tap
+consents through the same phone-only `dataSurfaceUpdate`
+owner-UI path as the settings form, and the widget reloads.
+The card and the dialog's Allow button arm only on a real
+owner touch, so automation, injected gestures and widget
+JavaScript cannot consent; there is no MCP consent path.
+“Not now” hides the card until the widget reloads or is
+re-added. The Settings > Automation > Data surface form
+remains for revoking consent (and as a manual fallback); it
+lists placed HTML widgets as a picker with their real H/V
+addresses (for example `1H1V-agenda`). Agenda/contacts consent
+does not replace domain enrolment or the Android permission.
 
 ## File index: bounded roots, metadata only
 
