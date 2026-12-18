@@ -7,6 +7,21 @@ nav_order: 10
 
 # Changelog
 
+## [0.70.0] - 2026-12-19
+
+### Fixed
+
+- Taps on app and app-group tiles, and on members inside
+  an open group, no longer vanish when the finger drifts
+  past the touch slop before release. The pending tap was
+  cleared on that first drifting move (and the group
+  panel's scroller intercepted at the stock slop), so the
+  release had no click left to fire. A drifting tap
+  released inside the tile now launches/opens as usual;
+  page swipes and deliberate group-panel scrolling still
+  steal the touch, and a held press still becomes the
+  long-press menu/move pickup.
+
 ## [0.69.0] - 2026-12-19
 
 ### Fixed

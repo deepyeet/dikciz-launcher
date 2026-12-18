@@ -79,6 +79,10 @@ internal data class PendingWidgetMove(
      */
     val onTap: (() -> Unit)? = null,
     var isMoveReady: Boolean = false,
+    /** Finger drifted past touch slop; tap survives until release. */
+    var hasMovedBeyondSlop: Boolean = false,
+    /** Long-press timeout passed after drifting; no longer a tap. */
+    var isTapExpired: Boolean = false,
 )
 
 internal data class ActiveWidgetMove(

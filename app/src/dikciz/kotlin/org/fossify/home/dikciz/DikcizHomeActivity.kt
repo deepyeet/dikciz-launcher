@@ -6250,7 +6250,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     return true
                 }
                 if (requiresHoldToMove(widget) && !pendingMove.isMoveReady) {
-                    clearPendingWidgetMove(widgetView)
+                    // Drifting past slop is not a cancelled tap: keep
+                    // the pending press so a release inside the tile
+                    // still launches/opens, and unblock interception
+                    // so a real page swipe can still steal the touch
+                    // (which arrives here as ACTION_CANCEL).
+                    pendingMove.hasMovedBeyondSlop = true
                     setWidgetTouchInterceptionBlocked(widgetView, false)
                     return false
                 }
@@ -6281,7 +6286,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     clearPendingWidgetMove(widgetView)
                     if (pendingTap.isMoveReady) {
                         showWidgetEditActions(widget, widgetView)
-                    } else {
+                    } else if (
+                        DikcizTapGesture.resolvesAsTap(
+                            isMoveReady = pendingTap.isMoveReady,
+                            isTapExpired = pendingTap.isTapExpired,
+                            releasedInsideTile = releaseInsideWidget(
+                                widgetView,
+                                event,
+                            ),
+                        )
+                    ) {
                         pendingTap.onTap?.invoke()
                     }
                     return true
@@ -6333,6 +6347,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 return@Runnable
             }
             if (requiresHoldToMove(widget)) {
+                if (pendingMove.hasMovedBeyondSlop) {
+                    // Held after drifting: neither a tap nor a pickup.
+                    pendingMove.isTapExpired = true
+                    pendingMove.pressTarget.isPressed = false
+                    return@Runnable
+                }
                 pendingMove.isMoveReady = true
                 setWidgetTouchInterceptionBlocked(widgetView, true)
                 widgetView.scaleX = WIDGET_PICKUP_SCALE
@@ -6368,6 +6388,19 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             pendingMove.widgetView.scaleY = 1f
         }
         pendingWidgetMove = null
+    }
+
+    private fun releaseInsideWidget(widgetView: View, event: MotionEvent): Boolean {
+        val location = IntArray(2)
+        widgetView.getLocationOnScreen(location)
+        return DikcizTapGesture.releaseInsideTile(
+            rawX = event.rawX,
+            rawY = event.rawY,
+            tileLeft = location[0],
+            tileTop = location[1],
+            tileWidth = widgetView.width,
+            tileHeight = widgetView.height,
+        )
     }
 
     private fun setWidgetTouchInterceptionBlocked(widgetView: View, isBlocked: Boolean) {
@@ -7602,7 +7635,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         dialog = panelDialogBuilder()
             .setTitle(widget.title)
-            .setView(ScrollView(this).apply { addView(contents) })
+            .setView(DikcizGroupPanelScrollView(this).apply { addView(contents) })
             .setNegativeButton(R.string.dikciz_dialog_close, null)
             .setPositiveButton(R.string.dikciz_widget_edit) { _, _ -> showEditAppGroupDialog(widget) }
             .create()
