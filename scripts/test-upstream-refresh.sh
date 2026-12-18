@@ -22,10 +22,18 @@ printf '%s\n' phone >"$fixture/state/sentinel"
 printf '%s\n' product >"$fixture/app/app/src/dikciz/sentinel"
 printf '%s\n' product-debug >"$fixture/app/app/src/dikcizDebug/sentinel"
 printf '%s\n' product-test >"$fixture/app/app/src/testDikciz/sentinel"
-readonly -a DIKCIZ_ROOT_FILES=(VERSION .gitattributes .gitleaks.toml .dockerignore .fossify/README.md)
+readonly -a DIKCIZ_ROOT_FILES=(VERSION .gitattributes .gitleaks.toml .dockerignore .fossify/README.md HARDENING.md detekt.yml lint.xml server.json glama.json app/detekt-baseline.xml app/lint-baseline.xml)
 for path in "${DIKCIZ_ROOT_FILES[@]}"; do
+    mkdir -p "$fixture/app/$(dirname "$path")"
     printf '%s\n' "dikciz $path" >"$fixture/app/$path"
 done
+readonly -a DIKCIZ_ROOT_DIRECTORIES=(website tsnet graphics)
+for path in "${DIKCIZ_ROOT_DIRECTORIES[@]}"; do
+    mkdir -p "$fixture/app/$path"
+    printf '%s\n' "dikciz $path" >"$fixture/app/$path/sentinel"
+done
+printf '%s\n' 'dikciz AGENTS.md' >"$fixture/app/AGENTS.md"
+ln -s AGENTS.md "$fixture/app/CLAUDE.md"
 printf '%s\n' '1.0.0' >"$fixture/app/.fossify/release-marker.txt"
 upstream="$fixture/app/.research_files/upstream"
 mkdir -p "$upstream/.fossify" "$upstream/gradle/wrapper" "$upstream/.github"
@@ -35,6 +43,10 @@ chmod 0755 "$upstream/gradlew"
 printf '%s\n' old >"$upstream/app/build.gradle.kts"
 printf '%s\n' old >"$upstream/gradle/wrapper/gradle-wrapper.properties"
 printf '%s\n' upstream >"$upstream/app/src/main/sentinel"
+# Upstream copies of preserved files must lose to the Dikciz copies.
+for path in HARDENING.md detekt.yml lint.xml server.json glama.json; do
+    printf '%s\n' "upstream $path" >"$upstream/$path"
+done
 for path in app/build.gradle.kts gradle/wrapper/gradle-wrapper.properties; do
     patch_name="$(basename "$path").patch"
     [[ "$path" != app/build.gradle.kts ]] || patch_name=app-build.gradle.kts.patch
@@ -56,6 +68,13 @@ for path in "${DIKCIZ_ROOT_FILES[@]}"; do
         exit 1
     }
 done
+for path in "${DIKCIZ_ROOT_DIRECTORIES[@]}"; do
+    [[ "$(cat "$fixture/app/$path/sentinel")" == "dikciz $path" ]] || {
+        log ERROR "refresh dropped a Dikciz root directory path=$path"
+        exit 1
+    }
+done
+[[ -L "$fixture/app/CLAUDE.md" && "$(readlink "$fixture/app/CLAUDE.md")" == AGENTS.md ]]
 [[ "$(cat "$fixture/app/.fossify/release-marker.txt")" == 1.0.1 ]]
 [[ "$(cat "$fixture/app/app/build.gradle.kts")" == integrated ]]
 [[ -d "$upstream" ]]

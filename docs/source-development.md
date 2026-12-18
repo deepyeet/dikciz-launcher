@@ -69,9 +69,13 @@ make gradle GRADLE_TASK=:app:assembleDikcizDebug
 
 Choose the focused live selector that covers a visible or protocol change. `make dikciz-test` is the broad shared-emulator suite. Physical-device work is separate and requires explicitly selected hardware. Documentation changes use [the website checks](documentation-site.md).
 
+Detekt is configured (`detekt.yml`, `app/detekt-baseline.xml`, the Gradle plugin and the Compose rules plugin) but no Make target or CI job runs it, and the codebase contains no Compose code for the Compose rules to check. The plugin wiring is upstream-carried, so removing it would fight the Fossify overlay, while wiring a scoped run needs a measured violation count from a Gradle host before it can gate anything. Decision deferred: the config and baselines are preserved across upstream refreshes, and detekt stays non-gating until that count exists. Do not add a half-wired detekt step to CI.
+
 ## Regenerate references
 
 Capture `tools/list` and remote permission discovery from the intended installed build before generating the command and token tables. `make dikciz-command-docs` and `make dikciz-permission-docs` use those captures. `make dikciz-search-docs` packages current guides and manuals for offline phone search. The generator targets list their inputs in `make help`.
+
+Without a device, the JVM unit test `toolCatalogueHas352ToolsAndDumpsDiscoveryOnRequest` writes the same captures when the build passes `-Ddikciz.docsDiscoveryDir=.testing`: run `:app:testDikcizDebugUnitTest` with that property, then the two generator targets. The command generator renders schemas with sorted keys, so regeneration is byte-stable regardless of discovery key order.
 
 The [command reference](command-reference.md), [token reference](token-permissions.md) and packaged search corpus are generated. Edit their source or generator, then regenerate; do not patch generated output.
 

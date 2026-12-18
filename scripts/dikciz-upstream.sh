@@ -30,10 +30,18 @@ readonly -a PRESERVED_FILE_PATHS=(
     .fossify/README.md
     gradle/dikciz-sdk-dependencies.json
     AGENTS.md
+    CLAUDE.md
     CONTRIBUTING.md
     PLAN.md
     README.md
     CHANGELOG.md
+    HARDENING.md
+    detekt.yml
+    lint.xml
+    server.json
+    glama.json
+    app/detekt-baseline.xml
+    app/lint-baseline.xml
     .env
     .env.local
     .env.example
@@ -59,6 +67,9 @@ readonly -a PRESERVED_DIRECTORY_PATHS=(
     captures
     docs
     tests
+    website
+    tsnet
+    graphics
     app/src/dikciz
     app/src/dikcizDebug
     app/src/testDikciz
