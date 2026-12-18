@@ -449,6 +449,7 @@ internal enum class DikcizAutomationActionCapability(
     CommandLauncherAppearance("commandLauncherAppearance"),
     CommandScriptManage("commandScriptManage"),
     CommandSettingsAdmin("commandSettingsAdmin"),
+    CommandLauncherPorts("commandLauncherPorts"),
     // T4 automation actions (script-returned / dispatch).
     SwitchProfile("switchProfile"),
     ActivateMode("activateMode"),

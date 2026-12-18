@@ -120,6 +120,7 @@ internal object DikcizPolicy {
         "undoList", "undoPreview", "undoApply",
         "capabilities", "controlStatus", "activityRead", "presenceGet",
         "diagnostics", "automationStatus", "remoteAccessInfo",
+        "tsnetStatus", "listenerStatus",
     )
 
     /**
@@ -136,7 +137,7 @@ internal object DikcizPolicy {
         "inputInjection", "layoutMutation", "navigation", "notificationAct",
         "lifecycle", "playbook", "policy", "privilegedWrite", "searchDocs", "smsSend",
         "t4PrivateState", "t4TriggerValues", "tokens", "uiControl",
-        "wrapper", "mutation", "readOnly",
+        "wrapper", "mutation", "readOnly", "settings",
     )
 
     /**

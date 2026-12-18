@@ -128,6 +128,10 @@ internal object DikcizCommandRegistry {
         "pageManage" to listOf("action"),
         "providerManage" to listOf("action"),
         "remoteTokens" to listOf("action"),
+        "appearanceGet" to listOf("scope"),
+        "appearanceSet" to listOf("scope"),
+        "scriptManage" to listOf("action"),
+        "scriptAuthorityManage" to listOf("action"),
         "resourceControl" to listOf("target"),
         "restart" to listOf("safeMode"),
         "searchIndex" to listOf("action", "collection"),
@@ -323,6 +327,41 @@ internal object DikcizCommandRegistry {
         cell("dndGet", "", "DEVICE_CONTROL.dnd", "commandDnd.read", false, false, true, true, "standard", "standard", "deviceControl"),
         cell("dndSet", "", "DEVICE_CONTROL.dnd", "commandDnd", false, false, false, false, "standard", "standard", "deviceControl"),
         cell("chromeSet", "", "LAUNCHER.chrome", "commandLauncherChrome", false, false, false, false, "standard", "standard", "layoutMutation"),
+        // Settings tranche: dedicated buckets (G1). Gets are
+        // safe-mode reads; sets are not. limitsSet/controlPortsSet/
+        // tsnetSet/scriptAuthorityManage ride the inert
+        // commandSettingsAdmin bucket and are owner-only in the
+        // pipeline; scriptManage is delegable explicit only.
+        // Diagnostics ride AUDIT/commandAudit; tsnet/listener
+        // status are safe-mode reads, log/crash/bundle are not
+        // (bundle safeMode=false explicitly).
+        cell("loggingGet", "", "LAUNCHER.logging", "commandLauncherLogging", false, false, true, true, "standard", "standard", "settings"),
+        cell("loggingSet", "", "LAUNCHER.logging", "commandLauncherLogging", false, false, false, false, "standard", "standard", "settings"),
+        cell("limitsGet", "", "LAUNCHER.limits", "commandLauncherLimits", false, false, true, true, "standard", "standard", "settings"),
+        cell("limitsSet", "", "LAUNCHER.limits", "commandSettingsAdmin", false, false, false, false, "standard", "standard", "settings"),
+        cell("appearanceGet", "scope=widgetDefault", "LAUNCHER.appearance", "commandLauncherAppearance", false, false, true, true, "standard", "standard", "settings"),
+        cell("appearanceGet", "scope=background", "LAUNCHER.appearance", "commandLauncherAppearance", false, false, true, true, "standard", "standard", "settings"),
+        cell("appearanceGet", "scope=themeFile", "LAUNCHER.appearance", "commandLauncherAppearance", false, false, true, true, "standard", "standard", "settings"),
+        cell("appearanceSet", "scope=widgetDefault", "LAUNCHER.appearance", "commandLauncherAppearance", false, false, false, false, "standard", "standard", "settings"),
+        cell("appearanceSet", "scope=background", "LAUNCHER.appearance", "commandLauncherAppearance", false, false, false, false, "standard", "standard", "settings"),
+        cell("appearanceSet", "scope=themeFile", "LAUNCHER.appearance", "commandSettingsAdmin", false, false, false, false, "standard", "standard", "settings"),
+        cell("scriptManage", "action=create", "LAUNCHER.scripts", "commandScriptManage", false, false, false, false, "standard", "standard", "settings"),
+        cell("scriptManage", "action=update", "LAUNCHER.scripts", "commandScriptManage", false, false, false, false, "standard", "standard", "settings"),
+        cell("scriptManage", "action=delete", "LAUNCHER.scripts", "commandScriptManage", false, false, false, false, "standard", "standard", "settings"),
+        cell("scriptManage", "action=enable", "LAUNCHER.scripts", "commandScriptManage", false, false, false, false, "standard", "standard", "settings"),
+        cell("scriptManage", "action=setSource", "LAUNCHER.scripts", "commandScriptManage", false, false, false, false, "standard", "standard", "settings"),
+        cell("scriptAuthorityManage", "action=policyUpsert", "LAUNCHER.scripts", "commandSettingsAdmin", false, false, false, false, "standard", "standard", "settings"),
+        cell("scriptAuthorityManage", "action=policyDelete", "LAUNCHER.scripts", "commandSettingsAdmin", false, false, false, false, "standard", "standard", "settings"),
+        cell("scriptAuthorityManage", "action=subscriptionUpsert", "LAUNCHER.scripts", "commandSettingsAdmin", false, false, false, false, "standard", "standard", "settings"),
+        cell("scriptAuthorityManage", "action=subscriptionDelete", "LAUNCHER.scripts", "commandSettingsAdmin", false, false, false, false, "standard", "standard", "settings"),
+        cell("controlPortsGet", "", "LAUNCHER.ports", "commandLauncherPorts", false, false, true, true, "standard", "standard", "settings"),
+        cell("controlPortsSet", "", "LAUNCHER.ports", "commandSettingsAdmin", false, false, false, false, "standard", "standard", "settings"),
+        cell("tsnetSet", "", "LAUNCHER.tsnet", "commandSettingsAdmin", false, false, false, false, "standard", "standard", "settings"),
+        cell("launcherLogsTail", "", "AUDIT", "commandAudit", false, false, false, true, "standard", "standard", "audit"),
+        cell("crashLogs", "", "AUDIT", "commandAudit", false, false, false, true, "standard", "standard", "audit"),
+        cell("tsnetStatus", "", "AUDIT", "commandAudit", false, false, true, true, "standard", "standard", "audit"),
+        cell("listenerStatus", "", "AUDIT", "commandAudit", false, false, true, true, "standard", "standard", "audit"),
+        cell("diagnosticsBundle", "", "AUDIT", "commandAudit", false, false, false, true, "standard", "standard", "audit"),
         cell("frecencyGet", "", "LAUNCHER.frecency", "commandFrecency", false, false, true, true, "standard", "standard", "layoutMutation"),
         cell("frecencyUpdate", "", "LAUNCHER.frecency", "commandFrecency", false, false, false, false, "standard", "standard", "layoutMutation"),
         cell("frecencyExplain", "includeHidden=false", "DATA_READ.usage", "commandFrecencyRead", false, false, false, true, "standard", "standard", "dataRead"),

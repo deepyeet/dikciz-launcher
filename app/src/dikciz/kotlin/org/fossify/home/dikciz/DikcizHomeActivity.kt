@@ -7800,6 +7800,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             throw automationFailure(MESSAGE_CONFIGURATION_UNAVAILABLE)
         }
         if (command.type in DikcizFileCommands.FIELDS) return deviceFiles.execute(command)
+        if (command.type in DikcizSettingsCommands.TYPES ||
+            command.type in DikcizDiagnosticsCommands.TYPES
+        ) {
+            return settingsDiagnosticsAutomation(command)
+        }
         if (command.type in DikcizNativeCommands.FIELDS) return nativeData.execute(command)
         return when (command.type) {
             DikcizDeviceInspection.TYPE_DISPLAY_SCREENSHOT -> {
@@ -10203,6 +10208,788 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun t4ActorLabel(command: DikcizAutomationCommand): String =
         command.actor?.effective?.label ?: "ownerUi:home"
+
+    // ---- settings + diagnostics tranche handlers -------------------
+    // Definitions/parsers: DikcizSettingsCommands /
+    // DikcizDiagnosticsCommands. Authorization already ran in the
+    // actor pipeline (phone-only predicate, owner-only sensitive
+    // rows, appearance scope guard); handlers re-check the
+    // load-bearing rows because direct in-process execute paths
+    // bypass dispatch.
+
+    private fun settingsDiagnosticsAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject = when (command.type) {
+        DikcizSettingsCommands.TYPE_LOGGING_GET -> {
+            val configuration = t4Configuration()
+            JSONObject()
+                .put(
+                    "logging",
+                    DikcizSettingsCommands.loggingToJson(configuration.logging),
+                )
+                .put("configRevision", t4Revision(configuration))
+        }
+        DikcizSettingsCommands.TYPE_LOGGING_SET -> {
+            val fields = command.request.optJSONObject("fields")
+                ?: throw automationFailure("fields is required")
+            val (_, updated) = t4Mutate(command, "loggingSet") { configuration ->
+                configuration.copy(
+                    logging = DikcizSettingsCommands.mergeLogging(
+                        configuration.logging, fields,
+                    ),
+                )
+            }
+            dikcizLogger.configure(updated.logging)
+            JSONObject()
+                .put(
+                    "logging",
+                    DikcizSettingsCommands.loggingToJson(updated.logging),
+                )
+                .put("configRevision", t4Revision(updated))
+        }
+        DikcizSettingsCommands.TYPE_LIMITS_GET -> {
+            val configuration = t4Configuration()
+            JSONObject()
+                .put(
+                    "limits",
+                    DikcizSettingsCommands.limitsToJson(configuration.limits),
+                )
+                .put("configRevision", t4Revision(configuration))
+        }
+        DikcizSettingsCommands.TYPE_LIMITS_SET -> {
+            requireSettingsOwner(command, "limitsSet")
+            val fields = command.request.optJSONObject("fields")
+                ?: throw automationFailure("fields is required")
+            val (_, updated) = t4Mutate(command, "limitsSet") { configuration ->
+                configuration.copy(
+                    limits = DikcizSettingsCommands.mergeLimits(
+                        configuration.limits, fields,
+                    ),
+                )
+            }
+            JSONObject()
+                .put(
+                    "limits",
+                    DikcizSettingsCommands.limitsToJson(updated.limits),
+                )
+                .put("configRevision", t4Revision(updated))
+        }
+        DikcizSettingsCommands.TYPE_APPEARANCE_GET ->
+            appearanceGetAutomation(command)
+        DikcizSettingsCommands.TYPE_APPEARANCE_SET ->
+            appearanceSetAutomation(command)
+        DikcizSettingsCommands.TYPE_SCRIPT_MANAGE ->
+            scriptManageAutomation(command)
+        DikcizSettingsCommands.TYPE_SCRIPT_AUTHORITY ->
+            scriptAuthorityAutomation(command)
+        DikcizSettingsCommands.TYPE_PORTS_GET -> controlPortsDocument()
+        DikcizSettingsCommands.TYPE_PORTS_SET -> {
+            requireSettingsOwner(command, "controlPortsSet")
+            val websocketPort = command.request.optInt("websocketPort", 0)
+            val mcpPort = command.request.optInt("mcpPort", 0)
+            try {
+                controlPorts.setPortsOnly(websocketPort, mcpPort)
+            } catch (exception: DikcizControlPortsException) {
+                throw automationFailure(exception.message.orEmpty())
+            }
+            // Restart is delayed (CONTROL_PORTS_RESTART_DELAY) so
+            // this response reaches the caller before its connection
+            // closes; the caller must reconnect on the new ports.
+            scheduleControlConfigurationRefresh()
+            controlPortsDocument()
+                .put("restartScheduled", true)
+                .put(
+                    "warning",
+                    "listeners restarting; reconnect on the new ports",
+                )
+        }
+        DikcizSettingsCommands.TYPE_TSNET_SET -> tsnetSetAutomation(command)
+        DikcizDiagnosticsCommands.TYPE_LOGS_TAIL -> {
+            val tail = DikcizDiagnosticsCommands.logTail(
+                homeConfigStore.logDirectory,
+                DikcizDiagnosticsCommands.parseLogTailRequest(command.request),
+            )
+            homeConfiguration?.logging?.let { logging ->
+                tail.put(
+                    "logging",
+                    DikcizSettingsCommands.loggingToJson(logging),
+                )
+            }
+            tail
+        }
+        DikcizDiagnosticsCommands.TYPE_CRASH_LOGS ->
+            DikcizDiagnosticsCommands.crashLogs(
+                homeConfigStore.logDirectory,
+                java.io.File(filesDir, "logs"),
+                command.request.optString("name").takeIf { it.isNotBlank() },
+                command.request.optInt("maxBytes", 32_768),
+            )
+        DikcizDiagnosticsCommands.TYPE_TSNET_STATUS ->
+            tsnetStatusDocument(includeLogs = true)
+        DikcizDiagnosticsCommands.TYPE_LISTENER_STATUS ->
+            listenerStatusDocument()
+        DikcizDiagnosticsCommands.TYPE_BUNDLE ->
+            diagnosticsBundleAutomation(command)
+        else -> throw automationFailure("unknown settings command")
+    }
+
+    private fun requireSettingsOwner(
+        command: DikcizAutomationCommand,
+        what: String,
+    ) {
+        if (command.actor?.effective?.isOwner != true) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "$what is owner-only",
+            )
+        }
+    }
+
+    private fun controlPortsDocument(): JSONObject {
+        val status = controlPorts.status()
+        return JSONObject()
+            .put("listenAddress", status.listenAddress)
+            .put("websocketPort", status.websocketPort)
+            .put("mcpPort", status.mcpPort)
+            .put("custom", status.custom)
+            .put("valid", status.valid)
+            .put("state", status.state)
+            .put("keepaliveEnabled", status.keepaliveEnabled)
+    }
+
+    private fun appearanceGetAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject {
+        val configuration = t4Configuration()
+        return when (val scope = command.request.optString("scope")) {
+            "widgetDefault" -> JSONObject()
+                .put("scope", scope)
+                .put(
+                    "document",
+                    with(DikcizStyleCodec) {
+                        configuration.styleDefaults.widget.toJson()
+                    },
+                )
+                .put(
+                    "selectedThemeId",
+                    configuration.selectedThemeID ?: JSONObject.NULL,
+                )
+                .put("configRevision", t4Revision(configuration))
+            "background" -> JSONObject()
+                .put("scope", scope)
+                .put(
+                    "document",
+                    configuration.launcherBackground?.let { background ->
+                        with(DikcizLauncherBackgroundCodec) {
+                            background.toJson()
+                        }
+                    } ?: JSONObject.NULL,
+                )
+                .put(
+                    "selectedThemeId",
+                    configuration.selectedThemeID ?: JSONObject.NULL,
+                )
+                .put("configRevision", t4Revision(configuration))
+            "themeFile" -> {
+                val themeId = command.request.optString("themeId")
+                if (themeId.isBlank()) {
+                    throw automationFailure("themeId is required")
+                }
+                val theme = dikcizThemeStore.loadCatalog().themes
+                    .firstOrNull { it.id == themeId }
+                    ?: throw automationFailure("theme not found")
+                JSONObject()
+                    .put("scope", scope)
+                    .put("themeId", theme.id)
+                    .put(
+                        "document",
+                        JSONObject()
+                            .put("version", 1)
+                            .put("title", theme.title)
+                            .put(
+                                "background",
+                                with(DikcizLauncherBackgroundCodec) {
+                                    theme.launcherBackground.toJson()
+                                },
+                            )
+                            .put(
+                                "widgetStyle",
+                                with(DikcizStyleCodec) {
+                                    theme.widgetStyle.toJson()
+                                },
+                            ),
+                    )
+                    .put("configRevision", t4Revision(configuration))
+            }
+            else -> throw automationFailure("scope is invalid")
+        }
+    }
+
+    private fun appearanceSetAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject {
+        val scope = command.request.optString("scope")
+        if (scope == "themeFile") {
+            // No undo pre-image exists for theme files; the write is
+            // omitted rather than shipped unjournalled.
+            throw automationFailure(
+                "themeFile write is not available: no undo pre-image",
+            )
+        }
+        val clear = command.request.optBoolean("clear")
+        val document = command.request.optJSONObject("document")
+        if (!clear && document == null) {
+            throw automationFailure("document or clear=true is required")
+        }
+        val (_, updated) = t4Mutate(command, "appearanceSet:$scope") {
+            configuration ->
+            when (scope) {
+                "widgetDefault" -> configuration.copy(
+                    styleDefaults = DikcizStyleDefaults(
+                        widget = if (clear) {
+                            DikcizStyle()
+                        } else {
+                            try {
+                                DikcizStyleCodec.parseOptionalStyle(
+                                    JSONObject().put("style", document),
+                                    "appearance",
+                                ) ?: DikcizStyle()
+                            } catch (exception: HomeConfigException) {
+                                throw automationFailure(
+                                    exception.message.orEmpty(),
+                                )
+                            }
+                        },
+                    ),
+                )
+                "background" -> configuration.copy(
+                    launcherBackground = if (clear) {
+                        null
+                    } else {
+                        try {
+                            DikcizLauncherBackgroundCodec.parseRequired(
+                                JSONObject().put("background", document),
+                                "appearance",
+                            )
+                        } catch (exception: HomeConfigException) {
+                            throw automationFailure(
+                                exception.message.orEmpty(),
+                            )
+                        }
+                    },
+                )
+                else -> throw automationFailure("scope is invalid")
+            }
+        }
+        return JSONObject()
+            .put("scope", scope)
+            .put("configRevision", t4Revision(updated))
+    }
+
+    private fun scriptManageAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject {
+        val action = command.request.optString("action")
+        val id = command.request.optString("id")
+        if (id.isBlank()) throw automationFailure("id is required")
+        val record = command.request.optJSONObject("record")
+        val source = if (command.request.has("source")) {
+            command.request.optString("source")
+        } else {
+            null
+        }
+        fun validateSource(language: DikcizScriptLanguage, text: String) {
+            val error = when (language) {
+                DikcizScriptLanguage.Lua ->
+                    DikcizLuaRuntime().validateSyntax(id, text)
+                DikcizScriptLanguage.JavaScript ->
+                    DikcizJavaScriptRuntime.validateSyntax(id, text)
+            }
+            if (error != null) {
+                throw automationFailure("script source is invalid: $error")
+            }
+        }
+        val (_, updated) = t4Mutate(command, "scriptManage:$action") {
+            configuration ->
+            val existing = configuration.scripts.firstOrNull { it.id == id }
+            when (action) {
+                "create" -> {
+                    if (existing != null) {
+                        throw automationFailure("script already exists")
+                    }
+                    val language = scriptLanguage(record)
+                    val text = source.orEmpty()
+                    validateSource(language, text)
+                    configuration.copy(
+                        scripts = configuration.scripts + DikcizLuaScript(
+                            id = id,
+                            title = record?.optString("title")
+                                ?.takeIf { it.isNotBlank() } ?: id,
+                            enabled = record?.optBoolean("enabled") ?: false,
+                            source = text,
+                            apiVersion = record?.optInt(
+                                "apiVersion",
+                                DikcizLuaScriptApi.CURRENT_VERSION,
+                            ) ?: DikcizLuaScriptApi.CURRENT_VERSION,
+                            language = language,
+                        ),
+                    )
+                }
+                "update" -> {
+                    val current = existing
+                        ?: throw automationFailure("script not found")
+                    if (record != null) {
+                        DikcizSettingsCommands.requireOnlyKeys(
+                            record,
+                            setOf("title", "enabled", "language", "apiVersion"),
+                            "script record",
+                        )
+                    }
+                    val language = if (record?.has("language") == true) {
+                        scriptLanguage(record)
+                    } else {
+                        current.language
+                    }
+                    val text = source ?: current.source
+                    if (source != null || language != current.language) {
+                        validateSource(language, text)
+                    }
+                    configuration.copy(
+                        scripts = configuration.scripts.map { script ->
+                            if (script.id != id) {
+                                script
+                            } else {
+                                script.copy(
+                                    title = record?.optString("title")
+                                        ?.takeIf { it.isNotBlank() }
+                                        ?: script.title,
+                                    enabled = if (
+                                        record?.has("enabled") == true
+                                    ) {
+                                        record.optBoolean("enabled")
+                                    } else {
+                                        script.enabled
+                                    },
+                                    source = text,
+                                    apiVersion = record?.optInt(
+                                        "apiVersion", script.apiVersion,
+                                    ) ?: script.apiVersion,
+                                    language = language,
+                                )
+                            }
+                        },
+                    )
+                }
+                "delete" -> {
+                    if (existing == null) {
+                        throw automationFailure("script not found")
+                    }
+                    if (configuration.automation.scripts.any {
+                            it.scriptID == id
+                        }
+                    ) {
+                        throw automationFailure(
+                            "script has automation subscriptions; " +
+                                "delete them with dikciz_script_authority first",
+                        )
+                    }
+                    configuration.copy(
+                        scripts = configuration.scripts.filter { it.id != id },
+                    )
+                }
+                "enable" -> {
+                    if (existing == null) {
+                        throw automationFailure("script not found")
+                    }
+                    if (!command.request.has("enabled")) {
+                        throw automationFailure("enabled is required")
+                    }
+                    configuration.copy(
+                        scripts = configuration.scripts.map { script ->
+                            if (script.id == id) {
+                                script.copy(
+                                    enabled = command.request
+                                        .optBoolean("enabled"),
+                                )
+                            } else {
+                                script
+                            }
+                        },
+                    )
+                }
+                "setSource" -> {
+                    val current = existing
+                        ?: throw automationFailure("script not found")
+                    val text = source
+                        ?: throw automationFailure("source is required")
+                    validateSource(current.language, text)
+                    configuration.copy(
+                        scripts = configuration.scripts.map { script ->
+                            if (script.id == id) {
+                                script.copy(source = text)
+                            } else {
+                                script
+                            }
+                        },
+                    )
+                }
+                else -> throw automationFailure("action is invalid")
+            }
+        }
+        val script = updated.scripts.firstOrNull { it.id == id }
+        return JSONObject()
+            .put("action", action)
+            .put("id", id)
+            .put("exists", script != null)
+            .put("enabled", script?.enabled ?: JSONObject.NULL)
+            .put("configRevision", t4Revision(updated))
+    }
+
+    private fun scriptLanguage(record: JSONObject?): DikcizScriptLanguage {
+        val value = record?.optString("language").orEmpty()
+        if (value.isBlank()) return DikcizScriptLanguage.Lua
+        return DikcizScriptLanguage.entries.firstOrNull {
+            it.persistedValue == value
+        } ?: throw automationFailure("script language is invalid")
+    }
+
+    private fun scriptAuthorityAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject {
+        requireSettingsOwner(command, "scriptAuthorityManage")
+        val action = command.request.optString("action")
+        val id = command.request.optString("id")
+        if (id.isBlank()) throw automationFailure("id is required")
+        val (_, updated) = t4Mutate(command, "scriptAuthority:$action") {
+            configuration ->
+            val automation = configuration.automation
+            val next = when (action) {
+                "policyUpsert" -> {
+                    val policy = DikcizSettingsCommands.parsePolicy(
+                        command.request.optJSONObject("policy")
+                            ?: throw automationFailure("policy is required"),
+                    )
+                    if (policy.id != id) {
+                        throw automationFailure("policy.id must match id")
+                    }
+                    automation.copy(
+                        policies = automation.policies
+                            .filter { it.id != id } + policy,
+                    )
+                }
+                "policyDelete" -> {
+                    if (automation.scripts.any { it.policyID == id }) {
+                        throw automationFailure(
+                            "policy is referenced by subscriptions",
+                        )
+                    }
+                    automation.copy(
+                        policies = automation.policies.filter { it.id != id },
+                    )
+                }
+                "subscriptionUpsert" -> {
+                    val subscription = DikcizSettingsCommands
+                        .parseSubscription(
+                            command.request.optJSONObject("subscription")
+                                ?: throw automationFailure(
+                                    "subscription is required",
+                                ),
+                        )
+                    if (subscription.scriptID != id) {
+                        throw automationFailure(
+                            "subscription.scriptId must match id",
+                        )
+                    }
+                    automation.copy(
+                        scripts = automation.scripts
+                            .filter { it.scriptID != id } + subscription,
+                    )
+                }
+                "subscriptionDelete" -> automation.copy(
+                    scripts = automation.scripts.filter { it.scriptID != id },
+                )
+                else -> throw automationFailure("action is invalid")
+            }
+            configuration.copy(automation = next)
+        }
+        return JSONObject()
+            .put("action", action)
+            .put("id", id)
+            .put("configRevision", t4Revision(updated))
+    }
+
+    private fun tsnetSetAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject {
+        requireSettingsOwner(command, "tsnetSet")
+        val current = DikcizTsnetNode.config(this)
+        val enabled = if (command.request.has("enabled")) {
+            command.request.optBoolean("enabled")
+        } else {
+            current.enabled
+        }
+        val hostname = command.request.optString("hostname")
+            .takeIf { it.isNotBlank() } ?: current.hostname
+        val tags = command.request.optString("tags")
+            .takeIf { it.isNotBlank() } ?: current.tags
+        if (!DikcizTsnetNode.isValidHostname(hostname)) {
+            throw automationFailure("hostname is invalid")
+        }
+        if (!DikcizTsnetNode.isValidTags(tags)) {
+            throw automationFailure("tags are invalid")
+        }
+        val enrolled = DikcizTsnetNode.isEnrolled(this)
+        if (enabled && !enrolled &&
+            command.actor?.kind != DikcizActorKind.OwnerUi
+        ) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "enabling an unenrolled tsnet node is phone-only",
+            )
+        }
+        DikcizTsnetNode.saveConfig(
+            this,
+            DikcizTsnetNode.Config(
+                enabled = enabled, hostname = hostname, tags = tags,
+            ),
+        )
+        val identityChanged = hostname != current.hostname ||
+            tags != current.tags
+        if (!enabled) {
+            DikcizTsnetNode.stopAsync()
+        } else if (identityChanged) {
+            // Hostname/tags are node identity: restart the node so
+            // the new values take effect instead of silently
+            // keeping the old registration.
+            DikcizTsnetNode.stopAsync()
+            startTsnetNode()
+        } else {
+            startTsnetNode()
+        }
+        return tsnetStatusDocument(includeLogs = false)
+            .put("restartScheduled", enabled && identityChanged)
+    }
+
+    private fun startTsnetNode() {
+        val ports = controlPorts.status()
+        val auth = remoteAccessAuth.status()
+        DikcizTsnetNode.startAsync(
+            this,
+            ports.mcpPort,
+            ports.websocketPort,
+            authKey = "",
+            remoteAuthValid = auth.enabled && auth.valid,
+            allowEnrollmentAttempt = false,
+        ) { }
+    }
+
+    internal fun tsnetStatusDocument(includeLogs: Boolean): JSONObject {
+        val config = DikcizTsnetNode.config(this)
+        val goStatus = runCatching {
+            JSONObject(DikcizTsnetNode.statusJson(this))
+        }.getOrNull()
+        val (lastStartError, lastStartErrorAt) =
+            DikcizTsnetNode.lastStartError()
+        return DikcizDiagnosticsCommands.tsnetProjection(
+            enabled = config.enabled,
+            hostname = config.hostname,
+            tags = config.tags,
+            enrolled = DikcizTsnetNode.isEnrolled(this),
+            compiledIn = DikcizTsnetNode.isCompiledIn(),
+            supportedAbi = DikcizTsnetNode.isSupportedAbi(),
+            goStatus = goStatus,
+            lastStartError = lastStartError,
+            lastStartErrorAt = lastStartErrorAt,
+            includeLogs = includeLogs,
+        )
+    }
+
+    internal fun listenerStatusDocument(): JSONObject {
+        val configured = controlPorts.status()
+        val applied = appliedControlPorts
+        val auth = remoteAccessAuth.status()
+        val health = DikcizLifecycleHealth
+        fun plane(
+            configuredPort: Int,
+            appliedPort: Int?,
+            listening: Boolean,
+        ): JSONObject = JSONObject()
+            .put("configuredPort", configuredPort)
+            .put("appliedPort", appliedPort ?: JSONObject.NULL)
+            .put("listening", listening)
+        val websocketListening = automationControlPlane.isListening()
+        val mcpListening = mcpControlPlane.isListening()
+        return JSONObject()
+            .put("configuredAddress", configured.listenAddress)
+            .put(
+                "appliedAddress",
+                applied?.listenAddress ?: JSONObject.NULL,
+            )
+            .put("recordValid", configured.valid)
+            .put("recordState", configured.state)
+            .put(
+                "bindRefusedNonLoopback",
+                configured.listenAddress != "127.0.0.1" &&
+                    applied?.listenAddress == "127.0.0.1",
+            )
+            .put(
+                "websocket",
+                plane(
+                    configured.websocketPort,
+                    applied?.websocketPort,
+                    websocketListening,
+                ),
+            )
+            .put(
+                "mcp",
+                plane(configured.mcpPort, applied?.mcpPort, mcpListening),
+            )
+            .put(
+                "http",
+                plane(configured.mcpPort, applied?.mcpPort, mcpListening)
+                    .put("sharesMcpSocket", true),
+            )
+            .put("started", controlPlanesStarted)
+            .put("healthy", controlPlanesStarted && controlPlanesHealthy())
+            .put("keepalive", listenerKeepaliveDocument())
+            .put(
+                "watchdog",
+                JSONObject()
+                    .put("restarts", health.restarts)
+                    .put("degraded", health.degraded)
+                    .put(
+                        "lastError",
+                        DikcizRedaction.redactText(health.lastError),
+                    )
+                    .put("lastCheckAt", health.lastCheckAt)
+                    .put(
+                        "addressPresent",
+                        health.addressPresent ?: JSONObject.NULL,
+                    ),
+            )
+            .put(
+                "remoteAuth",
+                JSONObject()
+                    .put("configured", auth.configured)
+                    .put("enabled", auth.enabled)
+                    .put("valid", auth.valid),
+            )
+    }
+
+    private fun diagnosticsBundleAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject {
+        val actor = command.actor
+        fun allowed(type: String): Boolean =
+            actor == null || DikcizActorPipeline.allowsCommand(
+                actor, type, JSONObject(),
+            )
+        val bundle = JSONObject()
+            .put("generatedAt", System.currentTimeMillis())
+            .put("safeMode", DikcizRuntimeState.safeMode ?: isSafeMode)
+            .put(
+                "application",
+                DikcizDeviceInspection.application(
+                    this, automationInstanceID,
+                ),
+            )
+            .put("truncated", false)
+        val omitted = JSONArray()
+        fun component(
+            name: String,
+            type: String,
+            include: Boolean,
+            build: () -> JSONObject,
+        ) {
+            if (!include) {
+                omitted.put(
+                    JSONObject().put("component", name)
+                        .put("reason", "not requested"),
+                )
+                return
+            }
+            if (!allowed(type)) {
+                omitted.put(
+                    JSONObject().put("component", name)
+                        .put("reason", "denied for caller"),
+                )
+                return
+            }
+            bundle.put(name, build())
+        }
+        component(
+            "listener",
+            DikcizDiagnosticsCommands.TYPE_LISTENER_STATUS,
+            include = true,
+        ) { listenerStatusDocument() }
+        component(
+            "tsnet",
+            DikcizDiagnosticsCommands.TYPE_TSNET_STATUS,
+            include = true,
+        ) {
+            tsnetStatusDocument(
+                includeLogs = command.request
+                    .optBoolean("includeTsnetLogs", false),
+            )
+        }
+        component(
+            "logs",
+            DikcizDiagnosticsCommands.TYPE_LOGS_TAIL,
+            include = command.request.optBoolean("includeLogs", true),
+        ) {
+            DikcizDiagnosticsCommands.logTail(
+                homeConfigStore.logDirectory,
+                DikcizDiagnosticsCommands.LogTailRequest(
+                    maxLines = 100, maxBytes = 65_536,
+                ),
+            )
+        }
+        component(
+            "crash",
+            DikcizDiagnosticsCommands.TYPE_CRASH_LOGS,
+            include = command.request.optBoolean("includeCrash", true),
+        ) {
+            val list = DikcizDiagnosticsCommands.crashLogs(
+                homeConfigStore.logDirectory,
+                java.io.File(filesDir, "logs"),
+                name = null,
+                maxBytes = 16_384,
+            )
+            val newest = list.optJSONArray("crashes")
+                ?.optJSONObject(0)?.optString("name")
+            if (newest.isNullOrBlank()) {
+                list
+            } else {
+                DikcizDiagnosticsCommands.crashLogs(
+                    homeConfigStore.logDirectory,
+                    java.io.File(filesDir, "logs"),
+                    name = newest,
+                    maxBytes = 16_384,
+                )
+            }
+        }
+        component(
+            "scriptLogs",
+            DikcizAutomationControlPlane.TYPE_SCRIPT_LOGS,
+            include = command.request.optBoolean("includeScriptLogs", true),
+        ) { automationScriptLogs() }
+        bundle.put("omitted", omitted)
+        return DikcizDiagnosticsCommands.enforceBundleCap(bundle)
+    }
+
+    /** In-process bundle for the settings diagnostics page. */
+    internal fun diagnosticsBundleForUi(): JSONObject =
+        diagnosticsBundleAutomation(
+            DikcizAutomationCommand(
+                type = DikcizDiagnosticsCommands.TYPE_BUNDLE,
+                request = JSONObject()
+                    .put("includeLogs", true)
+                    .put("includeCrash", true)
+                    .put("includeTsnetLogs", true)
+                    .put("includeScriptLogs", true),
+                actor = DikcizActor.ownerUi("diagnostics-ui"),
+            ),
+        )
 
     private fun t4Configuration(): HomeConfiguration =
         homeConfiguration ?: throw automationFailure(MESSAGE_CONFIGURATION_UNAVAILABLE)

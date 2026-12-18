@@ -143,6 +143,44 @@ internal class DikcizControlPorts(
     }
 
     /**
+     * Ports-only update for the sensitive admin command: preserves
+     * the phone-only listen address and the keepalive preference.
+     * An invalid record fails closed instead of silently resetting
+     * the address.
+     */
+    @Synchronized
+    fun setPortsOnly(websocketPort: Int, mcpPort: Int) {
+        val current = status()
+        if (!current.valid) {
+            throw DikcizControlPortsException(
+                ERROR_RECORD_INVALID, MESSAGE_RECORD_INVALID,
+            )
+        }
+        if (!isValidPort(websocketPort) || !isValidPort(mcpPort)) {
+            throw DikcizControlPortsException(
+                ERROR_PORT_INVALID, MESSAGE_PORT_INVALID,
+            )
+        }
+        if (websocketPort == mcpPort) {
+            throw DikcizControlPortsException(
+                ERROR_PORTS_EQUAL, MESSAGE_PORTS_EQUAL,
+            )
+        }
+        writeRecord(
+            websocketPort, mcpPort,
+            current.listenAddress, current.keepaliveEnabled,
+        )
+        logger.info(
+            EVENT_CONTROL_PORTS_CHANGED,
+            mapOf(
+                FIELD_LISTEN_ADDRESS to current.listenAddress,
+                FIELD_WEBSOCKET_PORT to websocketPort,
+                FIELD_MCP_PORT to mcpPort,
+            ),
+        )
+    }
+
+    /**
      * Persists the keepalive opt-out/opt-in without touching the listener
      * address or ports. Writing the record with the current effective
      * ports keeps one atomic record instead of a second preference file
@@ -307,6 +345,7 @@ internal class DikcizControlPorts(
         const val ERROR_PORT_INVALID = "control_port_invalid"
         const val ERROR_PORTS_EQUAL = "control_ports_equal"
         const val ERROR_RECORD_WRITE = "control_ports_record_write_failed"
+        const val ERROR_RECORD_INVALID = "control_ports_record_invalid"
         const val EVENT_CONTROL_KEEPALIVE_CHANGED = "control_keepalive_changed"
         const val EVENT_CONTROL_PORTS_CHANGED = "control_ports_changed"
         const val FIELD_KEEPALIVE_ENABLED = "keepalive_enabled"
@@ -325,6 +364,7 @@ internal class DikcizControlPorts(
         const val MESSAGE_PORTS_EQUAL = "the WebSocket and MCP ports must differ"
         const val MESSAGE_RECORD_WRITE_FAILED = "could not save the control ports record"
         const val MESSAGE_RESET_FAILED = "could not reset the control ports record"
+        const val MESSAGE_RECORD_INVALID = "control ports record is invalid; fix it on the phone"
         const val MINIMUM_PORT = 1_024
         const val MINIMUM_RECORD_BYTES = 2L
         const val REASON_JSON = "json"
