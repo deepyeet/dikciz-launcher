@@ -299,6 +299,8 @@ internal data class DikcizGestureContext(
     /** A visible page exists in the direction paging would move. */
     val hasPageToLeft: Boolean = false,
     val hasPageToRight: Boolean = false,
+    val hasPageAbove: Boolean = false,
+    val hasPageBelow: Boolean = false,
 )
 
 /**
@@ -357,6 +359,8 @@ internal object DikcizToggleDndPins {
 
 internal sealed interface DikcizGestureDecision {
     data class Fire(val action: DikcizGestureAction) : DikcizGestureDecision
+    /** Relative page navigation: move selection one page this way. */
+    data class Paging(val direction: PageMoveDirection) : DikcizGestureDecision
     data class Ignore(val reason: String) : DikcizGestureDecision
 }
 
@@ -376,9 +380,6 @@ internal object DikcizGesturePrecedence {
         context: DikcizGestureContext,
     ): DikcizGestureDecision {
         val mapping = configuration.mapping(gesture)
-        if (mapping.action.kind == DikcizGestureActionKind.None) {
-            return DikcizGestureDecision.Ignore("unmapped")
-        }
         when {
             context.keyguardLocked ->
                 return DikcizGestureDecision.Ignore("keyguard_locked")
@@ -397,21 +398,44 @@ internal object DikcizGesturePrecedence {
             context.startOnChrome ->
                 return DikcizGestureDecision.Ignore("chrome")
         }
+        // Relative paging: a swipe toward an existing neighbour page
+        // changes pages, including swipes starting on tiles/widgets
+        // (the page canvas covers the screen, so empty-space-only
+        // paging would never fire). An explicit owner mapping wins,
+        // except edgeOnly horizontal mappings yield to paging; the
+        // default swipe-up drawer yields except in the bottom zone,
+        // where the legacy drawer swipe lives.
+        val pagingDirection = when (gesture) {
+            DikcizGesture.SwipeUp ->
+                PageMoveDirection.Down.takeIf {
+                    context.hasPageBelow && !context.startInBottomZone
+                }
+            DikcizGesture.SwipeDown ->
+                PageMoveDirection.Up.takeIf { context.hasPageAbove }
+            DikcizGesture.SwipeLeft ->
+                PageMoveDirection.Right.takeIf { context.hasPageToRight }
+            DikcizGesture.SwipeRight ->
+                PageMoveDirection.Left.takeIf { context.hasPageToLeft }
+            else -> null
+        }
+        val explicitlyMapped = configuration.mappings.containsKey(gesture) &&
+            mapping.action.kind != DikcizGestureActionKind.None
+        if (pagingDirection != null &&
+            (!explicitlyMapped ||
+                (mapping.edgeOnly &&
+                    (gesture == DikcizGesture.SwipeLeft ||
+                        gesture == DikcizGesture.SwipeRight)))
+        ) {
+            return DikcizGestureDecision.Paging(pagingDirection)
+        }
+        if (mapping.action.kind == DikcizGestureActionKind.None) {
+            return DikcizGestureDecision.Ignore("unmapped")
+        }
         if (context.startOnWidget) {
             val legacyBottomSwipeUp = gesture == DikcizGesture.SwipeUp &&
                 context.startInBottomZone
             if (!legacyBottomSwipeUp) {
                 return DikcizGestureDecision.Ignore("widget")
-            }
-        }
-        if (mapping.edgeOnly) {
-            // Finger moves left -> paging would reveal the page to
-            // the right, and vice versa.
-            if (gesture == DikcizGesture.SwipeLeft && context.hasPageToRight) {
-                return DikcizGestureDecision.Ignore("paging")
-            }
-            if (gesture == DikcizGesture.SwipeRight && context.hasPageToLeft) {
-                return DikcizGestureDecision.Ignore("paging")
             }
         }
         return DikcizGestureDecision.Fire(mapping.action)

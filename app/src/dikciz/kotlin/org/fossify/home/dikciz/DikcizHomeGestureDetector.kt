@@ -32,6 +32,7 @@ internal class DikcizHomeGestureDetector(
     private val configuration: () -> DikcizGesturesConfiguration,
     private val gestureContext: (rawX: Float, rawY: Float) -> DikcizGestureContext,
     private val onGesture: (DikcizGesture, DikcizGestureAction) -> Unit,
+    private val onPaging: (PageMoveDirection) -> Unit = {},
 ) {
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val triggerDistancePixels = densityPixels(context, TRIGGER_DISTANCE_DP)
@@ -167,9 +168,9 @@ internal class DikcizHomeGestureDetector(
             configuration(),
             context,
         )
-        if (decision !is DikcizGestureDecision.Fire) {
-            // Paging/widget/dock precedence: stop tracking this touch
-            // so a later threshold crossing cannot claim it either.
+        if (decision is DikcizGestureDecision.Ignore) {
+            // Widget/dock precedence: stop tracking this touch so a
+            // later threshold crossing cannot claim it either.
             isTrackingCandidate = false
             handler.removeCallbacks(longPressRunnable)
             return false
@@ -177,7 +178,11 @@ internal class DikcizHomeGestureDetector(
         isTrackingCandidate = false
         hasClaimedGesture = true
         handler.removeCallbacks(longPressRunnable)
-        onGesture(gesture, decision.action)
+        when (decision) {
+            is DikcizGestureDecision.Fire -> onGesture(gesture, decision.action)
+            is DikcizGestureDecision.Paging -> onPaging(decision.direction)
+            is DikcizGestureDecision.Ignore -> Unit
+        }
         return true
     }
 

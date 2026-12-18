@@ -373,6 +373,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             },
             gestureContext = ::homeGestureContext,
             onGesture = ::performGestureAction,
+            onPaging = ::performPageSwipe,
         )
         appWidgetHost = object : AppWidgetHost(this, APP_WIDGET_HOST_ID) {
             override fun onCreateView(
@@ -13850,7 +13851,36 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             startInBottomZone = bottomZone,
             hasPageToLeft = columnIndex > 0,
             hasPageToRight = columnIndex < columns.size - 1,
+            hasPageAbove = configuration != null && selected != null &&
+                configuration.rowIndex(selected) > 0,
+            hasPageBelow = configuration != null && selected != null &&
+                configuration.rowIndex(selected) <
+                configuration.pagesInColumn(selected.position.column).size - 1,
         )
+    }
+
+    /** Relative paging swipe: select the neighbour page, if any. */
+    private fun performPageSwipe(direction: PageMoveDirection) {
+        val configuration = homeConfiguration ?: return
+        val selected = configuration.selectedPage() ?: return
+        val target = when (direction) {
+            PageMoveDirection.Left, PageMoveDirection.Right -> {
+                val columns = configuration.pagesByColumn()
+                val index = configuration.columnIndex(selected) +
+                    direction.columnOffset
+                columns.getOrNull(index)
+                    ?.minByOrNull { page ->
+                        kotlin.math.abs(page.position.row - selected.position.row)
+                    }
+            }
+            PageMoveDirection.Up, PageMoveDirection.Down -> {
+                val rows = configuration.pagesInColumn(selected.position.column)
+                rows.getOrNull(
+                    configuration.rowIndex(selected) + direction.rowOffset,
+                )
+            }
+        }
+        target?.let { selectPage(it.id) }
     }
 
     /** Execute one resolved gesture action (owner touch, T4). */

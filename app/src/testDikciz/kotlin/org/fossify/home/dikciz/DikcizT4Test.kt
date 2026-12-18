@@ -163,7 +163,7 @@ class DikcizT4Test {
             resolve(
                 DikcizGesture.SwipeLeft,
                 DikcizGestureContext(hasPageToRight = true),
-            ) is DikcizGestureDecision.Ignore,
+            ) is DikcizGestureDecision.Paging,
         )
         assertTrue(
             resolve(
