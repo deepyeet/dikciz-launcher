@@ -104,6 +104,14 @@
             android:layout_height="match_parent" />
     </LinearLayout>
 
+    <org.fossify.home.dikciz.DikcizSuggestionStripView
+        android:id="@+id/dikciz_suggestions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
+        android:layout_marginStart="8dp"
+        android:visibility="gone" />
+
     <org.fossify.home.dikciz.DikcizDockView
         android:id="@+id/dikciz_dock"
         android:layout_width="match_parent"

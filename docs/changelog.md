@@ -7,6 +7,51 @@ nav_order: 10
 
 # Changelog
 
+## [0.55.0] - 2026-12-18
+
+### Added
+
+- Next-app suggestion strip (tranche A): an additive,
+  confidence-gated predictive row above the dock and at the
+  top of the zero-query drawer. App-pair transitions
+  ("Often after Chrome") with frecency fallback, why-labels
+  on every cell, and one deterministic daily exploration
+  slot ("Explore · rarely opened") against ossification.
+  Cold start shows nothing; nothing auto-launches; hidden,
+  excluded and dont-learn apps never appear. The
+  alphabetical drawer list, page grid and stable dock slots
+  do not move. Suggestion order is usage data: opaque slot
+  IDs, snapshot/a11y label redaction, screenshot masking and
+  long-press gating exactly like the dock. Toggle:
+  `suggestionsEnabled` (default on).
+- Group ordering: app-group dialog members order by pin,
+  then frecency, then label (tile preview keeps configured
+  order); `frecencyExplain` reports `groups` in aggregate
+  frecency order and the current `suggestions` prediction.
+- Dock pinned anchors + one variable slot (frecency mode):
+  pins hold fixed leading slots, stable frecency fills the
+  middle, exactly the last slot may vary with prediction,
+  marked "Suggested". Mis-tap guard: hysteresis margin to
+  replace the incumbent, identity changes only on dock
+  refresh, and owner taps are ignored for 700 ms after the
+  slot changes identity. Toggle: `dockVariableSlotEnabled`
+  (default on).
+- Share pair ranking: source x content-class x target
+  learned only from the owner's share-sheet tap (auto-forward
+  and MCP forwards never train). Destination buttons order
+  by habit with a why-label ("Usually sent here for links");
+  `shareInboxList` adds `suggestedDestinationId`/
+  `suggestionWhy`. Ranking never auto-forwards; content is a
+  coarse class, never text/recipient; the sender package is
+  internal-only and never serialized to MCP.
+
+### Changed
+
+- New frecency config fields are omitted when default, so
+  unused configs stay loadable by older builds; setting one
+  is the downgrade break. No new permissions, no new MCP
+  tools (189).
+
 ## [0.54.0] - 2026-12-18
 
 ### Added

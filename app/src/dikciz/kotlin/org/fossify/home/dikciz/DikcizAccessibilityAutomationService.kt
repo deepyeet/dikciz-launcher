@@ -48,12 +48,31 @@ internal const val MAXIMUM_EVENT_METADATA_CHARACTERS = 512
  * exactly as it is in the semantic snapshot.
  */
 internal const val DIKCIZ_DOCK_VIEW_ID_NAME = "dikciz_dock"
+
+/**
+ * Suggestion strips (home + drawer zero-query, 0.55.0) are
+ * usage-ordered exactly like the dock, so they share its
+ * redaction: subtree labels, screenshot masking and the
+ * long-press gesture gate all key off these view IDs/bounds.
+ */
+internal const val DIKCIZ_SUGGESTIONS_VIEW_ID_NAME = "dikciz_suggestions"
+internal const val DIKCIZ_DRAWER_SUGGESTIONS_VIEW_ID_NAME =
+    "dikciz_drawer_suggestions"
 internal const val DIKCIZ_AGENT_CARDS_VIEW_ID_NAME = "dikciz_agent_cards"
 
 internal fun dikcizIsDockResourceName(viewIdResourceName: String?): Boolean =
     viewIdResourceName != null &&
         (viewIdResourceName == DIKCIZ_DOCK_VIEW_ID_NAME ||
-            viewIdResourceName.endsWith(":id/$DIKCIZ_DOCK_VIEW_ID_NAME"))
+            viewIdResourceName.endsWith(":id/$DIKCIZ_DOCK_VIEW_ID_NAME") ||
+            viewIdResourceName == DIKCIZ_SUGGESTIONS_VIEW_ID_NAME ||
+            viewIdResourceName.endsWith(
+                ":id/$DIKCIZ_SUGGESTIONS_VIEW_ID_NAME",
+            ) ||
+            viewIdResourceName ==
+            DIKCIZ_DRAWER_SUGGESTIONS_VIEW_ID_NAME ||
+            viewIdResourceName.endsWith(
+                ":id/$DIKCIZ_DRAWER_SUGGESTIONS_VIEW_ID_NAME",
+            ))
 
 /**
  * Whether one accessibility node belongs to the redacted dock subtree:
@@ -466,6 +485,21 @@ internal object DikcizAccessibilityAutomation {
     }
 
     /**
+     * Suggestion strip bounds (home strip; the drawer row is
+     * inside the drawer and its labels redact by view ID, its
+     * pixels mask with this same rectangle set when the home
+     * strip is the visible one). Same contract as dock bounds:
+     * screenshot masking + long-press gesture gate for actors
+     * without usage authority, Frecency foreground only.
+     */
+    @Volatile
+    private var suggestionBoundsInScreen: List<Rect> = emptyList()
+
+    fun publishSuggestionBounds(bounds: List<Rect>) {
+        suggestionBoundsInScreen = bounds.map { Rect(it) }
+    }
+
+    /**
      * Agent-card container bounds in screen coordinates, published
      * by the home activity from the container's layout-change
      * listener (during the layout pass, before that frame draws,
@@ -772,6 +806,11 @@ internal object DikcizAccessibilityAutomation {
         }
         val maskRects = listOfNotNull(
             if (maskDock) dockBoundsInScreen else null,
+        ) + if (maskDock) {
+            suggestionBoundsInScreen
+        } else {
+            emptyList()
+        } + listOfNotNull(
             if (maskAgentCards) agentCardBoundsInScreen else null,
             // Policy dialog pixels mask for non-owners like cards.
             if (maskAgentCards) policyDialogBounds() else null,
@@ -914,6 +953,34 @@ internal object DikcizAccessibilityAutomation {
                 DikcizActorPipeline.ERROR_DENIED,
                 "Dock long-press requires usage authority",
             )
+        }
+        // Suggestion strips name predicted apps on long-press,
+        // same gate as the dock.
+        for (suggestionBounds in suggestionBoundsInScreen) {
+            if (dikcizDockLongPressGestureDenied(
+                    gesture = gesture,
+                    allowDockLongPress = allowDockLongPress,
+                    foregroundIsFrecency = isDikcizPackage(
+                        root.packageName?.toString(),
+                    ),
+                    dockBounds = intArrayOf(
+                        suggestionBounds.left, suggestionBounds.top,
+                        suggestionBounds.right,
+                        suggestionBounds.bottom,
+                    ),
+                    pixelsPerMillimetre = dockGatePixelsPerMillimetre(
+                        metrics.xdpi,
+                        metrics.densityDpi,
+                    ),
+                    longPressTimeoutMilliseconds =
+                        ViewConfiguration.getLongPressTimeout().toLong(),
+                )
+            ) {
+                throw DikcizAccessibilityAutomationException(
+                    DikcizActorPipeline.ERROR_DENIED,
+                    "Suggestion long-press requires usage authority",
+                )
+            }
         }
         if (descriptor.nodeFingerprints[nodeID] != node.fingerprint()) {
             throw DikcizAccessibilityAutomationException(ERROR_SNAPSHOT_STALE, MESSAGE_SNAPSHOT_STALE)
