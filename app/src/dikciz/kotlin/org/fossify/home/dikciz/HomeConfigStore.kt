@@ -2283,6 +2283,20 @@ internal class HomeConfigStore(
             id = requireIdentifier(ID_KEY, context, limits),
             title = requireTitle(TITLE_KEY, context, limits),
             component = component,
+            shortcutId = if (has(SHORTCUT_ID_KEY)) {
+                requireString(SHORTCUT_ID_KEY, context, 256)
+                    .also { shortcutId ->
+                        if (shortcutId.isBlank() ||
+                            shortcutId.any(Char::isISOControl)
+                        ) {
+                            throw HomeConfigException(
+                                "$context.$SHORTCUT_ID_KEY is invalid",
+                            )
+                        }
+                    }
+            } else {
+                null
+            },
             displayStyle = optionalAppWidgetDisplayStyle(context),
             enabled = requireBoolean(ENABLED_KEY, context),
             cell = requireWidgetCell(context),
@@ -2903,6 +2917,15 @@ internal class HomeConfigStore(
         if (ComponentName.unflattenFromString(widget.component) == null) {
             throw HomeConfigException("widget ${widget.id} has an invalid component")
         }
+        widget.shortcutId?.let { shortcutId ->
+            if (shortcutId.isBlank() || shortcutId.length > 256 ||
+                shortcutId.any(Char::isISOControl)
+            ) {
+                throw HomeConfigException(
+                    "widget ${widget.id} has an invalid shortcutId",
+                )
+            }
+        }
     }
 
     private fun validateAppGroup(widget: AppGroupHomeWidget, limits: DikcizLimits) {
@@ -3232,6 +3255,7 @@ internal class HomeConfigStore(
             is AppHomeWidget -> {
                 json.put(TYPE_KEY, APP_WIDGET_TYPE)
                 json.put(COMPONENT_KEY, component)
+                shortcutId?.let { json.put(SHORTCUT_ID_KEY, it) }
                 json.put(DISPLAY_STYLE_KEY, displayStyle.persistedValue)
             }
             is AppGroupHomeWidget -> {
@@ -3680,6 +3704,7 @@ internal class HomeConfigStore(
         private const val CURRENT_CONFIGURATION_VERSION = 4
         private const val MINIMUM_CELL_INDEX = 0
         private const val DISPLAY_STYLE_KEY = "displayStyle"
+        private const val SHORTCUT_ID_KEY = "shortcutId"
         private const val ENABLED_KEY = "enabled"
         private const val HTML_HEIGHT_MODE_KEY = "heightMode"
         private const val SHOW_TITLE_KEY = "showTitle"
@@ -3970,6 +3995,7 @@ internal class HomeConfigStore(
             TITLE_KEY,
             COMPONENT_KEY,
             DISPLAY_STYLE_KEY,
+            SHORTCUT_ID_KEY,
             ENABLED_KEY,
             CELL_KEY,
             DikcizStyleCodec.STYLE_KEY,

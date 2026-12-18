@@ -16,7 +16,7 @@ SHARED = LIBRARY / "_shared"
 PACKAGES = [
     "agenda", "clock-alarm", "frecency-apps", "most-used-apps",
     "device-status", "contacts-quick", "notifications-important",
-    "weather",
+    "weather", "muse-status",
 ]
 
 

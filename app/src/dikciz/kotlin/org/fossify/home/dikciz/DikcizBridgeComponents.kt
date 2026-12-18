@@ -14,6 +14,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.util.concurrent.atomic.AtomicLong
+import org.fossify.home.R
 import org.json.JSONObject
 
 /**
@@ -833,6 +834,19 @@ internal class DikcizShortcutActivity : Activity() {
                 }.isSuccess
                 if (!opened) startHome("home")
             }
+            "askMuseVoice" -> {
+                // Owner tap: dictation activity is non-exported
+                // and bridge-gates the Muse handoff itself.
+                val started = runCatching {
+                    startActivity(
+                        Intent(this, DikcizDictationActivity::class.java),
+                    )
+                }.isSuccess
+                if (!started) startHome("home")
+            }
+            "askMuseType" -> {
+                if (!DikcizAskMuse.post(this)) startHome("home")
+            }
             // B6: this activity is exported, so a shortcut-kind
             // extra is unauthenticated and must never auto-open
             // the bridges/share-inbox security dialog. Land on
@@ -859,5 +873,273 @@ internal class DikcizShortcutActivity : Activity() {
         const val EXTRA_KIND = "eu.psyb0t.dikciz.launcher.SHORTCUT_KIND"
         const val EXTRA_HOME_SURFACE =
             "eu.psyb0t.dikciz.launcher.HOME_SURFACE"
+    }
+}
+
+/**
+ * Ask-Muse notification + voice dictation handoff (0.57.0).
+ *
+ * The notification is Frecency's own: a RemoteInput reply, a
+ * Dictate action and an Open action. Reply text goes to Muse's
+ * exported SEND handler through the same bridge-gated openMuse
+ * path as every other ask surface; nothing is stored. The
+ * receiver and dictation activity are non-exported, so only
+ * Frecency's own PendingIntents/shortcuts can reach them.
+ * Dictation uses the system speech recognizer
+ * (RecognizerIntent); Frecency declares no microphone
+ * permission and never sees audio, only the transcript the
+ * recognizer returns, which is handed to Muse and dropped.
+ */
+internal object DikcizAskMuse {
+    const val CHANNEL_ID = "frecency-ask-muse"
+    const val ACTION_REPLY =
+        "eu.psyb0t.dikciz.launcher.ASK_MUSE_REPLY"
+    const val ACTION_DICTATE =
+        "eu.psyb0t.dikciz.launcher.ASK_MUSE_DICTATE"
+    const val ACTION_OPEN =
+        "eu.psyb0t.dikciz.launcher.ASK_MUSE_OPEN"
+    const val REMOTE_INPUT_KEY = "ask_muse_text"
+
+    /** Post (or refresh) the Ask-Muse notification. */
+    fun post(context: Context): Boolean {
+        DikcizBridges.attach(context)
+        if (!DikcizBridges.state().muse.enabled ||
+            DikcizBridges.isCorrupt()
+        ) {
+            return false
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(
+                android.Manifest.permission.POST_NOTIFICATIONS,
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            return false
+        }
+        val manager = context.getSystemService(
+            android.app.NotificationManager::class.java,
+        ) ?: return false
+        if (!manager.areNotificationsEnabled()) return false
+        manager.createNotificationChannel(
+            android.app.NotificationChannel(
+                CHANNEL_ID, "Ask Muse",
+                android.app.NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description =
+                    "Type or dictate a question for Muse"
+                setShowBadge(false)
+            },
+        )
+        fun pending(action: String, requestCode: Int) =
+            android.app.PendingIntent.getBroadcast(
+                context, requestCode,
+                Intent(context, DikcizAskMuseReceiver::class.java)
+                    .setAction(action),
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+                    android.app.PendingIntent.FLAG_MUTABLE,
+            )
+        val remoteInput = android.app.RemoteInput.Builder(
+            REMOTE_INPUT_KEY,
+        ).setLabel("Ask Muse").build()
+        val replyAction = android.app.Notification.Action.Builder(
+            null, "Ask", pending(ACTION_REPLY, 1),
+        ).addRemoteInput(remoteInput).build()
+        val dictateAction = android.app.Notification.Action.Builder(
+            null, "Dictate", pending(ACTION_DICTATE, 2),
+        ).build()
+        val openAction = android.app.Notification.Action.Builder(
+            null, "Open Muse", pending(ACTION_OPEN, 3),
+        ).build()
+        val notification = android.app.Notification.Builder(
+            context, CHANNEL_ID,
+        )
+            .setSmallIcon(R.mipmap.dikciz_launcher_icon)
+            .setContentTitle("Ask Muse")
+            .setContentText("Type or dictate; sent to Muse, not stored")
+            .setContentIntent(pending(ACTION_OPEN, 3))
+            .addAction(replyAction)
+            .addAction(dictateAction)
+            .addAction(openAction)
+            .setOngoing(true)
+            .setShowWhen(false)
+            .build()
+        return runCatching {
+            manager.notify(DikcizNotificationIds.ASK_MUSE, notification)
+            true
+        }.getOrDefault(false)
+    }
+
+    fun cancel(context: Context) {
+        context.getSystemService(
+            android.app.NotificationManager::class.java,
+        )?.cancel(DikcizNotificationIds.ASK_MUSE)
+    }
+}
+
+internal class DikcizAskMuseReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        DikcizBridges.attach(context)
+        val actor = DikcizActor.ownerUi("askMuseNotification")
+        when (intent.action) {
+            DikcizAskMuse.ACTION_REPLY -> {
+                val text = android.app.RemoteInput
+                    .getResultsFromIntent(intent)
+                    ?.getCharSequence(DikcizAskMuse.REMOTE_INPUT_KEY)
+                    ?.toString()?.trim()
+                if (text.isNullOrEmpty()) return
+                val opened = runCatching {
+                    DikcizBridgeCommands.openMuse(
+                        context, "shareText", text.take(8192),
+                        requireBridge = true, actor = actor,
+                    )
+                }.isSuccess
+                Toast.makeText(
+                    context,
+                    if (opened) {
+                        "Sent to Muse"
+                    } else {
+                        "Muse bridge is off or Muse is unavailable"
+                    },
+                    Toast.LENGTH_SHORT,
+                ).show()
+                // Refresh so the reply field clears for the next ask.
+                if (opened) DikcizAskMuse.post(context)
+            }
+            DikcizAskMuse.ACTION_DICTATE -> {
+                runCatching {
+                    context.startActivity(
+                        Intent(context, DikcizDictationActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+            }
+            DikcizAskMuse.ACTION_OPEN -> {
+                runCatching {
+                    DikcizBridgeCommands.openMuse(
+                        context, "launch", null,
+                        requireBridge = true, actor = actor,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Voice dictation handoff: system recognizer in, transcript to
+ * Muse's SEND handler, nothing retained. Non-exported.
+ */
+internal class DikcizDictationActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        DikcizBridges.attach(this)
+        val recognizer = Intent(
+            android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH,
+        ).apply {
+            putExtra(
+                android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                android.speech.RecognizerIntent
+                    .LANGUAGE_MODEL_FREE_FORM,
+            )
+            putExtra(
+                android.speech.RecognizerIntent.EXTRA_PROMPT,
+                "Ask Muse",
+            )
+            putExtra(
+                android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1,
+            )
+        }
+        val available = runCatching {
+            packageManager.queryIntentActivities(recognizer, 0)
+                .isNotEmpty()
+        }.getOrDefault(false)
+        if (!available) {
+            Toast.makeText(
+                this,
+                "No speech recognizer on this device; opening Muse",
+                Toast.LENGTH_LONG,
+            ).show()
+            openMuseFallback()
+            finish()
+            return
+        }
+        runCatching {
+            @Suppress("DEPRECATION")
+            startActivityForResult(recognizer, REQUEST_DICTATION)
+        }.onFailure {
+            openMuseFallback()
+            finish()
+        }
+    }
+
+    @Deprecated("Recognizer result; no AndroidX in this surface")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?,
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_DICTATION) {
+            finish()
+            return
+        }
+        val transcript = if (resultCode == RESULT_OK) {
+            data?.getStringArrayListExtra(
+                android.speech.RecognizerIntent.EXTRA_RESULTS,
+            )?.firstOrNull()?.trim()
+        } else {
+            null
+        }
+        if (transcript.isNullOrEmpty()) {
+            finish()
+            return
+        }
+        val opened = runCatching {
+            DikcizBridgeCommands.openMuse(
+                this, "shareText", transcript.take(8192),
+                requireBridge = true,
+                actor = DikcizActor.ownerUi("dictation"),
+            )
+        }.isSuccess
+        if (!opened) {
+            Toast.makeText(
+                this,
+                "Muse bridge is off or Muse is unavailable",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+        finish()
+    }
+
+    private fun openMuseFallback() {
+        runCatching {
+            DikcizBridgeCommands.openMuse(
+                this, "launch", null,
+                requireBridge = true,
+                actor = DikcizActor.ownerUi("dictation"),
+            )
+        }
+    }
+
+    companion object {
+        private const val REQUEST_DICTATION = 5701
+    }
+}
+
+/**
+ * Android archive/unarchive status receiver (0.57.0).
+ * Non-exported; the result is logged only — the authoritative
+ * state is the next `isArchived` read in appArchive list, so a
+ * spoofed or stale callback can never mark an app archived.
+ */
+internal class DikcizArchiveResultReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != ACTION) return
+        // Intentionally no state mutation: see class doc.
+    }
+
+    companion object {
+        const val ACTION =
+            "eu.psyb0t.dikciz.launcher.ARCHIVE_RESULT"
+        const val EXTRA_PACKAGE = "packageName"
     }
 }

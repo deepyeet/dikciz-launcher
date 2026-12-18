@@ -7,6 +7,70 @@ nav_order: 10
 
 # Changelog
 
+## [0.57.0] - 2026-12-18
+
+Tranche C (apps). Branches 0.55.0/0.56.0 are pending build
+approval; this entry lands after them in merge order. Not yet
+built or device-verified at branch time.
+
+### Added
+
+- App archive (freeze) beyond the hide list, with unused-app
+  detection surfacing. Archive is launcher state: archived apps
+  leave every Frecency surface and frecency ranking, pins are
+  dropped, and Settings gains an Archived apps dialog listing
+  archived apps plus unused candidates (tap to archive).
+  Honest boundary: without root/device-owner Frecency cannot
+  stop or disable another app, so an archived app keeps
+  running and stays launchable outside Frecency; it is never
+  described as frozen by Android. `requestAndroidArchive`
+  additionally asks Android's archive API (API 35+,
+  installer-of-record only) and reports requested/failed,
+  never verified. New MCP tool `frecency_app_archive`
+  (`appArchive`: list/archive/unarchive/unused; 190 tools).
+  Unused detection is surfacing only (nothing auto-archives):
+  non-system launchable apps past a 14-day install grace and
+  idle at least `unusedDays` (default 60); without usage
+  access it degrades to install age and says so. Frecency,
+  Muse and HOME/dialer/SMS/browser role holders refuse
+  archive. The archived list is omitted from config JSON when
+  empty; once used, 0.43-0.56 builds reject the frecency
+  document and archived apps reappear there.
+- Muse deep links, dictation, Ask-Muse notification and
+  status widget. Deep links use an owner-configured template
+  (`bridgesUpdate` muse{deepLinkTemplate} with `{chatId}` /
+  `{text}` placeholders, values URL-encoded) resolved
+  package-pinned to Muse only; no scheme is invented, and a
+  missing template or handler falls back to a plain launch
+  with the reason reported. `museOpen` gains
+  deepLink/dictate/askNotification actions: dictate uses the
+  system speech recognizer (no microphone permission; only
+  the transcript is handed to Muse, nothing stored), and
+  askNotification posts Frecency's own Ask-Muse notification
+  with type/dictate/open actions. Own dynamic shortcuts gain
+  askMuseVoice/askMuseType kinds. New consented data
+  projection `kind=muse` and bundled `muse-status` widget:
+  counts/booleans only (Muse notification count, null when
+  unknown; Frecency pending policy confirmations), tap opens
+  Muse via appAction.
+- Pinned-shortcut home tile: app sheet "Add shortcut tile..."
+  lists the app's LauncherApps shortcuts, Android-pins the
+  choice and places a tile that launches that shortcut,
+  falling back to the app with a toast if it disappears.
+  `shortcutPin` gains `placeTile`. Plain app tiles are
+  byte-compatible; a shortcut tile is an explicit downgrade
+  break for older builds.
+
+### Fixed
+
+- Lutron tile rendered "not installed": explicit-component
+  availability used `resolveActivity`, whose CATEGORY_DEFAULT
+  semantics reject MAIN/LAUNCHER activities without DEFAULT
+  (com.lutron.mmw MyHomeActivity). Availability is now a
+  manifest-fact probe (`getActivityInfo`: exists, enabled,
+  exported-or-own-package) shared by tile rendering, tile tap
+  and the explicit-launch gate.
+
 ## [0.54.0] - 2026-12-18
 
 ### Added

@@ -543,6 +543,7 @@ internal class DikcizHtmlWidgetLibrary(
             "device-status",
             "clock-alarm",
             "weather",
+            "muse-status",
         )
         val MANIFEST_KEYS = setOf(
             KEY_VERSION,

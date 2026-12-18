@@ -2174,6 +2174,20 @@ internal object DikcizPolicy {
         }
     }
 
+    /**
+     * Count of unexpired pending owner-confirmations, for the
+     * Muse status widget. Count only: ids, actors and summaries
+     * stay in policyGet (owner-only).
+     */
+    fun pendingConfirmationCount(
+        nowMilliseconds: Long = System.currentTimeMillis(),
+    ): Int = synchronized(lock) {
+        pruneConfirmationsLocked(nowMilliseconds)
+        confirmations.count {
+            it.optString("status") == "pending"
+        }
+    }
+
     fun policyGet(): JSONObject {
         val state = state()
         val document = state.document ?: emptyDocument()

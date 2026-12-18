@@ -283,6 +283,7 @@ internal enum class DikcizAutomationActionCapability(
     CommandDataReadProjectionDevice("commandDataRead.projectionDevice"),
     CommandDataReadProjectionClock("commandDataRead.projectionClock"),
     CommandDataReadProjectionWeather("commandDataRead.projectionWeather"),
+    CommandDataReadProjectionMuse("commandDataRead.projectionMuse"),
     CommandDataReadFilesIndex("commandDataRead.filesIndex"),
     CommandDataWriteFilesIndex("commandDataWrite.filesIndex"),
     // T9 playbook buckets (design §10.3): read/run/write split so

@@ -110,7 +110,10 @@ internal object DikcizBridges {
     )
 
     val DESTINATION_KINDS = setOf("muse", "app", "chooser", "note")
-    val OWN_SHORTCUT_KINDS = setOf("home", "drawer", "askMuse", "shareInbox", "bridges")
+    val OWN_SHORTCUT_KINDS = setOf(
+        "home", "drawer", "askMuse", "askMuseVoice", "askMuseType",
+        "shareInbox", "bridges",
+    )
 
     private const val FILE_NAME = "bridges.json"
     private const val VERSION = 1
@@ -165,6 +168,11 @@ internal object DikcizBridges {
         val taskerPreviousSecretUntil: Long = 0,
         val pluginMappings: List<PluginMapping> = emptyList(),
         val muse: BridgeState = BridgeState(),
+        // Owner-configured Muse chat deep-link template
+        // (0.57.0); private state, never in public config.
+        // Null = no deep link configured; opens fall back to a
+        // plain launch and say so. See DikcizMuseIntegration.
+        val museDeepLinkTemplate: String? = null,
         val share: BridgeState = BridgeState(),
         val shareDestinations: List<Destination> = listOf(
             Destination("muse", "Ask Muse", "muse"),
@@ -254,6 +262,7 @@ internal object DikcizBridges {
                 "taskerPreviousSecretUntil", "pluginMappings", "muse",
                 "share", "shareDestinations",
                 "shareAutoForwardTextDestinationId", "replayNonces",
+                "museDeepLinkTemplate",
                 "inboundRejected", "inboundAccepted",
                 "termuxResultRejected",
             ),
@@ -301,6 +310,13 @@ internal object DikcizBridges {
                 document.optLong("taskerPreviousSecretUntil", 0),
             pluginMappings = mappings,
             muse = parseBridge(document.optJSONObject("muse")),
+            museDeepLinkTemplate =
+                document.optString("museDeepLinkTemplate")
+                    .ifEmpty { null }
+                    ?.also { template ->
+                        DikcizMuseIntegration.templateError(template)
+                            ?.let { throw IllegalStateException(it) }
+                    },
             share = parseBridge(document.optJSONObject("share")),
             shareDestinations = destinations,
             shareAutoForwardTextDestinationId =
@@ -430,6 +446,7 @@ internal object DikcizBridges {
                 }),
             )
             .put("muse", bridge(state.muse))
+            .put("museDeepLinkTemplate", state.museDeepLinkTemplate ?: "")
             .put("share", bridge(state.share))
             .put(
                 "shareDestinations",

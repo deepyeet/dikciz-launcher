@@ -283,6 +283,21 @@
             android:excludeFromRecents="true"
             android:label="@string/dikciz_app_name"
             android:theme="@style/LauncherTheme" />
+        <!-- 0.57.0 Ask-Muse notification/dictation and Android
+             archive result: all non-exported, reachable only via
+             Frecency's own PendingIntents/shortcuts. -->
+        <receiver
+            android:name=".dikciz.DikcizAskMuseReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".dikciz.DikcizArchiveResultReceiver"
+            android:exported="false" />
+        <activity
+            android:name=".dikciz.DikcizDictationActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="@string/dikciz_app_name"
+            android:theme="@style/LauncherTheme" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.sharefiles"

@@ -30,7 +30,7 @@ is the upstream base and a build check; product code lives in
 
 ## Names and migration
 
-User-visible naming is Frecency: MCP tools `frecency_*` (189),
+User-visible naming is Frecency: MCP tools `frecency_*` (190),
 resources `frecency://`, `window.frecency`, `frecency-*` events,
 `/sdcard/Frecency`, server name `frecency`,
 `FRECENCY_REMOTE_BEARER_TOKEN`. Pre-0.53 aliases (`dikciz_*` tool

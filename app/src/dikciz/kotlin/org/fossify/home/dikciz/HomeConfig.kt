@@ -220,6 +220,19 @@ internal data class AppHomeWidget(
     override val id: String,
     override val title: String,
     val component: String,
+    /**
+     * Pinned-shortcut home tile (0.57.0): when set, this tile
+     * launches the app shortcut [shortcutId] of [component]'s
+     * package via LauncherApps instead of the app itself.
+     * Omitted from JSON when null, so plain app tiles stay
+     * byte-compatible with older builds; a shortcut tile is
+     * the explicit downgrade break (older builds reject the
+     * unknown key). The shortcut is also Android-pinned
+     * (LauncherApps.pinShortcuts) at placement time so Android
+     * keeps it available; if it later disappears, tap falls
+     * back to launching the app and says so.
+     */
+    val shortcutId: String? = null,
     val displayStyle: AppWidgetDisplayStyle = AppWidgetDisplayStyle.IconWithLabel,
     override val enabled: Boolean,
     override val cell: DikcizGridRectangle,

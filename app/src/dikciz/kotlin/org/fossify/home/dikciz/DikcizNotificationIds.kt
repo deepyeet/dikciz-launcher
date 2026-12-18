@@ -24,6 +24,7 @@ internal object DikcizNotificationIds {
     const val CONTROL_PLANE_KEEPALIVE = 7403
     const val KEEP_AWAKE = 7317
     const val POLICY_CONFIRMATION = 7318
+    const val ASK_MUSE = 7319
 
     /** Permission-request notifications: base plus requirement ordinal. */
     const val PERMISSION_REQUEST_BASE = 7500
@@ -46,6 +47,7 @@ internal object DikcizNotificationIds {
         CONTROL_PLANE_KEEPALIVE,
         KEEP_AWAKE,
         POLICY_CONFIRMATION,
+        ASK_MUSE,
     )
 
     /** Stable per-key ID inside the reserved dynamic range. */

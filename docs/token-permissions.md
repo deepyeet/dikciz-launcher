@@ -80,6 +80,7 @@ Basic device/control/authentication status, self access information and packaged
 | [agentCardsList](#agentcardslist) | [frecency_agent_cards_list](command-reference.md#frecency_agent_cards_list) |
 | [agentCardsPolicy](#agentcardspolicy) | [frecency_agent_cards_policy](command-reference.md#frecency_agent_cards_policy) |
 | [appAction](#appaction) | [frecency_app_action](command-reference.md#frecency_app_action) |
+| [appArchive](#apparchive) | [frecency_app_archive](command-reference.md#frecency_app_archive) |
 | [appCatalogue](#appcatalogue) | [frecency_app_catalogue](command-reference.md#frecency_app_catalogue) |
 | [appIcon](#appicon) | [frecency_app_icon](command-reference.md#frecency_app_icon) |
 | [appShortcuts](#appshortcuts) | [frecency_app_shortcuts](command-reference.md#frecency_app_shortcuts) |
@@ -420,6 +421,20 @@ MCP: [`frecency_app_action`](command-reference.md#frecency_app_action). The link
 | `command.appAction.action.appInfo` | action=appInfo | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.appAction.action.uninstall` | action=uninstall | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.appAction.action.forceStop` | action=forceStop | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## appArchive
+
+Launcher-level app archive (freeze) beyond the hide list, and unused-app detection (surfacing only). Not an Android freeze; see the command reference for the honest boundary. Explicit command.appArchive grant only; archive/unarchive need the launcher.frecency cell.
+
+MCP: [`frecency_app_archive`](command-reference.md#frecency_app_archive). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.appArchive` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.appArchive.action.list` | action=list | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.appArchive.action.archive` | action=archive | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.appArchive.action.unarchive` | action=unarchive | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.appArchive.action.unused` | action=unused | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## appCatalogue
 
@@ -1416,7 +1431,7 @@ MCP: [`frecency_long_press`](command-reference.md#frecency_long_press). The link
 
 ## museOpen
 
-Open Muse (launch), or share text to Muse's exported SEND handler / PROCESS_TEXT handler when one exists, falling back to a plain launch with the fallback reported. Requires the Muse bridge enabled on the phone. Explicit command.museOpen grant only; scripts need commandMuse.
+Open Muse: launch/share/process-text/deepLink (owner template, package-pinned)/dictate (system recognizer, transcript handoff)/askNotification (Ask-Muse notification). Fallbacks reported, never claimed. Requires the Muse bridge enabled on the phone. Explicit command.museOpen grant only; scripts need commandMuse.
 
 MCP: [`frecency_muse_open`](command-reference.md#frecency_muse_open). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1426,10 +1441,13 @@ MCP: [`frecency_muse_open`](command-reference.md#frecency_muse_open). The linked
 | `command.museOpen.action.launch` | action=launch | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.museOpen.action.shareText` | action=shareText | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.museOpen.action.processText` | action=processText | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.museOpen.action.deepLink` | action=deepLink | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.museOpen.action.dictate` | action=dictate | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+| `command.museOpen.action.askNotification` | action=askNotification | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## museStatus
 
-Muse app presence as verified at runtime: installed, version, launchable, exported SEND/PROCESS_TEXT handlers in the Muse package, bridge enabled. No Muse API is assumed; deep links are not invented. Explicit command.museStatus grant only.
+Muse app presence as verified at runtime: installed, version, launchable, exported SEND/PROCESS_TEXT handlers in the Muse package, bridge enabled, deep-link template configured, dictation/notification state. Deep links are owner-templated, never invented. Explicit command.museStatus grant only.
 
 MCP: [`frecency_muse_status`](command-reference.md#frecency_muse_status). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 

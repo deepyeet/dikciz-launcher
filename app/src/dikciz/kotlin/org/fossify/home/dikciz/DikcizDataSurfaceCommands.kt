@@ -83,7 +83,11 @@ internal object DikcizDataSurfaceCommands {
                 "no counts or scores), notifications (the policy-" +
                 "filtered important projection, no action tokens), " +
                 "device (battery/charging/storage/network), clock " +
-                "(time, timezone, next alarm) or weather (current/" +
+                "(time, timezone, next alarm), muse (bridge/app " +
+                "state, pending Muse notification count or null " +
+                "when unknown, Frecency approvals pending; counts " +
+                "and booleans only, never notification content) " +
+                "or weather (current/" +
                 "today/hourly/daily for a manually chosen city via " +
                 "Open-Meteo; no location permission, city and units " +
                 "are request parameters). Agenda/contacts need " +
@@ -678,6 +682,7 @@ internal object DikcizDataSurfaceCommands {
             "notifications" -> notifications(context, limit, actor)
             "device" -> device(context)
             "clock" -> clock(context)
+            "muse" -> muse(context, actor)
             "weather" -> DikcizWeatherProvider.projection(
                 context,
                 request.optString("city"),
@@ -884,6 +889,77 @@ internal object DikcizDataSurfaceCommands {
                 },
             )
         }
+    }
+
+    /**
+     * Muse status projection (0.57.0): counts/booleans only.
+     * Muse notification count is metadata under the same gates
+     * as the notifications projection (privileged gate, listener,
+     * per-app policy mode, hidden filter); when any gate cannot
+     * report, the count is null (unknown), never zero. No title,
+     * text, key or action token leaves through this kind.
+     */
+    private fun muse(
+        context: Context,
+        actor: DikcizActor?,
+    ): JSONObject {
+        DikcizBridges.attach(context)
+        val bridge = DikcizBridges.state()
+        val launch = context.packageManager
+            .getLaunchIntentForPackage(DikcizBridges.MUSE_PACKAGE)
+        val installed = DikcizBridgeCommands.packageInfo(
+            context, DikcizBridges.MUSE_PACKAGE,
+        ) != null
+        var notificationsPending: Int? = null
+        DikcizPrivileged.attach(context)
+        val gateOpen = runCatching {
+            DikcizPrivileged.requireNotification(actor)
+            true
+        }.getOrDefault(false)
+        if (gateOpen &&
+            DikcizAutomationStatus.hasNotificationListenerAccess(context)
+        ) {
+            val all = DikcizNotificationListenerService
+                .currentNotifications()
+            if (all != null) {
+                val hidden = DikcizHiddenApps.visibleTo(context, actor)
+                notificationsPending = all.count { notification ->
+                    notification.packageName ==
+                        DikcizBridges.MUSE_PACKAGE &&
+                        notification.packageName !in hidden &&
+                        DikcizNotificationAccess.visible(
+                            actor, notification,
+                        )
+                }
+            }
+        }
+        val status = DikcizMuseIntegration.Status(
+            bridgeEnabled = bridge.muse.enabled &&
+                !DikcizBridges.isCorrupt(),
+            installed = installed,
+            launchable = launch != null,
+            deepLinkConfigured =
+                bridge.museDeepLinkTemplate != null,
+            museNotificationsPending = notificationsPending,
+            approvalsPending =
+                DikcizPolicy.pendingConfirmationCount(),
+        )
+        return JSONObject()
+            .put("state", status.state)
+            .put("bridgeEnabled", status.bridgeEnabled)
+            .put("installed", status.installed)
+            .put("launchable", status.launchable)
+            .put(
+                "launchComponent",
+                launch?.component?.flattenToString()
+                    ?: JSONObject.NULL,
+            )
+            .put("deepLinkConfigured", status.deepLinkConfigured)
+            .put(
+                "museNotificationsPending",
+                status.museNotificationsPending ?: JSONObject.NULL,
+            )
+            .put("approvalsPending", status.approvalsPending)
     }
 
     private fun device(context: Context): JSONObject {
