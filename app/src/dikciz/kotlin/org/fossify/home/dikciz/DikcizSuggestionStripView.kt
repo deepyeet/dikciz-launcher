@@ -22,8 +22,8 @@ import org.fossify.home.R
  * itself entirely when the confidence gate is closed (no
  * entries), so cold start costs no layout.
  *
- * Each cell shows icon, label and the why-label ("Often after
- * Chrome", "Frequent", "Explore · rarely opened") so the
+ * Each cell shows icon, label and the why-label ("After
+ * Chrome", "Often used", "Rarely used") so the
  * prediction is explainable at a glance; long-press opens the
  * same app action sheet as the dock (pin/demote/dont-learn
  * corrections live there). Identity stays in the owner's

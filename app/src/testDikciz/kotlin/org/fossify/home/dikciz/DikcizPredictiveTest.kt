@@ -66,7 +66,7 @@ class DikcizPredictiveTest {
             listOf("com.mail", "com.maps"),
             suggestions.map { it.packageName },
         )
-        assertEquals("Often after Chrome", suggestions[0].why)
+        assertEquals("After Chrome", suggestions[0].why)
         assertEquals(
             DikcizSuggestionKind.Transition, suggestions[0].kind,
         )
@@ -126,7 +126,7 @@ class DikcizPredictiveTest {
         assertEquals(
             DikcizSuggestionKind.Exploration, exploration.kind,
         )
-        assertTrue(exploration.why.startsWith("Explore"))
+        assertEquals("Rarely used", exploration.why)
         assertTrue(first.size <= DikcizSuggestions.MAXIMUM_SUGGESTIONS)
         // Exploration alone never opens the gate.
         assertTrue(
@@ -164,7 +164,7 @@ class DikcizPredictiveTest {
         assertTrue(
             suggestions.all {
                 it.kind == DikcizSuggestionKind.Frequent &&
-                    it.why == "Frequent"
+                    it.why == "Often used"
             },
         )
         // Below score floor: nothing.

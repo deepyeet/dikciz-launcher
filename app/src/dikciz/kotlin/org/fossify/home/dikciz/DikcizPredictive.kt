@@ -148,7 +148,7 @@ internal object DikcizSuggestions {
                                     ),
                                 ),
                             confidence = confidence,
-                            why = "Often after $previousLabel",
+                            why = "After $previousLabel",
                             kind = DikcizSuggestionKind.Transition,
                         )
                     }
@@ -184,7 +184,7 @@ internal object DikcizSuggestions {
                     score = 0.1 * ln(1.0 + score),
                     confidence = (score / (score + 2.0))
                         .coerceAtMost(0.9),
-                    why = "Frequent",
+                    why = "Often used",
                     kind = DikcizSuggestionKind.Frequent,
                 )
             }
@@ -214,7 +214,7 @@ internal object DikcizSuggestions {
                 packageName = exploration,
                 score = 0.0,
                 confidence = 0.0,
-                why = "Explore · rarely opened",
+                why = "Rarely used",
                 kind = DikcizSuggestionKind.Exploration,
             )
         }
