@@ -1,0 +1,562 @@
+package org.fossify.home.dikciz
+
+import java.io.File
+import java.nio.file.Files
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * Settings/diagnostics tranche: derived fieldClass negative matrix,
+ * phone-only pipeline predicate (incl. nested wrappers), bundle G1,
+ * redaction fixtures, diagnostics projections, back-nav stack.
+ */
+class DikcizSettingsDiagnosticsTest {
+    @Before
+    fun installEmptyPolicy() {
+        DikcizPolicy.installForTest(DikcizPolicy.emptyDocument())
+    }
+
+    private fun access(id: String, vararg permissions: String) =
+        DikcizRemoteAccess(id, id, permissions.toSet()) { true }
+
+    private val ownerUi = DikcizActor.ownerUi("test")
+    private val ownerToken =
+        DikcizActor.token(access("owner", "owner"))
+    private fun scoped(vararg permissions: String) =
+        DikcizActor.token(access("scopedscopedscoped", *permissions))
+
+    private fun allows(actor: DikcizActor, type: String, request: JSONObject) =
+        DikcizActorPipeline.allowsCommand(actor, type, request)
+
+    private fun patch(vararg pairs: Pair<String, Any>): JSONObject {
+        val document = JSONObject()
+        pairs.forEach { (key, value) -> document.put(key, value) }
+        return JSONObject().put("patch", document)
+    }
+
+    // ---- fieldClass derivation -------------------------------------
+
+    @Test
+    fun fieldClassPartitionIsExhaustiveAndUnknownDenies() {
+        val snapshot = DikcizSettingsPolicy.StateSnapshot(
+            bridgeEnabled = mapOf("termux" to false, "tasker" to false),
+            taskerInboundEnabled = false,
+            tsnetEnrolled = true,
+        )
+        fun classify(type: String, request: JSONObject) =
+            DikcizSettingsPolicy.classify(type, request, snapshot)
+        // Admin rows.
+        assertEquals(
+            DikcizSettingsPolicy.FieldClass.Admin,
+            classify(
+                "bridgesUpdate",
+                patch("tasker" to JSONObject().put(
+                    "revokePluginMappings", JSONArray().put("x"),
+                )),
+            ),
+        )
+        assertEquals(
+            DikcizSettingsPolicy.FieldClass.Admin,
+            classify(
+                "privilegedUpdate",
+                patch("caps" to JSONObject().put("writesPerHour", 10)),
+            ),
+        )
+        assertEquals(
+            DikcizSettingsPolicy.FieldClass.Admin,
+            classify(
+                "privilegedUpdate",
+                patch("notificationPolicy" to JSONObject()
+                    .put("defaultMode", "important")),
+            ),
+        )
+        assertEquals(
+            DikcizSettingsPolicy.FieldClass.Admin,
+            classify(
+                "dataSurfaceUpdate",
+                patch("fileIndex" to JSONObject().put("maximumFiles", 10)),
+            ),
+        )
+        assertEquals(
+            DikcizSettingsPolicy.FieldClass.Admin,
+            classify(
+                "lifecycleUpdate",
+                JSONObject().put(
+                    "backupTarget",
+                    JSONObject().put("kind", "folder")
+                        .put("folderPath", "/tmp/x"),
+                ),
+            ),
+        )
+        // Enrolment rows.
+        assertEquals(
+            DikcizSettingsPolicy.FieldClass.Enrolment,
+            classify(
+                "bridgesUpdate",
+                patch("termux" to JSONObject().put("enabled", true)),
+            ),
+        )
+        assertEquals(
+            DikcizSettingsPolicy.FieldClass.Enrolment,
+            classify(
+                "privilegedUpdate",
+                patch("accessibility" to JSONObject().put("enabled", true)),
+            ),
+        )
+        assertEquals(
+            DikcizSettingsPolicy.FieldClass.Enrolment,
+            classify(
+                "dataSurfaceUpdate",
+                patch("enrolments" to JSONArray()),
+            ),
+        )
+        assertEquals(
+            DikcizSettingsPolicy.FieldClass.Enrolment,
+            classify(
+                "lifecycleUpdate",
+                JSONObject().put("reset", true),
+            ),
+        )
+        // Mixed admin+enrolment is enrolment (most restrictive).
+        assertEquals(
+            DikcizSettingsPolicy.FieldClass.Enrolment,
+            classify(
+                "privilegedUpdate",
+                patch(
+                    "caps" to JSONObject().put("writesPerHour", 10),
+                    "rootServerAllowed" to true,
+                ),
+            ),
+        )
+        // Unknown keys at any depth deny.
+        assertEquals(
+            DikcizSettingsPolicy.FieldClass.Unknown,
+            classify("bridgesUpdate", patch("surprise" to true)),
+        )
+        assertEquals(
+            DikcizSettingsPolicy.FieldClass.Unknown,
+            classify(
+                "privilegedUpdate",
+                patch("caps" to JSONObject().put("surprise", 1)),
+            ),
+        )
+        assertEquals(
+            DikcizSettingsPolicy.FieldClass.Unknown,
+            classify("bridgesUpdate", JSONObject()),
+        )
+        assertEquals(
+            DikcizSettingsPolicy.FieldClass.Unknown,
+            classify(
+                "lifecycleUpdate",
+                JSONObject().put("surprise", true),
+            ),
+        )
+    }
+
+    @Test
+    fun fieldClassClaimAbsentAdminOnlyAndMismatchDenies() {
+        val admin = patch("caps" to JSONObject().put("writesPerHour", 1))
+        // Absent claim: admin accepted through pipeline for owner token.
+        assertTrue(allows(ownerToken, "privilegedUpdate", admin))
+        // Mismatched claim denies even owner UI.
+        val lying = patch("caps" to JSONObject().put("writesPerHour", 1))
+            .put("fieldClass", "enrolment")
+        assertFalse(allows(ownerUi, "privilegedUpdate", lying))
+        // Enrolment with absent claim: owner token denied, phone ok.
+        val enrol = patch(
+            "accessibility" to JSONObject().put("enabled", true),
+        )
+        assertFalse(allows(ownerToken, "privilegedUpdate", enrol))
+        assertTrue(allows(ownerUi, "privilegedUpdate", enrol))
+        // Unknown patch denies everyone.
+        assertFalse(allows(ownerUi, "privilegedUpdate", patch("x" to 1)))
+    }
+
+    @Test
+    fun phoneOnlyPredicateCoversNestedWrappers() {
+        val enrol = patch(
+            "accessibility" to JSONObject().put("enabled", true),
+        )
+        val jobOfOwnerUi = DikcizActor.job("job1", ownerUi)
+        val jobOfOwnerToken = DikcizActor.job("job2", ownerToken)
+        assertFalse(allows(jobOfOwnerUi, "privilegedUpdate", enrol))
+        assertFalse(allows(jobOfOwnerToken, "privilegedUpdate", enrol))
+        // Policy confirmation likewise.
+        val confirm = JSONObject().put("confirmationId", "c1")
+            .put("decision", "approve")
+        assertFalse(allows(jobOfOwnerUi, "policyConfirm", confirm))
+        assertFalse(allows(ownerToken, "policyConfirm", confirm))
+        // Admin rows still pass for owner token, not scoped/script.
+        val admin = patch("caps" to JSONObject().put("writesPerHour", 1))
+        assertTrue(allows(ownerToken, "privilegedUpdate", admin))
+        assertFalse(
+            allows(
+                scoped("command.privilegedUpdate"),
+                "privilegedUpdate", admin,
+            ),
+        )
+        assertFalse(
+            allows(
+                DikcizActor.script("s", setOf("commandPrivilegedAdmin")),
+                "privilegedUpdate", admin,
+            ),
+        )
+    }
+
+    @Test
+    fun sensitiveSettingsOwnerOnlyAndExplicitGrantsInert() {
+        for ((type, request) in listOf(
+            "limitsSet" to JSONObject().put(
+                "fields", JSONObject().put("maxPages", 10),
+            ),
+            "controlPortsSet" to JSONObject()
+                .put("websocketPort", 19001).put("mcpPort", 19002),
+            "tsnetSet" to JSONObject().put("enabled", false),
+            "scriptAuthorityManage" to JSONObject()
+                .put("action", "policyDelete").put("id", "p1"),
+        )) {
+            assertTrue("$type owner token", allows(ownerToken, type, request))
+            assertFalse(
+                "$type scoped explicit",
+                allows(scoped("command.$type"), type, request),
+            )
+            assertFalse(
+                "$type script",
+                allows(
+                    DikcizActor.script("s", setOf("commandSettingsAdmin")),
+                    type, request,
+                ),
+            )
+            assertFalse(
+                "$type widget",
+                allows(DikcizActor.htmlWidget("w"), type, request),
+            )
+        }
+        // scriptManage is delegable explicit only, no bundle.
+        val manage = JSONObject().put("action", "enable")
+            .put("id", "s1").put("enabled", true)
+        assertTrue(allows(scoped("command.scriptManage"), "scriptManage", manage))
+        assertFalse(
+            allows(
+                scoped("launcher.edit.v6"), "scriptManage", manage,
+            ),
+        )
+    }
+
+    @Test
+    fun bundlesAreNewEpochsAndAppearanceScopeGuarded() {
+        val readV4 = access("aaaaaaaaaaaaaaaa", "launcher.read.v4")
+        val readV5 = access("bbbbbbbbbbbbbbbb", "launcher.read.v5")
+        val editV5 = access("cccccccccccccccc", "launcher.edit.v5")
+        val editV6 = access("dddddddddddddddd", "launcher.edit.v6")
+        for (type in listOf(
+            "loggingGet", "limitsGet", "appearanceGet", "controlPortsGet",
+        )) {
+            val request = if (type == "appearanceGet") {
+                JSONObject().put("scope", "background")
+            } else {
+                JSONObject()
+            }
+            assertFalse(type, DikcizRemotePolicy.permits(readV4, type, request))
+            assertTrue(type, DikcizRemotePolicy.permits(readV5, type, request))
+            assertTrue(type, DikcizRemotePolicy.permits(editV6, type, request))
+        }
+        val loggingSet = JSONObject().put(
+            "fields", JSONObject().put("level", "debug"),
+        )
+        assertFalse(DikcizRemotePolicy.permits(editV5, "loggingSet", loggingSet))
+        assertTrue(DikcizRemotePolicy.permits(editV6, "loggingSet", loggingSet))
+        // themeFile never bundle authority, get or set.
+        val themeGet = JSONObject().put("scope", "themeFile")
+            .put("themeId", "t1")
+        assertFalse(DikcizRemotePolicy.permits(readV5, "appearanceGet", themeGet))
+        assertFalse(DikcizRemotePolicy.permits(editV6, "appearanceGet", themeGet))
+        val explicit = access(
+            "eeeeeeeeeeeeeeee", "command.appearanceGet.scope.themeFile",
+        )
+        assertTrue(DikcizRemotePolicy.permits(explicit, "appearanceGet", themeGet))
+        // Diagnostics bundle is its own epoch.
+        val logsRead = access("ffffffffffffffff", "logs.read")
+        val diagnostics = access("1111111111111111", "diagnostics.read")
+        for (type in DikcizDiagnosticsCommands.TYPES) {
+            assertFalse(type, DikcizRemotePolicy.permits(logsRead, type, JSONObject()))
+            assertTrue(type, DikcizRemotePolicy.permits(diagnostics, type, JSONObject()))
+        }
+        // Bundle safe-mode classification.
+        val cells = DikcizCommandRegistry.CELLS
+            .filter { it.type in DikcizDiagnosticsCommands.TYPES }
+            .associateBy { it.type }
+        assertTrue(cells.getValue("tsnetStatus").safeModeAllowed)
+        assertTrue(cells.getValue("listenerStatus").safeModeAllowed)
+        assertFalse(cells.getValue("diagnosticsBundle").safeModeAllowed)
+        assertFalse(cells.getValue("launcherLogsTail").safeModeAllowed)
+        assertFalse(cells.getValue("crashLogs").safeModeAllowed)
+    }
+
+    @Test
+    fun portsAndTsnetSchemasHaveNoPhoneOnlyFields() {
+        val definitions = DikcizSettingsCommands.DEFINITIONS
+            .associateBy { it.type }
+        assertFalse(
+            definitions.getValue("controlPortsSet").fields
+                .containsKey("listenAddress"),
+        )
+        assertFalse(
+            definitions.getValue("tsnetSet").fields.containsKey("authKey"),
+        )
+        // No duplicate tsnet/ports sensitive reads.
+        val tools = DikcizNativeCommands.DEFINITIONS.values
+            .map { it.tool }.toSet()
+        assertFalse("dikciz_tsnet_get" in tools)
+        assertTrue("dikciz_tsnet_status" in tools)
+        assertTrue("dikciz_control_ports_get" in tools)
+    }
+
+    // ---- parsers ----------------------------------------------------
+
+    @Test
+    fun limitsAndLoggingHardCaps() {
+        val limits = DikcizLimits(1_000_000, 100, 1000, 4, 64, 10, 1000, 100, 10)
+        assertEquals(
+            20,
+            DikcizSettingsCommands.mergeLimits(
+                limits, JSONObject().put("maxPages", 20),
+            ).maxPages,
+        )
+        assertInvalid {
+            DikcizSettingsCommands.mergeLimits(
+                limits, JSONObject().put("maxPages", 9999),
+            )
+        }
+        assertInvalid {
+            DikcizSettingsCommands.mergeLimits(
+                limits, JSONObject().put("surprise", 1),
+            )
+        }
+        val logging = DikcizLoggingConfiguration(
+            DikcizLogLevel.Info, 7, 1_000_000,
+        )
+        assertEquals(
+            DikcizLogLevel.Debug,
+            DikcizSettingsCommands.mergeLogging(
+                logging, JSONObject().put("level", "debug"),
+            ).level,
+        )
+        assertInvalid {
+            DikcizSettingsCommands.mergeLogging(
+                logging, JSONObject().put("retentionDays", 365),
+            )
+        }
+        assertInvalid {
+            DikcizSettingsCommands.mergeLogging(
+                logging, JSONObject().put("maxTotalBytes", 10),
+            )
+        }
+    }
+
+    private fun assertInvalid(block: () -> Unit) {
+        try {
+            block()
+            fail("expected invalid")
+        } catch (_: Exception) {
+            // DikcizNativeCommands.invalid throws request exception.
+        }
+    }
+
+    // ---- redaction fixtures ------------------------------------------
+
+    @Test
+    fun redactionFixtures() {
+        val cases = listOf(
+            "login https://login.tailscale.com/a/AbCdEf123456 now",
+            "https://example.com/x?X-Amz-Signature=deadbeef&ok=1",
+            "mail me at yiyang.chen@example.com please",
+            "call +1 (206) 555-0134 today",
+            "key tskey-api-1234567890abcdef",
+            "jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.signaturepart",
+            "Authorization: Bearer abcdef1234567890",
+            "password=hunter2secret",
+            "path /data/user/0/org.fossify.home/files/control/ports.json end",
+            "path /sdcard/Dikciz/logs/2026-12-18.log end",
+        )
+        val forbidden = listOf(
+            "AbCdEf123456", "deadbeef", "yiyang.chen@example.com",
+            "555-0134", "tskey-api", "eyJhbGciOiJIUzI1NiJ9",
+            "abcdef1234567890", "hunter2secret",
+            "/data/user/0", "/sdcard/Dikciz",
+        )
+        for ((index, input) in cases.withIndex()) {
+            val output = DikcizRedaction.redactText(input)
+            assertFalse(
+                "case $index leaked: $output",
+                forbidden[index] in output,
+            )
+        }
+        val fields = DikcizRedaction.redactFields(
+            JSONObject()
+                .put("authURL", "https://login.tailscale.com/a/secret")
+                .put("event", "started")
+                .put("nested", JSONObject().put("token", "abc123")),
+        )
+        assertFalse(fields.toString().contains("secret"))
+        assertFalse(fields.toString().contains("abc123"))
+        assertEquals("started", fields.optString("event"))
+    }
+
+    // ---- diagnostics projections --------------------------------------
+
+    @Test
+    fun tsnetProjectionNeverReturnsAuthUrlAndGatesHealthyOnCert() {
+        val go = JSONObject()
+            .put("running", true)
+            .put("certReady", false)
+            .put("certError", "acme: 429 for https://login.tailscale.com/a/x")
+            .put("authURL", "https://login.tailscale.com/a/secret")
+            .put("fqdn", "frecency.tail1234.ts.net")
+            .put("certDomains", JSONArray().put("frecency.tail1234.ts.net"))
+            .put("logs", JSONArray().put("line tskey-auth-123456"))
+        val projection = DikcizDiagnosticsCommands.tsnetProjection(
+            enabled = true, hostname = "frecency", tags = "tag:frecency",
+            enrolled = true, compiledIn = true, supportedAbi = true,
+            goStatus = go, lastStartError = null, lastStartErrorAt = null,
+            includeLogs = true,
+        )
+        assertFalse(projection.has("authURL"))
+        assertFalse(projection.toString().contains("secret"))
+        assertFalse(projection.toString().contains("tskey-auth"))
+        // Running but no cert: not healthy.
+        assertFalse(projection.optBoolean("healthy"))
+        go.put("certReady", true)
+        assertTrue(
+            DikcizDiagnosticsCommands.tsnetProjection(
+                true, "frecency", "tag:frecency", true, true, true,
+                go, null, null, includeLogs = false,
+            ).optBoolean("healthy"),
+        )
+    }
+
+    @Test
+    fun logTailAndCrashReadersRedactAndBound() {
+        val directory = Files.createTempDirectory("diag-test").toFile()
+        try {
+            File(directory, "2026-12-18.log").writeText(
+                """
+                {"timestamp":"2026-12-18T00:00:00Z","level":"info","component":"home","event":"started"}
+                {"timestamp":"2026-12-18T00:01:00Z","level":"error","component":"home","event":"failed","detail":"mail a@b.example.com"}
+                not json
+                """.trimIndent(),
+            )
+            val tail = DikcizDiagnosticsCommands.logTail(
+                directory,
+                DikcizDiagnosticsCommands.LogTailRequest(
+                    maxLines = 10, minLevel = "warn",
+                ),
+            )
+            val records = tail.optJSONArray("records")
+            assertEquals(1, records.length())
+            assertFalse(records.toString().contains("a@b.example.com"))
+
+            File(directory, "crash-123-456.log")
+                .writeText("boom tskey-api-abcdef\nstack")
+            val list = DikcizDiagnosticsCommands.crashLogs(
+                directory, directory, null, 4096,
+            )
+            assertTrue(list.optJSONArray("crashes").length() >= 1)
+            val read = DikcizDiagnosticsCommands.crashLogs(
+                directory, directory, "crash-123-456.log", 4096,
+            )
+            assertFalse(read.optString("text").contains("tskey-api"))
+            assertInvalid {
+                DikcizDiagnosticsCommands.crashLogs(
+                    directory, directory, "../crash-123-456.log", 4096,
+                )
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun bundleCapDropsInOrder() {
+        val bundle = JSONObject()
+            .put("crash", JSONObject().put("text", "x".repeat(200_000)))
+            .put(
+                "logs",
+                JSONObject().put(
+                    "records",
+                    JSONArray().apply {
+                        repeat(50) { put(JSONObject().put("event", "y".repeat(2000))) }
+                    },
+                ),
+            )
+        val capped = DikcizDiagnosticsCommands.enforceBundleCap(bundle)
+        assertTrue(capped.optBoolean("truncated"))
+        assertTrue(
+            capped.toString().toByteArray(Charsets.UTF_8).size <=
+                DikcizDiagnosticsCommands.BUNDLE_MAX_BYTES,
+        )
+        assertFalse(capped.optJSONObject("crash").has("text"))
+    }
+
+    // ---- back-nav stack ------------------------------------------------
+
+    @Test
+    fun settingsBackStackTransitions() {
+        val stack = DikcizSettingsBackStack()
+        val visited = mutableListOf<String>()
+        // Root -> child -> grandchild, Back twice.
+        stack.apply(SettingsBack.Clear)
+        stack.apply(SettingsBack.To { visited += "settings" })
+        stack.apply(SettingsBack.To { visited += "automation" })
+        assertEquals(2, stack.depth)
+        stack.pop()?.invoke()
+        stack.pop()?.invoke()
+        assertEquals(listOf("automation", "settings"), visited)
+        assertEquals(null, stack.pop())
+        // Keep does not grow; Clear resets.
+        stack.apply(SettingsBack.To { visited += "settings" })
+        stack.apply(SettingsBack.Keep)
+        assertEquals(1, stack.depth)
+        stack.apply(SettingsBack.Clear)
+        assertEquals(0, stack.depth)
+        // Snapshot/restore around render.
+        stack.apply(SettingsBack.To { visited += "settings" })
+        val snapshot = stack.snapshot()
+        stack.clear()
+        stack.restore(snapshot)
+        assertEquals(1, stack.depth)
+    }
+
+    @Test
+    fun auditProjectionIsFieldNamesOnlyForSettings() {
+        val projection = DikcizAuditProjection.projection(
+            "bridgesUpdate",
+            JSONObject()
+                .put("fieldClass", "admin")
+                .put(
+                    "patch",
+                    JSONObject().put(
+                        "share",
+                        JSONObject().put(
+                            "destinations",
+                            JSONArray().put("secret-destination"),
+                        ),
+                    ),
+                ),
+        )
+        assertFalse(projection.toString().contains("secret-destination"))
+        assertEquals("admin", projection.optString("fieldClass"))
+        val script = DikcizAuditProjection.projection(
+            "scriptManage",
+            JSONObject().put("action", "setSource").put("id", "s1")
+                .put("source", "secret source body"),
+        )
+        assertFalse(script.toString().contains("secret source body"))
+    }
+}
