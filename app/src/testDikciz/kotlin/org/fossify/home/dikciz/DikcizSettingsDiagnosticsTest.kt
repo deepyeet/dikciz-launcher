@@ -65,7 +65,7 @@ class DikcizSettingsDiagnosticsTest {
             DikcizSettingsPolicy.FieldClass.Admin,
             classify(
                 "privilegedUpdate",
-                patch("caps" to JSONObject().put("writesPerHour", 10)),
+                patch("notificationPolicy" to JSONObject().put("defaultMode", "important")),
             ),
         )
         assertEquals(
@@ -129,8 +129,9 @@ class DikcizSettingsDiagnosticsTest {
             classify(
                 "privilegedUpdate",
                 patch(
-                    "caps" to JSONObject().put("writesPerHour", 10),
-                    "rootServerAllowed" to true,
+                    "notificationPolicy" to JSONObject()
+                        .put("defaultMode", "important"),
+                    "accessibility" to JSONObject().put("enabled", true),
                 ),
             ),
         )
@@ -143,7 +144,7 @@ class DikcizSettingsDiagnosticsTest {
             DikcizSettingsPolicy.FieldClass.Unknown,
             classify(
                 "privilegedUpdate",
-                patch("caps" to JSONObject().put("surprise", 1)),
+                patch("notificationPolicy" to JSONObject().put("surprise", 1)),
             ),
         )
         assertEquals(
@@ -161,11 +162,11 @@ class DikcizSettingsDiagnosticsTest {
 
     @Test
     fun fieldClassClaimAbsentAdminOnlyAndMismatchDenies() {
-        val admin = patch("caps" to JSONObject().put("writesPerHour", 1))
+        val admin = patch("notificationPolicy" to JSONObject().put("defaultMode", "important"))
         // Absent claim: admin accepted through pipeline for owner token.
         assertTrue(allows(ownerToken, "privilegedUpdate", admin))
         // Mismatched claim denies even owner UI.
-        val lying = patch("caps" to JSONObject().put("writesPerHour", 1))
+        val lying = patch("notificationPolicy" to JSONObject().put("defaultMode", "important"))
             .put("fieldClass", "enrolment")
         assertFalse(allows(ownerUi, "privilegedUpdate", lying))
         // Enrolment with absent claim: owner token denied, phone ok.
@@ -193,7 +194,7 @@ class DikcizSettingsDiagnosticsTest {
         assertFalse(allows(jobOfOwnerUi, "policyConfirm", confirm))
         assertFalse(allows(ownerToken, "policyConfirm", confirm))
         // Admin rows still pass for owner token, not scoped/script.
-        val admin = patch("caps" to JSONObject().put("writesPerHour", 1))
+        val admin = patch("notificationPolicy" to JSONObject().put("defaultMode", "important"))
         assertTrue(allows(ownerToken, "privilegedUpdate", admin))
         assertFalse(
             allows(

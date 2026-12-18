@@ -63,6 +63,7 @@ class DikcizPagingGestureTest {
             mapOf(
                 DikcizGesture.SwipeDown to DikcizGestureMapping(
                     DikcizGestureAction(DikcizGestureActionKind.OpenSearch),
+                    edgeOnly = false,
                 ),
             ),
         )

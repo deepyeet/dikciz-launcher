@@ -201,7 +201,7 @@ class DikcizT8Test {
     fun registryCellsForDataSurface() {
         val cells = DikcizCommandRegistry.CELLS
             .filter { it.type in DikcizDataSurface.TYPES }
-        assertEquals(11, cells.size)
+        assertEquals(12, cells.size)
         val admin = cells.filter {
             it.type in DikcizDataSurface.OWNER_ONLY_TYPES
         }
@@ -213,7 +213,7 @@ class DikcizT8Test {
             assertFalse(cell.customAppAllowed)
         }
         val projections = cells.filter { it.type == "dataProjection" }
-        assertEquals(6, projections.size)
+        assertEquals(7, projections.size)
         for (cell in projections) {
             // Widget verdict true only under handler-enforced
             // per-widget consent; custom apps never.
