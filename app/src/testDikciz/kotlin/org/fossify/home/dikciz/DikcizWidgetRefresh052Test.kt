@@ -436,9 +436,10 @@ class DikcizWidgetRefresh052Test {
     // ---- dock sizing ----------------------------------------------
 
     @Test
-    fun dockIconMatchesGridAndLabelsStepDown() {
+    fun dockIconMatchesGridAndRowStaysUnlabeled() {
+        // No label band is reserved at any height: dockShowLabels
+        // scopes to the chrome shortcut row, never this row.
         assertEquals(48, DikcizDockView.iconSizeDp(64))
-        assertEquals(34, DikcizDockView.iconSizeDp(64, true))
         assertEquals(36, DikcizDockView.iconSizeDp(48))
         assertTrue(DikcizDockView.buttonWidthDp(64) >= 52)
         assertEquals(16, DikcizChromeConfiguration.MAXIMUM_DOCK_COUNT)

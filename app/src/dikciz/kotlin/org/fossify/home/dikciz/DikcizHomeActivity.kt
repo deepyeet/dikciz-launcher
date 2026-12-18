@@ -136,6 +136,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             // change, so without this the row keeps a removed app's old
             // icon and label until the next configuration edit.
             renderedChromeShortcuts = null
+            renderedChromeShowLabels = null
             prewarmCatalogue()
             configureLauncherControl()
             refreshDock()
@@ -386,6 +387,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     // before the change must not store their stale result afterwards.
     private var appCatalogueGeneration = 0
     private var renderedChromeShortcuts: List<DikcizChromeShortcut>? = null
+    // dockShowLabels baked into the rendered entries; part of the
+    // cache key (see dikcizChromeEntriesStale).
+    private var renderedChromeShowLabels: Boolean? = null
     private var dockToggleController: DikcizDockToggleController? = null
 
     private fun dockToggles(): DikcizDockToggleController =
@@ -15438,10 +15442,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             return
         }
         val shortcuts = visibleChromeShortcuts(configuration)
-        if (shortcuts != renderedChromeShortcuts ||
-            launcherControl.buttons.size != shortcuts.size
+        if (dikcizChromeEntriesStale(
+                renderedShortcuts = renderedChromeShortcuts,
+                shortcuts = shortcuts,
+                renderedShowLabels = renderedChromeShowLabels,
+                dockShowLabels = configuration.chrome.dockShowLabels,
+                renderedButtonCount = launcherControl.buttons.size,
+            )
         ) {
             renderedChromeShortcuts = shortcuts
+            renderedChromeShowLabels = configuration.chrome.dockShowLabels
             launcherControl.setEntries(
                 shortcuts.mapIndexed { index, shortcut -> chromeShortcutEntry(index, shortcut) },
             )
@@ -15455,9 +15465,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
-    /** Visible chrome label: dockShowLabels gates non-toggle slots. */
-    private fun chromeDisplayLabel(label: String): String? =
-        if (homeConfiguration?.chrome?.dockShowLabels == true) label else null
+    /** Visible chrome label: toggles always, others per dockShowLabels. */
+    private fun chromeDisplayLabel(
+        kind: DikcizChromeShortcutKind,
+        label: String,
+    ): String? = dikcizChromeDisplayLabel(
+        kind = kind,
+        label = label,
+        dockShowLabels = homeConfiguration?.chrome?.dockShowLabels == true,
+    )
 
     private fun chromeShortcutEntry(
         index: Int,
@@ -15507,6 +15523,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     ),
                     semanticID = semanticID,
                     displayLabel = chromeDisplayLabel(
+                        shortcut.kind,
                         shortcut.label ?: getString(labelResourceID),
                     ),
                     onLongPressed = { showDockEditSheet(index) },
@@ -15550,7 +15567,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     // Toggle tiles always show a label (0.65.0):
                     // glyphs alone were unreadable. A custom
                     // shortcut label wins over the short label.
-                    displayLabel = shortcut.label ?: toggle.shortLabel,
+                    displayLabel = chromeDisplayLabel(
+                        shortcut.kind,
+                        shortcut.label ?: toggle.shortLabel,
+                    ),
                     onLongPressed = {
                         dockToggles().settingsIntent(toggle)?.let { intent ->
                             runCatching { startActivity(intent) }
@@ -15571,7 +15591,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         R.color.dikciz_foreground,
                     ),
                     semanticID = "launcher:chrome:page:$index",
-                    displayLabel = chromeDisplayLabel(shortcut.label ?: pageId),
+                    displayLabel = chromeDisplayLabel(
+                        shortcut.kind,
+                        shortcut.label ?: pageId,
+                    ),
                     onLongPressed = { showDockEditSheet(index) },
                 ) {
                     if (!selectPage(pageId)) {
@@ -15585,16 +15608,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 val component = checkNotNull(
                     ComponentName.unflattenFromString(checkNotNull(shortcut.component)),
                 )
+                val appLabel = shortcut.label
+                    ?: activityLabel(component)
+                    ?: component.packageName
                 DikcizLauncherControlView.Entry(
-                    label = shortcut.label
-                        ?: activityLabel(component)
-                        ?: component.packageName,
+                    label = appLabel,
                     icon = appIconCache.icon(component, densityPixels(CHROME_APP_ICON_SIZE_DP))
                         ?: appIconCache.packageIcon(
                             component.packageName,
                             densityPixels(CHROME_APP_ICON_SIZE_DP),
                         ),
                     semanticID = "$SEMANTIC_CHROME_APP_PREFIX$index:${component.flattenToShortString()}",
+                    displayLabel = chromeDisplayLabel(shortcut.kind, appLabel),
                     onLongPressed = { showDockEditSheet(index) },
                 ) {
                     launchExplicitComponent(component)
@@ -15630,6 +15655,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             val outcome = controller.toggle(toggle)
             Toast.makeText(this, outcome, Toast.LENGTH_SHORT).show()
             renderedChromeShortcuts = null
+            renderedChromeShowLabels = null
             configureLauncherControl()
         }
         if (toggle.requiresConfirm && state.on == true) {
@@ -15715,6 +15741,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             ).show()
         }
         renderedChromeShortcuts = null
+        renderedChromeShowLabels = null
         configureLauncherControl()
     }
 
@@ -15968,7 +15995,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // Effective dock: profile over chrome.
         val chrome = DikcizProfiles.effectiveChrome(configuration)
         dockView.dockHeightDp = chrome.dockHeightDp
-        dockView.dockShowLabels = chrome.dockShowLabels
         val suggestionsEnabled =
             configuration.frecency.suggestionsEnabled
         if (isSafeMode ||
@@ -16239,7 +16265,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 runCatching {
                     dockEntry(
                         packageName, chrome.dockHeightDp,
-                        chrome.dockShowLabels,
                         isVariable = packageName == variablePackage,
                     )
                 }.getOrNull()
@@ -16293,7 +16318,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun dockEntry(
         packageName: String,
         dockHeightDp: Int,
-        dockShowLabels: Boolean,
         isVariable: Boolean = false,
     ): DikcizDockView.Entry? {
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName) ?: return null
@@ -16312,16 +16336,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             icon = appIconCache.icon(
                 component,
                 densityPixels(
-                    DikcizDockView.iconSizeDp(
-                        dockHeightDp, dockShowLabels,
-                    ),
+                    DikcizDockView.iconSizeDp(dockHeightDp),
                 ),
             ) ?: appIconCache.packageIcon(
                 packageName,
                 densityPixels(
-                    DikcizDockView.iconSizeDp(
-                        dockHeightDp, dockShowLabels,
-                    ),
+                    DikcizDockView.iconSizeDp(dockHeightDp),
                 ),
             ),
             // Placeholder; refreshDock assigns the opaque slot index once

@@ -3,7 +3,9 @@ package org.fossify.home.dikciz
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -114,6 +116,78 @@ class DikcizChromeTest {
         assertEquals(
             listOf(DikcizChromeAction.LauncherControl),
             parsed.effectiveShortcuts().map { it.action },
+        )
+    }
+
+    @Test
+    fun chromeDisplayLabelsFollowDockShowLabelsForEveryKind() {
+        // Toggles always label; action/page/app label exactly when
+        // dockShowLabels is on (app slots were bare in 0.65.0).
+        assertEquals(
+            "Torch",
+            dikcizChromeDisplayLabel(
+                DikcizChromeShortcutKind.Toggle, "Torch", dockShowLabels = false,
+            ),
+        )
+        for (kind in listOf(
+            DikcizChromeShortcutKind.Action,
+            DikcizChromeShortcutKind.Page,
+            DikcizChromeShortcutKind.App,
+        )) {
+            assertEquals(
+                "Apps",
+                dikcizChromeDisplayLabel(kind, "Apps", dockShowLabels = true),
+            )
+            assertNull(
+                dikcizChromeDisplayLabel(kind, "Apps", dockShowLabels = false),
+            )
+        }
+    }
+
+    @Test
+    fun chromeEntriesGoStaleWhenOnlyDockShowLabelsFlips() {
+        val shortcuts = listOf(
+            DikcizChromeShortcut.action(DikcizChromeAction.AppDrawer, "Apps"),
+            DikcizChromeShortcut.toggle(DikcizDockToggle.Flashlight, "Torch"),
+        )
+        // 0.65.0 regression: partial chromeSet flipped
+        // dockShowLabels with the shortcut list unchanged, and the
+        // cache keyed only on shortcuts kept action labels null.
+        assertTrue(
+            dikcizChromeEntriesStale(
+                renderedShortcuts = shortcuts,
+                shortcuts = shortcuts,
+                renderedShowLabels = false,
+                dockShowLabels = true,
+                renderedButtonCount = shortcuts.size,
+            ),
+        )
+        assertTrue(
+            dikcizChromeEntriesStale(
+                renderedShortcuts = shortcuts,
+                shortcuts = shortcuts,
+                renderedShowLabels = true,
+                dockShowLabels = false,
+                renderedButtonCount = shortcuts.size,
+            ),
+        )
+        assertFalse(
+            dikcizChromeEntriesStale(
+                renderedShortcuts = shortcuts,
+                shortcuts = shortcuts,
+                renderedShowLabels = true,
+                dockShowLabels = true,
+                renderedButtonCount = shortcuts.size,
+            ),
+        )
+        assertTrue(
+            dikcizChromeEntriesStale(
+                renderedShortcuts = null,
+                shortcuts = shortcuts,
+                renderedShowLabels = null,
+                dockShowLabels = true,
+                renderedButtonCount = 0,
+            ),
         )
     }
 

@@ -116,7 +116,11 @@ internal data class DikcizChromeConfiguration(
      * primary surface and its swipe-up opens the drawer.
      */
     val dockHeightDp: Int = DEFAULT_DOCK_HEIGHT_DP,
-    /** Text labels under dock icons; off by default. */
+    /**
+     * Text labels under bottom chrome shortcut icons; off by
+     * default. Scopes to the chrome row only — the frequent/
+     * recents dock row never labels (owner decision 2026-12-18).
+     */
     val dockShowLabels: Boolean = false,
     val pageIndicatorMode: DikcizPageIndicatorMode = DikcizPageIndicatorMode.AutoHide,
     val chromeShortcuts: List<DikcizChromeShortcut> = DEFAULT_SHORTCUTS,
@@ -160,6 +164,42 @@ internal fun DikcizChromeConfiguration.effectiveShortcuts(): List<DikcizChromeSh
     } else {
         chromeShortcuts
     }
+
+/**
+ * Visible label under a chrome-row slot. Toggle tiles always carry
+ * one (abstract toggles are unreadable as glyphs alone); every
+ * other kind — action, page and app alike — labels exactly when
+ * `dockShowLabels` is on. App slots were missing this in 0.65.0,
+ * so they stayed bare even with labels enabled.
+ */
+internal fun dikcizChromeDisplayLabel(
+    kind: DikcizChromeShortcutKind,
+    label: String,
+    dockShowLabels: Boolean,
+): String? =
+    if (kind == DikcizChromeShortcutKind.Toggle || dockShowLabels) {
+        label
+    } else {
+        null
+    }
+
+/**
+ * Whether the rendered chrome entries are stale. The entry cache
+ * must key on everything an entry bakes in at render time, not
+ * only the shortcut list: flipping `dockShowLabels` alone (the
+ * 0.65.0 partial chromeSet) left action/page labels null from the
+ * first render, so only the always-labeled toggles showed text.
+ */
+internal fun dikcizChromeEntriesStale(
+    renderedShortcuts: List<DikcizChromeShortcut>?,
+    shortcuts: List<DikcizChromeShortcut>,
+    renderedShowLabels: Boolean?,
+    dockShowLabels: Boolean,
+    renderedButtonCount: Int,
+): Boolean =
+    shortcuts != renderedShortcuts ||
+        renderedShowLabels != dockShowLabels ||
+        renderedButtonCount != shortcuts.size
 
 /**
  * Opaque dock semantic ID: slot index only, never the package or label.

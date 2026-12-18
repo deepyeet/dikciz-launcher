@@ -121,9 +121,16 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
     fun setEntries(newEntries: List<Entry>) {
         entries = newEntries
         removeAllViews()
+        // One labeled slot makes every cell icon+label tall, so
+        // icons stay on one baseline and the row height is the
+        // tallest cell instead of clipping/centering per slot.
+        val reserveLabelSpace = newEntries.any { it.displayLabel != null }
         buttons = newEntries.map { entry ->
             val button = createPillButton(entry)
-            addView(createCell(entry, button), cellLayoutParameters())
+            addView(
+                createCell(entry, button, reserveLabelSpace),
+                cellLayoutParameters(),
+            )
             button
         }
         updateVisibility()
@@ -224,15 +231,28 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
     }
 
     /** Icon pill plus optional label underneath, one dock slot. */
-    private fun createCell(entry: Entry, button: ImageButton): LinearLayout {
+    private fun createCell(
+        entry: Entry,
+        button: ImageButton,
+        reserveLabelSpace: Boolean,
+    ): LinearLayout {
         return LinearLayout(context).apply {
             orientation = VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             addView(button, pillLayoutParameters())
-            entry.displayLabel?.let { text ->
+            val text = entry.displayLabel
+            if (text != null || reserveLabelSpace) {
                 addView(
                     TextView(context).apply {
-                        this.text = text
+                        // Unlabeled slot in a labeled row: an
+                        // invisible same-size line keeps the cell
+                        // (and icon baseline) the same height.
+                        this.text = text ?: " "
+                        visibility = if (text == null) {
+                            View.INVISIBLE
+                        } else {
+                            View.VISIBLE
+                        }
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, LABEL_TEXT_SP)
                         setTextColor(context.getColor(R.color.dikciz_foreground))
                         gravity = Gravity.CENTER

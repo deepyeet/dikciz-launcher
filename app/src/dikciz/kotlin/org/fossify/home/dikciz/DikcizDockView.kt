@@ -28,7 +28,9 @@ import org.fossify.home.R
  * height) instead of deriving from the row height. The row
  * scrolls horizontally when entries exceed the width, so a
  * larger dock count stays dense instead of shrinking targets.
- * Labels are optional (chrome `dockShowLabels`, default off).
+ * This frequent/recents row never shows app labels (owner
+ * decision 2026-12-18): chrome `dockShowLabels` scopes to the
+ * bottom chrome shortcut row only.
  *
  * The row hides itself when it has no entries (static mode,
  * usage access missing, or nothing resumed yet) instead of
@@ -80,20 +82,6 @@ internal class DikcizDockView @JvmOverloads constructor(
             relayoutCells()
         }
 
-    /** Optional text labels under icons (chrome `dockShowLabels`). */
-    var dockShowLabels: Boolean = false
-        set(value) {
-            if (field == value) return
-            field = value
-            // Force a rebuild on the next setEntries.
-            renderedHeightDp = -1
-            if (entries.isNotEmpty()) {
-                val current = entries
-                entries = emptyList()
-                buttons = emptyList()
-                setEntries(current)
-            }
-        }
 
     private var renderedHeightDp: Int = dockHeightDp
 
@@ -177,7 +165,7 @@ internal class DikcizDockView @JvmOverloads constructor(
                 }
             }
             val iconSize = densityPixels(
-                iconSizeDp(dockHeightDp, dockShowLabels),
+                iconSizeDp(dockHeightDp),
             )
             cell.addView(
                 ImageButton(context).apply {
@@ -192,7 +180,7 @@ internal class DikcizDockView @JvmOverloads constructor(
                 },
                 LinearLayout.LayoutParams(iconSize, iconSize),
             )
-            if (entry.isVariable && !dockShowLabels) {
+            if (entry.isVariable) {
                 cell.addView(
                     TextView(context).apply {
                         text = context.getString(
@@ -205,24 +193,6 @@ internal class DikcizDockView @JvmOverloads constructor(
                         setShadowLayer(4f, 0f, 1f, Color.BLACK)
                         importantForAccessibility =
                             View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    },
-                    LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                    ),
-                )
-            }
-            if (dockShowLabels) {
-                cell.addView(
-                    TextView(context).apply {
-                        text = entry.label
-                        textSize = LABEL_TEXT_SP
-                        setTextColor(Color.WHITE)
-                        gravity = Gravity.CENTER
-                        maxLines = 1
-                        ellipsize = android.text.TextUtils
-                            .TruncateAt.END
-                        setShadowLayer(4f, 0f, 1f, Color.BLACK)
                     },
                     LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
@@ -262,7 +232,6 @@ internal class DikcizDockView @JvmOverloads constructor(
     internal companion object {
         private const val NO_SIZE = 0
         private const val MINIMUM_BUTTON_WIDTH_DP = 52
-        private const val LABEL_TEXT_SP = 11f
         private const val VARIABLE_TEXT_SP = 9f
 
         /** Frequent-apps grid icon edge; the dock matches it. */
@@ -278,12 +247,11 @@ internal class DikcizDockView @JvmOverloads constructor(
 
         /**
          * Icon edge: grid-consistent 48dp at the default 64dp
-         * row, stepping down only when the row is too short (or
-         * labels take the bottom band).
+         * row, stepping down only when the row is too short.
+         * No label band is reserved: this row is unlabeled.
          */
-        fun iconSizeDp(dockHeightDp: Int, showLabels: Boolean = false): Int {
-            val reserved = if (showLabels) 30 else 12
-            return minOf(GRID_ICON_DP, dockHeightDp - reserved)
+        fun iconSizeDp(dockHeightDp: Int): Int {
+            return minOf(GRID_ICON_DP, dockHeightDp - 12)
                 .coerceAtLeast(24)
         }
     }
