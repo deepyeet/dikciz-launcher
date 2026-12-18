@@ -139,9 +139,10 @@ internal class DikcizHtmlWidgetLibrary(
         if (packageID != expectedPackageID) {
             throw HomeConfigException("widget package manifest ID does not match its directory")
         }
-        if (manifest.requireInt(KEY_VERSION, MINIMUM_VERSION, CURRENT_VERSION) != CURRENT_VERSION) {
-            throw HomeConfigException("widget package has an unsupported version")
-        }
+        // Accept MINIMUM_VERSION..CURRENT_VERSION: v1 manifests lack only the
+        // optional heightMode, so rejecting them bricks config load for
+        // packages seeded by older builds. Writes always emit CURRENT_VERSION.
+        manifest.requireInt(KEY_VERSION, MINIMUM_VERSION, CURRENT_VERSION)
         return DikcizHtmlWidgetPackage(
             id = packageID,
             title = manifest.requireText(KEY_TITLE, MAXIMUM_TITLE_CHARACTERS),
