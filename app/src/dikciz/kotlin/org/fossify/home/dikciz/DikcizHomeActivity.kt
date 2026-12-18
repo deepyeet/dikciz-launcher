@@ -17991,7 +17991,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             },
                         )
                     }
-                } }) {
+                }) {
                     return@setOnClickListener
                 }
                 didDelete = true
