@@ -34,6 +34,10 @@ internal object DikcizAutomationStatus {
                 persistedValues(DikcizAutomationIntentType.entries.map(DikcizAutomationIntentType::persistedValue)),
             )
             .put(KEY_ANDROID_ACCESS, androidAccessDocument(context))
+            .put(
+                "accessibilityDemand",
+                DikcizAccessibilityDemandCoordinator.diagnostics(),
+            )
             .put(KEY_DEVICE_ACCESS, DikcizDeviceAccess.document(context))
             .put(KEY_AVAILABLE_SENSOR_COUNT, sensors.size)
             .put(KEY_AVAILABLE_SENSOR_LIMIT, MAXIMUM_AVAILABLE_SENSOR_COUNT)

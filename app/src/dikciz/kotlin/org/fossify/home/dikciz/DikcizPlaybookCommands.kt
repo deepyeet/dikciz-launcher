@@ -586,6 +586,61 @@ internal object DikcizPlaybookCommands {
             .put("definitions", rows)
     }
 
+    /**
+     * Activated app state machines arming accessibility demand,
+     * as (transitions-tier machines, content-tier machines). A
+     * machine counts once, at the highest tier any of its
+     * `accessibilityWindow` transitions needs; a match naming the
+     * content-changed event type is the explicit content request.
+     * Inactive, invalid or unreadable definitions arm nothing:
+     * derivation would never consume their events. Disk work;
+     * callers run it on worker threads via the demand coordinator.
+     */
+    internal fun accessibilityMachineDemand(
+        context: Context,
+    ): Pair<Int, Int> {
+        if (!HomeConfigStore(context).hasSharedStorageAccess()) {
+            return 0 to 0
+        }
+        val dir = directory(context, DikcizPlaybooks.KIND_MACHINE)
+        if (!dir.isDirectory) return 0 to 0
+        var transitions = 0
+        var content = 0
+        val files = dir.listFiles().orEmpty()
+            .filter { it.name.endsWith(".json") }
+            .sortedBy { it.name }
+            .take(DikcizPlaybooks.MAXIMUM_DEFINITIONS)
+        for (file in files) {
+            val id = file.name.removeSuffix(".json")
+            if (!DikcizPlaybooks.ID_PATTERN.matches(id)) continue
+            val stored = runCatching {
+                load(context, DikcizPlaybooks.KIND_MACHINE, id)
+            }.getOrNull() ?: continue
+            if (!stored.active) continue
+            var tier: DikcizAccessibilityTier? = null
+            for (transition in stored.definition.transitions) {
+                val event = transition.event ?: continue
+                val matchEventType = event.optJSONObject("match")
+                    ?.opt("eventType") as? Number
+                val needed = DikcizAccessibilityDemand.stateMachineTier(
+                    event.optString("type"),
+                    matchEventType?.toInt(),
+                ) ?: continue
+                if (needed == DikcizAccessibilityTier.Content) {
+                    tier = needed
+                    break
+                }
+                tier = needed
+            }
+            when (tier) {
+                DikcizAccessibilityTier.Content -> content += 1
+                DikcizAccessibilityTier.Transitions -> transitions += 1
+                else -> Unit
+            }
+        }
+        return transitions to content
+    }
+
     // ---- private state: runs, cursors, idempotency ----
 
     private fun privateFile(context: Context): File =
@@ -886,6 +941,11 @@ internal object DikcizPlaybookCommands {
             throw exception
         }
         val stored = load(context, kind, id)
+        if (kind == DikcizPlaybooks.KIND_MACHINE) {
+            // A saved revision is inactive until re-activated, so
+            // this usually disarms; either way demand follows.
+            DikcizAccessibilityDemandCoordinator.syncAsync(context)
+        }
         return JSONObject().put("id", id).put("kind", kind)
             .put("state", "saved")
             .put("revision", stored.revision)
@@ -917,6 +977,9 @@ internal object DikcizPlaybookCommands {
         }
         if (!file.delete()) {
             failure("playbook_delete_failed", "could not delete $id")
+        }
+        if (kind == DikcizPlaybooks.KIND_MACHINE) {
+            DikcizAccessibilityDemandCoordinator.syncAsync(context)
         }
         return JSONObject().put("id", id).put("kind", kind)
             .put("state", "deleted")
@@ -1009,6 +1072,9 @@ internal object DikcizPlaybookCommands {
                 "playbook_activation_failed",
                 "activation pin could not be written",
             )
+        }
+        if (kind == DikcizPlaybooks.KIND_MACHINE) {
+            DikcizAccessibilityDemandCoordinator.syncAsync(context)
         }
         return JSONObject().put("id", id).put("kind", kind)
             .put(

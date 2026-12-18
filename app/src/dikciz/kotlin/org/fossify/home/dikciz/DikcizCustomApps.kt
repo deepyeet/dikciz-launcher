@@ -54,6 +54,44 @@ internal object DikcizCustomApps {
     private var subscriptionRefresh: Runnable? = null
     fun subscriptions(): List<DikcizAutomationSubscription> = sourceSubscriptions
 
+    /**
+     * Minimum intervals of deliverable `accessibilityWindow`
+     * subscriptions, for demand-tiered accessibility arming.
+     * Mirrors [onEvent] delivery: the app is still enabled, its
+     * bundle activation pin is current (invoke's requireEnabled),
+     * and the custom-app actor passes the privileged gate/dormant
+     * check. Not synchronized on this object: the demand
+     * coordinator calls it while subscription refresh may hold
+     * the lock, and [appSubscriptions] is a volatile snapshot.
+     */
+    fun accessibilityDemand(context: Context): List<Long> {
+        val matching = appSubscriptions.filter {
+            it.subscription.event ==
+                DikcizAutomationEventType.AccessibilityWindow
+        }
+        if (matching.isEmpty()) return emptyList()
+        DikcizPrivileged.attach(context)
+        val store = DikcizCustomAppStore(context)
+        val intervals = mutableListOf<Long>()
+        for ((id, subscriptions) in matching.groupBy(AppSubscription::appId)) {
+            val app = runCatching { store.read(id) }.getOrNull() ?: continue
+            if (!isEnabled(context, app)) continue
+            if (!DikcizActivationPins.isCustomAppActive(context, app)) {
+                continue
+            }
+            if (!DikcizPrivileged.accessibilityAllowed(
+                    DikcizActor.customApp(id),
+                )
+            ) {
+                continue
+            }
+            subscriptions.forEach {
+                intervals += it.subscription.minimumIntervalMilliseconds
+            }
+        }
+        return intervals
+    }
+
     fun requiresAutomationService(): Boolean = sourceSubscriptions.any {
         it.event != DikcizAutomationEventType.Custom && it.event != DikcizAutomationEventType.Manual
     }
@@ -912,6 +950,13 @@ internal object DikcizCustomApps {
         sourceSubscriptions = ordered.map(AppSubscription::subscription)
         lastDispatch.keys.retainAll(ordered.map { it.appId + ":" + it.index }.toSet())
         main.post { DikcizAutomationService.appSubscriptionsChanged(context.applicationContext) }
+        // A published accessibilityWindow subscription arms the
+        // content tier; removing the last one disarms it. Async:
+        // publish runs under the subscriptions lock and demand
+        // gathering does disk work.
+        DikcizAccessibilityDemandCoordinator.syncAsync(
+            context.applicationContext,
+        )
         return true
     }
 

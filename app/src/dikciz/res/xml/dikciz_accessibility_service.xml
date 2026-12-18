@@ -1,11 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Idle by default: no event types are requested until a
+     deliverable consumer arms a demand tier at runtime via
+     setServiceInfo (see DikcizAccessibilityDemand). An enabled
+     service with no consumer therefore receives no callbacks at
+     all; on-demand snapshot, gesture and screenshot commands do
+     not need the event stream. Capabilities are unchanged.
+     flagRetrieveInteractiveWindows is deliberately absent: no
+     code reads the interactive-window list. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
+    android:accessibilityFlags="flagReportViewIds"
     android:canTakeScreenshot="true"
     android:canPerformGestures="true"
     android:canRetrieveWindowContent="true"
     android:canRequestFilterKeyEvents="false"
     android:description="@string/dikciz_accessibility_service_description"
-    android:notificationTimeout="100" />
+    android:notificationTimeout="1000" />

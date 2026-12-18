@@ -106,6 +106,38 @@ internal class DikcizAutomationControlPlane(
     @Volatile
     var onAcceptFailure: (() -> Unit)? = null
 
+    /**
+     * Invoked after a client connects or disconnects (and on
+     * stop), so accessibility demand can re-resolve: a deliverable
+     * remote client arms the transitions tier, the last one
+     * leaving disarms it.
+     */
+    @Volatile
+    var onClientsChanged: (() -> Unit)? = null
+
+    fun hasClients(): Boolean = clients.isNotEmpty()
+
+    /**
+     * Connected clients that could actually receive an
+     * `accessibilityWindow` event, mirroring [publish]: access
+     * still current, live-feed epoch allows the type, and the
+     * token actor passes the privileged gate/dormant check.
+     * Hidden-app filtering is per event package and does not
+     * remove demand, since other packages remain deliverable.
+     */
+    fun accessibilityDemandCount(): Int = clients.count { client ->
+        val access = client.access ?: return@count false
+        access.isCurrent() &&
+            DikcizChangeFeed.liveDeliveryAllowed(
+                access.permissions,
+                access.isOwner,
+                DikcizAutomationEventType.AccessibilityWindow.persistedValue,
+            ) &&
+            DikcizPrivileged.accessibilityAllowed(
+                DikcizActor.token(access),
+            )
+    }
+
     @Volatile
     private var acceptThread: Thread? = null
 
@@ -186,6 +218,7 @@ internal class DikcizAutomationControlPlane(
         serverSocket = null
         clients.forEach { client -> runCatching { client.close() } }
         clients.clear()
+        onClientsChanged?.invoke()
         workerPool?.shutdownNow()
         workerPool = null
         logger.info(EVENT_CONTROL_PLANE_STOPPED)
@@ -380,6 +413,7 @@ internal class DikcizAutomationControlPlane(
         try {
             client.performHandshake()
             clients.add(client)
+            onClientsChanged?.invoke()
             client.startWriter(workerPool ?: return)
             logger.info(EVENT_CLIENT_CONNECTED, mapOf(FIELD_CLIENT_ID to client.id))
             receiveClientMessages(client)
@@ -405,6 +439,7 @@ internal class DikcizAutomationControlPlane(
         } finally {
             runCatching { shellStreams.closeOwner(client.id) }
             clients.remove(client)
+            onClientsChanged?.invoke()
             runCatching { client.close() }
         }
     }

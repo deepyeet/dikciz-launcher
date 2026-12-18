@@ -388,9 +388,11 @@ compartments as the primary surface.
 - Re-declared components, each default-off in Android Settings
   plus a second phone-only gate for remote/script actors:
   accessibility service (exported with
-  `BIND_ACCESSIBILITY_SERVICE`, window/content events, view-id
-  and interactive-window retrieval, content/gesture/screenshot,
-  key-event filtering explicitly off) and notification listener
+  `BIND_ACCESSIBILITY_SERVICE`, demand-tiered window events —
+  idle by default, see Performance below — view-id retrieval,
+  content/gesture/screenshot, key-event filtering explicitly
+  off; interactive-window retrieval dropped in 0.51.0, it had
+  no consumer) and notification listener
   (exported with `BIND_NOTIFICATION_LISTENER_SERVICE`).
   Justification: gesture/global-action automation and
   notification triage have no other Android mechanism; the
@@ -659,6 +661,36 @@ compartments as the primary surface.
   `BASE_TOOLS` and schemas gain nothing. Corrupt state fails
   closed; downgrade ignores the private file and target
   bundles/manifest.
+
+## Performance (0.51.0, Scope A)
+- Accessibility demand-tiered arming: the service XML requests
+  no event types (idle; `flagReportViewIds` only, notification
+  timeout 1000 ms, capabilities unchanged), so enabling it in
+  Android Settings with no consumer produces no callbacks.
+  Runtime demand resolves to idle / transitions (window-state +
+  windows-changed, 500 ms) / content (+ window-content-changed,
+  500 ms, per-window trailing coalesce at the fastest local
+  subscriber's interval floored at 1 s) and is applied with
+  `setServiceInfo` only on change, preserving XML capabilities.
+  Transitions are armed by a deliverable remote WebSocket
+  client, a journal long-poll wait lease, or an activated state
+  machine with an `accessibilityWindow` transition; content
+  only by an explicit deliverable local subscription (script /
+  HTML widget / custom app) or a state-machine match naming
+  eventType 2048. Deliverability mirrors delivery (enabled,
+  policy capability, activation pin, gate, dormant suspension);
+  gate off is always idle, and a configuration load failure
+  keeps the previous tier. Events are extracted as primitives
+  on the main thread (idle exits immediately) and gated,
+  coalesced and serialized on a dedicated executor shared with
+  lifecycle ordering. Diagnostics: `automationStatus.
+  accessibilityDemand` and the diagnostics bundle.
+- Deferred: a runtime configuration cache for automation
+  dispatch. Dispatch deliberately reloads configuration so a
+  policy change saved while a script runs applies to its next
+  request; a fingerprint cache would need to prove it never
+  serves a stale policy across external writers and mtime
+  granularity, which Scope A does not attempt.
 
 ## Bundled defaults
 - Starter home: one page, quick-apps search + most-used-apps.

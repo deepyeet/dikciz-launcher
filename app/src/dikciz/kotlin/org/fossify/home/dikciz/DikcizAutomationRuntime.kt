@@ -330,8 +330,19 @@ internal class DikcizAutomationRuntime(
 
     fun dispatch(event: DikcizAutomationEvent) {
         var configuration = loadConfiguration() ?: return
+        // One accessibility snapshot per event per redaction
+        // shape, shared across scripts: capturing the tree once
+        // per subscribed script multiplied the cost of every
+        // window event by the script count. Scripts receive a
+        // converted copy (Lua table / JS document), never the
+        // shared JSONObject itself, and snapshot IDs are not
+        // consumed by actions, so sharing is safe. Failures are
+        // cached too: a missing window fails for every script.
+        val snapshots = mutableMapOf<Triple<Boolean, Boolean, Boolean>, JSONObject?>()
         configuration.automation.scripts.forEach { automationScript ->
-            configuration = dispatchToScript(configuration, automationScript, event)
+            configuration = dispatchToScript(
+                configuration, automationScript, event, snapshots,
+            )
         }
     }
 
@@ -424,6 +435,8 @@ internal class DikcizAutomationRuntime(
         configuration: HomeConfiguration,
         automationScript: DikcizAutomationScript,
         event: DikcizAutomationEvent,
+        snapshots: MutableMap<Triple<Boolean, Boolean, Boolean>, JSONObject?> =
+            mutableMapOf(),
     ): HomeConfiguration {
         if (event.targetScriptID != null && event.targetScriptID != automationScript.scriptID) {
             return configuration
@@ -485,10 +498,18 @@ internal class DikcizAutomationRuntime(
         // The event-context accessibility snapshot is dock-redacted
         // unless this script's policy holds usage authority, exactly
         // like the accessibilitySnapshot command.
-        val accessibilitySnapshot = accessibilitySnapshot(
-            event,
-            scriptActor,
+        val redaction = Triple(
+            !DikcizActorPipeline.mayReadUsage(scriptActor),
+            !DikcizActorPipeline.mayReadAgentCardsOnScreen(scriptActor),
+            !DikcizActorPipeline.maySeeHidden(scriptActor),
         )
+        val accessibilitySnapshot = if (snapshots.containsKey(redaction)) {
+            snapshots[redaction]
+        } else {
+            accessibilitySnapshot(event, scriptActor).also {
+                snapshots[redaction] = it
+            }
+        }
         matchingSubscriptions.forEach { _ ->
             val span = DikcizAutomationDebugger.begin("script", script.id, DikcizAutomationDebugger.revision(script.source), trigger = event.name)
             try {

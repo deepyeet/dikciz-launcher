@@ -244,6 +244,28 @@ internal object DikcizEventJournal {
         // the owner see the full journal. The restriction
         // intersects the requested filter, never widens it.
         val feedAccess = feedAccess(actor)
+        // Demand lease: a long-poll that could actually return an
+        // accessibilityWindow event arms the transitions tier for
+        // the wait, so the event it is waiting for can occur.
+        // Without it the idle service would never produce the
+        // transition and every wait would time out. Deliverability
+        // mirrors replay: feed epoch admits the type, Android
+        // accessibility is enabled, and the actor passes the
+        // gate/dormant check.
+        val releaseJournalWait = if (wait > 0 &&
+            matchesName(
+                feedAccess,
+                DikcizAutomationEventType.AccessibilityWindow.persistedValue,
+                requestedFilter,
+            ) &&
+            DikcizAccessibilityAutomation.isEnabled(context) &&
+            DikcizPrivileged.accessibilityAllowed(actor)
+        ) {
+            DikcizAccessibilityDemandCoordinator.acquireJournalWait(context)
+        } else {
+            null
+        }
+        try {
         val selected = mutableListOf<Entry>()
         val response: JSONObject
         synchronized(lock) {
@@ -309,6 +331,9 @@ internal object DikcizEventJournal {
                 "omittedEvents",
                 response.optInt("omittedEvents") + withheld,
             )
+        } finally {
+            releaseJournalWait?.invoke()
+        }
     }
 
     /**

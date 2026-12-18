@@ -338,6 +338,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     .storeFingerprints(configuration, value)
             }
         }
+    // Event types at least one enabled HTML widget subscribes to,
+    // refreshed on configuration sync. A superset of deliverable
+    // (activation is not checked) so the skip below can only skip
+    // posts no widget could accept. Read on the automation event
+    // thread, written on the main thread.
+    @Volatile
+    private var htmlSubscribedEventTypes: Set<DikcizAutomationEventType> =
+        emptySet()
     private var dockRefreshGeneration = 0
     private var dockRefreshInFlight = false
     private var dockRefreshPending = false
@@ -526,6 +534,17 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         automationControlPlane.onAcceptFailure = healOnAcceptFailure
         mcpControlPlane.onAcceptFailure = healOnAcceptFailure
+        // Accessibility demand: a deliverable WebSocket client arms
+        // the transitions tier; connect/disconnect re-resolves.
+        DikcizAccessibilityDemandCoordinator.setSafeMode(isSafeMode)
+        DikcizAccessibilityDemandCoordinator.remoteDemandProvider = {
+            automationControlPlane.accessibilityDemandCount()
+        }
+        automationControlPlane.onClientsChanged = {
+            DikcizAccessibilityDemandCoordinator.syncAsync(
+                applicationContext,
+            )
+        }
         // T10: listenerHeal command + lifecycle state attach.
         DikcizLifecycle.attach(applicationContext)
         DikcizLifecycle.healCallback = {
@@ -6423,7 +6442,50 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
+    private fun updateHtmlSubscribedEventTypes(
+        configuration: HomeConfiguration,
+    ) {
+        htmlSubscribedEventTypes = configuration.pages
+            .flatMap { it.widgets }
+            .filterIsInstance<HtmlHomeWidget>()
+            .filter { it.enabled }
+            .flatMap { it.eventSubscriptions }
+            .map { it.event }
+            .toSet()
+    }
+
     private fun deliverAutomationEventToHtmlWidgets(event: DikcizAutomationEvent) {
+        if (event.type !in htmlSubscribedEventTypes) {
+            // No widget subscribes to this type: skip the main-
+            // thread post and the placed-content document entirely.
+            // The remote html-widget feed still publishes, but only
+            // when a client is connected to receive it, and under
+            // the same placed-content gate/hidden check the posted
+            // path applies before publishing.
+            val widgetActor = DikcizActor(
+                DikcizActorKind.HtmlWidget, "placed",
+            )
+            DikcizPrivileged.attach(applicationContext)
+            if (automationControlPlane.hasClients() &&
+                DikcizAutomationEventAccess.mayDeliver(
+                    widgetActor, event,
+                    DikcizHiddenApps.visibleTo(
+                        applicationContext, widgetActor,
+                    ),
+                )
+            ) {
+                automationControlPlane.publish(
+                    DikcizAutomationControlPlane.EVENT_HTML_WIDGET_EVENT,
+                    mapOf(
+                        DikcizAutomationControlPlane.EVENT_FIELD_EVENT to
+                            DikcizAutomationEventAccess
+                                .placedContentEvent(event).toDocument(),
+                    ),
+                    feedType = event.name,
+                )
+            }
+            return
+        }
         mainHandler.post {
             if (isFinishing || homeConfiguration == null) {
                 return@post
@@ -6445,24 +6507,34 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             ) {
                 return@post
             }
+            val acceptingViews = widgetContainer.collectHtmlWidgetViews()
+                .filter { it.acceptsAutomationEvent(event) }
+            if (acceptingViews.isEmpty() &&
+                !automationControlPlane.hasClients()
+            ) {
+                return@post
+            }
             // Placed content holds no content consent: title/text and
             // notification action tokens never reach HTML widgets, and
             // the published copy is the same filtered document.
             val eventDocument = DikcizAutomationEventAccess.placedContentEvent(event).toDocument()
-            widgetContainer.collectHtmlWidgetViews().forEach { widgetView ->
-                if (widgetView.acceptsAutomationEvent(event)) {
-                    widgetView.deliverAutomationEvent(eventDocument)
-                }
+            acceptingViews.forEach { widgetView ->
+                widgetView.deliverAutomationEvent(eventDocument)
             }
-            automationControlPlane.publish(
-                DikcizAutomationControlPlane.EVENT_HTML_WIDGET_EVENT,
-                mapOf(DikcizAutomationControlPlane.EVENT_FIELD_EVENT to eventDocument),
-                feedType = event.name,
-            )
+            if (automationControlPlane.hasClients()) {
+                automationControlPlane.publish(
+                    DikcizAutomationControlPlane.EVENT_HTML_WIDGET_EVENT,
+                    mapOf(DikcizAutomationControlPlane.EVENT_FIELD_EVENT to eventDocument),
+                    feedType = event.name,
+                )
+            }
         }
     }
 
     private fun publishAutomationEvent(event: DikcizAutomationEvent) {
+        // No connected client: do not serialize the event document
+        // for nobody. publish() rechecks per client.
+        if (!automationControlPlane.hasClients()) return
         automationControlPlane.publish(
             DikcizAutomationControlPlane.EVENT_AUTOMATION_EVENT,
             mapOf(DikcizAutomationControlPlane.EVENT_FIELD_EVENT to event.toDocument()),
@@ -11339,6 +11411,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 )
             }
         }
+        component(
+            "accessibilityDemand",
+            DikcizDiagnosticsCommands.TYPE_LISTENER_STATUS,
+            include = true,
+        ) { DikcizAccessibilityDemandCoordinator.diagnostics() }
         component(
             "scriptLogs",
             DikcizAutomationControlPlane.TYPE_SCRIPT_LOGS,
@@ -21079,6 +21156,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun syncAutomationService(configuration: HomeConfiguration) {
+        // Accessibility demand follows the configuration (script /
+        // HTML subscriptions) and safe mode, and must re-resolve
+        // even when safe mode stops the automation service below:
+        // entering safe mode disarms local-content demand instead
+        // of leaving the previous tier armed. Async: demand
+        // gathering does disk work and this runs on the main thread.
+        DikcizAccessibilityDemandCoordinator.setSafeMode(isSafeMode)
+        updateHtmlSubscribedEventTypes(configuration)
+        DikcizAccessibilityDemandCoordinator.syncAsync(applicationContext)
         // Configuration reload path: automation sync failures disable
         // automation, never the reload or Home.
         try {

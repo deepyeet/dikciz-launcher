@@ -1,6 +1,7 @@
 package org.fossify.home.dikciz
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
 import android.content.ComponentName
 import android.content.Context
@@ -24,7 +25,11 @@ import java.util.ArrayDeque
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONArray
 import org.json.JSONObject
@@ -32,6 +37,9 @@ import org.json.JSONObject
 internal const val DIKCIZ_ACCESSIBILITY_MAXIMUM_GESTURE_COORDINATE = 10_000
 internal const val DIKCIZ_ACCESSIBILITY_MAXIMUM_GESTURE_DURATION_MILLISECONDS = 10_000L
 internal const val DIKCIZ_ACCESSIBILITY_MINIMUM_GESTURE_DURATION_MILLISECONDS = 1L
+
+/** Bound for package/class metadata extracted on the main thread. */
+internal const val MAXIMUM_EVENT_METADATA_CHARACTERS = 512
 
 /**
  * The native dock row's view ID. Dock buttons carry the app label as
@@ -269,10 +277,35 @@ internal class DikcizAccessibilityAutomationService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         DikcizAccessibilityAutomation.connect(this)
+        // Demand load (configuration, machines, custom apps) is
+        // disk work; it runs on the demand worker, never here on
+        // the main thread. The XML default is idle, so nothing
+        // floods while it loads, and connect() already applied
+        // any resolution known from before a reconnect.
+        DikcizAccessibilityDemandCoordinator.syncAsync(applicationContext)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        DikcizAccessibilityAutomation.recordWindowEvent(applicationContext, event)
+        // Main thread. Idle tier (the default) exits before
+        // touching the event; armed tiers extract primitives only
+        // (the event object is recycled on return) and hand off
+        // to the dedicated event executor. Gate checks, coalescing
+        // and JSON construction all happen off-main.
+        if (DikcizAccessibilityAutomation.tier ==
+            DikcizAccessibilityTier.Idle
+        ) {
+            DikcizAccessibilityAutomation.noteIdleEventDropped()
+            return
+        }
+        DikcizAccessibilityAutomation.recordWindowEvent(
+            applicationContext,
+            eventType = event.eventType,
+            packageName = event.packageName?.toString()
+                ?.take(MAXIMUM_EVENT_METADATA_CHARACTERS).orEmpty(),
+            className = event.className?.toString()
+                ?.take(MAXIMUM_EVENT_METADATA_CHARACTERS).orEmpty(),
+            windowId = event.windowId,
+        )
     }
 
     override fun onInterrupt() {
@@ -294,13 +327,100 @@ internal object DikcizAccessibilityAutomation {
     /** One touch "person" per process, created on the first humanized gesture. */
     private var touchModel: DikcizTouchModel? = null
     private val snapshots = ConcurrentHashMap<String, AccessibilitySnapshotDescriptor>()
-    private class ContentEventWindow(
-        var lastPublished: Long,
-        var pending: Runnable? = null,
-        var latest: DikcizAutomationEvent? = null,
-    )
-    private val contentEvents = linkedMapOf<Pair<String, Int>, ContentEventWindow>()
-    private val mainHandler = Handler(Looper.getMainLooper())
+
+    /**
+     * Current demand tier, read on the main thread in
+     * `onAccessibilityEvent` for the idle early exit. Written by
+     * [applyDemand] from the demand coordinator.
+     */
+    @Volatile
+    var tier: DikcizAccessibilityTier = DikcizAccessibilityTier.Idle
+        private set
+
+    @Volatile
+    private var resolution: DikcizAccessibilityDemandResolution =
+        DikcizAccessibilityDemand.resolve(
+            DikcizAccessibilityDemandInputs(gateEnabled = false),
+        )
+
+    // Last (eventTypes, flags, notificationTimeout) actually sent
+    // to Android; setServiceInfo runs only on change.
+    @Volatile
+    private var appliedServiceInfo: Triple<Int, Int, Long>? = null
+
+    /**
+     * Dedicated single-thread executor for window events and
+     * service lifecycle, so ordering between them is preserved
+     * and neither blocks the main thread nor queues behind the
+     * automation bus (which runs scripts). Scheduled trailing
+     * content publishes share the same thread.
+     */
+    private val eventExecutor: ScheduledExecutorService =
+        Executors.newSingleThreadScheduledExecutor { runnable ->
+            Thread(runnable, "dikciz-accessibility-events").apply {
+                isDaemon = true
+            }
+        }
+
+    // Coalescer and trailing futures are confined to eventExecutor.
+    private val contentCoalescer =
+        DikcizAccessibilityContentCoalescer<DikcizAutomationEvent>()
+    private val trailingPublishes =
+        mutableMapOf<String, ScheduledFuture<*>>()
+
+    private val eventsReceived = AtomicLong(0)
+    private val eventsCoalesced = AtomicLong(0)
+    private val eventsPublished = AtomicLong(0)
+    private val eventsDropped = AtomicLong(0)
+
+    fun noteIdleEventDropped() {
+        eventsReceived.incrementAndGet()
+        eventsDropped.incrementAndGet()
+    }
+
+    fun eventCounters(): JSONObject = JSONObject()
+        .put("received", eventsReceived.get())
+        .put("coalesced", eventsCoalesced.get())
+        .put("published", eventsPublished.get())
+        .put("dropped", eventsDropped.get())
+
+    /**
+     * Applies a demand resolution: records the tier for the main-
+     * thread early exit and, when a service is connected and the
+     * Android-facing shape changed, calls setServiceInfo. The
+     * existing service info is mutated rather than replaced so
+     * the XML-declared capabilities (retrieve window content,
+     * gestures, screenshot) survive; only event types, flags and
+     * notification timeout are demand-owned. Dropping below the
+     * content tier cancels pending coalesced content: a queued
+     * window event must not outlive the demand (or gate) that
+     * armed it.
+     */
+    fun applyDemand(next: DikcizAccessibilityDemandResolution) {
+        val previousTier = tier
+        resolution = next
+        tier = next.tier
+        if (previousTier == DikcizAccessibilityTier.Content &&
+            next.tier != DikcizAccessibilityTier.Content
+        ) {
+            eventExecutor.execute { clearContentEvents() }
+        }
+        val activeService = service ?: return
+        val shape = Triple(
+            next.eventTypes,
+            AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS,
+            next.notificationTimeoutMilliseconds,
+        )
+        if (shape == appliedServiceInfo) return
+        val info = activeService.serviceInfo ?: AccessibilityServiceInfo()
+        info.eventTypes = next.eventTypes
+        info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
+        info.flags = AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+        info.notificationTimeout = next.notificationTimeoutMilliseconds
+        info.packageNames = null
+        activeService.serviceInfo = info
+        appliedServiceInfo = shape
+    }
 
     @Volatile
     private var service: DikcizAccessibilityAutomationService? = null
@@ -417,8 +537,22 @@ internal object DikcizAccessibilityAutomation {
     fun connect(service: DikcizAccessibilityAutomationService) {
         this.service = service
         snapshots.clear()
-        clearContentEvents()
-        recordLifecycleEvent(service.applicationContext, ACCESSIBILITY_STATE_CONNECTED)
+        // A fresh service instance starts from the XML idle shape;
+        // forget what a previous instance was told and re-apply the
+        // current resolution (setServiceInfo only if it differs
+        // from idle, which applyDemand's shape check decides once
+        // the applied record is reset).
+        // Null, not the idle triple: the XML omits eventTypes, and
+        // Android's default for an omitted attribute is not
+        // guaranteed to be zero, so the first applyDemand after
+        // connect must always call setServiceInfo once.
+        appliedServiceInfo = null
+        applyDemand(resolution)
+        val context = service.applicationContext
+        eventExecutor.execute {
+            clearContentEvents()
+            recordLifecycleEvent(context, ACCESSIBILITY_STATE_CONNECTED)
+        }
     }
 
     fun disconnect(service: DikcizAccessibilityAutomationService) {
@@ -426,15 +560,25 @@ internal object DikcizAccessibilityAutomation {
             return
         }
         this.service = null
-        clearContentEvents()
-        recordLifecycleEvent(service.applicationContext, ACCESSIBILITY_STATE_DISCONNECTED)
+        appliedServiceInfo = null
+        val context = service.applicationContext
+        // Same executor as window events: events already queued
+        // publish before the disconnected lifecycle event, and no
+        // coalesced content outlives the disconnect.
+        eventExecutor.execute {
+            clearContentEvents()
+            recordLifecycleEvent(context, ACCESSIBILITY_STATE_DISCONNECTED)
+        }
     }
 
     fun interrupt(service: DikcizAccessibilityAutomationService) {
         if (this.service !== service) {
             return
         }
-        recordLifecycleEvent(service.applicationContext, ACCESSIBILITY_STATE_INTERRUPTED)
+        val context = service.applicationContext
+        eventExecutor.execute {
+            recordLifecycleEvent(context, ACCESSIBILITY_STATE_INTERRUPTED)
+        }
     }
 
     fun isEnabled(context: Context): Boolean {
@@ -1072,80 +1216,139 @@ internal object DikcizAccessibilityAutomation {
             .put(KEY_OUTCOME, if (accepted) OUTCOME_EXECUTED else OUTCOME_ANDROID_REJECTED)
     }
 
-    fun recordWindowEvent(context: Context, event: AccessibilityEvent) {
-        if (event.eventType !in REPORTED_EVENT_TYPES) return
+    /**
+     * Window event entry point. Called on the main thread with
+     * primitives already extracted; everything else (gate check,
+     * coalescing, JSON, bus enqueue) runs on [eventExecutor].
+     */
+    fun recordWindowEvent(
+        context: Context,
+        eventType: Int,
+        packageName: String,
+        className: String,
+        windowId: Int,
+    ) {
+        val applicationContext = context.applicationContext
+        eventExecutor.execute {
+            processWindowEvent(
+                applicationContext, eventType, packageName,
+                className, windowId,
+            )
+        }
+    }
+
+    private fun processWindowEvent(
+        context: Context,
+        eventType: Int,
+        packageName: String,
+        className: String,
+        windowId: Int,
+    ) {
+        eventsReceived.incrementAndGet()
+        val current = resolution
+        if (eventType and current.eventTypes == 0) {
+            // Arrived after a tier drop (or Android had not yet
+            // applied the new shape): not demanded, not published.
+            eventsDropped.incrementAndGet()
+            return
+        }
         // T7 second gate at the source (review B2), same shape as
         // the notification listener: Android accessibility enable
         // alone dispatches nothing — no script, widget, remote or
         // journal consumer sees window package/class metadata
         // while the phone-only gate is off or state is corrupt.
         // Per-holder dormant suspension and hidden-app filtering
-        // recheck at delivery/read time for each receiver.
+        // recheck at delivery/read time for each receiver. The
+        // gate is rechecked here, off-main, at publish time; the
+        // demand tier already forces idle while it is closed, so
+        // this only races a toggle.
         DikcizPrivileged.attach(context)
         if (!DikcizPrivileged.gateEnabled(
                 DikcizPrivileged.FEATURE_ACCESSIBILITY,
             )
         ) {
+            eventsDropped.incrementAndGet()
             return
         }
-        val packageName = event.packageName?.toString()?.take(MAXIMUM_METADATA_CHARACTERS).orEmpty()
-        val className = event.className?.toString()?.take(MAXIMUM_METADATA_CHARACTERS).orEmpty()
-        val window = packageName to event.windowId
+        val key = "$packageName:$windowId"
         val document = DikcizAutomationEvent(
             type = DikcizAutomationEventType.AccessibilityWindow,
             source = SOURCE_ACCESSIBILITY_SERVICE,
             timestampMilliseconds = System.currentTimeMillis(),
-            coalescingKey = "$packageName:${event.windowId}",
+            coalescingKey = key,
             payload = JSONObject()
                 .put(DikcizAutomationEventPayload.PACKAGE_NAME, packageName)
                 .put(KEY_CLASS_NAME, className)
-                .put(KEY_EVENT_TYPE, event.eventType)
-                .put(KEY_WINDOW_ID, event.windowId),
+                .put(KEY_EVENT_TYPE, eventType)
+                .put(KEY_WINDOW_ID, windowId),
         )
-        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
-            contentEvents.remove(window)?.pending?.let(mainHandler::removeCallbacks)
-            DikcizAutomationEventBus.enqueue(context, document)
+        if (eventType != DIKCIZ_EVENT_WINDOW_CONTENT_CHANGED) {
+            // A transition supersedes pending coalesced content
+            // for the same window.
+            contentCoalescer.cancel(key)
+            trailingPublishes.remove(key)?.cancel(false)
+            publishWindowEvent(context, document)
             return
         }
-        val now = SystemClock.uptimeMillis()
-        val previous = contentEvents[window]
-        if (previous == null) {
-            if (contentEvents.size >= MAXIMUM_CONTENT_WINDOWS) {
-                contentEvents.remove(contentEvents.keys.first())?.pending?.let(mainHandler::removeCallbacks)
-            }
-            contentEvents[window] = ContentEventWindow(now)
-            DikcizAutomationEventBus.enqueue(context, document)
-            return
-        }
-        previous.latest = document
-        if (previous.pending != null) return
-        val publish = Runnable {
-            previous.pending = null
-            previous.lastPublished = SystemClock.uptimeMillis()
-            // The gate may have closed during the coalescing
-            // delay; a queued window event must not outlive it.
-            if (DikcizPrivileged.gateEnabled(
-                    DikcizPrivileged.FEATURE_ACCESSIBILITY,
-                )
-            ) {
-                previous.latest?.let {
-                    DikcizAutomationEventBus.enqueue(context, it)
+        when (val decision = contentCoalescer.offer(
+            key = key,
+            event = document,
+            nowMilliseconds = SystemClock.uptimeMillis(),
+            intervalMilliseconds = current.coalesceMilliseconds,
+        )) {
+            is DikcizAccessibilityContentCoalescer.Decision.Publish -> {
+                decision.evictedKey?.let { evicted ->
+                    trailingPublishes.remove(evicted)?.cancel(false)
+                    eventsDropped.incrementAndGet()
                 }
+                publishWindowEvent(context, decision.event as DikcizAutomationEvent)
             }
-            previous.latest = null
-        }
-        val delay = CONTENT_EVENT_INTERVAL_MILLISECONDS - (now - previous.lastPublished)
-        if (delay <= 0L) {
-            publish.run()
-        } else {
-            previous.pending = publish
-            mainHandler.postDelayed(publish, delay)
+            is DikcizAccessibilityContentCoalescer.Decision.Schedule -> {
+                trailingPublishes[key] = eventExecutor.schedule(
+                    { publishTrailingContent(context, key) },
+                    decision.delayMilliseconds,
+                    TimeUnit.MILLISECONDS,
+                )
+                eventsCoalesced.incrementAndGet()
+            }
+            DikcizAccessibilityContentCoalescer.Decision.Coalesced ->
+                eventsCoalesced.incrementAndGet()
         }
     }
 
+    private fun publishTrailingContent(context: Context, key: String) {
+        trailingPublishes.remove(key)
+        val document = contentCoalescer.takeDue(
+            key, SystemClock.uptimeMillis(),
+        ) ?: return
+        // The gate may have closed, or demand dropped below the
+        // content tier, during the coalescing delay; a queued
+        // window event must not outlive either.
+        DikcizPrivileged.attach(context)
+        if (tier != DikcizAccessibilityTier.Content ||
+            !DikcizPrivileged.gateEnabled(
+                DikcizPrivileged.FEATURE_ACCESSIBILITY,
+            )
+        ) {
+            eventsDropped.incrementAndGet()
+            return
+        }
+        publishWindowEvent(context, document)
+    }
+
+    private fun publishWindowEvent(
+        context: Context,
+        document: DikcizAutomationEvent,
+    ) {
+        eventsPublished.incrementAndGet()
+        DikcizAutomationEventBus.enqueue(context, document)
+    }
+
+    /** Executor-confined: drops pending coalesced content. */
     private fun clearContentEvents() {
-        contentEvents.values.forEach { it.pending?.let(mainHandler::removeCallbacks) }
-        contentEvents.clear()
+        trailingPublishes.values.forEach { it.cancel(false) }
+        trailingPublishes.clear()
+        contentCoalescer.clear()
     }
 
     private fun recordLifecycleEvent(context: Context, state: String) {
@@ -1677,13 +1880,6 @@ internal object DikcizAccessibilityAutomation {
     private const val ACCESSIBILITY_STATE_DISCONNECTED = "disconnected"
     private const val ACCESSIBILITY_STATE_INTERRUPTED = "interrupted"
     private const val COALESCING_LIFECYCLE_PREFIX = "accessibility_service:"
-    private const val CONTENT_EVENT_INTERVAL_MILLISECONDS = 1_000L
-    private const val MAXIMUM_CONTENT_WINDOWS = 32
-    private val REPORTED_EVENT_TYPES = setOf(
-        AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
-        AccessibilityEvent.TYPE_WINDOWS_CHANGED,
-        AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
-    )
 }
 
 private data class DikcizGestureStroke(

@@ -700,6 +700,9 @@ internal object DikcizPrivilegedCommands {
             }
             DikcizShizukuClient.unbind(context)
             DikcizNotificationActionRegistry.clear()
+            // Reset closes every gate: accessibility demand drops
+            // to idle with it.
+            DikcizAccessibilityDemandCoordinator.syncAsync(context)
             return privilegedGet(context).put("reset", true)
         }
         if (DikcizPrivileged.isCorrupt()) {
@@ -957,6 +960,11 @@ internal object DikcizPrivilegedCommands {
         if (notificationChanged) {
             DikcizNotificationActionRegistry.clear()
         }
+        // Gate toggle / reaffirmation changes which accessibility
+        // consumers are deliverable; re-resolve demand. The event
+        // path rechecks the gate at publish time, so the async
+        // disarm cannot leak events meanwhile.
+        DikcizAccessibilityDemandCoordinator.syncAsync(context)
         return privilegedGet(context)
             .put("revision", DikcizPrivileged.revision(next))
     }
