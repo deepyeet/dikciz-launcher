@@ -2194,6 +2194,7 @@ internal class HomeConfigStore(
             APP_GROUP_WIDGET_TYPE -> parseAppGroupWidget(context, limits)
             PROVIDER_WIDGET_TYPE -> parseProviderWidget(context, limits)
             SCRIPT_DASHBOARD_WIDGET_TYPE -> parseScriptDashboardWidget(context, limits)
+            SUGGESTIONS_WIDGET_TYPE -> parseSuggestionsWidget(context, limits)
             else -> throw HomeConfigException("$context has an unknown widget type: $type")
         }
     }
@@ -2385,6 +2386,21 @@ internal class HomeConfigStore(
     ): ScriptDashboardHomeWidget {
         requireOnlyKeys(SCRIPT_DASHBOARD_WIDGET_KEYS, context)
         return ScriptDashboardHomeWidget(
+            id = requireIdentifier(ID_KEY, context, limits),
+            title = requireTitle(TITLE_KEY, context, limits),
+            enabled = requireBoolean(ENABLED_KEY, context),
+            cell = requireWidgetCell(context),
+            style = DikcizStyleCodec.parseOptionalStyle(this, context),
+            locked = optionalBoolean(DikcizStyleCodec.LOCKED_KEY, context),
+        )
+    }
+
+    private fun JSONObject.parseSuggestionsWidget(
+        context: String,
+        limits: DikcizLimits,
+    ): SuggestionsHomeWidget {
+        requireOnlyKeys(SCRIPT_DASHBOARD_WIDGET_KEYS, context)
+        return SuggestionsHomeWidget(
             id = requireIdentifier(ID_KEY, context, limits),
             title = requireTitle(TITLE_KEY, context, limits),
             enabled = requireBoolean(ENABLED_KEY, context),
@@ -2837,6 +2853,7 @@ internal class HomeConfigStore(
             is AppGroupHomeWidget -> validateAppGroup(widget, limits)
             is ProviderHomeWidget -> validateProviderWidget(widget, limits)
             is ScriptDashboardHomeWidget -> Unit
+            is SuggestionsHomeWidget -> Unit
         }
     }
 
@@ -3270,6 +3287,7 @@ internal class HomeConfigStore(
                 json.put(APP_WIDGET_ID_KEY, appWidgetID)
             }
             is ScriptDashboardHomeWidget -> json.put(TYPE_KEY, SCRIPT_DASHBOARD_WIDGET_TYPE)
+            is SuggestionsHomeWidget -> json.put(TYPE_KEY, SUGGESTIONS_WIDGET_TYPE)
         }
         return json
     }
@@ -3851,6 +3869,7 @@ internal class HomeConfigStore(
         private const val WIDGETS_KEY = "widgets"
         private const val WIDGETS_DIRECTORY_NAME = "widgets"
         private const val SCRIPT_DASHBOARD_WIDGET_TYPE = "scriptDashboard"
+        private const val SUGGESTIONS_WIDGET_TYPE = "suggestions"
         private const val MAXIMUM_SCRIPT_COUNT = 256
         private const val ONE_STATE_LEVEL = 1
         private const val ROOT_SCRIPT_STATE_DEPTH = 0

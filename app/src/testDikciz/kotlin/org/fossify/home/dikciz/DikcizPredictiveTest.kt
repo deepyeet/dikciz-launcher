@@ -452,3 +452,20 @@ class DikcizPredictiveTest {
         )
     }
 }
+
+class DikcizSuggestionWidgetCapacityTest {
+    @Test
+    fun capacityIsSpanAwareAndCapped() {
+        // Full-width 1-row widget on the 8-column grid: 4.
+        assertEquals(4, dikcizSuggestionWidgetCapacity(8, 1))
+        // Taller: second row doubles, capped at 8.
+        assertEquals(8, dikcizSuggestionWidgetCapacity(8, 2))
+        assertEquals(8, dikcizSuggestionWidgetCapacity(8, 6))
+        // Narrow widgets shrink instead of scrolling.
+        assertEquals(2, dikcizSuggestionWidgetCapacity(4, 1))
+        assertEquals(1, dikcizSuggestionWidgetCapacity(2, 1))
+        assertEquals(1, dikcizSuggestionWidgetCapacity(1, 1))
+        assertEquals(4, dikcizSuggestionWidgetColumns(8))
+        assertEquals(1, dikcizSuggestionWidgetColumns(1))
+    }
+}

@@ -352,6 +352,10 @@ internal object DikcizActivationPins {
             widgetKey(widget.id),
             linkedMapOf("dashboard" to widget.id, "enabled" to widget.enabled),
         )
+        is SuggestionsHomeWidget -> unit(
+            widgetKey(widget.id),
+            linkedMapOf("suggestions" to widget.id, "enabled" to widget.enabled),
+        )
         else -> null
     }
 
@@ -478,7 +482,7 @@ internal object DikcizActivationPins {
     }
 
     fun isWidgetActive(context: Context, widget: HomeWidget): Boolean {
-        if (widget is ScriptDashboardHomeWidget) return true
+        if (widget is ScriptDashboardHomeWidget || widget is SuggestionsHomeWidget || widget is SuggestionsHomeWidget) return true
         val unit = widgetUnit(widget) ?: return true
         if (pins(context)[unit.key]?.hash == unit.hash) return true
         return widget is HtmlHomeWidget && isBundledWidget(context, widget)

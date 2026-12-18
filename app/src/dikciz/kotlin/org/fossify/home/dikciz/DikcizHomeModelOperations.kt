@@ -205,6 +205,7 @@ internal fun HomeWidget.typeReferenceValue(): String {
         is AppGroupHomeWidget -> WIDGET_TYPE_APP_GROUP
         is ProviderHomeWidget -> WIDGET_TYPE_PROVIDER
         is ScriptDashboardHomeWidget -> WIDGET_TYPE_SCRIPT_DASHBOARD
+        is SuggestionsHomeWidget -> WIDGET_TYPE_SUGGESTIONS
     }
 }
 
@@ -248,6 +249,7 @@ internal fun HomeWidget.withCell(cell: DikcizGridRectangle): HomeWidget {
         is AppGroupHomeWidget -> copy(cell = cell)
         is ProviderHomeWidget -> copy(cell = cell)
         is ScriptDashboardHomeWidget -> copy(cell = cell)
+        is SuggestionsHomeWidget -> copy(cell = cell)
     }
 }
 
@@ -258,6 +260,7 @@ internal fun HomeWidget.withLocked(isLocked: Boolean): HomeWidget {
         is AppGroupHomeWidget -> copy(locked = isLocked)
         is ProviderHomeWidget -> copy(locked = isLocked)
         is ScriptDashboardHomeWidget -> copy(locked = isLocked)
+        is SuggestionsHomeWidget -> copy(locked = isLocked)
     }
 }
 
@@ -268,6 +271,7 @@ internal fun HomeWidget.withStyle(style: DikcizStyle?): HomeWidget {
         is AppGroupHomeWidget -> copy(style = style)
         is ProviderHomeWidget -> copy(style = style)
         is ScriptDashboardHomeWidget -> copy(style = style)
+        is SuggestionsHomeWidget -> copy(style = style)
     }
 }
 
@@ -279,6 +283,7 @@ internal fun HomeWidget.withRequestedLocks(requestedLocks: Map<String, Boolean>)
         is AppGroupHomeWidget -> copy(locked = isLocked)
         is ProviderHomeWidget -> copy(locked = isLocked)
         is ScriptDashboardHomeWidget -> copy(locked = isLocked)
+        is SuggestionsHomeWidget -> copy(locked = isLocked)
     }
 }
 
@@ -438,3 +443,4 @@ private const val WIDGET_TYPE_APP_GROUP = "appGroup"
 private const val WIDGET_TYPE_HTML = "html"
 private const val WIDGET_TYPE_PROVIDER = "provider"
 private const val WIDGET_TYPE_SCRIPT_DASHBOARD = "scriptDashboard"
+private const val WIDGET_TYPE_SUGGESTIONS = "suggestions"

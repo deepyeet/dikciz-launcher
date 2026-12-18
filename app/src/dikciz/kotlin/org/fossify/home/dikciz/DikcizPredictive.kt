@@ -51,6 +51,9 @@ internal data class DikcizSuggestion(
 internal object DikcizSuggestions {
     const val MAXIMUM_SUGGESTIONS = 4
 
+    /** Widget capacity cap: past 8 the fallback dilutes prediction. */
+    const val MAXIMUM_WIDGET_SUGGESTIONS = 8
+
     /** Raw transition observations needed before one may speak. */
     const val MINIMUM_TRANSITION_OBSERVATIONS = 3
 
@@ -691,3 +694,23 @@ internal object DikcizSharePairStore {
         }
     }
 }
+
+
+/**
+ * Span-aware capacity for the suggestions widget: one
+ * suggestion per 2 grid columns (app-tile width on the
+ * 8-column grid), one row of suggestions per grid row,
+ * capped. Pure so resize behaviour is a unit test.
+ */
+internal fun dikcizSuggestionWidgetCapacity(
+    columnSpan: Int,
+    rowSpan: Int,
+): Int {
+    val perRow = (columnSpan / 2).coerceIn(1, 6)
+    val rows = rowSpan.coerceIn(1, 2)
+    return (perRow * rows)
+        .coerceAtMost(DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS)
+}
+
+internal fun dikcizSuggestionWidgetColumns(columnSpan: Int): Int =
+    (columnSpan / 2).coerceIn(1, 6)

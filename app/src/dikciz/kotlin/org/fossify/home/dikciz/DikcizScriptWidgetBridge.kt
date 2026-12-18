@@ -85,6 +85,7 @@ internal fun HomeConfiguration.scriptWidgetContext(): JSONObject {
                                 is AppGroupHomeWidget,
                                 is ProviderHomeWidget,
                                 is ScriptDashboardHomeWidget,
+                                is SuggestionsHomeWidget,
                                 -> Unit
                             }
                         },

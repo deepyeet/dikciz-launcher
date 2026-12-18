@@ -133,6 +133,7 @@ internal object DikcizWebWidgetContext {
                     is AppHomeWidget,
                     is ProviderHomeWidget,
                     is ScriptDashboardHomeWidget,
+                    is SuggestionsHomeWidget,
                     -> Unit
                 }
             }

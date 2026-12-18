@@ -178,6 +178,7 @@ internal object DikcizWidgetSpans {
     val HTML = DikcizGridSpan(columnSpan = 2, rowSpan = 2)
     val PROVIDER = DikcizGridSpan(columnSpan = 2, rowSpan = 2)
     val SCRIPT_DASHBOARD = DikcizGridSpan(columnSpan = 4, rowSpan = 3)
+    val SUGGESTIONS = DikcizGridSpan(columnSpan = 8, rowSpan = 1)
 }
 
 internal data class HtmlHomeWidget(
@@ -276,6 +277,21 @@ internal data class ProviderHomeWidget(
     override val title: String,
     val provider: String,
     val appWidgetID: Int,
+    override val enabled: Boolean,
+    override val cell: DikcizGridRectangle,
+    override val style: DikcizStyle? = null,
+    override val locked: Boolean = false,
+) : HomeWidget
+
+/**
+ * Next-app suggestions as a placeable, resizable widget
+ * (0.68.0): replaces the fixed chrome strip above the dock.
+ * Span-aware: capacity derives from the cell span, entries
+ * refresh with the dock scan, empty state renders in place.
+ */
+internal data class SuggestionsHomeWidget(
+    override val id: String,
+    override val title: String,
     override val enabled: Boolean,
     override val cell: DikcizGridRectangle,
     override val style: DikcizStyle? = null,

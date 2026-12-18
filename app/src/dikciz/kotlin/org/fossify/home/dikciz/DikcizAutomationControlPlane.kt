@@ -1294,7 +1294,7 @@ internal class DikcizAutomationControlPlane(
         if (widgetType !in SUPPORTED_ADD_WIDGET_TYPES) {
             throw DikcizAutomationRequestException(
                 ERROR_VALIDATION_FAILED,
-                "widgetType must be html, appGroup, or scriptDashboard",
+                "widgetType must be html, appGroup, scriptDashboard, or suggestions",
             )
         }
         if (request.has(KEY_PAGE_ID)) request.requireBoundedString(KEY_PAGE_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
@@ -2547,13 +2547,17 @@ internal class DikcizAutomationControlPlane(
         const val ACTION_RECONFIGURE = "reconfigure"
         const val WIDGET_TYPE_HTML = "html"
         const val WIDGET_TYPE_SCRIPT_DASHBOARD = "scriptDashboard"
+        const val WIDGET_TYPE_SUGGESTIONS = "suggestions"
         const val MAXIMUM_ACTION_CHARACTERS = 32
         const val MAXIMUM_PACKAGE_ID_CHARACTERS = 80
         const val MAXIMUM_CATALOGUE_OFFSET = 100_000
         const val MAXIMUM_CATALOGUE_LIMIT = 512
         const val MINIMUM_USAGE_WINDOW_DAYS = 1
         const val MAXIMUM_USAGE_WINDOW_DAYS = 90
-        val SUPPORTED_ADD_WIDGET_TYPES = setOf(WIDGET_TYPE_HTML, WIDGET_TYPE_APP_GROUP, WIDGET_TYPE_SCRIPT_DASHBOARD)
+        val SUPPORTED_ADD_WIDGET_TYPES = setOf(
+            WIDGET_TYPE_HTML, WIDGET_TYPE_APP_GROUP,
+            WIDGET_TYPE_SCRIPT_DASHBOARD, WIDGET_TYPE_SUGGESTIONS,
+        )
         val PAGE_AXES = setOf("horizontal", "vertical")
         val PAGE_SIDES = setOf("before", "after")
         val PAGE_DIRECTIONS = setOf("left", "right", "up", "down")

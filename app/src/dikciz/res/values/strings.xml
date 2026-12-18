@@ -75,6 +75,10 @@
     <string name="dikciz_settings_keep_editing">Keep editing</string>
     <string name="dikciz_dock_entry_state">Dock app</string>
     <string name="dikciz_suggestions_title">Suggested next apps</string>
+    <string name="dikciz_suggestions_widget_description">Next apps Frecency expects you to open, with the reason. Resize to show more.</string>
+    <string name="dikciz_suggestions_empty">No suggestions yet</string>
+    <string name="dikciz_suggestions_empty_off">Suggestions are off</string>
+    <string name="dikciz_suggestions_empty_safe_mode">Suggestions unavailable in safe mode</string>
     <string name="dikciz_suggestion_entry_state">Suggested app</string>
     <string name="dikciz_suggestion_entry_description">%1$s. %2$s.</string>
     <string name="dikciz_dock_variable_entry_description">%1$s. Suggested next.</string>

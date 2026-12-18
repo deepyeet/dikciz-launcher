@@ -165,7 +165,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
     private lateinit var bottomChromeRow: LinearLayout
     private lateinit var dockView: DikcizDockView
-    private lateinit var suggestionStrip: DikcizSuggestionStripView
+    /** Live placed suggestions widgets by widget id (0.68.0). */
+    private val suggestionsWidgetViews =
+        mutableMapOf<String, DikcizSuggestionsWidgetView>()
+    private var lastSuggestionEntries:
+        List<DikcizSuggestionStripView.Entry> = emptyList()
     private lateinit var horizontalPageIndicator: DikcizPageIndicatorView
     private lateinit var launcherContent: LinearLayout
     private lateinit var pageArea: FrameLayout
@@ -3474,10 +3478,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         dockView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             publishDockBounds()
         }
-        suggestionStrip = findViewById(R.id.dikciz_suggestions)
-        suggestionStrip.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            publishSuggestionBounds()
-        }
         horizontalPageIndicator = findViewById(R.id.dikciz_horizontal_page_indicator)
         launcherContent = findViewById(R.id.dikciz_launcher_content)
         launcherWallpaper = findViewById(R.id.dikciz_launcher_wallpaper)
@@ -5601,6 +5601,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     is AppGroupHomeWidget -> addAppGroupWidgetContent(this, widget, style, isEnabled)
                     is ProviderHomeWidget -> addProviderWidgetContent(this, widget, style, isEnabled)
                     is ScriptDashboardHomeWidget -> addScriptDashboardWidgetContent(this, widget, style)
+                    is SuggestionsHomeWidget -> addSuggestionsWidgetContent(this, widget, isEnabled)
                 }
                 if (!isEnabled) {
                     addView(createDisabledWidgetView())
@@ -5656,6 +5657,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         when (widget) {
             is HtmlHomeWidget -> Unit
             is ScriptDashboardHomeWidget -> Unit
+            is SuggestionsHomeWidget -> Unit
             is AppHomeWidget,
             is AppGroupHomeWidget,
             is ProviderHomeWidget,
@@ -5898,6 +5900,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 is AppGroupHomeWidget -> createWidgetEditButton(widget) { showEditAppGroupDialog(widget) }
                 is ProviderHomeWidget -> createWidgetEditButton(widget) { showEditProviderWidgetDialog(widget) }
                 is ScriptDashboardHomeWidget -> null
+                is SuggestionsHomeWidget -> null
             }
             addView(createWidgetActionRow(listOfNotNull(editAction, resizeAction)))
             if (widget is HtmlHomeWidget) {
@@ -9597,6 +9600,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         is AppGroupHomeWidget -> built.copy(id = uniqueId)
                         is ProviderHomeWidget -> built.copy(id = uniqueId)
                         is ScriptDashboardHomeWidget -> built.copy(id = uniqueId)
+                        is SuggestionsHomeWidget -> built.copy(id = uniqueId)
                     }
                 } else {
                     built
@@ -9989,6 +9993,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     widget.showTitle,
                 )
             is ScriptDashboardHomeWidget -> Unit
+            is SuggestionsHomeWidget -> Unit
         }
         return document
     }
@@ -10251,6 +10256,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENTS)) rejectField("components", "scriptDashboard")
                 widget.copy(title = title, enabled = enabled, locked = locked, style = style)
             }
+            is SuggestionsHomeWidget -> {
+                if (request.has(DikcizAutomationControlPlane.KEY_SHOW_TITLE)) rejectField("showTitle", "suggestions")
+                if (request.has(DikcizAutomationControlPlane.KEY_COMPONENT)) rejectField("component", "suggestions")
+                if (request.has(DikcizAutomationControlPlane.KEY_DISPLAY_STYLE)) rejectField("displayStyle", "suggestions")
+                if (request.has(DikcizAutomationControlPlane.KEY_COMPONENTS)) rejectField("components", "suggestions")
+                widget.copy(title = title, enabled = enabled, locked = locked, style = style)
+            }
         }
     }
 
@@ -10340,7 +10352,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         return JSONObject()
             .put("widgetPackages", widgetPackages)
-            .put("widgetTypes", JSONArray(listOf("html", "appGroup", "scriptDashboard")))
+            .put("widgetTypes", JSONArray(listOf("html", "appGroup", "scriptDashboard", "suggestions")))
             .put("themes", themes)
             .put("selectedThemeId", configuration.selectedThemeID ?: JSONObject.NULL)
             .put("themeState", configuration.themeState(catalog).persistedValue)
@@ -12959,6 +12971,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             AUTOMATION_WIDGET_TYPE_HTML -> DikcizWidgetSpans.HTML
             DikcizAutomationControlPlane.WIDGET_TYPE_APP_GROUP -> DikcizWidgetSpans.APP_GROUP
             AUTOMATION_WIDGET_TYPE_SCRIPT_DASHBOARD -> DikcizWidgetSpans.SCRIPT_DASHBOARD
+            AUTOMATION_WIDGET_TYPE_SUGGESTIONS -> DikcizWidgetSpans.SUGGESTIONS
             else -> throw automationFailure(MESSAGE_UNSUPPORTED_WIDGET_TYPE)
         }
     }
@@ -13006,6 +13019,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 cell = cell,
             )
 
+            AUTOMATION_WIDGET_TYPE_SUGGESTIONS -> SuggestionsHomeWidget(
+                id = widgetID,
+                title = title,
+                enabled = true,
+                cell = cell,
+            )
+
             else -> throw automationFailure(MESSAGE_UNSUPPORTED_WIDGET_TYPE)
         }
     }
@@ -13016,6 +13036,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizAutomationControlPlane.WIDGET_TYPE_APP_GROUP -> getString(R.string.dikciz_app_group_default_title)
             AUTOMATION_WIDGET_TYPE_SCRIPT_DASHBOARD ->
                 getString(R.string.dikciz_script_dashboard_widget_title)
+            AUTOMATION_WIDGET_TYPE_SUGGESTIONS ->
+                getString(R.string.dikciz_suggestions_title)
 
             else -> throw automationFailure(MESSAGE_UNSUPPORTED_WIDGET_TYPE)
         }
@@ -13214,6 +13236,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
             is ProviderHomeWidget,
             is ScriptDashboardHomeWidget,
+            is SuggestionsHomeWidget,
             -> false
         }
     }
@@ -15873,7 +15896,19 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 location[1] + strip.height,
             )
         }
-        if (::suggestionStrip.isInitialized) collect(suggestionStrip)
+        suggestionsWidgetViews.values.forEach { view ->
+            if (view.entries.isNotEmpty() && view.isShown &&
+                view.width > 0 && view.height > 0
+            ) {
+                val location = IntArray(2)
+                view.getLocationOnScreen(location)
+                bounds += Rect(
+                    location[0], location[1],
+                    location[0] + view.width,
+                    location[1] + view.height,
+                )
+            }
+        }
         if (::appDrawer.isInitialized) {
             collect(appDrawer.suggestionStrip)
         }
@@ -15884,19 +15919,104 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         registeredSuggestionSemanticIDs.forEach(automationViews::remove)
         registeredSuggestionSemanticIDs.clear()
         publishSuggestionBounds()
-        if (!::suggestionStrip.isInitialized ||
-            suggestionStrip.entries.isEmpty()
-        ) {
-            return
+        suggestionsWidgetViews.forEach { (widgetID, view) ->
+            if (!view.isShown || view.entries.isEmpty()) {
+                return@forEach
+            }
+            val containerID = "$SEMANTIC_SUGGESTIONS:$widgetID"
+            registerAutomationView(containerID, view)
+            registeredSuggestionSemanticIDs += containerID
+            view.entries.forEachIndexed { index, entry ->
+                val button = view.buttons.getOrNull(index)
+                    ?: return@forEachIndexed
+                registerAutomationView(entry.semanticID, button)
+                registeredSuggestionSemanticIDs += entry.semanticID
+            }
         }
-        registerAutomationView(SEMANTIC_SUGGESTIONS, suggestionStrip)
-        registeredSuggestionSemanticIDs += SEMANTIC_SUGGESTIONS
-        suggestionStrip.entries.forEachIndexed { index, entry ->
-            val button = suggestionStrip.buttons.getOrNull(index)
-                ?: return@forEachIndexed
-            registerAutomationView(entry.semanticID, button)
-            registeredSuggestionSemanticIDs += entry.semanticID
+    }
+
+    /** Bind cached entries into every live suggestions widget. */
+    private fun bindSuggestionsWidgets() {
+        val configuration = homeConfiguration ?: return
+        val widgets = configuration.pages.flatMap { it.widgets }
+            .filterIsInstance<SuggestionsHomeWidget>()
+        widgets.forEach { widget ->
+            val view = suggestionsWidgetViews[widget.id]
+                ?: return@forEach
+            val capacity = dikcizSuggestionWidgetCapacity(
+                widget.cell.columnSpan, widget.cell.rowSpan,
+            )
+            val entries = if (widget.enabled && !isSafeMode) {
+                lastSuggestionEntries.take(capacity)
+                    .mapIndexed { index, entry ->
+                        entry.copy(
+                            semanticID =
+                                dikcizSuggestionSemanticID(
+                                    widget.id, index,
+                                ),
+                        )
+                    }
+            } else {
+                emptyList()
+            }
+            view.setEntries(
+                entries,
+                dikcizSuggestionWidgetColumns(
+                    widget.cell.columnSpan,
+                ),
+                suggestionsEmptyText(),
+            )
         }
+        registerSuggestionAutomationViews()
+    }
+
+    private fun suggestionsEmptyText(): String = when {
+        isSafeMode -> getString(
+            R.string.dikciz_suggestions_empty_safe_mode,
+        )
+        homeConfiguration?.frecency?.suggestionsEnabled == false ->
+            getString(R.string.dikciz_suggestions_empty_off)
+        else -> getString(R.string.dikciz_suggestions_empty)
+    }
+
+    private fun addSuggestionsWidgetContent(
+        container: LinearLayout,
+        widget: SuggestionsHomeWidget,
+        isEnabled: Boolean,
+    ) {
+        val view = DikcizSuggestionsWidgetView(this).apply {
+            id = R.id.dikciz_suggestions
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.MATCH_PARENT,
+            )
+            addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                publishSuggestionBounds()
+            }
+        }
+        suggestionsWidgetViews[widget.id] = view
+        container.addView(view)
+        // Bind cache now; refreshDock fans out fresh entries.
+        val capacity = dikcizSuggestionWidgetCapacity(
+            widget.cell.columnSpan, widget.cell.rowSpan,
+        )
+        view.setEntries(
+            if (isEnabled && !isSafeMode) {
+                lastSuggestionEntries.take(capacity)
+                    .mapIndexed { index, entry ->
+                        entry.copy(
+                            semanticID =
+                                dikcizSuggestionSemanticID(
+                                    widget.id, index,
+                                ),
+                        )
+                    }
+            } else {
+                emptyList()
+            },
+            dikcizSuggestionWidgetColumns(widget.cell.columnSpan),
+            suggestionsEmptyText(),
+        )
     }
 
     private fun registerDrawerSuggestionAutomationViews() {
@@ -15935,6 +16055,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         applications: List<DikcizLaunchableApp>,
         frecency: DikcizFrecencyConfiguration,
         drawer: Boolean,
+        limit: Int = DikcizSuggestions.MAXIMUM_SUGGESTIONS,
     ): List<DikcizSuggestionStripView.Entry> {
         if (!frecency.suggestionsEnabled) return emptyList()
         val blocked = frecency.hiddenPackages +
@@ -15961,6 +16082,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             previousPackage = events.lastOrNull()?.packageName,
             blocked = blocked,
             nowMilliseconds = System.currentTimeMillis(),
+            limit = limit,
             explorationCandidates = explorationCandidates,
         )
         return suggestions.mapIndexedNotNull { index, suggestion ->
@@ -16037,12 +16159,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 dockView.setEntries(emptyList())
                 registerDockAutomationViews()
             }
-            if (::suggestionStrip.isInitialized &&
-                suggestionStrip.entries.isNotEmpty()
-            ) {
-                suggestionStrip.setEntries(emptyList())
-                registerSuggestionAutomationViews()
-            }
+            lastSuggestionEntries = emptyList()
+            bindSuggestionsWidgets()
             dockVariablePackage = null
             return
         }
@@ -16093,12 +16211,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         }
                         dockView.setEntries(result.entries)
                         registerDockAutomationViews()
-                        if (::suggestionStrip.isInitialized) {
-                            suggestionStrip.setEntries(
-                                result.suggestionEntries,
-                            )
-                            registerSuggestionAutomationViews()
-                        }
+                        lastSuggestionEntries =
+                            result.suggestionEntries
+                        bindSuggestionsWidgets()
                         dikcizLogger.debug(
                             EVENT_DOCK_REFRESHED,
                             mapOf(
@@ -16155,16 +16270,25 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         } else {
             breakdowns = emptyList()
         }
-        val suggestionEntries = if (frecency.suggestionsEnabled) {
-            runCatching {
-                buildSuggestionEntries(
-                    lastFrecencyScores, applications, frecency,
-                    drawer = false,
-                )
-            }.getOrElse { emptyList() }
-        } else {
-            emptyList()
-        }
+        val hasSuggestionsWidget = homeConfiguration?.pages
+            ?.any { page ->
+                page.widgets.any { it is SuggestionsHomeWidget }
+            } == true
+        val suggestionEntries =
+            if (frecency.suggestionsEnabled &&
+                hasSuggestionsWidget
+            ) {
+                runCatching {
+                    buildSuggestionEntries(
+                        lastFrecencyScores, applications,
+                        frecency, drawer = false,
+                        limit = DikcizSuggestions
+                            .MAXIMUM_WIDGET_SUGGESTIONS,
+                    )
+                }.getOrElse { emptyList() }
+            } else {
+                emptyList()
+            }
         if (chrome.dockMode == DikcizDockMode.Static) {
             return DockRefreshResult(
                 emptyList(), usageAvailable, suggestionEntries, null,
@@ -16452,10 +16576,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 pendingWidgetMove?.isMoveReady == true ||
                 armedWidgetMoveID != null,
             keyguardLocked = keyguard?.isKeyguardLocked == true,
-            startOnDock = (::dockView.isInitialized &&
-                contains(dockView)) ||
-                (::suggestionStrip.isInitialized &&
-                    contains(suggestionStrip)),
+            startOnDock = ::dockView.isInitialized &&
+                contains(dockView),
             startOnCards = ::agentCardsContainer.isInitialized &&
                 contains(agentCardsContainer),
             startOnChrome = (::launcherControl.isInitialized &&
@@ -21057,6 +21179,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 is NativeWidgetPickerEntry -> when (entry.type) {
                     NativeWidgetType.Html -> addEmptyHtmlWidget(target)
                     NativeWidgetType.ScriptDashboard -> addScriptDashboardWidget(target)
+                    NativeWidgetType.Suggestions -> addSuggestionsWidget(target)
                 }
                 is HtmlWidgetPickerEntry -> showHtmlWidgetPackagePreview(target, entry.packageValue)
                 is AppWidgetPickerEntry -> addAppShortcut(target, entry.application)
@@ -21949,6 +22072,20 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             mapOf(FIELD_WIDGET_ID to widget.id, FIELD_WIDGET_PACKAGE_ID to packageID),
         )
         Toast.makeText(this, R.string.dikciz_html_widget_exported, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun addSuggestionsWidget(target: WidgetInsertionTarget) {
+        val title = getString(R.string.dikciz_suggestions_title)
+        val widgetID = newWidgetIDOrShowError(title) ?: return
+        val widget = SuggestionsHomeWidget(
+            id = widgetID,
+            title = title,
+            enabled = true,
+            cell = requestedCell(DikcizWidgetSpans.SUGGESTIONS),
+        )
+        if (insertWidget(target, widget)) {
+            refreshDock()
+        }
     }
 
     private fun addScriptDashboardWidget(target: WidgetInsertionTarget) {
@@ -24323,11 +24460,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val MESSAGE_APP_WIDGET_REQUIRED = "semantic ID must name an app widget"
         const val AUTOMATION_WIDGET_TYPE_HTML = "html"
         const val AUTOMATION_WIDGET_TYPE_SCRIPT_DASHBOARD = "scriptDashboard"
+        const val AUTOMATION_WIDGET_TYPE_SUGGESTIONS = "suggestions"
         const val FIELD_WIDGET_TYPE = "widget_type"
         const val MESSAGE_CONFIGURATION_SAVE_FAILED = "configuration could not be saved"
         const val MESSAGE_GRID_CELL_REQUIRED = "cell is required for this command"
         const val MESSAGE_UNSUPPORTED_WIDGET_TYPE =
-            "widgetType must be html, appGroup, or scriptDashboard"
+            "widgetType must be html, appGroup, scriptDashboard, or suggestions"
         const val MESSAGE_WIDGET_ID_UNAVAILABLE = "a widget id could not be generated"
         const val MESSAGE_WIDGET_INSERTION_FAILED = "the widget could not be inserted"
         const val MESSAGE_CONFIGURATION_UNAVAILABLE = "launcher configuration is unavailable"

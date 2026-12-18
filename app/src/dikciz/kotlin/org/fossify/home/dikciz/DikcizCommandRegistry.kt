@@ -154,6 +154,7 @@ internal object DikcizCommandRegistry {
         cell("addWidget", "widgetType=html", "LAUNCHER", "commandLauncher", false, false, false, "standard", "standard", "layoutMutation"),
         cell("addWidget", "widgetType=appGroup", "LAUNCHER", "commandLauncher", false, false, false, "standard", "standard", "layoutMutation"),
         cell("addWidget", "widgetType=scriptDashboard", "LAUNCHER", "commandLauncher", false, false, false, "standard", "standard", "layoutMutation"),
+        cell("addWidget", "widgetType=suggestions", "LAUNCHER", "commandLauncher", false, false, false, "standard", "standard", "layoutMutation"),
         cell("appAction", "action=launch", "APPS", "commandApps", true, false, false, "standard", "appActionSubset", "apps"),
         cell("appAction", "action=addShortcut", "LAUNCHER", "commandLauncher", false, false, false, "standard", "appActionSubset", "layoutMutation"),
         cell("appAction", "action=appInfo", "APPS", "commandApps", true, false, false, "standard", "appActionSubset", "apps"),

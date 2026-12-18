@@ -225,8 +225,186 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
  * Opaque suggestion semantic ID: slot index only, never the
  * package or label (dock rule: order is usage data).
  */
-internal fun dikcizSuggestionSemanticID(index: Int): String =
-    "launcher:suggestion:$index"
+internal fun dikcizSuggestionSemanticID(
+    widgetID: String,
+    index: Int,
+): String = "launcher:suggestion:$widgetID:$index"
 
 internal fun dikcizDrawerSuggestionSemanticID(index: Int): String =
     "launcher:drawerSuggestion:$index"
+
+/**
+ * Suggestions as a placeable, resizable home widget
+ * (0.68.0), replacing the fixed chrome strip. Fit-to-cell
+ * grid: [columns] equal-weight cells per row, count from
+ * the widget span, labels ellipsize inside their cell,
+ * never scrolls (page swipe owns the gesture). Empty
+ * state renders in place instead of vanishing, because a
+ * placed widget owns its cells.
+ */
+internal class DikcizSuggestionsWidgetView(
+    context: Context,
+) : LinearLayout(context) {
+    var buttons: List<View> = emptyList()
+        private set
+
+    var entries: List<DikcizSuggestionStripView.Entry> =
+        emptyList()
+        private set
+
+    init {
+        orientation = VERTICAL
+        gravity = Gravity.CENTER
+        contentDescription =
+            context.getString(R.string.dikciz_suggestions_title)
+    }
+
+    fun setEntries(
+        newEntries: List<DikcizSuggestionStripView.Entry>,
+        columns: Int,
+        emptyText: String,
+    ) {
+        entries = newEntries
+        removeAllViews()
+        if (newEntries.isEmpty()) {
+            buttons = emptyList()
+            addView(
+                TextView(context).apply {
+                    text = emptyText
+                    textSize = 12f
+                    setTextColor(Color.WHITE)
+                    alpha = 0.75f
+                    gravity = Gravity.CENTER
+                    setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                },
+                LayoutParams(
+                    LayoutParams.MATCH_PARENT,
+                    LayoutParams.WRAP_CONTENT,
+                ),
+            )
+            return
+        }
+        val safeColumns = columns.coerceAtLeast(1)
+        val cells = mutableListOf<View>()
+        newEntries.chunked(safeColumns).forEach { rowEntries ->
+            val rowView = LinearLayout(context).apply {
+                orientation = HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            rowEntries.forEach { entry ->
+                val cell = suggestionCell(context, entry)
+                cells += cell
+                rowView.addView(
+                    cell,
+                    LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f),
+                )
+            }
+            // Short last row keeps cell width: pad with spacers.
+            repeat(safeColumns - rowEntries.size) {
+                rowView.addView(
+                    View(context),
+                    LayoutParams(0, 1, 1f),
+                )
+            }
+            addView(
+                rowView,
+                LayoutParams(
+                    LayoutParams.MATCH_PARENT,
+                    LayoutParams.WRAP_CONTENT,
+                ),
+            )
+        }
+        buttons = cells
+    }
+}
+
+/** Shared suggestion cell: icon, label, why-label. */
+internal fun suggestionCell(
+    context: Context,
+    entry: DikcizSuggestionStripView.Entry,
+): View {
+    fun densityPixels(valueDP: Int): Int =
+        (valueDP * context.resources.displayMetrics.density)
+            .toInt()
+    return LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        background = context.getDrawable(
+            R.drawable.dikciz_drawer_row,
+        )
+        contentDescription = context.getString(
+            R.string.dikciz_suggestion_entry_description,
+            entry.label,
+            entry.why,
+        )
+        ViewCompat.setStateDescription(
+            this,
+            context.getString(
+                R.string.dikciz_suggestion_entry_state,
+            ),
+        )
+        isClickable = true
+        isLongClickable = true
+        setOnClickListener { entry.onSelected() }
+        setOnLongClickListener {
+            entry.onLongPressed()
+            true
+        }
+        setPadding(
+            densityPixels(6), densityPixels(4),
+            densityPixels(6), densityPixels(4),
+        )
+        val iconSize = densityPixels(40)
+        addView(
+            ImageView(context).apply {
+                scaleType = ImageView.ScaleType.CENTER
+                contentDescription = null
+                importantForAccessibility =
+                    View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                entry.icon?.let { setImageDrawable(it) }
+            },
+            LinearLayout.LayoutParams(iconSize, iconSize),
+        )
+        addView(
+            TextView(context).apply {
+                text = entry.label
+                textSize = 11f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize =
+                    android.text.TextUtils.TruncateAt.END
+                setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                importantForAccessibility =
+                    View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        addView(
+            TextView(context).apply {
+                text = entry.why
+                textSize = 9f
+                setTextColor(Color.WHITE)
+                alpha = 0.85f
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize =
+                    android.text.TextUtils.TruncateAt.END
+                setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                importantForAccessibility =
+                    View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+    }
+}
+
+/** Cache entries before per-widget binding. */
+internal fun dikcizSuggestionSemanticID(index: Int): String =
+    "launcher:suggestion:cache:$index"

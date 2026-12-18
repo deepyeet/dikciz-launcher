@@ -7,6 +7,19 @@ nav_order: 10
 
 # Changelog
 
+## [0.68.0] - 2026-12-19
+
+### Changed
+
+- Next-app suggestions are now a placeable, resizable
+  **Suggested next apps** widget instead of the fixed strip
+  above the dock. Span-aware fit-to-cell grid (full width
+  shows 4, taller shows up to 8), plain why-labels, empty
+  state in place. Add it from the widget picker or
+  `addWidget` with `widgetType: "suggestions"`; the drawer
+  zero-query row is unchanged. Downgrade note: older builds
+  reject the unknown `suggestions` widget type.
+
 ## [0.67.0] - 2026-12-18
 
 ### Changed
