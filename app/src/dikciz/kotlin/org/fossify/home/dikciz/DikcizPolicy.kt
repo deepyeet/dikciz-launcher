@@ -2032,7 +2032,7 @@ internal object DikcizPolicy {
                 "expectedRevision must match the current revision from " +
                 "dikciz_policy_get. Rules only ever restrict existing " +
                 "grants; they cannot grant or widen access. Owner only; " +
-                "emergencyDisabled changes require the phone UI.",
+                "emergencyDisabled is sensitive admin (owner token allowed).",
             mapOf(
                 "document" to objectSchema(
                     "{version:1, emergencyDisabled?, rules:[{id, effect:" +
@@ -2290,12 +2290,13 @@ internal object DikcizPolicy {
                         "${existing.revision}; re-read with policyGet",
                 )
             }
-            if (next.emergencyDisabled != existing.emergencyDisabled &&
-                actor.effective.kind != DikcizActorKind.OwnerUi
-            ) {
+            // emergencyDisabled is sensitive admin (owner token
+            // allowed, CAS + audit); policyUpdate has no fieldClass
+            // fragmentation. Confirmation approval stays phone-only.
+            if (!actor.effective.isOwner) {
                 throw DikcizAutomationRequestException(
                     DikcizActorPipeline.ERROR_DENIED,
-                    "emergencyDisabled can only be changed from the phone UI",
+                    "policy administration is owner-only",
                 )
             }
             val stored = JSONObject()
@@ -2336,7 +2337,7 @@ internal object DikcizPolicy {
         decision: String,
         actor: DikcizActor,
     ): JSONObject {
-        if (actor.effective.kind != DikcizActorKind.OwnerUi) {
+        if (actor.kind != DikcizActorKind.OwnerUi) {
             throw DikcizAutomationRequestException(
                 DikcizActorPipeline.ERROR_DENIED,
                 "policyConfirm is phone-UI only",

@@ -170,6 +170,44 @@ internal object DikcizActorPipeline {
         ) {
             throw denied(type, "safe mode blocks this operation")
         }
+        // Settings tranche blockers 1/2/7: selector-aware phone-only
+        // predicate, derived server-side from the patch keys, applied
+        // BEFORE the owner branch so an owner token (or a nested
+        // job/playbook/rule wrapping any origin, including owner UI)
+        // can never satisfy a phone-only act. Only the direct phone
+        // UI actor passes. Handler checks remain as defense in depth
+        // for direct in-process execute paths that bypass dispatch.
+        if (type in DikcizSettingsPolicy.CLASSIFIED_TYPES) {
+            val snapshot = DikcizSettingsPolicy.liveSnapshot()
+            val derived = DikcizSettingsPolicy.classify(type, request, snapshot)
+            if (derived == DikcizSettingsPolicy.FieldClass.Unknown) {
+                throw denied(type, "patch has unknown fields")
+            }
+            DikcizSettingsPolicy.fieldClassClaimError(type, request, derived)?.let {
+                throw denied(type, it)
+            }
+            if (derived == DikcizSettingsPolicy.FieldClass.Enrolment &&
+                actor.kind != DikcizActorKind.OwnerUi
+            ) {
+                throw denied(type, "enrolment fields are phone-only (owner UI)")
+            }
+        }
+        if (DikcizSettingsPolicy.isPhoneOnly(
+                type, request, DikcizSettingsPolicy.liveSnapshot(),
+            ) && actor.kind != DikcizActorKind.OwnerUi
+        ) {
+            throw denied(type, "this operation is phone-only (owner UI)")
+        }
+        // Sensitive settings rows are owner-only/non-delegable:
+        // explicit command.* grants are inert for scoped tokens and
+        // script/widget/custom actors.
+        if (type in DikcizSettingsPolicy.OWNER_ONLY_SETTINGS_TYPES &&
+            effective.kind !in setOf(
+                DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken,
+            )
+        ) {
+            throw denied(type, "sensitive settings are owner-only")
+        }
         // Policy authoring is owner-only and cannot be delegated:
         // explicit command.policy* grants and the commandPolicy
         // script bucket are inert, because a scoped holder rewriting
@@ -234,11 +272,6 @@ internal object DikcizActorPipeline {
             )
         ) {
             throw denied(type, "lifecycle administration is owner-only")
-        }
-        if (type == DikcizPolicy.TYPE_CONFIRM &&
-            effective.kind != DikcizActorKind.OwnerUi
-        ) {
-            throw denied(type, "policy confirmation is phone-UI only")
         }
         when (effective.kind) {
             DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken -> {

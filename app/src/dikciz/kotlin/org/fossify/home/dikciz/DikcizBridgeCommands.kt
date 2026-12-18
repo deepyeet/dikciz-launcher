@@ -72,8 +72,8 @@ internal object DikcizBridgeCommands {
         ),
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_UPDATE, "dikciz_bridges_update",
-            "Update bridge allowlists/destinations (owner only). Enabling or disabling a bridge, Tasker secret rotation, " +
-                "plugin-mapping revocation, dormant-holder reaffirmation and corrupt-state reset are phone-only owner-UI acts " +
+            "Update bridge allowlists/destinations (owner only, sensitive admin). Enabling or disabling a bridge, Tasker secret rotation, " +
+                "dormant-holder reaffirmation and corrupt-state reset are phone-only enrolment acts " +
                 "and are refused for owner tokens and jobs. patch fields: termux{enabled,allowedRoots}, " +
                 "tasker{enabled,inboundEnabled,allowedTasks,rotateSecret,revokePluginMappings}, muse{enabled}, " +
                 "share{enabled,destinations,autoForwardTextDestinationId}, reaffirmHolders (bridge:holder ids), reset. " +
@@ -82,6 +82,7 @@ internal object DikcizBridgeCommands {
             mapOf(
                 "patch" to objectField("Bridge patch document; unknown fields are rejected."),
                 "expectedRevision" to text(128),
+                "fieldClass" to text(16, "Optional claim: admin or enrolment. Derived server-side from patch keys; a mismatched claim is denied. Absent is accepted for admin patches only."),
             ),
             setOf("patch"), readOnly = false,
         ),
@@ -784,9 +785,7 @@ internal object DikcizBridgeCommands {
             if (tasker.optBoolean("rotateSecret", false)) {
                 phoneOnly += "Tasker secret rotation"
             }
-            if ((tasker.optJSONArray("revokePluginMappings")?.length() ?: 0) > 0) {
-                phoneOnly += "plugin mapping revocation"
-            }
+            // revokePluginMappings is admin (narrowing), not phone-only.
         }
         if ((patch.optJSONArray("reaffirmHolders")?.length() ?: 0) > 0) {
             phoneOnly += "dormant-holder reaffirmation"
@@ -808,6 +807,24 @@ internal object DikcizBridgeCommands {
         request: JSONObject,
         actor: DikcizActor?,
     ): JSONObject {
+        // Handler defense in depth (direct execute bypasses dispatch):
+        // derived field class, claim check, owner-only admin.
+        val derived = DikcizSettingsPolicy.classify(
+            DikcizBridges.TYPE_UPDATE, request,
+            DikcizSettingsPolicy.liveSnapshot(),
+        )
+        if (derived == DikcizSettingsPolicy.FieldClass.Unknown) {
+            DikcizNativeCommands.invalid("patch has unknown fields")
+        }
+        DikcizSettingsPolicy.fieldClassClaimError(
+            DikcizBridges.TYPE_UPDATE, request, derived,
+        )?.let { DikcizNativeCommands.invalid(it) }
+        if (actor?.effective?.isOwner != true) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "bridge administration is owner-only",
+            )
+        }
         val patch = request.getJSONObject("patch")
         val current = DikcizBridges.state()
         request.optString("expectedRevision").takeIf { it.isNotEmpty() }?.let {

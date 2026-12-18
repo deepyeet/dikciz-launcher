@@ -386,6 +386,19 @@ internal object DikcizRemotePolicy {
         // tokens: a token that could set the backup target, update
         // source or heartbeat could authorise its own exfiltration.
         if (type in DikcizLifecycle.OWNER_ONLY_TYPES) return false
+        // Settings tranche: sensitive rows (limitsSet, controlPortsSet,
+        // tsnetSet, scriptAuthorityManage) are owner-only; explicit
+        // grants are inert for scoped tokens.
+        if (type in DikcizSettingsPolicy.OWNER_ONLY_SETTINGS_TYPES) return false
+        // Appearance scope guard (get and set): themeFile is never
+        // bundle authority. Only an explicit command.appearance*
+        // grant (all-operations or .scope.themeFile) passes; a null
+        // request is catalogue visibility for the bundle scopes.
+        if (type in setOf("appearanceGet", "appearanceSet") &&
+            request?.optString("scope") == "themeFile"
+        ) {
+            return DikcizRemoteCapabilities.permits(access, type, request)
+        }
         // T8: the files search collection is files.read.v2 only.
         // search.read, files.read and the all-operations explicit
         // command.searchQuery/searchRead grants do not include

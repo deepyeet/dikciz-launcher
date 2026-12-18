@@ -71,7 +71,9 @@ internal object DikcizAuditProjection {
         "sourceWidgetAddress", "requirement", "dockMode", "pageIndicatorMode",
         "sensorType", "conditionField", "conditionOperator",
         "expectedRevision", "confirmationId", "decision", "commandType",
-        "actorKind", "recordDryRun",
+        "actorKind", "recordDryRun", "fieldClass", "scope",
+        "websocketPort", "mcpPort", "maxLines", "maxBytes", "includeLogs",
+        "includeCrash", "includeTsnetLogs", "includeScriptLogs",
     )
     /** Allowlisted keys whose string values are enum/ID-like, never free text. */
     private val STRING_SCALARS = setOf(
@@ -86,7 +88,7 @@ internal object DikcizAuditProjection {
         "sourceWidgetAddress", "requirement", "dockMode", "pageIndicatorMode",
         "sensorType", "conditionField", "conditionOperator",
         "expectedRevision", "confirmationId", "decision", "commandType",
-        "actorKind",
+        "actorKind", "fieldClass", "scope",
     )
     private val ACTIVITY_READ_ONLY = setOf("command", "actor", "outcome")
     private val NESTED_COMMAND_FIELDS = setOf("command")
@@ -94,6 +96,10 @@ internal object DikcizAuditProjection {
     private val FIELD_NAMES_ONLY = setOf(
         "values", "filter", "state", "itemStates", "style", "displayStyleObject",
         "backReferences", "sample", "inputs", "extras",
+        // Settings tranche: patch/record bodies are field-names only
+        // in audit digests; values (destinations, secrets, script
+        // source, style documents) never enter the projection.
+        "patch", "record", "subscription", "policy", "fields",
     )
     private val DOCUMENT_FIELDS = setOf(
         "config", "from", "to", "fromDocument", "toDocument", "document",

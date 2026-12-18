@@ -64,13 +64,13 @@ internal object DikcizLifecycleCommands {
         ),
         DikcizNativeCommands.Definition(
             DikcizLifecycle.TYPE_UPDATE, "dikciz_lifecycle_update",
-            "Owner-only lifecycle administration. Phone-only: updateSource, " +
+            "Owner-only lifecycle administration (sensitive admin; owner token allowed). updateSource, " +
                 "backupTarget (folder under shared storage outside the " +
                 "config tree, or https base URL with optional username/" +
                 "password), backupPassphrase (Keystore-wrapped opt-in for " +
                 "scheduled backups; empty string clears), backupSchedule, " +
-                "heartbeat (https URL + token), reaffirmHolders and reset. " +
-                "Owner token may set watchPackages and tokenPolicy only. " +
+                "heartbeat (https URL + token), watchPackages and tokenPolicy are admin; " +
+                "reaffirmHolders and reset are phone-only enrolment acts. " +
                 "Material configuration bumps the dormant epoch: " +
                 "pre-existing scoped/script lifecycle holders suspend " +
                 "until phone reaffirmation. expectedRevision CAS from " +
@@ -105,6 +105,7 @@ internal object DikcizLifecycleCommands {
                     .put("uniqueItems", true)
                     .put("items", text(160)),
                 "reset" to bool(),
+                "fieldClass" to text(16),
             ),
             readOnly = false,
         ),
@@ -289,6 +290,7 @@ internal object DikcizLifecycleCommands {
             "expectedRevision", "updateSource", "backupTarget",
             "backupPassphrase", "backupSchedule", "heartbeat",
             "watchPackages", "tokenPolicy", "reaffirmHolders", "reset",
+            "fieldClass",
         )
         if (request.keys().asSequence().any {
                 it !in fields && it !in setOf("type", "requestId")
@@ -323,7 +325,9 @@ internal object DikcizLifecycleCommands {
         return when (type) {
             DikcizLifecycle.TYPE_GET -> lifecycleGet(context)
             DikcizLifecycle.TYPE_UPDATE ->
-                lifecycleUpdate(context, request, effective)
+                // Direct actor, not effective: phone-only rows must
+                // not be satisfiable by a wrapper around owner UI.
+                lifecycleUpdate(context, request, actor)
             DikcizLifecycle.TYPE_STATUS -> {
                 DikcizLifecycle.requireNotDormant(actor)
                 lifecycleStatus(context, effective)
@@ -502,25 +506,32 @@ internal object DikcizLifecycleCommands {
         request: JSONObject,
         actor: DikcizActor?,
     ): JSONObject {
-        val phone = actor?.kind == DikcizActorKind.OwnerUi
-        val phoneOnly = mutableListOf<String>()
-        if (request.has("updateSource")) phoneOnly += "update source"
-        if (request.has("backupTarget")) phoneOnly += "backup target"
-        if (request.has("backupPassphrase")) {
-            phoneOnly += "backup passphrase"
+        // Destinations/passphrase/schedule/heartbeat are sensitive
+        // admin (owner token, CAS, audit); reaffirmation and reset
+        // stay phone-only. Handler re-derives the class because
+        // direct execute bypasses dispatch.
+        val derived = DikcizSettingsPolicy.classify(
+            DikcizLifecycle.TYPE_UPDATE, request,
+        )
+        if (derived == DikcizSettingsPolicy.FieldClass.Unknown) {
+            DikcizNativeCommands.invalid("patch has unknown fields")
         }
-        if (request.has("backupSchedule")) {
-            phoneOnly += "backup schedule"
-        }
-        if (request.has("heartbeat")) phoneOnly += "heartbeat"
-        if ((request.optJSONArray("reaffirmHolders")?.length() ?: 0) > 0) {
-            phoneOnly += "dormant-holder reaffirmation"
-        }
-        if (request.optBoolean("reset")) phoneOnly += "reset"
-        if (!phone && phoneOnly.isNotEmpty()) {
+        DikcizSettingsPolicy.fieldClassClaimError(
+            DikcizLifecycle.TYPE_UPDATE, request, derived,
+        )?.let { DikcizNativeCommands.invalid(it) }
+        if (actor?.effective?.isOwner != true) {
             throw DikcizAutomationRequestException(
                 DikcizActorPipeline.ERROR_DENIED,
-                "Lifecycle ${phoneOnly.joinToString(", ")} is " +
+                "lifecycle administration is owner-only",
+            )
+        }
+        val phone = actor?.kind == DikcizActorKind.OwnerUi
+        if (!phone &&
+            derived == DikcizSettingsPolicy.FieldClass.Enrolment
+        ) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Lifecycle dormant-holder reaffirmation and reset are " +
                     "phone-only; configure it in Lifecycle settings",
             )
         }

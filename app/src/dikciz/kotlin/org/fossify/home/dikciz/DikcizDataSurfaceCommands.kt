@@ -75,6 +75,7 @@ internal object DikcizDataSurfaceCommands {
             mapOf(
                 "patch" to JSONObject().put("type", "object"),
                 "expectedRevision" to text(80),
+                "fieldClass" to text(16, "Optional claim: admin or enrolment. Derived server-side from patch keys; a mismatched claim is denied. Absent is accepted for admin patches only."),
             ),
             setOf("patch"), readOnly = false,
         ),
@@ -347,17 +348,27 @@ internal object DikcizDataSurfaceCommands {
         actor: DikcizActor?,
     ): JSONObject {
         val patch = request.getJSONObject("patch")
-        val effective = actor?.effective
-        // Phone-only fields: anything that widens who can reach
-        // data. Checked before any state is read for mutation, so
-        // an owner token cannot even probe CAS behaviour.
-        val phoneOnly = patch.optBoolean("reset") ||
-            patch.has("enrolments") ||
-            patch.has("widgetConsents") ||
-            patch.optJSONObject("fileIndex")?.let {
-                it.has("enabled") || it.has("roots")
-            } == true
-        if (phoneOnly && effective?.kind != DikcizActorKind.OwnerUi) {
+        // Derived field class (handler defense in depth): enrolment
+        // fields are phone-only for the direct owner-UI actor only,
+        // so a nested wrapper around an owner origin never passes.
+        val derived = DikcizSettingsPolicy.classify(
+            DikcizDataSurface.TYPE_UPDATE, request,
+        )
+        if (derived == DikcizSettingsPolicy.FieldClass.Unknown) {
+            DikcizNativeCommands.invalid("patch has unknown fields")
+        }
+        DikcizSettingsPolicy.fieldClassClaimError(
+            DikcizDataSurface.TYPE_UPDATE, request, derived,
+        )?.let { DikcizNativeCommands.invalid(it) }
+        if (actor?.effective?.isOwner != true) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "data surface administration is owner-only",
+            )
+        }
+        val phoneOnly =
+            derived == DikcizSettingsPolicy.FieldClass.Enrolment
+        if (phoneOnly && actor?.kind != DikcizActorKind.OwnerUi) {
             throw DikcizAutomationRequestException(
                 DikcizActorPipeline.ERROR_DENIED,
                 "Enrolment, widget consent, file-index enablement/" +

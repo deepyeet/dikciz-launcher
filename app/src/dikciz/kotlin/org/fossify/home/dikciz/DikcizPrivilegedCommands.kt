@@ -40,10 +40,10 @@ internal object DikcizPrivilegedCommands {
         ),
         DikcizNativeCommands.Definition(
             DikcizPrivileged.TYPE_UPDATE, "dikciz_privileged_update",
-            "Update privileged bridge state. Owner-only, and every mutation is phone-only " +
-                "(owner UI): gate enablement, target enrolment, root-server opt-in, caps, " +
-                "notification policy, confirmation approval and dormant-holder reaffirmation are " +
-                "refused for owner tokens and jobs. patch fields: reset, shizuku{enabled}, " +
+            "Update privileged bridge state. Owner-only. Gate enablement, target enrolment, root-server opt-in, " +
+                "confirmation approval, dormant-holder reaffirmation and reset are phone-only enrolment acts " +
+                "refused for owner tokens and jobs; caps and notification policy are sensitive admin " +
+                "(owner token allowed). patch fields: reset, shizuku{enabled}, " +
                 "rootServerAllowed, enrolments[{packageName,operationClass,subTarget}], " +
                 "caps{clearDataPerDay,disablePerDay,permissionGrantPerDay,writesPerHour}, " +
                 "accessibility{enabled}, notification{enabled}, notificationPolicy{defaultMode," +
@@ -55,6 +55,7 @@ internal object DikcizPrivilegedCommands {
             mapOf(
                 "patch" to JSONObject().put("type", "object"),
                 "expectedRevision" to text(80),
+                "fieldClass" to text(16, "Optional claim: admin or enrolment. Derived server-side from patch keys; a mismatched claim is denied. Absent is accepted for admin patches only."),
             ),
             setOf("patch"), readOnly = false,
         ),
@@ -667,10 +668,29 @@ internal object DikcizPrivilegedCommands {
         request: JSONObject,
         actor: DikcizActor?,
     ): JSONObject {
-        // Every privileged mutation is phone-only, checked before
+        // Enrolment mutations are phone-only; caps/notification
+        // policy are sensitive admin (owner token). Checked before
         // and inside the update lock against the state actually
-        // being mutated.
-        requirePhoneOnly(actor, "Privileged administration")
+        // being mutated. Direct execute bypasses dispatch, so the
+        // handler re-derives the field class itself.
+        val derived = DikcizSettingsPolicy.classify(
+            DikcizPrivileged.TYPE_UPDATE, request,
+        )
+        if (derived == DikcizSettingsPolicy.FieldClass.Unknown) {
+            DikcizNativeCommands.invalid("patch has unknown fields")
+        }
+        DikcizSettingsPolicy.fieldClassClaimError(
+            DikcizPrivileged.TYPE_UPDATE, request, derived,
+        )?.let { DikcizNativeCommands.invalid(it) }
+        if (actor?.effective?.isOwner != true) {
+            throw DikcizAutomationRequestException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "privileged administration is owner-only",
+            )
+        }
+        if (derived == DikcizSettingsPolicy.FieldClass.Enrolment) {
+            requirePhoneOnly(actor, "Privileged enrolment")
+        }
         val patch = request.getJSONObject("patch")
         val expectedRevision =
             request.optString("expectedRevision").ifEmpty { null }
@@ -692,7 +712,9 @@ internal object DikcizPrivilegedCommands {
         var shizukuDisabled = false
         var notificationChanged = false
         val next = DikcizPrivileged.update { state ->
-            requirePhoneOnly(actor, "Privileged administration")
+            if (derived == DikcizSettingsPolicy.FieldClass.Enrolment) {
+                requirePhoneOnly(actor, "Privileged enrolment")
+            }
             if (DikcizPrivileged.isCorrupt()) {
                 throw DikcizAutomationRequestException(
                     DikcizPrivileged.ERROR_CORRUPT,

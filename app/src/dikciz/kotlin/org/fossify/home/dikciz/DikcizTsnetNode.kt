@@ -73,6 +73,35 @@ internal object DikcizTsnetNode {
     @Volatile
     private var bridgeStarted = false
 
+    /**
+     * Last observed enrolment state for context-free callers (the
+     * actor pipeline's phone-only predicate). Defaults false, so an
+     * unobserved node fails closed to phone-only enable; handlers
+     * re-check with a real context before mutating.
+     */
+    @Volatile
+    private var enrolledObserved = false
+
+    fun enrolledSnapshot(): Boolean = enrolledObserved
+
+    @Volatile
+    private var lastStartError: String? = null
+
+    @Volatile
+    private var lastStartErrorAt: Long? = null
+
+    fun lastStartError(): Pair<String?, Long?> = lastStartError to lastStartErrorAt
+
+    internal fun recordStartResult(error: String?) {
+        if (error == null) {
+            lastStartError = null
+            lastStartErrorAt = null
+        } else {
+            lastStartError = error
+            lastStartErrorAt = System.currentTimeMillis()
+        }
+    }
+
     private val hostnamePattern = Regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
     private val tagPattern = Regex("^tag:[a-z0-9][a-z0-9-]*$")
 
@@ -171,7 +200,9 @@ internal object DikcizTsnetNode {
      * must not authorize auto-start retries of an interactive login.
      */
     fun isEnrolled(context: Context): Boolean =
-        File(stateDir(context), ENROLLED_MARKER).isFile
+        File(stateDir(context), ENROLLED_MARKER).isFile.also {
+            enrolledObserved = it
+        }
 
     fun stateDir(context: Context): File = File(context.filesDir, STATE_DIRECTORY)
 
@@ -199,23 +230,23 @@ internal object DikcizTsnetNode {
     ) {
         val config = config(context)
         if (!config.enabled) {
-            onResult("disabled")
+            recordStartResult("disabled"); onResult("disabled")
             return
         }
         if (!remoteAuthValid) {
-            onResult("remote_auth_required")
+            recordStartResult("remote_auth_required"); onResult("remote_auth_required")
             return
         }
         if (!isSupportedAbi()) {
-            onResult("unsupported_abi")
+            recordStartResult("unsupported_abi"); onResult("unsupported_abi")
             return
         }
         if (!isCompiledIn()) {
-            onResult("not_compiled_in")
+            recordStartResult("not_compiled_in"); onResult("not_compiled_in")
             return
         }
         if (authKey.isEmpty() && !allowEnrollmentAttempt && !isEnrolled(context)) {
-            onResult("not_enrolled")
+            recordStartResult("not_enrolled"); onResult("not_enrolled")
             return
         }
         val appContext = context.applicationContext
@@ -224,7 +255,7 @@ internal object DikcizTsnetNode {
             // Re-read config at execution time: a disable pressed while
             // this start sat in the queue must not bring the node up.
             if (!config(appContext).enabled) {
-                onResult("disabled")
+                recordStartResult("disabled"); onResult("disabled")
                 return@execute
             }
             val error = try {
@@ -259,6 +290,8 @@ internal object DikcizTsnetNode {
                 (throwable.cause ?: throwable).message
                     ?: throwable.javaClass.simpleName
             }
+            recordStartResult(error)
+            if (error == null) enrolledObserved = true
             onResult(error)
         }
     }
