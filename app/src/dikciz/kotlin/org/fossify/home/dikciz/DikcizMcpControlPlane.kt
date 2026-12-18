@@ -2089,7 +2089,8 @@ internal class DikcizMcpControlPlane(
                     "action patch: at least one of title, enabled, locked, style (object, or null to clear the override), " +
                     "component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), " +
                     "components (appGroup only: 1 to 32 unique components in display order), " +
-                    "showTitle (HTML widgets only: native title label above the widget, default false; reported by frecency_widget_get). " +
+                    "showTitle (HTML widgets only: native title label above the widget, default false; reported by frecency_widget_get), " +
+                    "showWhyLabels and maxCount (suggestions widgets only: why-label visibility, default true, and a 1 to 8 cap or null for span-derived Auto; both reported by frecency_widget_get). " +
                     "Title patch also renames provider widgets. " +
                     "Fields invalid for the widget type are rejected. " +
                     "action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. " +
@@ -2100,7 +2101,8 @@ internal class DikcizMcpControlPlane(
                     confirmArgument(), groupTitleArgument(), enabledArgument(), lockedArgument(),
                     styleArgument(), appComponentArgument().copy(isRequired = false),
                     displayStyleArgument(), groupComponentsArgument(), packageIDArgument(),
-                    showTitleArgument(),
+                    showTitleArgument(), showWhyLabelsArgument(),
+                    maxCountArgument(),
                 ),
                 false, isDestructive = true,
             ),
@@ -2278,6 +2280,23 @@ internal class DikcizMcpControlPlane(
             "HTML widget native title label visibility for widgetManage patch (default false).",
             SCHEMA_TYPE_BOOLEAN,
             false,
+        )
+
+        private fun showWhyLabelsArgument(): ToolArgument =
+            ToolArgument(
+                DikcizAutomationControlPlane.KEY_SHOW_WHY_LABELS,
+                "Suggestions widget why-label visibility for widgetManage patch (default true).",
+                SCHEMA_TYPE_BOOLEAN,
+                false,
+            )
+
+        private fun maxCountArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_MAX_COUNT,
+            "Suggestions widget maximum shown count for widgetManage patch: 1 to 8, or null for Auto (span-derived capacity).",
+            SCHEMA_TYPE_INTEGER,
+            false,
+            minimum = DikcizSuggestionsWidgetCodec.MINIMUM_MAX_COUNT,
+            maximum = DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS,
         )
 
         private fun packageIDArgument(): ToolArgument = ToolArgument(

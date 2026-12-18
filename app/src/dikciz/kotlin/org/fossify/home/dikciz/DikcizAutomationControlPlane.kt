@@ -1438,6 +1438,7 @@ internal class DikcizAutomationControlPlane(
                     setOf(
                         KEY_ACTION, KEY_WIDGET_ADDRESS, KEY_TITLE, KEY_ENABLED, KEY_LOCKED, KEY_STYLE,
                         KEY_COMPONENT, KEY_DISPLAY_STYLE, KEY_COMPONENTS, KEY_SHOW_TITLE,
+                        KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT,
                     ),
                     "widgetManage patch",
                 )
@@ -1445,6 +1446,7 @@ internal class DikcizAutomationControlPlane(
                 val patchFields = listOf(
                     KEY_TITLE, KEY_ENABLED, KEY_LOCKED, KEY_STYLE,
                     KEY_COMPONENT, KEY_DISPLAY_STYLE, KEY_COMPONENTS, KEY_SHOW_TITLE,
+                    KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT,
                 ).filter(request::has)
                 if (patchFields.isEmpty()) {
                     throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "patch requires at least one field to change")
@@ -1453,6 +1455,30 @@ internal class DikcizAutomationControlPlane(
                 if (request.has(KEY_ENABLED)) request.requireBooleanField(KEY_ENABLED)
                 if (request.has(KEY_LOCKED)) request.requireBooleanField(KEY_LOCKED)
                 if (request.has(KEY_SHOW_TITLE)) request.requireBooleanField(KEY_SHOW_TITLE)
+                if (request.has(KEY_SHOW_WHY_LABELS)) {
+                    request.requireBooleanField(KEY_SHOW_WHY_LABELS)
+                }
+                if (request.has(KEY_MAX_COUNT) &&
+                    !request.isNull(KEY_MAX_COUNT)
+                ) {
+                    val maxCount = request.opt(KEY_MAX_COUNT)
+                    if (maxCount !is Number ||
+                        maxCount.toLong().toDouble() !=
+                        maxCount.toDouble() ||
+                        maxCount.toLong() !in
+                        DikcizSuggestionsWidgetCodec
+                            .MINIMUM_MAX_COUNT.toLong()..
+                        DikcizSuggestions
+                            .MAXIMUM_WIDGET_SUGGESTIONS.toLong()
+                    ) {
+                        throw DikcizAutomationRequestException(
+                            ERROR_VALIDATION_FAILED,
+                            "maxCount must be null (Auto) or " +
+                                "${DikcizSuggestionsWidgetCodec.MINIMUM_MAX_COUNT} through " +
+                                "${DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS}",
+                        )
+                    }
+                }
                 if (request.has(KEY_STYLE) && !request.isNull(KEY_STYLE)) request.requireObject(KEY_STYLE)
                 if (request.has(KEY_COMPONENT) && parseComponent(request.opt(KEY_COMPONENT)) == null) {
                     throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "component must be an Android component")
@@ -2516,6 +2542,8 @@ internal class DikcizAutomationControlPlane(
         const val KEY_STYLE = "style"
         const val KEY_DISPLAY_STYLE = "displayStyle"
         const val KEY_SHOW_TITLE = "showTitle"
+        const val KEY_SHOW_WHY_LABELS = "showWhyLabels"
+        const val KEY_MAX_COUNT = "maxCount"
         const val KEY_OFFSET = "offset"
         const val KEY_LIMIT = "limit"
         const val KEY_SORT = "sort"
@@ -2800,6 +2828,7 @@ internal class DikcizAutomationControlPlane(
                 KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION, KEY_WIDGET_ADDRESS, KEY_CONFIRM, KEY_TITLE,
                 KEY_ENABLED, KEY_LOCKED, KEY_STYLE, KEY_COMPONENT, KEY_DISPLAY_STYLE,
                 KEY_COMPONENTS, KEY_PACKAGE_ID, KEY_SHOW_TITLE,
+                KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT,
             ),
             TYPE_THEME_APPLY to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_THEME_ID),
             TYPE_LAUNCHER_CATALOGUE to setOf(KEY_REQUEST_ID, KEY_TYPE),

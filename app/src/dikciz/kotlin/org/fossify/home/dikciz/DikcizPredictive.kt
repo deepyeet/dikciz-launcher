@@ -714,3 +714,85 @@ internal fun dikcizSuggestionWidgetCapacity(
 
 internal fun dikcizSuggestionWidgetColumns(columnSpan: Int): Int =
     (columnSpan / 2).coerceIn(1, 6)
+
+/**
+ * Effective suggestions shown: the owner cap when set,
+ * never past the span-derived [capacity]. Pure so the
+ * clamp is a unit test.
+ */
+internal fun dikcizSuggestionWidgetEffectiveCount(
+    capacity: Int,
+    maxCount: Int?,
+): Int = minOf(capacity, maxCount ?: capacity).coerceAtLeast(0)
+
+/** A why-label renders only when enabled and non-blank. */
+internal fun dikcizSuggestionWhyLabelVisible(
+    showWhyLabels: Boolean,
+    why: String,
+): Boolean = showWhyLabels && why.isNotBlank()
+
+/**
+ * Persisted suggestions-widget options (0.69.0). Absent
+ * fields are the pre-0.69.0 defaults (why-labels on, Auto
+ * count), so old configurations load unchanged; an
+ * explicit null maxCount also means Auto.
+ */
+internal object DikcizSuggestionsWidgetCodec {
+    const val SHOW_WHY_LABELS_KEY = "showWhyLabels"
+    const val MAX_COUNT_KEY = "maxCount"
+    const val MINIMUM_MAX_COUNT = 1
+
+    fun parseShowWhyLabels(json: JSONObject, context: String): Boolean {
+        if (!json.has(SHOW_WHY_LABELS_KEY)) return true
+        val value = json.opt(SHOW_WHY_LABELS_KEY)
+        if (value !is Boolean) {
+            throw HomeConfigException(
+                "$context.$SHOW_WHY_LABELS_KEY must be a boolean",
+            )
+        }
+        return value
+    }
+
+    fun parseMaxCount(json: JSONObject, context: String): Int? {
+        if (!json.has(MAX_COUNT_KEY) || json.isNull(MAX_COUNT_KEY)) {
+            return null
+        }
+        val value = json.opt(MAX_COUNT_KEY)
+        if (value !is Number ||
+            value.toLong().toDouble() != value.toDouble()
+        ) {
+            throw HomeConfigException(
+                "$context.$MAX_COUNT_KEY must be an integer or null",
+            )
+        }
+        val count = value.toLong()
+        if (count !in MINIMUM_MAX_COUNT.toLong()..
+            DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS.toLong()
+        ) {
+            throw HomeConfigException(
+                "$context.$MAX_COUNT_KEY must be " +
+                    "$MINIMUM_MAX_COUNT through " +
+                    "${DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS}",
+            )
+        }
+        return count.toInt()
+    }
+
+    fun validate(widget: SuggestionsHomeWidget, context: String) {
+        val maxCount = widget.maxCount ?: return
+        if (maxCount !in MINIMUM_MAX_COUNT..
+            DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS
+        ) {
+            throw HomeConfigException(
+                "$context.$MAX_COUNT_KEY must be " +
+                    "$MINIMUM_MAX_COUNT through " +
+                    "${DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS}",
+            )
+        }
+    }
+
+    fun write(json: JSONObject, widget: SuggestionsHomeWidget) {
+        json.put(SHOW_WHY_LABELS_KEY, widget.showWhyLabels)
+        widget.maxCount?.let { json.put(MAX_COUNT_KEY, it) }
+    }
+}

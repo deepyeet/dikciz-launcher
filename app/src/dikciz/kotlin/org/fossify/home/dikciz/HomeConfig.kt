@@ -296,6 +296,14 @@ internal data class SuggestionsHomeWidget(
     override val cell: DikcizGridRectangle,
     override val style: DikcizStyle? = null,
     override val locked: Boolean = false,
+    /** Why-labels ("After Chrome") under each cell (0.69.0). */
+    val showWhyLabels: Boolean = true,
+    /**
+     * Owner cap on shown suggestions, 1..8; null means Auto
+     * (the span-derived capacity). Effective count is the
+     * smaller of the two, so shrinking never overflows.
+     */
+    val maxCount: Int? = null,
 ) : HomeWidget
 
 internal data class ScriptDashboardHomeWidget(

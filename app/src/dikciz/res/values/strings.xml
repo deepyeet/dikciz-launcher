@@ -81,6 +81,13 @@
     <string name="dikciz_suggestions_empty_safe_mode">Suggestions unavailable in safe mode</string>
     <string name="dikciz_suggestion_entry_state">Suggested app</string>
     <string name="dikciz_suggestion_entry_description">%1$s. %2$s.</string>
+    <string name="dikciz_edit_widget">Edit widget</string>
+    <string name="dikciz_dialog_edit_suggestions">Edit suggested next apps</string>
+    <string name="dikciz_dialog_suggestions_title_input">Suggestions widget title</string>
+    <string name="dikciz_dialog_suggestions_show_why_labels">Show why-labels</string>
+    <string name="dikciz_dialog_suggestions_max_count">Maximum suggestions</string>
+    <string name="dikciz_dialog_suggestions_count_auto">Auto (%1$d for this size)</string>
+    <string name="dikciz_dialog_suggestions_count_option">Maximum suggestions: %1$s</string>
     <string name="dikciz_dock_variable_entry_description">%1$s. Suggested next.</string>
     <string name="dikciz_chrome_entry_state">Launcher shortcut</string>
     <string name="dikciz_real_touch_required">Security changes need a real finger touch on this phone. Automation and keyboard activation are refused here.</string>

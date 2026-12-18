@@ -143,7 +143,7 @@ Supported widget types are:
 | `appGroup` | A native group of up to 32 Android activity components, made by dropping one app tile onto another. |
 | `provider` | A native third-party Android AppWidget provider card. |
 | `scriptDashboard` | Native view for script state, logs, enablement, and editing. |
-| `suggestions` | Next-app suggestions, span-aware fit-to-cell grid with why-labels. |
+| `suggestions` | Next-app suggestions, span-aware fit-to-cell grid. Optional `showWhyLabels` (default `true`) and `maxCount` (1 to 8, or absent/`null` for span-derived Auto) cap and label the cells; long-press the widget background or a cell's **Edit widget** entry to change them. |
 
 `text`, `toggle`, and `lua` are not widget types. Create visible controls as HTML widgets. Lua stays in the script tree and appears in a script dashboard.
 

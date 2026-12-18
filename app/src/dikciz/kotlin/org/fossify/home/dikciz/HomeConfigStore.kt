@@ -2399,7 +2399,7 @@ internal class HomeConfigStore(
         context: String,
         limits: DikcizLimits,
     ): SuggestionsHomeWidget {
-        requireOnlyKeys(SCRIPT_DASHBOARD_WIDGET_KEYS, context)
+        requireOnlyKeys(SUGGESTIONS_WIDGET_KEYS, context)
         return SuggestionsHomeWidget(
             id = requireIdentifier(ID_KEY, context, limits),
             title = requireTitle(TITLE_KEY, context, limits),
@@ -2407,6 +2407,10 @@ internal class HomeConfigStore(
             cell = requireWidgetCell(context),
             style = DikcizStyleCodec.parseOptionalStyle(this, context),
             locked = optionalBoolean(DikcizStyleCodec.LOCKED_KEY, context),
+            showWhyLabels = DikcizSuggestionsWidgetCodec
+                .parseShowWhyLabels(this, context),
+            maxCount = DikcizSuggestionsWidgetCodec
+                .parseMaxCount(this, context),
         )
     }
 
@@ -2853,7 +2857,8 @@ internal class HomeConfigStore(
             is AppGroupHomeWidget -> validateAppGroup(widget, limits)
             is ProviderHomeWidget -> validateProviderWidget(widget, limits)
             is ScriptDashboardHomeWidget -> Unit
-            is SuggestionsHomeWidget -> Unit
+            is SuggestionsHomeWidget -> DikcizSuggestionsWidgetCodec
+                .validate(widget, "widget ${widget.id}")
         }
     }
 
@@ -3287,7 +3292,10 @@ internal class HomeConfigStore(
                 json.put(APP_WIDGET_ID_KEY, appWidgetID)
             }
             is ScriptDashboardHomeWidget -> json.put(TYPE_KEY, SCRIPT_DASHBOARD_WIDGET_TYPE)
-            is SuggestionsHomeWidget -> json.put(TYPE_KEY, SUGGESTIONS_WIDGET_TYPE)
+            is SuggestionsHomeWidget -> {
+                json.put(TYPE_KEY, SUGGESTIONS_WIDGET_TYPE)
+                DikcizSuggestionsWidgetCodec.write(json, this)
+            }
         }
         return json
     }
@@ -3934,6 +3942,11 @@ internal class HomeConfigStore(
             DikcizStyleCodec.STYLE_KEY,
             DikcizStyleCodec.LOCKED_KEY,
         )
+        private val SUGGESTIONS_WIDGET_KEYS =
+            SCRIPT_DASHBOARD_WIDGET_KEYS + setOf(
+                DikcizSuggestionsWidgetCodec.SHOW_WHY_LABELS_KEY,
+                DikcizSuggestionsWidgetCodec.MAX_COUNT_KEY,
+            )
         private val LOGGING_KEYS = setOf(
             LOG_LEVEL_KEY,
             LOG_RETENTION_DAYS_KEY,

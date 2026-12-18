@@ -468,4 +468,113 @@ class DikcizSuggestionWidgetCapacityTest {
         assertEquals(4, dikcizSuggestionWidgetColumns(8))
         assertEquals(1, dikcizSuggestionWidgetColumns(1))
     }
+
+    @Test
+    fun effectiveCountClampsCapToCapacity() {
+        // Auto: span capacity decides.
+        assertEquals(
+            4, dikcizSuggestionWidgetEffectiveCount(4, null),
+        )
+        // Explicit cap below capacity wins.
+        assertEquals(
+            2, dikcizSuggestionWidgetEffectiveCount(4, 2),
+        )
+        // Cap above a shrunken span never overflows it.
+        assertEquals(
+            2, dikcizSuggestionWidgetEffectiveCount(2, 8),
+        )
+        assertEquals(
+            1, dikcizSuggestionWidgetEffectiveCount(8, 1),
+        )
+    }
+
+    @Test
+    fun whyLabelVisibilityFollowsToggle() {
+        assertTrue(
+            dikcizSuggestionWhyLabelVisible(true, "After Chrome"),
+        )
+        assertFalse(
+            dikcizSuggestionWhyLabelVisible(false, "After Chrome"),
+        )
+        assertFalse(dikcizSuggestionWhyLabelVisible(true, ""))
+        assertFalse(dikcizSuggestionWhyLabelVisible(true, "  "))
+    }
+
+    @Test
+    fun suggestionsWidgetOptionsDefaultAndRoundTrip() {
+        // Pre-0.69.0 record: no fields, defaults apply.
+        val legacy = JSONObject()
+        assertTrue(
+            DikcizSuggestionsWidgetCodec
+                .parseShowWhyLabels(legacy, "widget"),
+        )
+        assertNull(
+            DikcizSuggestionsWidgetCodec
+                .parseMaxCount(legacy, "widget"),
+        )
+        // Explicit null maxCount is Auto too.
+        assertNull(
+            DikcizSuggestionsWidgetCodec.parseMaxCount(
+                JSONObject().put(
+                    DikcizSuggestionsWidgetCodec.MAX_COUNT_KEY,
+                    JSONObject.NULL,
+                ),
+                "widget",
+            ),
+        )
+        // Explicit values round-trip through write/parse.
+        val widget = SuggestionsHomeWidget(
+            id = "suggested",
+            title = "Suggested next apps",
+            enabled = true,
+            cell = DikcizGridRectangle(0, 0, 8, 1),
+            showWhyLabels = false,
+            maxCount = 3,
+        )
+        val written = JSONObject()
+        DikcizSuggestionsWidgetCodec.write(written, widget)
+        assertFalse(
+            DikcizSuggestionsWidgetCodec
+                .parseShowWhyLabels(written, "widget"),
+        )
+        assertEquals(
+            3,
+            DikcizSuggestionsWidgetCodec
+                .parseMaxCount(written, "widget"),
+        )
+        // Defaults write why-labels on and omit Auto count.
+        val defaults = JSONObject()
+        DikcizSuggestionsWidgetCodec.write(
+            defaults, widget.copy(showWhyLabels = true, maxCount = null),
+        )
+        assertTrue(
+            DikcizSuggestionsWidgetCodec
+                .parseShowWhyLabels(defaults, "widget"),
+        )
+        assertFalse(
+            defaults.has(DikcizSuggestionsWidgetCodec.MAX_COUNT_KEY),
+        )
+    }
+
+    @Test
+    fun suggestionsWidgetOptionsRejectInvalidValues() {
+        listOf(
+            JSONObject().put("showWhyLabels", "yes"),
+            JSONObject().put("maxCount", 0),
+            JSONObject().put("maxCount", 9),
+            JSONObject().put("maxCount", 2.5),
+            JSONObject().put("maxCount", "3"),
+        ).forEach { invalid ->
+            var rejected = false
+            try {
+                DikcizSuggestionsWidgetCodec
+                    .parseShowWhyLabels(invalid, "widget")
+                DikcizSuggestionsWidgetCodec
+                    .parseMaxCount(invalid, "widget")
+            } catch (exception: HomeConfigException) {
+                rejected = true
+            }
+            assertTrue("expected rejection: $invalid", rejected)
+        }
+    }
 }

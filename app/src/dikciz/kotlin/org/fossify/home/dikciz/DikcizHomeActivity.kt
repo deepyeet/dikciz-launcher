@@ -5616,7 +5616,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     is AppGroupHomeWidget -> addAppGroupWidgetContent(this, widget, style, isEnabled)
                     is ProviderHomeWidget -> addProviderWidgetContent(this, widget, style, isEnabled)
                     is ScriptDashboardHomeWidget -> addScriptDashboardWidgetContent(this, widget, style)
-                    is SuggestionsHomeWidget -> addSuggestionsWidgetContent(this, widget, isEnabled)
+                    is SuggestionsHomeWidget -> addSuggestionsWidgetContent(
+                        this, widget, isEnabled, widgetFrame,
+                        isEditingLocked,
+                    )
                 }
                 if (!isEnabled) {
                     addView(createDisabledWidgetView())
@@ -5915,7 +5918,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 is AppGroupHomeWidget -> createWidgetEditButton(widget) { showEditAppGroupDialog(widget) }
                 is ProviderHomeWidget -> createWidgetEditButton(widget) { showEditProviderWidgetDialog(widget) }
                 is ScriptDashboardHomeWidget -> null
-                is SuggestionsHomeWidget -> null
+                is SuggestionsHomeWidget -> createWidgetEditButton(widget) {
+                    showEditSuggestionsWidgetDialog(widget)
+                }
             }
             addView(createWidgetActionRow(listOfNotNull(editAction, resizeAction)))
             if (widget is HtmlHomeWidget) {
@@ -10008,7 +10013,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     widget.showTitle,
                 )
             is ScriptDashboardHomeWidget -> Unit
-            is SuggestionsHomeWidget -> Unit
+            is SuggestionsHomeWidget -> document
+                .put(
+                    DikcizAutomationControlPlane.KEY_SHOW_WHY_LABELS,
+                    widget.showWhyLabels,
+                )
+                .put(
+                    DikcizAutomationControlPlane.KEY_MAX_COUNT,
+                    widget.maxCount ?: JSONObject.NULL,
+                )
         }
         return document
     }
@@ -10127,6 +10140,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizAutomationControlPlane.KEY_DISPLAY_STYLE,
             DikcizAutomationControlPlane.KEY_COMPONENTS,
             DikcizAutomationControlPlane.KEY_SHOW_TITLE,
+            DikcizAutomationControlPlane.KEY_SHOW_WHY_LABELS,
+            DikcizAutomationControlPlane.KEY_MAX_COUNT,
         ).filter(request::has)
         val isUnlockOnly = patchFields == listOf(DikcizAutomationControlPlane.KEY_LOCKED) &&
             !request.getBoolean(DikcizAutomationControlPlane.KEY_LOCKED)
@@ -10197,9 +10212,41 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         fun rejectField(field: String, type: String): Nothing {
             throw launcherFailure("validation_failed", "$field is not valid for $type widgets")
         }
+        fun suggestionsMaxCountPatch(
+            widget: SuggestionsHomeWidget,
+        ): Int? {
+            if (!request.has(
+                    DikcizAutomationControlPlane.KEY_MAX_COUNT,
+                )
+            ) {
+                return widget.maxCount
+            }
+            return try {
+                DikcizSuggestionsWidgetCodec.parseMaxCount(
+                    request, "widgetManage patch",
+                )
+            } catch (exception: HomeConfigException) {
+                throw launcherFailure(
+                    "validation_failed",
+                    exception.message.orEmpty(),
+                )
+            }
+        }
+        fun rejectSuggestionsFields(type: String) {
+            if (request.has(
+                    DikcizAutomationControlPlane.KEY_SHOW_WHY_LABELS,
+                )
+            ) {
+                rejectField("showWhyLabels", type)
+            }
+            if (request.has(DikcizAutomationControlPlane.KEY_MAX_COUNT)) {
+                rejectField("maxCount", type)
+            }
+        }
         return when (widget) {
             is HtmlHomeWidget -> {
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENT)) rejectField("component", "html")
+                rejectSuggestionsFields("html")
                 if (request.has(DikcizAutomationControlPlane.KEY_DISPLAY_STYLE)) rejectField("displayStyle", "html")
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENTS)) rejectField("components", "html")
                 widget.copy(
@@ -10220,6 +10267,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             is AppHomeWidget -> {
                 if (request.has(DikcizAutomationControlPlane.KEY_SHOW_TITLE)) rejectField("showTitle", "app")
+                rejectSuggestionsFields("app")
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENTS)) rejectField("components", "app")
                 widget.copy(
                     title = title,
@@ -10242,6 +10290,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             is AppGroupHomeWidget -> {
                 if (request.has(DikcizAutomationControlPlane.KEY_SHOW_TITLE)) rejectField("showTitle", "appGroup")
+                rejectSuggestionsFields("appGroup")
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENT)) rejectField("component", "appGroup")
                 if (request.has(DikcizAutomationControlPlane.KEY_DISPLAY_STYLE)) rejectField("displayStyle", "appGroup")
                 widget.copy(
@@ -10259,6 +10308,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             is ProviderHomeWidget -> {
                 if (request.has(DikcizAutomationControlPlane.KEY_SHOW_TITLE)) rejectField("showTitle", "provider")
+                rejectSuggestionsFields("provider")
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENT)) rejectField("component", "provider")
                 if (request.has(DikcizAutomationControlPlane.KEY_DISPLAY_STYLE)) rejectField("displayStyle", "provider")
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENTS)) rejectField("components", "provider")
@@ -10266,6 +10316,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             is ScriptDashboardHomeWidget -> {
                 if (request.has(DikcizAutomationControlPlane.KEY_SHOW_TITLE)) rejectField("showTitle", "scriptDashboard")
+                rejectSuggestionsFields("scriptDashboard")
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENT)) rejectField("component", "scriptDashboard")
                 if (request.has(DikcizAutomationControlPlane.KEY_DISPLAY_STYLE)) rejectField("displayStyle", "scriptDashboard")
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENTS)) rejectField("components", "scriptDashboard")
@@ -10276,7 +10327,26 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENT)) rejectField("component", "suggestions")
                 if (request.has(DikcizAutomationControlPlane.KEY_DISPLAY_STYLE)) rejectField("displayStyle", "suggestions")
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENTS)) rejectField("components", "suggestions")
-                widget.copy(title = title, enabled = enabled, locked = locked, style = style)
+                widget.copy(
+                    title = title,
+                    enabled = enabled,
+                    locked = locked,
+                    style = style,
+                    showWhyLabels = if (
+                        request.has(
+                            DikcizAutomationControlPlane
+                                .KEY_SHOW_WHY_LABELS,
+                        )
+                    ) {
+                        request.getBoolean(
+                            DikcizAutomationControlPlane
+                                .KEY_SHOW_WHY_LABELS,
+                        )
+                    } else {
+                        widget.showWhyLabels
+                    },
+                    maxCount = suggestionsMaxCountPatch(widget),
+                )
             }
         }
     }
@@ -16008,22 +16078,23 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         widgets.forEach { widget ->
             val view = suggestionsWidgetViews[widget.id]
                 ?: return@forEach
-            val capacity = dikcizSuggestionWidgetCapacity(
-                widget.cell.columnSpan, widget.cell.rowSpan,
+            val capacity = dikcizSuggestionWidgetEffectiveCount(
+                dikcizSuggestionWidgetCapacity(
+                    widget.cell.columnSpan, widget.cell.rowSpan,
+                ),
+                widget.maxCount,
             )
             val entries = if (widget.enabled && !isSafeMode) {
                 usableEntries.take(capacity)
                     .mapIndexed { index, entry ->
-                        entry.copy(
-                            semanticID =
-                                dikcizSuggestionSemanticID(
-                                    widget.id, index,
-                                ),
+                        suggestionsWidgetEntry(
+                            entry, widget, index, view,
                         )
                     }
             } else {
                 emptyList()
             }
+            view.showWhyLabels = widget.showWhyLabels
             view.setEntries(
                 entries,
                 dikcizSuggestionWidgetColumns(
@@ -16044,13 +16115,59 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         else -> getString(R.string.dikciz_suggestions_empty)
     }
 
+    /**
+     * Per-widget copy of a cached suggestion entry: cells
+     * are shared across widgets/drawer, so the long-press
+     * is rebound here to carry this widget's Edit entry.
+     * The cached entry itself is never mutated.
+     */
+    private fun suggestionsWidgetEntry(
+        entry: DikcizSuggestionStripView.Entry,
+        widget: SuggestionsHomeWidget,
+        index: Int,
+        anchor: View,
+    ): DikcizSuggestionStripView.Entry {
+        val component = ComponentName.unflattenFromString(entry.key)
+            ?: return entry.copy(
+                semanticID = dikcizSuggestionSemanticID(
+                    widget.id, index,
+                ),
+            )
+        val application = DikcizLaunchableApp(
+            label = entry.label,
+            component = component,
+        )
+        return entry.copy(
+            semanticID = dikcizSuggestionSemanticID(widget.id, index),
+            onLongPressed = {
+                showAppDrawerActions(
+                    application,
+                    onEditWidget = {
+                        showWidgetEditActions(widget, anchor)
+                    },
+                )
+            },
+        )
+    }
+
     private fun addSuggestionsWidgetContent(
         container: LinearLayout,
         widget: SuggestionsHomeWidget,
         isEnabled: Boolean,
+        widgetFrame: View,
+        isEditingLocked: Boolean,
     ) {
         val view = DikcizSuggestionsWidgetView(this).apply {
             id = R.id.dikciz_suggestions
+            showWhyLabels = widget.showWhyLabels
+            // Background/empty/gap long-press opens the same
+            // edit actions as the frame and move zone; cells
+            // keep the app sheet (with its Edit widget entry).
+            onWidgetLongPressed = if (isEditingLocked) {
+                null
+            } else {
+                { showWidgetEditActions(widget, widgetFrame) }
+            }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -16069,8 +16186,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             (frecency?.excludedPackages ?: emptySet()) +
             (frecency?.dontLearnPackages ?: emptySet()) +
             packageName
-        val capacity = dikcizSuggestionWidgetCapacity(
-            widget.cell.columnSpan, widget.cell.rowSpan,
+        val capacity = dikcizSuggestionWidgetEffectiveCount(
+            dikcizSuggestionWidgetCapacity(
+                widget.cell.columnSpan, widget.cell.rowSpan,
+            ),
+            widget.maxCount,
         )
         view.setEntries(
             if (isEnabled && !isSafeMode &&
@@ -16080,11 +16200,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     entry.key.substringBefore('/') !in blocked
                 }.take(capacity)
                     .mapIndexed { index, entry ->
-                        entry.copy(
-                            semanticID =
-                                dikcizSuggestionSemanticID(
-                                    widget.id, index,
-                                ),
+                        suggestionsWidgetEntry(
+                            entry, widget, index, widgetFrame,
                         )
                     }
             } else {
@@ -17327,7 +17444,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         publishAutomationUIRendered()
     }
 
-    private fun showAppDrawerActions(application: DikcizLaunchableApp) {
+    private fun showAppDrawerActions(
+        application: DikcizLaunchableApp,
+        onEditWidget: (() -> Unit)? = null,
+    ) {
         lateinit var dialog: AlertDialog
         val actionButtons = mutableMapOf<DikcizAppActionType, Button>()
         val actionList = createPanelColumn().apply {
@@ -17534,6 +17654,24 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 },
                 panelRouteLayoutParameters(),
             )
+            // Placed suggestions widget only: the cell sheet
+            // is where a long-press lands, so the route to
+            // widget edit/resize/move/delete lives here too.
+            if (onEditWidget != null) {
+                addView(
+                    createPanelRouteButton(
+                        label = getString(
+                            R.string.dikciz_edit_widget,
+                        ),
+                        iconResourceID = NO_DRAWABLE,
+                        isDestructive = false,
+                    ) {
+                        dialog.dismiss()
+                        onEditWidget()
+                    },
+                    panelRouteLayoutParameters(),
+                )
+            }
         }
         dialog = panelDialogBuilder()
             .setTitle(getString(R.string.dikciz_app_action_title, application.label))
@@ -20759,6 +20897,139 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             Intent(this, DikcizHomeActivity::class.java)
                 .putExtra(EXTRA_SAFE_MODE, shouldUseSafeMode)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        )
+    }
+
+    private fun showEditSuggestionsWidgetDialog(
+        widget: SuggestionsHomeWidget,
+    ) {
+        val titleInput = EditText(this).apply {
+            hint = getString(R.string.dikciz_dialog_title_hint)
+            contentDescription = getString(
+                R.string.dikciz_dialog_suggestions_title_input,
+            )
+            setText(widget.title)
+            setSelectAllOnFocus(true)
+        }
+        val whyLabelsInput = Switch(this).apply {
+            text = getString(
+                R.string.dikciz_dialog_suggestions_show_why_labels,
+            )
+            contentDescription = text
+            isChecked = widget.showWhyLabels
+        }
+        // Auto (null) derives the count from the span; an
+        // explicit cap only ever lowers it.
+        val countOptions: List<Int?> = listOf(null) +
+            (DikcizSuggestionsWidgetCodec.MINIMUM_MAX_COUNT..
+                DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS).toList()
+        val countButtons = countOptions.associateWith { count ->
+            RadioButton(this).apply {
+                id = View.generateViewId()
+                text = if (count == null) {
+                    getString(
+                        R.string.dikciz_dialog_suggestions_count_auto,
+                        dikcizSuggestionWidgetCapacity(
+                            widget.cell.columnSpan,
+                            widget.cell.rowSpan,
+                        ),
+                    )
+                } else {
+                    count.toString()
+                }
+                contentDescription = getString(
+                    R.string.dikciz_dialog_suggestions_count_option,
+                    text,
+                )
+                isChecked = widget.maxCount == count
+            }
+        }
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                standardPadding(), NO_PADDING,
+                standardPadding(), NO_PADDING,
+            )
+            addView(titleInput)
+            addView(whyLabelsInput)
+            addView(
+                createSettingsSectionHeading(
+                    getString(
+                        R.string.dikciz_dialog_suggestions_max_count,
+                    ),
+                ),
+            )
+            addView(RadioGroup(this@DikcizHomeActivity).apply {
+                orientation = RadioGroup.VERTICAL
+                contentDescription = getString(
+                    R.string.dikciz_dialog_suggestions_max_count,
+                )
+                countButtons.values.forEach(::addView)
+            })
+        }
+        val dialog = DikcizDialogs.builder(this)
+            .setTitle(R.string.dikciz_dialog_edit_suggestions)
+            .setView(ScrollView(this).apply { addView(form) })
+            .setNegativeButton(R.string.dikciz_dialog_cancel, null)
+            .setPositiveButton(R.string.dikciz_dialog_save, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener {
+                    val maxCount = countButtons.entries
+                        .firstOrNull { (_, button) -> button.isChecked }
+                        ?.key
+                    if (!updateSelectedPage { page ->
+                            page.replaceWidget(widget.id) { current ->
+                                (current as SuggestionsHomeWidget).copy(
+                                    title = titleInput.text.toString(),
+                                    showWhyLabels =
+                                        whyLabelsInput.isChecked,
+                                    maxCount = maxCount,
+                                )
+                            }
+                        }
+                    ) {
+                        return@setOnClickListener
+                    }
+                    dialog.dismiss()
+                }
+        }
+        showActiveDialog(
+            dialog,
+            onShown = {
+                clearWidgetEditorAutomationViews()
+                registerWidgetEditorAutomationView(
+                    widgetEditorSemanticID(
+                        widget.id, SEMANTIC_EDITOR_TITLE,
+                    ),
+                    titleInput,
+                )
+                registerWidgetEditorAutomationView(
+                    widgetEditorSemanticID(
+                        widget.id, SEMANTIC_EDITOR_SHOW_WHY_LABELS,
+                    ),
+                    whyLabelsInput,
+                )
+                countButtons.forEach { (count, button) ->
+                    registerWidgetEditorAutomationView(
+                        widgetEditorSemanticID(
+                            widget.id,
+                            "$SEMANTIC_EDITOR_MAX_COUNT" +
+                                "$SEMANTIC_WIDGET_ACTION_SEPARATOR" +
+                                (count?.toString() ?: "auto"),
+                        ),
+                        button,
+                    )
+                }
+                registerWidgetEditorAutomationView(
+                    widgetEditorSemanticID(
+                        widget.id, SEMANTIC_EDITOR_SAVE,
+                    ),
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE),
+                )
+            },
+            onDismiss = ::clearWidgetEditorAutomationViews,
         )
     }
 
@@ -24640,6 +24911,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val SEMANTIC_EDITOR_SAVE_TO_LIBRARY = "save-to-library"
         const val SEMANTIC_EDITOR_STATE = "state"
         const val SEMANTIC_EDITOR_TITLE = "title"
+        const val SEMANTIC_EDITOR_SHOW_WHY_LABELS = "show-why-labels"
+        const val SEMANTIC_EDITOR_MAX_COUNT = "max-count"
         const val SEMANTIC_ID_HORIZONTAL_PAGE_INDICATOR = "page:navigation:horizontal"
         const val SEMANTIC_ID_PAGE_CANVAS = "page:canvas"
         const val SEMANTIC_ID_PAGE_SCROLL = "pageScroll"

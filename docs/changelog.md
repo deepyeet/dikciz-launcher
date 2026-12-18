@@ -7,6 +7,21 @@ nav_order: 10
 
 # Changelog
 
+## [0.69.0] - 2026-12-19
+
+### Fixed
+
+- The **Suggested next apps** widget is editable where
+  you touch it: long-press its background, gaps or empty
+  state for the widget actions (Edit, Appearance, Resize,
+  Move, Lock, Delete), and a suggestion cell's app sheet
+  now carries **Edit widget** too. Edit sets the title,
+  toggles the why-labels, and caps how many suggestions
+  show (Auto = span-derived, or 1 to 8). The same fields
+  are `showWhyLabels` / `maxCount` in configuration and
+  in `widgetManage` patch; older configurations without
+  them load with why-labels on and Auto count.
+
 ## [0.68.0] - 2026-12-19
 
 ### Changed

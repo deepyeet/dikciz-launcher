@@ -252,11 +252,41 @@ internal class DikcizSuggestionsWidgetView(
         emptyList()
         private set
 
+    /**
+     * Long-press on any non-cell part of the widget
+     * (background, gaps, empty state) opens the widget
+     * edit actions (0.69.0). Cells keep their own
+     * long-press for the app sheet, which also carries
+     * an Edit widget entry. Set once at placement;
+     * [setEntries] rebinds it onto rebuilt children.
+     */
+    var onWidgetLongPressed: (() -> Unit)? = null
+
+    /** Why-label visibility, set by the binder (0.69.0). */
+    var showWhyLabels: Boolean = true
+
     init {
         orientation = VERTICAL
         gravity = Gravity.CENTER
         contentDescription =
             context.getString(R.string.dikciz_suggestions_title)
+        isLongClickable = true
+        setOnLongClickListener {
+            val action = onWidgetLongPressed
+                ?: return@setOnLongClickListener false
+            action()
+            true
+        }
+    }
+
+    private fun View.bindWidgetLongPress() {
+        isLongClickable = true
+        setOnLongClickListener {
+            val action = onWidgetLongPressed
+                ?: return@setOnLongClickListener false
+            action()
+            true
+        }
     }
 
     fun setEntries(
@@ -270,6 +300,7 @@ internal class DikcizSuggestionsWidgetView(
             buttons = emptyList()
             addView(
                 TextView(context).apply {
+                    bindWidgetLongPress()
                     text = emptyText
                     textSize = 12f
                     setTextColor(Color.WHITE)
@@ -290,9 +321,12 @@ internal class DikcizSuggestionsWidgetView(
             val rowView = LinearLayout(context).apply {
                 orientation = HORIZONTAL
                 gravity = Gravity.CENTER
+                bindWidgetLongPress()
             }
             rowEntries.forEach { entry ->
-                val cell = suggestionCell(context, entry)
+                val cell = suggestionCell(
+                    context, entry, showWhyLabels,
+                )
                 cells += cell
                 rowView.addView(
                     cell,
@@ -302,7 +336,9 @@ internal class DikcizSuggestionsWidgetView(
             // Short last row keeps cell width: pad with spacers.
             repeat(safeColumns - rowEntries.size) {
                 rowView.addView(
-                    View(context),
+                    View(context).apply {
+                        bindWidgetLongPress()
+                    },
                     LayoutParams(0, 1, 1f),
                 )
             }
@@ -322,6 +358,7 @@ internal class DikcizSuggestionsWidgetView(
 internal fun suggestionCell(
     context: Context,
     entry: DikcizSuggestionStripView.Entry,
+    showWhyLabels: Boolean = true,
 ): View {
     fun densityPixels(valueDP: Int): Int =
         (valueDP * context.resources.displayMetrics.density)
@@ -332,11 +369,17 @@ internal fun suggestionCell(
         background = context.getDrawable(
             R.drawable.dikciz_drawer_row,
         )
-        contentDescription = context.getString(
-            R.string.dikciz_suggestion_entry_description,
-            entry.label,
-            entry.why,
-        )
+        contentDescription = if (
+            dikcizSuggestionWhyLabelVisible(showWhyLabels, entry.why)
+        ) {
+            context.getString(
+                R.string.dikciz_suggestion_entry_description,
+                entry.label,
+                entry.why,
+            )
+        } else {
+            entry.label
+        }
         ViewCompat.setStateDescription(
             this,
             context.getString(
@@ -383,25 +426,30 @@ internal fun suggestionCell(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ),
         )
-        addView(
-            TextView(context).apply {
-                text = entry.why
-                textSize = 9f
-                setTextColor(Color.WHITE)
-                alpha = 0.85f
-                gravity = Gravity.CENTER
-                maxLines = 1
-                ellipsize =
-                    android.text.TextUtils.TruncateAt.END
-                setShadowLayer(4f, 0f, 1f, Color.BLACK)
-                importantForAccessibility =
-                    View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            },
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ),
-        )
+        if (dikcizSuggestionWhyLabelVisible(
+                showWhyLabels, entry.why,
+            )
+        ) {
+            addView(
+                TextView(context).apply {
+                    text = entry.why
+                    textSize = 9f
+                    setTextColor(Color.WHITE)
+                    alpha = 0.85f
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    ellipsize =
+                        android.text.TextUtils.TruncateAt.END
+                    setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                    importantForAccessibility =
+                        View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                },
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+        }
     }
 }
 
