@@ -21,8 +21,6 @@
                 return true;
             }).sort((a, b) => (result.usageAvailable ? b.foregroundMilliseconds - a.foregroundMilliseconds : 0) || a.label.localeCompare(b.label)).slice(0, MAX_APPS);
             const used = result.usageAvailable && apps.some(app => app.foregroundMilliseconds > 0);
-            byId("title").textContent = used ? "Most used" : "Your apps";
-            byId("count").textContent = used ? "Last 7 days" : "On this phone";
             byId("access").hidden = result.usageAvailable;
             byId("apps").replaceChildren();
             for (const app of apps) {

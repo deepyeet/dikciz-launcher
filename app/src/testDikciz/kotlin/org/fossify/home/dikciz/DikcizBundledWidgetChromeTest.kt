@@ -1,0 +1,72 @@
+package org.fossify.home.dikciz
+
+import java.io.File
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Bundled widgets carry no title chrome by default (the
+ * command-deck clock is content, not a title), and the
+ * frequent-apps widget is a tappable icon grid rather than a
+ * package-name list.
+ */
+class DikcizBundledWidgetChromeTest {
+
+    private fun library(): File =
+        File("src/dikciz/assets/widget-library")
+            .takeIf { it.isDirectory }
+            ?: File("app/src/dikciz/assets/widget-library")
+
+    private fun source(packageId: String, name: String): String =
+        File(File(library(), packageId), name).readText()
+
+    @Test
+    fun bundledWidgetsHaveNoTitleChrome() {
+        val packages = library().listFiles().orEmpty()
+            .filter { it.isDirectory }
+            .map { it.name }
+            .filter { it !in setOf("command-deck", "home-dashboard") }
+        assertTrue(packages.isNotEmpty())
+        for (packageId in packages) {
+            val html = source(packageId, "index.html")
+            assertFalse(
+                "$packageId must not render an eyebrow title",
+                html.contains("class=\"eyebrow\""),
+            )
+            assertFalse(
+                "$packageId must not render a heading title",
+                html.contains("<h1") || html.contains("<h2"),
+            )
+        }
+    }
+
+    @Test
+    fun frequentAppsIsAnIconGridThatLaunches() {
+        val html = source("frecency-apps", "index.html")
+        val script = source("frecency-apps", "script.js")
+        val css = source("frecency-apps", "style.css")
+        assertTrue(html.contains("app-grid"))
+        assertTrue(css.contains("repeat(4"))
+        assertTrue(css.contains("width:48px;height:48px"))
+        assertTrue(script.contains("\"appIcon\""))
+        assertTrue(script.contains("\"appAction\""))
+        assertTrue(script.contains("action: \"launch\""))
+        assertFalse(
+            "package names must not render as row detail",
+            script.contains("detail.textContent = item.packageName"),
+        )
+    }
+
+    @Test
+    fun showTitleDefaultsOff() {
+        val widget = HtmlHomeWidget(
+            id = "w1",
+            title = "Widget",
+            html = "<p>x</p>",
+            enabled = true,
+            cell = DikcizGridRectangle(0, 0, 1, 1),
+        )
+        assertFalse(widget.showTitle)
+    }
+}

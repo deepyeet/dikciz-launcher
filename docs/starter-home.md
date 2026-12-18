@@ -52,7 +52,7 @@ the entire HTML, CSS and JavaScript document with independent saved state.
 | **Android app settings** (`app-launcher`) | Open Android installed-app settings. |
 | **Android display settings** (`brightness`) | Open Android display settings. |
 | **Lock screen** (`lock-screen`) | Request native screen lock with owner-enabled Device Administration. |
-| **Frequent apps** (`frecency-apps`) | Most-used apps by frecency rank, labels only. Consent on the widget first. |
+| **Frequent apps** (`frecency-apps`) | Most-used apps by frecency rank as a tappable icon grid. Consent on the widget first. |
 | **Clock and alarm** (`clock-alarm`) | Current time and next alarm. Consent on the widget first. |
 | **Agenda** (`agenda`) | Next calendar events. Consent on the widget first. |
 | **Contacts quick** (`contacts-quick`) | Starred contact names only. Consent on the widget first. |

@@ -7,24 +7,28 @@
             const item = result;
             byId("big").textContent =
                 item.batteryPercent == null ? "—" : item.batteryPercent + "%";
-            byId("count").textContent = item.charging ? "charging" : "battery";
+            byId("charge").textContent = item.charging ? "Charging" : "Battery";
             const list = byId("items");
             list.replaceChildren();
             const rows = [
-                ["Network", item.wifi ? "wifi" :
-                    item.cellular ? "cellular" :
-                    item.networkAvailable ? "connected" : "none"],
-                ["Power save", item.powerSaveMode ? "on" : "off"],
+                ["Network", item.wifi ? "Wi-Fi" :
+                    item.cellular ? "Cellular" :
+                    item.networkAvailable ? "Connected" : "None"],
+                ["Power save", item.powerSaveMode ? "On" : "Off"],
                 ["Storage free", item.storageFreeBytes == null ? "—" :
                     Math.round(item.storageFreeBytes / 1073741824) + " GB"],
             ];
             for (const [name, value] of rows) {
                 const row = document.createElement("li");
-                const title = document.createElement("strong");
-                title.textContent = name;
-                const detail = document.createElement("span");
+                const label = document.createElement("span");
+                label.className = "when";
+                label.textContent = name;
+                const main = document.createElement("div");
+                main.className = "main";
+                const detail = document.createElement("strong");
                 detail.textContent = String(value);
-                row.append(title, detail);
+                main.append(detail);
+                row.append(label, main);
                 list.append(row);
             }
             byId("status").textContent = "";

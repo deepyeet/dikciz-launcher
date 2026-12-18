@@ -5,12 +5,16 @@
             const result = await dikciz.command("dataProjection", {kind: "clock"});
             // Clock projection fields are top-level, not items.
             const item = result;
-            byId("big").textContent = item.nowMilliseconds
-                ? new Date(item.nowMilliseconds).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})
+            const now = item.nowMilliseconds ? new Date(item.nowMilliseconds) : null;
+            byId("big").textContent = now
+                ? now.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})
                 : "—";
-            byId("count").textContent = item.timeZone || "";
+            byId("date").textContent = now
+                ? now.toLocaleDateString([], {weekday: "long", month: "long", day: "numeric"})
+                : "";
             byId("status").textContent = item.nextAlarmAtMilliseconds
-                ? "Next alarm " + new Date(item.nextAlarmAtMilliseconds).toLocaleString()
+                ? "Next alarm " + new Date(item.nextAlarmAtMilliseconds)
+                    .toLocaleString([], {weekday: "short", hour: "numeric", minute: "2-digit"})
                 : "No alarm set.";
         } catch (error) {
             byId("status").textContent = "Unavailable: consent this widget for the clock projection in Data surface settings. Editing the widget source suspends consent.";

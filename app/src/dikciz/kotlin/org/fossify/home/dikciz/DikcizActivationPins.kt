@@ -124,6 +124,32 @@ internal object DikcizActivationPins {
         "49d196ad4b6e94e3c09bc4b28c10a8f02ddce4e46f77d4c837eb721c792c9799",
         "56197878b55545400e0339787dc0ac21d7795ffa1e91ce579eda4e0078df7f2c",
         "c2c867c3e3dad2b052258409d6783010bea82aff5a5b0e4b3f9ad92c97f5c48c",
+        // agenda (0.51.0 title/grid)
+        "f689969684352fc082a78f8dce2a50729e4b30fea80684655446b8e6bf58ebfb",
+        // app-launcher (0.51.0 title/grid)
+        "15f229c1ad58efb6e1dc0957a05274e54fc40825edefb5f7a4831b8354f64681",
+        // brightness (0.51.0 title/grid)
+        "afd4e01759467442a7ca3a6f8022e3ffbb2b5986d2f5439fa43dd9738f73aed7",
+        // clock-alarm (0.51.0 title/grid)
+        "e21339922bd97cfce2f0370eeb8fd6355d2732f9123f9420aef261cc99b6a6fb",
+        // contacts-quick (0.51.0 title/grid)
+        "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
+        // device-status (0.51.0 title/grid)
+        "0714eb6e36d43fdd1fc68ca952c6834d76bc890259ab78d9e7c6c8c6edc18933",
+        // frecency-apps (0.51.0 title/grid)
+        "81b01aacd76c9bde986d924842b5a5b285f6920c552e41f618a73ec6f9857260",
+        // home-dashboard (0.51.0 title/grid)
+        "d38d42e076e415ddb09d98a0323e6a732f7d04a2e552b6d5406c90b2751facd9",
+        // lock-screen (0.51.0 title/grid)
+        "a0662517bcfb7f4a5d3a5b9ff921c374a78a68ebd8ca3c80110cefce357b7355",
+        // most-used-apps (0.51.0 title/grid)
+        "d3e14544d476655620049c4bb4ba7c843d70795053963e7a10be2f3506409acd",
+        // notifications-important (0.51.0 title/grid)
+        "cfa13b5bb358346265882fe5c69709ab759edcd885e27857a41a9abd3ac77253",
+        // quick-apps (0.51.0 title/grid)
+        "f3dd7d204cc7d853b783afd6c72795cd4903ee7b52bfd45636ed6e1f88efef87",
+        // quick-note (0.51.0 title/grid)
+        "8e8912b375cf3e6cf69cdb2191a29593bd4ba0263a2df083d4d0ec60dc6e4208",
     )
     private const val VERSION = 2
     private const val LEGACY_VERSION = 1

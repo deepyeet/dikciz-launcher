@@ -2294,6 +2294,7 @@ internal class HomeConfigStore(
                 if (has(ITEM_STATES_KEY)) requireObject(ITEM_STATES_KEY, context) else JSONObject(),
             ),
             heightMode = optionalHtmlWidgetHeightMode(context),
+            showTitle = optionalBoolean(SHOW_TITLE_KEY, context),
             eventSubscriptions = parseHtmlWidgetEventSubscriptions(context, limits),
             enabled = requireBoolean(ENABLED_KEY, context),
             cell = requireWidgetCell(context),
@@ -3354,6 +3355,7 @@ internal class HomeConfigStore(
                 json.put(STATE_KEY, JSONObject(state.toString()))
                 json.put(ITEM_STATES_KEY, JSONObject(itemStates.toString()))
                 json.put(HTML_HEIGHT_MODE_KEY, heightMode.persistedValue)
+                if (showTitle) json.put(SHOW_TITLE_KEY, true)
                 json.put(HTML_EVENT_SUBSCRIPTIONS_KEY, JSONArray().apply {
                     eventSubscriptions.forEach { subscription -> put(subscription.toJson()) }
                 })
@@ -3766,6 +3768,7 @@ internal class HomeConfigStore(
         private const val DISPLAY_STYLE_KEY = "displayStyle"
         private const val ENABLED_KEY = "enabled"
         private const val HTML_HEIGHT_MODE_KEY = "heightMode"
+        private const val SHOW_TITLE_KEY = "showTitle"
         const val HTML_EVENT_SUBSCRIPTIONS_KEY = "eventSubscriptions"
         const val WIDGET_SOURCE_KEY = "source"
         private const val HTML_KEY = "html"
@@ -4033,6 +4036,7 @@ internal class HomeConfigStore(
             JAVASCRIPT_KEY,
             STATE_KEY,
             HTML_HEIGHT_MODE_KEY,
+            SHOW_TITLE_KEY,
             HTML_EVENT_SUBSCRIPTIONS_KEY,
             ITEM_STATES_KEY,
             ENABLED_KEY,

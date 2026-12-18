@@ -6384,6 +6384,27 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     ) {
         val configuration = homeConfiguration ?: return
         val page = pageBeingBuilt ?: configuration.selectedPage() ?: return
+        if (widget.showTitle) {
+            // Opt-in small label; widgets carry no title chrome
+            // by default.
+            container.addView(
+                android.widget.TextView(this).apply {
+                    text = widget.title
+                    textSize = 12F
+                    setTextColor(getColor(R.color.dikciz_muted_foreground))
+                    setPadding(
+                        densityPixels(4), 0, densityPixels(4),
+                        densityPixels(4),
+                    )
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                },
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+        }
         if (!DikcizActivationPins.isWidgetActive(applicationContext, widget)) {
             // Inactive owner content is preserved but its JavaScript never
             // runs until owner activation. Show the native Activate /
@@ -6833,7 +6854,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         widget: ScriptDashboardHomeWidget,
         style: DikcizStyle,
     ) {
-        container.addView(createWidgetTitle(widget.title, style))
+        // No widget title chrome by default; script names below
+        // are content.
         val configuration = homeConfiguration ?: return
         if (configuration.scripts.isEmpty()) {
             container.addView(createScriptDashboardTextView(

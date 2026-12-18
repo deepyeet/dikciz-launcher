@@ -196,6 +196,9 @@ internal data class HtmlHomeWidget(
     val javascript: String = "",
     val state: JSONObject = JSONObject(),
     val heightMode: HtmlWidgetHeightMode = HtmlWidgetHeightMode.Fixed,
+    // Native small title label above the widget. Off by
+    // default: widgets carry no title chrome unless asked.
+    val showTitle: Boolean = false,
     val eventSubscriptions: List<DikcizAutomationSubscription> = emptyList(),
     override val enabled: Boolean,
     override val cell: DikcizGridRectangle,
