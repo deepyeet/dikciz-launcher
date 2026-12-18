@@ -17669,7 +17669,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             FIELD_SCRIPT_ID to importedScript.id,
                         ),
                     )
-                    if (!popSettingsBack()) dialog.dismiss()
+                    if (!popSettingsBack()) activeDialog?.dismiss()
                 }
             }
             .setPositiveButton(
