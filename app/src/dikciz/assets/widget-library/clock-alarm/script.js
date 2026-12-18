@@ -6,11 +6,12 @@
             // Clock projection fields are top-level, not items.
             const item = result;
             const now = item.nowMilliseconds ? new Date(item.nowMilliseconds) : null;
+            const zone = item.timeZone ? {timeZone: item.timeZone} : {};
             byId("big").textContent = now
-                ? now.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})
+                ? now.toLocaleTimeString([], {hour: "numeric", minute: "2-digit", ...zone})
                 : "—";
             byId("date").textContent = now
-                ? now.toLocaleDateString([], {weekday: "long", month: "long", day: "numeric"})
+                ? now.toLocaleDateString([], {weekday: "long", month: "long", day: "numeric", ...zone})
                 : "";
             byId("status").textContent = item.nextAlarmAtMilliseconds
                 ? "Next alarm " + new Date(item.nextAlarmAtMilliseconds)

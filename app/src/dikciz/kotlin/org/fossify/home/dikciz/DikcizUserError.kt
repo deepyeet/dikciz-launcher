@@ -58,7 +58,8 @@ internal object DikcizUserErrors {
             is IllegalArgumentException, is IllegalStateException ->
                 DikcizUserError(
                     "$fallback: the current state does not allow this.",
-                    "Reopen this screen and try again.",
+                    "Reopen this screen and try again; if it persists, "
+                    + "copy a bundle from Diagnostics.",
                 )
             else -> DikcizUserError(
                 "$fallback.",
