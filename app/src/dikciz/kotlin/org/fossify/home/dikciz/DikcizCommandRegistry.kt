@@ -83,6 +83,7 @@ internal object DikcizCommandRegistry {
         "appAction" to listOf("action"),
         "appCatalogue" to listOf("sort", "includeHidden"),
         "frecencyExplain" to listOf("includeHidden"),
+        "appArchive" to listOf("action"),
         "profileSwitch" to listOf("dryRun"),
         "usageAnalytics" to listOf("includeHidden"),
         "assistantLibrary" to listOf("action"),
@@ -257,6 +258,14 @@ internal object DikcizCommandRegistry {
         cell("frecencyExplain", "includeHidden=false", "DATA_READ.usage", "commandFrecencyRead", false, false, true, "standard", "standard", "dataRead"),
         cell("frecencyExplain", "includeHidden=<absent>", "DATA_READ.usage", "commandFrecencyRead", false, false, true, "standard", "standard", "dataRead"),
         cell("frecencyExplain", "includeHidden=true", "LAUNCHER.frecency", "commandFrecency", false, false, true, "standard", "standard", "dataRead"),
+        // 0.57.0 app archive: list names hidden-surface packages
+        // (frecency cell, handler re-checks hidden authority);
+        // unused is a usage read with hidden packages filtered;
+        // archive/unarchive mutate launcher state.
+        cell("appArchive", "action=list", "LAUNCHER.frecency", "commandFrecency", false, false, true, "standard", "standard", "dataRead"),
+        cell("appArchive", "action=unused", "DATA_READ.usage", "commandFrecencyRead", false, false, true, "standard", "standard", "dataRead"),
+        cell("appArchive", "action=archive", "LAUNCHER.frecency", "commandFrecency", false, false, false, "standard", "standard", "layoutMutation"),
+        cell("appArchive", "action=unarchive", "LAUNCHER.frecency", "commandFrecency", false, false, false, "standard", "standard", "layoutMutation"),
         cell("configDiff", "", "CONFIG", "commandConfigDiff", false, true, true, "standard", "standard", "config"),
         cell("configGet", "", "CONFIG", "commandConfig", false, true, true, "standard", "standard", "config"),
         cell("configReplace", "", "CONFIG", "commandConfig", false, true, false, "standard", "standard", "config"),
@@ -443,6 +452,9 @@ internal object DikcizCommandRegistry {
         cell("museOpen", "action=launch", "BRIDGE.muse", "commandMuse", false, false, false, "standard", "standard", "bridgeRun"),
         cell("museOpen", "action=shareText", "BRIDGE.muse", "commandMuse", false, false, false, "standard", "standard", "bridgeRun"),
         cell("museOpen", "action=processText", "BRIDGE.muse", "commandMuse", false, false, false, "standard", "standard", "bridgeRun"),
+        cell("museOpen", "action=deepLink", "BRIDGE.muse", "commandMuse", false, false, false, "standard", "standard", "bridgeRun"),
+        cell("museOpen", "action=dictate", "BRIDGE.muse", "commandMuse", false, false, false, "standard", "standard", "bridgeRun"),
+        cell("museOpen", "action=askNotification", "BRIDGE.muse", "commandMuse", false, false, false, "standard", "standard", "bridgeRun"),
         cell("rolesList", "", "BRIDGE.roles", "commandRoles", false, true, true, "standard", "standard", "dataRead"),
         cell("roleRequest", "role=home", "BRIDGE.roles", "commandRoles", false, false, false, "standard", "standard", "bridgeRun"),
         cell("roleRequest", "role=sms", "BRIDGE.roles", "commandRoles", false, false, false, "standard", "standard", "bridgeRun"),
@@ -497,6 +509,7 @@ internal object DikcizCommandRegistry {
         cell("dataProjection", "kind=device", "DATA_READ.projectionDevice", "commandDataRead.projectionDevice", true, true, true, "standard", "standard", "dataRead"),
         cell("dataProjection", "kind=clock", "DATA_READ.projectionClock", "commandDataRead.projectionClock", true, true, true, "standard", "standard", "dataRead"),
         cell("dataProjection", "kind=weather", "DATA_READ.projectionWeather", "commandDataRead.projectionWeather", true, true, true, "standard", "standard", "dataRead"),
+        cell("dataProjection", "kind=muse", "DATA_READ.projectionMuse", "commandDataRead.projectionMuse", true, false, true, "standard", "standard", "dataRead"),
         cell("fileIndexStatus", "", "DATA_READ.filesIndex", "commandDataRead.filesIndex", false, true, true, "standard", "standard", "dataSurface"),
         cell("fileIndexRebuild", "", "DATA_WRITE.filesIndex", "commandDataWrite.filesIndex", false, false, false, "standard", "standard", "dataSurface"),
         // T9 playbooks + app state machines (design §10.3). Read

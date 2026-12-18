@@ -5628,7 +5628,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 if (!resolvesActivity(component)) {
                     return null
                 }
-                { launchExplicitComponent(component) }
+                { launchAppTile(widget, component) }
             }
 
             is AppGroupHomeWidget -> {
@@ -7794,7 +7794,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 gravity = Gravity.CENTER_HORIZONTAL
                 dikcizStyleRenderer.applyTextStyle(this, style)
             })
-            configureAppShortcutAction(this, component, isLaunchEnabled)
+            configureAppShortcutAction(this, widget, component, isLaunchEnabled)
         }
     }
 
@@ -7814,12 +7814,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
                 compoundDrawablePadding = densityPixels(APP_SHORTCUT_BUTTON_ICON_GAP_DP)
             }
-            configureAppShortcutAction(this, component, isLaunchEnabled)
+            configureAppShortcutAction(this, widget, component, isLaunchEnabled)
         }
     }
 
     private fun configureAppShortcutAction(
         view: View,
+        widget: AppHomeWidget,
         component: ComponentName?,
         isLaunchEnabled: Boolean,
     ) {
@@ -7832,7 +7833,52 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         if (view is DikcizAppShortcutTileView) {
             view.foreground = getDrawable(R.drawable.dikciz_drawer_row)
         }
-        view.setOnClickListener { launchExplicitComponent(component) }
+        view.setOnClickListener { launchAppTile(widget, component) }
+    }
+
+    /**
+     * Tap on an app tile: plain tiles launch the app; pinned-
+     * shortcut tiles (0.57.0) launch the shortcut via
+     * LauncherApps. A shortcut that disappeared (app updated,
+     * unpinned elsewhere, shortcut-host permission lost) falls
+     * back to launching the app, with a toast saying so — never
+     * a silent different action. Archived/hidden packages never
+     * reach here: their tiles are redacted upstream.
+     */
+    private fun launchAppTile(
+        widget: AppHomeWidget,
+        component: ComponentName,
+    ) {
+        val shortcutId = widget.shortcutId
+        if (shortcutId == null) {
+            launchExplicitComponent(component)
+            return
+        }
+        val launcherApps = getSystemService(
+            android.content.pm.LauncherApps::class.java,
+        )
+        val started = launcherApps != null &&
+            runCatching {
+                if (!launcherApps.hasShortcutHostPermission()) {
+                    return@runCatching false
+                }
+                launcherApps.startShortcut(
+                    component.packageName, shortcutId, null, null,
+                    android.os.Process.myUserHandle(),
+                )
+                true
+            }.getOrDefault(false)
+        if (!started) {
+            Toast.makeText(
+                this,
+                getString(
+                    R.string.dikciz_shortcut_tile_fallback,
+                    widget.title,
+                ),
+                Toast.LENGTH_SHORT,
+            ).show()
+            launchExplicitComponent(component)
+        }
     }
 
     private fun appShortcutIcon(component: ComponentName?, widgetID: String): Drawable? {
@@ -10759,6 +10805,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             frecency.tempPins.map { it.pin.substringBefore('/') } +
             frecency.boosts.keys + frecency.demotions.keys +
             frecency.exclusions + frecency.hidden +
+            frecency.archived.map { it.packageName } +
             frecency.dontLearn + frecency.aliases.values
         val unknown = referenced.distinct()
             .filter { it !in installedPackages }.sorted()
@@ -10776,11 +10823,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 "launcher.frecency is preserved but ignored by builds " +
                     "before 0.43.0; hidden apps reappear in their drawer. " +
                     "0.54 fields (preset/tempPins/demotions/dontLearn/" +
-                    "aliases/hysteresis/churn/burst weight) and 0.55 " +
+                    "aliases/hysteresis/churn/burst weight), 0.55 " +
                     "fields (suggestionsEnabled/" +
-                    "dockVariableSlotEnabled) are omitted when " +
-                    "default/empty; once set, older builds reject " +
-                    "the frecency document.",
+                    "dockVariableSlotEnabled) and the 0.57 " +
+                    "archived list are omitted when default/empty; " +
+                    "once set, older builds reject the frecency " +
+                    "document and archived apps reappear there.",
             )
     }
 
@@ -16790,8 +16838,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     },
                 )
             }
+            // Explicit hide list only: archived apps also join
+            // hiddenPackages, but unhide must not pretend to
+            // unarchive (separate button below).
             val isHidden = application.component.packageName in
-                (homeConfiguration?.frecency?.hiddenPackages ?: emptySet())
+                (homeConfiguration?.frecency
+                    ?.explicitHiddenPackages ?: emptySet())
             addView(
                 createPanelRouteButton(
                     label = getString(
@@ -16805,6 +16857,38 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     setAppHidden(application, !isHidden)
                 }.also { button ->
                     registerAutomationView(SEMANTIC_APP_HIDE_TOGGLE, button)
+                },
+                panelRouteLayoutParameters(),
+            )
+            val isArchived = packageName in
+                (frecencyConfig?.archivedPackages ?: emptySet())
+            addView(
+                createPanelRouteButton(
+                    label = getString(
+                        if (isArchived) {
+                            R.string.dikciz_unarchive_app
+                        } else {
+                            R.string.dikciz_archive_app
+                        },
+                    ),
+                    iconResourceID = NO_DRAWABLE,
+                    isDestructive = false,
+                ) {
+                    dialog.dismiss()
+                    setAppArchived(application, !isArchived)
+                },
+                panelRouteLayoutParameters(),
+            )
+            addView(
+                createPanelRouteButton(
+                    label = getString(
+                        R.string.dikciz_add_shortcut_tile,
+                    ),
+                    iconResourceID = NO_DRAWABLE,
+                    isDestructive = false,
+                ) {
+                    dialog.dismiss()
+                    showShortcutTilePicker(application)
                 },
                 panelRouteLayoutParameters(),
             )
@@ -16883,6 +16967,350 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             ),
             Toast.LENGTH_SHORT,
         ).show()
+    }
+
+
+    /**
+     * Archive/unarchive from the app sheet (0.57.0). Launcher
+     * state only; the toast states the honest boundary.
+     * Protected packages (Frecency/Muse/role holders) refuse.
+     */
+    private fun setAppArchived(
+        application: DikcizLaunchableApp,
+        archived: Boolean,
+    ) {
+        val packageName = application.component.packageName
+        if (archived) {
+            val refusal = DikcizAppArchive.archiveRefusal(
+                packageName,
+                DikcizAppArchive.protectedPackages(
+                    this.packageName,
+                    DikcizAppArchive.roleHolders(this),
+                ),
+                installed = true,
+            )
+            if (refusal != null) {
+                Toast.makeText(
+                    this, refusal, Toast.LENGTH_LONG,
+                ).show()
+                return
+            }
+        }
+        val updated = updateConfiguration { configuration ->
+            configuration.copy(
+                frecency = if (archived) {
+                    DikcizAppArchive.archive(
+                        configuration.frecency, packageName,
+                        System.currentTimeMillis(),
+                    )
+                } else {
+                    DikcizAppArchive.unarchive(
+                        configuration.frecency, packageName,
+                    )
+                },
+            )
+        }
+        if (!updated) return
+        homeConfiguration?.let {
+            DikcizHiddenApps.remember(it.frecency.hiddenPackages)
+        }
+        if (appDrawer.isOpen) closeAppDrawer()
+        configureLauncherControl()
+        refreshDock()
+        Toast.makeText(
+            this,
+            getString(
+                if (archived) R.string.dikciz_app_archived
+                else R.string.dikciz_app_unarchived,
+                application.label,
+            ),
+            Toast.LENGTH_LONG,
+        ).show()
+    }
+
+    /**
+     * Pinned-shortcut home tile picker (0.57.0): the app's
+     * LauncherApps shortcuts; choosing one Android-pins it and
+     * places a tile on the selected page.
+     */
+    private fun showShortcutTilePicker(
+        application: DikcizLaunchableApp,
+    ) {
+        val packageName = application.component.packageName
+        val launcherApps = getSystemService(
+            android.content.pm.LauncherApps::class.java,
+        )
+        val shortcuts = if (launcherApps == null ||
+            !launcherApps.hasShortcutHostPermission()
+        ) {
+            emptyList()
+        } else {
+            val query = android.content.pm.LauncherApps
+                .ShortcutQuery()
+                .setPackage(packageName)
+                .setQueryFlags(
+                    android.content.pm.LauncherApps.ShortcutQuery
+                        .FLAG_MATCH_DYNAMIC or
+                        android.content.pm.LauncherApps
+                            .ShortcutQuery.FLAG_MATCH_MANIFEST or
+                        android.content.pm.LauncherApps
+                            .ShortcutQuery.FLAG_MATCH_PINNED,
+                )
+            runCatching {
+                launcherApps.getShortcuts(
+                    query, android.os.Process.myUserHandle(),
+                ).orEmpty()
+            }.getOrDefault(emptyList())
+                .filter { it.isEnabled }
+                .sortedBy { it.rank }
+        }
+        val column = createPanelColumn().apply {
+            if (shortcuts.isEmpty()) {
+                addView(
+                    createPanelSubtitle(
+                        getString(R.string.dikciz_no_app_shortcuts),
+                    ),
+                )
+            }
+            shortcuts.forEach { shortcut ->
+                val label = shortcut.shortLabel?.toString()
+                    ?.take(80)?.ifBlank { null }
+                    ?: shortcut.longLabel?.toString()?.take(80)
+                    ?: shortcut.id
+                addView(
+                    createPanelRouteButton(
+                        label = label,
+                        iconResourceID = NO_DRAWABLE,
+                        isDestructive = false,
+                    ) {
+                        addShortcutTile(application, shortcut.id, label)
+                    },
+                    panelRouteLayoutParameters(),
+                )
+            }
+        }
+        val dialog = panelDialogBuilder()
+            .setTitle(
+                getString(
+                    R.string.dikciz_shortcut_tile_title,
+                    application.label,
+                ),
+            )
+            .setView(ScrollView(this).apply { addView(column) })
+            .setNegativeButton(R.string.dikciz_dialog_cancel, null)
+            .create()
+        showActiveDialog(
+            dialog,
+            hiddenPackage = packageName,
+        ) { publishAutomationUIRendered() }
+    }
+
+    private fun addShortcutTile(
+        application: DikcizLaunchableApp,
+        shortcutId: String,
+        label: String,
+    ) {
+        val configuration = homeConfiguration ?: return
+        val page = configuration.selectedPage() ?: return
+        // Android-pin first so the shortcut stays available;
+        // failure to pin does not block the tile (tap falls
+        // back honestly if the shortcut later disappears).
+        val launcherApps = getSystemService(
+            android.content.pm.LauncherApps::class.java,
+        )
+        if (launcherApps != null &&
+            launcherApps.hasShortcutHostPermission()
+        ) {
+            runCatching {
+                val query = android.content.pm.LauncherApps
+                    .ShortcutQuery()
+                    .setPackage(application.component.packageName)
+                    .setQueryFlags(
+                        android.content.pm.LauncherApps
+                            .ShortcutQuery.FLAG_MATCH_PINNED,
+                    )
+                val pinned = launcherApps.getShortcuts(
+                    query, android.os.Process.myUserHandle(),
+                ).orEmpty().map { it.id }.toMutableSet()
+                pinned += shortcutId
+                launcherApps.pinShortcuts(
+                    application.component.packageName,
+                    pinned.toList(),
+                    android.os.Process.myUserHandle(),
+                )
+            }
+        }
+        val title = label
+            .take(configuration.limits.maxTitleCharacters).trim()
+            .ifEmpty { application.label }
+        val widgetID = newWidgetIDOrShowError(title) ?: return
+        val tile = AppHomeWidget(
+            id = widgetID,
+            title = title,
+            component = application.component.flattenToShortString(),
+            shortcutId = shortcutId,
+            displayStyle = AppWidgetDisplayStyle.IconWithLabel,
+            enabled = true,
+            cell = requestedCell(DikcizWidgetSpans.APP),
+        )
+        val inserted = insertWidget(
+            WidgetInsertionTarget(page.id, page.widgets.size),
+            tile,
+        )
+        if (inserted) {
+            Toast.makeText(
+                this,
+                getString(
+                    R.string.dikciz_shortcut_tile_added, title,
+                ),
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+
+    /** Archived apps + unused surfacing (Settings, 0.57.0). */
+    private fun showArchivedAppsDialog(
+        settingsBack: SettingsBack = SettingsBack.Clear,
+    ) {
+        val configuration = homeConfiguration ?: return
+        val archived = configuration.frecency.archived
+        val launchable = launchableApps()
+            .associateBy { it.component.packageName }
+        val column = createPanelColumn().apply {
+            if (archived.isEmpty()) {
+                addView(
+                    createPanelSubtitle(
+                        getString(R.string.dikciz_no_archived_apps),
+                    ),
+                )
+            }
+            archived.forEachIndexed { index, entry ->
+                val label = launchable[entry.packageName]?.label
+                    ?: entry.packageName
+                addView(
+                    createPanelRouteButton(
+                        label = getString(
+                            R.string.dikciz_unarchive_named, label,
+                        ),
+                        iconResourceID = NO_DRAWABLE,
+                        isDestructive = false,
+                    ) {
+                        withSettingsBackPreserved {
+                            val application =
+                                launchable[entry.packageName]
+                            if (application != null) {
+                                setAppArchived(application, false)
+                            } else {
+                                updateConfiguration { current ->
+                                    current.copy(
+                                        frecency =
+                                            DikcizAppArchive
+                                                .unarchive(
+                                                    current.frecency,
+                                                    entry.packageName,
+                                                ),
+                                    )
+                                }
+                                configureLauncherControl()
+                                refreshDock()
+                                                    }
+                        }
+                        showArchivedAppsDialog(
+                            settingsBack = SettingsBack.Keep,
+                        )
+                    }.also { button ->
+                        registerAutomationView(
+                            "settings:archivedApp:$index", button,
+                        )
+                    },
+                    panelRouteLayoutParameters(),
+                )
+            }
+            addView(
+                createPanelSubtitle(
+                    getString(R.string.dikciz_unused_apps_hint),
+                ),
+            )
+            val unusedView = createPanelSubtitle(
+                getString(R.string.dikciz_why_loading),
+            )
+            addView(unusedView)
+            dockExecutor.execute {
+                val result = runCatching {
+                    JSONObject(
+                        DikcizAppArchive.execute(
+                            this@DikcizHomeActivity,
+                            JSONObject()
+                                .put("action", "unused")
+                                .put("limit", 20),
+                            DikcizActor.ownerUi("archivedSettings"),
+                        ).toString(),
+                    )
+                }.getOrNull()
+                mainHandler.post {
+                    if (isFinishing || isDestroyed) {
+                        return@post
+                    }
+                    val items = result?.optJSONArray("items")
+                    unusedView.text = if (items == null ||
+                        items.length() == 0
+                    ) {
+                        getString(R.string.dikciz_no_unused_apps)
+                    } else {
+                        getString(R.string.dikciz_unused_apps)
+                    }
+                    if (items != null) {
+                        for (index in 0 until items.length()) {
+                            val item = items.optJSONObject(index)
+                                ?: continue
+                            val packageName =
+                                item.optString("packageName")
+                            val label = item.optString(
+                                "label", packageName,
+                            )
+                            val idleDays = if (
+                                item.isNull("daysSinceUsed")
+                            ) {
+                                item.optLong("daysSinceInstalled")
+                            } else {
+                                item.optLong("daysSinceUsed")
+                            }
+                            val application =
+                                launchable[packageName]
+                                    ?: continue
+                            column.addView(
+                                createPanelRouteButton(
+                                    label = getString(
+                                        R.string
+                                            .dikciz_unused_named,
+                                        label, idleDays,
+                                    ),
+                                    iconResourceID = NO_DRAWABLE,
+                                    isDestructive = false,
+                                ) {
+                                    setAppArchived(
+                                        application, true,
+                                    )
+                                    showArchivedAppsDialog(
+                                        settingsBack =
+                                            SettingsBack.Keep,
+                                    )
+                                },
+                                panelRouteLayoutParameters(),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        val dialog = panelDialogBuilder()
+            .setTitle(getString(R.string.dikciz_archived_apps))
+            .setView(ScrollView(this).apply { addView(column) })
+            .setNegativeButton(R.string.dikciz_dialog_cancel, null)
+            .create()
+        showActiveDialog(dialog, settingsBack = settingsBack) {
+            publishAutomationUIRendered()
+        }
     }
 
     private fun showHiddenAppsDialog(settingsBack: SettingsBack = SettingsBack.Clear) {
@@ -17451,6 +17879,27 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     )
                 }.also {
                     registerAutomationView(SEMANTIC_SETTINGS_HIDDEN_APPS, it)
+                },
+                panelRouteLayoutParameters(),
+            )
+            addView(
+                createSettingsNavRow(
+                    title = getString(
+                        R.string.dikciz_archived_apps_button,
+                        configuration.frecency.archived.size,
+                    ),
+                    contentDescription = getString(
+                        R.string.dikciz_archived_apps_button,
+                        configuration.frecency.archived.size,
+                    ),
+                ) {
+                    showArchivedAppsDialog(
+                        SettingsBack.To(settingsReopen(::showSettingsDialog)),
+                    )
+                }.also {
+                    registerAutomationView(
+                        "settings:archived-apps", it,
+                    )
                 },
                 panelRouteLayoutParameters(),
             )
@@ -22316,9 +22765,17 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
-    private fun resolvesActivity(component: ComponentName): Boolean {
-        return packageManager.resolveActivity(Intent().setComponent(component), RESOLVE_ACTIVITY_FLAGS) != null
-    }
+    /**
+     * Tile/launch availability for an explicit component.
+     * Manifest-fact probe, not resolveActivity: explicit-intent
+     * resolution adds CATEGORY_DEFAULT semantics and rejects
+     * MAIN/LAUNCHER activities without DEFAULT (Lutron tile
+     * rendered "not installed"). See DikcizActivityAvailability.
+     * All callers (tile availability, icon-tile tap,
+     * launchExplicitComponent gate) share this helper.
+     */
+    private fun resolvesActivity(component: ComponentName): Boolean =
+        DikcizActivityAvailability.isAvailable(this, component)
 
     private fun showStorageAccessRequirement() {
         renderedHomeConfiguration = null
@@ -23186,7 +23643,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val REASON_WIDGET_ID_CAPACITY = "widget_id_capacity"
         const val REASON_WALLPAPER_UNAVAILABLE = "wallpaper_unavailable"
         const val OUTCOME_HTML_RENDERER_CRASH_REQUESTED = "crash_requested"
-        const val RESOLVE_ACTIVITY_FLAGS = 0
         const val SCROLL_X_ORIGIN = 0
         const val SCROLL_Y_ORIGIN = 0
         const val SETTINGS_TITLE_WEIGHT = 1F

@@ -80,6 +80,26 @@ internal enum class DikcizFrecencyPreset(
  * separate surface. Expiry is the point: project apps rise for
  * the project and leave on their own.
  */
+/**
+ * Launcher-archived app (0.57.0): first-class freeze/archive state
+ * beyond the hide list. Without Shizuku/root Frecency cannot stop
+ * or disable another app, so archive is honest launcher state:
+ * the package leaves every Frecency surface (drawer, search,
+ * dock, groups, catalogue, snapshot, notifications, shortcuts)
+ * exactly like a hidden app, plus frecency ranking/training, and
+ * stays restorable from Settings / appArchive. It does NOT stop
+ * the app running, receiving notifications in other launchers, or
+ * being launched by explicit component from outside Frecency.
+ * [androidArchiveRequested] records that Android's own archive
+ * API (API 35+, installer-of-record only) was asked; requested
+ * is never presented as verified.
+ */
+internal data class DikcizArchivedApp(
+    val packageName: String,
+    val archivedAtEpochMilliseconds: Long,
+    val androidArchiveRequested: Boolean = false,
+)
+
 internal data class DikcizTempPin(
     val pin: String,
     val expiresAtEpochMilliseconds: Long,
@@ -98,6 +118,8 @@ internal data class DikcizFrecencyConfiguration(
     val exclusions: List<String> = emptyList(),
     /** Packages hidden from drawer/search/dock/group previews/catalogue. */
     val hidden: List<String> = emptyList(),
+    /** Launcher-archived apps (0.57.0); see [DikcizArchivedApp]. */
+    val archived: List<DikcizArchivedApp> = emptyList(),
     /** Stability posture; Balanced is the shipped default. */
     val preset: DikcizFrecencyPreset = DikcizFrecencyPreset.Balanced,
     /** Temporary pins / project tray, expiry-ordered by config order. */
@@ -123,7 +145,17 @@ internal data class DikcizFrecencyConfiguration(
      */
     val dockVariableSlotEnabled: Boolean = true,
 ) {
-    val hiddenPackages: Set<String> get() = hidden.toSet()
+    /**
+     * Every package that must leave Frecency surfaces: the hide
+     * list plus archived apps. All existing hidden-surface gates
+     * therefore cover archive with no per-surface change.
+     */
+    val hiddenPackages: Set<String>
+        get() = hidden.toSet() + archived.map { it.packageName }
+    /** Hide list only, without archived apps. */
+    val explicitHiddenPackages: Set<String> get() = hidden.toSet()
+    val archivedPackages: Set<String>
+        get() = archived.map { it.packageName }.toSet()
     val excludedPackages: Set<String> get() = exclusions.toSet()
     val dontLearnPackages: Set<String> get() = dontLearn.toSet()
 
@@ -150,6 +182,7 @@ internal data class DikcizFrecencyConfiguration(
         const val MAXIMUM_BOOSTS = 256
         const val MAXIMUM_EXCLUSIONS = 512
         const val MAXIMUM_HIDDEN = 512
+        const val MAXIMUM_ARCHIVED = 512
         const val MAXIMUM_TEMP_PINS = 32
         const val MAXIMUM_DEMOTIONS = 256
         const val MAXIMUM_DONT_LEARN = 512
@@ -204,6 +237,7 @@ internal data class DikcizFrecencyBreakdown(
     val tempPinExpiresAtEpochMilliseconds: Long? = null,
     val demotion: Double = 1.0,
     val dontLearn: Boolean = false,
+    val archived: Boolean = false,
 ) {
     /**
      * Why-labels (item 5): short human reasons for this rank,
@@ -242,7 +276,8 @@ internal data class DikcizFrecencyBreakdown(
         if (activeDays >= 7) labels += "Active $activeDays days"
         if (searchSelections > 0) labels += "Picked from search"
         if (excluded) labels += "Excluded from frequent surface"
-        if (hidden) labels += "Hidden"
+        if (archived) labels += "Archived in Frecency"
+        else if (hidden) labels += "Hidden"
         if (labels.isEmpty()) labels += "No usage signal yet"
         return labels
     }
@@ -297,7 +332,8 @@ internal data class DikcizFrecencyBreakdown(
             .put("tempPinned", tempPinned)
             .put("tempPinIndex", tempPinIndex ?: JSONObject.NULL)
             .put("demotion", demotion)
-            .put("dontLearn", dontLearn))
+            .put("dontLearn", dontLearn)
+            .put("archived", archived))
 }
 
 internal object DikcizFrecencyScoring {
@@ -451,6 +487,7 @@ internal object DikcizFrecencyScoring {
             },
             demotion = demotion,
             dontLearn = dontLearn,
+            archived = packageName in configuration.archivedPackages,
         )
     }
 
@@ -703,6 +740,7 @@ internal object DikcizFrecencyCodec {
     private const val BOOSTS_KEY = "boosts"
     private const val EXCLUSIONS_KEY = "exclusions"
     private const val HIDDEN_KEY = "hidden"
+    private const val ARCHIVED_KEY = "archived"
     private const val PRESET_KEY = "preset"
     private const val TEMP_PINS_KEY = "tempPins"
     private const val DEMOTIONS_KEY = "demotions"
@@ -717,7 +755,7 @@ internal object DikcizFrecencyCodec {
     private const val MAXIMUM_COMPONENT_CHARACTERS = 512
     private val KEYS = setOf(
         VERSION_KEY, WEIGHTS_KEY, HALF_LIFE_KEY, WINDOW_KEY,
-        PINS_KEY, BOOSTS_KEY, EXCLUSIONS_KEY, HIDDEN_KEY,
+        PINS_KEY, BOOSTS_KEY, EXCLUSIONS_KEY, HIDDEN_KEY, ARCHIVED_KEY,
         PRESET_KEY, TEMP_PINS_KEY, DEMOTIONS_KEY, DONT_LEARN_KEY,
         ALIASES_KEY, HYSTERESIS_KEY, CHURN_KEY,
         SUGGESTIONS_KEY, DOCK_VARIABLE_SLOT_KEY,
@@ -779,6 +817,7 @@ internal object DikcizFrecencyCodec {
                 document, HIDDEN_KEY, context,
                 DikcizFrecencyConfiguration.MAXIMUM_HIDDEN,
             ) { isValidPackage(it) },
+            archived = parseArchived(document, context),
             preset = parsePreset(document, context, defaults.preset),
             tempPins = parseTempPins(document, context),
             demotions = parseDemotions(document, context),
@@ -867,6 +906,11 @@ internal object DikcizFrecencyCodec {
                 ) { isValidPackage(it) }
             } else {
                 current.hidden
+            },
+            archived = if (patch.has(ARCHIVED_KEY)) {
+                parseArchived(patch, context)
+            } else {
+                current.archived
             },
             preset = parsePreset(patch, context, current.preset),
             tempPins = if (patch.has(TEMP_PINS_KEY)) {
@@ -960,6 +1004,32 @@ internal object DikcizFrecencyCodec {
             DikcizFrecencyConfiguration.MAXIMUM_EXCLUSIONS) { isValidPackage(it) }
         validateList(configuration.hidden, "$context.$HIDDEN_KEY",
             DikcizFrecencyConfiguration.MAXIMUM_HIDDEN) { isValidPackage(it) }
+        if (configuration.archived.size >
+            DikcizFrecencyConfiguration.MAXIMUM_ARCHIVED
+        ) {
+            throw HomeConfigException(
+                "$context.$ARCHIVED_KEY must contain at most " +
+                    "${DikcizFrecencyConfiguration.MAXIMUM_ARCHIVED} entries",
+            )
+        }
+        for (entry in configuration.archived) {
+            if (!isValidPackage(entry.packageName) ||
+                entry.archivedAtEpochMilliseconds <= 0L
+            ) {
+                throw HomeConfigException(
+                    "$context.$ARCHIVED_KEY entries must be " +
+                        "{packageName, archivedAtEpochMilliseconds, " +
+                        "androidArchiveRequested?}",
+                )
+            }
+        }
+        if (configuration.archived.map { it.packageName }.distinct().size !=
+            configuration.archived.size
+        ) {
+            throw HomeConfigException(
+                "$context.$ARCHIVED_KEY must not contain duplicates",
+            )
+        }
         if (configuration.boosts.size > DikcizFrecencyConfiguration.MAXIMUM_BOOSTS) {
             throw HomeConfigException(
                 "$context.$BOOSTS_KEY must contain at most " +
@@ -1131,6 +1201,23 @@ internal object DikcizFrecencyCodec {
                         .forEach { put(it.key, it.value) }
                 })
             }
+            if (archived.isNotEmpty()) {
+                put(ARCHIVED_KEY, JSONArray().apply {
+                    archived.forEach { entry ->
+                        put(JSONObject()
+                            .put("packageName", entry.packageName)
+                            .put(
+                                "archivedAtEpochMilliseconds",
+                                entry.archivedAtEpochMilliseconds,
+                            )
+                            .apply {
+                                if (entry.androidArchiveRequested) {
+                                    put("androidArchiveRequested", true)
+                                }
+                            })
+                    }
+                })
+            }
             hysteresisMargin?.let { put(HYSTERESIS_KEY, it) }
             churnBudgetPerDay?.let { put(CHURN_KEY, it) }
             if (!suggestionsEnabled) {
@@ -1140,6 +1227,58 @@ internal object DikcizFrecencyCodec {
                 put(DOCK_VARIABLE_SLOT_KEY, false)
             }
         }
+
+    private fun parseArchived(
+        document: JSONObject,
+        context: String,
+    ): List<DikcizArchivedApp> {
+        if (!document.has(ARCHIVED_KEY)) return emptyList()
+        val array = document.opt(ARCHIVED_KEY) as? JSONArray
+            ?: throw HomeConfigException("$context.$ARCHIVED_KEY must be an array")
+        if (array.length() >
+            DikcizFrecencyConfiguration.MAXIMUM_ARCHIVED
+        ) {
+            throw HomeConfigException(
+                "$context.$ARCHIVED_KEY must contain at most " +
+                    "${DikcizFrecencyConfiguration.MAXIMUM_ARCHIVED} entries",
+            )
+        }
+        return List(array.length()) { index ->
+            val row = array.opt(index) as? JSONObject
+                ?: throw HomeConfigException(
+                    "$context.$ARCHIVED_KEY[$index] must be an object",
+                )
+            requireOnlyKeys(
+                row,
+                setOf(
+                    "packageName", "archivedAtEpochMilliseconds",
+                    "androidArchiveRequested",
+                ),
+                "$context.$ARCHIVED_KEY[$index]",
+            )
+            val packageName = row.opt("packageName") as? String
+                ?: throw HomeConfigException(
+                    "$context.$ARCHIVED_KEY[$index].packageName " +
+                        "must be a string",
+                )
+            val archivedAt = row.opt("archivedAtEpochMilliseconds")
+                as? Number
+                ?: throw HomeConfigException(
+                    "$context.$ARCHIVED_KEY[$index]" +
+                        ".archivedAtEpochMilliseconds must be a number",
+                )
+            val requested = if (row.has("androidArchiveRequested")) {
+                row.opt("androidArchiveRequested") as? Boolean
+                    ?: throw HomeConfigException(
+                        "$context.$ARCHIVED_KEY[$index]" +
+                            ".androidArchiveRequested must be boolean",
+                    )
+            } else {
+                false
+            }
+            DikcizArchivedApp(packageName, archivedAt.toLong(), requested)
+        }
+    }
 
     private fun parseWeights(
         document: JSONObject,

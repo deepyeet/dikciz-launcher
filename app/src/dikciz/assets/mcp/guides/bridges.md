@@ -37,10 +37,13 @@ rotation, never in config/backup.
 
 ## Muse
 
-museStatus verifies presence and exported SEND/PROCESS_TEXT
-handlers at runtime; no Muse API or deep link is assumed.
-museOpen launch/shareText/processText falls back to launch and
-reports it. Explicit command.museOpen; scripts commandMuse.
+museStatus verifies presence/handlers at runtime; no Muse API
+or deep link is assumed/invented. museOpen launch/shareText/
+processText falls back to launch, reported. deepLink expands
+the owner template (bridgesUpdate muse{deepLinkTemplate})
+package-pinned to Muse; dictate hands a recognizer transcript
+to Muse; askNotification posts the Ask-Muse notification.
+Explicit command.museOpen; scripts commandMuse.
 Agent-card openMuse actions and the Ask Muse search provider
 additionally require museOpen authority to author/execute;
 agentCards.post alone gains neither.
@@ -53,8 +56,10 @@ requestable by Frecency (roleRequest); other roles open
 default-apps Settings. appShortcuts/shortcutLaunch/shortcutPin
 need shortcut-host permission (Frecency as default launcher);
 hidden apps are excluded without hidden authority.
+shortcutPin placeTile=true also places a pinned-shortcut home
+tile (deduped, first free cell).
 ownShortcutsPublish publishes closed-kind dynamic shortcuts
-(home/drawer/askMuse/shareInbox/bridges), owner-only.
+(home/drawer/askMuse/askMuseVoice/askMuseType/shareInbox/bridges), owner-only.
 
 ## Share routing
 

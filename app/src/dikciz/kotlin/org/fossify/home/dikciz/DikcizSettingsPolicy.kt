@@ -156,7 +156,7 @@ internal object DikcizSettingsPolicy {
             "enabled", "inboundEnabled", "allowedTasks",
             "rotateSecret", "revokePluginMappings",
         ),
-        "muse" to setOf("enabled"),
+        "muse" to setOf("enabled", "deepLinkTemplate"),
         "share" to setOf("enabled", "destinations", "autoForwardTextDestinationId"),
     )
 

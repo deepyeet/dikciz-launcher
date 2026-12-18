@@ -63,7 +63,7 @@ internal object DikcizActivationPins {
         // T8 consented data widgets (grandfathered as bundled;
         // data access still needs per-widget consent).
         "agenda", "contacts-quick", "frecency-apps",
-        "device-status", "clock-alarm", "weather",
+        "device-status", "clock-alarm", "weather", "muse-status",
     )
     /**
      * SHA-256 of html + NUL + css + NUL + javascript (UTF-8) for
@@ -176,6 +176,9 @@ internal object DikcizActivationPins {
             "56197878b55545400e0339787dc0ac21d7795ffa1e91ce579eda4e0078df7f2c",
             "c2c867c3e3dad2b052258409d6783010bea82aff5a5b0e4b3f9ad92c97f5c48c",
             "e21339922bd97cfce2f0370eeb8fd6355d2732f9123f9420aef261cc99b6a6fb",
+        ),
+        "muse-status" to setOf(
+            "4d28d8fab8e68e034215c5ed0d95fd1b9c622212ed1017c03d4313fb8330d810",
         ),
         "weather" to setOf(
             "1590b52d46616bc2717b92623b3d412d7c6595ff1b157a3e96f5dd5caf5d75c3",

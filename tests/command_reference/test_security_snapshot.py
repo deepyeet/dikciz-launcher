@@ -2,7 +2,7 @@
 
 Updated for the 0.53 cleanup: custom apps are gone, so the denial
 matrix is widget-only (no customAppAllowed cell field), and the
-catalogue is 189 tools / 336 registry cells.
+catalogue is 190 tools / 344 registry cells.
 """
 
 import copy
@@ -35,6 +35,7 @@ WIDGET_DATA_CARVE_OUT = {
     "DATA_READ.projectionDevice",
     "DATA_READ.projectionClock",
     "DATA_READ.projectionWeather",
+    "DATA_READ.projectionMuse",
 }
 BY_TYPE = {}
 for cell in CELLS:
@@ -48,9 +49,9 @@ INTENT_VIEW_PREDICATE = (
 def test_registry_covers_every_documented_command_type():
     docs = (ROOT / "docs/command-reference.md").read_text()
     documented = set(re.findall(r"Ordinary command: `(\w+)`", docs))
-    assert len(documented) == 189
+    assert len(documented) == 190
     assert documented == set(BY_TYPE)
-    assert len(CELLS) == 336
+    assert len(CELLS) == 344
 
 
 def test_partition_disjoint():

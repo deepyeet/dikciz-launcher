@@ -35,7 +35,7 @@ permission. `nativeDataStatus` reports `readEnrolled`/
 
 ## Data projections and per-widget consent
 
-`dataProjection` serves seven narrow, field-allowlisted kinds;
+`dataProjection` serves eight narrow, field-allowlisted kinds;
 each kind is its own registry cell, script bucket
 (`commandDataRead.projection<Kind>`) and explicit remote grant
 (`command.dataProjection.kind.<kind>`). There is no projection
@@ -50,6 +50,7 @@ bundle.
 | `device` | battery, charging, storage, network, power-save | — |
 | `clock` | now, time zone, next alarm | — |
 | `weather` | Open-Meteo current/hourly/daily for a manually chosen city (`city`, `units` request fields) | — (no location permission) |
+| `muse` | state, bridge/install booleans, Muse notification count (null = unknown), Frecency pending policy confirmations | notification gate/policy for the count |
 
 Weather (0.52.0) is fetched natively — widget JavaScript still
 has no network. The city is typed into the widget and stored in
@@ -71,7 +72,7 @@ Editing the source suspends consent until re-consented; copying
 or moving the widget creates a new address with no consent.
 Bundled widgets (`agenda`, `contacts-quick`, `frecency-apps`,
 `device-status`, `clock-alarm`, `notifications-important`,
-`weather`) render only a plain-language hint until consented,
+`weather`, `muse-status`) render only a plain-language hint until consented,
 and render through `textContent` only. Blocked reads
 (enrolment/permission/notification gate/listener) also surface
 a native next-step card on the widget. Calendar/contacts
@@ -228,3 +229,13 @@ explicit-grant only. Existing bundles, script buckets and
 permissions 25 → 27 (`READ_CALENDAR`, `READ_CONTACTS`).
 Downgrade: older builds ignore the private state and do not
 declare the permissions; re-upgrade finds enrolments intact.
+
+Muse projection (0.57.0): counts and booleans only, never
+notification text. `museNotificationsPending` is null when
+the count cannot be known (gate off, listener disconnected,
+Muse hidden from the actor, policy hides it) — never a fake
+zero. `approvalsPending` counts Frecency's own pending owner
+policy confirmations; Muse's in-app approvals are visible
+only as Muse notifications. The bundled `muse-status` widget
+taps through `appAction launch`, not `museOpen` (whose cells
+stay widget-denied).

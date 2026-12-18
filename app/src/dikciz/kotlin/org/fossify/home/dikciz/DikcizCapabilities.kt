@@ -124,7 +124,7 @@ internal object DikcizCapabilities {
         Feature("apps.intentCatalogue", listOf("intentCatalogue")),
         Feature(
             "apps.frecency",
-            listOf("frecencyGet", "frecencyUpdate", "frecencyExplain", "appCatalogue"),
+            listOf("frecencyGet", "frecencyUpdate", "frecencyExplain", "appCatalogue", "appArchive"),
             listOf("usageAccess"),
         ),
         Feature(

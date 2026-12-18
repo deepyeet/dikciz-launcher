@@ -373,6 +373,7 @@
   "frecency-apps",
   "home-dashboard",
   "most-used-apps",
+  "muse-status",
   "notifications-important",
   "quick-apps",
   "quick-note",
@@ -1721,6 +1722,54 @@
    "schemaFilterClass": "standard",
    "scriptGrant": "commandFrecency",
    "type": "frecencyExplain",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.frecency",
+   "policyFamily": "dataRead",
+   "predicate": "action=list",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandFrecency",
+   "type": "appArchive",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "DATA_READ.usage",
+   "policyFamily": "dataRead",
+   "predicate": "action=unused",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandFrecencyRead",
+   "type": "appArchive",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.frecency",
+   "policyFamily": "layoutMutation",
+   "predicate": "action=archive",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandFrecency",
+   "type": "appArchive",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.frecency",
+   "policyFamily": "layoutMutation",
+   "predicate": "action=unarchive",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandFrecency",
+   "type": "appArchive",
    "widgetAllowed": false
   },
   {
@@ -3848,6 +3897,42 @@
    "widgetAllowed": false
   },
   {
+   "bucket": "BRIDGE.muse",
+   "policyFamily": "bridgeRun",
+   "predicate": "action=deepLink",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandMuse",
+   "type": "museOpen",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.muse",
+   "policyFamily": "bridgeRun",
+   "predicate": "action=dictate",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandMuse",
+   "type": "museOpen",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.muse",
+   "policyFamily": "bridgeRun",
+   "predicate": "action=askNotification",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandMuse",
+   "type": "museOpen",
+   "widgetAllowed": false
+  },
+  {
    "bucket": "BRIDGE.roles",
    "policyFamily": "dataRead",
    "predicate": "",
@@ -4340,6 +4425,18 @@
    "widgetAllowed": true
   },
   {
+   "bucket": "DATA_READ.projectionMuse",
+   "policyFamily": "dataRead",
+   "predicate": "kind=muse",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandDataRead.projectionMuse",
+   "type": "dataProjection",
+   "widgetAllowed": true
+  },
+  {
    "bucket": "DATA_READ.filesIndex",
    "policyFamily": "dataSurface",
    "predicate": "",
@@ -4545,6 +4642,13 @@
    "command.appAction.action.forceStop",
    "command.appAction.action.launch",
    "command.appAction.action.uninstall"
+  ],
+  "appArchive": [
+   "command.appArchive",
+   "command.appArchive.action.archive",
+   "command.appArchive.action.list",
+   "command.appArchive.action.unarchive",
+   "command.appArchive.action.unused"
   ],
   "appCatalogue": [
    "command.appCatalogue",
@@ -4917,6 +5021,9 @@
   ],
   "museOpen": [
    "command.museOpen",
+   "command.museOpen.action.askNotification",
+   "command.museOpen.action.deepLink",
+   "command.museOpen.action.dictate",
    "command.museOpen.action.launch",
    "command.museOpen.action.processText",
    "command.museOpen.action.shareText"
@@ -5277,6 +5384,14 @@
     },
     {
      "authorities": null,
+     "exported": "false",
+     "name": ".dikciz.DikcizDictationActivity",
+     "permission": null,
+     "removed": false,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
      "exported": "true",
      "name": ".dikciz.DikcizHomeActivity",
      "permission": null,
@@ -5546,6 +5661,22 @@
      "permission": null,
      "removed": false,
      "tag": "provider"
+    },
+    {
+     "authorities": null,
+     "exported": "false",
+     "name": ".dikciz.DikcizArchiveResultReceiver",
+     "permission": null,
+     "removed": false,
+     "tag": "receiver"
+    },
+    {
+     "authorities": null,
+     "exported": "false",
+     "name": ".dikciz.DikcizAskMuseReceiver",
+     "permission": null,
+     "removed": false,
+     "tag": "receiver"
     },
     {
      "authorities": null,
@@ -6295,6 +6426,14 @@
     "forceStop"
    ]
   },
+  "frecency_app_archive": {
+   "action": [
+    "list",
+    "archive",
+    "unarchive",
+    "unused"
+   ]
+  },
   "frecency_app_catalogue": {
    "sort": [
     "label",
@@ -6398,7 +6537,10 @@
    "action": [
     "launch",
     "shareText",
-    "processText"
+    "processText",
+    "deepLink",
+    "dictate",
+    "askNotification"
    ]
   },
   "frecency_notification_manage": {
@@ -7065,6 +7207,56 @@
    "required": [
     "action",
     "component"
+   ],
+   "type": "object"
+  },
+  "frecency_app_archive": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "enum": [
+      "list",
+      "archive",
+      "unarchive",
+      "unused"
+     ],
+     "maxLength": 16,
+     "type": "string"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "limit": {
+     "default": 50,
+     "maximum": 200,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "offset": {
+     "default": 0,
+     "maximum": 1000000,
+     "minimum": 0,
+     "type": "integer"
+    },
+    "packageName": {
+     "maxLength": 255,
+     "type": "string"
+    },
+    "requestAndroidArchive": {
+     "default": false,
+     "type": "boolean"
+    },
+    "unusedDays": {
+     "default": 60,
+     "maximum": 365,
+     "minimum": 7,
+     "type": "integer"
+    }
+   },
+   "required": [
+    "action"
    ],
    "type": "object"
   },
@@ -9382,7 +9574,10 @@
      "enum": [
       "launch",
       "shareText",
-      "processText"
+      "processText",
+      "deepLink",
+      "dictate",
+      "askNotification"
      ],
      "maxLength": 64,
      "type": "string"

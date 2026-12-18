@@ -116,14 +116,36 @@ no command authority):
 
 No Muse API is assumed and no deep link is invented (reported
 `hatch://` links are gated to Meta-signed apps). `museStatus`
-verifies at runtime: installed, version, launchable, and any
-exported `SEND`/`PROCESS_TEXT` handlers in the Muse package
-(`com.facebook.aura`). `museOpen` launches, or shares bounded
-text to an exported handler when one exists, falling back to a
-plain launch with the fallback reported. Explicit
-`command.museOpen` only; scripts need `commandMuse`; the bridge
-must be enabled. The pre-existing assistant button behaviour is
-unchanged by the bridge toggle.
+verifies at runtime: installed, version, launchable, exported
+`SEND`/`PROCESS_TEXT`/`VIEW` handlers in the Muse package
+(`com.facebook.aura`), whether an owner deep-link template is
+configured, dictation recognizer availability and Ask-Muse
+notification state. `museOpen` actions: `launch`;
+`shareText`/`processText` to an exported handler when one
+exists; `deepLink` (0.57.0) expands the owner-configured
+template — `bridgesUpdate` muse{deepLinkTemplate}, an absolute
+https or custom-scheme URI with `{chatId}` and/or `{text}`
+placeholders, values URL-encoded — and resolves it
+package-pinned to Muse only, so a template can never open
+another app; no template or no exported handler falls back to
+a plain launch with the reason reported, and the expanded URI
+is never returned (SHA-256 digest only). `dictate` starts the
+system speech recognizer (Frecency declares no microphone
+permission and sees only the transcript) and hands the
+transcript to Muse; `askNotification` posts Frecency's own
+ongoing Ask-Muse notification with type (RemoteInput),
+dictate and open actions — reply text goes to Muse through
+the bridge and is not stored. Explicit `command.museOpen`
+only; scripts need `commandMuse`; the bridge must be enabled.
+The pre-existing assistant button behaviour is unchanged by
+the bridge toggle.
+
+App archive (0.57.0) is documented with the app tools:
+`appArchive` list/archive/unarchive/unused. Archive is
+launcher state hiding the app everywhere in Frecency, not an
+Android freeze; `requestAndroidArchive` asks Android's
+archive API where available and reports requested/failed,
+never verified. Unused detection only surfaces candidates.
 
 Agent-card `openMuse` actions (optional bounded text) require
 museOpen authority to post, so `agentCards.post` holders gain
@@ -158,10 +180,14 @@ partial data returns. Hidden apps are excluded without hidden
 authority, re-checked at launch/pin time. Labels are app-supplied
 text, bounded, never markup. `ownShortcutsPublish` (owner-only)
 publishes Frecency's dynamic shortcuts from a closed kind set
-(home, drawer, askMuse, shareInbox, bridges); shortcut intents
+(home, drawer, askMuse, askMuseVoice, askMuseType, shareInbox, bridges); shortcut intents
 carry only the kind, never caller text or components. Pinned
-shortcuts are Android state reported by the catalogue; there is
-no pinned-shortcut home tile widget type in this tranche.
+shortcuts are Android state reported by the catalogue. The
+pinned-shortcut home tile (0.57.0) is an app tile carrying a
+`shortcutId`: placed from the app sheet ("Add shortcut
+tile...") or `shortcutPin` with `placeTile=true`, it
+Android-pins the shortcut and launches it on tap, falling
+back to the app with a toast if the shortcut disappears.
 
 Grants: `apps.read.v4` (superset of `apps.read.v3`, adds
 `rolesList`/`appShortcuts`) and `apps.launch.v2` (superset of

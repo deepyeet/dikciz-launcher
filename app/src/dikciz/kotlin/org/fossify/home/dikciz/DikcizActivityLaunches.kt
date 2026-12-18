@@ -231,3 +231,64 @@ internal object DikcizActivityLaunches {
             .put(KEY_DURATION, duration)
     }
 }
+
+/**
+ * Explicit-component availability decision (0.57.0 Lutron fix).
+ *
+ * `PackageManager.resolveActivity(Intent().setComponent(c), 0)`
+ * is the wrong probe for a launcher tile: explicit-intent
+ * resolution applies CATEGORY_DEFAULT semantics, so a
+ * MAIN/LAUNCHER activity whose intent-filter lacks DEFAULT
+ * (e.g. com.lutron.mmw MyHomeActivity) resolves to null and the
+ * tile renders "not installed" even though
+ * `Intent.makeMainActivity(component)` launches it fine.
+ * Availability is a manifest fact instead: the component
+ * exists, is enabled (activity and application), and is
+ * exported or in Frecency's own package. Pure for unit tests;
+ * the Android layer supplies the facts from getActivityInfo.
+ */
+internal object DikcizActivityAvailability {
+    internal fun decide(
+        exists: Boolean,
+        activityEnabled: Boolean,
+        applicationEnabled: Boolean,
+        exported: Boolean,
+        samePackage: Boolean,
+    ): Boolean =
+        exists && activityEnabled && applicationEnabled &&
+            (exported || samePackage)
+
+    fun isAvailable(
+        context: Context,
+        component: ComponentName,
+    ): Boolean {
+        val info = try {
+            context.packageManager.getActivityInfo(
+                component,
+                android.content.pm.PackageManager
+                    .MATCH_DISABLED_COMPONENTS,
+            )
+        } catch (
+            _: android.content.pm.PackageManager.NameNotFoundException
+        ) {
+            return decide(
+                exists = false,
+                activityEnabled = false,
+                applicationEnabled = false,
+                exported = false,
+                samePackage = false,
+            )
+        } catch (_: RuntimeException) {
+            return false
+        }
+        return decide(
+            exists = true,
+            activityEnabled = info.enabled,
+            applicationEnabled =
+                info.applicationInfo?.enabled ?: false,
+            exported = info.exported,
+            samePackage =
+                component.packageName == context.packageName,
+        )
+    }
+}

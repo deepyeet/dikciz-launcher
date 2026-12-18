@@ -74,7 +74,7 @@ internal object DikcizBridgeCommands {
             "Update bridge allowlists/destinations (owner only, sensitive admin). Enabling or disabling a bridge, Tasker secret rotation, " +
                 "dormant-holder reaffirmation and corrupt-state reset are phone-only enrolment acts " +
                 "and are refused for owner tokens and jobs. patch fields: termux{enabled,allowedRoots}, " +
-                "tasker{enabled,inboundEnabled,allowedTasks,rotateSecret,revokePluginMappings}, muse{enabled}, " +
+                "tasker{enabled,inboundEnabled,allowedTasks,rotateSecret,revokePluginMappings}, muse{enabled,deepLinkTemplate}, " +
                 "share{enabled,destinations,autoForwardTextDestinationId}, reaffirmHolders (bridge:holder ids), reset. " +
                 "Optional expectedRevision CAS from bridgesGet. Enabling bumps the dormant-grant epoch: pre-existing " +
                 "scoped/script holders are suspended until reaffirmed on the phone.",
@@ -132,19 +132,28 @@ internal object DikcizBridgeCommands {
         ),
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_MUSE_STATUS, "frecency_muse_status",
-            "Muse app presence as verified at runtime: installed, version, launchable, exported SEND/PROCESS_TEXT handlers " +
-                "in the Muse package, bridge enabled. No Muse API is assumed; deep links are not invented. " +
+            "Muse app presence as verified at runtime: installed, version, launchable, exported SEND/PROCESS_TEXT/VIEW handlers " +
+                "in the Muse package, bridge enabled, whether an owner-configured chat deep-link template is set, " +
+                "dictation recognizer availability and Ask-Muse notification state. No Muse API or deep-link scheme " +
+                "is assumed or invented: deep links use only the owner's template, resolved package-pinned. " +
                 "Explicit command.museStatus grant only.",
             emptyMap(), readOnly = true,
         ),
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_MUSE_OPEN, "frecency_muse_open",
-            "Open Muse (launch), or share text to Muse's exported SEND handler / PROCESS_TEXT handler when one exists, " +
-                "falling back to a plain launch with the fallback reported. Requires the Muse bridge enabled on the phone. " +
-                "Explicit command.museOpen grant only; scripts need commandMuse.",
+            "Open Muse: launch; shareText/processText to Muse's exported handlers when one exists; deepLink expands the " +
+                "owner-configured template (bridgesUpdate muse{deepLinkTemplate}) with chatId/text and resolves it " +
+                "package-pinned to Muse only; dictate starts the system speech recognizer and hands the transcript to " +
+                "Muse; askNotification posts Frecency's Ask-Muse notification (type/dictate/open actions). Every " +
+                "unavailable surface falls back to a plain launch or reports why, never a claimed success. Requires " +
+                "the Muse bridge enabled on the phone. Explicit command.museOpen grant only; scripts need commandMuse.",
             mapOf(
-                "action" to enumeration("launch", "shareText", "processText"),
+                "action" to enumeration(
+                    "launch", "shareText", "processText",
+                    "deepLink", "dictate", "askNotification",
+                ),
                 "text" to text(8192),
+                "chatId" to text(128),
             ),
             setOf("action"), readOnly = false, mainThread = true,
         ),
@@ -194,17 +203,20 @@ internal object DikcizBridgeCommands {
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_SHORTCUT_PIN, "frecency_shortcut_pin",
             "Pin or unpin one app shortcut for this launcher via LauncherApps.pinShortcuts (shortcut-host permission " +
-                "required). Pinned state is Android state; the catalogue reports it. Explicit command.shortcutPin grant only.",
+                "required). Pinned state is Android state; the catalogue reports it. placeTile=true (with pinned=true) " +
+                "also places a pinned-shortcut home tile on the selected page (deduped; first free cell) that launches " +
+                "the shortcut, falling back to the app with a toast if it disappears. Explicit command.shortcutPin grant only.",
             mapOf(
                 "packageName" to text(255),
                 "shortcutId" to text(256),
                 "pinned" to bool(true),
+                "placeTile" to bool(false),
             ),
             setOf("packageName", "shortcutId"), readOnly = false,
         ),
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_OWN_SHORTCUTS_PUBLISH, "frecency_own_shortcuts_publish",
-            "Publish Frecency's own dynamic shortcuts (closed kinds: home, drawer, askMuse, shareInbox, bridges) or clear " +
+            "Publish Frecency's own dynamic shortcuts (closed kinds: home, drawer, askMuse, askMuseVoice, askMuseType, shareInbox, bridges) or clear " +
                 "them with an empty list. Owner-only and non-delegable. Shortcut intents carry only the closed kind; no " +
                 "caller text or arbitrary component can ride a published shortcut.",
             mapOf(
@@ -220,6 +232,7 @@ internal object DikcizBridgeCommands {
                                         "kind",
                                         enumeration(
                                             "home", "drawer", "askMuse",
+                                            "askMuseVoice", "askMuseType",
                                             "shareInbox", "bridges",
                                         ),
                                     )
@@ -302,11 +315,46 @@ internal object DikcizBridgeCommands {
             DikcizBridges.TYPE_TASKER_RUN -> validateTaskerRun(request)
             DikcizBridges.TYPE_MUSE_OPEN -> {
                 val action = request.getString("action")
-                if (action != "launch" && request.optString("text").isEmpty()) {
-                    DikcizNativeCommands.invalid("$action requires text")
-                }
-                if (action == "launch" && request.has("text")) {
-                    DikcizNativeCommands.invalid("launch does not accept text")
+                val textValue = request.optString("text")
+                val chatId = request.optString("chatId")
+                when (action) {
+                    "shareText", "processText" -> {
+                        if (textValue.isEmpty()) {
+                            DikcizNativeCommands.invalid(
+                                "$action requires text",
+                            )
+                        }
+                        if (chatId.isNotEmpty()) {
+                            DikcizNativeCommands.invalid(
+                                "chatId applies to deepLink only",
+                            )
+                        }
+                    }
+                    "deepLink" -> {
+                        if (chatId.isEmpty() && textValue.isEmpty()) {
+                            DikcizNativeCommands.invalid(
+                                "deepLink requires chatId and/or text",
+                            )
+                        }
+                        if (chatId.isNotEmpty()) {
+                            DikcizMuseIntegration.chatIdError(chatId)
+                                ?.let {
+                                    DikcizNativeCommands.invalid(it)
+                                }
+                        }
+                    }
+                    "launch", "dictate", "askNotification" -> {
+                        if (textValue.isNotEmpty() ||
+                            chatId.isNotEmpty()
+                        ) {
+                            DikcizNativeCommands.invalid(
+                                "$action does not accept text/chatId",
+                            )
+                        }
+                    }
+                    else -> DikcizNativeCommands.invalid(
+                        "unknown museOpen action",
+                    )
                 }
             }
             DikcizBridges.TYPE_APP_SHORTCUTS ->
@@ -726,7 +774,14 @@ internal object DikcizBridgeCommands {
                     .put("inboundAccepted", DikcizBridgeCounters.inboundAccepted.get())
                     .put("inboundRejected", DikcizBridgeCounters.inboundRejected.get()),
             )
-            .put("muse", bridgeJson(context, DikcizBridges.BRIDGE_MUSE, state))
+            .put(
+                "muse",
+                bridgeJson(context, DikcizBridges.BRIDGE_MUSE, state)
+                    .put(
+                        "deepLinkTemplate",
+                        state.museDeepLinkTemplate ?: JSONObject.NULL,
+                    ),
+            )
             .put(
                 "share",
                 bridgeJson(context, DikcizBridges.BRIDGE_SHARE, state)
@@ -949,6 +1004,24 @@ internal object DikcizBridgeCommands {
                     )
                 }
             }
+            patch.optJSONObject("muse")?.let { section ->
+                if (section.has("deepLinkTemplate")) {
+                    val template =
+                        section.optString("deepLinkTemplate")
+                            .ifEmpty { null }
+                    template?.let { value ->
+                        DikcizMuseIntegration.templateError(value)
+                            ?.let { error ->
+                                throw DikcizAutomationRequestException(
+                                    "validation_failed", error,
+                                )
+                            }
+                    }
+                    updated = updated.copy(
+                        museDeepLinkTemplate = template,
+                    )
+                }
+            }
             patch.optJSONObject("share")?.let { section ->
                 if (section.has("destinations")) {
                     val destinations = DikcizBridges.objectList(
@@ -1058,7 +1131,9 @@ internal object DikcizBridgeCommands {
                 "enabled", "inboundEnabled", "allowedTasks",
                 "rotateSecret", "revokePluginMappings",
             )
-            DikcizBridges.BRIDGE_MUSE -> setOf("enabled")
+            DikcizBridges.BRIDGE_MUSE -> setOf(
+                "enabled", "deepLinkTemplate",
+            )
             else -> setOf(
                 "enabled", "destinations", "autoForwardTextDestinationId",
             )
@@ -1549,9 +1624,71 @@ internal object DikcizBridgeCommands {
                 ),
             )
             .put(
-                "deepLinks",
-                "not_assumed",
+                "viewHandlers",
+                JSONArray(
+                    museViewHandlers(context)
+                        .map { it.flattenToString() },
+                ),
             )
+            .put(
+                "deepLinkConfigured",
+                state.museDeepLinkTemplate != null,
+            )
+            .put(
+                "deepLinks",
+                if (state.museDeepLinkTemplate != null) {
+                    "owner_template_package_pinned"
+                } else {
+                    "not_configured"
+                },
+            )
+            .put(
+                "dictationAvailable",
+                dictationAvailable(context),
+            )
+            .put(
+                "askNotificationPosted",
+                askNotificationActive(context),
+            )
+    }
+
+    /** Exported VIEW handlers in the Muse package (no data). */
+    internal fun museViewHandlers(
+        context: Context,
+    ): List<ComponentName> {
+        val intent = Intent(Intent.ACTION_VIEW)
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+            .setPackage(DikcizBridges.MUSE_PACKAGE)
+        return runCatching {
+            context.packageManager.queryIntentActivities(intent, 0)
+                .filter { it.activityInfo.exported }
+                .map {
+                    ComponentName(
+                        it.activityInfo.packageName, it.activityInfo.name,
+                    )
+                }
+        }.getOrDefault(emptyList())
+    }
+
+    internal fun dictationAvailable(context: Context): Boolean {
+        val intent = Intent(
+            android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH,
+        )
+        return runCatching {
+            context.packageManager.queryIntentActivities(intent, 0)
+                .isNotEmpty()
+        }.getOrDefault(false)
+    }
+
+    private fun askNotificationActive(context: Context): Boolean {
+        val manager = context.getSystemService(
+            android.app.NotificationManager::class.java,
+        ) ?: return false
+        return runCatching {
+            manager.activeNotifications.any {
+                it.id == DikcizNotificationIds.ASK_MUSE
+            }
+        }.getOrDefault(false)
     }
 
     /** Shared Muse open path for commands, cards, search, share. */
@@ -1561,6 +1698,7 @@ internal object DikcizBridgeCommands {
         text: String?,
         requireBridge: Boolean,
         actor: DikcizActor?,
+        chatId: String? = null,
     ): JSONObject {
         if (requireBridge) {
             DikcizBridges.requireBridge(actor, DikcizBridges.BRIDGE_MUSE)
@@ -1571,6 +1709,52 @@ internal object DikcizBridgeCommands {
                 "bridge_target_unavailable",
                 "Muse is not visible or not installed",
             )
+        if (action == "deepLink") {
+            return openMuseDeepLink(
+                context, launch, text, chatId,
+            )
+        }
+        if (action == "dictate") {
+            if (!dictationAvailable(context)) {
+                startActivity(context, launch)
+                return JSONObject()
+                    .put("state", "launched")
+                    .put("action", "launch")
+                    .put("fallback", true)
+                    .put("reason", "no_speech_recognizer")
+            }
+            startActivity(
+                context,
+                Intent(context, DikcizDictationActivity::class.java),
+            )
+            return JSONObject()
+                .put("state", "dictation_started")
+                .put("action", "dictate")
+                .put("fallback", false)
+                .put(
+                    "note",
+                    "Transcript goes to Muse's SEND handler; " +
+                        "Frecency stores nothing.",
+                )
+        }
+        if (action == "askNotification") {
+            val posted = DikcizAskMuse.post(context)
+            return JSONObject()
+                .put(
+                    "state",
+                    if (posted) "posted" else "not_posted",
+                )
+                .put("action", "askNotification")
+                .put("fallback", false)
+                .apply {
+                    if (!posted) {
+                        put(
+                            "reason",
+                            "notification_permission_or_channel_off",
+                        )
+                    }
+                }
+        }
         if (action == "launch" || text.isNullOrEmpty()) {
             startActivity(context, launch)
             return JSONObject()
@@ -1613,6 +1797,66 @@ internal object DikcizBridgeCommands {
             .put("textDigest", DikcizBridges.sha256Hex(text))
     }
 
+    /**
+     * Chat deep link via the owner template, resolved
+     * package-pinned to Muse. No template, an unexpandable
+     * template, or no exported Muse handler for the expanded
+     * URI all fall back to a plain launch, reported as such.
+     * The expanded URI itself is never returned (it can carry
+     * the chat id); only its digest.
+     */
+    private fun openMuseDeepLink(
+        context: Context,
+        launch: Intent,
+        text: String?,
+        chatId: String?,
+    ): JSONObject {
+        fun fallback(reason: String): JSONObject {
+            startActivity(context, launch)
+            return JSONObject()
+                .put("state", "launched")
+                .put("action", "launch")
+                .put("fallback", true)
+                .put("reason", reason)
+        }
+        val template = DikcizBridges.state().museDeepLinkTemplate
+            ?: return fallback("deep_link_not_configured")
+        val expanded = DikcizMuseIntegration.expand(
+            template, chatId, text,
+        ) ?: return fallback("deep_link_template_unexpandable")
+        val uri = runCatching { Uri.parse(expanded) }.getOrNull()
+            ?: return fallback("deep_link_uri_invalid")
+        val intent = Intent(Intent.ACTION_VIEW, uri)
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+            .setPackage(DikcizBridges.MUSE_PACKAGE)
+        val handler = runCatching {
+            context.packageManager.queryIntentActivities(intent, 0)
+                .filter { it.activityInfo.exported }
+                .firstOrNull()
+        }.getOrNull() ?: return fallback(
+            "no_exported_view_handler_for_deep_link_in_muse_package",
+        )
+        intent.setComponent(
+            ComponentName(
+                handler.activityInfo.packageName,
+                handler.activityInfo.name,
+            ),
+        )
+        startActivity(context, intent)
+        return JSONObject()
+            .put("state", "submitted")
+            .put("action", "deepLink")
+            .put(
+                "component",
+                ComponentName(
+                    handler.activityInfo.packageName,
+                    handler.activityInfo.name,
+                ).flattenToString(),
+            )
+            .put("fallback", false)
+            .put("uriDigest", DikcizBridges.sha256Hex(expanded))
+    }
+
     private fun museOpen(
         context: Context,
         request: JSONObject,
@@ -1623,6 +1867,7 @@ internal object DikcizBridgeCommands {
         request.optString("text").ifEmpty { null },
         requireBridge = true,
         actor = actor,
+        chatId = request.optString("chatId").ifEmpty { null },
     )
 
     private fun startActivity(context: Context, intent: Intent) {
@@ -1963,12 +2208,127 @@ internal object DikcizBridgeCommands {
                 "Shortcut pin failed: " + exception.javaClass.simpleName,
             )
         }
-        return JSONObject()
+        val result = JSONObject()
             .put("state", if (pinned) "pinned" else "unpinned")
             .put("packageName", packageName)
             .put("shortcutId", shortcutId)
             .put("pinnedShortcutIds", JSONArray(pinnedIds.sorted()))
             .put("targetEnabled", target.isEnabled)
+        if (pinned && request.optBoolean("placeTile", false)) {
+            result.put(
+                "tile",
+                placeShortcutTile(context, target, actor),
+            )
+        }
+        return result
+    }
+
+    /**
+     * Place (or find) the pinned-shortcut home tile for
+     * [target] on the selected page. Deduped by
+     * package+shortcutId; first free cell via the grid engine;
+     * a full/locked page reports tile_not_placed, never a
+     * silent overwrite.
+     */
+    private fun placeShortcutTile(
+        context: Context,
+        target: ShortcutInfo,
+        actor: DikcizActor?,
+    ): JSONObject {
+        val store = HomeConfigStore(context)
+        return store.withConfigurationLock {
+            val configuration = store.loadOrCreate()
+            val existing = configuration.pages.firstNotNullOfOrNull { page ->
+                page.widgets.filterIsInstance<AppHomeWidget>()
+                    .firstOrNull { widget ->
+                        widget.shortcutId == target.id &&
+                            dikcizPackageOfComponent(widget.component) ==
+                            target.`package`
+                    }?.let { page.id to it }
+            }
+            if (existing != null) {
+                return@withConfigurationLock JSONObject()
+                    .put("state", "already_placed")
+                    .put("pageId", existing.first)
+                    .put("widgetId", existing.second.id)
+            }
+            val page = configuration.selectedPage()
+                ?: configuration.pages.firstOrNull()
+                ?: return@withConfigurationLock JSONObject()
+                    .put("state", "tile_not_placed")
+                    .put("reason", "no_page")
+            if (page.locked ||
+                page.widgets.size >=
+                configuration.limits.maxWidgetsPerPage
+            ) {
+                return@withConfigurationLock JSONObject()
+                    .put("state", "tile_not_placed")
+                    .put("reason", "page_locked_or_full")
+                    .put("pageId", page.id)
+            }
+            val placement = DikcizGridLayoutEngine.place(
+                configuration.nativeGrid,
+                page.occupiedCells(),
+                null,
+            )
+            val cell = (placement as? DikcizGridPlacement.Placed)
+                ?.rectangle
+                ?: return@withConfigurationLock JSONObject()
+                    .put("state", "tile_not_placed")
+                    .put("reason", "page_full")
+                    .put("pageId", page.id)
+            val label = target.shortLabel?.toString()?.trim()
+                ?.ifEmpty { null }
+                ?: target.longLabel?.toString()?.trim()
+                    ?.ifEmpty { null }
+                ?: target.id
+            val title = label
+                .take(configuration.limits.maxTitleCharacters)
+            val component = target.activity?.flattenToShortString()
+                ?: context.packageManager
+                    .getLaunchIntentForPackage(target.`package`)
+                    ?.component?.flattenToShortString()
+                ?: return@withConfigurationLock JSONObject()
+                    .put("state", "tile_not_placed")
+                    .put("reason", "no_launch_component")
+            val widgetId = "shortcut-" +
+                DikcizBridges.sha256Hex(
+                    target.`package` + "/" + target.id,
+                ).take(12)
+            val tile = AppHomeWidget(
+                id = widgetId,
+                title = title,
+                component = component,
+                shortcutId = target.id,
+                displayStyle = AppWidgetDisplayStyle.IconWithLabel,
+                enabled = true,
+                cell = cell,
+            )
+            val next = configuration.replacePage(page.id) {
+                it.copy(widgets = it.widgets + tile)
+            }
+            val effective = actor?.effective
+            store.save(
+                next,
+                DikcizUndoContext(
+                    actorLabel = effective?.id ?: "shortcutPin",
+                    actorKind = when (effective?.kind) {
+                        DikcizActorKind.OwnerUi -> "ownerUi"
+                        DikcizActorKind.OwnerToken -> "ownerToken"
+                        DikcizActorKind.ScopedToken -> "scopedToken"
+                        else -> "ownerUi"
+                    },
+                    commandType = DikcizBridges.TYPE_SHORTCUT_PIN,
+                    summary = "place shortcut tile $title",
+                    owner = effective?.isOwner == true,
+                ),
+            )
+            JSONObject()
+                .put("state", "placed")
+                .put("pageId", page.id)
+                .put("widgetId", widgetId)
+                .put("title", title)
+        }
     }
 
     private fun ownShortcutsPublish(

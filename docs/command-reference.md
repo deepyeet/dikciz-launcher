@@ -10,7 +10,7 @@ parent: "Remote control"
 
 <!-- Regenerate with make frecency-command-docs from captured tools/list discovery. -->
 
-This reference contains 189 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 190 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -31,6 +31,7 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`agentCardsList`](#frecency_agent_cards_list) | [`frecency_agent_cards_list`](#frecency_agent_cards_list) |
 | [`agentCardsPolicy`](#frecency_agent_cards_policy) | [`frecency_agent_cards_policy`](#frecency_agent_cards_policy) |
 | [`appAction`](#frecency_app_action) | [`frecency_app_action`](#frecency_app_action) |
+| [`appArchive`](#frecency_app_archive) | [`frecency_app_archive`](#frecency_app_archive) |
 | [`appCatalogue`](#frecency_app_catalogue) | [`frecency_app_catalogue`](#frecency_app_catalogue) |
 | [`appIcon`](#frecency_app_icon) | [`frecency_app_icon`](#frecency_app_icon) |
 | [`appShortcuts`](#frecency_app_shortcuts) | [`frecency_app_shortcuts`](#frecency_app_shortcuts) |
@@ -1046,6 +1047,79 @@ WebView invocation: `await frecency.command("appAction", fields)`. Headless Java
   "required": [
     "action",
     "component"
+  ],
+  "type": "object"
+}
+```
+
+## frecency_app_archive
+
+Launcher-level app archive (freeze) beyond the hide list, and unused-app detection. action=list: archived apps with archivedAt and Android-archive state. action=archive/unarchive: move one package in/out of the archive; archived apps leave every Frecency surface (drawer/search/dock/groups/catalogue/snapshot/notifications/shortcuts) and frecency ranking. This is NOT an Android freeze: without root/device-owner Frecency cannot stop or disable another app, and the app stays launchable outside Frecency. requestAndroidArchive=true additionally asks Android's archive API (API 35+, installer-of-record only); the result reports requested/failed, never verified. action=unused: surfacing only, candidates not used in unusedDays (default 60) with reasons; nothing is archived automatically, and without usage access only install age is used and reported. Hidden/archived packages are excluded for actors without hidden authority. Explicit command.appArchive grant only; archive/unarchive need the launcher.frecency cell (commandFrecency for scripts).
+
+Ordinary command: `appArchive`. [Token scope definitions](token-permissions.md#apparchive). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await frecency.command("appArchive", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "appArchive"}))`. Lua: set `request.type = "appArchive"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["list", "archive", "unarchive", "unused"], "maxLength": 16} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `limit` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
+| `offset` | No | `integer` | `0` | See the complete schema below. {"maximum": 1000000, "minimum": 0} |
+| `packageName` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
+| `requestAndroidArchive` | No | `boolean` | `false` | See the complete schema below. |
+| `unusedDays` | No | `integer` | `60` | See the complete schema below. {"maximum": 365, "minimum": 7} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "action": {
+      "enum": [
+        "list",
+        "archive",
+        "unarchive",
+        "unused"
+      ],
+      "maxLength": 16,
+      "type": "string"
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "offset": {
+      "default": 0,
+      "maximum": 1000000,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "packageName": {
+      "maxLength": 255,
+      "type": "string"
+    },
+    "requestAndroidArchive": {
+      "default": false,
+      "type": "boolean"
+    },
+    "unusedDays": {
+      "default": 60,
+      "maximum": 365,
+      "minimum": 7,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "action"
   ],
   "type": "object"
 }
@@ -5118,7 +5192,7 @@ WebView invocation: `await frecency.command("longPress", fields)`. Headless Java
 
 ## frecency_muse_open
 
-Open Muse (launch), or share text to Muse's exported SEND handler / PROCESS_TEXT handler when one exists, falling back to a plain launch with the fallback reported. Requires the Muse bridge enabled on the phone. Explicit command.museOpen grant only; scripts need commandMuse.
+Open Muse: launch; shareText/processText to Muse's exported handlers when one exists; deepLink expands the owner-configured template (bridgesUpdate muse{deepLinkTemplate}) with chatId/text and resolves it package-pinned to Muse only; dictate starts the system speech recognizer and hands the transcript to Muse; askNotification posts Frecency's Ask-Muse notification (type/dictate/open actions). Every unavailable surface falls back to a plain launch or reports why, never a claimed success. Requires the Muse bridge enabled on the phone. Explicit command.museOpen grant only; scripts need commandMuse.
 
 Ordinary command: `museOpen`. [Token scope definitions](token-permissions.md#museopen). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -5126,7 +5200,7 @@ WebView invocation: `await frecency.command("museOpen", fields)`. Headless JavaS
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["launch", "shareText", "processText"], "maxLength": 64} |
+| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["launch", "shareText", "processText", "deepLink", "dictate", "askNotification"], "maxLength": 64} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
 | `text` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 8192} |
 
@@ -5140,7 +5214,10 @@ WebView invocation: `await frecency.command("museOpen", fields)`. Headless JavaS
       "enum": [
         "launch",
         "shareText",
-        "processText"
+        "processText",
+        "deepLink",
+        "dictate",
+        "askNotification"
       ],
       "maxLength": 64,
       "type": "string"
@@ -5164,7 +5241,7 @@ WebView invocation: `await frecency.command("museOpen", fields)`. Headless JavaS
 
 ## frecency_muse_status
 
-Muse app presence as verified at runtime: installed, version, launchable, exported SEND/PROCESS_TEXT handlers in the Muse package, bridge enabled. No Muse API is assumed; deep links are not invented. Explicit command.museStatus grant only.
+Muse app presence as verified at runtime: installed, version, launchable, exported SEND/PROCESS_TEXT/VIEW handlers in the Muse package, bridge enabled, whether an owner-configured chat deep-link template is set, dictation recognizer availability and Ask-Muse notification state. No Muse API or deep-link scheme is assumed or invented: deep links use only the owner's template, resolved package-pinned. Explicit command.museStatus grant only.
 
 Ordinary command: `museStatus`. [Token scope definitions](token-permissions.md#musestatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
