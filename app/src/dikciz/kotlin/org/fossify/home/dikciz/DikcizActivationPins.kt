@@ -36,6 +36,18 @@ import org.json.JSONObject
  * Copying bundled source and subscribing to notification content is not
  * grandfathered. Owner scripts, rules, widgets and custom apps are
  * inactive after the T1a upgrade until explicit owner activation.
+ *
+ * Bundled-source drift: a placed widget is a copy, so when an APK
+ * update changes a bundled package's source the copy no longer equals
+ * the shipped asset and used to deactivate as a never-pinned "new"
+ * unit (agenda/clock after the consent-card source update).
+ * [BUNDLED_SOURCE_HASHES] therefore also carries the source hash of
+ * every bundled package version ever shipped, so an unedited copy of
+ * any shipped version stays grandfathered; only an owner edit (or a
+ * content subscription) deactivates it. When a bundled package source
+ * changes, add its new hash here in the same commit — the unit test
+ * fails until the current asset hashes are listed, and the old hash
+ * stays listed for already-placed copies.
  * Corrupt pin storage fails closed for owner content. A downgrade
  * ignores pins (residual risk, documented); re-upgrade pins still match
  * unchanged units, and units changed while downgraded are inactive.
@@ -52,6 +64,66 @@ internal object DikcizActivationPins {
         // data access still needs per-widget consent).
         "agenda", "contacts-quick", "frecency-apps",
         "device-status", "clock-alarm",
+    )
+    /**
+     * SHA-256 of html + NUL + css + NUL + javascript (UTF-8) for
+     * every bundled widget-library package version ever shipped,
+     * grouped by package. See the drift note above.
+     */
+    internal val BUNDLED_SOURCE_HASHES = setOf(
+        // app-launcher
+        "6582434bf9dd587a7dc09f23182acde8c493cfd110e1094724c2a1d4c88c2590",
+        "d0f1e87bb8df16648413ba18cea11f77534ca22309e7ad37464fe25a4e9b9e8d",
+        // home-dashboard
+        "30158b8c84006d9b4749462871dd6f651c81f7c9691a64311726b9cfbcd5f8d6",
+        "40b66f768b359c9ed8ebde7ff1a27be1c689b199d242337d84bdfbe4f83bdd73",
+        "4785de480725250c0b257fb4865ba5839da65996ffb165112e8f37785ae1dc69",
+        // most-used-apps
+        "0221528efbcd93647cb733382bc46ba9dd4cd2b933caff6bfc27cbd70b6ced50",
+        "25c97d71fc10bdb1108d5bca77076358904ac9fc79ba79961bea238f140d23c3",
+        "6f3775d74263ef71eb2ea00ad8c048b8374d54454907be57cf7f71e0f0283451",
+        "97d735b31b44fbc48264d565795e950332fed011013e23b7168aee996b9b09cd",
+        "b01318407c699aaf161a86e0b42aa75899cddfd67cd056497057c01b01d7bd82",
+        // command-deck
+        "93523061067c7ae206bba52f63e0f81e1f4f499cfe7b15a727f1726628a999ec",
+        "9cc92bb015d6cf1130022a9691af67561d0f1456350cd3e8f3d595963fba2ea4",
+        // quick-apps
+        "7434a5fcb01a78b8b8c4da9e907386a2fc544db5c1ef1dae37f66ec09dcc9755",
+        "846514efcff62eae9ffae54e5aaec1d3934633426895ed98f4f9334a9eb924bf",
+        "f340686a19dcd7f76eab1959455d3849a9ebd71a0c56dc6341bd4cf7aad1af0c",
+        // quick-note
+        "746bf064d7b480c049faeb923424fcaec14d5f225797e682406581d3b4a8b588",
+        // brightness
+        "0b15424d39f7217cfe578f9a9ec98cca1222f9a7b5fd55cdc3ef3ac3fe0181ea",
+        "93541e76d2e9c05a40488678bf9656ba743122741e82f0a7e3f2642ba285f436",
+        // lock-screen
+        "ace9643c41c4e55dc70ae89fd96477eef147b0769fca0c627d17962114505732",
+        "e86e89d2dccde84339e0dab47c2b1da92dc38cbd4393066c7e235ee3ec1503bd",
+        // notifications-important
+        "958eab89b09048828e01c6ce755b907ce8bd1239d8fb1fde7cee0773195d9543",
+        "b350d666671568e8954709bb2d7fb954c837a12d0ec51f1799964d39117e61e2",
+        // agenda
+        "2b91abfaca0f9af4deec2fed2c22dea196651aad6b72e9f0e1b3b609f8d4e0b9",
+        "4a5821220d4411c560355ae3cfd7807dad0a53e2590155fd4e5f578499767a18",
+        "4ed9ad49908434d8a9b6dee52ed47591743e910a927a0fdd0ceb66e799e803d8",
+        "dce573bd08eee6e1c2072e7e89bc8d75cfeb7bd20dfe033a17c89b7288bbbe54",
+        // contacts-quick
+        "0b36d353e503c07e81281c0f6d23edf7cf451f53dea6b622fa4fb6307bc1ba66",
+        "4feb5bbdef0a189d4fae1789e647cf15753f1924baa69a7f9ceef3d5654095b3",
+        // frecency-apps
+        "21b4d63559ae227de12185a1e1afbe249fde410b00fc9518f0d5e9525aaf049f",
+        "2a97dc647dce5e35ad5034224a6382012f46c02c93d72c4357d420f797b04709",
+        "b7cb250aaacf8cb1ccdb4ce1df4780ad71a08f171d3e9db096e23d22036913aa",
+        // device-status
+        "299696586c886c4950f55c3edab214b70771deb730f10edfd92d0bd93446d546",
+        "517b6b46568e811cabdfbb9c4547063f3885688ef588b0d7557fa7184d026c91",
+        "94795a03a67154ef72405b78b85d07f3b837b6d92c2049e0fca3287c38f92a32",
+        "c1744a61aed10a41940aac057a8dc2c87b964be79e22134bd711ea6461cb571a",
+        "f7a7adf123c89c0990f6dede55c69dc7c021fdfa56e3c67629392ce905e5a8f3",
+        // clock-alarm
+        "49d196ad4b6e94e3c09bc4b28c10a8f02ddce4e46f77d4c837eb721c792c9799",
+        "56197878b55545400e0339787dc0ac21d7795ffa1e91ce579eda4e0078df7f2c",
+        "c2c867c3e3dad2b052258409d6783010bea82aff5a5b0e4b3f9ad92c97f5c48c",
     )
     private const val VERSION = 2
     private const val LEGACY_VERSION = 1
@@ -347,10 +419,21 @@ internal object DikcizActivationPins {
         return pins(context)[unit.key]?.hash == unit.hash
     }
 
+    /** Source hash keying [BUNDLED_SOURCE_HASHES]. */
+    internal fun bundledSourceHash(
+        html: String,
+        css: String,
+        javascript: String,
+    ): String = DikcizCanonicalJson.sha256Hex(
+        (html + "\u0000" + css + "\u0000" + javascript)
+            .toByteArray(StandardCharsets.UTF_8),
+    )
+
     /**
      * Bundled grandfathering: source still equals an APK-shipped package
-     * and subscriptions carry no content authority (empty, or
-     * packageChanged metadata only, as in the bundled starter).
+     * (current asset, or any shipped version by hash) and subscriptions
+     * carry no content authority (empty, or packageChanged metadata
+     * only, as in the bundled starter).
      */
     fun isBundledWidget(context: Context, widget: HtmlHomeWidget): Boolean {
         if (widget.eventSubscriptions.any {
@@ -358,6 +441,11 @@ internal object DikcizActivationPins {
             }
         ) {
             return false
+        }
+        if (bundledSourceHash(widget.html, widget.css, widget.javascript) in
+            BUNDLED_SOURCE_HASHES
+        ) {
+            return true
         }
         for (packageId in BUNDLED_PACKAGE_IDS) {
             val html = assetText(context, "widget-library/$packageId/index.html") ?: continue

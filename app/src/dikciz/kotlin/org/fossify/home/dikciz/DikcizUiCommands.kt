@@ -9,6 +9,7 @@ internal object DikcizUiCommands {
     private val SURFACES = setOf(
         "settings:rules", "settings:backups", "settings:companion",
         "settings:operations", "settings:resources", "operations:tools",
+        "home:widget-activation",
     )
 
     fun execute(owner: String, type: String, fields: JSONObject): JSONObject {

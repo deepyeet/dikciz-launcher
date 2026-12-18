@@ -209,6 +209,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private val providerAutomationViews = mutableMapOf<String, ProviderAutomationView>()
     private val pendingHtmlContentFits = mutableSetOf<String>()
     private val recoveringHtmlWidgetIDs = mutableSetOf<String>()
+    // Activation cards dismissed with "Not now", keyed by unit
+    // key + current hash so a changed unit asks again.
+    private val dismissedActivationCards = mutableSetOf<String>()
     private var providerAutomationRenderTokenSequence = INITIAL_PROVIDER_AUTOMATION_RENDER_TOKEN
     private var activeTheme: DikcizTheme? = null
 
@@ -6383,15 +6386,81 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val page = pageBeingBuilt ?: configuration.selectedPage() ?: return
         if (!DikcizActivationPins.isWidgetActive(applicationContext, widget)) {
             // Inactive owner content is preserved but its JavaScript never
-            // runs until an owner re-activation save.
+            // runs until owner activation. Show the native Activate /
+            // Not now card instead of dead text; "Not now" falls back
+            // to the plain inactive label for this unit hash.
+            val detail = DikcizActivationPins
+                .inactiveUnitDetails(applicationContext, configuration)
+                .firstOrNull {
+                    it.key == DikcizActivationPins.widgetKey(widget.id)
+                }
+            val request = detail?.let {
+                DikcizActivationPrompt.Request(
+                    widgetId = widget.id,
+                    widgetTitle = widget.title,
+                    change = it.change,
+                    changedComponents = it.changedComponents,
+                    currentHash = it.currentHash,
+                )
+            }
+            if (request == null ||
+                request.dismissalKey in dismissedActivationCards
+            ) {
+                container.addView(
+                    android.widget.TextView(this).apply {
+                        text = widget.title +
+                            "\nInactive until re-activated by the owner"
+                        gravity = android.view.Gravity.CENTER
+                        isLongClickable = true
+                        setOnLongClickListener {
+                            showHtmlWidgetActions(page.id, widget.id)
+                            true
+                        }
+                    },
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                    ),
+                )
+                return
+            }
             container.addView(
-                android.widget.TextView(this).apply {
-                    text = widget.title + "\nInactive until re-activated by the owner"
-                    gravity = android.view.Gravity.CENTER
-                },
+                DikcizActivationPrompt.createCard(
+                    activity = this,
+                    request = request,
+                    shownAtUptimeMilliseconds =
+                        android.os.SystemClock.uptimeMillis(),
+                    onActivate = {
+                        if (!isFinishing && !isDestroyed) {
+                            DikcizActivationPrompt.showConfirmation(
+                                activity = this,
+                                request = request,
+                                worker = { runnable ->
+                                    lifecycleExecutor.execute(runnable)
+                                },
+                                postToMain = { runnable ->
+                                    mainHandler.post(runnable)
+                                },
+                                onActivated = {
+                                    // Re-render starts the widget;
+                                    // a data widget then raises
+                                    // the consent card chain.
+                                    renderConfiguration()
+                                },
+                            )
+                        }
+                    },
+                    onDismiss = {
+                        dismissedActivationCards.add(request.dismissalKey)
+                        renderConfiguration()
+                    },
+                    onLongClick = {
+                        showHtmlWidgetActions(page.id, widget.id)
+                    },
+                ),
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
                 ),
             )
             return

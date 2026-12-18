@@ -125,7 +125,7 @@ internal object DikcizDataConsentPrompt {
      * single space, then cap the result so a long title cannot
      * push the data description or the buttons off the card.
      */
-    private fun displayTitle(widgetTitle: String): String {
+    internal fun displayTitle(widgetTitle: String): String {
         val collapsed = widgetTitle
             .map { char ->
                 if (char.isWhitespace() || char.isISOControl() ||
@@ -275,6 +275,33 @@ internal object DikcizDataConsentPrompt {
         onAllow: () -> Unit,
         onDismiss: () -> Unit,
         onLongClick: () -> Unit,
+    ): View = createPromptCard(
+        context = context,
+        message = overlayMessage(request.widgetTitle, request.kind),
+        primaryText = "Allow",
+        primaryDescription =
+            "Allow access to ${dataDescription(request.kind)}",
+        shownAtUptimeMilliseconds = shownAtUptimeMilliseconds,
+        onPrimary = onAllow,
+        onDismiss = onDismiss,
+        onLongClick = onLongClick,
+    )
+
+    /**
+     * Shared native prompt card: plain message, one armed
+     * primary button and Not now. Used by the consent overlay
+     * and the activation card so both keep identical real-touch
+     * arming and long-press forwarding.
+     */
+    internal fun createPromptCard(
+        context: Context,
+        message: String,
+        primaryText: String,
+        primaryDescription: String,
+        shownAtUptimeMilliseconds: Long,
+        onPrimary: () -> Unit,
+        onDismiss: () -> Unit,
+        onLongClick: () -> Unit,
     ): View {
         val density = context.resources.displayMetrics.density
         fun dp(value: Int): Int = (value * density).toInt()
@@ -295,7 +322,7 @@ internal object DikcizDataConsentPrompt {
         }
         card.addView(
             TextView(context).apply {
-                text = overlayMessage(request.widgetTitle, request.kind)
+                text = message
                 contentDescription = text
                 setTextColor(Color.WHITE)
                 textSize = 14f
@@ -315,12 +342,11 @@ internal object DikcizDataConsentPrompt {
         )
         row.addView(
             Button(context).apply {
-                text = "Allow"
-                contentDescription =
-                    "Allow access to ${dataDescription(request.kind)}"
+                text = primaryText
+                contentDescription = primaryDescription
                 minHeight = dp(48)
-                armRealOwnerTouch(shownAtUptimeMilliseconds) {
-                    onAllow()
+                armRealOwnerTouch(shownAtUptimeMilliseconds, primaryText) {
+                    onPrimary()
                 }
             },
         )
@@ -375,8 +401,9 @@ internal object DikcizDataConsentPrompt {
      * button in DikcizHomeActivity; an unarmed click is ignored
      * with a hint instead of failing silently.
      */
-    private fun Button.armRealOwnerTouch(
+    internal fun Button.armRealOwnerTouch(
         shownAtUptimeMilliseconds: Long,
+        label: String = "Allow",
         action: () -> Unit,
     ) {
         var armedDownTime = -1L
@@ -426,7 +453,7 @@ internal object DikcizDataConsentPrompt {
             ) {
                 Toast.makeText(
                     context,
-                    "Tap Allow again to confirm",
+                    "Tap $label again to confirm",
                     Toast.LENGTH_SHORT,
                 ).show()
                 return@setOnClickListener
