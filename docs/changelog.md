@@ -7,7 +7,7 @@ nav_order: 10
 
 # Changelog
 
-## Unreleased
+## [0.50.10] - 2026-12-18
 
 ### Changed
 
