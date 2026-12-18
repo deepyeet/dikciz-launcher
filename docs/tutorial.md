@@ -12,7 +12,7 @@ Start with the APK and a home screen you can take apart. You'll edit a widget, w
 
 The examples inspect state and use a local custom-event pipeline. Messaging, calls, recordings and device changes have separate opt-in exercises. Exact accepted fields belong to the installed tool schemas and the [command reference](command-reference.md).
 
-Screenshots use a private Android emulator. The starter, native menus, custom apps, templates and command-result illustrations were captured from the current development build. The populated starter uses a configured London location, live weather, sample calendar entries and an emulator recording. Command-result screens use a temporary HTML inspector to display actual API responses. Click an image for the full capture.
+Screenshots use a private Android emulator. The starter, native menus, templates and command-result illustrations were captured from the current development build. The populated starter uses a configured London location, live weather, sample calendar entries and an emulator recording. Command-result screens use a temporary HTML inspector to display actual API responses. Click an image for the full capture.
 
 For menus, forms and recovery dialogs, use [Screens and guided workflows](screens.md). It includes app Recents, bundle editing, conversation management, provider/model setup, access tokens, backups and companion forms.
 
@@ -156,10 +156,10 @@ Listener configuration lives in `control/ports.json` under the public home. Vali
 From a checkout on the controlling computer, load the password into `DIKCIZ_REMOTE_BEARER_TOKEN` through your secret environment. Keep it outside tracked files and command arguments. Replace `phone.example` below with the reachable phone address.
 
 ```bash
-python3 scripts/dikciz-control.py websocket controlStatus --host phone.example --port 19001 --pretty
-python3 scripts/dikciz-control.py http deviceInfo --host phone.example --port 19002 --pretty
-python3 scripts/dikciz-control.py mcp-tools --host phone.example --port 19002 --pretty
-python3 scripts/dikciz-control.py mcp frecency_snapshot --host phone.example --port 19002 --pretty
+python3 scripts/frecency-control.py websocket controlStatus --host phone.example --port 19001 --pretty
+python3 scripts/frecency-control.py http deviceInfo --host phone.example --port 19002 --pretty
+python3 scripts/frecency-control.py mcp-tools --host phone.example --port 19002 --pretty
+python3 scripts/frecency-control.py mcp frecency_snapshot --host phone.example --port 19002 --pretty
 ```
 
 | Entrypoint | Address | Use |
@@ -292,9 +292,9 @@ The generic SDK bridge covers exact public classes and signatures from a pinned 
 After the network checks, discover a battery overload and read it:
 
 ```bash
-python3 scripts/dikciz-control.py http androidApiDiscover --host phone.example --port 19002 --pretty \
+python3 scripts/frecency-control.py http androidApiDiscover --host phone.example --port 19002 --pretty \
   --arguments '{"className":"android.os.BatteryManager","query":"getIntProperty"}'
-python3 scripts/dikciz-control.py http androidApiRead --host phone.example --port 19002 --pretty \
+python3 scripts/frecency-control.py http androidApiRead --host phone.example --port 19002 --pretty \
   --arguments '{"className":"android.os.BatteryManager","member":"getIntProperty(int)","target":"service:batterymanager","arguments":[4]}'
 ```
 
@@ -388,7 +388,6 @@ These captures show the bundled documents as separate WebViews. The starter abov
 
 Use Settings, Activity & resources to inspect callers, failures and resource measurements. Pause a script, HTML widget or event rule there. Create an encrypted backup, preview its counts and confirm the exact archive before replacing home, apps and assistant instructions. Imported pending or claimed app timers require review and explicit re-arming. See [the guide](backups.md).
 
-## Companion workflows
 
 
 

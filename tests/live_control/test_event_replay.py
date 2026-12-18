@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import *
 from .test_native_data import PROTOCOLS, native_call
-from .test_capability_expansion import wait_native_control
+from .test_native_data import wait_native_control
 
 
 def emit_replay(websocket_control, name, index, padding=""):

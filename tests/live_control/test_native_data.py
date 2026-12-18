@@ -14,7 +14,7 @@ PHONE_MIME = "vnd.android.cursor.item/phone_v2"
 # T8: read-only restoration; no WRITE_CONTACTS is declared.
 CONTACT_PERMISSIONS = ("android.permission.READ_CONTACTS",)
 CALENDAR_PERMISSIONS = ("android.permission.READ_CALENDAR",)
-CLIENT = load_script("dikciz_native_client", "scripts/dikciz-control.py")
+CLIENT = load_script("dikciz_native_client", "scripts/frecency-control.py")
 PHONE = "4085550100"
 
 
@@ -22,7 +22,7 @@ def native_call(protocol, command, arguments=None, error=None, allowed_errors=No
     port = AUTOMATION_PORT if protocol == "websocket" else MCP_PORT
     operation = TOOLS[command] if protocol == "mcp" else command
     completed = subprocess.run(
-        ["python3", str(LAB_ROOT / "scripts/dikciz-control.py"), protocol, operation,
+        ["python3", str(LAB_ROOT / "scripts/frecency-control.py"), protocol, operation,
          "--host", AUTOMATION_HOST, "--port", str(port), "--arguments", json.dumps(arguments or {}),
          "--log-file", "/tmp/dikciz-native-client.log"], capture_output=True, text=True, timeout=45,
     )
@@ -38,6 +38,21 @@ def native_call(protocol, command, arguments=None, error=None, allowed_errors=No
         return detail
     assert completed.returncode == 0, (completed.stdout, completed.stderr)
     return response["structuredContent" if protocol == "mcp" else "result"]
+
+CONTROL_RECOVERY_SECONDS = 30
+CONTROL_RECOVERY_INTERVAL_SECONDS = 0.25
+
+
+def wait_native_control(protocol):
+    """Wait for the native command plane to answer again after a restart."""
+    deadline = time.monotonic() + CONTROL_RECOVERY_SECONDS
+    while True:
+        try:
+            return native_call(protocol, "nativeDataStatus")
+        except (AssertionError, json.JSONDecodeError, subprocess.TimeoutExpired) as exception:
+            if time.monotonic() >= deadline:
+                raise AssertionError("Native control did not recover after permission restart") from exception
+            time.sleep(CONTROL_RECOVERY_INTERVAL_SECONDS)
 
 
 def grant_permissions(permissions):

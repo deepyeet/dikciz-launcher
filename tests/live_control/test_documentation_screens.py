@@ -8,7 +8,6 @@ import pytest
 from . import *
 from . import test_user_guide_capture as guide
 from .test_operations_ux import settings, tap
-from .test_custom_apps import app_factory, open_app_manager
 from .test_remote_tokens import token_owner, create, bearer
 from .test_native_data import native_call, grant_permissions
 from .ui import direct_tap, wait_for_physical_text_bounds, wait_for_physical_description_bounds, physical_nodes, node_bounds
@@ -58,28 +57,6 @@ def reveal_form_field(label, minimum_height=150, match_text=False):
         time.sleep(.3)
     raise AssertionError("Form field did not become physically visible: " + label)
 
-def test_documentation_screens_companion_forms(websocket_control):
-    settings(websocket_control)
-    tap(websocket_control, "settings:companion")
-    tap(websocket_control, "companion:tab:places")
-    tap(websocket_control, "companion:fence:new")
-    capture("place-editor")
-    tap(websocket_control, "companion:back")
-    tap(websocket_control, "companion:tab:devices")
-    tap(websocket_control, "companion:connection:new")
-    for kind in ("rfcomm", "gatt", "usb", "nfc"):
-        tap(websocket_control, "companion:choice:kind")
-        text(kind)
-        capture("connection-" + kind)
-    tap(websocket_control, "companion:back")
-    tap(websocket_control, "companion:tab:wi-fi")
-    tap(websocket_control, "companion:wifi:new")
-    capture("wifi-editor")
-    tap(websocket_control, "companion:choice:security")
-    text("wpa2")
-    capture("wifi-password")
-    tap(websocket_control, "companion:close")
-
 
 def test_documentation_screens_backup_preview(websocket_control):
     settings(websocket_control)
@@ -104,25 +81,6 @@ def test_documentation_screens_backup_preview(websocket_control):
     capture("backup-preview")
     back()
 
-
-def test_documentation_screens_app_management(websocket_control, app_factory):
-    identifier, _ = app_factory()
-    open_app_manager(websocket_control)
-    tap(websocket_control, "custom-app:" + identifier + ":more")
-    tap(websocket_control, "custom-app:" + identifier + ":remove")
-    wait_for_snapshot_node(websocket_control, "custom-app:confirm")
-    capture("app-remove")
-    text("Cancel")
-    tap(websocket_control, "custom-app:import")
-    capture("app-import")
-    text("Cancel")
-    tap(websocket_control, "custom-app:new")
-    capture("app-create")
-    tap(websocket_control, "custom-app:editor:file")
-    capture("app-file-picker")
-    back()
-    tap(websocket_control, "custom-app:editor:cancel")
-    tap(websocket_control, "custom-app:close")
 
 
 def test_documentation_screens_reset_confirmation(websocket_control):
@@ -152,20 +110,6 @@ def capture_android_approval(websocket_control):
     capture("wifi-approval")
     text("Cancel")
 
-
-def test_documentation_screens_sos_countdown(websocket_control):
-    restore_system_home()
-    grant_permissions(("android.permission.POST_NOTIFICATIONS", "android.permission.SEND_SMS", "android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"))
-    device_command("appops set " + DIKCIZ_DEBUG_PACKAGE + " SYSTEM_ALERT_WINDOW allow")
-    native_call("http", "sosPlanSave", {"contacts": [{"address": "5550101"}], "graceSeconds": 300, "maximumUpdates": 1})
-    try:
-        native_call("http", "sosControl", {"action": "trigger", "confirm": True})
-        wait_for_physical_text_bounds("SOS MESSAGE PENDING")
-        capture("sos-countdown")
-    finally:
-        native_call("http", "sosControl", {"action": "cancel"})
-    state = native_call("http", "sosStatus")
-    assert not state["run"]["receipts"]
 
 
 def capture_widget_details(websocket_control):
@@ -258,46 +202,6 @@ def capture_operation_details(websocket_control):
     back()
 
 
-def test_documentation_screens_recorded_route(websocket_control):
-    grant_permissions(("android.permission.POST_NOTIFICATIONS", "android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"))
-    restore_system_home()
-    run_device_operation("emulator-geo-fix", EMULATOR_GEO_LATITUDE="51.5074", EMULATOR_GEO_LONGITUDE="-0.1278")
-    route = native_call("http", "journeyControl", {"action":"start", "title":"Example walk", "sampleIntervalMilliseconds":1000})
-    identifier = route["id"]
-    fence = None
-    try:
-        for latitude, longitude in (("51.5074", "-0.1278"), ("51.5079", "-0.1272"), ("51.5084", "-0.1266")):
-            run_device_operation("emulator-geo-fix", EMULATOR_GEO_LATITUDE=latitude, EMULATOR_GEO_LONGITUDE=longitude)
-            time.sleep(2)
-        deadline = time.monotonic() + 20
-        while time.monotonic() < deadline:
-            observed = native_call("http", "journeyRead", {"id":identifier, "limit":20})
-            if observed["total"] >= 2 and observed["journey"]["distanceMeters"] > 0:
-                break
-            time.sleep(.5)
-        assert observed["total"] >= 2 and observed["journey"]["distanceMeters"] > 0, observed
-        native_call("http", "journeyControl", {"action":"stop", "id":identifier})
-        settings(websocket_control)
-        tap(websocket_control, "settings:companion")
-        tap(websocket_control, "companion:tab:trips")
-        wait_for_snapshot_node(websocket_control, "companion:trip:read:" + identifier)
-        capture("companion-trips")
-        tap(websocket_control, "companion:trip:read:" + identifier)
-        capture("route-preview")
-        tap(websocket_control, "companion:back")
-        fence = native_call("http", "geofenceSave", {"title":"Example meeting point", "latitude":51.5074, "longitude":-.1278, "radiusMeters":250, "enabled":False})["id"]
-        tap(websocket_control, "companion:tab:places")
-        wait_for_snapshot_node(websocket_control, "companion:fence:" + fence)
-        capture("companion-places")
-        tap(websocket_control, "companion:fence:" + fence)
-        capture("place-editor-saved")
-        tap(websocket_control, "companion:close")
-    finally:
-        native_call("http", "journeyControl", {"action":"stop", "id":identifier})
-        native_call("http", "journeyDelete", {"id":identifier, "confirm":True})
-        if fence:
-            native_call("http", "geofenceDelete", {"id":fence})
-
 
 def test_documentation_screens_script_archive(websocket_control):
     settings(websocket_control)
@@ -334,10 +238,6 @@ def test_documentation_screens_script_archive(websocket_control):
     assert any(item["id"] == identifier for item in current["scripts"])
     guide.reset_to_starter_home()
 
-
-def test_documentation_screens_voice_saved(websocket_control):
-    from .test_custom_apps import test_custom_apps_voice_note_stops_when_ui_closes
-    test_custom_apps_voice_note_stops_when_ui_closes(websocket_control)
 
 
 def capture_scan(websocket_control):

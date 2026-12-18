@@ -17,14 +17,13 @@ This is the reference for the injected WebView API and the separate headless Jav
 - [Home and widget helpers](#home-and-widget-helpers)
 - [Current widget](#current-widget)
 - [Item state and files](#item-state-and-files)
-- [Custom app interfaces](#custom-app-interfaces)
 - [Events](#events)
 - [Background JavaScript](#background-javascript)
 - [Errors, timeouts and authority](#errors-timeouts-and-authority)
 
 ## Runtime and readiness
 
-HTML widgets and custom app interfaces run in Android WebView. They have ordinary browser DOM, CSS, JavaScript and browser timers. The bridge becomes available after the `frecency-ready` window event. Register listeners immediately when the document loads; send commands from the ready callback. `dikciz.version` is the bridge API version, currently 4, rather than the APK version.
+HTML widgets run in Android WebView. They have ordinary browser DOM, CSS, JavaScript and browser timers. The bridge becomes available after the `frecency-ready` window event. Register listeners immediately when the document loads; send commands from the ready callback. `dikciz.version` is the bridge API version, currently 4, rather than the APK version.
 
 ```javascript
 window.addEventListener("frecency-ready", async () => {
@@ -80,9 +79,8 @@ A widget address is `<horizontal>H<vertical>V-<widget-id>`, such as `1H1V-exampl
 
 | Member | Return | Meaning |
 | --- | --- | --- |
-| `selfWidget.id` | String | Stable widget or custom app identity. |
+| `selfWidget.id` | String | Stable widget identity. |
 | `selfWidget.title`, `selfWidget.type`, `selfWidget.enabled` | String, string, Boolean | Injected page-widget title, widget type and enabled flag. These snapshot fields are not persistence setters. App-local hosts omit page-widget metadata. |
-| `selfWidget.appId` | String or absent | App-local identity in a custom app WebView. Absent in ordinary page widgets. |
 | `selfWidget.page`, `selfWidget.address`, `selfWidget.cell`, `selfWidget.pages` | Injected context | `page` is a page document with its address, ID, title, position and widgets; `address` is the full widget address; `cell` is the grid rectangle; `pages` is the page map. Custom app hosts supply their own context. |
 | `selfWidget.storagePath` | String | Native instance storage root. Use this supplied value rather than constructing a path from a title. |
 | `selfWidget.state` | JSON object | Latest state delivered to this document. Treat it as observed state and persist through helpers. |
@@ -90,7 +88,7 @@ A widget address is `<horizontal>H<vertical>V-<widget-id>`, such as `1H1V-exampl
 | `selfWidget.visible` | Boolean | Native observed visibility. Also consider `document.hidden` when polling. |
 | `selfWidget.get()` | `Promise<widgetGet result>` | Fresh saved record. |
 | `selfWidget.patch(values)` | `Promise<automationDispatch result>` | Patch this wrapper using the supported widget fields. |
-| `selfWidget.patchState(values)` | `Promise<automationDispatch result>` | Dispatch `patchState`. Page widgets replace their state object; custom apps merge top-level keys. Explicit null stays a saved null. |
+| `selfWidget.patchState(values)` | `Promise<automationDispatch result>` | Dispatch `patchState`. Page widgets replace their state object. Explicit null stays a saved null. |
 | `selfWidget.patchDom(selector, values)` | `Promise<automationDispatch result>` | Patch the rendered document's matching DOM nodes. |
 | `selfWidget.item(id)` | Frozen item helper | Select an instance-local item state/file namespace. This creates a helper, not a separate runtime or preset. |
 | `selfWidget.itemFor(element)` | Frozen item helper | Use the nearest ancestor with `data-dikciz-item-id`. Throws if there is no valid item ID. |
@@ -114,14 +112,6 @@ Widgets keep their complete HTML/CSS/JS package. Item helpers are optional names
 Item IDs start with an ASCII letter/digit and contain up to 80 ASCII letters, digits, underscores, dots or hyphens. File basenames have the same character set and a 120-character limit. A basename cannot contain `/`. Use `patchState` for `state.json`; `writeFile` rejects that reserved name. These helpers select a location; trusted document code can independently call the broader phone file APIs.
 
 Instance storage belongs to the exact page/widget identity. Independent copies have separate state. Removing the owning widget removes its state and instance files. See [configuration and instance storage](configuration.md).
-
-## Custom app interfaces
-
-Custom app WebViews receive the same bridge object, with an app-local command host. `selfWidget.id`/`appId` identify the app, `state` is its delivered state, `address` is the app ID and `storagePath` ends in `/apps/<app-id>/files`. Page/cell metadata is absent. Page-address helpers such as `selfWidget.get`, `patch`, `patchDom` and item helpers are page-widget operations; their presence on the shared object does not make an app ID a valid widget address. Use `customAppRead`, `customAppState` and ordinary file commands for the app's own data.
-
-`selfWidget.patchState` works for app-local state and merges top-level keys. App-local `dispatch` without an explicit HTML `sourceWidgetAddress` accepts exactly one `patchState` action. Other page-action helpers, including `emitEvent`, require a real HTML source widget or an app backend that returns `emitEvent`. Use `frecency.command("customAppEvent", {event: "example.clicked", payload: {}})` to invoke the app backend. The host fills omitted `appId` for app-local read/state/event/schedule/alert commands. Their complete schemas are in the command reference.
-
-
 
 ## Events
 

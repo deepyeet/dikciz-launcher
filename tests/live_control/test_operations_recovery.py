@@ -7,7 +7,7 @@ import pytest
 from . import *
 from .test_native_data import PROTOCOLS, native_call
 from .test_event_replay import emit_replay, await_replay
-from .test_capability_expansion import wait_native_control
+from .test_native_data import wait_native_control
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)

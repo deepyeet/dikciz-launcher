@@ -12,7 +12,7 @@ from . import *
 from . import test_remote_bearer_auth as AUTH
 
 
-CLIENT = load_script("dikciz_stream_client", "scripts/dikciz-control.py")
+CLIENT = load_script("dikciz_stream_client", "scripts/frecency-control.py")
 PROTOCOLS = ("websocket", "mcp", "http")
 START = "shellStream"
 STOP = "shellStreamStop"
@@ -356,7 +356,7 @@ def test_shell_streaming_production_client_raw_bytes(websocket_control, protocol
     args = client_arguments(protocol)
     command = TOOL_START if protocol == "mcp" else START
     completed = subprocess.run([
-        "python3", str(LAB_ROOT / "scripts/dikciz-control.py"), protocol, command,
+        "python3", str(LAB_ROOT / "scripts/frecency-control.py"), protocol, command,
         "--host", args.host, "--port", str(args.port), "--stream-raw",
         "--arguments", json.dumps({"command": "head -c 131073 /dev/zero", "root": False}),
         "--log-file", "/tmp/dikciz-stream-cli.log",

@@ -2,7 +2,7 @@
 
 from . import *
 from .test_native_data import PROTOCOLS, native_call, grant_permissions
-from .test_capability_expansion import wait_native_control
+from .test_native_data import wait_native_control
 
 
 def wait_vibration(active):

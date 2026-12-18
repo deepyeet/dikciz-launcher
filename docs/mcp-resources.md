@@ -30,9 +30,9 @@ SIM reads have a dedicated [numbers and permissions guide](https://github.com/ps
 Run from a checkout so companion modules are available. Replace `phone.example` and the port with the phone's actual endpoint. The client reads bearer credentials from `DIKCIZ_REMOTE_BEARER_TOKEN`.
 
 ```bash
-python3 scripts/dikciz-control.py mcp-resources --host phone.example --port 19002 --pretty
-python3 scripts/dikciz-control.py mcp-read frecency://docs/index --host phone.example --port 19002 --pretty
-python3 scripts/dikciz-control.py mcp-read frecency://docs/recipes/event-setup --host phone.example --port 19002 --pretty
+python3 scripts/frecency-control.py mcp-resources --host phone.example --port 19002 --pretty
+python3 scripts/frecency-control.py mcp-read frecency://docs/index --host phone.example --port 19002 --pretty
+python3 scripts/frecency-control.py mcp-read frecency://docs/recipes/event-setup --host phone.example --port 19002 --pretty
 ```
 
 Pass the returned `nextCursor` to `mcp-resources --cursor '<returned-cursor>'` for another page. Each CLI operation manages its own connection. The supplied client uses modern stateless requests; legacy clients initialize and close negotiated sessions.
@@ -47,12 +47,8 @@ These are MCP resource methods. Search and full-text reads also have shared HTTP
 
 Speech recognition and hardware controls have separate focused guides. Read `frecency://docs/guides/speech` for recognition modes and cancellation, or `frecency://docs/guides/hardware-controls` for torch, vibration, settings and device inventories.
 
-The [public SDK resource](https://github.com/psyb0t/dikciz-launcher/blob/main/app/src/dikciz/assets/mcp/guides/android-sdk.md) covers exact signatures, typed values, callbacks, runtime restrictions and both read-only enforcement layers.
-
 ## Operations and recovery guides
 
-Short resources frecency://docs/guides/operations, frecency://docs/guides/backups and frecency://docs/guides/visual-streams cover activity, visual rules, encrypted restore, image/speech replay and recorded-file transcription. See [the guide](operations.md).
-
-The [companion index](https://github.com/psyb0t/dikciz-launcher/blob/main/app/src/dikciz/assets/mcp/guides/companion.md) links eight focused sections for safety/journeys, device connections, image recognition, health, Wi-Fi, routines and APK sets.
+Short resources frecency://docs/guides/operations and frecency://docs/guides/backups cover activity and encrypted restore. See [the guide](operations.md).
 
 The [developer manual resource](https://github.com/psyb0t/dikciz-launcher/blob/main/app/src/dikciz/assets/mcp/guides/developer-manual.md), at `frecency://docs/guides/developer-manual`, explains how to retrieve the complete JavaScript, Lua, command and token references as bounded searchable sections.

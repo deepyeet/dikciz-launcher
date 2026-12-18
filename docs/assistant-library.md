@@ -89,7 +89,7 @@ Rules are Markdown documents. Optional front matter, including `paths`, is passe
 paths: [apps/**]
 ---
 
-When changing a custom app, preserve its state and files unless the owner
+When changing a widget, preserve its state and files unless the owner
 explicitly requested their removal. Verify the saved app after editing it.
 ```
 
@@ -119,13 +119,11 @@ The manager lists skills, agents and rules with enabled, disabled, invalid and b
 
 | Guide | Purpose |
 | --- | --- |
-| `dikciz-write-skill` | Select a narrow trigger, write a procedure and optional references, validate and verify its installation. |
-| `dikciz-write-agent` | Write a named prompt, exact tool restrictions and read-only settings for external harnesses. |
-| `dikciz-write-rule` | Place persistent owner preferences in the right scope without duplicating existing instructions. |
-| `dikciz-debug-automation` | Follow causal history, inspect retained events and simulate a current handler. |
-| `dikciz-write-widget` | Create and verify an HTML widget on a specific page. |
-| `dikciz-write-script` | Validate a Lua or JavaScript handler against fixture events and verify its saved state. |
-| `dikciz-write-app` | Install or edit a custom app with a web UI and background handler. |
+| `frecency-write-skill` | Select a narrow trigger, write a procedure and optional references, validate and verify its installation. |
+| `frecency-write-agent` | Write a named prompt, exact tool restrictions and read-only settings for external harnesses. |
+| `frecency-debug-automation` | Follow causal history, inspect retained events and simulate a current handler. |
+| `frecency-write-widget` | Create and verify an HTML widget on a specific page. |
+| `frecency-write-script` | Validate a Lua or JavaScript handler against fixture events and verify its saved state. |
 
 The bundled guides cannot grant access. The assistant still needs writable access to save instructions. Read-only mode hides the management tool and immediately rejects a forged call. Remote tokens use separate inspect/read/validate/manage operation grants from installed discovery.
 

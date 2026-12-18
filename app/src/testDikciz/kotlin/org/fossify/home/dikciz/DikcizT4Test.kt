@@ -12,8 +12,8 @@ import org.junit.Before
 
 /**
  * T4 launcher depth II: gestures, search providers, layout
- * profiles, context modes, DND mapping, grants (G1) and feed
- * epochs. Pure-logic only.
+ * profiles, DND mapping, grants (G1) and feed epochs.
+ * Pure-logic only. (Context modes were removed in 0.53.)
  */
 class DikcizT4Test {
     @Before
@@ -22,6 +22,33 @@ class DikcizT4Test {
         // Application.onCreate, tests install the empty document.
         DikcizPolicy.installForTest(DikcizPolicy.emptyDocument())
     }
+
+    private fun page(id: String, column: Int = 0, row: Int = 0) =
+        HomePage(id, id, PagePosition(column, row), emptyList())
+
+    private fun configuration(
+        pages: List<HomePage> = listOf(page("home"), page("work", 1)),
+        profiles: DikcizProfilesConfiguration =
+            DikcizProfilesConfiguration(),
+    ) = HomeConfiguration(
+        version = 1,
+        limits = DikcizLimits(
+            maxConfigBytes = 1_000_000, maxComponentCharacters = 512,
+            maxHtmlWidgetDocumentBytes = 262_144,
+            maxHtmlWidgetsPerPage = 8, maxIdentifierCharacters = 64,
+            maxPages = 16, maxTextCharacters = 4096,
+            maxTitleCharacters = 128, maxWidgetsPerPage = 64,
+        ),
+        logging = DikcizLoggingConfiguration(
+            DikcizLogLevel.Info, 7, 16 * 1024 * 1024,
+        ),
+        rootNamespaces = JSONObject(),
+        launcherNamespaces = JSONObject(),
+        pages = pages,
+        homePageID = pages.first().id,
+        selectedPageID = pages.first().id,
+        profiles = profiles,
+    )
 
     // ---- gestures ---------------------------------------------------
 

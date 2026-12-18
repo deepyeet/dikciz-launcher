@@ -123,11 +123,16 @@ internal class DikcizMcpResources(
         const val INSTRUCTIONS = "Read frecency://docs/index for short task guides and recipes. Search tasks with frecency_search_query, collection docs or tools. Read exact returned resource URIs or use frecency_search_read for full sections. Search returns installed tool schemas. resources/list remains a browsable guide catalog."
         private const val URI_PREFIX = "frecency://docs/"
 
-        // Resources are listed as frecency://; dikciz:// URIs from
-        // pre-0.53 clients and saved search results remain readable.
+        // Resources are listed as frecency://; every dikciz:// URI
+        // from pre-0.53 clients and saved search results remains
+        // readable -- docs, tools and files namespaces alike, not
+        // only dikciz://docs/.
         internal fun normalizeUri(uri: String): String =
-            if (uri.startsWith(LEGACY_URI_PREFIX)) URI_PREFIX + uri.removePrefix(LEGACY_URI_PREFIX) else uri
-        private const val LEGACY_URI_PREFIX = "dikciz://docs/"
+            if (uri.startsWith(LEGACY_URI_SCHEME)) {
+                CURRENT_URI_SCHEME + uri.removePrefix(LEGACY_URI_SCHEME)
+            } else uri
+        private const val LEGACY_URI_SCHEME = "dikciz://"
+        private const val CURRENT_URI_SCHEME = "frecency://"
         private const val ASSET_PREFIX = "mcp/"
         private const val MARKDOWN_EXTENSION = ".md"
         private const val MIME_TYPE_MARKDOWN = "text/markdown"

@@ -161,6 +161,7 @@ internal enum class DikcizAutomationActionCapability(
     // DATA_READ/DATA_WRITE are split by resource domain; granting a script
     // calendar reads never implies SMS reads, and no umbrella grant exists.
     CommandUiControl("commandUiControl"),
+    CommandDeviceControl("commandDeviceControl"),
     CommandAudit("commandAudit"),
     CommandWrapper("commandWrapper"),
     CommandAutomation("commandAutomation"),

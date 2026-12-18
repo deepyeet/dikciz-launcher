@@ -46,6 +46,9 @@ def test_mcp_interoperability_modern(websocket_control):
     assert body["result"]["ttlMs"] >= 0 and body["result"]["cacheScope"] == "private"
     status, _, body = rpc("tools/call", {"name": "dikciz_device_state", "arguments": {}})
     assert status == 200 and isinstance(body["result"]["structuredContent"]["screenInteractive"], bool)
+    status, _, body = rpc("resources/read", {"uri": "frecency://docs/index"})
+    assert status == 200 and body["result"]["contents"][0]["text"]
+    # Pre-0.53 dikciz:// URIs remain readable aliases.
     status, _, body = rpc("resources/read", {"uri": "dikciz://docs/index"})
     assert status == 200 and body["result"]["contents"][0]["text"]
     status, _, body = rpc("tools/list", {}, extra_headers={"Mcp-Method":"tools/call"})

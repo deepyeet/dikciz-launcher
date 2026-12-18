@@ -44,9 +44,9 @@ source, never proof), timeout, action_failed.
 Needs command.verifiedAction plus the inner command and
 postcondition read grants (notificationAbsent needs the
 notifications grant specifically). Input injection (tap, longPress,
-setText, scroll, accessibilityAction/Gesture/GlobalAction) is
-presence-gated on every path: denied while the keyguard is locked
-or the phone is in hand with high confidence.
+setText, scroll, accessibilityAction/Gesture/GlobalAction) has no
+presence/in-hand gate (removed in 0.53): grants, policy and
+phone-only gates decide, even in hand.
 
 ## Atomic layout batches
 

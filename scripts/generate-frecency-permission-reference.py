@@ -38,9 +38,9 @@ def render(document, discovery):
         "",
         "## Scope rules",
         "",
-        "Grants are additive alternatives. A broad grant is not narrowed by adding a narrower one. owner must be selected alone. command.<type> allows every accepted argument of that command. Suffixes such as .action.stat and .resource.sms require those exact explicit selector values. Combined resource/action suffixes require both. Other required parameters and validation still apply. Invalid direct calls fail before Android permission prompts or effects.",
+        "Grants are additive alternatives. A broad grant is not narrowed by adding a narrower one. owner must be selected alone. command.<type> allows every accepted argument of that command. Suffixes such as .action.stat and .resource.contacts require those exact explicit selector values. Combined resource/action suffixes require both. Other required parameters and validation still apply. Invalid direct calls fail before Android permission prompts or effects.",
         "",
-        "Operation scopes apply across the device, not to a particular file path, package, app ID, session or SDK member unless that operation explicitly enforces such ownership. Explicit launcher UI-action grants can reach Dikciz settings; ui.control remains restricted to other apps. File writes/moves/copies into watched source or configuration can reload executable code. Code/source installation, script/app invocation, generic SDK, shell, intents, configuration changes and credential administration can confer broad owner-equivalent authority. A camera-start grant does not imply image-stream-read or file-read access. Select related result/stop commands separately. Jobs additionally require the nested command's grants and enforce caller ownership of records.",
+        "Operation scopes apply across the device, not to a particular file path, package, app ID, session unless that operation explicitly enforces such ownership. Explicit launcher UI-action grants can reach Frecency settings; ui.control remains restricted to other apps. File writes/moves/copies into watched source or configuration can reload executable code. Script invocation, shell, intents, configuration changes and credential administration can confer broad owner-equivalent authority. Jobs additionally require the nested command's grants and enforce caller ownership of records.",
         "",
         "Basic device/control/authentication status, self access information and packaged documentation/tool search remain available to valid authenticated clients. These baseline tools do not grant phone mutations or owner search collections. Local owner bindings do not use a bearer token. Read-only actors independently reject mutations. Existing events.read receives the shared event feed; granting a journal command does not enable live WebSocket broadcasts.",
         "",
@@ -71,8 +71,8 @@ def render(document, discovery):
     ]
     operations = []
     covered = set()
-    for tool in sorted(tools, key=lambda value: value["_meta"]["dikciz"]["command"]):
-        metadata = tool["_meta"]["dikciz"]
+    for tool in sorted(tools, key=lambda value: (value["_meta"].get("frecency") or value["_meta"]["dikciz"])["command"]):
+        metadata = tool["_meta"].get("frecency") or tool["_meta"]["dikciz"]
         command = metadata["command"]
         scopes = metadata["operationGrants"]
         if not scopes or "command." + command not in identifiers:
@@ -122,7 +122,7 @@ def render(document, discovery):
 
 def main():
     specification = importlib.util.spec_from_file_location(
-        "permission_reference_logging", Path(__file__).with_name("dikciz-control.py")
+        "permission_reference_logging", Path(__file__).with_name("frecency-control.py")
     )
     module = importlib.util.module_from_spec(specification)
     specification.loader.exec_module(module)

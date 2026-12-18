@@ -43,10 +43,10 @@ def test_local_search_docs_and_installed_contracts(websocket_control, protocol):
     full = native_call(protocol, "searchRead", {"id": item["id"]})
     assert full["text"] and full["uri"] == item["uri"]
     from .test_mcp_resources import read_resource
-    assert read_resource(item["uri"].removeprefix("dikciz://docs/")) == full["text"]
+    assert read_resource(item["uri"].removeprefix("frecency://docs/")) == full["text"]
     library = query(protocol, "context output reserve", limit=20)
     public = next(row for row in library["items"] if row["id"].startswith("library/"))
-    assert read_resource(public["uri"].removeprefix("dikciz://docs/"))
+    assert read_resource(public["uri"].removeprefix("frecency://docs/"))
     tools = query(protocol, "dikciz_sim_list", "tools")
     assert tools["items"][0]["id"] == "dikciz_sim_list", tools
     contract = tools["items"][0]["tool"]

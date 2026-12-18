@@ -100,6 +100,108 @@
         tools:replace="android:name,android:icon,android:label,android:roundIcon,android:allowBackup,android:usesCleartextTraffic">
 
 
+        <!--
+            Frecency ships none of Fossify's screens. They run Fossify's own home,
+            settings and "fake version" check, so every entry point is removed and
+            the app icon opens the Frecency home instead.
+        -->
+        <activity android:name=".activities.SplashActivity" tools:node="remove" />
+        <activity android:name=".activities.SettingsActivity" tools:node="remove" />
+        <activity android:name=".activities.HiddenIconsActivity" tools:node="remove" />
+        <activity android:name="org.fossify.commons.activities.AboutActivity" tools:node="remove" />
+        <activity android:name="org.fossify.commons.activities.CustomizationActivity" tools:node="remove" />
+        <activity android:name="org.fossify.commons.activities.ContributorsActivity" tools:node="remove" />
+        <activity android:name="org.fossify.commons.activities.FAQActivity" tools:node="remove" />
+        <activity android:name="org.fossify.commons.activities.LicenseActivity" tools:node="remove" />
+        <activity android:name="org.fossify.commons.activities.ManageBlockedNumbersActivity" tools:node="remove" />
+        <activity android:name="org.fossify.commons.activities.DonationActivity" tools:node="remove" />
+        <activity android:name="org.fossify.commons.activities.AppLockActivity" tools:node="remove" />
+        <!-- Syncs Fossify's shared theme between Fossify apps. Frecency has its own themes. -->
+        <receiver android:name="org.fossify.commons.receivers.FossifyBroadcastReceiver" tools:node="remove" />
+        <activity-alias android:name=".activities.SplashActivity.Red" tools:node="remove" />
+        <activity-alias android:name=".activities.SplashActivity.Pink" tools:node="remove" />
+        <activity-alias android:name=".activities.SplashActivity.Purple" tools:node="remove" />
+        <activity-alias android:name=".activities.SplashActivity.Deep_purple" tools:node="remove" />
+        <activity-alias android:name=".activities.SplashActivity.Indigo" tools:node="remove" />
+        <activity-alias android:name=".activities.SplashActivity.Blue" tools:node="remove" />
+        <activity-alias android:name=".activities.SplashActivity.Light_blue" tools:node="remove" />
+        <activity-alias android:name=".activities.SplashActivity.Cyan" tools:node="remove" />
+        <activity-alias android:name=".activities.SplashActivity.Teal" tools:node="remove" />
+        <activity-alias android:name=".activities.SplashActivity.Green" tools:node="remove" />
+        <activity-alias android:name=".activities.SplashActivity.Light_green" tools:node="remove" />
+        <activity-alias android:name=".activities.SplashActivity.Lime" tools:node="remove" />
+        <activity-alias android:name=".activities.SplashActivity.Yellow" tools:node="remove" />
+        <activity-alias android:name=".activities.SplashActivity.Amber" tools:node="remove" />
+        <activity-alias android:name=".activities.SplashActivity.Orange" tools:node="remove" />
+        <activity-alias android:name=".activities.SplashActivity.Deep_orange" tools:node="remove" />
+        <activity-alias android:name=".activities.SplashActivity.Brown" tools:node="remove" />
+        <activity-alias android:name=".activities.SplashActivity.Blue_grey" tools:node="remove" />
+        <activity-alias android:name=".activities.SplashActivity.Grey_black" tools:node="remove" />
+
+
+        <activity
+            android:name=".dikciz.DikcizOperationsActivity"
+            android:exported="false"
+            android:label="Activity and resources"
+            android:theme="@style/LauncherTheme" />
+
+        <activity
+            android:name=".dikciz.DikcizDeviceAccessActivity"
+            android:alwaysRetainTaskState="true"
+            android:excludeFromRecents="false"
+            android:exported="false"
+            android:label="@string/dikciz_device_access_title"
+            android:launchMode="singleTop"
+            android:taskAffinity="${applicationId}.deviceAccess"
+            android:theme="@style/LauncherTheme" />
+
+        <activity
+
+            android:name=".dikciz.DikcizAutomationAlarmReceiver"
+            android:exported="false" />
+
+
+        <!-- Keepalive for the MCP/WebSocket control listeners, which live in
+             the home activity: without a foreground service the cached
+             launcher process is killed while other apps are foreground and
+             both listeners die with it. specialUse reuses the existing
+             FOREGROUND_SERVICE_SPECIAL_USE permission; no new permission. -->
+        <service
+            android:name=".dikciz.DikcizControlPlaneService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Owner-enabled local MCP and WebSocket control listeners for the launcher, kept reachable while other apps are foreground" />
+        </service>
+
+        <service
+            android:name=".dikciz.DikcizAutomationService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync|specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Owner-enabled programmable event subscriptions and native automation delivery with visible monitoring" />
+        </service>
+
+        <activity android:name=".activities.MainActivity" tools:node="remove" />
+
+        <activity
+            android:name=".dikciz.DikcizHomeActivity"
+            android:enableOnBackInvokedCallback="true"
+            android:clearTaskOnLaunch="true"
+            android:configChanges="orientation|keyboardHidden|screenSize|uiMode|density|fontScale|locale|layoutDirection|smallestScreenSize|screenLayout|colorMode|keyboard"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:theme="@style/DikcizHomeTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+
         <!-- The app-drawer icon. It opens the Frecency home, never a Fossify screen. -->
         <activity-alias
             android:name=".dikciz.DikcizLauncherEntry"

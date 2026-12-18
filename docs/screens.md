@@ -172,15 +172,11 @@ Open **Settings**, **Backup and restore**. Enter a passphrase of at least 12 cha
 <details>
 <summary>View the screens</summary>
 
-<p><a href="images/screens/companion-safety.png"><img src="images/screens/companion-safety.png" alt="Safety entry point" width="280"></a><br>Safety entry point.</p>
 
-<p><a href="images/screens/companion-places.png"><img src="images/screens/companion-places.png" alt="Saved places" width="280"></a><br>Saved places.</p>
 
 <p><a href="images/screens/place-editor.png"><img src="images/screens/place-editor.png" alt="Place coordinates, radius and dwell" width="280"></a><br>Place coordinates, radius and dwell.</p>
 
-<p><a href="images/screens/companion-trips.png"><img src="images/screens/companion-trips.png" alt="Recorded trips" width="280"></a><br>Recorded trips.</p>
 
-<p><a href="images/screens/companion-devices.png"><img src="images/screens/companion-devices.png" alt="Device connections" width="280"></a><br>Device connections.</p>
 
 <p><a href="images/screens/connection-rfcomm.png"><img src="images/screens/connection-rfcomm.png" alt="Bluetooth RFCOMM form" width="280"></a><br>Bluetooth RFCOMM form.</p>
 
@@ -190,11 +186,8 @@ Open **Settings**, **Backup and restore**. Enter a passphrase of at least 12 cha
 
 <p><a href="images/screens/connection-nfc.png"><img src="images/screens/connection-nfc.png" alt="NFC technology form" width="280"></a><br>NFC technology form.</p>
 
-<p><a href="images/screens/companion-scan.png"><img src="images/screens/companion-scan.png" alt="Image and document recognition" width="280"></a><br>Image and document recognition.</p>
 
-<p><a href="images/screens/companion-health.png"><img src="images/screens/companion-health.png" alt="Health Connect controls" width="280"></a><br>Health Connect controls.</p>
 
-<p><a href="images/screens/companion-wi-fi.png"><img src="images/screens/companion-wi-fi.png" alt="Wi-Fi controls" width="280"></a><br>Wi-Fi controls.</p>
 
 <p><a href="images/screens/wifi-editor.png"><img src="images/screens/wifi-editor.png" alt="Network configuration" width="280"></a><br>Network configuration.</p>
 

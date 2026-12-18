@@ -29,6 +29,38 @@ class DikcizMigration053Test {
     }
 
     @Test
+    fun storedTokenUnknownGrantsDroppedInertly() {
+        // A pre-0.53 token holding removed-feature grants must not
+        // invalidate the whole auth record: unknown grants drop,
+        // known grants survive.
+        val stored = DikcizRemotePolicy.storedPermissionSet(
+            JSONArray(
+                listOf(
+                    "launcher.read.v5", "command.smsSend",
+                    "command.customAppRead", "command.smsSend",
+                ),
+            ),
+        )
+        assertEquals(setOf("launcher.read.v5"), stored.kept)
+        assertEquals(
+            listOf("command.customAppRead", "command.smsSend"),
+            stored.dropped,
+        )
+        // Zero remaining grants is representable (caller forces
+        // the token disabled); owner plus unknown collapses to
+        // owner alone.
+        val zero = DikcizRemotePolicy.storedPermissionSet(
+            JSONArray(listOf("command.smsSend")),
+        )
+        assertTrue(zero.kept.isEmpty())
+        assertEquals(listOf("command.smsSend"), zero.dropped)
+        val owner = DikcizRemotePolicy.storedPermissionSet(
+            JSONArray(listOf("owner", "command.smsSend")),
+        )
+        assertEquals(setOf("owner"), owner.kept)
+    }
+
+    @Test
     fun legacyDataSurfaceDomainsAndSensorTriggersIgnored() {
         val state = DikcizDataSurface.parse(
             JSONObject()
@@ -109,5 +141,16 @@ class DikcizMigration053Test {
             "frecency://docs/index",
             DikcizMcpResources.normalizeUri("frecency://docs/index"),
         )
+        // Every legacy namespace aliases, not only docs.
+        for (legacy in listOf(
+            "dikciz://tools/frecency_home_get",
+            "dikciz://files/entry-1",
+            "dikciz://docs/library/command-reference/frecency_home_get",
+        )) {
+            assertEquals(
+                "frecency://" + legacy.removePrefix("dikciz://"),
+                DikcizMcpResources.normalizeUri(legacy),
+            )
+        }
     }
 }

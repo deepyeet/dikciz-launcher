@@ -604,7 +604,7 @@ internal object DikcizOperations {
                     .put("uniqueItems", true).put("items", text(MAXIMUM_UNIT_KEY)),
                 "expectedHashes" to JSONObject().put("type", "object")
                     .put("additionalProperties", text(MAXIMUM_UNIT_HASH)),
-                "target" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("script", "widget", "imageStream", "speechStream", "activation")))),
+                "target" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("script", "widget", "activation")))),
             readOnly = false),
         DikcizNativeCommands.Definition(TYPE_CANCEL, "frecency_activity_cancel",
             "Request best-effort thread interruption of one running activity. Does not roll back completed effects or prove Android stopped work. Poll activityRead. Requires the matching explicit operation grant for scoped remote clients.",

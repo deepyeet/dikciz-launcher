@@ -11,12 +11,12 @@ from . import test_remote_bearer_auth as AUTH
 from .test_custom_events import wait_for_widget_state_value
 
 
-CLIENT = load_script("dikciz_resource_client", "scripts/dikciz-control.py")
-RESOURCE_PREFIX = "dikciz://docs/"
+CLIENT = load_script("dikciz_resource_client", "scripts/frecency-control.py")
+RESOURCE_PREFIX = "frecency://docs/"
 INDEX_URI = RESOURCE_PREFIX + "index"
 PAGE_SIZE = 8
 SECTION_BYTES = 4096
-SECTION_COUNT = 73
+SECTION_COUNT = 43
 INVALID_PARAMS = -32602
 READ_METHOD = "resources/read"
 LIST_METHOD = "resources/list"
@@ -25,7 +25,7 @@ WAIT_SECONDS = 20
 SCRIPT_ID = "example-events"
 WIDGET_ID = "resource-event-widget"
 WIDGET_ADDRESS = "1H1V-" + WIDGET_ID
-CLI_PATH = LAB_ROOT / "scripts/dikciz-control.py"
+CLI_PATH = LAB_ROOT / "scripts/frecency-control.py"
 
 
 def client_arguments():
@@ -118,7 +118,7 @@ def test_mcp_resources_walk_all_pages_and_read_each_section(websocket_control):
     uris = {item["uri"] for item in descriptors}
     assert len(uris) == len(descriptors) == SECTION_COUNT
     assert descriptors[0]["uri"] == INDEX_URI
-    assert {RESOURCE_PREFIX + "guides/javascript", RESOURCE_PREFIX + "guides/custom-apps", RESOURCE_PREFIX + "guides/developer-manual", RESOURCE_PREFIX + "guides/assistant-manager", RESOURCE_PREFIX + "guides/automation-debugger"} <= uris
+    assert {RESOURCE_PREFIX + "guides/javascript", RESOURCE_PREFIX + "guides/developer-manual", RESOURCE_PREFIX + "guides/assistant-manager", RESOURCE_PREFIX + "guides/automation-debugger"} <= uris
     for descriptor in descriptors:
         assert descriptor["name"] and descriptor["title"] and descriptor["description"]
         text = read_resource(descriptor["name"])
@@ -126,7 +126,7 @@ def test_mcp_resources_walk_all_pages_and_read_each_section(websocket_control):
         assert 0 < size <= SECTION_BYTES
         assert descriptor["size"] == size
         assert descriptor["mimeType"] == "text/markdown"
-        assert set(re.findall(r"dikciz://docs/[a-z/-]+", text)) <= uris
+        assert set(re.findall(r"frecency://docs/[a-z/-]+", text)) <= uris
     assert CLIENT.call_mcp(client_arguments(), LIST_METHOD, {})["resources"] == descriptors[:PAGE_SIZE]
     if SECTION_COUNT % PAGE_SIZE == 0:
         terminal = CLIENT.call_mcp(client_arguments(), LIST_METHOD, {"cursor": "docs1:" + str(SECTION_COUNT)})
@@ -134,9 +134,9 @@ def test_mcp_resources_walk_all_pages_and_read_each_section(websocket_control):
     templates = CLIENT.call_mcp(client_arguments(), TEMPLATES_METHOD, {})
     assert templates["resultType"] == "complete" and templates["resourceTemplates"] == []
     assert templates["cacheScope"] == "private" and templates["ttlMs"] == 0
-    assert templates["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "dikciz"
+    assert templates["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "frecency"
     tools = CLIENT.call_mcp(client_arguments(), "tools/list", {})["tools"]
-    assert any(tool["name"] == "dikciz_control_status" for tool in tools)
+    assert any(tool["name"] == "frecency_control_status" for tool in tools)
     after = AUTOMATION.require_configuration(AUTOMATION.request(websocket_control, AUTOMATION.TYPE_CONFIG_GET))
     assert after == original
 

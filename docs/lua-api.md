@@ -101,7 +101,7 @@ The handler returns a shared result object with optional status and an action li
 
 Returned actions cover page selection, widget patches/state, DOM patches, app launch/actions, notifications, SMS, explicit intents, custom events, media controls, device controls and supported typed automation operations. The [typed action table](typed-actions.md) defines every action's fields and policy name; ordinary phone commands remain available independently through `context.request`.
 
-That complete returned-action list applies to standalone scripts. Custom app backends accept returned `patchState` and `emitEvent`; use `context.request` for their other phone effects. This distinction lets the same background interpreter serve both hosts without inventing app-local widget addresses.
+That complete returned-action list applies to standalone scripts. Use `context.request` for other phone effects. This distinction lets the same background interpreter serve both hosts without inventing app-local widget addresses.
 
 `patchState` merges top-level keys into the calling script/app state. `patchWidget` with a `state` field replaces the selected widget state. `patchDom` changes a currently rendered HTML document through its supported selector/patch contract. `emitEvent` publishes data for subscribers; it is not a function call or delivery receipt.
 

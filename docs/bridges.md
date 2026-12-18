@@ -21,7 +21,7 @@ Enabling a bridge bumps its dormant-grant epoch: scoped tokens
 created before enablement and script/rule holders are suspended
 (`bridge_grant_suspended`) until the owner reaffirms each holder
 on the phone. Suspension checks the whole delegation lineage:
-wrapping a suspended holder in a job, playbook, owner-tap surface
+wrapping a suspended holder in a job or owner-tap surface
 or pre-posted agent card does not launder it. Script/rule holders
 are enumerated by exact runtime id in `bridgesGet` (rules run
 as scripts, so a rule holder is `script:<id>`; legacy
@@ -36,7 +36,7 @@ Allowlist/destination edits are owner commands under
 compare-and-swap; enable/disable, Tasker secret rotation, plugin
 revocation, reaffirmation and reset are phone-only owner-UI acts
 (owner tokens and jobs are refused). All bridge commands are
-denied to HTML widgets and custom apps.
+denied to HTML widgets.
 
 ## Termux
 

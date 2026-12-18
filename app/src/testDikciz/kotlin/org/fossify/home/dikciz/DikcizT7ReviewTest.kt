@@ -209,8 +209,7 @@ class DikcizT7ReviewTest {
     @Test
     fun scriptHolderEnumerationCoversEveryFeatureGrant() {
         // Every script bucket a feature command accepts must be
-        // enumerated for dormant-holder reaffirmation; the media
-        // read bucket was missing.
+        // enumerated for dormant-holder reaffirmation.
         for ((feature, commands) in
             DikcizPrivilegedCommands.FEATURE_COMMANDS) {
             val enumerated =
@@ -226,10 +225,5 @@ class DikcizT7ReviewTest {
                 }
             }
         }
-        assertTrue(
-            "commandDataRead.media" in
-                DikcizPrivilegedCommands.FEATURE_SCRIPT_GRANTS
-                    .getValue(DikcizPrivileged.FEATURE_NOTIFICATION),
-        )
     }
 }

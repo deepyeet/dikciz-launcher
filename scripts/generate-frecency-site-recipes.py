@@ -25,20 +25,17 @@ GUIDES = {
     "shell": "shell-sessions",
 }
 DESCRIPTIONS = {
-    "contact-sms": "Find a contact's exact phone number, send one tracked SMS with an idempotency key and inspect the receipt without navigating another app.",
     "event-lua": "Use the complete Lua receiver for a two-event example that persists running state and emits a custom event for its HTML widget.",
     "event-setup": "Install and verify a two-input custom-event pipeline that updates saved Lua state and a visible HTML widget with explicit acknowledgements.",
     "event-widget": "Use the complete HTML receiver for a Lua event pipeline, including bridge readiness, saved state and rendered-text acknowledgement.",
     "html-item": "Inspect, edit or remove one saved HTML item inside its WebView without replacing the surrounding document or another widget.",
     "inspect-ui": "Inspect semantic UI state, choose stable element IDs, trigger an action and verify the resulting screen before continuing.",
-    "install-apk": "Upload an APK, request Android installation, inspect owner-confirmation state and verify that the intended package was installed.",
     "install-script": "Install a Lua script with its policy and event subscriptions while preserving existing phone configuration and checking execution results.",
     "install-widget": "Add an HTML widget through the shared APIs, preserve page configuration and verify its address, bridge readiness and saved state.",
     "launch-app": "Discover an Android app, launch its exact package or activity and inspect the observed foreground result instead of assuming success.",
     "listener": "Change the phone listener address and ports, reconnect at the intended private endpoint and verify the actual reported binding.",
     "restart": "Restart Frecency or hand control to a replacement package, then rediscover the listener and verify the running application version.",
     "stream-logs": "Read continuous log output with retained shell sessions, reconnect after interruptions and stop the stream when inspection is complete.",
-    "travel-todo": "Operate the bundled Travel todo example, configure a GPS arrival and verify task state and custom-event handling without messaging anyone.",
 }
 PAGE = Template("""---
 title: $title
@@ -86,7 +83,7 @@ def main():
             title = next(
                 line[2:] for line in body.splitlines() if line.startswith("# ")
             )
-            body = re.sub(r"dikciz://docs/([a-z-]+/[a-z-]+)", browser_link, body)
+            body = re.sub(r"frecency://docs/([a-z-]+/[a-z-]+)", browser_link, body)
             text = PAGE.substitute(
                 title=json.dumps(title),
                 description=json.dumps(DESCRIPTIONS[path.stem]),

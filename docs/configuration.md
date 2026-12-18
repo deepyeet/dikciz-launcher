@@ -73,7 +73,7 @@ The control planes expose a complete assembled document. They validate a full re
 
 `configGet` and save results carry `configRevision` (structural) and `configFullRevision`. Both are SHA-256 over canonical JSON — object keys sorted by code point, numbers normalised (`1`, `1.0` and `1e2`/`100` hash alike), no Unicode normalisation. The canonical form is over the already-parsed document: config/command ingress parses through `org.json`, which collapses duplicate keys last-wins before revision calculation, so a revision does not prove the original text had no duplicate keys (the strict parser used for canonicalisation rejects duplicates where it is applied). The structural revision strips script and HTML-widget runtime state and the selected page, so runtime churn and page selection do not change it; the full revision includes them. Pass `expectedCurrentRevision` to `configReplace`, `configSeed` or `reset` as a compare-and-swap guard against concurrent edits; a mismatch fails with `revision_conflict` and writes nothing. `configDiff` diffs two documents (or a retained undo pre-image by `fromRevision`) by stable page/widget/script ID, with source fields redacted to hashes unless the caller holds config authority and passes `includeSource:true`.
 
-Every structural save first writes an undo pre-image to the private journal, then writes the configuration tree; a crash mid-save is recovered at startup by comparing revisions (committed, aborted, or pre-image restored with a recovery notice). Pre-images are capped at 2 MiB compressed; a larger pre-image refuses the mutation with `undo_unavailable` unless the owner passes `allowWithoutUndo:true`. Selected-page-only and runtime-state-only saves create no journal entry. See [operations](operations.md#capabilities-state-undo-and-presence) for undo scope and eviction.
+Every structural save first writes an undo pre-image to the private journal, then writes the configuration tree; a crash mid-save is recovered at startup by comparing revisions (committed, aborted, or pre-image restored with a recovery notice). Pre-images are capped at 2 MiB compressed; a larger pre-image refuses the mutation with `undo_unavailable` unless the owner passes `allowWithoutUndo:true`. Selected-page-only and runtime-state-only saves create no journal entry. See [operations](operations.md#capabilities-state-and-undo) for undo scope and eviction.
 
 ## Root document
 
@@ -277,11 +277,11 @@ Weights are 0 to 10, `halfLifeDays` 0.25 to 90, `windowDays` 1 to 90, boosts 0 t
 
 `exclusions` never appear on the frequent surface (dock). `hidden` apps leave the drawer, drawer search, command sheet, dock, chrome mini-shortcut row, group previews, the app/intent catalogues and state snapshots. Hide is presentation, not access control: an explicit component launch still works and already-placed widgets remain. Unhide from Settings > Hidden apps, or edit here / through `frecencyUpdate` (MCP `frecency_frecency_update`); `frecencyGet` returns the effective model plus signal availability, and `frecencyExplain` breaks every score down per app. Drawer and catalogue search rank by fzf-style fuzzy score before pins and frecency, so a frequent scattered match never buries an exact name.
 
-## Gestures, search providers, profiles and context modes
+## Gestures, search providers and profiles
 
-Four optional `launcher.*` namespaces (0.44.0), same strictness as chrome/frecency: unknown keys and out-of-range values reject the document, and older builds preserve them verbatim while ignoring them.
+Optional `launcher.*` namespaces, same strictness as chrome/frecency: unknown keys and out-of-range values reject the document. A legacy `launcher.contextModes` namespace (context modes removed in 0.53) is preserved inertly and never parsed or applied.
 
-`launcher.gestures` maps gesture names to actions; absent means swipe-up opens the drawer and everything else is unmapped. The gesture map: canvas swipes page — horizontal changes column, vertical changes row — whenever a neighbour page exists that way; the drawer opens by swipe-up only from the dock/recents row, the bottom 140dp edge zone, or the drawer button, never from mid-canvas (with no page below, a canvas swipe-up does nothing rather than opening the drawer). Agent cards and chrome own their touches except a bottom-edge swipe-up starting on the bottom chrome row; widgets own theirs except the bottom-zone swipe-up; no gesture fires over keyguard, the drawer, a dialog, safe mode or widget editing. `edgeOnly` (default true) makes a mapped swipe yield to canvas paging and fire only where paging cannot; `edgeOnly: false` is the explicit takeover of that swipe from paging, including a canvas drawer swipe. A `toggleDnd` mapping in this file (or a profile/mode override) is inert until the exact mapping is pinned by a DND-authorized command save (owner or explicit `command.dndSet`); direct file edits never pin.
+`launcher.gestures` maps gesture names to actions; absent means swipe-up opens the drawer and everything else is unmapped. The gesture map: canvas swipes page — horizontal changes column, vertical changes row — whenever a neighbour page exists that way; the drawer opens by swipe-up only from the dock/recents row, the bottom 140dp edge zone, or the drawer button, never from mid-canvas (with no page below, a canvas swipe-up does nothing rather than opening the drawer). Agent cards and chrome own their touches except a bottom-edge swipe-up starting on the bottom chrome row; widgets own theirs except the bottom-zone swipe-up; no gesture fires over keyguard, the drawer, a dialog, safe mode or widget editing. `edgeOnly` (default true) makes a mapped swipe yield to canvas paging and fire only where paging cannot; `edgeOnly: false` is the explicit takeover of that swipe from paging, including a canvas drawer swipe. A `toggleDnd` mapping in this file (or a profile override) is inert until the exact mapping is pinned by a DND-authorized command save (owner or explicit `command.dndSet`); direct file edits never pin.
 
 ```json
 "gestures": {
@@ -325,21 +325,6 @@ Four optional `launcher.*` namespaces (0.44.0), same strictness as chrome/frecen
 }
 ```
 
-`launcher.contextModes` holds mode bundles and triggers. Trigger values (SSID, location) live here, so a full-config reader (`configGet`) can see them; bundle-scoped `contextModesGet` redacts them. A mode's `dndFilter` applies only when the exact mode document was pinned by a DND-authorized `contextModesUpdate` save (owner or explicit `command.dndSet`; an `launcher.edit.v5` save never pins) — editing this file unpins the DND portion until re-saved with DND authority. Manual deactivation restores the pre-mode profile and theme and holds against triggers for the override window (default 240 minutes); chained mode switches preserve the original pre-mode composition. Location and SSID triggers report unavailable in the hardened build (no location permission declared).
-
-```json
-"contextModes": {
-  "version": 1,
-  "modes": [
-    { "id": "night", "title": "Night", "enabled": true, "priority": 10,
-      "profileId": "focus", "cardsQuiet": true, "dndFilter": "priority",
-      "cooldownMinutes": 5, "dwellMinutes": 0,
-      "triggers": [
-        { "kind": "timeWindow", "startMinute": 1320, "endMinute": 420 }
-      ] }
-  ]
-}
-```
 
 Edit these through the T4 commands (see [automation control](automation-control.md)); direct file edits are validated the same way on load.
 
@@ -397,7 +382,7 @@ Frecency seeds a bundled package when that package ID has no public directory ye
 
 The JavaScript bridge and event model are documented in [Automation control](automation-control.md#html-widget-javascript).
 
-Each placed HTML widget, custom app and package preview loads from its own hashed `https://w<hash>.invalid` origin, so IndexedDB, Cache Storage and BroadcastChannel are isolated per instance; cookies are refused and DOM storage stays off. Documented state is the config `state`/`itemStates` and instance files below. Data a widget stored in the pre-0.40.0 shared origin's IndexedDB or Cache Storage is orphaned, not migrated.
+Each placed HTML widget and package preview loads from its own hashed `https://w<hash>.invalid` origin, so IndexedDB, Cache Storage and BroadcastChannel are isolated per instance; cookies are refused and DOM storage stays off. Documented state is the config `state`/`itemStates` and instance files below. Data a widget stored in the pre-0.40.0 shared origin's IndexedDB or Cache Storage is orphaned, not migrated.
 
 ## Lua scripts and automation
 
@@ -417,7 +402,7 @@ Each enabled script requires a referenced automation policy and subscription:
   "id": "status",
   "title": "Status automation",
   "enabled": true,
-  "capabilities": ["battery", "locationPrecise"],
+  "capabilities": ["battery", "charging"],
   "actions": ["patchState", "patchWidget", "postNotification"]
 }
 ```
@@ -444,13 +429,11 @@ The current capability names are:
 ```text
 time, battery, charging, powerSaveState, deviceIdleState, nightModeState,
 deviceConfiguration, appPackagesMetadata, ringerModeState,
-interruptionFilterState, connectivity, thermalState, bluetoothState, screen,
-userPresence, alarm, sensors, healthSteps, locationApproximate,
-locationPrecise, calendarEventsMetadata, calendarEventsContent,
-contactsMetadata, phoneState, smsMetadata, smsContent, notificationsMetadata,
-notificationsContent, mediaSessionsMetadata, mediaSessionsContent,
-clipboardMetadata, clipboardContent, widgetState, deviceAdministration,
-manualTrigger, accessibility
+interruptionFilterState, connectivity, thermalState, screen,
+userPresence, alarm, calendarEventsMetadata, calendarEventsContent,
+contactsMetadata, notificationsMetadata, notificationsContent,
+accessibility, widgetState, manualTrigger, configMetadata,
+appUsageMetadata, agentCardsMetadata, profileMetadata
 ```
 
 The current policy action capability names are:
@@ -458,21 +441,12 @@ The current policy action capability names are:
 ```text
 accessibilityAction, accessibilityGesture, accessibilityGlobalAction,
 selectPage, patchWidget, patchState, patchDom, launchApp, appAction,
-postNotification, sendSms, explicitIntent, emitEvent, mediaControl,
-mediaVolume, notificationControl, lockDevice
+postNotification, explicitIntent, emitEvent, notificationControl
 ```
-
-The list above contains policy capability names. The volume action record uses `type: "setMediaVolume"` and integer `levelPercent` from 0 through 100, while its policy allows `mediaVolume`. See the [complete typed action reference](typed-actions.md) for fields and policy mappings.
 
 Read the [scripting tutorial](scripting-tutorial.md) for end-to-end event subscriptions, custom events, HTML bridge calls, cross-widget state, and action results.
 
-`sendSms` takes a `recipient` and a `body`. The recipient is a dialable number of up to 20 characters: digits with an optional leading `+` and the usual dialling punctuation. The body uses the configured text limit and is divided into parts when it is longer than one message segment.
-
-Frecency does not request the default SMS role. It does not directly insert sent messages into Android's SMS provider, but Android can persist messages sent by non-default SMS apps, so they can appear in the owner's messaging history. See [Android's SMS provider behavior](https://android-developers.googleblog.com/2013/10/getting-your-sms-apps-ready-for-kitkat.html). Android can rate-limit sends or ask the owner for confirmation. The limits depend on the device. Frecency reports what Android returned and does not work around that prompt.
-
-The action needs the `SEND_SMS` Android permission, which `automationStatus` reports as `smsSend` under `androidAccess`. Without it the action returns `android_permission_denied` and sends nothing. A policy that does not declare `sendSms` is refused before Android is reached.
-
-Event subscriptions use the published event names: `time`, `battery`, `charging`, `powerSaveMode`, `deviceIdleMode`, `nightMode`, `deviceConfiguration`, `packageChanged`, `ringerMode`, `interruptionFilter`, `connectivity`, `thermalStatus`, `bluetoothState`, `screen`, `userPresent`, `alarm`, `sensor`, `healthDailySteps`, `location`, `calendarEvent`, `contactsChanged`, `phoneState`, `smsReceived`, `notificationPosted`, `notificationRemoved`, `mediaSession`, `clipboardChanged`, `widgetChanged`, `deviceAdminState`, `accessibilityWindow`, `accessibilityServiceState`, `configChanged`, `appLaunched`, `agentCardPosted`, `agentCardAction`, and `manual`. The config/app/card events are journal-always change-feed metadata (revisions, counts, package names, card ids; never config or card content). Agent cards and their posting policy are private device state, not configuration: they do not appear in the config document, backup, sync or undo.
+Event subscriptions use the published event names: `time`, `battery`, `charging`, `powerSaveMode`, `deviceIdleMode`, `nightMode`, `deviceConfiguration`, `packageChanged`, `ringerMode`, `interruptionFilter`, `connectivity`, `thermalStatus`, `screen`, `userPresent`, `alarm`, `calendarEvent`, `contactsChanged`, `notificationPosted`, `notificationRemoved`, `widgetChanged`, `accessibilityWindow`, `accessibilityServiceState`, `configChanged`, `appLaunched`, `agentCardPosted`, `agentCardAction`, `profileChanged`, and `manual`. The config/app/card events are journal-always change-feed metadata (revisions, counts, package names, card ids; never config or card content). Agent cards and their posting policy are private device state, not configuration: they do not appear in the config document, backup or undo.
 
 Use a new valid event name for a custom event, for example:
 
@@ -487,9 +461,7 @@ Both Lua and HTML can emit it. Subscribers receive the name in `event.type` and 
 
 `minimumIntervalMilliseconds` is a per-script-subscription monotonic delivery floor. It suppresses a matching event when that subscription was delivered too recently. Alarm subscriptions also keep their own due time: Frecency wakes at the shortest active alarm interval, but a longer subscription runs only when its own deadline is due. A configuration replacement begins a new schedule window. After a process restart, the retained Android alarm causes one recovery delivery and starts the next deadline from that delivery. Late alarms run once and move their next due time ahead from that delivery. Frecency does not replay missed intervals in a burst. Turning off either the script or its automation entry stops its Android sources and cancels its alarm schedule.
 
-A `location` subscription needs `locationPrecision`, either `approximate` or `precise`, and the value decides both the capability it needs and what the event carries. A precise subscription needs `locationPrecise` and the Android fine-location permission, and its payload carries `provider`, `latitude`, `longitude`, `accuracy`, `altitude`, `bearing`, and `speed`. An approximate subscription needs `locationApproximate` and either Android location permission, and its payload carries only `provider` and a `latitude` and `longitude` rounded to two decimal places, about a kilometre. Frecency reads the device location once and then builds one event per subscribed precision, so an approximate subscription receives the approximate event even while the launcher holds the fine permission for some other subscription. A precise subscription without the fine permission registers nothing and receives nothing.
-
-Lua receives a bounded event table plus read-only `context.state`, `context.widgets`, and `context.androidAccess`. The last object is the same current Android access map that `automationStatus.androidAccess` returns. It contains Booleans only, not Android object handles. During `accessibilityWindow`, Lua also receives the bounded active Android tree in `context.accessibility`. Content changes are only produced while a deliverable local `accessibilityWindow` subscription exists (script, HTML widget or custom app; see the demand tiers in [automation control](automation-control.md)), and repeated content changes are coalesced to at most one update per window per effective interval — the fastest local subscriber's `minimumIntervalMilliseconds`, floored at one second — with the latest event trailing. Android window transitions publish immediately while any consumer arms them. An explicit accessibility snapshot reads the current tree on demand. Return a status and actions. `accessibilityServiceState` has only its fixed event payload: `state` is `connected`, `interrupted`, or `disconnected`, and `enabled` is the current Accessibility owner-setting Boolean. It does not include `context.accessibility` because it has no active-window snapshot. `accessibilityAction` requires its current `snapshotId`, a generated `nodeId`, and a supported action. `accessibilityGesture` uses its current `snapshotId` with a [bounded screen gesture](automation-control.md#cross-app-android-ui). `accessibilityGlobalAction` uses one supported Android global action name. `patchWidget` targets a complete widget address such as `1H1V-command-deck`. Enabled scripts can use `context.request` or `context.requestJson` for ordinary launcher commands, including shell, files, intents and semantic UI input, with the same validation and Android access checks as the local control planes. These functions accept JSON strings or object tables and return canonical result/error responses. Lua receives no Android object handles. See the [Lua command reference](scripting-tutorial.md#return-device-and-launcher-actions-from-lua).
+Lua receives a bounded event table plus read-only `context.state`, `context.widgets`, and `context.androidAccess`. The last object is the same current Android access map that `automationStatus.androidAccess` returns. It contains Booleans only, not Android object handles. During `accessibilityWindow`, Lua also receives the bounded active Android tree in `context.accessibility`. Content changes are only produced while a deliverable local `accessibilityWindow` subscription exists (script or HTML widget; see the demand tiers in [automation control](automation-control.md)), and repeated content changes are coalesced to at most one update per window per effective interval — the fastest local subscriber's `minimumIntervalMilliseconds`, floored at one second — with the latest event trailing. Android window transitions publish immediately while any consumer arms them. An explicit accessibility snapshot reads the current tree on demand. Return a status and actions. `accessibilityServiceState` has only its fixed event payload: `state` is `connected`, `interrupted`, or `disconnected`, and `enabled` is the current Accessibility owner-setting Boolean. It does not include `context.accessibility` because it has no active-window snapshot. `accessibilityAction` requires its current `snapshotId`, a generated `nodeId`, and a supported action. `accessibilityGesture` uses its current `snapshotId` with a [bounded screen gesture](automation-control.md#cross-app-android-ui). `accessibilityGlobalAction` uses one supported Android global action name. `patchWidget` targets a complete widget address such as `1H1V-command-deck`. Enabled scripts can use `context.request` or `context.requestJson` for ordinary launcher commands, including shell, files, intents and semantic UI input, with the same validation and Android access checks as the local control planes. These functions accept JSON strings or object tables and return canonical result/error responses. Lua receives no Android object handles. See the [Lua command reference](scripting-tutorial.md#return-device-and-launcher-actions-from-lua).
 
 ### Lua runtime surface
 
@@ -512,28 +484,11 @@ The Goblin London and speed examples subscribe to precise location only after th
 
 Use the native Script dashboard or Settings to enable, disable, edit, import, export, delete, inspect status, and read logs. The dashboard, Settings, WebSocket `scriptLogs`, and MCP `frecency_script_logs` read the same safe log projection. A failed Lua compile or handler run keeps `invalid_lua` as its stable run status. Its matching log record includes a bounded, sanitized `diagnostic` with the public `scripts/<script-id>/main.lua` location and line when LuaJ provides one. Credential-shaped values are redacted before the native viewer or either remote control plane receives the record.
 
-## Playbooks and app state machines
-
-Executable definitions live beside the configuration on shared
-storage: `Dikciz/playbooks/<id>.json` and
-`Dikciz/app-state-machines/<id>.json` (revision = SHA-256 of
-file bytes, save/delete compare-and-swap on `expectedRevision`).
-They are untrusted until the owner activates the exact revision
-(Settings > Automation > Playbooks, or owner token); any edit
-deactivates. Activation pins stay in private
-`filesDir/control/activation-pins.json`; run records and
-machine cursors in private `filesDir/control/playbooks.json`,
-excluded from backup, sync, undo and public config. Corrupt
-private state fails closed; owner `resetRunState` recovers.
-Older builds ignore both directories and the private state.
-
 ## Android access
 
-The Frecency manifest declares a broad Android access surface. It includes location, contacts, calendar, phone and call state, SMS, camera, microphone, Bluetooth, nearby Wi-Fi, media, notifications, activity and body sensors, Health Connect, files, exact alarms, overlays, writable system settings, usage access, package installation, battery-optimization exemption, Device Administration, and notification-listener support.
+The Frecency manifest declares a bounded Android access surface: network state, notification policy (DND), accessibility and notification-listener services, foreground services, internet, shared-storage management, usage access, notifications, package queries and deletion requests, battery-optimization exemption, exact alarms, overlays, calendar and contacts reads. Telephony/SMS, camera, microphone, Bluetooth, sensors, health, clipboard and device-administration access were removed in 0.53 and are not declared.
 
 The declaration allows Frecency to request access. Android, the installer, the selected device role, the OEM, and root manager still decide whether it is available. Enable the automation policy first, then use **Settings**, then **Automation**, then **Set up full device access**. Setup opens a separate **Full device access** task in Recents. Its checklist refreshes when you return from an Android access panel or another app, including after activity recreation. Closing it removes the setup task. Each missing access has its own button, and the next setup button follows current Android grants. `automationStatus` and `frecency_automation_status` return the same machine-readable status.
-
-The `deviceAccess` inventory includes the `sms` runtime-permission entry for reading, receiving and sending SMS. It does not include a default SMS role or request replacing the default messaging app.
 
 Cross-app Android UI automation is an Accessibility service requirement. Its record is `deviceAccess.requirements[id="accessibility"]`; its current Boolean is `automationStatus.androidAccess.accessibility`. The state is `needsSetup` until the phone owner enables Frecency in Android's Accessibility settings, then becomes `granted`. This is not a runtime permission and is not configurable in `config.json`, a Lua policy, an HTML widget, WebSocket, or MCP. Those surfaces can inspect the state and open the Android panel only.
 

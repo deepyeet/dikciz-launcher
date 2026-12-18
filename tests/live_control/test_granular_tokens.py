@@ -163,8 +163,8 @@ def test_granular_tokens_large_grant_sets_remain_valid(token_owner):
 def test_granular_tokens_manual_matches_discovery(token_owner):
     tools = {"tools": list(catalogue(token_owner).values())}
     permissions = admin(token_owner, "catalog")
-    commands = load_script("manual_command_generator", "scripts/generate-dikciz-command-reference.py")
-    grants = load_script("manual_permission_generator", "scripts/generate-dikciz-permission-reference.py")
+    commands = load_script("manual_command_generator", "scripts/generate-frecency-command-reference.py")
+    grants = load_script("manual_permission_generator", "scripts/generate-frecency-permission-reference.py")
     assert commands.render(tools) == (LAB_ROOT / "docs/command-reference.md").read_text()
     assert grants.render(permissions, tools) == (LAB_ROOT / "docs/token-permissions.md").read_text()
     for query, title, phrase in (
@@ -175,7 +175,7 @@ def test_granular_tokens_manual_matches_discovery(token_owner):
         page = call(token_owner, "searchQuery", {"collection": "docs", "query": query, "limit": 20})
         section = next(row for row in page["items"] if row["title"] == title)
         uri = section["uri"]
-        assert uri.startswith("dikciz://docs/library/")
+        assert uri.startswith("frecency://docs/library/")
         status, _, response = MCP.request(bearer.mcp_arguments(), "POST", {
             "jsonrpc": "2.0", "id": 1, "method": "resources/read",
             "params": {"uri": uri, "_meta": protocol_meta()},

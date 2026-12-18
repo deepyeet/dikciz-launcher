@@ -30,7 +30,6 @@ DIKCIZ_GUIDE_CAPTURE ?=
 DIKCIZ_TEST_INTERRUPT_AFTER_PREPARE ?= false
 DIKCIZ_TEST_RESET_ONLY ?= false
 DIKCIZ_TEST_PROVIDER_INVENTORY_ONLY ?= false
-DIKCIZ_TEST_DEVICE_ADMIN_SETTINGS_ONLY ?= false
 DIKCIZ_TEST_INSPECT_ONLY ?= false
 DIKCIZ_CONFIGURABLE_PROVIDER_APK := tests/configurable-widget-provider/app/build/outputs/apk/debug/app-debug.apk
 DIKCIZ_CONFIGURABLE_PROVIDER_PACKAGE := eu.psyb0t.dikciz.fixture
@@ -41,9 +40,6 @@ DIKCIZ_CONFIGURABLE_PROVIDER_SELECTOR := test_real_configurable_provider_cancel_
 DIKCIZ_CONFIGURABLE_PROVIDER_ACTIONS_SELECTOR := test_provider_actions_refresh_semantic_ids_after_remote_views_update
 DIKCIZ_CONFIGURABLE_PROVIDER_MEDIA_SELECTOR := test_provider_media_controls_rotate_semantic_ids_and_dispatch_in_order
 DIKCIZ_CONFIGURABLE_PROVIDER_WEATHER_SELECTOR := test_provider_weather_refresh_recovers_from_unavailable_state
-DIKCIZ_MEDIA_SESSION_SELECTOR := test_automation_media_session
-DIKCIZ_MEDIA_VOLUME_SELECTOR := test_automation_media_volume_is_policy_gated_and_reads_back_the_real_emulator_index
-DIKCIZ_BLUETOOTH_SELECTOR := test_automation_bluetooth_state_requires_permission_and_tracks_real_emulator_changes
 DIKCIZ_THERMAL_STATUS_SELECTOR := test_automation_thermal_status_is_policy_gated_and_uses_the_real_emulator_listener
 DIKCIZ_POWER_SAVE_SELECTOR := test_automation_power_save_mode_is_policy_gated_and_uses_the_real_emulator_state
 DIKCIZ_DEVICE_IDLE_SELECTOR := test_automation_device_idle_mode_is_policy_gated_and_uses_the_real_emulator_state
@@ -55,12 +51,6 @@ DIKCIZ_INTERRUPTION_FILTER_SELECTOR := test_automation_interruption_filter_requi
 DIKCIZ_CALENDAR_SELECTOR := test_automation_calendar_events_require_permission_and_redact_content_by_policy
 DIKCIZ_CONTACTS_SELECTOR := test_automation_contacts_changed_requires_permission_and_uses_the_real_provider
 DIKCIZ_MANUAL_TRIGGER_SELECTOR := test_manual_trigger_is_policy_gated_targeted_and_available_through_both_control_planes
-DIKCIZ_PHONE_STATE_SELECTOR := test_automation_phone_state_requires_permission_and_tracks_debug_platform_states
-DIKCIZ_SMS_SELECTOR := test_automation_sms_reception_requires_permission_and_redacts_content_by_policy
-DIKCIZ_SEND_SMS_SELECTOR := test_send_sms_action_is_permission_and_policy_gated
-DIKCIZ_HEALTH_CONNECT_SELECTOR := test_automation_health_daily_steps_is_bounded_policy_gated_and_available_through_both_control_planes
-DIKCIZ_DEVICE_ADMINISTRATION_SELECTOR := test_automation_device_administration_is_opt_in_policy_gated_and_uses_real_device_policy_manager
-DIKCIZ_CLIPBOARD_SELECTOR := test_automation_clipboard_is_foreground_only_policy_gated_redacted_and_bounded
 DIKCIZ_NOTIFICATION_ACTION_SELECTOR := test_automation_notification_action_is_allowlisted_single_use_and_listener_gated
 DIKCIZ_SCRIPT_DIAGNOSTICS_SELECTOR := test_script_failures_are_logged_viewable_notified_and_rate_limited
 DIKCIZ_CONFIGURATION_ERROR_SELECTOR := test_fatal_configuration_error_is_inspectable_and_recovers_through_both_local_planes
@@ -150,7 +140,7 @@ export ANDROID_LAB_VNC_HOST_PORT
 export ANDROID_LAB_INSTANCE DIKCIZ_TEST_FIXTURE
 export DIKCIZ_AUTOMATION_MUTATE DIKCIZ_MCP_MUTATE
 export DIKCIZ_GUIDE_CAPTURE
-export DIKCIZ_TEST_SELECTOR DIKCIZ_TEST_INTERRUPT_AFTER_PREPARE DIKCIZ_TEST_RESET_ONLY DIKCIZ_TEST_PROVIDER_INVENTORY_ONLY DIKCIZ_TEST_DEVICE_ADMIN_SETTINGS_ONLY DIKCIZ_TEST_INSPECT_ONLY
+export DIKCIZ_TEST_SELECTOR DIKCIZ_TEST_INTERRUPT_AFTER_PREPARE DIKCIZ_TEST_RESET_ONLY DIKCIZ_TEST_PROVIDER_INVENTORY_ONLY DIKCIZ_TEST_INSPECT_ONLY
 export DIKCIZ_UPSTREAM_DIR DIKCIZ_UPSTREAM_BACKUP_DIR DIKCIZ_UPSTREAM_REFRESH
 export DIKCIZ_CONFIGURABLE_PROVIDER_APK DIKCIZ_CONFIGURABLE_PROVIDER_PACKAGE
 export DIKCIZ_TEST_CONFIGURABLE_PROVIDER_APK DIKCIZ_TEST_CONFIGURABLE_PROVIDER_PACKAGE
@@ -270,7 +260,7 @@ DEV_RUN_DIND := docker run --rm --init \
 	app-current app-start app-stop device-shell emulator-geo-fix emulator-sensor-set emulator-sms-send emulator-power-set emulator-wifi-set emulator-bluetooth-set emulator-thermal-set emulator-power-save-set emulator-device-idle-set emulator-night-mode-set emulator-device-orientation-set emulator-font-scale-set emulator-ringer-mode-set emulator-notification-policy-access-set emulator-interruption-filter-set emulator-calendar-fixture-create emulator-calendar-fixture-update emulator-calendar-fixture-delete emulator-contacts-fixture-create emulator-contacts-fixture-delete dikciz-accessibility-on dikciz-accessibility-off gradle app-build app-test app-lint dikciz-unit-test \
 	home-role-set home-start navigation-buttons \
 	adb-pull adb-push forward unforward test-emulator test-forward test-vnc \
-	dikciz-automation-smoke dikciz-mcp-smoke dikciz-control-ready dikciz-run dikciz-reset dikciz-test dikciz-test-existing-apk dikciz-test-interrupt dikciz-test-provider-actions dikciz-test-provider-media dikciz-test-provider-weather dikciz-test-media-sessions dikciz-test-media-volume dikciz-test-bluetooth dikciz-test-thermal-status dikciz-test-power-save-mode dikciz-test-device-idle dikciz-test-night-mode dikciz-test-device-configuration dikciz-test-package-lifecycle dikciz-test-ringer-mode dikciz-test-interruption-filter dikciz-test-calendar dikciz-test-contacts dikciz-test-manual-trigger dikciz-test-phone-state dikciz-test-sms dikciz-test-send-sms dikciz-test-health-connect dikciz-test-clipboard dikciz-test-notification-action dikciz-test-script-diagnostics dikciz-test-configuration-error dikciz-test-storage-access dikciz-test-page-provisional-controls dikciz-test-remote-bearer-auth dikciz-test-system-sources dikciz-test-app-drawer-entry dikciz-test-app-drawer-search dikciz-test-app-drawer-launch dikciz-test-app-catalogue dikciz-test-app-shortcut dikciz-test-app-info dikciz-test-app-force-stop dikciz-test-launcher-control dikciz-test-home-chrome dikciz-test-control-placement dikciz-test-page-menu dikciz-test-page-search dikciz-test-app-groups dikciz-guide-capture dikciz-test-grid-placement dikciz-test-grid-page-full dikciz-test-grid-settings dikciz-test-grid-conflict dikciz-test-grid-rotation dikciz-test-widget-move dikciz-test-dialog-reachability dikciz-test-starter-cleanup dikciz-test-starter-recovery dikciz-test-accessibility dikciz-test-accessibility-third-party dikciz-upstream-compare dikciz-upstream-refresh-dry-run dikciz-upstream-refresh dikciz-test-real dikciz-test-real-existing-apk dikciz-test-real-reset dikciz-test-real-inspect dikciz-test-real-device-admin-settings dikciz-test-real-provider-inventory dikciz-test-real-configurable-provider dikciz-talkback-on dikciz-talkback-off dikciz-test-stop ensure-dev-image emulator-ready clean
+	dikciz-automation-smoke dikciz-mcp-smoke dikciz-control-ready dikciz-run dikciz-reset dikciz-test dikciz-test-existing-apk dikciz-test-interrupt dikciz-test-provider-actions dikciz-test-provider-media dikciz-test-provider-weather dikciz-test-thermal-status dikciz-test-power-save-mode dikciz-test-device-idle dikciz-test-night-mode dikciz-test-device-configuration dikciz-test-package-lifecycle dikciz-test-ringer-mode dikciz-test-interruption-filter dikciz-test-calendar dikciz-test-contacts dikciz-test-manual-trigger dikciz-test-notification-action dikciz-test-script-diagnostics dikciz-test-configuration-error dikciz-test-storage-access dikciz-test-page-provisional-controls dikciz-test-remote-bearer-auth dikciz-test-system-sources dikciz-test-app-drawer-entry dikciz-test-app-drawer-search dikciz-test-app-drawer-launch dikciz-test-app-catalogue dikciz-test-app-shortcut dikciz-test-app-info dikciz-test-app-force-stop dikciz-test-launcher-control dikciz-test-home-chrome dikciz-test-control-placement dikciz-test-page-menu dikciz-test-page-search dikciz-test-app-groups dikciz-guide-capture dikciz-test-grid-placement dikciz-test-grid-page-full dikciz-test-grid-settings dikciz-test-grid-conflict dikciz-test-grid-rotation dikciz-test-widget-move dikciz-test-dialog-reachability dikciz-test-starter-cleanup dikciz-test-starter-recovery dikciz-test-accessibility dikciz-test-accessibility-third-party dikciz-upstream-compare dikciz-upstream-refresh-dry-run dikciz-upstream-refresh dikciz-test-real dikciz-test-real-existing-apk dikciz-test-real-reset dikciz-test-real-inspect dikciz-test-real-provider-inventory dikciz-test-real-configurable-provider dikciz-talkback-on dikciz-talkback-off dikciz-test-stop ensure-dev-image emulator-ready clean
 
 help: ## List every Android lab command
 	@grep -E '^[a-zA-Z_-]+:.*## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "%-22s %s\n", $$1, $$2}' | sort
@@ -283,11 +273,7 @@ version: ## Print the launcher repository version
 release-apk: ensure-dev-image ## Build the signed Dikciz release APK into dist/ (needs SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD, SIGNING_STORE_PASSWORD)
 	@[[ "$(DIKCIZ_RELEASE_KEYSTORE)" != /* && "$(DIKCIZ_RELEASE_KEYSTORE)" != *..* ]] || { printf '%s\n' "DIKCIZ_RELEASE_KEYSTORE must be a workspace-relative path" >&2; exit 1; }
 	@$(subst -w /work,-e SIGNING_KEY_ALIAS -e SIGNING_KEY_PASSWORD -e SIGNING_STORE_PASSWORD -e SIGNING_STORE_FILE=/work/$(DIKCIZ_RELEASE_KEYSTORE) -e DIKCIZ_RELEASE_CERT_SHA256=$(DIKCIZ_RELEASE_CERT_SHA256) -w /work,$(DEV_RUN)) bash scripts/frecency-release-apk.sh "$(DIKCIZ_RELEASE_APK)"
-.PHONY: dikciz-vision-fixtures
-dikciz-vision-fixtures: ensure-dev-image ## Regenerate deterministic OCR and QR fixtures in Docker
-	@$(DEV_RUN) python3 scripts/generate-frecency-vision-fixtures.py
-
-test-tooling: audit-compose dikciz-command-docs-test dikciz-android-sdk-test dikciz-search-docs-test dikciz-search-docs-check dikciz-unit-test ## Check lab contracts, command docs, Dikciz unit tests and reversible upstream refresh
+test-tooling: audit-compose dikciz-command-docs-test dikciz-search-docs-test dikciz-search-docs-check dikciz-unit-test ## Check lab contracts, command docs, Dikciz unit tests and reversible upstream refresh
 	@$(DEV_RUN) bash scripts/test-upstream-refresh.sh
 check-images: emulator-ready ## Check both local lab images, installing the pinned release once the SDK license is accepted
 build: GRADLE_TASK := :app:assembleDikcizDebug
@@ -661,19 +647,6 @@ dikciz-test-provider-weather: ensure-dev-image ## Build the fixture and prove we
 		DIKCIZ_TEST_CONFIGURABLE_PROVIDER_PACKAGE="$(DIKCIZ_CONFIGURABLE_PROVIDER_PACKAGE)" \
 		$(MAKE) --no-print-directory dikciz-test-existing-apk
 
-dikciz-test-media-sessions: ensure-dev-image ## Build the fixture and prove typed media-session automation
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=tests/configurable-widget-provider GRADLE_TASK=:app:assembleDebug
-	@DIKCIZ_MEDIA_SESSION_FIXTURE_APPLICATION_ID="$(DIKCIZ_MEDIA_SESSION_SECONDARY_FIXTURE_PACKAGE)" \
-		DIKCIZ_MEDIA_SESSION_FIXTURE_BUILD_DIRECTORY="$(DIKCIZ_MEDIA_SESSION_SECONDARY_FIXTURE_BUILD_DIRECTORY)" \
-		$(MAKE) --no-print-directory gradle ANDROID_PROJECT=tests/configurable-widget-provider GRADLE_TASK=:app:assembleDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_MEDIA_SESSION_SELECTOR)" \
-		DIKCIZ_TEST_CONFIGURABLE_PROVIDER_APK="$(DIKCIZ_CONFIGURABLE_PROVIDER_APK)" \
-		DIKCIZ_TEST_CONFIGURABLE_PROVIDER_PACKAGE="$(DIKCIZ_CONFIGURABLE_PROVIDER_PACKAGE)" \
-		DIKCIZ_TEST_MEDIA_SESSION_SECONDARY_FIXTURE_APK="$(DIKCIZ_MEDIA_SESSION_SECONDARY_FIXTURE_APK)" \
-		DIKCIZ_TEST_MEDIA_SESSION_SECONDARY_FIXTURE_PACKAGE="$(DIKCIZ_MEDIA_SESSION_SECONDARY_FIXTURE_PACKAGE)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
-
 dikciz-test-app-drawer-entry: ensure-dev-image ## Build Dikciz and prove the app drawer opens from the visible control and the home gesture
 	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
 	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_APP_DRAWER_ENTRY_SELECTOR)" \
@@ -798,16 +771,6 @@ dikciz-test-starter-recovery: ensure-dev-image ## Build Dikciz and prove the sta
 	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_STARTER_RECOVERY_SELECTOR)" \
 		$(MAKE) --no-print-directory dikciz-test-existing-apk
 
-dikciz-test-media-volume: ensure-dev-image ## Build Dikciz and prove bounded media-volume automation
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_MEDIA_VOLUME_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
-
-dikciz-test-bluetooth: ensure-dev-image ## Build Dikciz and prove permission-gated Bluetooth state automation
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_BLUETOOTH_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
-
 dikciz-test-thermal-status: ensure-dev-image ## Build Dikciz and prove bounded thermal-status automation
 	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
 	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_THERMAL_STATUS_SELECTOR)" \
@@ -864,36 +827,6 @@ dikciz-test-contacts: ensure-dev-image ## Build Dikciz and prove permission-gate
 dikciz-test-manual-trigger: ensure-dev-image ## Build Dikciz and prove policy-gated local manual script triggers
 	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
 	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_MANUAL_TRIGGER_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
-
-dikciz-test-phone-state: ensure-dev-image ## Build Dikciz and prove permission-gated phone-state automation through the debug fixture
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_PHONE_STATE_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
-
-dikciz-test-sms: ensure-dev-image ## Build Dikciz and prove permission-gated incoming SMS automation
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_SMS_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
-
-dikciz-test-send-sms: ensure-dev-image ## Build Dikciz and prove the policy-gated outgoing SMS action
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_SEND_SMS_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
-
-dikciz-test-health-connect: ensure-dev-image ## Build Dikciz and prove bounded Health Connect daily-step automation
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_HEALTH_CONNECT_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
-
-dikciz-test-device-administration: ensure-dev-image ## Build Dikciz and prove opt-in Device Administration screen-lock automation
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_DEVICE_ADMINISTRATION_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
-
-dikciz-test-clipboard: ensure-dev-image ## Build Dikciz and prove foreground-only bounded clipboard automation
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_CLIPBOARD_SELECTOR)" \
 		$(MAKE) --no-print-directory dikciz-test-existing-apk
 
 dikciz-test-notification-action: ensure-dev-image ## Build the fixture and prove allowlisted live notification actions
@@ -974,9 +907,6 @@ dikciz-test-real-reset: ensure-dev-image ## Uninstall, clear, and install the cu
 dikciz-test-real-inspect: ensure-dev-image ## Capture the configured physical phone's current screen without changing Dikciz
 	@DIKCIZ_TEST_INSPECT_ONLY=true $(MAKE) --no-print-directory dikciz-test-real-existing-apk
 
-dikciz-test-real-device-admin-settings: ensure-dev-image ## Check whether only Dikciz's Device admin Settings page opens on the configured physical phone
-	@DIKCIZ_TEST_DEVICE_ADMIN_SETTINGS_ONLY=true $(MAKE) --no-print-directory dikciz-test-real-existing-apk
-
 dikciz-talkback-on: PACKAGE_NAME := eu.psyb0t.dikciz.launcher.debug
 dikciz-talkback-on: ensure-dev-image ## Enable TalkBack on only the configured phone and open the current Dikciz Home
 	@environment_file="$$(realpath -m "$(REAL_TEST_ENV_FILE)")"; \
@@ -1054,7 +984,7 @@ dikciz-test-real-configurable-provider: ensure-dev-image ## Prove the physical c
 dikciz-test-real-existing-apk: APK := $(DIKCIZ_DEBUG_APK)
 dikciz-test-real-existing-apk: PACKAGE_NAME := eu.psyb0t.dikciz.launcher.debug
 dikciz-test-real-existing-apk: ensure-dev-image ## Run one selected Dikciz test on only the physical phone configured in .env
-	@[[ "$(DIKCIZ_TEST_PROVIDER_INVENTORY_ONLY)" == true || "$(DIKCIZ_TEST_DEVICE_ADMIN_SETTINGS_ONLY)" == true || "$(DIKCIZ_TEST_INSPECT_ONLY)" == true || -s "$(APK)" ]] || { printf '%s\n' "build the Dikciz APK before using dikciz-test-real-existing-apk" >&2; exit 1; }
+	@[[ "$(DIKCIZ_TEST_PROVIDER_INVENTORY_ONLY)" == true || "$(DIKCIZ_TEST_INSPECT_ONLY)" == true || -s "$(APK)" ]] || { printf '%s\n' "build the Dikciz APK before using dikciz-test-real-existing-apk" >&2; exit 1; }
 	@environment_file="$$(realpath -m "$(REAL_TEST_ENV_FILE)")"; \
 		[[ "$$environment_file" == "$(CURDIR)/"* && -r "$$environment_file" ]] || { printf '%s\n' "REAL_TEST_ENV_FILE must be a readable file under this workspace" >&2; exit 1; }; \
 		set -a; source "$$environment_file"; set +a; \
@@ -1062,9 +992,7 @@ dikciz-test-real-existing-apk: ensure-dev-image ## Run one selected Dikciz test 
 		[[ "$${TEST_DEVIVE_ID:-}" =~ ^[A-Za-z0-9._:-]+$$ ]] || { printf '%s\n' "TEST_DEVIVE_ID must contain one configured ADB serial" >&2; exit 1; }; \
 		[[ "$${DIKCIZ_TEST_RESET_ONLY:-false}" == true || "$${DIKCIZ_TEST_RESET_ONLY:-false}" == false ]] || { printf '%s\n' "DIKCIZ_TEST_RESET_ONLY must be true or false" >&2; exit 1; }; \
 		[[ "$${DIKCIZ_TEST_PROVIDER_INVENTORY_ONLY:-false}" == true || "$${DIKCIZ_TEST_PROVIDER_INVENTORY_ONLY:-false}" == false ]] || { printf '%s\n' "DIKCIZ_TEST_PROVIDER_INVENTORY_ONLY must be true or false" >&2; exit 1; }; \
-		[[ "$${DIKCIZ_TEST_DEVICE_ADMIN_SETTINGS_ONLY:-false}" == true || "$${DIKCIZ_TEST_DEVICE_ADMIN_SETTINGS_ONLY:-false}" == false ]] || { printf '%s\n' "DIKCIZ_TEST_DEVICE_ADMIN_SETTINGS_ONLY must be true or false" >&2; exit 1; }; \
 		[[ "$${DIKCIZ_TEST_INSPECT_ONLY:-false}" == true || "$${DIKCIZ_TEST_INSPECT_ONLY:-false}" == false ]] || { printf '%s\n' "DIKCIZ_TEST_INSPECT_ONLY must be true or false" >&2; exit 1; }; \
-		[[ "$${DIKCIZ_TEST_RESET_ONLY:-false}" == true || "$${DIKCIZ_TEST_PROVIDER_INVENTORY_ONLY:-false}" == true || "$${DIKCIZ_TEST_DEVICE_ADMIN_SETTINGS_ONLY:-false}" == true || "$${DIKCIZ_TEST_INSPECT_ONLY:-false}" == true || "$${DIKCIZ_TEST_SELECTOR:-}" =~ ^test_[A-Za-z0-9_]+$$ ]] || { printf '%s\n' "DIKCIZ_TEST_SELECTOR must name one focused Dikciz pytest test" >&2; exit 1; }; \
 		docker run --rm --init \
 			--user $(UID):$(GID) \
 			--network host \
@@ -1082,7 +1010,7 @@ dikciz-test-real-existing-apk: ensure-dev-image ## Run one selected Dikciz test 
 			-e DIKCIZ_TEST_SELECTOR \
 			-e DIKCIZ_TEST_RESET_ONLY \
 			-e DIKCIZ_TEST_PROVIDER_INVENTORY_ONLY \
-			-e DIKCIZ_TEST_DEVICE_ADMIN_SETTINGS_ONLY \
+			-e \
 			-e DIKCIZ_TEST_INSPECT_ONLY \
 			-e DIKCIZ_CONFIGURABLE_PROVIDER_APK \
 			-e DIKCIZ_CONFIGURABLE_PROVIDER_PACKAGE \
@@ -1115,20 +1043,7 @@ test-vnc: emulator-ready ## Boot web VNC, verify the private VNC path, then stop
 clean: ensure-dev-image ## Remove only ignored Android lab build artifacts
 	@ANDROID_LAB_DEV_IMAGE=$(DEV_IMAGE) ANDROID_LAB_EMULATOR_IMAGE=$(EMULATOR_IMAGE) ANDROID_LAB_UID=$(UID) ANDROID_LAB_GID=$(GID) $(DEV_RUN) android-lab clean
 
-.PHONY: dikciz-android-sdk dikciz-android-sdk-test
-
-dikciz-android-sdk: ensure-dev-image ## Generate the pinned public Android SDK catalogue
-	@$(DEV_RUN) python3 scripts/generate-frecency-android-sdk.py $(if $(ANDROID_SDK_SOURCE),--input $(ANDROID_SDK_SOURCE))
-
-dikciz-android-sdk-test: ensure-dev-image ## Test SDK signature parsing and read-policy generation
-	@$(DEV_RUN) python3 -m pytest -q tests/android_sdk
-
-.PHONY: dikciz-sdk-tooling-test
-
-dikciz-sdk-tooling-test: ensure-dev-image ## Check SDK scripts, source refresh preservation and catalogue generation
-	@$(DEV_RUN) bash scripts/lint.sh
-	@$(DEV_RUN) bash scripts/test-upstream-refresh.sh
-	@$(DEV_RUN) python3 -m pytest -q tests/android_sdk
+.PHONY:-test
 
 .PHONY: dikciz-split-fixture
 dikciz-split-fixture: ensure-dev-image ## Generate a signed base/config-split fixture from the built provider APK

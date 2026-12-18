@@ -3581,23 +3581,51 @@ internal class HomeConfigStore(
     }
 
     private fun resolveConfigurationDirectoryName(): String {
+        // Synchronized across instances: HomeConfigStore is created
+        // freely on many threads, and an unsynchronized race let
+        // one instance rename Dikciz -> Frecency while another,
+        // having already checked, failed its own rename (source
+        // gone) and kept using the legacy name -- recreating a
+        // split-brain /sdcard/Dikciz tree beside /sdcard/Frecency.
+        // Once the current tree is resolved for a root it is
+        // cached process-wide; a legacy fallback (rename failed,
+        // e.g. storage access not yet granted) is not cached, so
+        // the rename retries on the next store creation.
         val root = sharedStorageRoot()
-        val current = File(root, CONFIGURATION_DIRECTORY_NAME)
-        val legacy = File(root, LEGACY_CONFIGURATION_DIRECTORY_NAME)
-        if (current.exists()) {
-            if (legacy.exists()) storageDirectoryConflict = true
-            return CONFIGURATION_DIRECTORY_NAME
-        }
-        if (!legacy.exists()) return CONFIGURATION_DIRECTORY_NAME
-        return if (runCatching { legacy.renameTo(current) }.getOrDefault(false)) {
-            CONFIGURATION_DIRECTORY_NAME
-        } else {
-            LEGACY_CONFIGURATION_DIRECTORY_NAME
+        return synchronized(CONFIGURATION_LOCK) {
+            resolvedDirectoryNames[root.absolutePath]?.let {
+                return@synchronized it
+            }
+            val current = File(root, CONFIGURATION_DIRECTORY_NAME)
+            val legacy = File(root, LEGACY_CONFIGURATION_DIRECTORY_NAME)
+            val resolved = when {
+                current.exists() -> {
+                    if (legacy.exists()) storageDirectoryConflict = true
+                    CONFIGURATION_DIRECTORY_NAME
+                }
+                !legacy.exists() -> CONFIGURATION_DIRECTORY_NAME
+                runCatching { legacy.renameTo(current) }
+                    .getOrDefault(false) -> CONFIGURATION_DIRECTORY_NAME
+                // Rename failed but the current tree appeared
+                // anyway (another process won): use it, never the
+                // legacy name.
+                current.exists() -> CONFIGURATION_DIRECTORY_NAME
+                else -> LEGACY_CONFIGURATION_DIRECTORY_NAME
+            }
+            if (resolved == CONFIGURATION_DIRECTORY_NAME) {
+                resolvedDirectoryNames[root.absolutePath] = resolved
+            }
+            resolved
         }
     }
 
     companion object {
         private val CONFIGURATION_LOCK = Any()
+
+        // Process-wide storage-directory resolution, keyed by
+        // storage root (tests override the root). Guarded by
+        // CONFIGURATION_LOCK; see resolveConfigurationDirectoryName.
+        private val resolvedDirectoryNames = mutableMapOf<String, String>()
 
         // True when both /sdcard/Frecency and /sdcard/Dikciz exist:
         // Frecency is used, the legacy tree is left untouched for the

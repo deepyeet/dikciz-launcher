@@ -76,7 +76,7 @@ and render through `textContent` only. Blocked reads
 (enrolment/permission/notification gate/listener) also surface
 a native next-step card on the widget that opens the exact
 settings screen; the Data surface dialog has one-tap
-enrol-plus-permission buttons for calendar/contacts. Custom apps
+enrol-plus-permission buttons for calendar/contacts. Widgets
 hold no consent and are denied every projection. Device/clock
 projection fields are top-level (`batteryPercent`,
 `storageFreeBytes`, `powerSaveMode`, `nextAlarmAtMilliseconds`,
@@ -181,7 +181,7 @@ Battery: trigger sensors register only while at least one
 enabled script/rule subscribes to `sensorTrigger` (new
 `sensorTriggers` automation capability, so existing `sensors`
 policies gain nothing), at slow sampling with batching latency.
-A placed widget or custom app subscribing to `sensorTrigger`
+A placed widget subscribing to a removed sensor trigger
 holds no such grant or consent: it neither arms the sensors
 nor receives the events.
 No subscriber means no sensor registration and no wakeups;

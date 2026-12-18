@@ -3,7 +3,7 @@
 import uuid
 from . import *
 from .test_native_data import native_call, PROTOCOLS
-from .test_capability_expansion import wait_native_control
+from .test_native_data import wait_native_control
 
 
 def finished_job(protocol, identifier):

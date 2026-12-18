@@ -72,12 +72,6 @@ New and reset homes start with 8 columns and 6 rows. Open **Settings**, then cha
 
 ![Grid settings](images/user-guide/28-grid-settings.png)
 
-## Open and edit complete Frecency apps
-
-
-
-<img src="images/custom-apps/custom-apps.png" alt="Custom apps manager with bundled source-editable apps" width="320">
-
 ## Add apps and widgets
 
 ### Find, launch, or manage an installed app
@@ -245,6 +239,3 @@ A controller can ask for one Android permission or special access. Frecency name
 ## Activity, rules and backups
 
 Settings offers Getting started for permission, widget, assistant and remote-control setup. Activity & resources shows command outcomes and pause controls. Automation rules opens the visual trigger/condition/action editor. See [the guide](operations.md).
-
-## Companion workflows
-

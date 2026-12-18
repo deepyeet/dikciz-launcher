@@ -134,7 +134,7 @@ def backup_rollback_copy(identifier):
 
 @pytest.mark.parametrize("committed", [False, True])
 def test_operations_backup_restart_checkpoint(websocket_control, committed):
-    from .test_capability_expansion import wait_native_control
+    from .test_native_data import wait_native_control
     identifier = str(uuid.uuid4())
     if committed:
         archive = native_call("http", "backupCreate", {"passphrase": PASSPHRASE})
@@ -166,7 +166,7 @@ def test_operations_backup_restart_checkpoint(websocket_control, committed):
 
 
 def test_operations_backup_damaged_checkpoint_is_recoverable(websocket_control):
-    from .test_capability_expansion import wait_native_control
+    from .test_native_data import wait_native_control
     device_command("am force-stop " + DIKCIZ_DEBUG_PACKAGE)
     backup_checkpoint("invalid")
     try:

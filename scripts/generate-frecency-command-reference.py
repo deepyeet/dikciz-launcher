@@ -66,13 +66,13 @@ def parameter_table(schema):
 
 
 def binding_reference(tool):
-    metadata = tool.get("_meta", {}).get("dikciz")
+    metadata = tool.get("_meta", {}).get("frecency") or tool.get("_meta", {}).get("dikciz")
     if not metadata:
         return ""
     command = metadata["command"]
     return f"""Ordinary command: `{command}`. [Token scope definitions](token-permissions.md#{command.lower()}). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await dikciz.command("{command}", fields)`. Headless JavaScript: `context.request(Object.assign({{}}, fields, {{type: "{command}"}}))`. Lua: set `request.type = "{command}"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("{command}", fields)`. Headless JavaScript: `context.request(Object.assign({{}}, fields, {{type: "{command}"}}))`. Lua: set `request.type = "{command}"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
 
 """
 
@@ -106,7 +106,8 @@ def render(document):
         ):
             raise ValueError("Each tool needs a description and object input schema")
         seen.add(name)
-        command = tool.get("_meta", {}).get("dikciz", {}).get("command", name)
+        meta = tool.get("_meta", {})
+        command = (meta.get("frecency") or meta.get("dikciz") or {}).get("command", name)
         index.append(
             f"| [`{command}`](#{name.lower()}) | [`{name}`](#{name.lower()}) |"
         )
@@ -130,7 +131,7 @@ def render(document):
 
 def main():
     specification = importlib.util.spec_from_file_location(
-        "dikciz_reference_logging", Path(__file__).with_name("dikciz-control.py")
+        "dikciz_reference_logging", Path(__file__).with_name("frecency-control.py")
     )
     module = importlib.util.module_from_spec(specification)
     specification.loader.exec_module(module)

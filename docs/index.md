@@ -22,7 +22,6 @@ When a script does something weird, open the [automation debugger](automation-de
 
 <div class="docs-gallery">
 <a href="user-guide.md"><img src="images/user-guide/01-first-launch.png" alt="Frecency starter home with weather, app icons and native dock" loading="lazy" width="190"></a>
-<a href="custom-apps.md"><img src="images/custom-apps/todo-watching.png" alt="Travel todo custom app with a GPS arrival task" loading="lazy" width="190"></a>
 </div>
 
 ## Find a guide

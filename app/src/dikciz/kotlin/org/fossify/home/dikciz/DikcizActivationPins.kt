@@ -79,17 +79,20 @@ internal object DikcizActivationPins {
         "app-launcher" to setOf(
             "15f229c1ad58efb6e1dc0957a05274e54fc40825edefb5f7a4831b8354f64681",
             "6582434bf9dd587a7dc09f23182acde8c493cfd110e1094724c2a1d4c88c2590",
+            "b99c4a1041ef10d0fff2867c0f5fe312ce1e05be30051e4164194a60f20febec",
             "d0f1e87bb8df16648413ba18cea11f77534ca22309e7ad37464fe25a4e9b9e8d",
         ),
         "home-dashboard" to setOf(
             "30158b8c84006d9b4749462871dd6f651c81f7c9691a64311726b9cfbcd5f8d6",
             "40b66f768b359c9ed8ebde7ff1a27be1c689b199d242337d84bdfbe4f83bdd73",
             "4785de480725250c0b257fb4865ba5839da65996ffb165112e8f37785ae1dc69",
+            "acc0b27f4bd678d64db6ba7133eadcfd01b02505dfb812e9c50a5e5e1049ca14",
             "d38d42e076e415ddb09d98a0323e6a732f7d04a2e552b6d5406c90b2751facd9",
         ),
         "most-used-apps" to setOf(
             "0221528efbcd93647cb733382bc46ba9dd4cd2b933caff6bfc27cbd70b6ced50",
             "25c97d71fc10bdb1108d5bca77076358904ac9fc79ba79961bea238f140d23c3",
+            "422a42122e280afc0c13d427bf34a1f94f15e9dc7cc706a8617da323287a9950",
             "6f3775d74263ef71eb2ea00ad8c048b8374d54454907be57cf7f71e0f0283451",
             "87f2b62b555cfc98033cbf0eb487cc1ddbd37c1efdf4178ee54d59790a6039f7",
             "97d735b31b44fbc48264d565795e950332fed011013e23b7168aee996b9b09cd",
@@ -97,6 +100,7 @@ internal object DikcizActivationPins {
             "d3e14544d476655620049c4bb4ba7c843d70795053963e7a10be2f3506409acd",
         ),
         "command-deck" to setOf(
+            "870db2b5f86814c482202f52a4783956da38908b11b30462353b6ecb042803aa",
             "93523061067c7ae206bba52f63e0f81e1f4f499cfe7b15a727f1726628a999ec",
             "9cc92bb015d6cf1130022a9691af67561d0f1456350cd3e8f3d595963fba2ea4",
         ),
@@ -105,14 +109,17 @@ internal object DikcizActivationPins {
             "846514efcff62eae9ffae54e5aaec1d3934633426895ed98f4f9334a9eb924bf",
             "f340686a19dcd7f76eab1959455d3849a9ebd71a0c56dc6341bd4cf7aad1af0c",
             "f3dd7d204cc7d853b783afd6c72795cd4903ee7b52bfd45636ed6e1f88efef87",
+            "f43e46d02ba88952f49961cf442f73e6ca0586c9e308c868a3043570b09d4b8f",
         ),
         "quick-note" to setOf(
+            "1131f88d1f0c2a1e990a65badcd9b655d91bf38b9f222f00f93776c3d81990bd",
             "746bf064d7b480c049faeb923424fcaec14d5f225797e682406581d3b4a8b588",
             "8e8912b375cf3e6cf69cdb2191a29593bd4ba0263a2df083d4d0ec60dc6e4208",
         ),
         "brightness" to setOf(
             "0b15424d39f7217cfe578f9a9ec98cca1222f9a7b5fd55cdc3ef3ac3fe0181ea",
             "93541e76d2e9c05a40488678bf9656ba743122741e82f0a7e3f2642ba285f436",
+            "a44f7deb3a7e5e21e6bb0221ed808faa3bfba3098f66e949dcbb07b74a1a0681",
             "afd4e01759467442a7ca3a6f8022e3ffbb2b5986d2f5439fa43dd9738f73aed7",
         ),
         "lock-screen" to setOf(
@@ -121,6 +128,7 @@ internal object DikcizActivationPins {
             "e86e89d2dccde84339e0dab47c2b1da92dc38cbd4393066c7e235ee3ec1503bd",
         ),
         "notifications-important" to setOf(
+            "3dba479f46cc0ef53b982d8925f83fb2268e519e14f64c73f7dd6dd50ada18cd",
             "958eab89b09048828e01c6ce755b907ce8bd1239d8fb1fde7cee0773195d9543",
             "b350d666671568e8954709bb2d7fb954c837a12d0ec51f1799964d39117e61e2",
             "c14432fdef21ad2af0e6aeead6c64e6b4fdd72e7eceea14571c679111ded85f8",
@@ -133,10 +141,12 @@ internal object DikcizActivationPins {
             "4ed9ad49908434d8a9b6dee52ed47591743e910a927a0fdd0ceb66e799e803d8",
             "dce573bd08eee6e1c2072e7e89bc8d75cfeb7bd20dfe033a17c89b7288bbbe54",
             "f689969684352fc082a78f8dce2a50729e4b30fea80684655446b8e6bf58ebfb",
+            "ffd9a0ca4c702a919c2ec88f2e587350433b390ad37eb79539e089621c48a632",
         ),
         "contacts-quick" to setOf(
             "0b36d353e503c07e81281c0f6d23edf7cf451f53dea6b622fa4fb6307bc1ba66",
             "4feb5bbdef0a189d4fae1789e647cf15753f1924baa69a7f9ceef3d5654095b3",
+            "5d66346e45fef9c4d22efb4f52cec48047a35583e1f793f567a6f9e99e92240c",
             "a6c40457076d8513fd8a24777cd3859bab9904586daf8b98c25d3b52568e4479",
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
@@ -146,10 +156,12 @@ internal object DikcizActivationPins {
             "64275e294a33c046edd1d21b59cee9721a889f0d2db1d2d87694b66ccf3df913",
             "81b01aacd76c9bde986d924842b5a5b285f6920c552e41f618a73ec6f9857260",
             "b7cb250aaacf8cb1ccdb4ce1df4780ad71a08f171d3e9db096e23d22036913aa",
+            "e09cfcac97ae61dfeb91c980c0098b19694e1723ac85d5eae841793e5e0690b3",
         ),
         "device-status" to setOf(
             "0714eb6e36d43fdd1fc68ca952c6834d76bc890259ab78d9e7c6c8c6edc18933",
             "299696586c886c4950f55c3edab214b70771deb730f10edfd92d0bd93446d546",
+            "36b518c25df743abff684cbc86d0363ca396f56637188ffa85d3d1ade45d1bc1",
             "517b6b46568e811cabdfbb9c4547063f3885688ef588b0d7557fa7184d026c91",
             "94795a03a67154ef72405b78b85d07f3b837b6d92c2049e0fca3287c38f92a32",
             "a79768e3046683fb5d48d1571b0aa507ebc23eac8dddeb6478ea73b8d36049eb",
@@ -159,12 +171,14 @@ internal object DikcizActivationPins {
         "clock-alarm" to setOf(
             "1bacbe5ddc1bc0ff99a566cb4eeede0ba592bccb68a4e9687cab5224e806710c",
             "311a9b7e81cd8dc0e0eacebdc42d58d24f4bd19b2ac47906e255f45f8bfe612b",
+            "3b81f4b3f63f54a6e080a482107151c75b32d9f2d619f8dc038cfec90273a8e6",
             "49d196ad4b6e94e3c09bc4b28c10a8f02ddce4e46f77d4c837eb721c792c9799",
             "56197878b55545400e0339787dc0ac21d7795ffa1e91ce579eda4e0078df7f2c",
             "c2c867c3e3dad2b052258409d6783010bea82aff5a5b0e4b3f9ad92c97f5c48c",
             "e21339922bd97cfce2f0370eeb8fd6355d2732f9123f9420aef261cc99b6a6fb",
         ),
         "weather" to setOf(
+            "1590b52d46616bc2717b92623b3d412d7c6595ff1b157a3e96f5dd5caf5d75c3",
             "f608309afdabfc03d0c52136dcdef2244ce9b1cb5204d7f9c9e68e53281d4efb",
         ),
     )

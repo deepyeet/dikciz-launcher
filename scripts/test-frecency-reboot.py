@@ -64,7 +64,7 @@ def main():
     args = parser.parse_args()
     if os.environ.get("DIKCIZ_TEST_IN_FORWARD") != "true" or os.environ.get("ANDROID_LAB_INSTANCE") != "shared":
         parser.error("Run make dikciz-test-reboot against the private shared lab")
-    specification = importlib.util.spec_from_file_location("recovery_logging", Path(__file__).with_name("dikciz-control.py"))
+    specification = importlib.util.spec_from_file_location("recovery_logging", Path(__file__).with_name("frecency-control.py"))
     module = importlib.util.module_from_spec(specification)
     specification.loader.exec_module(module)
     module.configure_logging(Path("/artifacts/reboot-recovery.log"))

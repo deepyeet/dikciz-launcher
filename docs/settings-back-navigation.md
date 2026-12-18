@@ -41,7 +41,6 @@ dismiss cannot clear the stack.
 | Automation > Policy | Automation | Confirmation handoff from outside opens Policy directly with a clear stack |
 | Automation > Bridges | Automation | One-time secret display is not captured on reopen |
 | Automation > Privileged | Automation | |
-| Automation > Playbooks | Automation | |
 | Automation > Lifecycle | Automation | |
 | Automation > Data surface | Automation | |
 | Settings > Hidden apps | Settings root | Unhide preserves stack and refreshes in place |
@@ -50,7 +49,7 @@ dismiss cannot clear the stack.
 | Automation rule editor (first dialog) | Settings root | Subsequent editor dialogs keep |
 | Backup settings (first dialog) | Settings root | Subsequent dialogs keep |
 | Widget appearance (style editor from a widget) | home (no stack) | Not a settings subpage; save/reset dismiss |
-| Companion / full-device-access / assistant handoffs | home | Launching dismisses and clears the stack |
+| Full-device-access / assistant handoffs | home | Launching dismisses and clears the stack |
 | Operations launch | dialog remains | Dialog stays underneath, stack unchanged |
 | Close button on any settings page | home | Clears the whole stack |
 | Configuration re-render / cached page show | home | Clears the whole stack |

@@ -13,24 +13,19 @@ These pytest scenarios exercise real Android UI and forwarded WebSocket, MCP and
 | `interactions.py` | Shared picker, provider, theme, and control-plane interactions. |
 | `fixtures.py` | Per-test isolation, connection restoration, and provider installation lifecycle. |
 | `__init__.py` | Shared harness exports consumed by tests. |
-| Domain support modules | Accessibility, media sessions, notifications, alarms, and script-status helpers. |
+| Domain support modules | Accessibility, notifications, alarms, and script-status helpers. |
 | `test_documentation_screens.py` | Explicit private-emulator capture of management dialogs, provider/model forms, app recovery, backups, permissions and cancelled confirmations. Requires `DIKCIZ_GUIDE_CAPTURE=true`. |
-| `test_travel_todo.py` | Bundled reference tasks, custom events, closed-UI GPS arrival, saved state, geofence cleanup and tutorial captures. |
 | `test_widget_instance_state.py` | Per-page/wrapper/card ownership, distinct copies, file watcher updates, source-driven cleanup, validation and legacy state migration. |
 | `test_html_card_presets.py` | Native intent URI validation through all transports. |
 | `test_app_list_and_hold.py` | Real package uninstall delivery into Most used, short-swipe cancellation, one-second drag arming and hold/release editing. |
 | `test_home_showcase.py` | Shared CPU/core telemetry, usage access, native dock placement, device rendering, manual demos and timed torch behavior. |
 | `test_showcase_capture.py` | Explicit live-weather and populated four-page documentation capture on the private emulator. |
 | `test_shared_vm_starter.py` | First-use pages, disabled Lua defaults, saved notes and external weather success/failure in the real WebView. |
-| `test_ussd_control.py` | USSD validation, permission recovery and explicit missing-SIM/platform failures without claiming carrier acceptance. |
-| `test_camera_video.py` | Finalized MP4/AAC through ordinary bindings, permissions, deadlines, cancellation and shared camera/microphone ownership. |
-| `test_camera_controls.py` | Real configured JPEG capture, requested/actual metadata, device bounds and shared validation. |
 | `test_feedback_controls.py` | Torch callbacks and waveform/predefined haptics with real vibration-service state and cancellation. |
 | `test_event_replay.py` | Actual bus event replay, cursor/filter pagination, loss, retention, long polling, restart, revoked Android access and local bindings. |
 | `test_shell_sessions.py` | Incremental replay, binary output, process cancellation, capacity and HTML/Lua consumers. |
-| `test_sim_numbers_and_chat_contract.py` | Direct SIM numbers, targeted permission recovery and pagination across transports; live rejected-call schemas and current saved/temporary access context for both providers. |
-| `test_native_data.py` | Native provider CRUD, pagination, rollback, validation, permission recovery, SIM/state access, SMS duplicate protection and Lua/HTML commands. |
-| `test_device_files.py` | Filesystem pagination, binary transfers, HTTP security, CLI results and actual Android APK install/cancel outcomes. |
+| `test_native_data.py` | Native provider CRUD, pagination, rollback, validation, permission recovery and Lua/HTML commands. |
+| `test_device_files.py` | Filesystem pagination, binary transfers, HTTP security and CLI results. |
 | `test_mcp_resources.py` | Resource discovery, every section read, bounded pagination, protocol errors, authentication/session gates, CLI reads and execution of the packaged event recipe. |
 | `test_remote_device_control.py` | Production-client restart, instance/version inspection, external-display capture, validation and delayed port-conflict recovery. |
 | `test_device_access_screen.py` | Full-access setup task, grant and denial, Settings return, Recents, rotation, process restoration and shared controls across transports. |
@@ -47,7 +42,7 @@ The autouse fixture replaces configuration with the [checked-in home](../fixture
 
 Use semantic IDs to inspect launcher state and raw Android accessibility data or real input to prove visible controls work. Verify saved configuration when an action should persist. Protocol-only success does not establish that a visible control is reachable.
 
-Provider tests install the [fixture app](../configurable-widget-provider/README.md) through shared helpers. Some scenarios need a focused Make target to supply its APK or a secondary media-session package. Tests that change Android settings or permissions must restore them in cleanup.
+Provider tests install the [fixture app](../configurable-widget-provider/README.md) through shared helpers. Some scenarios need a focused Make target to supply its APK. Tests that change Android settings or permissions must restore them in cleanup.
 
 The [user-guide capture test](test_user_guide_capture.py) supplies images for the [user guide](../../docs/user-guide.md). `make dikciz-guide-capture` copies its generated captures into the documentation image directory.
 
@@ -68,5 +63,3 @@ DIKCIZ_GUIDE_CAPTURE=true make dikciz-test-existing-apk DIKCIZ_TEST_SELECTOR=tes
 ```
 
 Images remain under `.android-lab/shared/artifacts/showcase-guide/`. Inspect them before copying them into `docs/images/user-guide/`. The regular deterministic suite leaves this live-provider capture disabled. Provider failures fail the capture rather than publishing placeholder weather.
-
-`test_android_sdk.py` exercises public SDK discovery and execution across HTTP, WebSocket and MCP, including exact argument contracts, read-only rejection before handle resolution, idempotency, callbacks and paginated results. Mock OpenAI/Anthropic conversations check tool visibility and executor denial independently.

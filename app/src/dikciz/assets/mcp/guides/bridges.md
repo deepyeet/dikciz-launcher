@@ -78,5 +78,5 @@ One explicit-component intent with typed bounded extras:
 explicit command.intentTyped only, no bundle; command.intent
 holders gain nothing. Closed flag allowlist, URI grants never
 forwarded, own-package components refused, target must be
-exported. Scripts need commandIntentTyped. Widgets/custom apps
+exported. Scripts need commandIntentTyped. Widgets
 are denied every bridge command.

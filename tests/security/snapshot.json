@@ -282,7 +282,6 @@
    "frecency_appearance_get",
    "frecency_chrome_get",
    "frecency_config_validate",
-   "frecency_context_modes_get",
    "frecency_control_ports_get",
    "frecency_frecency_get",
    "frecency_gestures_get",
@@ -364,7 +363,6 @@
   "frecency_search_read"
  ],
  "bundledWidgetPackages": [
-  "_shared",
   "agenda",
   "app-launcher",
   "brightness",
@@ -1906,66 +1904,6 @@
    "widgetAllowed": false
   },
   {
-   "bucket": "DATA_READ.sms",
-   "policyFamily": "dataRead",
-   "predicate": "resource=sms",
-   "readOnly": true,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataRead.sms",
-   "type": "contentQuery",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "DATA_READ.callLog",
-   "policyFamily": "dataRead",
-   "predicate": "resource=callLog",
-   "readOnly": true,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataRead.callLog",
-   "type": "contentQuery",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "DATA_READ.media",
-   "policyFamily": "dataRead",
-   "predicate": "resource=images",
-   "readOnly": true,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataRead.media",
-   "type": "contentQuery",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "DATA_READ.media",
-   "policyFamily": "dataRead",
-   "predicate": "resource=audio",
-   "readOnly": true,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataRead.media",
-   "type": "contentQuery",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "DATA_READ.media",
-   "policyFamily": "dataRead",
-   "predicate": "resource=videos",
-   "readOnly": true,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataRead.media",
-   "type": "contentQuery",
-   "widgetAllowed": false
-  },
-  {
    "bucket": "DATA_WRITE.contacts",
    "policyFamily": "contentWrite",
    "predicate": "operation=create|resource=rawContacts",
@@ -3037,42 +2975,6 @@
    "bucket": "AUDIT",
    "policyFamily": "audit",
    "predicate": "target=widget",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
-   "type": "resourceControl",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "AUDIT",
-   "policyFamily": "audit",
-   "predicate": "target=conversation",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
-   "type": "resourceControl",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "AUDIT",
-   "policyFamily": "audit",
-   "predicate": "target=imageStream",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
-   "type": "resourceControl",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "AUDIT",
-   "policyFamily": "audit",
-   "predicate": "target=speechStream",
    "readOnly": false,
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
@@ -4773,19 +4675,15 @@
   ],
   "contentQuery": [
    "command.contentQuery",
-   "command.contentQuery.resource.audio",
    "command.contentQuery.resource.calendarEvents",
    "command.contentQuery.resource.calendarInstances",
    "command.contentQuery.resource.calendarReminders",
    "command.contentQuery.resource.calendars",
-   "command.contentQuery.resource.callLog",
    "command.contentQuery.resource.contactData",
    "command.contentQuery.resource.contacts",
    "command.contentQuery.resource.emails",
-   "command.contentQuery.resource.images",
    "command.contentQuery.resource.phones",
    "command.contentQuery.resource.rawContacts",
-   "command.contentQuery.resource.sms",
    "command.contentQuery.resource.videos"
   ],
   "contentWrite": [
@@ -4810,9 +4708,6 @@
    "command.contentWrite.resource.rawContacts.operation.delete",
    "command.contentWrite.resource.rawContacts.operation.update"
   ],
-  "contextModesGet": [
-   "command.contextModesGet"
-  ],
   "controlPortsGet": [
    "command.controlPortsGet"
   ],
@@ -4828,11 +4723,28 @@
   "dataProjection": [
    "command.dataProjection",
    "command.dataProjection.kind.agenda",
+   "command.dataProjection.kind.agenda.units.celsius",
+   "command.dataProjection.kind.agenda.units.fahrenheit",
    "command.dataProjection.kind.clock",
+   "command.dataProjection.kind.clock.units.celsius",
+   "command.dataProjection.kind.clock.units.fahrenheit",
    "command.dataProjection.kind.contacts",
+   "command.dataProjection.kind.contacts.units.celsius",
+   "command.dataProjection.kind.contacts.units.fahrenheit",
    "command.dataProjection.kind.device",
+   "command.dataProjection.kind.device.units.celsius",
+   "command.dataProjection.kind.device.units.fahrenheit",
    "command.dataProjection.kind.frecency",
-   "command.dataProjection.kind.notifications"
+   "command.dataProjection.kind.frecency.units.celsius",
+   "command.dataProjection.kind.frecency.units.fahrenheit",
+   "command.dataProjection.kind.notifications",
+   "command.dataProjection.kind.notifications.units.celsius",
+   "command.dataProjection.kind.notifications.units.fahrenheit",
+   "command.dataProjection.kind.weather",
+   "command.dataProjection.kind.weather.units.celsius",
+   "command.dataProjection.kind.weather.units.fahrenheit",
+   "command.dataProjection.units.celsius",
+   "command.dataProjection.units.fahrenheit"
   ],
   "dataSurfaceGet": [
    "command.dataSurfaceGet"
@@ -5115,9 +5027,7 @@
   "resourceControl": [
    "command.resourceControl",
    "command.resourceControl.target.activation",
-   "command.resourceControl.target.imageStream",
    "command.resourceControl.target.script",
-   "command.resourceControl.target.speechStream",
    "command.resourceControl.target.widget"
   ],
   "resourceUsage": [
@@ -5131,8 +5041,7 @@
    "command.roleRequest.role.assistant",
    "command.roleRequest.role.browser",
    "command.roleRequest.role.dialer",
-   "command.roleRequest.role.home",
-   "command.roleRequest.role.sms"
+   "command.roleRequest.role.home"
   ],
   "rolesList": [
    "command.rolesList"
@@ -5320,9 +5229,74 @@
    "components": [
     {
      "authorities": null,
+     "exported": null,
+     "name": ".activities.HiddenIconsActivity",
+     "permission": null,
+     "removed": true,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.MainActivity",
+     "permission": null,
+     "removed": true,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SettingsActivity",
+     "permission": null,
+     "removed": true,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SplashActivity",
+     "permission": null,
+     "removed": true,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
+     "exported": "false",
+     "name": ".dikciz.DikcizAutomationAlarmReceiver",
+     "permission": null,
+     "removed": false,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
+     "exported": "false",
+     "name": ".dikciz.DikcizDeviceAccessActivity",
+     "permission": null,
+     "removed": false,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
+     "exported": "true",
+     "name": ".dikciz.DikcizHomeActivity",
+     "permission": null,
+     "removed": false,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
+     "exported": "false",
+     "name": ".dikciz.DikcizOperationsActivity",
+     "permission": null,
+     "removed": false,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
      "exported": "true",
      "name": ".dikciz.DikcizShareActivity",
      "permission": null,
+     "removed": false,
      "tag": "activity"
     },
     {
@@ -5330,6 +5304,7 @@
      "exported": "true",
      "name": ".dikciz.DikcizShortcutActivity",
      "permission": null,
+     "removed": false,
      "tag": "activity"
     },
     {
@@ -5337,13 +5312,231 @@
      "exported": "true",
      "name": ".dikciz.DikcizTaskerPluginEditActivity",
      "permission": null,
+     "removed": false,
      "tag": "activity"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": "org.fossify.commons.activities.AboutActivity",
+     "permission": null,
+     "removed": true,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": "org.fossify.commons.activities.AppLockActivity",
+     "permission": null,
+     "removed": true,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": "org.fossify.commons.activities.ContributorsActivity",
+     "permission": null,
+     "removed": true,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": "org.fossify.commons.activities.CustomizationActivity",
+     "permission": null,
+     "removed": true,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": "org.fossify.commons.activities.DonationActivity",
+     "permission": null,
+     "removed": true,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": "org.fossify.commons.activities.FAQActivity",
+     "permission": null,
+     "removed": true,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": "org.fossify.commons.activities.LicenseActivity",
+     "permission": null,
+     "removed": true,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": "org.fossify.commons.activities.ManageBlockedNumbersActivity",
+     "permission": null,
+     "removed": true,
+     "tag": "activity"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SplashActivity.Amber",
+     "permission": null,
+     "removed": true,
+     "tag": "activity-alias"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SplashActivity.Blue",
+     "permission": null,
+     "removed": true,
+     "tag": "activity-alias"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SplashActivity.Blue_grey",
+     "permission": null,
+     "removed": true,
+     "tag": "activity-alias"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SplashActivity.Brown",
+     "permission": null,
+     "removed": true,
+     "tag": "activity-alias"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SplashActivity.Cyan",
+     "permission": null,
+     "removed": true,
+     "tag": "activity-alias"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SplashActivity.Deep_orange",
+     "permission": null,
+     "removed": true,
+     "tag": "activity-alias"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SplashActivity.Deep_purple",
+     "permission": null,
+     "removed": true,
+     "tag": "activity-alias"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SplashActivity.Green",
+     "permission": null,
+     "removed": true,
+     "tag": "activity-alias"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SplashActivity.Grey_black",
+     "permission": null,
+     "removed": true,
+     "tag": "activity-alias"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SplashActivity.Indigo",
+     "permission": null,
+     "removed": true,
+     "tag": "activity-alias"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SplashActivity.Light_blue",
+     "permission": null,
+     "removed": true,
+     "tag": "activity-alias"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SplashActivity.Light_green",
+     "permission": null,
+     "removed": true,
+     "tag": "activity-alias"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SplashActivity.Lime",
+     "permission": null,
+     "removed": true,
+     "tag": "activity-alias"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SplashActivity.Orange",
+     "permission": null,
+     "removed": true,
+     "tag": "activity-alias"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SplashActivity.Pink",
+     "permission": null,
+     "removed": true,
+     "tag": "activity-alias"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SplashActivity.Purple",
+     "permission": null,
+     "removed": true,
+     "tag": "activity-alias"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SplashActivity.Red",
+     "permission": null,
+     "removed": true,
+     "tag": "activity-alias"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SplashActivity.Teal",
+     "permission": null,
+     "removed": true,
+     "tag": "activity-alias"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": ".activities.SplashActivity.Yellow",
+     "permission": null,
+     "removed": true,
+     "tag": "activity-alias"
     },
     {
      "authorities": null,
      "exported": "true",
      "name": ".dikciz.DikcizLauncherEntry",
      "permission": null,
+     "removed": false,
      "tag": "activity-alias"
     },
     {
@@ -5351,6 +5544,7 @@
      "exported": "false",
      "name": "androidx.core.content.FileProvider",
      "permission": null,
+     "removed": false,
      "tag": "provider"
     },
     {
@@ -5358,6 +5552,7 @@
      "exported": "true",
      "name": ".dikciz.DikcizTaskerInboundReceiver",
      "permission": null,
+     "removed": false,
      "tag": "receiver"
     },
     {
@@ -5365,6 +5560,7 @@
      "exported": "true",
      "name": ".dikciz.DikcizTaskerPluginFireReceiver",
      "permission": null,
+     "removed": false,
      "tag": "receiver"
     },
     {
@@ -5372,6 +5568,7 @@
      "exported": "false",
      "name": ".dikciz.DikcizTermuxResultReceiver",
      "permission": null,
+     "removed": false,
      "tag": "receiver"
     },
     {
@@ -5379,6 +5576,15 @@
      "exported": null,
      "name": ".receivers.LockDeviceAdminReceiver",
      "permission": null,
+     "removed": true,
+     "tag": "receiver"
+    },
+    {
+     "authorities": null,
+     "exported": null,
+     "name": "org.fossify.commons.receivers.FossifyBroadcastReceiver",
+     "permission": null,
+     "removed": true,
      "tag": "receiver"
     },
     {
@@ -5386,6 +5592,23 @@
      "exported": "true",
      "name": ".dikciz.DikcizAccessibilityAutomationService",
      "permission": "android.permission.BIND_ACCESSIBILITY_SERVICE",
+     "removed": false,
+     "tag": "service"
+    },
+    {
+     "authorities": null,
+     "exported": "false",
+     "name": ".dikciz.DikcizAutomationService",
+     "permission": null,
+     "removed": false,
+     "tag": "service"
+    },
+    {
+     "authorities": null,
+     "exported": "false",
+     "name": ".dikciz.DikcizControlPlaneService",
+     "permission": null,
+     "removed": false,
      "tag": "service"
     },
     {
@@ -5393,6 +5616,7 @@
      "exported": "true",
      "name": ".dikciz.DikcizNotificationListenerService",
      "permission": "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+     "removed": false,
      "tag": "service"
     }
    ],
@@ -5426,6 +5650,7 @@
      "exported": "false",
      "name": ".activities.HiddenIconsActivity",
      "permission": null,
+     "removed": false,
      "tag": "activity"
     },
     {
@@ -5433,6 +5658,7 @@
      "exported": "true",
      "name": ".activities.MainActivity",
      "permission": null,
+     "removed": false,
      "tag": "activity"
     },
     {
@@ -5440,6 +5666,7 @@
      "exported": "true",
      "name": ".activities.SettingsActivity",
      "permission": null,
+     "removed": false,
      "tag": "activity"
     },
     {
@@ -5447,6 +5674,7 @@
      "exported": "false",
      "name": ".activities.SplashActivity",
      "permission": null,
+     "removed": false,
      "tag": "activity"
     },
     {
@@ -5454,6 +5682,7 @@
      "exported": "false",
      "name": "org.fossify.commons.activities.AboutActivity",
      "permission": null,
+     "removed": false,
      "tag": "activity"
     },
     {
@@ -5461,6 +5690,7 @@
      "exported": "false",
      "name": "org.fossify.commons.activities.CustomizationActivity",
      "permission": null,
+     "removed": false,
      "tag": "activity"
     },
     {
@@ -5468,6 +5698,7 @@
      "exported": "true",
      "name": ".activities.SplashActivity.Amber",
      "permission": null,
+     "removed": false,
      "tag": "activity-alias"
     },
     {
@@ -5475,6 +5706,7 @@
      "exported": "true",
      "name": ".activities.SplashActivity.Blue",
      "permission": null,
+     "removed": false,
      "tag": "activity-alias"
     },
     {
@@ -5482,6 +5714,7 @@
      "exported": "true",
      "name": ".activities.SplashActivity.Blue_grey",
      "permission": null,
+     "removed": false,
      "tag": "activity-alias"
     },
     {
@@ -5489,6 +5722,7 @@
      "exported": "true",
      "name": ".activities.SplashActivity.Brown",
      "permission": null,
+     "removed": false,
      "tag": "activity-alias"
     },
     {
@@ -5496,6 +5730,7 @@
      "exported": "true",
      "name": ".activities.SplashActivity.Cyan",
      "permission": null,
+     "removed": false,
      "tag": "activity-alias"
     },
     {
@@ -5503,6 +5738,7 @@
      "exported": "true",
      "name": ".activities.SplashActivity.Deep_orange",
      "permission": null,
+     "removed": false,
      "tag": "activity-alias"
     },
     {
@@ -5510,6 +5746,7 @@
      "exported": "true",
      "name": ".activities.SplashActivity.Deep_purple",
      "permission": null,
+     "removed": false,
      "tag": "activity-alias"
     },
     {
@@ -5517,6 +5754,7 @@
      "exported": "true",
      "name": ".activities.SplashActivity.Green",
      "permission": null,
+     "removed": false,
      "tag": "activity-alias"
     },
     {
@@ -5524,6 +5762,7 @@
      "exported": "true",
      "name": ".activities.SplashActivity.Grey_black",
      "permission": null,
+     "removed": false,
      "tag": "activity-alias"
     },
     {
@@ -5531,6 +5770,7 @@
      "exported": "true",
      "name": ".activities.SplashActivity.Indigo",
      "permission": null,
+     "removed": false,
      "tag": "activity-alias"
     },
     {
@@ -5538,6 +5778,7 @@
      "exported": "true",
      "name": ".activities.SplashActivity.Light_blue",
      "permission": null,
+     "removed": false,
      "tag": "activity-alias"
     },
     {
@@ -5545,6 +5786,7 @@
      "exported": "true",
      "name": ".activities.SplashActivity.Light_green",
      "permission": null,
+     "removed": false,
      "tag": "activity-alias"
     },
     {
@@ -5552,6 +5794,7 @@
      "exported": "true",
      "name": ".activities.SplashActivity.Lime",
      "permission": null,
+     "removed": false,
      "tag": "activity-alias"
     },
     {
@@ -5559,6 +5802,7 @@
      "exported": "true",
      "name": ".activities.SplashActivity.Orange",
      "permission": null,
+     "removed": false,
      "tag": "activity-alias"
     },
     {
@@ -5566,6 +5810,7 @@
      "exported": "true",
      "name": ".activities.SplashActivity.Pink",
      "permission": null,
+     "removed": false,
      "tag": "activity-alias"
     },
     {
@@ -5573,6 +5818,7 @@
      "exported": "true",
      "name": ".activities.SplashActivity.Purple",
      "permission": null,
+     "removed": false,
      "tag": "activity-alias"
     },
     {
@@ -5580,6 +5826,7 @@
      "exported": "true",
      "name": ".activities.SplashActivity.Red",
      "permission": null,
+     "removed": false,
      "tag": "activity-alias"
     },
     {
@@ -5587,6 +5834,7 @@
      "exported": "true",
      "name": ".activities.SplashActivity.Teal",
      "permission": null,
+     "removed": false,
      "tag": "activity-alias"
     },
     {
@@ -5594,6 +5842,7 @@
      "exported": "true",
      "name": ".activities.SplashActivity.Yellow",
      "permission": null,
+     "removed": false,
      "tag": "activity-alias"
     },
     {
@@ -5601,6 +5850,7 @@
      "exported": "true",
      "name": ".receivers.LockDeviceAdminReceiver",
      "permission": "android.permission.BIND_DEVICE_ADMIN",
+     "removed": false,
      "tag": "receiver"
     }
    ],
@@ -6098,10 +6348,6 @@
     "calendarEvents",
     "calendarInstances",
     "calendarReminders",
-    "sms",
-    "callLog",
-    "images",
-    "audio",
     "videos"
    ]
   },
@@ -6125,7 +6371,12 @@
     "frecency",
     "notifications",
     "device",
-    "clock"
+    "clock",
+    "weather"
+   ],
+   "units": [
+    "fahrenheit",
+    "celsius"
    ]
   },
   "frecency_file_manage": {
@@ -6193,15 +6444,12 @@
    "target": [
     "script",
     "widget",
-    "imageStream",
-    "speechStream",
     "activation"
    ]
   },
   "frecency_role_request": {
    "role": [
     "home",
-    "sms",
     "browser",
     "dialer",
     "assistant"
@@ -7759,10 +8007,6 @@
       "calendarEvents",
       "calendarInstances",
       "calendarReminders",
-      "sms",
-      "callLog",
-      "images",
-      "audio",
       "videos"
      ],
      "maxLength": 64,
@@ -7817,17 +8061,6 @@
     "resource",
     "operation"
    ],
-   "type": "object"
-  },
-  "frecency_context_modes_get": {
-   "additionalProperties": false,
-   "properties": {
-    "autoRequestPermissions": {
-     "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-     "type": "boolean"
-    }
-   },
    "type": "object"
   },
   "frecency_control_ports_get": {
@@ -7908,6 +8141,10 @@
      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
      "type": "boolean"
     },
+    "city": {
+     "maxLength": 80,
+     "type": "string"
+    },
     "hours": {
      "maximum": 168,
      "minimum": 1,
@@ -7920,7 +8157,8 @@
       "frecency",
       "notifications",
       "device",
-      "clock"
+      "clock",
+      "weather"
      ],
      "maxLength": 64,
      "type": "string"
@@ -7929,6 +8167,14 @@
      "maximum": 50,
      "minimum": 1,
      "type": "integer"
+    },
+    "units": {
+     "enum": [
+      "fahrenheit",
+      "celsius"
+     ],
+     "maxLength": 64,
+     "type": "string"
     }
    },
    "required": [
@@ -9813,16 +10059,6 @@
      "maximum": 10000,
      "minimum": 0,
      "type": "integer"
-    },
-    "smsAddresses": {
-     "description": "Optional exact SMS addresses. Restricted reads require filter.address; sending requires an exact recipient. Empty permits all addresses.",
-     "items": {
-      "maxLength": 64,
-      "type": "string"
-     },
-     "maxItems": 64,
-     "type": "array",
-     "uniqueItems": true
     }
    },
    "required": [
@@ -9873,8 +10109,6 @@
      "enum": [
       "script",
       "widget",
-      "imageStream",
-      "speechStream",
       "activation"
      ],
      "type": "string"
@@ -9931,7 +10165,6 @@
     "role": {
      "enum": [
       "home",
-      "sms",
       "browser",
       "dialer",
       "assistant"

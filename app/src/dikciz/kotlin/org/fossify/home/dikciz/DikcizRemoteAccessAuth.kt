@@ -443,8 +443,16 @@ internal class DikcizRemoteAccessAuth(
                         permissions = if (request.has(KEY_PERMISSIONS)) {
                             DikcizRemotePolicy.permissionSet(request.getJSONArray(KEY_PERMISSIONS))
                         } else previous.permissions,
-                        enabled = if (request.has("enabled")) request.getBoolean("enabled") else previous.enabled,
+                        enabled = (if (request.has("enabled")) request.getBoolean("enabled") else previous.enabled) &&
+                            (if (request.has(KEY_PERMISSIONS)) {
+                                DikcizRemotePolicy.permissionSet(
+                                    request.getJSONArray(KEY_PERMISSIONS),
+                                ).isNotEmpty()
+                            } else previous.permissions.isNotEmpty()),
                         rules = DikcizTokenRules.parse(request, previous.rules),
+                        droppedPermissions = if (request.has(KEY_PERMISSIONS)) {
+                            emptyList()
+                        } else previous.droppedPermissions,
                     )
                     val parentId = rows.firstOrNull { it.tokenId == previous.id }?.parentId
                     val parent = parentId?.let { id -> record.tokens.firstOrNull { it.id == id } }
@@ -833,8 +841,30 @@ internal class DikcizRemoteAccessAuth(
             if (version == TOKEN_RECORD_VERSION) {
                 val rows = document.getJSONArray(KEY_TOKENS)
                 if (rows.length() > MAXIMUM_TOKENS) return RecordState.Invalid
-                (0 until rows.length()).map { TokenRecord.parse(rows.getJSONObject(it)) }.also {
-                    if (it.map(TokenRecord::id).distinct().size != it.size || (!enabled && it.isNotEmpty())) return RecordState.Invalid
+                (0 until rows.length()).map { TokenRecord.parse(rows.getJSONObject(it)) }.also { parsed ->
+                    if (parsed.map(TokenRecord::id).distinct().size != parsed.size || (!enabled && parsed.isNotEmpty())) return RecordState.Invalid
+                    // Upgrade honesty: unknown stored grants were
+                    // dropped inertly (never invalidate the record);
+                    // warn once per token/dropped-set per process
+                    // and surface the same fact in token metadata.
+                    parsed.filter { it.droppedPermissions.isNotEmpty() }
+                        .forEach { token ->
+                            val key = token.id + ":" +
+                                token.droppedPermissions.joinToString(",")
+                            if (DROPPED_GRANT_WARNINGS.add(key)) {
+                                logger.warn(
+                                    "remote_token_grants_dropped",
+                                    mapOf(
+                                        "tokenId" to token.id,
+                                        "droppedGrants" to
+                                            token.droppedPermissions
+                                                .joinToString(","),
+                                        "tokenDisabled" to
+                                            token.permissions.isEmpty(),
+                                    ),
+                                )
+                            }
+                        }
                 }
             } else emptyList()
         } catch (_: Exception) {
@@ -867,12 +897,38 @@ internal class DikcizRemoteAccessAuth(
         val createdAt: Long,
         val digest: String,
         val rules: DikcizTokenRules = DikcizTokenRules(),
+        // Grants present in the stored record that this build no
+        // longer knows (removed features). Dropped inertly at
+        // parse; never persisted back, surfaced in metadata so the
+        // owner can see why a token lost authority (or was
+        // disabled when nothing remained).
+        val droppedPermissions: List<String> = emptyList(),
     ) {
         fun metadata() = rules.write(JSONObject().put(KEY_ID, id).put(KEY_NAME, name)
             .put(KEY_PERMISSIONS, JSONArray(permissions.sorted())).put("enabled", enabled).put(KEY_CREATED_AT, createdAt))
             .put("expired", !rules.isActive())
             .put("lastUsedAt", DikcizOperations.lastUsed(id) ?: JSONObject.NULL)
-        fun toJson() = metadata().apply { remove("expired"); remove("lastUsedAt") }.put(KEY_DIGEST, digest)
+            .apply {
+                if (droppedPermissions.isNotEmpty()) {
+                    put("droppedPermissions", JSONArray(droppedPermissions))
+                    put(
+                        "warning",
+                        if (permissions.isEmpty()) {
+                            "All stored grants were removed in this " +
+                                "build; the token is disabled until " +
+                                "the owner grants it new permissions."
+                        } else {
+                            "Stored grants removed in this build " +
+                                "were dropped: " +
+                                droppedPermissions.joinToString(", ")
+                        },
+                    )
+                }
+            }
+        fun toJson() = metadata().apply {
+            remove("expired"); remove("lastUsedAt")
+            remove("droppedPermissions"); remove("warning")
+        }.put(KEY_DIGEST, digest)
 
         companion object {
             fun parse(document: JSONObject): TokenRecord {
@@ -883,15 +939,27 @@ internal class DikcizRemoteAccessAuth(
                 require(Regex("[a-f0-9]{16}").matches(id))
                 val name = document.opt(KEY_NAME) as? String ?: error("Invalid token name")
                 DikcizRemotePolicy.validateName(name)
-                val permissions = DikcizRemotePolicy.permissionSet(document.getJSONArray(KEY_PERMISSIONS))
-                val enabled = document.opt("enabled") as? Boolean ?: error("Invalid token enabled flag")
+                val stored = DikcizRemotePolicy.storedPermissionSet(
+                    document.getJSONArray(KEY_PERMISSIONS),
+                )
+                val permissions = stored.kept
+                // Zero remaining grants: keep the record (visible,
+                // re-grantable, revocable) but force disabled. A
+                // zero-grant token must never resolve: base tools
+                // require no grant.
+                val enabled = (document.opt("enabled") as? Boolean
+                    ?: error("Invalid token enabled flag")) &&
+                    permissions.isNotEmpty()
                 val timestamp = document.opt(KEY_CREATED_AT)
                 require(timestamp is Long || timestamp is Int)
                 val createdAt = (timestamp as Number).toLong()
                 require(createdAt > 0)
                 val digest = document.opt(KEY_DIGEST) as? String ?: error("Invalid token digest")
                 require(Regex("[a-f0-9]{64}").matches(digest))
-                return TokenRecord(id, name, permissions, enabled, createdAt, digest, DikcizTokenRules.parse(document))
+                return TokenRecord(
+                    id, name, permissions, enabled, createdAt, digest,
+                    DikcizTokenRules.parse(document), stored.dropped,
+                )
             }
         }
     }
@@ -1004,6 +1072,8 @@ internal class DikcizRemoteAccessAuth(
         const val ERROR_LINEAGE_UNAVAILABLE = "remote_token_lineage_unavailable"
         const val ERROR_LINEAGE_MISSING = "remote_token_lineage_missing"
         private val RECORD_LOCK = Any()
+        private val DROPPED_GRANT_WARNINGS =
+            java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         private val RANDOM = SecureRandom()
         private val TOKEN_PATTERN = Regex("dkt1\\.([a-f0-9]{16})\\.[A-Za-z0-9_-]{43}")
         private const val OWNER_ID = "owner"

@@ -1,6 +1,6 @@
 # Owner skills, agents and rules
 
-Bundled guides for HTML widgets, Lua/JavaScript and custom apps are available as @builtin/dikciz-write-widget/SKILL.md, @builtin/dikciz-write-script/SKILL.md and @builtin/dikciz-write-app/SKILL.md. Load one with assistantLibrary action loadSkill and its exact name.
+Bundled guides for HTML widgets and Lua/JavaScript are available as @builtin/frecency-write-widget/SKILL.md and @builtin/frecency-write-script/SKILL.md. Load one with assistantLibrary action loadSkill and its exact name.
 
 Files live under /sdcard/Frecency/assistant. Optional AGENTS.md, CLAUDE.md and SOUL.md guide external agents. rules/*.md load with their scope metadata. They cannot override executor permissions. Skills are skills/NAME/SKILL.md with YAML name and description, then Markdown instructions. Names match their directory, lowercase letters/digits/hyphens, at most 64 characters. Descriptions are at most 1024 characters. Supporting references/scripts/assets load on demand and do not execute merely by reading them.
 

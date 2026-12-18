@@ -191,7 +191,7 @@ def test_entrypoint_parity_png_cli_round_trip_and_overwrite(
     port = AUTOMATION_PORT if protocol == "websocket" else MCP_PORT
     operation = "dikciz_screenshot" if protocol == "mcp" else "screenshot"
     command = [
-        "python3", str(LAB_ROOT / "scripts/dikciz-control.py"), protocol, operation,
+        "python3", str(LAB_ROOT / "scripts/frecency-control.py"), protocol, operation,
         "--host", AUTOMATION_HOST, "--port", str(port), "--png-file", str(path),
         "--log-file", "/tmp/dikciz-parity-png-client.log",
     ]

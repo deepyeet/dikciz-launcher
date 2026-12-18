@@ -118,7 +118,7 @@ internal object DikcizPolicy {
     val PROTECTED_TYPES = setOf(
         TYPE_GET, TYPE_UPDATE, TYPE_VALIDATE, TYPE_SIMULATE, TYPE_CONFIRM,
         "undoList", "undoPreview", "undoApply",
-        "capabilities", "controlStatus", "activityRead", "presenceGet",
+        "capabilities", "controlStatus", "activityRead",
         "diagnostics", "automationStatus", "remoteAccessInfo",
         "tsnetStatus", "listenerStatus",
     )

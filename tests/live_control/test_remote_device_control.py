@@ -24,7 +24,7 @@ def remote_call(protocol, operation, arguments=None, error=None):
     command = TOOLS[operation] if protocol == "mcp" else operation
     port = AUTOMATION_PORT if protocol == "websocket" else MCP_PORT
     completed = subprocess.run(
-        ["python3", str(LAB_ROOT / "scripts/dikciz-control.py"), protocol, command,
+        ["python3", str(LAB_ROOT / "scripts/frecency-control.py"), protocol, command,
          "--host", AUTOMATION_HOST, "--port", str(port), "--arguments", json.dumps(arguments or {}),
          "--log-file", "/tmp/dikciz-remote-device-client.log"],
         capture_output=True, text=True, timeout=RECOVERY_SECONDS,

@@ -802,7 +802,8 @@ internal class DikcizAutomationControlPlane(
     /**
      * Verified action (design §4.1): N1 inner dispatch through the
      * full pipeline under the originating actor, then postcondition
-     * polling. Presence gate applies inside inner input commands.
+     * polling. No presence/in-hand gate applies (removed in
+     * 0.53); inner input commands run under grant/policy checks.
      */
     private fun verifiedAction(
         command: DikcizAutomationCommand,

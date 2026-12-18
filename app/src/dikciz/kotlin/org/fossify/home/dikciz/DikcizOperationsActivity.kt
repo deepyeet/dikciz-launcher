@@ -318,13 +318,6 @@ internal class DikcizOperationsActivity : Activity() {
             val box = card(widget.getString("title"), "HTML widget · " + if (widget.getBoolean("enabled")) "Enabled" else "Disabled")
             if (widget.getBoolean("enabled")) resourceButton(box, "Pause widget", "widget", widget.getString("id"), widget.getString("pageId"))
         }
-        val captures = result.getJSONObject("imageStreams").getJSONArray("items")
-        for (index in 0 until captures.length()) {
-            val capture = captures.getJSONObject(index)
-            if (!capture.getBoolean("active")) continue
-            val box = card("Live " + capture.getString("source"), capture.getString("state"))
-            resourceButton(box, "Stop capture", "imageStream", capture.getString("streamId"))
-        }
         card("Recorded callers", "Top five by executor CPU over retained history. Read-only calls are included.")
         val actors = result.getJSONArray("actors")
         for (index in 0 until minOf(5, actors.length())) {

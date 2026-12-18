@@ -225,7 +225,7 @@ internal object DikcizRemotePolicy {
         grant(PERMISSION_LAUNCHER_READ_V5, "Read launcher structure and settings", "Everything launcher.read.v4 permits, plus logging, limits, appearance (widgetDefault/background scopes) and control-ports reads. Appearance scope=themeFile is explicit-grant only and never bundle authority. launcher.read.v4 and earlier are unchanged.",
             "frecency_home_get", "frecency_widget_get", "frecency_launcher_catalogue", "frecency_provider_catalogue",
             "frecency_app_catalogue", "frecency_config_validate", "frecency_chrome_get", "frecency_frecency_get",
-            "frecency_gestures_get", "frecency_search_providers_get", "frecency_profiles_list", "frecency_context_modes_get",
+            "frecency_gestures_get", "frecency_search_providers_get", "frecency_profiles_list",
             "frecency_logging_get", "frecency_limits_get", "frecency_appearance_get", "frecency_control_ports_get"),
         grant(PERMISSION_LAUNCHER_EDIT_V6, "Edit launcher structure and settings", "Everything launcher.edit.v5 permits, plus the launcher.read.v5 settings reads and logging/appearance (widgetDefault/background) writes with hard caps. Limits set, script management, control-ports set, tsnet set and theme-file write are not included. launcher.edit.v5 and earlier are unchanged.",
             "frecency_home_get", "frecency_widget_get", "frecency_launcher_catalogue", "frecency_provider_catalogue",
@@ -306,6 +306,40 @@ internal object DikcizRemotePolicy {
             DikcizNativeCommands.invalid("Choose unique known grants; owner must be selected alone")
         }
         return values.toSet()
+    }
+
+    /** Result of parsing grants from a stored token record. */
+    data class StoredPermissions(
+        val kept: Set<String>,
+        val dropped: List<String>,
+    )
+
+    /**
+     * Stored-record grant parsing (upgrade path): grants removed by
+     * a newer build (e.g. the 0.53 excision) are dropped inertly
+     * instead of invalidating the whole auth record and every other
+     * token with it. Structural corruption still fails: non-string
+     * entries, an oversized list, or owner mixed with other known
+     * grants. An empty [StoredPermissions.kept] is the caller's
+     * signal to keep the token disabled; it must never resolve,
+     * because base tools need no grant. Create/update requests keep
+     * using the strict [permissionSet].
+     */
+    fun storedPermissionSet(array: JSONArray): StoredPermissions {
+        val values = (0 until array.length()).map {
+            array.opt(it) as? String
+                ?: DikcizNativeCommands.invalid("Invalid permission grant")
+        }
+        if (values.size > MAXIMUM_PERMISSION_COUNT) {
+            DikcizNativeCommands.invalid("Invalid permission grant")
+        }
+        val kept = values.filter { it in PERMISSION_IDS }.toSet()
+        if (OWNER in kept && kept.size != 1) {
+            DikcizNativeCommands.invalid("Choose unique known grants; owner must be selected alone")
+        }
+        val dropped = values.filter { it !in PERMISSION_IDS }
+            .distinct().sorted()
+        return StoredPermissions(kept, dropped)
     }
 
     fun resources(access: DikcizRemoteAccess, write: Boolean): Set<String> = buildSet {

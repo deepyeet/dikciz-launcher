@@ -23,8 +23,8 @@ import org.junit.Test
  * recheck-before-save and the disable race;
  * B3 transactional dataSurfaceUpdate (read-check-save under one
  * lock, CAS, reset/rebuild atomicity);
- * searchCollections files metadata, sensor widget/custom
- * arming/delivery gate, observer dispatch recheck, bundled
+ * searchCollections files metadata, observer dispatch
+ * recheck, bundled
  * widget field names.
  */
 class DikcizT8ReviewTest {
@@ -42,6 +42,10 @@ class DikcizT8ReviewTest {
         DikcizRuntimeState.safeMode = null
         DikcizDataSurface.resetForTest()
     }
+
+    private fun consent(id: String) = DikcizDataSurface.WidgetConsent(
+        widgetAddress = id, kind = "agenda", sourceHash = "sha256:$id",
+    )
 
     private fun assertCode(code: String, block: () -> Unit) {
         try {
@@ -351,14 +355,14 @@ class DikcizT8ReviewTest {
             // Each transform blocks briefly inside the
             // transaction; without the lock both would read the
             // same current state and the second save would lose
-            // the first trigger.
+            // the first consent.
             val futures = listOf("one", "two").map { id ->
                 pool.submit<DikcizDataSurface.State> {
                     DikcizDataSurface.transactUpdate(null) { current ->
                         Thread.sleep(50)
                         current.copy(
-                            sensorTriggers =
-                                current.sensorTriggers + trigger(id),
+                            widgetConsents =
+                                current.widgetConsents + consent(id),
                         )
                     }
                 }
@@ -369,8 +373,8 @@ class DikcizT8ReviewTest {
         }
         assertEquals(
             setOf("one", "two"),
-            DikcizDataSurface.state().sensorTriggers
-                .map { it.id }.toSet(),
+            DikcizDataSurface.state().widgetConsents
+                .map { it.widgetAddress }.toSet(),
         )
     }
 
@@ -378,18 +382,18 @@ class DikcizT8ReviewTest {
     fun expectedRevisionCasIsCheckedInsideTheTransaction() {
         val revision = DikcizDataSurface.revision()
         DikcizDataSurface.transactUpdate(revision) { current ->
-            current.copy(sensorTriggers = listOf(trigger("a")))
+            current.copy(widgetConsents = listOf(consent("a")))
         }
         // The same expectedRevision no longer matches: conflict,
         // and the losing transform's change is not saved.
         assertCode(DikcizDataSurface.ERROR_CONFLICT) {
             DikcizDataSurface.transactUpdate(revision) { current ->
-                current.copy(sensorTriggers = listOf(trigger("b")))
+                current.copy(widgetConsents = listOf(consent("b")))
             }
         }
         assertEquals(
             listOf("a"),
-            DikcizDataSurface.state().sensorTriggers.map { it.id },
+            DikcizDataSurface.state().widgetConsents.map { it.widgetAddress },
         )
         // A throwing transform saves nothing.
         assertCode("validation_failed") {
@@ -399,7 +403,7 @@ class DikcizT8ReviewTest {
         }
         assertEquals(
             listOf("a"),
-            DikcizDataSurface.state().sensorTriggers.map { it.id },
+            DikcizDataSurface.state().widgetConsents.map { it.widgetAddress },
         )
     }
 
@@ -424,9 +428,9 @@ class DikcizT8ReviewTest {
         assertTrue(DikcizDataSurface.reset())
         assertFalse(DikcizDataSurface.isCorrupt())
         DikcizDataSurface.transactUpdate(null) { current ->
-            current.copy(sensorTriggers = listOf(trigger("a")))
+            current.copy(widgetConsents = listOf(consent("a")))
         }
-        assertEquals(1, DikcizDataSurface.state().sensorTriggers.size)
+        assertEquals(1, DikcizDataSurface.state().widgetConsents.size)
     }
 
     // ---- cheap fixes ----------------------------------------------

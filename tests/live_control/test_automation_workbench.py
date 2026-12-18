@@ -10,7 +10,6 @@ import pytest
 
 from . import *
 from .test_native_data import native_call, PROTOCOLS
-from .test_custom_apps import app_factory, wait_state
 from .test_remote_tokens import token_owner, create as token_create, call as token_call, catalogue as token_catalogue
 from .test_assistant_platform import write_text, remove_path, ASSISTANT_ROOT
 from .test_operations_ux import tap, capture
@@ -102,24 +101,6 @@ def test_automation_workbench_scoped_read_cannot_write(workbench_files, token_ow
     token_call(secret, "assistantLibraryManage", {"action": "save", "path": path, "text": text, "expectedRevision": ""}, protocol=protocol, error="remote_permission_denied")
 
 
-@pytest.mark.parametrize("language", ["javascript", "lua"])
-@pytest.mark.parametrize("protocol", PROTOCOLS)
-def test_automation_workbench_simulation_intercepts_effects(app_factory, protocol, language):
-    if language == "javascript":
-        source = "function onEvent(event){var r=context.request({type:'deviceInfo'});context.request({type:'fileWrite',path:'/sdcard/Dikciz/workbench-must-not-exist',dataBase64:'eA=='});return {result:{seen:r.result.marker},actions:[{type:'patchState',values:{changed:true}},{type:'emitEvent',event:'fixture.noeffect',payload:{}}]};}"
-    else:
-        source = "function on_event(event) local r=context.request({type='deviceInfo'});context.request({type='fileWrite',path='/sdcard/Dikciz/workbench-must-not-exist',dataBase64='eA=='});return {result={seen=r.result.marker},actions={{type='patchState',values={changed=true}},{type='emitEvent',event='fixture.noeffect',payload={}}}} end"
-    identifier, _ = app_factory(source=source, language=language)
-    before = native_call("http", "customAppRead", {"appId": identifier})["state"]
-    result = native_call(protocol, "automationSimulate", {"appId": identifier, "event": {"type": "fixture.test", "payload": {}}, "replies": [{"type": "deviceInfo", "result": {"marker": 731}}]})
-    assert result["simulated"] and result["outcome"] == "completed", result
-    assert result["result"] == {"seen": 731}
-    assert [command["type"] for command in result["commands"]] == ["deviceInfo", "fileWrite"]
-    assert result["actions"] == ["patchState", "emitEvent"]
-    assert result["actionDetails"][0] == {"type": "patchState", "values": {"changed": True}}
-    assert native_call("http", "customAppRead", {"appId": identifier})["state"] == before
-    native_call("http", "fileRead", {"path": "/sdcard/Dikciz/workbench-must-not-exist"}, error="file_not_found")
-
 
 def wait_history(**fields):
     deadline = time.monotonic() + 20
@@ -130,24 +111,6 @@ def wait_history(**fields):
         time.sleep(.1)
     raise AssertionError("History was not recorded")
 
-
-@pytest.mark.parametrize("protocol", PROTOCOLS)
-def test_automation_workbench_trace_and_recorded_simulation(app_factory, protocol):
-    name = "fixture.trace." + uuid.uuid4().hex[:10]
-    source = "function onEvent(event){context.request({type:'deviceInfo'});return {actions:[{type:'patchState',values:{count:(context.state.count||0)+1}}]};}"
-    identifier, _ = app_factory(source=source, events=[name])
-    native_call("http", "automationDispatch", {"sourceWidgetAddress": "1H1V-welcome", "actions": [{"type": "emitEvent", "event": name, "payload": {"marker": 147}}]})
-    wait_state(identifier, "count", 1)
-    event = wait_history(kind="event", name=name)["items"][0]
-    rows = native_call(protocol, "automationHistory", {"traceId": event["traceId"]})["items"]
-    app = next(row for row in rows if row["kind"] == "app" and row["name"] == identifier)
-    command = next(row for row in rows if row["kind"] == "command" and row["name"] == "deviceInfo")
-    assert app["parentId"] == event["id"] and command["parentId"] == app["id"]
-    assert all(row["outcome"] == "completed" for row in rows)
-    assert native_call(protocol, "automationHistoryEvent", {"recordId": event["id"]})["payload"] == {"marker": 147}
-    result = native_call(protocol, "automationSimulate", {"appId": identifier, "recordId": event["id"]})
-    assert result["simulated"] and result["outcome"] == "completed"
-    assert native_call("http", "customAppRead", {"appId": identifier})["state"] == {"count": 1}
 
 
 def test_automation_workbench_history_pages_and_validation(websocket_control):
@@ -267,7 +230,7 @@ def test_automation_workbench_alternate_layout_editor(workbench_files, websocket
 
 
 def test_automation_workbench_real_process_recovery(websocket_control):
-    from .test_capability_expansion import wait_native_control
+    from .test_native_data import wait_native_control
     name = "fixture.restart." + uuid.uuid4().hex[:10]
     native_call("http", "automationDispatch", {"sourceWidgetAddress": "1H1V-welcome", "actions": [{"type": "emitEvent", "event": name, "payload": {"retained": True}}]})
     event = wait_history(kind="event", name=name)["items"][0]
@@ -288,72 +251,6 @@ def test_automation_workbench_real_process_recovery(websocket_control):
     assert native_call("http", "automationHistoryEvent", {"recordId": event["id"]})["payload"] == {"retained": True}
 
 
-@pytest.mark.parametrize("language", ["javascript", "lua"])
-def test_automation_workbench_library_script_binding(workbench_files, app_factory, language):
-    path, text = workbench_files("rule")
-    request = json.dumps({"type": "assistantLibraryManage", "action": "save", "path": path, "text": text, "expectedRevision": ""})
-    if language == "javascript":
-        source = "function onEvent(event){var r=context.request(" + request + ");return {result:{saved:r.result.state}};}"
-    else:
-        source = "function on_event(event) local r=context.request(" + "{type='assistantLibraryManage',action='save',path='" + path + "',text='Binding rule.',expectedRevision=''}" + ");return {result={saved=r.result.state}} end"
-    identifier, _ = app_factory(source=source, language=language)
-    result = native_call("http", "customAppEvent", {"appId": identifier, "event": "fixture.author"})
-    assert result["result"] == {"saved": "saved"}
-    assert library_read(path)["text"] == (text if language == "javascript" else "Binding rule.")
-
-
-def test_automation_workbench_documentation_capture(websocket_control):
-    from .test_custom_apps import app_fields
-    examples = {
-        "skills/inspect-device/SKILL.md": '---\nname: "inspect-device"\ndescription: "Inspect battery, memory and storage when asked about device health."\n---\n\nDiscover the device-state tool and read its schema.\nReport observed battery, memory and storage.\nExplain unavailable measurements. Do not change settings.\n',
-        "agents/device-reader.md": '---\nname: "device-reader"\ndescription: "Inspect device health without changing the phone."\nreadOnly: true\ntools: [dikciz_device_state, dikciz_device_info]\n---\n\nReport observed measurements and their limits.\n',
-        "rules/precise-results.md": '# Precise results\n\nReport observed results. Explain missing measurements.\n',
-    }
-    assert native_call("http", "assistantLibrary", {"action": "list"})["entries"] == []
-    identifier = "example-device-check"
-    fields = app_fields(identifier, source="function onEvent(event){if(event.type!=='example.inspect')return {actions:[]};context.request({type:'deviceInfo'});return {status:'Device info read',actions:[]};}", events=["example.inspect"])
-    fields["manifest"]["title"] = "Device check"
-    native_call("http", "customAppInstall", fields)
-    try:
-        for path, text in examples.items():
-            native_call("http", "assistantLibraryManage", {"action": "save", "path": path, "text": text, "expectedRevision": ""})
-        restore_system_home()
-        tap(websocket_control, "launcher:controls")
-        capture("guide-controls")
-        tap(websocket_control, "launcher:controls:assistant-library")
-        wait_for_snapshot_node(websocket_control, "operations:library:new")
-        capture("guide-library")
-        entries = native_call("http", "assistantLibrary", {"action": "inspect"})["entries"]
-        instruction_id = next(item["id"] for item in entries if item["path"] == "skills/inspect-device/SKILL.md")
-        tap(websocket_control, "operations:library:item:" + instruction_id)
-        wait_for_snapshot_node(websocket_control, "operations:editor:text")
-        capture("guide-editor")
-        tap(websocket_control, "operations:dialog:cancel")
-        device_command("input keyevent 4")
-        native_call("http", "automationDispatch", {"sourceWidgetAddress": "1H1V-welcome", "actions": [{"type": "emitEvent", "event": "example.inspect", "payload": {"purpose": "Read device information"}}]})
-        wait_history(kind="app", name=identifier)
-        restore_system_home()
-        tap(websocket_control, "launcher:controls")
-        tap(websocket_control, "launcher:controls:automation-debugger")
-        workbench_wait_history_row(websocket_control)
-        capture("guide-history")
-        deadline = time.monotonic() + 20
-        while True:
-            snapshot = AUTOMATION.request(websocket_control, "snapshot")
-            matches = [node for node in snapshot["nodes"] if node.get("semanticId", "").startswith("operations:history:row:") and "example.inspect" in (node.get("text") or "")]
-            if matches:
-                break
-            assert time.monotonic() < deadline
-            time.sleep(.2)
-        tap(websocket_control, matches[0]["semanticId"])
-        wait_for_snapshot_node(websocket_control, "operations:dialog:confirm")
-        capture("guide-trace")
-        tap(websocket_control, "operations:dialog:cancel")
-        device_command("input keyevent 4")
-    finally:
-        native_call("http", "customAppControl", {"appId": identifier, "action": "remove", "confirm": True})
-        for path in examples:
-            native_call("http", "assistantLibraryManage", {"action": "delete", "path": path, "expectedRevision": library_read(path)["revision"]})
 
 
 def test_automation_workbench_dialog_builtin_guide_scroll(websocket_control):
@@ -411,29 +308,6 @@ def test_automation_workbench_dialog_trace_error_without_trigger(websocket_contr
     tap(websocket_control, "operations:dialog:cancel")
     device_command("input keyevent 4")
 
-
-def test_automation_workbench_dialog_trace_paging(app_factory, websocket_control):
-    identifier, _ = app_factory(source="function onEvent(event){if(event.type!=='fixture.page')return {actions:[]};for(var i=0;i<55;i++)context.request({type:'eventJournalStatus'});return {actions:[]};}")
-    native_call("http", "customAppEvent", {"appId": identifier, "event": "fixture.page"})
-    workbench_open_history_kind(websocket_control, 3)
-    deadline = time.monotonic() + 20
-    while True:
-        snapshot = AUTOMATION.request(websocket_control, "snapshot")
-        rows = [node for node in snapshot["nodes"] if node.get("semanticId", "").startswith("operations:history:row:") and identifier in (node.get("text") or "")]
-        if rows:
-            break
-        assert time.monotonic() < deadline
-        time.sleep(.2)
-    tap(websocket_control, rows[0]["semanticId"])
-    wait_for_snapshot_node(websocket_control, "operations:trace:older")
-    tap(websocket_control, "operations:trace:older")
-    snapshot = wait_for_snapshot_node(websocket_control, "operations:dialog:message")
-    assert "Records 51 to" in AUTOMATION.require_node(snapshot, "operations:dialog:message")["text"]
-    tap(websocket_control, "operations:trace:newer")
-    snapshot = wait_for_snapshot_node(websocket_control, "operations:dialog:message")
-    assert "Records 1 to 50" in AUTOMATION.require_node(snapshot, "operations:dialog:message")["text"]
-    tap(websocket_control, "operations:dialog:cancel")
-    device_command("input keyevent 4")
 
 
 def test_automation_workbench_omitted_payload(websocket_control):

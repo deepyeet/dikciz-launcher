@@ -279,7 +279,7 @@ WebView invocation: `await frecency.command("accessibilityAction", fields)`. Hea
 
 ## frecency_accessibility_gesture
 
-Perform one accessibility gesture (tap, hold, doubleTap, swipe, twoFingerSwipe) against an unexpired accessibility snapshot. Explicit per-gesture selector grant only; ui.control does not include gestures. Requires the owner to have enabled Frecency in Android Accessibility settings and the phone-only second gate in Privileged settings; presence-gated like other input injection.
+Perform one accessibility gesture (tap, hold, doubleTap, swipe, twoFingerSwipe) against an unexpired accessibility snapshot. Explicit per-gesture selector grant only; ui.control does not include gestures. Requires the owner to have enabled Frecency in Android Accessibility settings and the phone-only second gate in Privileged settings.
 
 Ordinary command: `accessibilityGesture`. [Token scope definitions](token-permissions.md#accessibilitygesture). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -410,7 +410,7 @@ WebView invocation: `await frecency.command("accessibilityGesture", fields)`. He
 
 ## frecency_accessibility_global_action
 
-Perform one accessibility global action (back, home, recents, notifications, quickSettings, lockScreen, takeScreenshot). Explicit per-action selector grant only; lockScreen and takeScreenshot are never in any bundle, and ui.control does not include global actions. takeScreenshot triggers the system screenshot only; no image is returned. Requires Android accessibility enable plus the phone-only second gate; presence-gated.
+Perform one accessibility global action (back, home, recents, notifications, quickSettings, lockScreen, takeScreenshot). Explicit per-action selector grant only; lockScreen and takeScreenshot are never in any bundle, and ui.control does not include global actions. takeScreenshot triggers the system screenshot only; no image is returned. Requires Android accessibility enable plus the phone-only second gate.
 
 Ordinary command: `accessibilityGlobalAction`. [Token scope definitions](token-permissions.md#accessibilityglobalaction). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -2559,7 +2559,7 @@ WebView invocation: `await frecency.command("contentQuery", fields)`. Headless J
 | `limit` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `offset` | No | `integer` | `0` | See the complete schema below. {"maximum": 1000000, "minimum": 0} |
 | `query` | No | `string` | `Not declared` | Literal substring matched against the resource search columns. {"maxLength": 256} |
-| `resource` | Yes | `string` | `Not declared` | Resource from nativeDataStatus.resources. {"enum": ["contacts", "phones", "emails", "rawContacts", "contactData", "calendars", "calendarEvents", "calendarInstances", "calendarReminders", "sms", "callLog", "images", "audio", "videos"], "maxLength": 64} |
+| `resource` | Yes | `string` | `Not declared` | Resource from nativeDataStatus.resources. {"enum": ["contacts", "phones", "emails", "rawContacts", "contactData", "calendars", "calendarEvents", "calendarInstances", "calendarReminders"], "maxLength": 64} |
 
 
 
@@ -2615,10 +2615,6 @@ WebView invocation: `await frecency.command("contentQuery", fields)`. Headless J
         "calendarEvents",
         "calendarInstances",
         "calendarReminders",
-        "sms",
-        "callLog",
-        "images",
-        "audio",
         "videos"
       ],
       "maxLength": 64,
@@ -2698,33 +2694,6 @@ WebView invocation: `await frecency.command("contentWrite", fields)`. Headless J
 }
 ```
 
-## frecency_context_modes_get
-
-Read context modes: id, title, enabled, priority, profile/theme/dock/cardsQuiet/dndFilter/gesture composition, triggers (timeWindow, batteryBelow/Above, charging, wifiConnected, wifiSsid, locationRadius), cooldown/dwell, active mode and activation reason, trigger availability (location and SSID triggers are unavailable in the hardened build: no location permission declared), and whether each mode DND portion is pinned. Bundle holders see trigger kinds only; SSID/location values need owner or explicit command.contextModesGet. Needs explicit command.contextModesGet, launcher.read.v4 or launcher.edit.v5.
-
-Ordinary command: `contextModesGet`. [Token scope definitions](token-permissions.md#contextmodesget). [Result envelope and task guides](developer-manual.md#result-contract).
-
-WebView invocation: `await frecency.command("contextModesGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "contextModesGet"}))`. Lua: set `request.type = "contextModesGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
-
-| Parameter | Required | Type | Default | Definition and bounds |
-| --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-
-
-
-```json
-{
-  "additionalProperties": false,
-  "properties": {
-    "autoRequestPermissions": {
-      "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "type": "boolean"
-    }
-  },
-  "type": "object"
-}
-```
 
 ## frecency_control_ports_get
 
@@ -2870,7 +2839,7 @@ WebView invocation: `await frecency.command("crashLogs", fields)`. Headless Java
 
 ## frecency_data_projection
 
-Read one narrow data projection: agenda (calendar instances in the next hours, title/begin/end/allDay/location only), contacts (display name, starred, hasPhone only; never numbers or emails), frecency (ranked labels and components, hidden apps excluded, no counts or scores), notifications (the policy-filtered important projection, no action tokens), device (battery/charging/storage/network) or clock (time, timezone, next alarm). Agenda/contacts need the Android read permission plus phone enrolment and degrade to state=unavailable with a reason. Placed widgets need a per-widget consent for this exact kind and source; other actors need the explicit command.dataProjection.kind.<kind> grant. No bundle includes projections.
+Read one narrow data projection: agenda (calendar instances in the next hours, title/begin/end/allDay/location only), contacts (display name, starred, hasPhone only; never numbers or emails), frecency (ranked labels and components, hidden apps excluded, no counts or scores), notifications (the policy-filtered important projection, no action tokens), device (battery/charging/storage/network), clock (time, timezone, next alarm) or weather (current/today/hourly/daily for a manually chosen city via Open-Meteo; no location permission, city and units are request parameters). Agenda/contacts need the Android read permission plus phone enrolment and degrade to state=unavailable with a reason. Placed widgets need a per-widget consent for this exact kind and source; other actors need the explicit command.dataProjection.kind.<kind> grant. No bundle includes projections.
 
 Ordinary command: `dataProjection`. [Token scope definitions](token-permissions.md#dataprojection). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -2880,8 +2849,10 @@ WebView invocation: `await frecency.command("dataProjection", fields)`. Headless
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
 | `hours` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 168, "minimum": 1} |
-| `kind` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["agenda", "contacts", "frecency", "notifications", "device", "clock"], "maxLength": 64} |
+| `kind` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["agenda", "contacts", "frecency", "notifications", "device", "clock", "weather"], "maxLength": 64} |
+| `city` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
 | `limit` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 50, "minimum": 1} |
+| `units` | No | `string` | `Not declared` | See the complete schema below. {"enum": ["fahrenheit", "celsius"], "maxLength": 64} |
 
 
 
@@ -2893,6 +2864,10 @@ WebView invocation: `await frecency.command("dataProjection", fields)`. Headless
       "default": false,
       "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
       "type": "boolean"
+    },
+    "city": {
+      "maxLength": 80,
+      "type": "string"
     },
     "hours": {
       "maximum": 168,
@@ -2906,7 +2881,8 @@ WebView invocation: `await frecency.command("dataProjection", fields)`. Headless
         "frecency",
         "notifications",
         "device",
-        "clock"
+        "clock",
+        "weather"
       ],
       "maxLength": 64,
       "type": "string"
@@ -2915,6 +2891,14 @@ WebView invocation: `await frecency.command("dataProjection", fields)`. Headless
       "maximum": 50,
       "minimum": 1,
       "type": "integer"
+    },
+    "units": {
+      "enum": [
+        "fahrenheit",
+        "celsius"
+      ],
+      "maxLength": 64,
+      "type": "string"
     }
   },
   "required": [
@@ -2926,7 +2910,7 @@ WebView invocation: `await frecency.command("dataProjection", fields)`. Headless
 
 ## frecency_data_surface_get
 
-Read data-surface state: per-domain content enrolments (calendar/contacts/sms/callLog/media, read and write, with Android permission declared/granted state), per-widget projection consents, file-index configuration and index summary, and sensor-trigger definitions. Owner-only and non-delegable: explicit command.dataSurfaceGet grants are inert. Works in safe mode.
+Read data-surface state: per-domain content enrolments (calendar/contacts, read and write, with Android permission declared/granted state), per-widget projection consents, file-index configuration and index summary, and sensor-trigger definitions. Owner-only and non-delegable: explicit command.dataSurfaceGet grants are inert. Works in safe mode.
 
 Ordinary command: `dataSurfaceGet`. [Token scope definitions](token-permissions.md#datasurfaceget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -6142,7 +6126,7 @@ WebView invocation: `await frecency.command("providerManage", fields)`. Headless
 
 ## frecency_remote_access_info
 
-Read the verified caller identity, effective grants, expiresAt, requestsPerMinute and exact smsAddresses restrictions. Restricted SMS reads require filter.address. Local owner bindings need no bearer token. Does not return credentials or verifiers.
+Read the verified caller identity, effective grants, expiresAt and requestsPerMinute. Local owner bindings need no bearer token. Does not return credentials or verifiers.
 
 Ordinary command: `remoteAccessInfo`. [Token scope definitions](token-permissions.md#remoteaccessinfo). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -6255,7 +6239,7 @@ WebView invocation: `await frecency.command("remoteAuthStatus", fields)`. Headle
 
 ## frecency_remote_tokens
 
-Remote access-token administration. Explicit command/action grants can delegate these operations. Creating/updating/rotating credentials can confer full owner authority. catalog lists finite permission grants. list returns metadata; create requires name and permissions and returns its generated token once. update requires id and optional name/permissions/enabled/expiry/rate/SMS-address rules; rotate requires id and returns a replacement token once, invalidating the previous secret immediately; revoke requires id. Optional expiresAt is epoch milliseconds (0 means none), requestsPerMinute is 0..10000 (0 means unlimited), and smsAddresses is an exact address allowlist. Restricted SMS reads require filter.address. Authentication must be enabled before creating tokens. Existing tokens, including disabled tokens, prevent disabling or clearing authentication. Local owner bindings, full-owner credentials and explicit remoteTokens operation grants can administer tokens.
+Remote access-token administration. Explicit command/action grants can delegate these operations. Creating/updating/rotating credentials can confer full owner authority. catalog lists finite permission grants. list returns metadata; create requires name and permissions and returns its generated token once. update requires id and optional name/permissions/enabled/expiry/rate rules; rotate requires id and returns a replacement token once, invalidating the previous secret immediately; revoke requires id. Optional expiresAt is epoch milliseconds (0 means none), requestsPerMinute is 0..10000 (0 means unlimited). Authentication must be enabled before creating tokens. Existing tokens, including disabled tokens, prevent disabling or clearing authentication. Local owner bindings, full-owner credentials and explicit remoteTokens operation grants can administer tokens.
 
 Ordinary command: `remoteTokens`. [Token scope definitions](token-permissions.md#remotetokens). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -6271,7 +6255,6 @@ WebView invocation: `await frecency.command("remoteTokens", fields)`. Headless J
 | `name` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80, "minLength": 1} |
 | `permissions` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 4096, "minItems": 1} |
 | `requestsPerMinute` | No | `integer` | `Not declared` | Accepted commands per rolling minute across all entrypoints. Zero means unlimited. {"maximum": 10000, "minimum": 0} |
-| `smsAddresses` | No | `array` | `Not declared` | Optional exact SMS addresses. Restricted reads require filter.address; sending requires an exact recipient. Empty permits all addresses. {"maxItems": 64} |
 
 
 
@@ -6331,16 +6314,6 @@ WebView invocation: `await frecency.command("remoteTokens", fields)`. Headless J
       "maximum": 10000,
       "minimum": 0,
       "type": "integer"
-    },
-    "smsAddresses": {
-      "description": "Optional exact SMS addresses. Restricted reads require filter.address; sending requires an exact recipient. Empty permits all addresses.",
-      "items": {
-        "maxLength": 64,
-        "type": "string"
-      },
-      "maxItems": 64,
-      "type": "array",
-      "uniqueItems": true
     }
   },
   "required": [
@@ -6401,7 +6374,7 @@ WebView invocation: `await frecency.command("resourceControl", fields)`. Headles
 | `id` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 160} |
 | `pageId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
 | `scriptId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
-| `target` | No | `string` | `Not declared` | See the complete schema below. {"enum": ["script", "widget", "imageStream", "speechStream", "activation"]} |
+| `target` | No | `string` | `Not declared` | See the complete schema below. {"enum": ["script", "widget", "activation"]} |
 | `units` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 512, "minItems": 1} |
 
 
@@ -6431,8 +6404,6 @@ WebView invocation: `await frecency.command("resourceControl", fields)`. Headles
       "enum": [
         "script",
         "widget",
-        "imageStream",
-        "speechStream",
         "activation"
       ],
       "type": "string"
@@ -6542,7 +6513,6 @@ WebView invocation: `await frecency.command("roleRequest", fields)`. Headless Ja
     "role": {
       "enum": [
         "home",
-        "sms",
         "browser",
         "dialer",
         "assistant"
@@ -8721,7 +8691,7 @@ WebView invocation: `await frecency.command("usageAnalytics", fields)`. Headless
 
 ## frecency_verified_action
 
-Execute one allowlisted inner command (launcher mutations, appAction launch/appInfo, selectPage, tap/longPress/setText/scroll, accessibilityAction, notificationManage; intent owner-only) through the full grant pipeline under your actor, then poll a postcondition (foregroundPackage, launcherPage, semanticNodePresent/Absent, accessibilityNodePresent, notificationAbsent, configRevision, deviceState, packageInstalled/Absent) until it holds or timeoutMilliseconds expires. Result state is verified, unverified (observed only through a coarse/unavailable source, never claimed as proof), timeout with last observed state, or action_failed. Input injection is presence-gated: denied while keyguard-locked or phone-in-hand high confidence. Needs explicit command.verifiedAction plus the inner command and postcondition read grants; no bundle includes it.
+Execute one allowlisted inner command (launcher mutations, appAction launch/appInfo, selectPage, tap/longPress/setText/scroll, accessibilityAction, notificationManage; intent owner-only) through the full grant pipeline under your actor, then poll a postcondition (foregroundPackage, launcherPage, semanticNodePresent/Absent, accessibilityNodePresent, notificationAbsent, configRevision, deviceState, packageInstalled/Absent) until it holds or timeoutMilliseconds expires. Result state is verified, unverified (observed only through a coarse/unavailable source, never claimed as proof), timeout with last observed state, or action_failed. There is no presence/in-hand gate (removed in 0.53): input injection runs when grants, policy and the phone-only gates allow it, including while the phone is in hand. Needs explicit command.verifiedAction plus the inner command and postcondition read grants; no bundle includes it.
 
 Ordinary command: `verifiedAction`. [Token scope definitions](token-permissions.md#verifiedaction). [Result envelope and task guides](developer-manual.md#result-contract).
 

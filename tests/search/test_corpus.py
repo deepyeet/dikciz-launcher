@@ -9,7 +9,7 @@ import sys
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts/generate-dikciz-search.py"
+SCRIPT = ROOT / "scripts/generate-frecency-search.py"
 spec = importlib.util.spec_from_file_location("search_corpus", SCRIPT)
 corpus = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(corpus)
@@ -20,7 +20,7 @@ def test_packaged_corpus_matches_current_documentation():
     assert json.loads(corpus.OUTPUT.read_text()) == expected
     assert len(expected) > 54
     assert len({document["id"] for document in expected}) == len(expected)
-    assert all(document["text"] and document["uri"].startswith("dikciz://docs/") for document in expected)
+    assert all(document["text"] and document["uri"].startswith("frecency://docs/") for document in expected)
     assert all(len(document["text"]) <= corpus.MAXIMUM_SECTION for document in expected)
     assert any("library/command-reference/" in document["id"] for document in expected)
     assert any("library/token-permissions/" in document["id"] for document in expected)
@@ -57,12 +57,12 @@ def test_check_rejects_stale_output_without_rewriting_it(tmp_path):
     (target / "aliases.json").write_text("{}")
     (target / "documentation.json").write_text("[]")
     (tmp_path / "docs/manual.md").write_text("# Fresh content\n\nA procedure.")
-    (tmp_path / "scripts/generate-dikciz-search.py").write_text(SCRIPT.read_text())
-    (tmp_path / "scripts/dikciz-control.py").write_text(
+    (tmp_path / "scripts/generate-frecency-search.py").write_text(SCRIPT.read_text())
+    (tmp_path / "scripts/frecency-control.py").write_text(
         "import logging\ndef configure_logging(path):\n    logging.basicConfig(level=logging.INFO)\n"
     )
     result = subprocess.run(
-        [sys.executable, str(tmp_path / "scripts/generate-dikciz-search.py"), "--check"],
+        [sys.executable, str(tmp_path / "scripts/generate-frecency-search.py"), "--check"],
         capture_output=True, text=True, timeout=20,
     )
     assert result.returncode != 0 and "Search corpus is stale" in result.stderr

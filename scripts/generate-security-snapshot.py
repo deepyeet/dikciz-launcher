@@ -39,6 +39,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = ROOT / "tests/security/snapshot.json"
 MERGED = ROOT / "tests/security/merged-manifest.json"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
+TOOLS = "{http://schemas.android.com/tools}"
 KOTLIN = ROOT / "app/src/dikciz/kotlin/org/fossify/home/dikciz"
 
 
@@ -222,6 +223,10 @@ def manifest_surface(path):
                 "exported": element.get(ANDROID + "exported"),
                 "permission": element.get(ANDROID + "permission"),
                 "authorities": element.get(ANDROID + "authorities"),
+                # tools:node="remove" suppressions (Fossify screens
+                # stripped from the merged manifest) are pinned as
+                # removed, not mistaken for live components.
+                "removed": element.get(TOOLS + "node") == "remove",
             })
     return {"permissions": permissions,
             "components": sorted(components, key=lambda c: (c["tag"], c["name"] or ""))}
@@ -284,7 +289,7 @@ def build():
         "mergedManifest": merged,
         "bundledWidgetPackages": sorted(
             p.name for p in (ROOT / "app/src/dikciz/assets/widget-library").iterdir()
-            if p.is_dir()
+            if p.is_dir() and not p.name.startswith("_")
         ),
     }
 
@@ -341,8 +346,18 @@ def _manifest_widening(name, old, new, problems):
     for component in new["components"]:
         prior = old_components.get((component["tag"], component["name"]))
         if prior is None:
+            # A new tools:node="remove" suppression narrows the
+            # merged surface; it is pinned by snapshot equality,
+            # not a widening.
+            if not component.get("removed"):
+                problems.append(
+                    f"manifest {name} new component {component['tag']} {component['name']}")
+            continue
+        if prior.get("removed") and not component.get("removed"):
             problems.append(
-                f"manifest {name} new component {component['tag']} {component['name']}")
+                f"manifest {name} {component['name']} suppression removed")
+            continue
+        if component.get("removed"):
             continue
         if component["exported"] == "true" and prior["exported"] != "true":
             problems.append(f"manifest {name} {component['name']} exported widened")
@@ -362,8 +377,7 @@ def widening(old, new):
         if previous is None:
             problems.append(f"new cell {cell['type']}({cell['predicate']})")
             continue
-        for field in ("widgetAllowed", "customAppAllowed", "safeModeAllowed",
-                      "readOnly"):
+        for field in ("widgetAllowed", "safeModeAllowed", "readOnly"):
             if cell[field] and not previous[field]:
                 problems.append(
                     f"cell {cell['type']}({cell['predicate']}) {field} widened")

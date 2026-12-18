@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import pytest
 
-SPEC = importlib.util.spec_from_file_location("command_reference", Path(__file__).resolve().parents[2] / "scripts/generate-dikciz-command-reference.py")
+SPEC = importlib.util.spec_from_file_location("command_reference", Path(__file__).resolve().parents[2] / "scripts/generate-frecency-command-reference.py")
 REFERENCE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(REFERENCE)
 

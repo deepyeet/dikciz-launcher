@@ -33,7 +33,7 @@ Enabling any gate bumps its dormant-grant epoch: scoped tokens
 created before enablement and script/rule holders are suspended
 (`privileged_grant_suspended`) until the owner reaffirms each
 holder on the phone. Suspension checks the whole delegation
-lineage, so wrapping a suspended holder in a job or playbook
+lineage, so wrapping a suspended holder in a job
 does not launder it. Grants issued after enablement are active.
 `privilegedGet` (owner-only) lists suspended holders per feature;
 reaffirmation is phone-only.
@@ -108,7 +108,7 @@ only.
   owner enrolled in the phone dialog. Since 0.52.0 the bundled
   `notifications-important` widget reads through the consented
   `dataProjection {kind:"notifications"}` surface instead.
-  Custom apps are denied.
+  Widgets are denied.
 - `mediaSessionsList` shows only media-allowed packages, with
   track metadata only for full-mode apps. `mediaControl`
   (`command=play|pause|playPause|skipNext|skipPrevious|seekTo`)

@@ -34,7 +34,7 @@ TOOL_NAMES = {
     "controlStatus": "dikciz_control_status",
 }
 BINARY_DATA = bytes(range(256)) * 513
-CLI_PATH = LAB_ROOT / "scripts/dikciz-control.py"
+CLI_PATH = LAB_ROOT / "scripts/frecency-control.py"
 INSTALL_WAIT_SECONDS = 90
 
 
