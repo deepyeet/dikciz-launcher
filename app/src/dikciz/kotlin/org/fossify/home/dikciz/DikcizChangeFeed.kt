@@ -29,7 +29,6 @@ internal object DikcizChangeFeed {
         DikcizAutomationEventType.AgentCardPosted,
         DikcizAutomationEventType.AgentCardAction,
         DikcizAutomationEventType.ProfileChanged,
-        DikcizAutomationEventType.ContextModeChanged,
     )
 
     /**
@@ -40,7 +39,6 @@ internal object DikcizChangeFeed {
      */
     val T4_FEED_TYPES = setOf(
         DikcizAutomationEventType.ProfileChanged,
-        DikcizAutomationEventType.ContextModeChanged,
     )
 
     val T4_FEED_NAMES: Set<String> =
@@ -275,26 +273,4 @@ internal object DikcizChangeFeed {
         )
     }
 
-    /**
-     * Active context mode changed. Metadata only: mode ID, actor
-     * and reason — never trigger values (SSID/location) or the
-     * mode composition.
-     */
-    fun contextModeChanged(
-        context: Context,
-        actorLabel: String,
-        modeId: String?,
-        reason: String,
-    ) {
-        emit(
-            context,
-            DikcizAutomationEventType.ContextModeChanged,
-            "contextModes",
-            "contextMode:${modeId ?: "none"}",
-            JSONObject()
-                .put("modeId", modeId ?: JSONObject.NULL)
-                .put("actor", actorLabel)
-                .put("reason", reason),
-        )
-    }
 }

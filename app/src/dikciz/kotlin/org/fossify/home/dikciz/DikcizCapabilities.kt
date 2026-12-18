@@ -18,11 +18,9 @@ internal object DikcizRuntimeState {
     @Volatile var homePageId: String? = null
     @Volatile var transports: JSONObject? = null
     @Volatile var profileId: String? = null
-    @Volatile var contextModeId: String? = null
 
-    fun publishProfileMode(profileId: String?, contextModeId: String?) {
+    fun publishProfile(profileId: String?) {
         this.profileId = profileId
-        this.contextModeId = contextModeId
     }
 
     fun publishSelection(selectedPageId: String?, homePageId: String?) {
@@ -80,7 +78,6 @@ internal object DikcizCapabilities {
             listOf("activityRead", "activityConfigure", "resourceUsage"),
         ),
         Feature("state.snapshot", listOf("stateSnapshot", "stateDiff")),
-        Feature("presence", listOf("presenceGet")),
         Feature(
             "policy",
             listOf(
@@ -88,7 +85,6 @@ internal object DikcizCapabilities {
                 "policySimulate", "policyConfirm",
             ),
         ),
-        Feature("wake", listOf("wake", "keepAwake", "keepAwakeRelease")),
         Feature(
             "apps.catalogue",
             listOf("appCatalogue", "appIcon", "packageInfo"),
@@ -102,8 +98,7 @@ internal object DikcizCapabilities {
             "notifications",
             listOf(
                 "notificationsList", "notificationManage",
-                "mediaSessionsList", "notificationsImportant",
-                "mediaControl",
+                "notificationsImportant",
             ),
             listOf("notificationListener"),
             bridge = "notificationGate",
@@ -170,14 +165,6 @@ internal object DikcizCapabilities {
             listOf("sharedStorage"),
         ),
         Feature(
-            "launcher.contextModes",
-            listOf(
-                "contextModesGet", "contextModesUpdate",
-                "contextModeActivate",
-            ),
-            listOf("sharedStorage"),
-        ),
-        Feature(
             "device.dnd",
             listOf("dndGet", "dndSet"),
             listOf("notificationPolicy"),
@@ -229,45 +216,15 @@ internal object DikcizCapabilities {
             listOf("fileIndexStatus", "fileIndexRebuild", "searchQuery", "searchRead"),
             bridge = "dataFileIndex",
         ),
-        Feature(
-            "data.sensorTriggers",
-            listOf("sensorTriggerStatus"),
-            bridge = "dataSensorTriggers",
-        ),
-        // T9 playbooks + app state machines: definitions on shared
-        // storage, activation owner-pinned; scoped callers see the
-        // feature only when they can call one of its tools.
-        Feature(
-            "playbooks",
-            listOf(
-                "playbooksList", "playbookRead", "playbookValidate",
-                "playbookSave", "playbookDelete", "playbookActivate",
-                "playbookRun", "playbookRuns", "playbookRollback",
-            ),
-            listOf("sharedStorage"),
-        ),
-        // T10 lifecycle: self-healing health, update awareness,
-        // NAS backup, config sync, token lifecycle. Scoped callers
+        // Lifecycle: health status, token lifecycle, listener heal.
+        // Scoped callers
         // see the feature only when they can call one of its tools;
         // administration stays owner-only and phone-configured.
         Feature(
             "lifecycle",
             listOf(
-                "lifecycleStatus", "updateCheck", "packagesWatch",
-                "nasBackupRun", "configSyncStatus",
-                "configSyncPublish", "configSyncApply",
-                "tokenLifecycle", "listenerHeal",
+                "lifecycleStatus", "tokenLifecycle", "listenerHeal",
             ),
-        ),
-        Feature(
-            "appStateMachines",
-            listOf(
-                "appStateMachinesList", "appStateMachineRead",
-                "appStateMachineValidate", "appStateMachineSave",
-                "appStateMachineDelete", "appStateMachineActivate",
-                "appStateMachineStatus", "appStateMachineAdvance",
-            ),
-            listOf("sharedStorage"),
         ),
     )
 
@@ -319,7 +276,6 @@ internal object DikcizCapabilities {
                 }
                 feature.bridge in setOf(
                     "dataProjections", "dataFileIndex",
-                    "dataSensorTriggers",
                 ) -> {
                     DikcizDataSurface.attach(context)
                     when {
@@ -327,10 +283,6 @@ internal object DikcizCapabilities {
                         feature.bridge == "dataFileIndex" &&
                             !DikcizDataSurface.state()
                                 .fileIndex.enabled -> "disabled"
-                        feature.bridge == "dataSensorTriggers" &&
-                            DikcizDataSurface.state()
-                                .sensorTriggers.none { it.enabled } ->
-                            "disabled"
                         else -> "available"
                     }
                 }
@@ -403,10 +355,6 @@ internal object DikcizCapabilities {
             .put("build", build)
             .put("caller", caller)
             .put("features", features)
-            .put(
-                "keepAwakeLeases",
-                DikcizPresence.leasesDocument(if (owner) null else effective?.label ?: ""),
-            )
         if (!owner) return result
         // Owner-only allowlist below this line.
         result.put("transports", DikcizRuntimeState.transports ?: JSONObject.NULL)
@@ -543,33 +491,7 @@ internal object DikcizCapabilities {
         result.put(
             "health",
             DikcizLifecycleHealth.document(owner = true)
-                .put(
-                    "lifecycleConfigured",
-                    JSONObject()
-                        .put(
-                            "updateSource",
-                            DikcizLifecycle.state()
-                                .updateSource.configured,
-                        )
-                        .put(
-                            "backupTarget",
-                            DikcizLifecycle.state()
-                                .backupTarget.configured,
-                        )
-                        .put(
-                            "backupScheduleEnabled",
-                            DikcizLifecycle.state()
-                                .backupSchedule.enabled,
-                        )
-                        .put(
-                            "heartbeatEnabled",
-                            DikcizLifecycle.state().heartbeat.enabled,
-                        )
-                        .put(
-                            "corrupt",
-                            DikcizLifecycle.isCorrupt(),
-                        ),
-                ),
+                .put("lifecycleCorrupt", DikcizLifecycle.isCorrupt()),
         )
         DikcizUndo.recoveryNotice?.let { result.put("undoRecoveryNotice", it) }
         return result

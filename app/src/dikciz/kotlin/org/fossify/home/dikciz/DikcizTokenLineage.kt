@@ -103,18 +103,15 @@ internal class DikcizTokenLineageStore(private val file: File) {
 internal object DikcizTokenAttenuation {
     /**
      * Rules attenuation, checked on create and every update regardless of
-     * whether either side holds an SMS grant. The smsAddresses rule is the
-     * empty-inversion fix: empty means unrestricted, so a restricted
-     * parent's child must carry a non-empty subset, while an unrestricted
-     * parent's child may be empty (unrestricted) or any subset.
+     * expiry and rate only.
+     * 
+     * 
+     * 
      */
     fun rulesAttenuated(parent: DikcizTokenRules, child: DikcizTokenRules): Boolean {
         if (parent.expiresAt != 0L && (child.expiresAt == 0L || child.expiresAt > parent.expiresAt)) return false
         if (parent.requestsPerMinute != 0 &&
             (child.requestsPerMinute == 0 || child.requestsPerMinute > parent.requestsPerMinute)
-        ) return false
-        if (parent.smsAddresses.isNotEmpty() &&
-            (child.smsAddresses.isEmpty() || !parent.smsAddresses.containsAll(child.smsAddresses))
         ) return false
         return true
     }
@@ -195,22 +192,9 @@ internal object DikcizTokenAttenuation {
             return listOf(JSONObject().put("operations", JSONArray().put(operation)))
         }
         val requests = mutableListOf(base)
-        // SMS address rules: probe each child address plus one outside any
-        // allowlist, for both the read filter and the send recipient.
-        if (cell.type == "contentQuery" && cell.predicate["resource"] == "sms") {
-            for (address in childRules.smsAddresses + OUTSIDE_ADDRESS) {
-                requests += JSONObject(base.toString()).put("filter", JSONObject().put("address", address))
-            }
-        }
-        if (cell.type == "smsSend") {
-            for (address in childRules.smsAddresses + OUTSIDE_ADDRESS) {
-                requests += JSONObject(base.toString()).put("recipient", address)
-            }
-        }
         return requests
     }
 
-    private const val OUTSIDE_ADDRESS = "+10000000000-probe"
 
     /** Ancestor chain for [tokenId], nearest first; empty for owner-created or missing rows. */
     fun ancestors(rows: List<DikcizTokenLineageRow>, tokenId: String): List<String> {

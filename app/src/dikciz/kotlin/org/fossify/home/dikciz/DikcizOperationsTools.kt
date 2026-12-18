@@ -231,17 +231,16 @@ internal class DikcizOperationsTools(
     private fun chooseTarget(recordId: String) {
         task({
             val config = HomeConfigStore(activity).loadOrCreate()
-            val targets = JSONArray(config.scripts.map { JSONObject().put("scriptId", it.id).put("title", it.title + " (script)") })
-            DikcizCustomAppStore(activity).ids().forEach { id -> targets.put(JSONObject().put("appId", id).put("title", DikcizCustomAppStore(activity).manifest(id).getString("title") + " (app)")) }
+            val targets = JSONArray(config.scripts.map { JSONObject().put("scriptId", it.id).put("title", it.title) })
             JSONObject().put("items", targets)
         }) { result ->
             val targets = result.getJSONArray("items")
-            if (targets.length() == 0) { status.text = "No scripts or apps to simulate. Install one first."; return@task }
+            if (targets.length() == 0) { status.text = "No scripts to simulate."; return@task }
             DikcizDialogs.builder(activity).setTitle("Simulate current handler")
                 .setItems((0 until targets.length()).map { targets.getJSONObject(it).getString("title") }.toTypedArray()) { _, selected ->
                     val target = targets.getJSONObject(selected)
                     val request = JSONObject().put("recordId", recordId)
-                    listOf("scriptId", "appId").filter(target::has).forEach { request.put(it, target.getString(it)) }
+                    listOf("scriptId").filter(target::has).forEach { request.put(it, target.getString(it)) }
                     task({ command(DikcizAutomationDebugger.TYPE_SIMULATE, request) }) {
                         DikcizDialogs.builder(activity).setTitle("Simulation only").setMessage(it.toString(2)).setNegativeButton("Close", null).show().also(modal)
                     }

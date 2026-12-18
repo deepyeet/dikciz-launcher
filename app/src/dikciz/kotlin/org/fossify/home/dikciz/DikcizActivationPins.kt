@@ -310,7 +310,6 @@ internal object DikcizActivationPins {
                         .put("enabled", it.enabled)
                         .put("capabilities", JSONArray(it.capabilities.map { cap -> cap.persistedValue }.sorted()))
                         .put("actions", JSONArray(it.actions.map { cap -> cap.persistedValue }.sorted()))
-                        .put("mediaSessionPackages", JSONArray(it.mediaSessionPackages.sorted()))
                         .put("notificationActionPackages", JSONArray(it.notificationActionPackages.sorted()))
                 },
                 "subscriptions" to JSONArray(automation?.subscriptions.orEmpty().map(::subscriptionJson)),
@@ -337,8 +336,6 @@ internal object DikcizActivationPins {
         else -> null
     }
 
-    )
-
     fun scriptHash(configuration: HomeConfiguration, scriptId: String): String? =
         scriptUnit(configuration, scriptId)?.hash
 
@@ -350,7 +347,6 @@ internal object DikcizActivationPins {
         .put("coalescingKey", subscription.coalescingKey ?: JSONObject.NULL)
         .put("packageNames", JSONArray(subscription.packageNames.sorted()))
         .put("alarmIntervalMilliseconds", subscription.alarmIntervalMilliseconds ?: JSONObject.NULL)
-        .put("healthRefreshIntervalMilliseconds", subscription.healthRefreshIntervalMilliseconds ?: JSONObject.NULL)
         .put("customEventName", subscription.customEventName ?: JSONObject.NULL)
 
     /** Canonical JSON: object keys sorted recursively, then SHA-256. */

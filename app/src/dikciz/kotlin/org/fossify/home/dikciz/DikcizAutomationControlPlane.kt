@@ -185,7 +185,6 @@ internal class DikcizAutomationControlPlane(
                 throw IllegalStateException("listener did not initialise")
             }
             pool.execute { acceptClients(generation, socket, pool) }
-            DikcizSensorStreams.attachSocket(this)
             logger.info(
                 EVENT_CONTROL_PLANE_STARTED,
                 mapOf(FIELD_BIND_ADDRESS to listenAddress, FIELD_PORT to port),
@@ -212,7 +211,6 @@ internal class DikcizAutomationControlPlane(
         }
         listenerGeneration += 1
         acceptThread = null
-        DikcizSensorStreams.detachSocket(this)
         shellStreams.close()
         DikcizWorkerGuard.closeQuietly(serverSocket)
         serverSocket = null
@@ -306,27 +304,6 @@ internal class DikcizAutomationControlPlane(
         }
     }
 
-    fun publishSensorStream(accessId: String, event: String, page: JSONObject): Boolean {
-        val request = JSONObject().put("sessionId", page.getString("sessionId"))
-        val authorized = clients.filter { client ->
-            val access = client.access ?: return@filter false
-            if (access.id != accessId) return@filter false
-            try {
-                access.requireCommand(DikcizSensorStreams.READ, request)
-                true
-            } catch (_: DikcizAutomationRequestException) {
-                false
-            }
-        }
-        if (authorized.isEmpty()) return false
-        val message = JSONObject().put(KEY_TYPE, TYPE_EVENT).put(KEY_EVENT, event)
-            .put(KEY_REVISION, revision.incrementAndGet()).put(KEY_FIELDS, page).toString()
-        var accepted = false
-        for (client in authorized) {
-            if (runCatching { client.sendText(message) }.getOrDefault(false)) accepted = true
-        }
-        return accepted
-    }
 
     private fun acceptClients(
         generation: Int,
@@ -808,11 +785,6 @@ internal class DikcizAutomationControlPlane(
         if (command.type == DikcizVerifiedAction.TYPE) {
             return verifiedAction(command, actor)
         }
-        if (command.type in DikcizPlaybooks.EXECUTOR_TYPES ||
-            command.type == DikcizPlaybooks.TYPE_MACHINE_STATUS
-        ) {
-            return playbookCommand(command, actor)
-        }
         val result = if (target.requiresMainThread(command)) {
             // Main-thread hop propagates the originating actor unchanged.
             callOnMain {
@@ -826,81 +798,6 @@ internal class DikcizAutomationControlPlane(
         return target.completeResult(result)
     }
 
-    /**
-     * T9 playbook execution: intercepted here so every inner action
-     * re-runs the full pipeline (handleVerifiedCommand) under the
-     * playbook actor delegating to the originating actor (N1), with
-     * a fresh server execution identity per inner dispatch. Safe
-     * mode, policy, presence and grant checks therefore apply per
-     * transition at execution time; the outer dry-run cells are
-     * safe-mode/read-only allowed and execute nothing.
-     */
-    private fun playbookCommand(
-        command: DikcizAutomationCommand,
-        actor: DikcizActor,
-    ): JSONObject {
-        val context = target.hostContext()
-            ?: throw DikcizAutomationRequestException(
-                "playbook_executor_unavailable",
-                "playbook execution needs a host context",
-            )
-        val dispatch: DikcizPlaybookInnerDispatch =
-            { innerActor, innerType, innerRequest ->
-                val innerExecutionId =
-                    DikcizActorPipeline.newExecutionId()
-                DikcizActorPipeline.requireCommand(
-                    innerActor, innerType, innerRequest,
-                    recordAudit = false,
-                    policyMode = DikcizPolicy.Mode.PRECHECK,
-                    executionId = innerExecutionId,
-                )
-                val innerRaw = JSONObject(innerRequest.toString())
-                    .put(KEY_REQUEST_ID, UUID.randomUUID().toString())
-                    .put(KEY_TYPE, innerType)
-                val envelope = JSONObject(
-                    handleVerifiedCommand(
-                        innerRaw,
-                        innerRaw.getString(KEY_REQUEST_ID),
-                        authorization = null,
-                        readOnly = false,
-                        remote = command.access != null,
-                        verifiedAccess = command.access,
-                        actor = innerActor,
-                        executionId = innerExecutionId,
-                    ),
-                )
-                envelope.optJSONObject(KEY_RESULT) ?: JSONObject()
-            }
-        val semantic: (DikcizActor) -> JSONObject? = { semanticActor ->
-            runCatching {
-                callOnMain {
-                    DikcizActorContext.withActor(semanticActor) {
-                        target.snapshot()
-                    }
-                }
-            }.getOrNull()
-        }
-        return when (command.type) {
-            DikcizPlaybooks.TYPE_RUN -> DikcizPlaybookCommands.executeRun(
-                context, command.request, actor, dispatch, semantic,
-            )
-            DikcizPlaybooks.TYPE_ROLLBACK ->
-                DikcizPlaybookCommands.executeRollback(
-                    context, command.request, actor, dispatch, semantic,
-                )
-            DikcizPlaybooks.TYPE_MACHINE_ADVANCE ->
-                DikcizPlaybookCommands.executeMachineAdvance(
-                    context, command.request, actor, dispatch, semantic,
-                )
-            DikcizPlaybooks.TYPE_MACHINE_STATUS ->
-                DikcizPlaybookCommands.executeMachineStatus(
-                    context, command.request, actor, semantic,
-                )
-            else -> throw DikcizAutomationRequestException(
-                ERROR_UNKNOWN_COMMAND, MESSAGE_UNKNOWN_COMMAND,
-            )
-        }
-    }
 
     /**
      * Verified action (design §4.1): N1 inner dispatch through the
@@ -1565,24 +1462,6 @@ internal class DikcizAutomationControlPlane(
                     }
                 }
                 validateExpectedRevision(request)
-            }
-            TYPE_CONTEXT_MODES_GET -> Unit
-            TYPE_CONTEXT_MODES_UPDATE -> {
-                validatePatch(request) { patch ->
-                    DikcizContextModesCodec.applyPatch(
-                        DikcizContextModesConfiguration(), patch, KEY_PATCH,
-                    )
-                }
-                validateExpectedRevision(request)
-            }
-            TYPE_CONTEXT_MODE_ACTIVATE -> {
-                if (request.has(KEY_MODE_ID) && !request.isNull(KEY_MODE_ID)) {
-                    request.requireBoundedString(KEY_MODE_ID, MAXIMUM_ID_CHARACTERS)
-                }
-                if (request.has(KEY_OVERRIDE_MINUTES)) {
-                    request.requireBoundedInt(KEY_OVERRIDE_MINUTES, 0, 1440)
-                }
-                validateDryRunAndRevision(request)
             }
             TYPE_DND_GET -> Unit
             TYPE_DND_SET -> {
@@ -2378,13 +2257,11 @@ internal class DikcizAutomationControlPlane(
         const val KEY_INCLUDE_HIDDEN = "includeHidden"
         const val KEY_PATCH = "patch"
         const val KEY_PROFILE_ID = "profileId"
-        const val KEY_MODE_ID = "modeId"
         const val KEY_PROVIDER_ID = "providerId"
         const val KEY_ACTION_ID = "actionId"
         const val KEY_FILTER = "filter"
         const val KEY_DRY_RUN = "dryRun"
         const val KEY_EXPECTED_CONFIG_REVISION = "expectedConfigRevision"
-        const val KEY_OVERRIDE_MINUTES = "overrideMinutes"
         const val MAXIMUM_ID_CHARACTERS = 80
         const val MAXIMUM_ACTION_ID_CHARACTERS = 512
         const val MAXIMUM_SEARCH_QUERY_CHARACTERS = 128
@@ -2476,9 +2353,6 @@ internal class DikcizAutomationControlPlane(
         const val TYPE_PROFILES_LIST = "profilesList"
         const val TYPE_PROFILE_SWITCH = "profileSwitch"
         const val TYPE_PROFILES_UPDATE = "profilesUpdate"
-        const val TYPE_CONTEXT_MODES_GET = "contextModesGet"
-        const val TYPE_CONTEXT_MODES_UPDATE = "contextModesUpdate"
-        const val TYPE_CONTEXT_MODE_ACTIVATE = "contextModeActivate"
         const val TYPE_DND_GET = "dndGet"
         const val TYPE_DND_SET = "dndSet"
         const val TYPE_FRECENCY_GET = "frecencyGet"
@@ -2584,7 +2458,6 @@ internal class DikcizAutomationControlPlane(
             ),
             TYPE_PROFILE_SWITCH to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PROFILE_ID),
             TYPE_PROFILES_UPDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH),
-            TYPE_CONTEXT_MODES_UPDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH),
             TYPE_DND_SET to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_FILTER),
         ) + (DikcizFileCommands.REQUIRED_FIELDS + DikcizNativeCommands.REQUIRED_FIELDS).mapValues { (_, fields) -> fields + setOf(KEY_REQUEST_ID, KEY_TYPE) }
         val COMMAND_KEYS = mapOf(
@@ -2696,14 +2569,6 @@ internal class DikcizAutomationControlPlane(
             ),
             TYPE_PROFILES_UPDATE to setOf(
                 KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH, KEY_EXPECTED_CONFIG_REVISION,
-            ),
-            TYPE_CONTEXT_MODES_GET to setOf(KEY_REQUEST_ID, KEY_TYPE),
-            TYPE_CONTEXT_MODES_UPDATE to setOf(
-                KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH, KEY_EXPECTED_CONFIG_REVISION,
-            ),
-            TYPE_CONTEXT_MODE_ACTIVATE to setOf(
-                KEY_REQUEST_ID, KEY_TYPE, KEY_MODE_ID, KEY_DRY_RUN,
-                KEY_EXPECTED_CONFIG_REVISION, KEY_OVERRIDE_MINUTES,
             ),
             TYPE_DND_GET to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_DND_SET to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_FILTER),

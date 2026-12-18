@@ -18,7 +18,6 @@ internal class DikcizDeviceFiles(
     context: Context,
     private val logger: DikcizLogger,
 ) {
-    private val installer = DikcizApkInstaller(context.applicationContext, logger)
     private val writeLock = Any()
 
     init {
@@ -41,8 +40,6 @@ internal class DikcizDeviceFiles(
                 DikcizFileCommands.TYPE_FILE_READ -> read(command.request)
                 DikcizFileCommands.TYPE_FILE_WRITE -> synchronized(writeLock) { write(command.request) }
                 DikcizFileCommands.TYPE_FILE_MKDIR -> synchronized(writeLock) { mkdir(command.request) }
-                DikcizFileCommands.TYPE_APK_INSTALL -> installer.install(command.request)
-                DikcizFileCommands.TYPE_APK_INSTALL_STATUS -> installer.status(command.request)
                 else -> throw DikcizAutomationRequestException(
                     DikcizAutomationControlPlane.ERROR_UNKNOWN_COMMAND,
                     DikcizAutomationControlPlane.MESSAGE_UNKNOWN_COMMAND,
@@ -224,16 +221,12 @@ internal object DikcizFileCommands {
     const val TYPE_FILE_READ = "fileRead"
     const val TYPE_FILE_WRITE = "fileWrite"
     const val TYPE_FILE_MKDIR = "fileMkdir"
-    const val TYPE_APK_INSTALL = "apkInstall"
-    const val TYPE_APK_INSTALL_STATUS = "apkInstallStatus"
     const val KEY_PATH = "path"
     const val KEY_OFFSET = "offset"
     const val KEY_LIMIT = "limit"
     const val KEY_DATA_BASE64 = "dataBase64"
     const val KEY_OVERWRITE = "overwrite"
     const val KEY_PARENTS = "parents"
-    const val KEY_SHA256 = "sha256"
-    const val KEY_SESSION_ID = "sessionId"
     const val DEFAULT_LIST_LIMIT = 100
     const val MAXIMUM_LIST_LIMIT = 500
     const val DEFAULT_CHUNK_BYTES = 65_536
@@ -256,26 +249,20 @@ internal object DikcizFileCommands {
         TYPE_FILE_READ to setOf(KEY_PATH, KEY_OFFSET, KEY_LIMIT),
         TYPE_FILE_WRITE to setOf(KEY_PATH, KEY_OFFSET, KEY_DATA_BASE64, KEY_OVERWRITE),
         TYPE_FILE_MKDIR to setOf(KEY_PATH, KEY_PARENTS),
-        TYPE_APK_INSTALL to setOf(KEY_PATH, KEY_SHA256),
-        TYPE_APK_INSTALL_STATUS to setOf(KEY_SESSION_ID),
     )
     val REQUIRED_FIELDS = FIELDS.keys.associateWith { type ->
         when (type) {
             TYPE_FILE_WRITE -> setOf(KEY_PATH, KEY_DATA_BASE64)
-            TYPE_APK_INSTALL_STATUS -> setOf(KEY_SESSION_ID)
             else -> setOf(KEY_PATH)
         }
     }
-    val READ_ONLY_TYPES = setOf(TYPE_FILE_LIST, TYPE_FILE_READ, TYPE_APK_INSTALL_STATUS)
+    val READ_ONLY_TYPES = setOf(TYPE_FILE_LIST, TYPE_FILE_READ)
     val TOOLS = linkedMapOf(
         "dikciz_file_list" to TYPE_FILE_LIST,
         "dikciz_file_read" to TYPE_FILE_READ,
         "dikciz_file_write" to TYPE_FILE_WRITE,
         "dikciz_file_mkdir" to TYPE_FILE_MKDIR,
-        "dikciz_apk_install" to TYPE_APK_INSTALL,
-        "dikciz_apk_install_status" to TYPE_APK_INSTALL_STATUS,
     )
-    private val SHA256_PATTERN = Regex("[a-fA-F0-9]{64}")
     private const val MESSAGE_INVALID = "invalid file command arguments"
     private const val MESSAGE_OPERATION_FAILED = "file operation failed"
     private const val MESSAGE_INVALID_PATH = "path must be a bounded absolute filesystem path"
@@ -289,7 +276,7 @@ internal object DikcizFileCommands {
         if (request.keys().asSequence().any { it !in allowed } || REQUIRED_FIELDS.getValue(type).any { !request.has(it) }) {
             invalid()
         }
-        if (type != TYPE_APK_INSTALL_STATUS) file(request, false)
+        file(request, false)
         if (request.has(KEY_OFFSET)) integer(request, KEY_OFFSET, 0L, MAXIMUM_OFFSET)
         if (request.has(KEY_LIMIT)) {
             integer(request, KEY_LIMIT, 1L, if (type == TYPE_FILE_LIST) MAXIMUM_LIST_LIMIT.toLong() else MAXIMUM_CHUNK_BYTES.toLong())
@@ -301,11 +288,6 @@ internal object DikcizFileCommands {
             val data = request.opt(KEY_DATA_BASE64)
             if (data !is String || data.length > MAXIMUM_BASE64_CHARACTERS) invalid()
         }
-        if (request.has(KEY_SHA256)) {
-            val digest = request.opt(KEY_SHA256)
-            if (digest !is String || !SHA256_PATTERN.matches(digest)) invalid()
-        }
-        if (type == TYPE_APK_INSTALL_STATUS) integer(request, KEY_SESSION_ID, 1L, Int.MAX_VALUE.toLong())
     }
 
     fun file(request: JSONObject, canonical: Boolean = true): File {

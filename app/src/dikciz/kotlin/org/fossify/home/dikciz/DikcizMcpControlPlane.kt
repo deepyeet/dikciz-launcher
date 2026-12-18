@@ -1739,9 +1739,6 @@ internal class DikcizMcpControlPlane(
             "dikciz_profiles_list" to DikcizAutomationControlPlane.TYPE_PROFILES_LIST,
             "dikciz_profile_switch" to DikcizAutomationControlPlane.TYPE_PROFILE_SWITCH,
             "dikciz_profiles_update" to DikcizAutomationControlPlane.TYPE_PROFILES_UPDATE,
-            "dikciz_context_modes_get" to DikcizAutomationControlPlane.TYPE_CONTEXT_MODES_GET,
-            "dikciz_context_modes_update" to DikcizAutomationControlPlane.TYPE_CONTEXT_MODES_UPDATE,
-            "dikciz_context_mode_activate" to DikcizAutomationControlPlane.TYPE_CONTEXT_MODE_ACTIVATE,
             "dikciz_dnd_get" to DikcizAutomationControlPlane.TYPE_DND_GET,
             "dikciz_dnd_set" to DikcizAutomationControlPlane.TYPE_DND_SET,
             "dikciz_listener_keepalive_get" to DikcizAutomationControlPlane.TYPE_LISTENER_KEEPALIVE_GET,
@@ -1766,16 +1763,12 @@ internal class DikcizMcpControlPlane(
             DikcizFileCommands.KEY_DATA_BASE64 to "Strict base64 file bytes, at most 262144 decoded bytes per chunk.",
             DikcizFileCommands.KEY_OVERWRITE to "Allow replacing an existing file at offset zero. Defaults to false.",
             DikcizFileCommands.KEY_PARENTS to "Create missing parent directories. Defaults to false.",
-            DikcizFileCommands.KEY_SHA256 to "Optional expected SHA-256 of the complete APK, exactly 64 hex digits.",
-            DikcizFileCommands.KEY_SESSION_ID to "Install session ID returned by dikciz_apk_install.",
         )
         private val FILE_TOOL_DESCRIPTIONS = mapOf(
             DikcizFileCommands.TYPE_FILE_LIST to "List one directory page in filesystem enumeration order. Follow hasMore with offset plus the returned item count; directory changes can alter enumeration order.",
             DikcizFileCommands.TYPE_FILE_READ to "Read a bounded binary file chunk as base64. Follow nextOffset until eof is true.",
             DikcizFileCommands.TYPE_FILE_WRITE to "Create or explicitly overwrite a file at offset zero, or append a chunk only when offset equals its current size. Writing bytes does not directly execute them; changing watched script, app or configuration files can trigger reload and effects.",
             DikcizFileCommands.TYPE_FILE_MKDIR to "Create a directory wherever Frecency can write. Optionally create missing parents.",
-            DikcizFileCommands.TYPE_APK_INSTALL to "Submit one readable standalone APK, up to 512 MiB, to Android PackageInstaller. Android may require unknown-source access and confirmation. Poll dikciz_apk_install_status for the actual outcome.",
-            DikcizFileCommands.TYPE_APK_INSTALL_STATUS to "Read the actual Android outcome for one installation submitted by Frecency. Submission or pending confirmation is not successful installation.",
         )
 
         private val TOOL_DEFINITIONS = listOf(
@@ -1939,7 +1932,7 @@ internal class DikcizMcpControlPlane(
             ),
             ToolDefinition(
                 "dikciz_gestures_get", "Read home gesture mappings",
-                "Read effective home gesture mappings (base, active profile override, active context-mode override) for swipeUp, swipeDown, swipeLeft, swipeRight, doubleTapEmpty, longPressEmpty, twoFingerSwipeUp and twoFingerSwipeDown. Actions: none, openDrawer, openSearch, selectPage, switchProfile, launchApp, toggleDnd (fires only when the mapping was pinned by a DND-authorized save; config-file/backup mappings are inert), runScript (activation-pinned scripts only, revalidated at fire time), activateContextMode. Canvas swipes page (horizontal changes column, vertical changes row) whenever a neighbour page exists, yielding only to an explicit edgeOnly=false mapping; the drawer opens by swipe-up only from the dock/recents row, the bottom-edge zone, or the drawer button, never mid-canvas. Other gestures never fire over the dock, agent cards, chrome, or widgets (except bottom-zone swipeUp), nor over dialogs, the drawer, keyguard, editing or safe mode. Needs explicit command.gesturesGet, launcher.read.v4 or launcher.edit.v5.",
+                "Read effective home gesture mappings (base, active profile override) for swipeUp, swipeDown, swipeLeft, swipeRight, doubleTapEmpty, longPressEmpty, twoFingerSwipeUp and twoFingerSwipeDown. Actions: none, openDrawer, openSearch, selectPage, switchProfile, launchApp, toggleDnd (fires only when the mapping was pinned by a DND-authorized save; config-file/backup mappings are inert), runScript (activation-pinned scripts only, revalidated at fire time). Canvas swipes page (horizontal changes column, vertical changes row) whenever a neighbour page exists, yielding only to an explicit edgeOnly=false mapping; the drawer opens by swipe-up only from the dock/recents row, the bottom-edge zone, or the drawer button, never mid-canvas. Other gestures never fire over the dock, agent cards, chrome, or widgets (except bottom-zone swipeUp), nor over dialogs, the drawer, keyguard, editing or safe mode. Needs explicit command.gesturesGet, launcher.read.v4 or launcher.edit.v5.",
                 emptyList(), true,
             ),
             ToolDefinition(
@@ -2004,31 +1997,6 @@ internal class DikcizMcpControlPlane(
                 "Validated partial update: patch {upsert?[profile], delete?[profileId], activeProfileId?, saveCurrentAs?{id,title}}. First update materializes the implicit default profile. Deleting the active profile requires setting another active profile in the same patch; deleting every profile is rejected. Profile pageIds must exist; unassigned pages stay listed, never silently dropped. An upsert removing the selected/home page repairs the top-level selection into the active profile. Introducing a toggleDnd gesture override additionally needs the owner or explicit command.dndSet. Optional expectedConfigRevision CAS. Journaled for undo. Blocked in safe mode. Needs explicit command.profilesUpdate or launcher.edit.v5.",
                 listOf(
                     ToolArgument(DikcizAutomationControlPlane.KEY_PATCH, "Patch object: upsert, delete, activeProfileId, saveCurrentAs.", SCHEMA_TYPE_OBJECT, true),
-                    ToolArgument(DikcizAutomationControlPlane.KEY_EXPECTED_CONFIG_REVISION, "Optional sha256: config revision CAS.", SCHEMA_TYPE_STRING, false, maximumLength = 80),
-                ),
-                false,
-            ),
-            ToolDefinition(
-                "dikciz_context_modes_get", "Read context modes",
-                "Read context modes: id, title, enabled, priority, profile/theme/dock/cardsQuiet/dndFilter/gesture composition, triggers (timeWindow, batteryBelow/Above, charging, wifiConnected, wifiSsid, locationRadius), cooldown/dwell, active mode and activation reason, trigger availability (location and SSID triggers are unavailable in the hardened build: no location permission declared), and whether each mode DND portion is pinned. Bundle holders see trigger kinds only; SSID/location values need owner or explicit command.contextModesGet. Needs explicit command.contextModesGet, launcher.read.v4 or launcher.edit.v5.",
-                emptyList(), true,
-            ),
-            ToolDefinition(
-                "dikciz_context_modes_update", "Update context modes",
-                "Validated partial update: patch {upsert?[{id,title,enabled,priority,profileId?,themeId?,dockMode?,dockCount?,cardsQuiet?,dndFilter?,gestureMappings?,triggers,cooldownMinutes?,dwellMinutes?}], delete?[modeId]}. Deleting the active mode is rejected; deactivate first. Upserting the active mode reapplies its composition in the same revision (removals revert profile/theme/DND); disabling the active mode deactivates it with manual-override protection. DND pinning needs the owner or explicit command.dndSet: an edit.v5 save updates composition but never pins (result dndPinning:not_authorized), and a mode edited directly in the config file loses its DND pin until re-saved with DND authority (profile/dock/quiet still apply, DND reports dnd_not_pinned). Deleting a mode revokes its pins. Introducing a toggleDnd gesture override additionally needs DND authority. Optional expectedConfigRevision CAS. Journaled for undo. Blocked in safe mode. Needs explicit command.contextModesUpdate or launcher.edit.v5.",
-                listOf(
-                    ToolArgument(DikcizAutomationControlPlane.KEY_PATCH, "Patch object: upsert array and/or delete array of mode ids.", SCHEMA_TYPE_OBJECT, true),
-                    ToolArgument(DikcizAutomationControlPlane.KEY_EXPECTED_CONFIG_REVISION, "Optional sha256: config revision CAS.", SCHEMA_TYPE_STRING, false, maximumLength = 80),
-                ),
-                false,
-            ),
-            ToolDefinition(
-                "dikciz_context_mode_activate", "Activate or deactivate a context mode",
-                "Manually activate a context mode (modeId) or deactivate the active mode (omit modeId or null), restoring the pre-mode profile, theme and mode-set DND (chained switches preserve the original pre-mode composition). Manual activation and manual deactivation both hold for overrideMinutes (default 240, 0 to 1440) against trigger evaluation, so a still-matching trigger cannot immediately reactivate a hand-deactivated mode. dryRun returns the plan, writes nothing and works in safe mode. Optional expectedConfigRevision CAS. The DND portion applies only for the owner, explicit command.dndSet, a pinned owner gesture or the system trigger evaluator, and only when the mode is pinned and notification-policy access is granted; other callers (including launcher.edit.v5 and visual rules) apply profile/theme/dock/quiet and report dnd_not_authorized. Emits contextModeChanged. Blocked in safe mode unless dryRun. Needs explicit command.contextModeActivate or launcher.edit.v5.",
-                listOf(
-                    ToolArgument(DikcizAutomationControlPlane.KEY_MODE_ID, "Mode id to activate; omit or null to deactivate.", SCHEMA_TYPE_STRING, false, maximumLength = 80),
-                    ToolArgument(DikcizAutomationControlPlane.KEY_OVERRIDE_MINUTES, "Manual override hold, 0 to 1440 minutes. Defaults to 240.", SCHEMA_TYPE_INTEGER, false, minimum = 0, maximum = 1440),
-                    ToolArgument(DikcizAutomationControlPlane.KEY_DRY_RUN, "Preview only: return plan, write nothing.", SCHEMA_TYPE_BOOLEAN, false),
                     ToolArgument(DikcizAutomationControlPlane.KEY_EXPECTED_CONFIG_REVISION, "Optional sha256: config revision CAS.", SCHEMA_TYPE_STRING, false, maximumLength = 80),
                 ),
                 false,
@@ -2142,7 +2110,6 @@ internal class DikcizMcpControlPlane(
                 val arguments = DikcizFileCommands.FIELDS.getValue(command).sorted().map { field ->
                     val fieldType = when (field) {
                         DikcizFileCommands.KEY_OFFSET, DikcizFileCommands.KEY_LIMIT,
-                        DikcizFileCommands.KEY_SESSION_ID -> SCHEMA_TYPE_INTEGER
                         DikcizFileCommands.KEY_OVERWRITE, DikcizFileCommands.KEY_PARENTS -> SCHEMA_TYPE_BOOLEAN
                         else -> SCHEMA_TYPE_STRING
                     }
@@ -2159,7 +2126,6 @@ internal class DikcizMcpControlPlane(
                     FILE_TOOL_DESCRIPTIONS.getValue(command),
                     arguments,
                     command in DikcizFileCommands.READ_ONLY_TYPES,
-                    command == DikcizFileCommands.TYPE_FILE_WRITE || command == DikcizFileCommands.TYPE_APK_INSTALL,
                 )
             }
         }
@@ -2186,13 +2152,7 @@ internal class DikcizMcpControlPlane(
 
         internal fun requireReadOnlyCommand(commandType: String, request: JSONObject) {
             val allowed = TOOL_DEFINITIONS.any { it.readOnly && TOOL_COMMANDS[it.name] == commandType } ||
-                commandType in DikcizNativeCommands.READ_ONLY_TYPES ||
-                // T9 dry-runs execute nothing and write no records.
-                (commandType in setOf(
-                    DikcizPlaybooks.TYPE_RUN,
-                    DikcizPlaybooks.TYPE_ROLLBACK,
-                    DikcizPlaybooks.TYPE_MACHINE_ADVANCE,
-                ) && request.optBoolean("dryRun"))
+                commandType in DikcizNativeCommands.READ_ONLY_TYPES
             if (!allowed || request.optBoolean(DikcizPermissionRequests.KEY_AUTO_REQUEST)) {
                 throw DikcizAutomationRequestException(
                     ERROR_READ_ONLY_VIOLATION,

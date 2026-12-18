@@ -2,10 +2,6 @@ package org.fossify.home.dikciz
 
 import android.content.ComponentName
 import android.content.Context
-import android.media.MediaMetadata
-import android.media.session.MediaController
-import android.media.session.MediaSessionManager
-import android.media.session.PlaybackState
 import android.service.notification.StatusBarNotification
 import org.json.JSONArray
 import org.json.JSONObject
@@ -53,20 +49,6 @@ internal object DikcizNotificationAccess {
     fun replyAllowed(actor: DikcizActor?, packageName: String): Boolean =
         isOwnerUi(actor) || packageName in
             DikcizPrivileged.notificationPolicy().replyAllowedApps
-
-    /**
-     * Media-allowed, with hidden mode trumping the allowlist:
-     * contradictory policy entries (hidden + media-allowed)
-     * resolve to the more private one on every media surface —
-     * list, control, events and retained replay.
-     */
-    fun mediaAllowed(actor: DikcizActor?, packageName: String): Boolean =
-        isOwnerUi(actor) || (
-            packageName in
-                DikcizPrivileged.notificationPolicy().mediaAllowedApps &&
-                modeFor(actor, packageName) !=
-                DikcizPrivileged.MODE_HIDDEN
-            )
 
     /**
      * One notification as [actor] may see it. Metadata mode
@@ -205,92 +187,6 @@ internal object DikcizNotificationAccess {
         android.app.Notification.CATEGORY_EVENT,
     )
 
-    fun mediaControllers(context: Context): List<MediaController> {
-        val manager = context.getSystemService(
-            MediaSessionManager::class.java,
-        ) ?: DikcizNativeCommands.failure(
-            DikcizNativeCommands.ERROR_UNAVAILABLE,
-            "Media session service unavailable",
-        )
-        return try {
-            manager.getActiveSessions(
-                ComponentName(
-                    context, DikcizNotificationListenerService::class.java,
-                ),
-            )
-        } catch (exception: SecurityException) {
-            DikcizNativeCommands.failure(
-                "native_permission_notificationListener",
-                "Enable Android notification-listener access",
-            )
-        }
-    }
 
-    fun mediaProject(
-        actor: DikcizActor?,
-        controller: MediaController,
-    ): JSONObject {
-        val full = modeFor(actor, controller.packageName) ==
-            DikcizPrivileged.MODE_FULL
-        fun metadata(key: String): Any = if (full) {
-            controller.metadata?.getString(key)
-                ?.take(DikcizNativeCommands.MAXIMUM_TEXT)
-                ?: JSONObject.NULL
-        } else {
-            JSONObject.NULL
-        }
-        return JSONObject()
-            .put("packageName", controller.packageName)
-            .put(
-                "playbackState",
-                controller.playbackState?.state ?: JSONObject.NULL,
-            )
-            .put(
-                "positionMilliseconds",
-                controller.playbackState?.position ?: JSONObject.NULL,
-            )
-            .put("title", metadata(MediaMetadata.METADATA_KEY_TITLE))
-            .put("artist", metadata(MediaMetadata.METADATA_KEY_ARTIST))
-            .put("album", metadata(MediaMetadata.METADATA_KEY_ALBUM))
-            .put(
-                "durationMilliseconds",
-                // Duration is track content: metadata mode
-                // withholds it with title/artist/album, or it
-                // fingerprints the track on its own.
-                if (full) {
-                    controller.metadata
-                        ?.getLong(MediaMetadata.METADATA_KEY_DURATION)
-                        ?: JSONObject.NULL
-                } else {
-                    JSONObject.NULL
-                },
-            )
-            .put("mode", modeFor(actor, controller.packageName))
-    }
 
-    /** Dispatch one media transport command; caller checked policy. */
-    fun dispatchMedia(
-        controller: MediaController,
-        command: DikcizMediaControlCommand,
-        positionMilliseconds: Long?,
-    ) {
-        val controls = controller.transportControls
-        when (command) {
-            DikcizMediaControlCommand.Play -> controls.play()
-            DikcizMediaControlCommand.Pause -> controls.pause()
-            DikcizMediaControlCommand.PlayPause ->
-                if (controller.playbackState?.state ==
-                    PlaybackState.STATE_PLAYING
-                ) {
-                    controls.pause()
-                } else {
-                    controls.play()
-                }
-            DikcizMediaControlCommand.SkipNext -> controls.skipToNext()
-            DikcizMediaControlCommand.SkipPrevious ->
-                controls.skipToPrevious()
-            DikcizMediaControlCommand.SeekTo ->
-                controls.seekTo(positionMilliseconds ?: 0)
-        }
-    }
 }

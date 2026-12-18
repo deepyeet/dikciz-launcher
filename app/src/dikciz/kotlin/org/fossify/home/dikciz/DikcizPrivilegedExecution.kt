@@ -6,7 +6,7 @@ import org.json.JSONObject
 /**
  * Execution half of the privileged commands (design §8):
  * accessibility gesture/global commands, the
- * important-notifications projection and media control. Grant
+ * important-notifications projection. Grant
  * checks already ran in the actor pipeline; the gates and policy
  * checks here are the handler-level authority and re-run on
  * every path.
@@ -24,8 +24,6 @@ internal object DikcizPrivilegedExecution {
             accessibilityGlobal(request, actor)
         DikcizPrivileged.TYPE_NOTIFICATIONS_IMPORTANT ->
             notificationsImportant(context, request, actor)
-        DikcizPrivileged.TYPE_MEDIA_CONTROL ->
-            mediaControl(context, request, actor)
         else -> DikcizNativeCommands.invalid()
     }
 
@@ -113,7 +111,7 @@ internal object DikcizPrivilegedExecution {
         }
     }
 
-    // ---- notifications / media -------------------------------------------
+    // ---- notifications -------------------------------------------
 
     private fun notificationsImportant(
         context: Context,
@@ -140,47 +138,5 @@ internal object DikcizPrivilegedExecution {
         )
     }
 
-    private fun mediaControl(
-        context: Context,
-        request: JSONObject,
-        actor: DikcizActor?,
-    ): JSONObject {
-        DikcizPrivileged.attach(context)
-        DikcizPrivileged.requireNotification(actor)
-        if (!DikcizAutomationStatus.hasNotificationListenerAccess(context)) {
-            DikcizNativeCommands.failure(
-                "native_permission_notificationListener",
-                "Enable Android notification-listener access",
-            )
-        }
-        val packageName = request.getString("packageName")
-        if (packageName in DikcizHiddenApps.visibleTo(context, actor) ||
-            !DikcizNotificationAccess.mediaAllowed(actor, packageName)
-        ) {
-            throw DikcizAutomationRequestException(
-                DikcizPrivileged.ERROR_NOT_ENROLLED,
-                "$packageName is not media-allowed in the " +
-                    "notification policy; the owner allows apps on " +
-                    "the phone in Privileged settings",
-            )
-        }
-        val command = DikcizMediaControlCommand.fromPersistedValue(
-            request.getString("command"),
-        ) ?: DikcizNativeCommands.invalid("unknown media command")
-        val controller = DikcizNotificationAccess.mediaControllers(context)
-            .firstOrNull { it.packageName == packageName }
-            ?: DikcizNativeCommands.failure(
-                DikcizNativeCommands.ERROR_NOT_FOUND,
-                "No active media session for $packageName",
-            )
-        DikcizNotificationAccess.dispatchMedia(
-            controller, command,
-            request.optLong("positionMilliseconds", -1)
-                .takeIf { it >= 0 },
-        )
-        return JSONObject().put("state", "submitted")
-            .put("packageName", packageName)
-            .put("command", command.persistedValue)
-    }
 
 }

@@ -624,11 +624,7 @@ internal class DikcizAutomationRuntime(
         automationScript: DikcizAutomationScript,
         event: DikcizAutomationEvent,
     ) {
-        // Location already records its own minimum-interval skip.
-        if (event.type == DikcizAutomationEventType.Location) {
-            return
-        }
-        // Debug, because a fast source such as a sensor can hit the floor many times a second.
+        // Debug: a fast source can hit the floor many times a second.
         logger.debug(
             EVENT_DELIVERY_REJECTED,
             mapOf(

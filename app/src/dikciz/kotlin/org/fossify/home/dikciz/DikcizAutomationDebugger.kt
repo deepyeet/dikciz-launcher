@@ -159,13 +159,10 @@ internal object DikcizAutomationDebugger {
         actor: DikcizActor?,
     ): JSONObject {
         val configuration = HomeConfigStore(context).loadOrCreate()
-        if (listOf("scriptId", "appId", "source").count(request::has) != 1) DikcizNativeCommands.invalid("Supply exactly one of scriptId, appId or source")
+        if (listOf("scriptId", "source").count(request::has) != 1) DikcizNativeCommands.invalid("Supply exactly one of scriptId or source")
         val script = when {
             request.has("scriptId") -> configuration.scripts.firstOrNull { it.id == request.getString("scriptId") }
                 ?: DikcizNativeCommands.failure("native_record_not_found", "Script does not exist")
-            request.has("appId") -> DikcizCustomAppStore(context).read(request.getString("appId")).let {
-                DikcizLuaScript(it.id, it.title, true, it.source, 1, it.state, it.language)
-            }
             else -> DikcizLuaScript("simulation", "Simulation", true, request.getString("source"), language =
                 if (request.optString("language", "javascript") == "lua") DikcizScriptLanguage.Lua else DikcizScriptLanguage.JavaScript)
         }.copy(enabled = true)

@@ -62,7 +62,7 @@ internal object DikcizPrivilegedCommands {
                 "against an unexpired accessibility snapshot. Explicit per-gesture selector " +
                 "grant only; ui.control does not include gestures. Requires the owner to have " +
                 "enabled Frecency in Android Accessibility settings and the phone-only second " +
-                "gate in Privileged settings; presence-gated like other input injection.",
+                "gate in Privileged settings.",
             mapOf(
                 "snapshotId" to text(128),
                 "gesture" to enumeration(
@@ -93,7 +93,7 @@ internal object DikcizPrivilegedCommands {
                 "only; lockScreen and takeScreenshot are never in any bundle, and ui.control " +
                 "does not include global actions. takeScreenshot triggers the system screenshot " +
                 "only; no image is returned. Requires Android accessibility enable plus the " +
-                "phone-only second gate; presence-gated.",
+                "phone-only second gate.",
             mapOf(
                 "action" to enumeration(
                     "back", "home", "recents", "notifications",
@@ -114,22 +114,6 @@ internal object DikcizPrivilegedCommands {
             mapOf("limit" to integer(1, 50)),
             readOnly = true,
         ),
-        DikcizNativeCommands.Definition(
-            DikcizPrivileged.TYPE_MEDIA_CONTROL, "dikciz_media_control",
-            "Control one media session (play, pause, playPause, skipNext, skipPrevious, " +
-                "seekTo) for a media-allowed app. Explicit per-command selector grant only; " +
-                "media.read does not include control. Requires Android listener access, the " +
-                "phone-only notification gate and the app in mediaAllowedApps.",
-            mapOf(
-                "packageName" to text(255),
-                "command" to enumeration(
-                    "play", "pause", "playPause", "skipNext",
-                    "skipPrevious", "seekTo",
-                ),
-                "positionMilliseconds" to integer(0, 86400000),
-            ),
-            setOf("packageName", "command"), readOnly = false,
-        ),
     )
 
     fun validate(type: String, request: JSONObject) {
@@ -147,21 +131,6 @@ internal object DikcizPrivilegedCommands {
                     invalid("unknown privileged patch field")
                 }
                 if (patch.length() == 0) invalid("patch is empty")
-            }
-            DikcizPrivileged.TYPE_MEDIA_CONTROL -> {
-                if (!DikcizBridges.isPackageName(
-                        request.getString("packageName"),
-                    )
-                ) {
-                    invalid("packageName is invalid")
-                }
-                val seek = request.getString("command") == "seekTo"
-                if (seek != request.has("positionMilliseconds")) {
-                    invalid(
-                        "positionMilliseconds is required for " +
-                            "seekTo and refused otherwise",
-                    )
-                }
             }
             DikcizPrivileged.TYPE_ACCESSIBILITY_GESTURE -> {
                 val kind = DikcizAccessibilityGestureKind
@@ -206,9 +175,7 @@ internal object DikcizPrivilegedCommands {
         ),
         DikcizPrivileged.FEATURE_NOTIFICATION to setOf(
             "notificationsList", "notificationManage",
-            "mediaSessionsList",
             DikcizPrivileged.TYPE_NOTIFICATIONS_IMPORTANT,
-            DikcizPrivileged.TYPE_MEDIA_CONTROL,
         ),
     )
 
@@ -221,7 +188,6 @@ internal object DikcizPrivilegedCommands {
         DikcizPrivileged.FEATURE_NOTIFICATION to setOf(
             DikcizRemotePolicy.PERMISSION_NOTIFICATIONS_READ,
             DikcizRemotePolicy.PERMISSION_NOTIFICATIONS_CONTROL,
-            DikcizRemotePolicy.PERMISSION_MEDIA_READ,
         ),
     )
 
@@ -235,13 +201,7 @@ internal object DikcizPrivilegedCommands {
             "commandDataRead.notifications",
             "commandDataWrite.notifications",
             "commandDataRead.notificationsImportant",
-            // Media read enumerates like media write: a script
-            // holding only commandDataRead.media is suspended by
-            // the notification epoch and must appear for owner
-            // reaffirmation.
-            "commandDataRead.media",
-            "commandDataWrite.media",
-            "notificationControl", "mediaControl",
+            "notificationControl",
         ),
     )
 
@@ -328,16 +288,13 @@ internal object DikcizPrivilegedCommands {
         // are proposed for the private policy, never auto-applied;
         // reply/full migrate empty by construction.
         val proposedAction = sortedSetOf<String>()
-        val proposedMedia = sortedSetOf<String>()
         runCatching {
             val configuration = HomeConfigStore(context).loadOrCreate()
             for (policyEntry in configuration.automation.policies) {
                 proposedAction += policyEntry.notificationActionPackages
-                proposedMedia += policyEntry.mediaSessionPackages
             }
         }
         proposedAction -= policy.actionAllowedApps
-        proposedMedia -= policy.mediaAllowedApps
         return JSONObject()
             .put("revision", DikcizPrivileged.revision(state))
             .put("corrupt", DikcizPrivileged.isCorrupt())
@@ -391,9 +348,6 @@ internal object DikcizPrivilegedCommands {
                 ).put(
                     "proposedActionAllowedApps",
                     JSONArray(proposedAction.toList()),
-                ).put(
-                    "proposedMediaAllowedApps",
-                    JSONArray(proposedMedia.toList()),
                 ),
             )
     }

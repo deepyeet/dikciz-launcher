@@ -208,7 +208,6 @@ internal object DikcizPolicy {
         "accessibilityGlobalAction" to "accessibilityGlobalAction",
         "accessibilityAction" to "accessibilityAction",
         "profileSwitch" to "switchProfile",
-        "contextModeActivate" to "activateContextMode",
         "launchApp" to "launchApp",
         "selectPage" to "selectPage",
         "appAction" to "appAction",
@@ -1045,9 +1044,9 @@ internal object DikcizPolicy {
                     it.getSystemService(KeyguardManager::class.java)
                         ?.isKeyguardLocked
                 }
-                "phoneInHand" -> context?.let {
-                    runCatching { DikcizPresence.inHandForPolicy(it) }.getOrNull()
-                }
+                // Presence sampling removed in 0.53: the key stays
+                // accepted in saved documents but never matches.
+                "phoneInHand" -> null
                 "foregroundPackage" -> context?.let {
                     // Exact source only (R7): accessibility-derived
                     // foreground, never the coarse usage estimate.
@@ -1060,7 +1059,8 @@ internal object DikcizPolicy {
                     }.getOrNull()
                 }
                 "activeProfileId" -> DikcizRuntimeState.profileId
-                "activeContextModeId" -> DikcizRuntimeState.contextModeId
+                // Context modes removed in 0.53: accepted, never matches.
+                "activeContextModeId" -> null
                 "charging", "batteryPercent" -> context?.let {
                     val intent = it.registerReceiver(
                         null, IntentFilter(Intent.ACTION_BATTERY_CHANGED),

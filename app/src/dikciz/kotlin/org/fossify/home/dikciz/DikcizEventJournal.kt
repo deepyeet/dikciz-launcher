@@ -42,8 +42,6 @@ internal object DikcizEventJournal {
         val serialized: String,
         val bytes: Int,
         val type: DikcizAutomationEventType,
-        val precision: DikcizLocationPrecision?,
-        val sensorType: Int?,
         val omitted: Boolean,
     )
 
@@ -62,12 +60,16 @@ internal object DikcizEventJournal {
             // location coordinates. Unparseable rows drop fail-closed.
             val sanitized = sanitizeSerialized(document.getString("serialized"))
                 ?: continue
+            // Entries for event types removed in 0.53 (sensor,
+            // location, health, ...) drop on load: their payloads
+            // are no longer disclosable surface.
+            val eventType = runCatching {
+                DikcizAutomationEventType.valueOf(document.getString("eventType"))
+            }.getOrNull() ?: continue
             val entry = Entry(document.getLong("sequence"), document.getString("name"),
                 document.getLong("capturedAt"), sanitized,
                 sanitized.toByteArray(Charsets.UTF_8).size,
-                DikcizAutomationEventType.valueOf(document.getString("eventType")),
-                document.optString("precision").takeIf(String::isNotEmpty)?.let(DikcizLocationPrecision::valueOf),
-                if (document.isNull("sensorType")) null else document.getInt("sensorType"), document.getBoolean("omitted"))
+                eventType, document.getBoolean("omitted"))
             entries.addLast(entry)
             retainedBytes += entry.bytes
         }
@@ -79,7 +81,6 @@ internal object DikcizEventJournal {
         val document = entry?.let {
             JSONObject().put("sequence", it.sequence).put("name", it.name).put("capturedAt", it.capturedAt)
                 .put("serialized", it.serialized).put("bytes", it.bytes).put("eventType", it.type.name)
-                .put("precision", it.precision?.name ?: "").put("sensorType", it.sensorType ?: JSONObject.NULL)
                 .put("omitted", it.omitted)
         }
         storage?.save(JSONObject().put("journalId", journalId).put("nextSequence", nextSequence)
@@ -163,9 +164,7 @@ internal object DikcizEventJournal {
             }
             val entry = Entry(
                 sequence, event.name, System.currentTimeMillis(), serialized, serialized.toByteArray(Charsets.UTF_8).size,
-                event.type, event.locationPrecision,
-                if (event.type == DikcizAutomationEventType.Sensor) event.payload.optInt("sensorType", -1) else null,
-                omitted,
+                event.type, omitted,
             )
             entries.addLast(entry)
             retainedBytes += entry.bytes
@@ -311,7 +310,7 @@ internal object DikcizEventJournal {
         var withheld = 0
         for (entry in selected) {
             if (!entry.omitted) {
-                access.require(entry.type, entry.precision, entry.sensorType)
+                access.require(entry.type)
                 // Hidden/policy recheck per entry (T7 review
                 // B2): entries the actor may no longer see are
                 // omitted from the page, counted, and the cursor
@@ -400,7 +399,7 @@ internal object DikcizEventJournal {
             ),
             actor,
         )
-        access.require(entry.type, entry.precision, entry.sensorType)
+        access.require(entry.type)
         if (!access.visible(entry.type, entryPackage(entry.serialized))) {
             // Reads as expired: a now-hidden entry's existence is
             // not confirmed to an actor without hidden authority.

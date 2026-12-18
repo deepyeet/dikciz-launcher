@@ -32,8 +32,7 @@ import org.json.JSONObject
  * Admin (sensitive, owner-only, non-delegable) rows: everything
  * else in these patches, including policy emergencyDisabled,
  * privileged notification policy, bridge allowlists and
- * plugin-mapping revocation, lifecycle destinations/passphrase/
- * schedule/heartbeat, data-surface limits/sensor triggers.
+ * plugin-mapping revocation, data-surface limits.
  * `policyUpdate` deliberately has no fieldClass fragmentation: the
  * whole document is one admin class.
  */
@@ -49,7 +48,6 @@ internal object DikcizSettingsPolicy {
         DikcizBridges.TYPE_UPDATE,
         DikcizPrivileged.TYPE_UPDATE,
         DikcizDataSurface.TYPE_UPDATE,
-        DikcizLifecycle.TYPE_UPDATE,
     )
 
     /**
@@ -98,7 +96,6 @@ internal object DikcizSettingsPolicy {
             DikcizBridges.TYPE_UPDATE -> classifyBridges(request, snapshot)
             DikcizPrivileged.TYPE_UPDATE -> classifyPrivileged(request)
             DikcizDataSurface.TYPE_UPDATE -> classifyDataSurface(request)
-            DikcizLifecycle.TYPE_UPDATE -> classifyLifecycle(request)
             else -> FieldClass.Unknown
         }
     }
@@ -336,59 +333,7 @@ internal object DikcizSettingsPolicy {
 
     // ---- lifecycle ------------------------------------------------------
 
-    private val LIFECYCLE_SECTION_KEYS = mapOf(
-        "updateSource" to setOf("kind", "url", "checkIntervalHours"),
-        "backupTarget" to setOf("kind", "folderPath", "baseUrl", "username", "password"),
-        "backupSchedule" to setOf("enabled", "intervalHours", "retention"),
-        "heartbeat" to setOf("enabled", "url", "token", "intervalMinutes"),
-        "tokenPolicy" to setOf(
-            "expiryWarningDays", "rotationAgeDays",
-        ),
-    )
 
-    private fun classifyLifecycle(request: JSONObject): FieldClass {
-        val allowed = LIFECYCLE_SECTION_KEYS.keys + setOf(
-            "expectedRevision", "backupPassphrase", "watchPackages",
-            "reaffirmHolders", "reset", "fieldClass", "type", "requestId",
-            "autoRequestPermissions",
-        )
-        if (request.keys().asSequence().any { it !in allowed }) {
-            return FieldClass.Unknown
-        }
-        var result = FieldClass.Admin
-        var anyField = false
-        for ((section, keys) in LIFECYCLE_SECTION_KEYS) {
-            if (!request.has(section)) continue
-            anyField = true
-            val patch = request.optJSONObject(section) ?: return FieldClass.Unknown
-            if (patch.keys().asSequence().any { it !in keys }) {
-                return FieldClass.Unknown
-            }
-        }
-        if (request.has("backupPassphrase")) {
-            anyField = true
-            if (request.opt("backupPassphrase") !is String) return FieldClass.Unknown
-        }
-        if (request.has("watchPackages")) {
-            anyField = true
-            if (request.optJSONArray("watchPackages") == null) {
-                return FieldClass.Unknown
-            }
-        }
-        if (request.has("reaffirmHolders")) {
-            anyField = true
-            val holders = request.optJSONArray("reaffirmHolders")
-                ?: return FieldClass.Unknown
-            if (holders.length() > 0) result = enrolment(result)
-        }
-        if (request.has("reset")) {
-            anyField = true
-            if (request.opt("reset") !is Boolean) return FieldClass.Unknown
-            if (request.optBoolean("reset")) result = enrolment(result)
-        }
-        if (!anyField) return FieldClass.Unknown
-        return result
-    }
 
     private fun enrolment(current: FieldClass): FieldClass =
         if (current == FieldClass.Unknown) current else FieldClass.Enrolment

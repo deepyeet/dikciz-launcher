@@ -29,7 +29,7 @@ internal class DikcizRemoteAccess(
     fun requireCommand(type: String, request: JSONObject? = null) {
         requireCurrent()
         if (!DikcizRemotePolicy.permits(this, type, request) || !rules.permits(type, request)) {
-            throw DikcizAutomationRequestException(DikcizRemotePolicy.ERROR_DENIED, "This token does not grant access to this operation. Read remoteAccessInfo for grants and exact SMS address restrictions.")
+            throw DikcizAutomationRequestException(DikcizRemotePolicy.ERROR_DENIED, "This token does not grant access to this operation. Read remoteAccessInfo for grants.")
         }
     }
     fun toJson() = rules.write(JSONObject().put(DikcizRemotePolicy.KEY_ID, id).put(DikcizRemotePolicy.KEY_NAME, name).put("owner", isOwner)
@@ -38,35 +38,21 @@ internal class DikcizRemoteAccess(
 
 internal object DikcizRemotePolicy {
     const val OWNER = "owner"
-    const val PERMISSION_SMS_READ = "sms.read"
-    const val PERMISSION_SMS_SEND = "sms.send"
-    const val PERMISSION_SIM_READ = "sim.read"
     const val PERMISSION_CONTACTS_READ = "contacts.read"
     const val PERMISSION_CONTACTS_WRITE = "contacts.write"
     const val PERMISSION_CALENDAR_READ = "calendar.read"
     const val PERMISSION_CALENDAR_WRITE = "calendar.write"
-    const val PERMISSION_CALLS_READ = "calls.read"
-    const val PERMISSION_CALLS_CONTROL = "calls.control"
-    const val PERMISSION_SENSORS_READ = "sensors.read"
     const val PERMISSION_SCREEN_CAPTURE = "screen.capture"
     const val PERMISSION_UI_READ = "ui.read"
     const val PERMISSION_APPS_READ = "apps.read"
     const val PERMISSION_APPS_LAUNCH = "apps.launch"
     const val PERMISSION_DEVICE_READ = "device.read"
-    const val PERMISSION_DEVICE_CONTROL = "device.control"
-    const val PERMISSION_LOCATION_READ = "location.read"
     const val PERMISSION_NOTIFICATIONS_READ = "notifications.read"
     const val PERMISSION_NOTIFICATIONS_CONTROL = "notifications.control"
-    const val PERMISSION_MEDIA_READ = "media.read"
     const val PERMISSION_FILES_READ = "files.read"
     const val PERMISSION_LOGS_READ = "logs.read"
     const val PERMISSION_EVENTS_READ = "events.read"
     const val PERMISSION_SEARCH_WRITE = "search.write"
-    const val PERMISSION_SPEECH_OUTPUT = "speech.output"
-    const val PERMISSION_BLUETOOTH_READ = "bluetooth.read"
-    const val PERMISSION_WIFI_READ = "wifi.read"
-    const val PERMISSION_USB_READ = "usb.read"
-    const val PERMISSION_NFC_READ = "nfc.read"
     const val PERMISSION_LAUNCHER_READ = "launcher.read"
     const val PERMISSION_LAUNCHER_EDIT = "launcher.edit"
     const val PERMISSION_LAUNCHER_SAFE_MODE = "launcher.safeMode"
@@ -113,8 +99,6 @@ internal object DikcizRemotePolicy {
     // Data projections and file-index rebuild are explicit-grant
     // only; data-surface administration is owner-only.
     const val PERMISSION_FILES_READ_V2 = "files.read.v2"
-    const val PERMISSION_SENSORS_READ_V2 = "sensors.read.v2"
-    const val PERMISSION_PLAYBOOKS_READ = "playbooks.read"
     // T10 bundle is a new ID (G1): existing holders gain nothing.
     // lifecycle.read covers health/status/watch/sync-status reads
     // only. Update check (egress), NAS backup, sync publish/apply,
@@ -157,38 +141,24 @@ internal object DikcizRemotePolicy {
     private fun grant(id: String, title: String, description: String, vararg tools: String) =
         Grant(id, title, description, tools.toSet())
     private val BASE_GRANTS = listOf(
-        grant(OWNER, "Full owner access", "All operations, including shell, SDK, scripting, configuration, installation and access-token administration."),
-        grant(PERMISSION_SMS_READ, "Read SMS", "Read SMS history and sender/message data through the SMS provider."),
-        grant(PERMISSION_SMS_SEND, "Send SMS", "Send tracked SMS, read send receipts and select a SIM. Does not grant SMS history access.", "dikciz_sms_send", "dikciz_sms_status", "dikciz_sim_list"),
-        grant(PERMISSION_SIM_READ, "Read SIMs and own numbers", "Read SIM subscriptions and own phone numbers when Android permits.", "dikciz_sim_list"),
+        grant(OWNER, "Full owner access", "All operations, including shell, scripting, configuration and access-token administration."),
         grant(PERMISSION_CONTACTS_READ, "Read contacts", "Read contacts, phone numbers, email addresses and contact data."),
         grant(PERMISSION_CONTACTS_WRITE, "Edit contacts", "Create, change or delete contact records. Does not grant contact reads."),
         grant(PERMISSION_CALENDAR_READ, "Read calendars", "Read calendars, agenda entries and reminders."),
         grant(PERMISSION_CALENDAR_WRITE, "Edit calendars", "Create, change or delete calendar records."),
-        grant(PERMISSION_CALLS_READ, "Read calls", "Read call history and current call state."),
-        grant(PERMISSION_CALLS_CONTROL, "Control calls", "Read state and place, answer or end calls."),
-        grant(PERMISSION_SENSORS_READ, "Read sensors", "Read sensor inventory and bounded live samples.", "dikciz_sensor_readings"),
         grant(PERMISSION_SCREEN_CAPTURE, "Capture screenshots", "Read screenshots of the launcher and other visible apps.", "dikciz_screenshot", "dikciz_display_screenshot"),
         grant(PERMISSION_UI_READ, "Read UI components", "Read visible launcher and Accessibility structures, text and semantic IDs.", "dikciz_snapshot", "dikciz_ui_dump", "dikciz_accessibility_snapshot", "dikciz_find", "dikciz_wait_for"),
         grant(UI_CONTROL, "Read and control other apps", "Broad UI authority, including actions such as messaging inside other apps. Does not permit changing Frecency itself.", "dikciz_snapshot", "dikciz_ui_dump", "dikciz_accessibility_snapshot", "dikciz_find", "dikciz_wait_for", "dikciz_accessibility_action"),
         grant(PERMISSION_APPS_READ, "Read installed apps", "Read launchable apps, icons and package metadata.", "dikciz_app_catalogue", "dikciz_app_icon", "dikciz_package_info"),
         grant(PERMISSION_APPS_LAUNCH, "Open apps", "Read app metadata, open apps and show their Android app-info screen.", "dikciz_app_catalogue", "dikciz_app_icon", "dikciz_package_info", "dikciz_launch_app"),
-        grant(PERMISSION_DEVICE_READ, "Read device measurements", "Read battery, memory/storage, audio and camera inventories and device state.", "dikciz_device_state", "dikciz_audio_devices", "dikciz_camera_list", "dikciz_camera_capabilities"),
-        grant(PERMISSION_DEVICE_CONTROL, "Control device settings", "Control torch, vibration, brightness, rotation and screen timeout.", "dikciz_torch_control", "dikciz_vibration_control", "dikciz_system_setting"),
-        grant(PERMISSION_LOCATION_READ, "Read location", "Read permitted fixes, geocoding and satellite observations.", "dikciz_location_get", "dikciz_geocode", "dikciz_gnss_status"),
+        grant(PERMISSION_DEVICE_READ, "Read device measurements", "Read battery, memory/storage and device state.", "dikciz_device_state"),
         grant(PERMISSION_NOTIFICATIONS_READ, "Read notifications", "Read notification contents and action metadata.", "dikciz_notifications_list"),
         grant(PERMISSION_NOTIFICATIONS_CONTROL, "Act on notifications", "Read notifications, dismiss, snooze and send inline replies, which can send messages.", "dikciz_notifications_list", "dikciz_notification_manage"),
-        grant(PERMISSION_MEDIA_READ, "Read media", "Read media provider metadata and active media sessions.", "dikciz_media_sessions_list"),
         grant(PERMISSION_FILES_READ, "Read files", "Read and search all files Frecency can access, excluding protected credentials.", "dikciz_file_list", "dikciz_file_read"),
         grant(PERMISSION_LOGS_READ, "Read script logs", "Read the sanitized script-log snapshot, which may contain script data.", "dikciz_script_logs"),
         grant(PERMISSION_EVENTS_READ, "Read legacy automation events", "Read dispatched event history and live launcher broadcasts from the legacy grant epoch, including payloads from every permitted Android source. Does not include T2 change-feed types (configChanged, appLaunched, agentCardPosted, agentCardAction) live or in the journal; those need events.read.v2. Holding both epochs reads the full journal.", "dikciz_event_journal_status", "dikciz_event_journal_read"),
         grant(SEARCH_READ, "Read owner search collections", "Read explicitly indexed owner text in every custom search collection."),
         grant(PERMISSION_SEARCH_WRITE, "Edit owner search collections", "Upsert, remove or clear custom indexes. Built-in documentation and tools remain protected.", "dikciz_search_index"),
-        grant(PERMISSION_SPEECH_OUTPUT, "Speak text", "Speak text, list TTS voices and stop speech output.", "dikciz_speech_speak", "dikciz_speech_voices", "dikciz_speech_stop"),
-        grant(PERMISSION_BLUETOOTH_READ, "Read Bluetooth devices", "Read paired devices and perform bounded nearby-device scans.", "dikciz_bluetooth_devices", "dikciz_bluetooth_scan"),
-        grant(PERMISSION_WIFI_READ, "Read Wi-Fi networks", "Read cached Wi-Fi networks and request a bounded fresh scan.", "dikciz_wifi_scan_results", "dikciz_wifi_scan"),
-        grant(PERMISSION_USB_READ, "Read USB inventory", "Read attached USB device and interface metadata.", "dikciz_usb_devices"),
-        grant(PERMISSION_NFC_READ, "Read NFC tags", "Read NFC status and bounded presented-tag data. No writes or raw transactions.", "dikciz_nfc_status", "dikciz_nfc_read"),
         grant(PERMISSION_LAUNCHER_READ, "Read launcher structure", "Read the page map, individual widgets, the launcher catalogue (widget packages, themes, fonts, wallpapers), the Android provider-widget catalogue and the app catalogue, and dry-run validate a configuration document. Does not read the full configuration document, screenshots or the semantic UI tree.",
             "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue", "dikciz_app_catalogue", "dikciz_config_validate"),
         grant(PERMISSION_LAUNCHER_EDIT, "Edit launcher structure", "Everything launcher.read permits, plus page management (create, delete, rename, move, lock, set home), widget management (delete, patch, save HTML widgets to the library), adding/moving/resizing widgets, grid changes, page selection, theme application and provider-widget add/reconfigure. Provider add may ask the phone owner to approve binding or configuration. Does not permit configuration replace/seed/reset, tap or other UI injection, shell, app uninstall or other app actions, restart or safe-mode entry; those need their own explicit grants.",
@@ -225,10 +195,10 @@ internal object DikcizRemotePolicy {
         grant(PERMISSION_APPS_READ_V3, "Read installed apps, intent catalogue, frecency explain and usage analytics", "Everything apps.read.v2 permits, plus per-app frecency score breakdowns with dikciz_frecency_explain, aggregate usage analytics with dikciz_usage_analytics, app catalogue sort=frecency, and catalogue/explain/analytics includeHidden. Usage-derived behaviour data and hidden-app existence are sensitive: apps.read and apps.read.v2 do not include them. Analytics are aggregates only; no raw usage events are returned.",
             "dikciz_app_catalogue", "dikciz_app_icon", "dikciz_package_info", "dikciz_intent_catalogue",
             "dikciz_frecency_explain", "dikciz_usage_analytics"),
-        grant(PERMISSION_LAUNCHER_READ_V4, "Read launcher structure, chrome, frecency, gestures, search providers, profiles and context modes", "Everything launcher.read.v3 permits, plus reading gesture mappings, the search provider registry (provider kinds, order, privacy classes and custom action titles; file roots and the web template are redacted for bundle holders), layout profiles and context modes (trigger kinds only; SSID and location values are redacted for bundle holders). Search query/execute are not included.",
+        grant(PERMISSION_LAUNCHER_READ_V4, "Read launcher structure, chrome, frecency, gestures, search providers, profiles", "Everything launcher.read.v3 permits, plus reading gesture mappings, the search provider registry (provider kinds, order, privacy classes and custom action titles; file roots and the web template are redacted for bundle holders) and layout profiles. Search query/execute are not included.",
             "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue", "dikciz_app_catalogue", "dikciz_config_validate", "dikciz_chrome_get", "dikciz_frecency_get",
-            "dikciz_gestures_get", "dikciz_search_providers_get", "dikciz_profiles_list", "dikciz_context_modes_get"),
-        grant(PERMISSION_LAUNCHER_EDIT_V5, "Edit launcher structure, gestures, search providers, profiles and context modes", "Everything launcher.edit.v4 permits, plus reading and updating gesture mappings, the search provider registry, layout profiles (including switching) and context modes (including manual activation). This bundle does not reach DND or search execution: pinning a mode DND portion, authoring a toggleDnd gesture and applying a mode DND portion additionally need explicit command.dndSet, and writing custom search actions, file roots or the web template additionally needs explicit command.searchProvidersUpdate plus command.searchProviderExecute. DND set and search query/execute are not included. launcher.edit through launcher.edit.v4 are unchanged.",
+            "dikciz_gestures_get", "dikciz_search_providers_get", "dikciz_profiles_list"),
+        grant(PERMISSION_LAUNCHER_EDIT_V5, "Edit launcher structure, gestures, search providers, profiles", "Everything launcher.edit.v4 permits, plus reading and updating gesture mappings, the search provider registry and layout profiles (including switching). This bundle does not reach DND or search execution: authoring a toggleDnd gesture additionally needs explicit command.dndSet, and writing custom search actions, file roots or the web template additionally needs explicit command.searchProvidersUpdate plus command.searchProviderExecute. DND set and search query/execute are not included. launcher.edit through launcher.edit.v4 are unchanged.",
             "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue", "dikciz_app_catalogue", "dikciz_config_validate",
             "dikciz_page_manage", "dikciz_widget_manage", "dikciz_theme_apply", "dikciz_provider_manage",
             "dikciz_add_widget", "dikciz_grid_set", "dikciz_widget_move", "dikciz_widget_resize", "dikciz_select_page",
@@ -236,12 +206,10 @@ internal object DikcizRemotePolicy {
             "dikciz_frecency_get", "dikciz_frecency_update",
             "dikciz_gestures_get", "dikciz_gestures_update",
             "dikciz_search_providers_get", "dikciz_search_providers_update",
-            "dikciz_profiles_list", "dikciz_profile_switch", "dikciz_profiles_update",
-            "dikciz_context_modes_get", "dikciz_context_modes_update",
-            "dikciz_context_mode_activate"),
+            "dikciz_profiles_list", "dikciz_profile_switch", "dikciz_profiles_update"),
         grant(PERMISSION_DEVICE_READ_V2, "Read device measurements and Do Not Disturb state", "Everything device.read permits, plus reading the Do Not Disturb interruption filter and whether notification-policy access is granted, with dikciz_dnd_get. Setting DND is not included; it needs the explicit command.dndSet grant and owner-granted notification-policy access.",
-            "dikciz_device_state", "dikciz_audio_devices", "dikciz_camera_list", "dikciz_camera_capabilities", "dikciz_dnd_get"),
-        grant(PERMISSION_EVENTS_READ_V3, "Read the change feed including profile and context-mode changes", "Everything events.read.v2 permits, plus profileChanged and contextModeChanged journal-always metadata (profile/mode ids, actor and reason only; never trigger values or mode composition). events.read and events.read.v2 never receive the T4 types; holding legacy plus v2 plus v3 reads the full journal.",
+            "dikciz_device_state", "dikciz_dnd_get"),
+        grant(PERMISSION_EVENTS_READ_V3, "Read the change feed including profile changes", "Everything events.read.v2 permits, plus profileChanged journal-always metadata (profile id, actor and reason only). events.read and events.read.v2 never receive the T4 types; holding legacy plus v2 plus v3 reads the full journal.",
             "dikciz_event_journal_status", "dikciz_event_journal_read", "dikciz_event_consumer_read",
             "dikciz_event_consumer_ack", "dikciz_event_consumers_list", "dikciz_event_consumer_forget"),
         grant(PERMISSION_APPS_READ_V4, "Read installed apps, intent catalogue, frecency, roles and app shortcuts", "Everything apps.read.v3 permits, plus role holder state with dikciz_roles_list and the launcher shortcut catalogue with dikciz_app_shortcuts (shortcut-host permission required; hidden apps excluded without hidden authority). Shortcut labels are app-supplied text. Launching or pinning shortcuts is not included. apps.read through apps.read.v3 are unchanged.",
@@ -252,14 +220,8 @@ internal object DikcizRemotePolicy {
             "dikciz_app_catalogue", "dikciz_app_icon", "dikciz_package_info", "dikciz_launch_app",
             "dikciz_shortcut_launch"),
         grant(PERMISSION_FILES_READ_V2, "Read indexed file metadata", "Read file-index status and search the metadata-only file index with dikciz_search_query/dikciz_search_read collection=files (name, path, size, modified time; never contents). Roots are owner-enrolled on the phone. Owner search collections, raw file reads and index rebuild are not included; files.read and search.read are unchanged and do not include the index.", "dikciz_file_index_status", "dikciz_search_query", "dikciz_search_read"),
-        grant(PERMISSION_SENSORS_READ_V2, "Read sensors and sensor triggers", "Everything sensors.read permits, plus sensor-trigger definitions, availability and last coarsened state with dikciz_sensor_trigger_status, and authoring visual rules on the sensorTrigger event. Trigger definitions themselves are owner-authored. sensors.read is unchanged.", "dikciz_sensor_readings", "dikciz_sensor_trigger_status"),
-        grant(PERMISSION_PLAYBOOKS_READ, "Read playbooks and app state machines", "List, read and validate playbook and per-app state machine definitions and read derived machine status. Definitions are executable configuration: reading them does not run, author or activate anything. Running, advancing, rollback, authoring and run records need explicit command.playbook*/command.appStateMachine* grants plus every inner action grant; activation is owner-only. No existing bundle gains playbook access.",
-            "dikciz_playbooks_list", "dikciz_playbook_read", "dikciz_playbook_validate",
-            "dikciz_app_state_machines_list", "dikciz_app_state_machine_read",
-            "dikciz_app_state_machine_validate", "dikciz_app_state_machine_status"),
-        grant(PERMISSION_LIFECYCLE_READ, "Read lifecycle health and sync state", "Read listener/watchdog health, update-check record, backup schedule state, watched package versions and config sync relationship with dikciz_lifecycle_status, dikciz_packages_watch and dikciz_config_sync_status. Target paths, URLs and credentials are never returned to bundle holders. Update check, NAS backup, sync publish/apply, listener heal and token lifecycle need explicit command grants; lifecycle administration is owner-only. No existing bundle gains lifecycle access.",
-            "dikciz_lifecycle_status", "dikciz_packages_watch",
-            "dikciz_config_sync_status"),
+        grant(PERMISSION_LIFECYCLE_READ, "Read lifecycle health", "Read listener/watchdog health with dikciz_lifecycle_status. Listener heal and token lifecycle need explicit command grants. No existing bundle gains lifecycle access.",
+            "dikciz_lifecycle_status"),
         grant(PERMISSION_LAUNCHER_READ_V5, "Read launcher structure and settings", "Everything launcher.read.v4 permits, plus logging, limits, appearance (widgetDefault/background scopes) and control-ports reads. Appearance scope=themeFile is explicit-grant only and never bundle authority. launcher.read.v4 and earlier are unchanged.",
             "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue",
             "dikciz_app_catalogue", "dikciz_config_validate", "dikciz_chrome_get", "dikciz_frecency_get",
@@ -272,8 +234,7 @@ internal object DikcizRemotePolicy {
             "dikciz_widget_move", "dikciz_widget_resize", "dikciz_select_page", "dikciz_chrome_get",
             "dikciz_chrome_set", "dikciz_layout_apply", "dikciz_frecency_get", "dikciz_frecency_update",
             "dikciz_gestures_get", "dikciz_gestures_update", "dikciz_search_providers_get", "dikciz_search_providers_update",
-            "dikciz_profiles_list", "dikciz_profile_switch", "dikciz_profiles_update", "dikciz_context_modes_get",
-            "dikciz_context_modes_update", "dikciz_context_mode_activate", "dikciz_logging_get", "dikciz_limits_get",
+            "dikciz_profiles_list", "dikciz_profile_switch", "dikciz_profiles_update", "dikciz_logging_get", "dikciz_limits_get",
             "dikciz_appearance_get", "dikciz_control_ports_get", "dikciz_logging_set", "dikciz_appearance_set"),
         grant(PERMISSION_DIAGNOSTICS_READ, "Read diagnostics", "Redacted launcher log tail, crash logs, tsnet status (never the auth URL), listener status and the diagnostics bundle. Existing logs.read/lifecycle.read holders gain nothing.",
             "dikciz_launcher_logs_tail", "dikciz_crash_logs", "dikciz_tsnet_status",
@@ -290,14 +251,13 @@ internal object DikcizRemotePolicy {
     )
     private val CONTACT_RESOURCES = setOf("contacts", "phones", "emails", "rawContacts", "contactData")
     private val CALENDAR_RESOURCES = setOf("calendars", "calendarEvents", "calendarInstances", "calendarReminders")
-    private val MEDIA_RESOURCES = setOf("images", "audio", "videos")
     private val PROVIDER_WRITE_OPERATIONS = listOf("create", "update", "delete")
 
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(TYPE_INFO, "dikciz_remote_access_info",
-            "Read the verified caller identity, effective grants, expiresAt, requestsPerMinute and exact smsAddresses restrictions. Restricted SMS reads require filter.address. Local owner bindings need no bearer token. Does not return credentials or verifiers.", emptyMap()),
+            "Read the verified caller identity, effective grants, expiresAt and requestsPerMinute. Local owner bindings need no bearer token. Does not return credentials or verifiers.", emptyMap()),
         DikcizNativeCommands.Definition(TYPE_TOKENS, "dikciz_remote_tokens",
-            "Remote access-token administration. Explicit command/action grants can delegate these operations. Creating/updating/rotating credentials can confer full owner authority. catalog lists finite permission grants. list returns metadata; create requires name and permissions and returns its generated token once. update requires id and optional name/permissions/enabled/expiry/rate/SMS-address rules; rotate requires id and returns a replacement token once, invalidating the previous secret immediately; revoke requires id. Optional expiresAt is epoch milliseconds (0 means none), requestsPerMinute is 0..10000 (0 means unlimited), and smsAddresses is an exact address allowlist. Restricted SMS reads require filter.address. Authentication must be enabled before creating tokens. Existing tokens, including disabled tokens, prevent disabling or clearing authentication. Local owner bindings, full-owner credentials and explicit remoteTokens operation grants can administer tokens.",
+            "Remote access-token administration. Explicit command/action grants can delegate these operations. Creating/updating/rotating credentials can confer full owner authority. catalog lists finite permission grants. list returns metadata; create requires name and permissions and returns its generated token once. update requires id and optional name/permissions/enabled/expiry/rate rules; rotate requires id and returns a replacement token once, invalidating the previous secret immediately; revoke requires id. Optional expiresAt is epoch milliseconds (0 means none), requestsPerMinute is 0..10000 (0 means unlimited). Authentication must be enabled before creating tokens. Existing tokens, including disabled tokens, prevent disabling or clearing authentication. Local owner bindings, full-owner credentials and explicit remoteTokens operation grants can administer tokens.",
             mapOf(
                 KEY_ACTION to text(16).put("enum", JSONArray(listOf(ACTION_CATALOG, ACTION_LIST, ACTION_CREATE, ACTION_UPDATE, ACTION_REVOKE, ACTION_ROTATE))),
                 KEY_ID to text(ID_CHARACTERS).put("pattern", "^[a-f0-9]{16}$"),
@@ -353,9 +313,6 @@ internal object DikcizRemotePolicy {
             addAll(if (write) setOf("rawContacts", "contactData") else CONTACT_RESOURCES)
         }
         if ((if (write) PERMISSION_CALENDAR_WRITE else PERMISSION_CALENDAR_READ) in access.permissions) addAll(CALENDAR_RESOURCES)
-        if (!write && PERMISSION_SMS_READ in access.permissions) add("sms")
-        if (!write && PERMISSION_CALLS_READ in access.permissions) add("callLog")
-        if (!write && PERMISSION_MEDIA_READ in access.permissions) addAll(MEDIA_RESOURCES)
         if (write) retainAll(DikcizContentData.RESOURCES.filterValues { it.writable.isNotEmpty() }.keys)
     }
 
@@ -394,16 +351,8 @@ internal object DikcizRemotePolicy {
         // a token that could enrol domains, consent widgets or
         // enrol file roots could authorise its own data access.
         if (type in DikcizDataSurface.OWNER_ONLY_TYPES) return false
-        // T9: playbook/machine activation is owner-only. Explicit
-        // command.playbookActivate/command.appStateMachineActivate
-        // grants are inert for scoped tokens: a token that could
-        // activate a definition it authored could arm its own
-        // workflow.
-        if (type in DikcizPlaybooks.OWNER_ONLY_TYPES) return false
-        // T10: lifecycle administration is owner-only. Explicit
-        // command.lifecycleGet/Update grants are inert for scoped
-        // tokens: a token that could set the backup target, update
-        // source or heartbeat could authorise its own exfiltration.
+        // Lifecycle administration is owner-only (no such types
+        // remain after 0.53; kept as a fail-closed guard).
         if (type in DikcizLifecycle.OWNER_ONLY_TYPES) return false
         // Settings tranche: sensitive rows (limitsSet, controlPortsSet,
         // tsnetSet, scriptAuthorityManage) are owner-only; explicit
@@ -461,98 +410,6 @@ internal object DikcizRemotePolicy {
                 return true
             }
         }
-        // T4 rule vocabulary (G1): an existing explicit
-        // automationRuleSave/Preview holder does not silently gain
-        // T4 events/commands. A rule using them additionally needs
-        // launcher.edit.v5, or explicit grants for each T4 command
-        // used (and events.read.v3 for profile/mode events).
-        if (type in setOf(
-                DikcizAutomationRules.TYPE_SAVE,
-                DikcizAutomationRules.TYPE_PREVIEW,
-            ) && request != null
-        ) {
-            val rule = request.optJSONObject("rule")
-            if (rule != null) {
-                val event = rule.optString("event")
-                val commands = rule.optJSONArray("commands")
-                val t4Commands = (0 until (commands?.length() ?: 0))
-                    .mapNotNull { commands?.optJSONObject(it)?.optString("type") }
-                    .filter { it in DikcizAutomationRules.T4_COMMANDS }
-                val usesT4 = event in DikcizAutomationRules.T4_EVENTS ||
-                    t4Commands.isNotEmpty()
-                if (usesT4 && PERMISSION_LAUNCHER_EDIT_V5 !in access.permissions) {
-                    val commandsOk = t4Commands.all { commandType ->
-                        DikcizRemoteCapabilities.permits(
-                            access, commandType, JSONObject(),
-                        )
-                    }
-                    val eventOk = event !in setOf(
-                        "profileChanged", "contextModeChanged",
-                    ) || PERMISSION_EVENTS_READ_V3 in access.permissions
-                    // Non-T4-feed T4 events still need the new bundle:
-                    // they were not in the rule vocabulary before.
-                    val otherEventOk = event !in DikcizAutomationRules.T4_EVENTS ||
-                        event in setOf("profileChanged", "contextModeChanged")
-                    if (!commandsOk || !eventOk || !otherEventOk) return false
-                }
-            }
-        }
-        // T7 rule vocabulary (G1): an existing explicit
-        // automationRuleSave/Preview holder does not silently gain
-        // notification triage. A rule on notificationPosted/
-        // notificationRemoved or using the notificationManage
-        // command additionally needs explicit command grants for
-        // each notificationManage action used (dismiss/snooze);
-        // the event alone needs notifications.read. The private
-        // per-app notification policy and second gate still apply
-        // at execution.
-        if (type in setOf(
-                DikcizAutomationRules.TYPE_SAVE,
-                DikcizAutomationRules.TYPE_PREVIEW,
-            ) && request != null
-        ) {
-            val rule = request.optJSONObject("rule")
-            if (rule != null) {
-                val event = rule.optString("event")
-                val commands = rule.optJSONArray("commands")
-                val triageActions = (0 until (commands?.length() ?: 0))
-                    .mapNotNull { commands?.optJSONObject(it) }
-                    .filter { it.optString("type") == "notificationManage" }
-                    .map { it.optString("action") }
-                val usesTriage = event in setOf(
-                    "notificationPosted", "notificationRemoved",
-                ) || triageActions.isNotEmpty()
-                if (usesTriage) {
-                    val eventOk = event !in setOf(
-                        "notificationPosted", "notificationRemoved",
-                    ) || PERMISSION_NOTIFICATIONS_READ in
-                        access.permissions ||
-                        PERMISSION_NOTIFICATIONS_CONTROL in
-                        access.permissions
-                    val commandsOk = triageActions.all { action ->
-                        DikcizRemoteCapabilities.permits(
-                            access, "notificationManage",
-                            JSONObject().put(KEY_ACTION, action),
-                        )
-                    }
-                    if (!eventOk || !commandsOk) return false
-                }
-            }
-        }
-        // T8 rule vocabulary (G1): an existing explicit
-        // automationRuleSave/Preview holder does not silently gain
-        // sensor-trigger rules; they additionally need
-        // sensors.read.v2.
-        if (type in setOf(
-                DikcizAutomationRules.TYPE_SAVE,
-                DikcizAutomationRules.TYPE_PREVIEW,
-            ) && request != null &&
-            request.optJSONObject("rule")?.optString("event") ==
-            "sensorTrigger" &&
-            PERMISSION_SENSORS_READ_V2 !in access.permissions
-        ) {
-            return false
-        }
         if (tool in setOf("dikciz_frecency_explain", "dikciz_usage_analytics") &&
             request?.optBoolean("includeHidden") == true &&
             !maySeeHiddenRemote(access)
@@ -567,7 +424,6 @@ internal object DikcizRemotePolicy {
                     (0 until operations.length()).all { operations.optJSONObject(it)?.optString("resource") in allowed }
                 } == true)
             }
-            "dikciz_call_control" -> callActions(access).let { it.isNotEmpty() && (request == null || request.optString(KEY_ACTION) in it) }
             "dikciz_accessibility_action" -> general && (request == null ||
                 DikcizAccessibilityNodeAction.fromPersistedValue(request.optString(KEY_ACTION))?.usesClipboard != true)
             "dikciz_app_action" -> (PERMISSION_APPS_LAUNCH in access.permissions ||
@@ -612,11 +468,6 @@ internal object DikcizRemotePolicy {
                     }
                 }
                 if (complete) bundles.joinToString("+") else null
-            }
-            "dikciz_call_control" -> when {
-                PERMISSION_CALLS_CONTROL in access.permissions -> PERMISSION_CALLS_CONTROL
-                PERMISSION_CALLS_READ in access.permissions -> PERMISSION_CALLS_READ
-                else -> null
             }
             "dikciz_app_catalogue" -> when {
                 (request?.optString("sort") == "frecency" ||
@@ -687,9 +538,6 @@ internal object DikcizRemotePolicy {
                 if (write) setOf("rawContacts", "contactData") else CONTACT_RESOURCES,
             (if (write) PERMISSION_CALENDAR_WRITE else PERMISSION_CALENDAR_READ) to
                 CALENDAR_RESOURCES,
-            PERMISSION_SMS_READ to setOf("sms"),
-            PERMISSION_CALLS_READ to setOf("callLog"),
-            PERMISSION_MEDIA_READ to MEDIA_RESOURCES,
         )
         return candidates.firstOrNull { (id, resources) ->
             id in access.permissions && (resource == null || resource in resources) &&
@@ -714,7 +562,6 @@ internal object DikcizRemotePolicy {
                 "dikciz_content_write" -> properties.getJSONObject("resource").put("enum", JSONArray(resources(access, true).sorted()))
                 "dikciz_content_batch" -> properties.getJSONObject("operations").getJSONObject("items")
                     .getJSONObject("properties").getJSONObject("resource").put("enum", JSONArray(resources(access, true).sorted()))
-                "dikciz_call_control" -> properties.getJSONObject(KEY_ACTION).put("enum", JSONArray(callActions(access).sorted()))
                 "dikciz_accessibility_action" -> properties.getJSONObject(KEY_ACTION).put("enum", JSONArray(
                     DikcizAccessibilityNodeAction.entries.filterNot { it.usesClipboard }.map { it.persistedValue },
                 ))
@@ -743,19 +590,14 @@ internal object DikcizRemotePolicy {
                 if (!maySeeHiddenRemote(access)) properties.remove("includeHidden")
             }
             val name = tool.getString(KEY_NAME)
-            if (!explicit && (name == "dikciz_file_manage" || (name == "dikciz_call_control" && callActions(access) == setOf("state")))) {
+            if (!explicit && name == "dikciz_file_manage") {
                 tool.getJSONObject("annotations").put("readOnlyHint", true).put("destructiveHint", false)
-                tool.put("description", if (name == "dikciz_file_manage") {
-                    "Read file metadata or search accessible files. Only stat and search are permitted by this token. Protected credential paths remain inaccessible."
-                } else "Read current native call state. This token permits action state only. Android permissions still apply.")
+                tool.put("description", "Read file metadata or search accessible files. Only stat and search are permitted by this token. Protected credential paths remain inaccessible.")
             }
             if (name == "dikciz_restart" && PERMISSION_LAUNCHER_SAFE_MODE in access.permissions &&
                 !DikcizRemoteCapabilities.permits(access, type, JSONObject())
             ) {
                 tool.put("description", "Restart Frecency into safe mode. This token permits safeMode true only; a plain restart is denied. Reconnect and verify safeMode through dikciz_control_status.")
-            }
-            if (name == "dikciz_sim_list" && !mayReadSimNumbers(access)) {
-                tool.put("description", "Read active SIM subscription selection metadata with pagination. This token cannot read own phone numbers or request their permission. READ_PHONE_STATE is required.")
             }
             visible.put(tool)
         }
@@ -846,46 +688,14 @@ internal object DikcizRemotePolicy {
                     result.put("privateStateRedacted", true)
                 }
             }
-            "contextModesGet" -> {
-                // Bundle holders see trigger kinds, not SSID or
-                // location values (home/work identifiers).
-                if (!DikcizRemoteCapabilities.permits(access, type, null)) {
-                    val modes = result.optJSONArray("modes")
-                    if (modes != null) {
-                        for (position in 0 until modes.length()) {
-                            val triggers = modes.getJSONObject(position)
-                                .optJSONArray("triggers") ?: continue
-                            for (index in 0 until triggers.length()) {
-                                val trigger = triggers.getJSONObject(index)
-                                trigger.remove("ssid")
-                                trigger.remove("latitude")
-                                trigger.remove("longitude")
-                            }
-                        }
-                    }
-                    result.put("triggerValuesRedacted", true)
-                }
-            }
-            "simList" -> if (!mayReadSimNumbers(access)) {
-                val rows = result.getJSONArray("items")
-                for (position in 0 until rows.length()) rows.getJSONObject(position)
-                    .put("phoneNumber", JSONObject.NULL).put("phoneNumberStatus", "access_denied")
-                result.put("phoneNumberPermissionGranted", false).put("phoneNumbersAllowed", false)
-                result.remove(DikcizPermissionRequests.KEY_RECOVERY)
-            }
         }
         return result
     }
-    fun mayReadSimNumbers(access: DikcizRemoteAccess): Boolean = access.isOwner ||
-        PERMISSION_SIM_READ in access.permissions || DikcizRemoteCapabilities.permits(access, "simList", null)
-
     /**
      * Result/schema filter facets for one registry cell (B3): everything
      * filterResult/filterCatalogue lets this access see or learn beyond
      * the bare permits() verdict for the cell. Attenuation requires the
-     * child's facets to be a subset of the parent's, so e.g. a parent
-     * holding sms.send (simList permitted, numbers stripped) cannot
-     * delegate command.simList (numbers visible). Standard-class cells
+     * child's facets to be a subset of the parent's. Standard-class cells
      * have no facets; adding a filter means changing the cell's class,
      * which the security snapshot treats as widening.
      */
@@ -893,7 +703,6 @@ internal object DikcizRemotePolicy {
         if (access.isOwner) return setOf("owner")
         val facets = mutableSetOf<String>()
         when (cell.resultFilterClass) {
-            "simNumbers" -> if (mayReadSimNumbers(access)) facets += "result:simNumbers"
             "t4PrivateState" -> if (
                 DikcizRemoteCapabilities.permits(access, cell.type, null)
             ) facets += "result:t4PrivateState"
@@ -959,9 +768,6 @@ internal object DikcizRemotePolicy {
                 if (cell.type == "fileManage" && PERMISSION_FILES_READ in access.permissions &&
                     !DikcizRemoteCapabilities.permits(access, cell.type, null)
                 ) facets += "schema:fileReadOnlyAnnotation"
-                if (cell.type == "callControl" && callActions(access) == setOf("state") &&
-                    !DikcizRemoteCapabilities.permits(access, cell.type, null)
-                ) facets += "schema:callStateOnlyAnnotation"
                 if (cell.type == "restart" &&
                     PERMISSION_LAUNCHER_SAFE_MODE in access.permissions &&
                     !DikcizRemoteCapabilities.permits(access, cell.type, JSONObject())
@@ -971,11 +777,6 @@ internal object DikcizRemotePolicy {
         return facets
     }
 
-    private fun callActions(access: DikcizRemoteAccess): Set<String> = when {
-        PERMISSION_CALLS_CONTROL in access.permissions -> setOf("state", "place", "answer", "end")
-        PERMISSION_CALLS_READ in access.permissions -> setOf("state")
-        else -> emptySet()
-    }
     private fun text(maximum: Int) = JSONObject().put(KEY_TYPE, "string").put("maxLength", maximum)
     private val APP_ACTIONS = setOf("launch", "appInfo")
     private val FILE_ACTIONS = setOf("stat", "search")

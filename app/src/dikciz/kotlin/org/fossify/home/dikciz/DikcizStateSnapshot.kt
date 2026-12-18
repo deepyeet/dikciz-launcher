@@ -388,10 +388,6 @@ internal object DikcizStateSnapshot {
             .put("selectedPageId", DikcizRuntimeState.selectedPageId ?: JSONObject.NULL)
             .put("homePageId", DikcizRuntimeState.homePageId ?: JSONObject.NULL)
             .put("profileId", DikcizRuntimeState.profileId ?: JSONObject.NULL)
-            .put(
-                "contextModeId",
-                DikcizRuntimeState.contextModeId ?: JSONObject.NULL,
-            )
             .put("safeMode", DikcizRuntimeState.safeMode ?: JSONObject.NULL)
             .put(
                 "configRevision",

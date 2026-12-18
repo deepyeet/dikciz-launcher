@@ -170,7 +170,7 @@ internal object DikcizSettingsCommands {
                 "subscriptionDelete. Owner-only and non-delegable: " +
                 "explicit grants are inert for scoped tokens. policy: " +
                 "{id,title,enabled,capabilities,actions," +
-                "mediaSessionPackages,notificationActionPackages}. " +
+                "notificationActionPackages}. " +
                 "subscription: {scriptId,policyId,enabled," +
                 "subscriptions:[{event,minimumIntervalMilliseconds,...}]}. " +
                 "Optional expectedConfigRevision CAS; undo-journalled.",
@@ -403,7 +403,6 @@ internal object DikcizSettingsCommands {
                 ?: invalid("policy.enabled must be boolean"),
             capabilities = capabilities,
             actions = actions,
-            mediaSessionPackages = strings("mediaSessionPackages", 64),
             notificationActionPackages = strings("notificationActionPackages", 64),
         )
     }
@@ -420,7 +419,6 @@ internal object DikcizSettingsCommands {
             "actions",
             JSONArray(policy.actions.map { it.persistedValue }.sorted()),
         )
-        .put("mediaSessionPackages", JSONArray(policy.mediaSessionPackages))
         .put(
             "notificationActionPackages",
             JSONArray(policy.notificationActionPackages),
@@ -460,9 +458,10 @@ internal object DikcizSettingsCommands {
             entry,
             setOf(
                 "event", "minimumIntervalMilliseconds", "coalescingKey",
-                "packages", "sensorTypes", "samplingPeriodMicroseconds",
-                "alarmIntervalMilliseconds", "locationPrecision",
-                "healthRefreshIntervalMilliseconds",
+                "packages", "alarmIntervalMilliseconds",
+                // Legacy keys accepted and ignored (removed 0.53):
+                "sensorTypes", "samplingPeriodMicroseconds",
+                "locationPrecision", "healthRefreshIntervalMilliseconds",
             ),
             "subscription entry",
         )
@@ -488,13 +487,6 @@ internal object DikcizSettingsCommands {
             if (array.length() > 64) invalid("subscription.packages too many")
             List(array.length()) { array.optString(it) }
         } ?: emptyList()
-        val sensorTypes = entry.optJSONArray("sensorTypes")?.let { array ->
-            if (array.length() > 64) invalid("subscription.sensorTypes too many")
-            List(array.length()) {
-                (array.opt(it) as? Number)?.toInt()
-                    ?: invalid("subscription.sensorTypes entry is invalid")
-            }
-        } ?: emptyList()
         return DikcizAutomationSubscription(
             event = known ?: DikcizAutomationEventType.Custom,
             minimumIntervalMilliseconds = longOrNull(
@@ -503,20 +495,7 @@ internal object DikcizSettingsCommands {
             coalescingKey = entry.optString("coalescingKey")
                 .takeIf { it.isNotBlank() },
             packageNames = packages,
-            sensorTypes = sensorTypes,
-            samplingPeriodMicroseconds = longOrNull(
-                "samplingPeriodMicroseconds",
-            )?.toInt(),
             alarmIntervalMilliseconds = longOrNull("alarmIntervalMilliseconds"),
-            locationPrecision = entry.optString("locationPrecision")
-                .takeIf { it.isNotBlank() }?.let { value ->
-                    DikcizLocationPrecision.entries.firstOrNull {
-                        it.persistedValue == value
-                    } ?: invalid("subscription.locationPrecision is invalid")
-                },
-            healthRefreshIntervalMilliseconds = longOrNull(
-                "healthRefreshIntervalMilliseconds",
-            ),
             customEventName = custom,
         )
     }
@@ -551,28 +530,9 @@ internal object DikcizSettingsCommands {
                                             JSONArray(subscription.packageNames),
                                         )
                                     }
-                                    if (subscription.sensorTypes.isNotEmpty()) {
-                                        put(
-                                            "sensorTypes",
-                                            JSONArray(subscription.sensorTypes),
-                                        )
-                                    }
-                                    subscription.samplingPeriodMicroseconds?.let {
-                                        put("samplingPeriodMicroseconds", it)
-                                    }
                                     subscription.alarmIntervalMilliseconds?.let {
                                         put("alarmIntervalMilliseconds", it)
                                     }
-                                    subscription.locationPrecision?.let {
-                                        put("locationPrecision", it.persistedValue)
-                                    }
-                                    subscription.healthRefreshIntervalMilliseconds
-                                        ?.let {
-                                            put(
-                                                "healthRefreshIntervalMilliseconds",
-                                                it,
-                                            )
-                                        }
                                 },
                         )
                     }

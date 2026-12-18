@@ -9,21 +9,8 @@ internal object DikcizCommandChoices {
         "accessibilityAction" to mapOf("action" to DikcizAccessibilityNodeAction.entries.map { it.persistedValue }),
         "appAction" to mapOf("action" to listOf("launch", "addShortcut", "appInfo", "uninstall", "forceStop")),
         "contentWrite" to mapOf("operation" to listOf("create", "update", "delete")),
-        "callControl" to mapOf("action" to listOf("state", "place", "answer", "end")),
-        "callAudio" to mapOf("action" to listOf("status", "record", "speak")),
-        "torchControl" to mapOf("action" to listOf("status", "on", "off")),
-        "vibrationControl" to mapOf("action" to listOf("status", "vibrate", "waveform", "effect", "cancel")),
-        "systemSetting" to mapOf("action" to listOf("get", "set"), "setting" to listOf("brightness", "automaticBrightness", "automaticRotation", "rotation", "screenTimeoutMilliseconds")),
-        "speechRecognize" to mapOf("mode" to listOf("onDevice", "system")),
-        "speechLanguages" to mapOf("mode" to listOf("onDevice", "system")),
-        "speechModelDownload" to mapOf("mode" to listOf("onDevice", "system")),
         "notificationManage" to mapOf("action" to listOf("dismiss", "snooze", "reply")),
         "fileManage" to mapOf("action" to listOf("stat", "copy", "move", "delete", "search")),
-        "usbTransfer" to mapOf("kind" to listOf("control", "bulk")),
-        "geocode" to mapOf("action" to listOf("forward", "reverse")),
-        "bluetoothScan" to mapOf("mode" to listOf("ble", "classic")),
-        "bluetoothGatt" to mapOf("action" to listOf("discover", "read", "write", "readDescriptor", "writeDescriptor", "observe")),
-        "deviceConnectionExchange" to mapOf("action" to listOf("control", "bulk", "interrupt", "transceive", "readNdef", "writeNdef", "discover", "read", "write", "subscribe", "unsubscribe", "notifications")),
         // Only the action/sort/type fields are enums: they are the selector
         // fields explicit command.* grants are generated from. Secondary
         // choices (axis, side, direction, displayStyle) stay description-only

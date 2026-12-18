@@ -289,12 +289,11 @@ internal enum class DikcizAutomationActionCapability(
     // commandPlaybooksAdmin is deliberately inert: activation is
     // owner-only and non-delegable. Inner actions still need their
     // own buckets at execution (N1).
-    // T10 lifecycle buckets (design §12): read/run split so a
-    // health-reading script cannot trigger egress, NAS backup or
-    // sync; token lifecycle is its own bucket (credential admin);
-    // commandLifecycleAdmin is deliberately inert (administration
-    // is owner-only, material configuration phone-only).
+    // Lifecycle buckets: read (status) / run (listener heal)
+    // split so a health-reading script cannot rebind listeners;
+    // token lifecycle is its own bucket (credential admin).
     CommandLifecycleRead("commandLifecycle.read"),
+    CommandLifecycleRun("commandLifecycle.run"),
     CommandTokenLifecycle("commandTokenLifecycle"),
     // Settings tranche buckets (G1): logging/limits/appearance each
     // get their own grant so no existing script grant widens.

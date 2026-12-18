@@ -43,7 +43,6 @@ internal object DikcizPrivileged {
     const val TYPE_ACCESSIBILITY_GESTURE = "accessibilityGesture"
     const val TYPE_ACCESSIBILITY_GLOBAL = "accessibilityGlobalAction"
     const val TYPE_NOTIFICATIONS_IMPORTANT = "notificationsImportant"
-    const val TYPE_MEDIA_CONTROL = "mediaControl"
 
     val TYPES = setOf(
         TYPE_GET, TYPE_UPDATE, TYPE_ACCESSIBILITY_GESTURE,

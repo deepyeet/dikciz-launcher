@@ -6,8 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.hardware.Sensor
-import android.hardware.SensorManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
@@ -24,9 +22,8 @@ import org.json.JSONObject
  * Data-surface commands (design §9; tranche T8). Administration
  * (dataSurfaceGet/Update) is owner-only; enrolment, widget
  * consent, file-index enablement/roots and reset are phone-only
- * owner-UI acts. Sensor-trigger definitions and file-index
- * limits/extensions are owner-token authorable (convenience
- * state). Projections are narrow read-only shapes: placed
+ * owner-UI acts. File-index limits/extensions are owner-token
+ * authorable (convenience state). Projections are narrow read-only shapes: placed
  * widgets need a per-widget consent bound to the widget's exact
  * source, other actors need the explicit per-kind grant or the
  * dedicated script bucket. There is no data bundle.
@@ -47,11 +44,10 @@ internal object DikcizDataSurfaceCommands {
         DikcizNativeCommands.Definition(
             DikcizDataSurface.TYPE_GET, "dikciz_data_surface_get",
             "Read data-surface state: per-domain content enrolments " +
-                "(calendar/contacts/sms/callLog/media, read and write, " +
+                "(calendar/contacts, read and write, " +
                 "with Android permission declared/granted state), " +
                 "per-widget projection consents, file-index " +
-                "configuration and index summary, and sensor-trigger " +
-                "definitions. Owner-only and non-delegable: explicit " +
+                "configuration and index summary. Owner-only and non-delegable: explicit " +
                 "command.dataSurfaceGet grants are inert. Works in " +
                 "safe mode.",
             emptyMap(), readOnly = true,
@@ -61,15 +57,13 @@ internal object DikcizDataSurfaceCommands {
             "Update data-surface state. Owner-only. Enrolments, widget " +
                 "consents, file-index enablement/roots and reset are " +
                 "phone-only (owner UI) and refused for owner tokens; " +
-                "sensor-trigger definitions and file-index " +
-                "maximumFiles/extensions may be owner-token authored. " +
+                "file-index maximumFiles/extensions may be " +
+                "owner-token authored. " +
                 "patch fields: reset, enrolments[{domain,read,write}], " +
                 "widgetConsents[{widgetAddress,kind,enabled}] (the " +
                 "source hash is captured on the phone from the current " +
                 "widget, never supplied), fileIndex{enabled,roots," +
-                "maximumFiles,extensions}, sensorTriggers[{id,kind," +
-                "enabled,mode,enterThreshold,exitThreshold," +
-                "minimumIntervalMilliseconds}] (full replacement list). " +
+                "maximumFiles,extensions}. " +
                 "Optional expectedRevision CAS from dataSurfaceGet. " +
                 "Disabling the file index destroys the stored index.",
             mapOf(
@@ -135,19 +129,6 @@ internal object DikcizDataSurfaceCommands {
                 "no bundle includes rebuild. Search the result with " +
                 "dikciz_search_query collection=files (files.read.v2).",
             emptyMap(), readOnly = false,
-        ),
-        DikcizNativeCommands.Definition(
-            DikcizDataSurface.TYPE_SENSOR_TRIGGER_STATUS,
-            "dikciz_sensor_trigger_status",
-            "Read sensor-trigger definitions with per-trigger " +
-                "availability (sensor present, permission-free, armed " +
-                "by a subscriber) and last coarsened state. Light, " +
-                "proximity and motion are permission-free; step needs " +
-                "ACTIVITY_RECOGNITION, which this build does not " +
-                "declare, so step triggers never arm. Needs " +
-                "sensors.read.v2 or the explicit " +
-                "command.sensorTriggerStatus grant. Works in safe mode.",
-            emptyMap(), readOnly = true,
         ),
     )
 
@@ -223,8 +204,6 @@ internal object DikcizDataSurfaceCommands {
                     "rebuiltEntries", index.entries.size,
                 )
             }
-            DikcizDataSurface.TYPE_SENSOR_TRIGGER_STATUS ->
-                sensorTriggerStatus(context)
             else -> DikcizNativeCommands.invalid()
         }
     }
@@ -237,12 +216,8 @@ internal object DikcizDataSurfaceCommands {
                 Manifest.permission.WRITE_CALENDAR
             "contacts" -> Manifest.permission.READ_CONTACTS to
                 Manifest.permission.WRITE_CONTACTS
-            "sms" -> Manifest.permission.READ_SMS to
-                Manifest.permission.SEND_SMS
-            "callLog" -> Manifest.permission.READ_CALL_LOG to
-                Manifest.permission.WRITE_CALL_LOG
-            else -> Manifest.permission.READ_MEDIA_IMAGES to
-                Manifest.permission.READ_MEDIA_IMAGES
+            else -> Manifest.permission.READ_CONTACTS to
+                Manifest.permission.WRITE_CONTACTS
         }
 
     private fun declaredPermissions(context: Context): Set<String> =
@@ -307,11 +282,6 @@ internal object DikcizDataSurfaceCommands {
                 }),
             )
             .put("fileIndex", fileIndexStatus(context))
-            .put(
-                "sensorTriggers",
-                sensorTriggerStatus(context)
-                    .getJSONArray("triggers"),
-            )
             .put(
                 "projectionKinds",
                 JSONArray(DikcizDataSurface.PROJECTION_KINDS),
@@ -397,8 +367,8 @@ internal object DikcizDataSurfaceCommands {
                 DikcizActorPipeline.ERROR_DENIED,
                 "Enrolment, widget consent, file-index enablement/" +
                     "roots and reset are phone-only (owner UI); " +
-                    "owner tokens may author sensor triggers and " +
-                    "file-index limits only",
+                    "owner tokens may author file-index " +
+                    "limits only",
             )
         }
         if (patch.optBoolean("reset")) {
@@ -413,7 +383,6 @@ internal object DikcizDataSurfaceCommands {
                     "Data surface state could not be reset",
                 )
             }
-            DikcizSensorTriggerEngine.reset()
             return get(context).put("state", "reset")
         }
         // Transactional (T8 review B3): corrupt check,
@@ -429,7 +398,6 @@ internal object DikcizDataSurfaceCommands {
                     ?.let(::widgetSourceHash)
             }
         }
-        DikcizSensorTriggerEngine.refresh()
         requestAutomationReconfigure(context)
         return get(context).put("state", "saved")
     }
@@ -614,70 +582,17 @@ internal object DikcizDataSurfaceCommands {
             }
             next = next.copy(fileIndex = config)
         }
-        patch.optJSONArray("sensorTriggers")?.let { array ->
-            if (array.length() > DikcizDataSurface.MAXIMUM_TRIGGERS) {
-                DikcizNativeCommands.invalid("too many triggers")
-            }
-            val triggers = (0 until array.length()).map { index ->
-                val entry = array.optJSONObject(index)
-                    ?: DikcizNativeCommands.invalid(
-                        "trigger must be an object",
-                    )
-                if (entry.keys().asSequence().any {
-                        it !in setOf(
-                            "id", "kind", "enabled", "mode",
-                            "enterThreshold", "exitThreshold",
-                            "minimumIntervalMilliseconds",
-                        )
-                    }
-                ) {
-                    DikcizNativeCommands.invalid(
-                        "unknown trigger field",
-                    )
-                }
-                val trigger = DikcizDataSurface.SensorTrigger(
-                    id = entry.optString("id"),
-                    kind = entry.optString("kind"),
-                    enabled = booleanField(entry, "enabled", false),
-                    mode = entry.optString("mode", "above"),
-                    enterThreshold = numberField(
-                        entry, "enterThreshold",
-                    ),
-                    exitThreshold = numberField(
-                        entry, "exitThreshold",
-                    ),
-                    minimumIntervalMilliseconds =
-                        if (entry.has("minimumIntervalMilliseconds")) {
-                            DikcizNativeCommands.strictInteger(
-                                entry.opt(
-                                    "minimumIntervalMilliseconds",
-                                ),
-                                1_000, 86_400_000,
-                            )
-                        } else {
-                            60_000
-                        },
-                )
-                DikcizDataSurface.validateTrigger(trigger)?.let {
-                    DikcizNativeCommands.invalid(it)
-                }
-                trigger
-            }
-            if (triggers.distinctBy { it.id }.size != triggers.size) {
-                DikcizNativeCommands.invalid("duplicate trigger id")
-            }
-            next = next.copy(sensorTriggers = triggers)
-        }
+        // Legacy sensorTriggers patch field (removed in 0.53):
+        // accepted and ignored so old clients keep working.
         return next
     }
 
     /**
-     * Best-effort automation-service reconfigure so trigger/root
-     * changes register promptly. Starting an already-running
-     * service re-runs its configure path; failure (background
-     * start refusal) leaves the change pending until the next
-     * configuration reload, which sensorTriggerStatus reports via
-     * the armed flag.
+     * Best-effort automation-service reconfigure so root changes
+     * register promptly. Starting an already-running service
+     * re-runs its configure path; failure (background start
+     * refusal) leaves the change pending until the next
+     * configuration reload.
      */
     private fun requestAutomationReconfigure(context: Context) {
         runCatching {
@@ -697,15 +612,6 @@ internal object DikcizDataSurfaceCommands {
             ?: DikcizNativeCommands.invalid("$key must be boolean")
     }
 
-    private fun numberField(document: JSONObject, key: String): Double {
-        val value = document.opt(key) as? Number
-            ?: DikcizNativeCommands.invalid("$key must be a number")
-        val number = value.toDouble()
-        if (!number.isFinite()) {
-            DikcizNativeCommands.invalid("$key must be finite")
-        }
-        return number
-    }
 
     private fun stringArray(
         document: JSONObject,
@@ -1055,7 +961,7 @@ internal object DikcizDataSurfaceCommands {
             .put("items", JSONArray())
     }
 
-    // ---- file index / sensor status --------------------------------------
+    // ---- file index status --------------------------------------
 
     fun fileIndexStatus(context: Context): JSONObject {
         DikcizDataSurface.attach(context)
@@ -1122,62 +1028,14 @@ internal object DikcizDataSurfaceCommands {
             .put("metadataOnly", true)
     }
 
-    fun sensorTriggerStatus(context: Context): JSONObject {
-        DikcizDataSurface.attach(context)
-        val manager = context.getSystemService(
-            SensorManager::class.java,
-        )
-        val triggers = JSONArray()
-        val definitions = DikcizDataSurface.snapshot().first
-            .sensorTriggers
-        for (trigger in definitions) {
-            val sensorType = DikcizSensorTriggerEngine
-                .sensorType(trigger.kind)
-            val present = sensorType != null &&
-                manager?.getDefaultSensor(sensorType) != null
-            val permissionFree = trigger.kind != "step"
-            val armed = trigger.enabled && present &&
-                permissionFree &&
-                DikcizSensorTriggerEngine.isArmed(trigger.id)
-            triggers.put(
-                trigger.toJson()
-                    .put("sensorPresent", present)
-                    .put("permissionFree", permissionFree)
-                    .put("armed", armed)
-                    .put(
-                        "unavailableReason",
-                        when {
-                            !permissionFree ->
-                                "activity_recognition_not_declared"
-                            !present -> "sensor_absent"
-                            !trigger.enabled -> "disabled"
-                            !armed -> "no_subscriber"
-                            else -> JSONObject.NULL
-                        },
-                    )
-                    .put(
-                        "state",
-                        DikcizSensorTriggerEngine.stateOf(trigger.id)
-                            ?: JSONObject.NULL,
-                    )
-                    .put(
-                        "valueBand",
-                        DikcizSensorTriggerEngine.bandOf(trigger.id)
-                            ?: JSONObject.NULL,
-                    ),
-            )
-        }
-        return JSONObject().put("triggers", triggers)
-    }
 }
 
 
 /**
  * Phone-UI patch construction (T8 review B1). The settings
  * dialog renders dataSurfaceGet output, whose fileIndex.roots
- * are status objects and whose sensorTriggers carry status
- * fields (sensorPresent/armed/state/...) on top of the
- * definition. Feeding those shapes back into dataSurfaceUpdate
+ * are status objects. Feeding those shapes back into
+ * dataSurfaceUpdate
  * verbatim is invalid, so every UI patch is built here by
  * whitelisting exactly the fields the handler accepts, and the
  * shapes are unit-tested against applyPatch.
@@ -1218,70 +1076,8 @@ internal object DikcizDataSurfaceUiPatch {
             "fileIndex", JSONObject().put("enabled", enabled),
         )
 
-    /** Definition-only trigger objects from a status array. */
-    fun triggerDefinitions(statusTriggers: JSONArray): JSONArray {
-        val definitions = JSONArray()
-        for (index in 0 until statusTriggers.length()) {
-            val entry = statusTriggers.optJSONObject(index)
-                ?: continue
-            definitions.put(triggerDefinition(entry))
-        }
-        return definitions
-    }
 
-    private fun triggerDefinition(entry: JSONObject): JSONObject {
-        val definition = JSONObject()
-        for (key in TRIGGER_DEFINITION_KEYS) {
-            if (entry.has(key) && !entry.isNull(key)) {
-                definition.put(key, entry.opt(key))
-            }
-        }
-        return definition
-    }
 
-    /**
-     * Add/replace ([replacement] non-null) or remove one trigger,
-     * preserving every other definition exactly. Replacing keeps
-     * the existing minimumIntervalMilliseconds and enabled flag
-     * when the replacement does not carry them (the phone form
-     * has no fields for either).
-     */
-    fun triggersPatch(
-        statusTriggers: JSONArray,
-        id: String,
-        replacement: JSONObject?,
-    ): JSONObject {
-        val next = JSONArray()
-        var existing: JSONObject? = null
-        for (index in 0 until statusTriggers.length()) {
-            val entry = statusTriggers.optJSONObject(index)
-                ?: continue
-            if (entry.optString("id") == id) {
-                existing = entry
-            } else {
-                next.put(triggerDefinition(entry))
-            }
-        }
-        if (replacement != null) {
-            val definition = triggerDefinition(replacement)
-            if (!definition.has("minimumIntervalMilliseconds")) {
-                existing?.opt("minimumIntervalMilliseconds")
-                    ?.let {
-                        definition.put(
-                            "minimumIntervalMilliseconds", it,
-                        )
-                    }
-            }
-            if (!definition.has("enabled")) {
-                definition.put(
-                    "enabled",
-                    existing?.optBoolean("enabled", true) ?: true,
-                )
-            }
-            next.put(definition)
-        }
-        return JSONObject().put("sensorTriggers", next)
-    }
 
     fun consentPatch(
         widgetAddress: String,
@@ -1319,157 +1115,4 @@ internal object DikcizDataSurfaceUiPatch {
                     }
             }
 
-    private val TRIGGER_DEFINITION_KEYS = listOf(
-        "id", "kind", "enabled", "mode", "enterThreshold",
-        "exitThreshold", "minimumIntervalMilliseconds",
-    )
-}
-
-/**
- * Sensor-trigger engine: owns evaluators and the armed set the
- * automation service registers. Registration itself lives in
- * [DikcizAutomationService.registerSensors], which only registers
- * a trigger sensor while a script/rule subscribes to
- * sensorTrigger (battery: no subscriber, no sensor). Sampling is
- * deliberately slow: light/proximity are on-change, motion is
- * batched at 1s with report latency, step (if it could arm)
- * would batch at 10s.
- */
-internal object DikcizSensorTriggerEngine {
-    private val lock = Any()
-    private var evaluators =
-        mutableMapOf<String, DikcizSensorTriggerEvaluator>()
-    private var stepBaselines = mutableMapOf<String, Long>()
-    @Volatile private var armedIds: Set<String> = emptySet()
-    @Volatile private var registeredTypes: Set<Int> = emptySet()
-
-    fun sensorType(kind: String): Int? = when (kind) {
-        "light" -> Sensor.TYPE_LIGHT
-        "proximity" -> Sensor.TYPE_PROXIMITY
-        "motion" -> Sensor.TYPE_ACCELEROMETER
-        "step" -> Sensor.TYPE_STEP_COUNTER
-        else -> null
-    }
-
-    /** Sampling period (microseconds) per kind; slow by design. */
-    fun samplingPeriodMicroseconds(kind: String): Int = when (kind) {
-        "motion" -> 1_000_000
-        "step" -> 10_000_000
-        else -> SensorManager.SENSOR_DELAY_NORMAL
-    }
-
-    fun maximumReportLatencyMicroseconds(kind: String): Int =
-        when (kind) {
-            "motion" -> 5_000_000
-            "step" -> 30_000_000
-            else -> 0
-        }
-
-    /** Enabled, permission-free triggers (step never arms). */
-    fun armableTriggers():
-        List<DikcizDataSurface.SensorTrigger> =
-        DikcizDataSurface.state().sensorTriggers.filter {
-            it.enabled && it.kind != "step"
-        }
-
-    fun setArmed(ids: Set<String>, types: Set<Int>) {
-        armedIds = ids
-        registeredTypes = types
-    }
-
-    fun isArmed(id: String): Boolean = id in armedIds
-
-    fun stateOf(id: String): String? = synchronized(lock) {
-        when (evaluators[id]?.entered) {
-            true -> "entered"
-            false -> "exited"
-            null -> null
-        }
-    }
-
-    fun bandOf(id: String): String? = synchronized(lock) {
-        evaluators[id]?.lastValueBand
-    }
-
-    /** Drop evaluators whose definition changed or vanished. */
-    fun refresh() {
-        synchronized(lock) {
-            val current = DikcizDataSurface.state().sensorTriggers
-                .associateBy { it.id }
-            evaluators.keys.retainAll(current.keys)
-            stepBaselines.keys.retainAll(current.keys)
-            // A threshold/mode edit re-baselines: the next reading
-            // establishes state without a spurious event.
-            for ((id, evaluator) in evaluators) {
-                val trigger = current[id] ?: continue
-                if (evaluator.trigger != trigger) {
-                    evaluators[id] =
-                        DikcizSensorTriggerEvaluator(trigger)
-                }
-            }
-        }
-    }
-
-    fun reset() {
-        synchronized(lock) {
-            evaluators.clear()
-            stepBaselines.clear()
-        }
-        armedIds = emptySet()
-        registeredTypes = emptySet()
-    }
-
-    /**
-     * Feed one raw sensor reading. Returns events to dispatch as
-     * (trigger, transition) pairs; the service owns bus delivery.
-     */
-    fun onSensorValues(
-        sensorType: Int,
-        values: FloatArray,
-        nowMilliseconds: Long,
-    ): List<Pair<DikcizDataSurface.SensorTrigger, String>> {
-        val fired = mutableListOf<
-            Pair<DikcizDataSurface.SensorTrigger, String>,
-            >()
-        synchronized(lock) {
-            for (trigger in armableTriggers()) {
-                if (sensorType(trigger.kind) != sensorType) continue
-                if (trigger.id !in armedIds) continue
-                val value = when (trigger.kind) {
-                    "motion" -> {
-                        if (values.size < 3) continue
-                        DikcizSensorTriggerEvaluator.motionDeviation(
-                            values[0], values[1], values[2],
-                        )
-                    }
-                    "step" -> {
-                        // Unreachable while step never arms; kept
-                        // correct if the permission decision changes.
-                        val total = values.firstOrNull()
-                            ?.toLong() ?: continue
-                        val baseline = stepBaselines[trigger.id]
-                        if (baseline == null) {
-                            stepBaselines[trigger.id] = total
-                            continue
-                        }
-                        (total - baseline).toDouble()
-                    }
-                    else -> values.firstOrNull()?.toDouble()
-                        ?: continue
-                }
-                var evaluator = evaluators[trigger.id]
-                if (evaluator == null ||
-                    evaluator.trigger != trigger
-                ) {
-                    evaluator =
-                        DikcizSensorTriggerEvaluator(trigger)
-                    evaluators[trigger.id] = evaluator
-                }
-                evaluator.onValue(value, nowMilliseconds)?.let {
-                    fired += trigger to it
-                }
-            }
-        }
-        return fired
-    }
 }

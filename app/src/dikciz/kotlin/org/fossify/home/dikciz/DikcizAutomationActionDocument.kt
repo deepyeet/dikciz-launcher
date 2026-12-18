@@ -13,19 +13,13 @@ internal object DikcizAutomationActionDocument {
         is DikcizLuaAutomationAction.LaunchApp -> ACTION_LAUNCH_APP
         is DikcizLuaAutomationAction.AppAction -> ACTION_APP_ACTION
         is DikcizLuaAutomationAction.PostNotification -> ACTION_POST_NOTIFICATION
-        is DikcizLuaAutomationAction.SendSms -> ACTION_SEND_SMS
         is DikcizLuaAutomationAction.ExplicitIntent -> ACTION_EXPLICIT_INTENT
-        is DikcizLuaAutomationAction.MediaControl -> ACTION_MEDIA_CONTROL
-        is DikcizLuaAutomationAction.SetMediaVolume -> ACTION_SET_MEDIA_VOLUME
         is DikcizLuaAutomationAction.NotificationControl -> ACTION_NOTIFICATION_CONTROL
         is DikcizLuaAutomationAction.EmitEvent -> ACTION_EMIT_EVENT
         is DikcizLuaAutomationAction.AccessibilityAction -> ACTION_ACCESSIBILITY_ACTION
         is DikcizLuaAutomationAction.AccessibilityGesture -> ACTION_ACCESSIBILITY_GESTURE
         is DikcizLuaAutomationAction.AccessibilityGlobalAction -> ACTION_ACCESSIBILITY_GLOBAL_ACTION
-        DikcizLuaAutomationAction.LockDevice -> ACTION_LOCK_DEVICE
         is DikcizLuaAutomationAction.SwitchProfile -> ACTION_SWITCH_PROFILE
-        is DikcizLuaAutomationAction.ActivateContextMode ->
-            ACTION_ACTIVATE_CONTEXT_MODE
     }
 
     fun parse(
@@ -112,13 +106,6 @@ internal object DikcizAutomationActionDocument {
                 )
             }
 
-            ACTION_SEND_SMS -> {
-                requireExactKeys(action, SEND_SMS_KEYS)
-                DikcizLuaAutomationAction.SendSms(
-                    recipient = requireDialableRecipient(action),
-                    body = requireString(action, FIELD_BODY, limits.maxTextCharacters),
-                )
-            }
 
             ACTION_EXPLICIT_INTENT -> {
                 requireAllowedKeys(action, EXPLICIT_INTENT_KEYS, EXPLICIT_INTENT_REQUIRED_KEYS)
@@ -141,27 +128,7 @@ internal object DikcizAutomationActionDocument {
                 )
             }
 
-            ACTION_MEDIA_CONTROL -> {
-                requireAllowedKeys(action, MEDIA_CONTROL_KEYS, MEDIA_CONTROL_REQUIRED_KEYS)
-                val packageName = requireString(action, FIELD_PACKAGE_NAME, MAXIMUM_PACKAGE_NAME_CHARACTERS)
-                require(PACKAGE_NAME_PATTERN.matches(packageName)) { MESSAGE_INVALID_ACTION }
-                val command = DikcizMediaControlCommand.fromPersistedValue(
-                    requireString(action, FIELD_COMMAND, MAXIMUM_MEDIA_COMMAND_CHARACTERS),
-                ) ?: throw IllegalArgumentException(MESSAGE_INVALID_ACTION)
-                val positionMilliseconds = optionalPositionMilliseconds(action)
-                require(command == DikcizMediaControlCommand.SeekTo || positionMilliseconds == null) {
-                    MESSAGE_INVALID_ACTION
-                }
-                require(command != DikcizMediaControlCommand.SeekTo || positionMilliseconds != null) {
-                    MESSAGE_INVALID_ACTION
-                }
-                DikcizLuaAutomationAction.MediaControl(packageName, command, positionMilliseconds)
-            }
 
-            ACTION_SET_MEDIA_VOLUME -> {
-                requireExactKeys(action, SET_MEDIA_VOLUME_KEYS)
-                DikcizLuaAutomationAction.SetMediaVolume(requireVolumePercent(action))
-            }
 
             ACTION_NOTIFICATION_CONTROL -> {
                 requireExactKeys(action, NOTIFICATION_CONTROL_KEYS)
@@ -174,10 +141,6 @@ internal object DikcizAutomationActionDocument {
                 DikcizLuaAutomationAction.NotificationControl(actionToken)
             }
 
-            ACTION_LOCK_DEVICE -> {
-                requireExactKeys(action, LOCK_DEVICE_KEYS)
-                DikcizLuaAutomationAction.LockDevice
-            }
 
             ACTION_SWITCH_PROFILE -> {
                 requireExactKeys(action, SWITCH_PROFILE_KEYS)
@@ -186,12 +149,6 @@ internal object DikcizAutomationActionDocument {
                 )
             }
 
-            ACTION_ACTIVATE_CONTEXT_MODE -> {
-                requireExactKeys(action, ACTIVATE_CONTEXT_MODE_KEYS)
-                DikcizLuaAutomationAction.ActivateContextMode(
-                    requireIdentifier(action, FIELD_MODE_ID, limits),
-                )
-            }
 
             ACTION_ACCESSIBILITY_ACTION -> {
                 requireAllowedKeys(
@@ -439,32 +396,7 @@ internal object DikcizAutomationActionDocument {
         repeat(value.length()) { index -> validateStateValue(value.opt(index), limits, depth + NEXT_STATE_DEPTH) }
     }
 
-    private fun optionalPositionMilliseconds(action: JSONObject): Long? {
-        if (!action.has(FIELD_POSITION_MILLISECONDS)) {
-            return null
-        }
-        val value = action.opt(FIELD_POSITION_MILLISECONDS) as? Number
-            ?: throw IllegalArgumentException(MESSAGE_INVALID_ACTION)
-        val position = value.toDouble()
-        require(
-            position.isFinite() &&
-                position in MINIMUM_POSITION_MILLISECONDS..MAXIMUM_POSITION_MILLISECONDS &&
-                position == floor(position),
-        ) { MESSAGE_INVALID_ACTION }
-        return position.toLong()
-    }
 
-    private fun requireVolumePercent(action: JSONObject): Int {
-        val value = action.opt(FIELD_LEVEL_PERCENT) as? Number
-            ?: throw IllegalArgumentException(MESSAGE_INVALID_ACTION)
-        val percent = value.toDouble()
-        require(
-            percent.isFinite() &&
-                percent in MINIMUM_VOLUME_PERCENT..MAXIMUM_VOLUME_PERCENT &&
-                percent == floor(percent),
-        ) { MESSAGE_INVALID_ACTION }
-        return percent.toInt()
-    }
 
     private fun requireIdentifier(action: JSONObject, field: String, limits: DikcizLimits): String {
         val value = requireString(action, field, limits.maxIdentifierCharacters)
@@ -498,18 +430,6 @@ internal object DikcizAutomationActionDocument {
         return value
     }
 
-    /**
-     * Reads a recipient that Android can dial.
-     *
-     * A script may build this from an inbound message or an external service,
-     * so the shape is restricted to digits and dialling punctuation. That keeps
-     * a URI, a component, or an intent out of the send path.
-     */
-    private fun requireDialableRecipient(action: JSONObject): String {
-        val value = requireString(action, FIELD_RECIPIENT, MAXIMUM_RECIPIENT_CHARACTERS)
-        require(RECIPIENT_PATTERN.matches(value)) { MESSAGE_INVALID_ACTION }
-        return value
-    }
 
     private fun requireExactKeys(action: JSONObject, expectedKeys: Set<String>) {
         require(action.length() == expectedKeys.size) { MESSAGE_INVALID_ACTION }
@@ -538,24 +458,17 @@ internal object DikcizAutomationActionDocument {
     private const val ACTION_EMIT_EVENT = "emitEvent"
     private const val ACTION_APP_ACTION = "appAction"
     private const val ACTION_LAUNCH_APP = "launchApp"
-    private const val ACTION_LOCK_DEVICE = "lockDevice"
-    private const val ACTION_MEDIA_CONTROL = "mediaControl"
     private const val ACTION_NOTIFICATION_CONTROL = "notificationControl"
     private const val ACTION_PATCH_DOM = "patchDom"
     private const val ACTION_PATCH_STATE = "patchState"
     private const val ACTION_PATCH_WIDGET = "patchWidget"
     private const val ACTION_POST_NOTIFICATION = "postNotification"
     private const val ACTION_SELECT_PAGE = "selectPage"
-    private const val ACTION_SEND_SMS = "sendSms"
-    private const val ACTION_SET_MEDIA_VOLUME = "setMediaVolume"
     private const val ACTION_SWITCH_PROFILE = "switchProfile"
-    private const val ACTION_ACTIVATE_CONTEXT_MODE = "activateContextMode"
     private const val FIELD_ACTION = "action"
-    private const val FIELD_BODY = "body"
     private const val FIELD_ACTION_TOKEN = "actionToken"
     private const val FIELD_ATTRIBUTES = "attributes"
     private const val FIELD_CLASS_NAME = "className"
-    private const val FIELD_COMMAND = "command"
     private const val FIELD_COALESCING_KEY = "coalescingKey"
     private const val FIELD_COMPONENT = "component"
     private const val FIELD_CSS = "css"
@@ -566,20 +479,16 @@ internal object DikcizAutomationActionDocument {
     private const val FIELD_HTML = "html"
     private const val FIELD_INTENT_TYPE = "intentType"
     private const val FIELD_JAVASCRIPT = "javascript"
-    private const val FIELD_LEVEL_PERCENT = "levelPercent"
     private const val FIELD_NODE_ID = "nodeId"
     private const val FIELD_PACKAGE_NAME = "packageName"
     private const val FIELD_PAYLOAD = "payload"
     private const val FIELD_PAGE_ID = "pageId"
     private const val FIELD_PROFILE_ID = "profileId"
-    private const val FIELD_MODE_ID = "modeId"
-    private const val FIELD_POSITION_MILLISECONDS = "positionMilliseconds"
     private const val FIELD_STATE = "state"
     private const val FIELD_EVENT_SUBSCRIPTIONS = HomeConfigStore.HTML_EVENT_SUBSCRIPTIONS_KEY
     private const val FIELD_ITEM_STATES = DikcizHtmlWidgetStateStore.ITEM_STATES_FIELD
     private const val FIELD_SNAPSHOT_ID = "snapshotId"
     private const val FIELD_SELECTOR = "selector"
-    private const val FIELD_RECIPIENT = "recipient"
     private const val FIELD_TEXT = "text"
     private const val FIELD_TITLE = "title"
     private const val FIELD_TYPE = "type"
@@ -602,7 +511,6 @@ internal object DikcizAutomationActionDocument {
     private val SCRIPT_DENIED_APP_ACTIONS = setOf(DikcizAppActionType.AddShortcut)
     private const val MAXIMUM_INTENT_ACTION_CHARACTERS = 256
     private const val MAXIMUM_INTENT_TYPE_CHARACTERS = 16
-    private const val MAXIMUM_MEDIA_COMMAND_CHARACTERS = 32
     private const val MAXIMUM_NOTIFICATION_ACTION_TOKEN_CHARACTERS = 36
     private const val MAXIMUM_PACKAGE_NAME_CHARACTERS = 255
     private const val MAXIMUM_POSITION_MILLISECONDS = 86_400_000.0
@@ -611,7 +519,6 @@ internal object DikcizAutomationActionDocument {
     private const val MAXIMUM_WIDGET_ADDRESS_OVERHEAD_CHARACTERS = 16
     private const val MAXIMUM_WIDGET_PATCH_FIELDS = 6
     private const val MAXIMUM_VOLUME_PERCENT = 100.0
-    private const val MAXIMUM_RECIPIENT_CHARACTERS = 20
     private val RECIPIENT_PATTERN = Regex("^\\+?[0-9][0-9 ()#*-]{1,19}$")
     private const val MESSAGE_INVALID_ACTION = "automation action is invalid"
     private const val MESSAGE_INVALID_ACTION_LIST = "automation actions must be a non-empty bounded array"
@@ -651,14 +558,6 @@ internal object DikcizAutomationActionDocument {
     private val IDENTIFIER_PATTERN = Regex("^[A-Za-z][A-Za-z0-9_.-]*$")
     private val LAUNCH_APP_KEYS = setOf(FIELD_COMPONENT, FIELD_TYPE)
     private val APP_ACTION_KEYS = setOf(FIELD_ACTION, FIELD_COMPONENT, FIELD_TYPE)
-    private val LOCK_DEVICE_KEYS = setOf(FIELD_TYPE)
-    private val MEDIA_CONTROL_KEYS = setOf(
-        FIELD_COMMAND,
-        FIELD_PACKAGE_NAME,
-        FIELD_POSITION_MILLISECONDS,
-        FIELD_TYPE,
-    )
-    private val MEDIA_CONTROL_REQUIRED_KEYS = setOf(FIELD_COMMAND, FIELD_PACKAGE_NAME, FIELD_TYPE)
     private val NOTIFICATION_ACTION_TOKEN_PATTERN = Regex("^[A-Za-z0-9_-]{1,36}$")
     private val NOTIFICATION_CONTROL_KEYS = setOf(FIELD_ACTION_TOKEN, FIELD_TYPE)
     private val PACKAGE_NAME_PATTERN = Regex("^[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+$")
@@ -666,11 +565,8 @@ internal object DikcizAutomationActionDocument {
     private val PATCH_DOM_KEYS = setOf(FIELD_TYPE, FIELD_VALUES, FIELD_WIDGET_ADDRESS, FIELD_SELECTOR)
     private val PATCH_WIDGET_KEYS = setOf(FIELD_TYPE, FIELD_VALUES, FIELD_WIDGET_ADDRESS)
     private val POST_NOTIFICATION_KEYS = setOf(FIELD_TEXT, FIELD_TITLE, FIELD_TYPE)
-    private val SEND_SMS_KEYS = setOf(FIELD_BODY, FIELD_RECIPIENT, FIELD_TYPE)
     private val SELECT_PAGE_KEYS = setOf(FIELD_PAGE_ID, FIELD_TYPE)
     private val SWITCH_PROFILE_KEYS = setOf(FIELD_PROFILE_ID, FIELD_TYPE)
-    private val ACTIVATE_CONTEXT_MODE_KEYS = setOf(FIELD_MODE_ID, FIELD_TYPE)
-    private val SET_MEDIA_VOLUME_KEYS = setOf(FIELD_LEVEL_PERCENT, FIELD_TYPE)
 }
     private const val MESSAGE_INVALID_EVENT_NAME = "automation event name is invalid"
     private const val MESSAGE_INVALID_EVENT_PAYLOAD = "automation event payload is invalid"

@@ -8,9 +8,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Data surface (design §9; tranche T8): content-provider access
- * restoration, consented data projections, metadata-only file
- * indexing and permission-free sensor triggers.
+ * Data surface: content-provider access restoration, consented
+ * data projections and metadata-only file indexing.
  *
  * Security shape, per design §2.1 P1 / §9.1 second gate:
  * - Only READ_CALENDAR and READ_CONTACTS are re-declared. No write
@@ -31,13 +30,9 @@ import org.json.JSONObject
  *   private storage. No file contents are read, ever. Roots,
  *   enablement and consents are security-policy state: private,
  *   excluded from backup/sync/undo, phone-only to widen.
- * - Sensor triggers use permission-free sensors only (light,
- *   proximity, accelerometer motion). Step sensors need
- *   ACTIVITY_RECOGNITION, which is not declared, so a step trigger
- *   can be defined but honestly never arms.
  *
  * A corrupt state file fails closed: every enrolment, consent,
- * root and trigger reads as absent until a phone-only reset.
+ * root reads as absent until a phone-only reset.
  */
 internal object DikcizDataSurface {
     const val TYPE_GET = "dataSurfaceGet"
@@ -45,12 +40,10 @@ internal object DikcizDataSurface {
     const val TYPE_PROJECTION = "dataProjection"
     const val TYPE_FILE_INDEX_STATUS = "fileIndexStatus"
     const val TYPE_FILE_INDEX_REBUILD = "fileIndexRebuild"
-    const val TYPE_SENSOR_TRIGGER_STATUS = "sensorTriggerStatus"
 
     val TYPES = setOf(
         TYPE_GET, TYPE_UPDATE, TYPE_PROJECTION,
         TYPE_FILE_INDEX_STATUS, TYPE_FILE_INDEX_REBUILD,
-        TYPE_SENSOR_TRIGGER_STATUS,
     )
 
     /** Owner-only, non-delegable data-surface administration. */
@@ -72,22 +65,21 @@ internal object DikcizDataSurface {
     const val PROJECTION_FIELDS_VERSION = 1
 
     /** Enrolment domains (content-provider resource families). */
-    val DOMAINS = listOf("calendar", "contacts", "sms", "callLog", "media")
+    val DOMAINS = listOf("calendar", "contacts")
+
+    /** Enrolment domains removed in 0.53; tolerated in stored documents. */
+    private val LEGACY_DOMAINS = setOf("sms", "callLog", "media")
 
     /** Requirement id (DikcizContentData) to enrolment domain. */
     fun domainForRequirement(requirement: String): String? = when (requirement) {
         "calendar" -> "calendar"
         "contacts" -> "contacts"
-        "sms" -> "sms"
-        "callHistory" -> "callLog"
-        "mediaLibrary" -> "media"
         else -> null
     }
 
     const val MAXIMUM_CONSENTS = 128
     const val MAXIMUM_ROOTS = 16
     const val MAXIMUM_EXTENSIONS = 64
-    const val MAXIMUM_TRIGGERS = 32
     const val MAXIMUM_DOCUMENT_BYTES = 512 * 1024
     const val MAXIMUM_INDEX_BYTES = 8 * 1024 * 1024
     const val DEFAULT_MAXIMUM_FILES = 5000
@@ -140,41 +132,11 @@ internal object DikcizDataSurface {
         val extensions: List<String> = emptyList(),
     )
 
-    /**
-     * One sensor trigger. [mode] above: entered at >= enter,
-     * exited at <= exit (exit < enter). Below: entered at <= enter,
-     * exited at >= exit (exit > enter). The gap is the hysteresis
-     * band; readings inside it change nothing.
-     */
-    data class SensorTrigger(
-        val id: String,
-        val kind: String,
-        val enabled: Boolean = false,
-        val mode: String = "above",
-        val enterThreshold: Double = 0.0,
-        val exitThreshold: Double = 0.0,
-        val minimumIntervalMilliseconds: Long = 60_000,
-    ) {
-        fun toJson(): JSONObject = JSONObject()
-            .put("id", id)
-            .put("kind", kind)
-            .put("enabled", enabled)
-            .put("mode", mode)
-            .put("enterThreshold", enterThreshold)
-            .put("exitThreshold", exitThreshold)
-            .put(
-                "minimumIntervalMilliseconds",
-                minimumIntervalMilliseconds,
-            )
-    }
-
-    val TRIGGER_KINDS = listOf("light", "proximity", "motion", "step")
 
     data class State(
         val enrolments: Map<String, Enrolment> = emptyMap(),
         val widgetConsents: List<WidgetConsent> = emptyList(),
         val fileIndex: FileIndexConfig = FileIndexConfig(),
-        val sensorTriggers: List<SensorTrigger> = emptyList(),
     ) {
         fun enrolment(domain: String): Enrolment =
             enrolments[domain] ?: Enrolment()
@@ -395,7 +357,8 @@ internal object DikcizDataSurface {
         val enrolmentsDocument = document.optJSONObject("enrolments")
             ?: JSONObject()
         DikcizBridges.requireKeys(
-            enrolmentsDocument, DOMAINS.toSet(), "enrolments",
+            enrolmentsDocument, DOMAINS.toSet() + LEGACY_DOMAINS,
+            "enrolments",
         )
         val enrolments = DOMAINS.associateWith { domain ->
             val entry = enrolmentsDocument.optJSONObject(domain)
@@ -464,38 +427,7 @@ internal object DikcizDataSurface {
         validateFileIndexConfig(fileIndex)?.let {
             throw IllegalStateException(it)
         }
-        val triggers = DikcizBridges.objectList(
-            document, "sensorTriggers", MAXIMUM_TRIGGERS,
-        ).map { entry ->
-            DikcizBridges.requireKeys(
-                entry,
-                setOf(
-                    "id", "kind", "enabled", "mode",
-                    "enterThreshold", "exitThreshold",
-                    "minimumIntervalMilliseconds",
-                ),
-                "sensorTrigger",
-            )
-            val trigger = SensorTrigger(
-                id = DikcizBridges.boundedString(entry, "id", 80),
-                kind = DikcizBridges.boundedString(entry, "kind", 32),
-                enabled = strictBoolean(entry, "enabled"),
-                mode = entry.optString("mode", "above"),
-                enterThreshold = strictNumber(entry, "enterThreshold"),
-                exitThreshold = strictNumber(entry, "exitThreshold"),
-                minimumIntervalMilliseconds = entry.optLong(
-                    "minimumIntervalMilliseconds", 60_000,
-                ),
-            )
-            validateTrigger(trigger)?.let {
-                throw IllegalStateException(it)
-            }
-            trigger
-        }
-        if (triggers.distinctBy { it.id }.size != triggers.size) {
-            throw IllegalStateException("duplicate sensor trigger")
-        }
-        return State(enrolments, consents, fileIndex, triggers)
+        return State(enrolments, consents, fileIndex)
     }
 
     private fun strictBoolean(document: JSONObject, key: String): Boolean {
@@ -504,15 +436,6 @@ internal object DikcizDataSurface {
             ?: throw IllegalStateException("$key must be boolean")
     }
 
-    private fun strictNumber(document: JSONObject, key: String): Double {
-        val value = document.opt(key) as? Number
-            ?: throw IllegalStateException("$key must be a number")
-        val number = value.toDouble()
-        if (!number.isFinite()) {
-            throw IllegalStateException("$key must be finite")
-        }
-        return number
-    }
 
     internal fun validateConsent(consent: WidgetConsent): String? {
         if (consent.widgetAddress.isBlank() ||
@@ -562,8 +485,6 @@ internal object DikcizDataSurface {
     }
 
     private val EXTENSION_PATTERN = Regex("[a-z0-9][a-z0-9+_-]{0,15}")
-    private val TRIGGER_ID_PATTERN =
-        Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,79}")
 
     /**
      * Lexical root validation (no filesystem access, unit-testable).
@@ -623,54 +544,6 @@ internal object DikcizDataSurface {
             lower.startsWith("/storage/emulated/0/dikciz/")
     }
 
-    internal fun validateTrigger(trigger: SensorTrigger): String? {
-        if (!TRIGGER_ID_PATTERN.matches(trigger.id)) {
-            return "trigger id is invalid"
-        }
-        if (trigger.kind !in TRIGGER_KINDS) return "trigger kind is invalid"
-        if (trigger.mode !in setOf("above", "below")) {
-            return "trigger mode is invalid"
-        }
-        if (trigger.kind == "motion" && trigger.mode != "above") {
-            return "motion triggers are above-only"
-        }
-        if (trigger.kind == "step" && trigger.mode != "above") {
-            return "step triggers are above-only"
-        }
-        if (!trigger.enterThreshold.isFinite() ||
-            !trigger.exitThreshold.isFinite()
-        ) {
-            return "thresholds must be finite"
-        }
-        val range = when (trigger.kind) {
-            "light" -> 0.0..200_000.0
-            "proximity" -> 0.0..100.0
-            "motion" -> 0.0..100.0
-            else -> 1.0..1_000_000.0
-        }
-        if (trigger.enterThreshold !in range ||
-            trigger.exitThreshold !in range
-        ) {
-            return "threshold is outside the ${trigger.kind} range"
-        }
-        if (trigger.mode == "above" &&
-            trigger.exitThreshold >= trigger.enterThreshold
-        ) {
-            return "above triggers need exitThreshold < enterThreshold " +
-                "(the hysteresis band)"
-        }
-        if (trigger.mode == "below" &&
-            trigger.exitThreshold <= trigger.enterThreshold
-        ) {
-            return "below triggers need exitThreshold > enterThreshold " +
-                "(the hysteresis band)"
-        }
-        if (trigger.minimumIntervalMilliseconds !in 1_000..86_400_000) {
-            return "minimumIntervalMilliseconds is outside " +
-                "1000..86400000"
-        }
-        return null
-    }
 
     internal fun toDocument(state: State): JSONObject = JSONObject()
         .put("version", VERSION)
@@ -695,10 +568,6 @@ internal object DikcizDataSurface {
             JSONArray(state.widgetConsents.map { it.toJson() }),
         )
         .put("fileIndex", fileIndexDocument(state.fileIndex))
-        .put(
-            "sensorTriggers",
-            JSONArray(state.sensorTriggers.map { it.toJson() }),
-        )
 
     private fun fileIndexDocument(config: FileIndexConfig): JSONObject =
         JSONObject()
@@ -1300,79 +1169,4 @@ internal object DikcizDataSurface {
     private const val MAXIMUM_NAME_CHARACTERS = 255
     private const val REBUILD_BUDGET_NANOSECONDS =
         30L * 1_000_000_000L
-}
-
-/**
- * Pure hysteresis evaluation for sensor triggers, separated from
- * Android sensor plumbing so the state machine is unit-testable.
- * The first reading establishes the baseline without an event;
- * transitions inside the cooldown update state but emit nothing.
- */
-internal class DikcizSensorTriggerEvaluator(
-    val trigger: DikcizDataSurface.SensorTrigger,
-) {
-    var entered: Boolean? = null
-        private set
-    var lastEventMilliseconds: Long = 0
-        private set
-    var lastValueBand: String? = null
-        private set
-
-    /** Returns "entered"/"exited" when an event should fire. */
-    fun onValue(value: Double, nowMilliseconds: Long): String? {
-        val nowEntered = when (trigger.mode) {
-            "above" -> when {
-                value >= trigger.enterThreshold -> true
-                value <= trigger.exitThreshold -> false
-                else -> entered
-            }
-            else -> when {
-                value <= trigger.enterThreshold -> true
-                value >= trigger.exitThreshold -> false
-                else -> entered
-            }
-        }
-        lastValueBand = band(trigger.kind, value)
-        if (entered == null) {
-            entered = nowEntered ?: false
-            return null
-        }
-        if (nowEntered == null || nowEntered == entered) return null
-        entered = nowEntered
-        if (nowMilliseconds - lastEventMilliseconds <
-            trigger.minimumIntervalMilliseconds &&
-            lastEventMilliseconds != 0L
-        ) {
-            return null
-        }
-        lastEventMilliseconds = nowMilliseconds
-        return if (nowEntered) "entered" else "exited"
-    }
-
-    companion object {
-        /** Coarsened value band; raw readings never leave the engine. */
-        fun band(kind: String, value: Double): String = when (kind) {
-            "light" -> when {
-                value < 10 -> "dark"
-                value < 100 -> "dim"
-                value < 1000 -> "indoor"
-                else -> "bright"
-            }
-            "proximity" -> if (value < 2) "near" else "far"
-            "motion" -> when {
-                value < 0.5 -> "still"
-                value < 3 -> "moving"
-                else -> "vigorous"
-            }
-            else -> "steps"
-        }
-
-        /** Motion magnitude deviation from gravity (m/s^2). */
-        fun motionDeviation(x: Float, y: Float, z: Float): Double {
-            val magnitude = kotlin.math.sqrt(
-                (x * x + y * y + z * z).toDouble(),
-            )
-            return kotlin.math.abs(magnitude - 9.80665)
-        }
-    }
 }

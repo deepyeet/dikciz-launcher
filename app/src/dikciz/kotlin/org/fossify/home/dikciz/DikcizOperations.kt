@@ -39,7 +39,6 @@ internal object DikcizOperations {
         DikcizAutomationDebugger.attach(context)
         DikcizAudit.attach(context)
         DikcizUndo.attach(context.filesDir)
-        DikcizPresence.attach(context)
         DikcizPolicy.attach(context)
         if (DikcizAudit.available()) {
             // R5 reconciliation replaces the blind running-row update:
@@ -239,40 +238,6 @@ internal object DikcizOperations {
         if (target == "activation") return activateUnits(request, actor, context)
         val id = request.optString("id", request.optString("scriptId"))
         if (id.isBlank()) DikcizNativeCommands.invalid("Provide the exact resource id")
-        if (target in setOf("imageStream", "speechStream")) {
-            // Inner command re-checked and executed under the originating
-            // actor (N1), never re-entered as owner UI.
-            val stopType = if (target == "imageStream") {
-                DikcizImageStreams.TYPE_STOP
-            } else {
-                DikcizSpeechStreams.TYPE_STOP
-            }
-            val stopRequest = JSONObject().put("type", stopType).put("streamId", id)
-            val origin = actor ?: DikcizActorContext.current()
-                ?: throw DikcizAutomationRequestException(
-                    DikcizActorPipeline.ERROR_DENIED, "resourceControl has no actor",
-                )
-            // PRECHECK here (creates a pending confirmation when
-            // required); the local-command execution below is the
-            // one committing check for the inner stop.
-            val innerExecutionId = DikcizActorPipeline.newExecutionId()
-            DikcizActorPipeline.requireInnerCommand(
-                origin, stopType, stopRequest,
-                policyMode = DikcizPolicy.Mode.PRECHECK,
-                executionId = innerExecutionId,
-            )
-            val reply = DikcizLocalCommands.execute(
-                origin, stopRequest, executionId = innerExecutionId,
-            )
-            if (reply.response.optString("type") != "result") {
-                throw DikcizAutomationRequestException(
-                    reply.response.optString("code", "native_operation_failed"),
-                    reply.response.optString("message", "Stream stop failed"),
-                )
-            }
-            reply.delivered()
-            return reply.response.getJSONObject("result")
-        }
         if (target !in setOf("script", "widget")) DikcizNativeCommands.invalid("Unknown resource target")
         val configStore = HomeConfigStore(context)
         configStore.withConfigurationLock {
@@ -388,12 +353,6 @@ internal object DikcizOperations {
         val configStore = HomeConfigStore(context)
         val configuration = configStore.loadOrCreate()
         val available = DikcizActivationPins.configurationUnits(configuration).toMutableMap()
-        val appStore = DikcizCustomAppStore(context)
-        for (appId in appStore.ids()) {
-            runCatching { appStore.read(appId) }.getOrNull()?.let { app ->
-                DikcizActivationPins.customAppUnit(app).also { available[it.key] = it }
-            }
-        }
         val unknown = requested.filter { it !in available }
         if (unknown.isNotEmpty()) {
             DikcizNativeCommands.failure(
@@ -541,17 +500,14 @@ internal object DikcizOperations {
                     .filter { it.scriptID == script.id && it.enabled }.flatMap { it.subscriptions }.map { it.event.persistedValue }))
         })
         val uid = Process.myUid()
-        val appStore = DikcizCustomAppStore(requireNotNull(application))
         val inactive = runCatching {
             DikcizActivationPins.inactiveUnitDetails(
                 requireNotNull(application), configuration,
-                appStore.ids().mapNotNull { runCatching { appStore.read(it) }.getOrNull() },
             )
         }.getOrDefault(emptyList())
         return JSONObject().put("scripts", scripts).put("widgets", widgets)
             .put("inactiveUnits", JSONArray(inactive.map { it.key }))
             .put("inactiveUnitDetails", JSONArray(inactive.map { it.toJson() }))
-            .put("imageStreams", DikcizImageStreams.execute(requireNotNull(application), DikcizImageStreams.TYPE_LIST, JSONObject(), actor))
             .put("process", requireNotNull(metrics).read()).put("actors", actors)
             .put("uidReceivedBytes", TrafficStats.getUidRxBytes(uid)).put("uidSentBytes", TrafficStats.getUidTxBytes(uid))
             .put("networkScope", "android_uid_since_boot")
@@ -642,7 +598,7 @@ internal object DikcizOperations {
         DikcizNativeCommands.Definition(TYPE_RESOURCES, "dikciz_resource_usage",
             "Read measured process CPU/RAM/storage, UID network counters and command executor CPU grouped by actor. Explicitly excludes unmeasurable per-widget battery and WebView CPU attribution. Requires the matching explicit operation grant for scoped remote clients.", emptyMap()),
         DikcizNativeCommands.Definition(TYPE_CONTROL, "dikciz_resource_control",
-            "Stop one resource: target script/widget disables future configuration work; imageStream/speechStream stops capture. Supply target and id, plus pageId for widgets. Legacy scriptId is accepted alone. target activation is the explicit owner-only activation action: units lists exact inactive unit keys (script:<id>, widget:<id>, customApp:<id> from automationStatus.inactiveUnitDetails) to pin; expectedHashes maps each unit key to the currentHash reviewed and refuses the whole request if a unit changed since review; scoped tokens and placed content can never activate, and saving configuration never pins. Requires the matching explicit operation grant for scoped remote clients.",
+            "Stop one resource: target script/widget disables future configuration work. Supply target and id, plus pageId for widgets. Legacy scriptId is accepted alone. target activation is the explicit owner-only activation action: units lists exact inactive unit keys (script:<id>, widget:<id> from automationStatus.inactiveUnitDetails) to pin; expectedHashes maps each unit key to the currentHash reviewed and refuses the whole request if a unit changed since review; scoped tokens and placed content can never activate, and saving configuration never pins. Requires the matching explicit operation grant for scoped remote clients.",
             mapOf("scriptId" to text(MAXIMUM_ACTOR), "id" to text(MAXIMUM_UNIT_KEY), "pageId" to text(MAXIMUM_ACTOR),
                 "units" to JSONObject().put("type", "array").put("minItems", 1).put("maxItems", MAXIMUM_ACTIVATION_UNITS)
                     .put("uniqueItems", true).put("items", text(MAXIMUM_UNIT_KEY)),

@@ -78,7 +78,7 @@ internal enum class DikcizAccessibilityTier(
 
 /** One deliverable local subscription arming the content tier. */
 internal data class DikcizAccessibilityLocalDemand(
-    /** "script", "htmlWidget" or "customApp". */
+    /** "script" or "htmlWidget". */
     val source: String,
     val minimumIntervalMilliseconds: Long,
 )
@@ -88,8 +88,6 @@ internal data class DikcizAccessibilityDemandInputs(
     val gateEnabled: Boolean,
     val remoteClients: Int = 0,
     val journalWaits: Int = 0,
-    val stateMachineTransitions: Int = 0,
-    val stateMachineContent: Int = 0,
     val localSubscriptions: List<DikcizAccessibilityLocalDemand> = emptyList(),
 )
 
@@ -152,17 +150,14 @@ internal object DikcizAccessibilityDemand {
             )
         }
         val tier = when {
-            inputs.localSubscriptions.isNotEmpty() ||
-                inputs.stateMachineContent > 0 ->
+            inputs.localSubscriptions.isNotEmpty() ->
                 DikcizAccessibilityTier.Content
-            inputs.remoteClients > 0 || inputs.journalWaits > 0 ||
-                inputs.stateMachineTransitions > 0 ->
+            inputs.remoteClients > 0 || inputs.journalWaits > 0 ->
                 DikcizAccessibilityTier.Transitions
             else -> DikcizAccessibilityTier.Idle
         }
         // The fastest local subscriber sets the source coalescing
-        // interval, floored at one second. A content-tier state
-        // machine has no interval of its own and gets the floor.
+        // interval, floored at one second.
         val fastest = inputs.localSubscriptions
             .minOfOrNull { it.minimumIntervalMilliseconds }
         val coalesce = maxOf(
@@ -172,34 +167,6 @@ internal object DikcizAccessibilityDemand {
         return DikcizAccessibilityDemandResolution(tier, coalesce, inputs)
     }
 
-    /**
-     * Tier one activated state-machine transition arms, or null
-     * when it arms nothing. Only `accessibilityWindow` transitions
-     * consume this source. A match naming the content-changed
-     * event type is an explicit content request; a match naming a
-     * transition type, or no event-type match at all, is served by
-     * the transitions tier. A match naming any other event type
-     * can never fire from this source, so it arms nothing.
-     */
-    fun stateMachineTier(
-        eventName: String,
-        matchEventType: Int?,
-    ): DikcizAccessibilityTier? {
-        if (eventName !=
-            DikcizAutomationEventType.AccessibilityWindow.persistedValue
-        ) {
-            return null
-        }
-        return when (matchEventType) {
-            null,
-            DIKCIZ_EVENT_WINDOW_STATE_CHANGED,
-            DIKCIZ_EVENT_WINDOWS_CHANGED,
-            -> DikcizAccessibilityTier.Transitions
-            DIKCIZ_EVENT_WINDOW_CONTENT_CHANGED ->
-                DikcizAccessibilityTier.Content
-            else -> null
-        }
-    }
 }
 
 /**
@@ -396,7 +363,6 @@ internal object DikcizAccessibilityDemandCoordinator {
                 scriptDemand(applicationContext, config) +
                     htmlDemand(applicationContext, config)
             }
-            val machines = 0 to 0
             val remote = runCatching {
                 remoteDemandProvider?.invoke() ?: 0
             }.getOrDefault(resolution.inputs.remoteClients)
@@ -405,8 +371,6 @@ internal object DikcizAccessibilityDemandCoordinator {
                     gateEnabled = gateEnabled,
                     remoteClients = remote,
                     journalWaits = journalWaits.get(),
-                    stateMachineTransitions = machines.first,
-                    stateMachineContent = machines.second,
                     localSubscriptions = local,
                 ),
             )
@@ -570,14 +534,8 @@ internal object DikcizAccessibilityDemandCoordinator {
                 JSONObject()
                     .put("remoteClients", inputs.remoteClients)
                     .put("journalWaits", inputs.journalWaits)
-                    .put(
-                        "stateMachineTransitions",
-                        inputs.stateMachineTransitions,
-                    )
-                    .put("stateMachineContent", inputs.stateMachineContent)
                     .put("scripts", localBySource["script"] ?: 0)
-                    .put("htmlWidgets", localBySource["htmlWidget"] ?: 0)
-                    .put("customApps", localBySource["customApp"] ?: 0),
+                    .put("htmlWidgets", localBySource["htmlWidget"] ?: 0),
             )
             .put("events", DikcizAccessibilityAutomation.eventCounters())
     }

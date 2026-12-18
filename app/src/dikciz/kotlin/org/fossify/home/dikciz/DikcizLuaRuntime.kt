@@ -523,13 +523,6 @@ internal class DikcizLuaRuntime {
                 )
             }
 
-            SEND_SMS_ACTION_TYPE -> {
-                requireExactKeys(action, SEND_SMS_ACTION_KEYS)
-                DikcizLuaAutomationAction.SendSms(
-                    requireDialableRecipient(action),
-                    requireBoundedString(action, BODY_FIELD, limits.maxTextCharacters),
-                )
-            }
 
             EXPLICIT_INTENT_ACTION_TYPE -> {
                 requireExactKeys(action, EXPLICIT_INTENT_ACTION_KEYS)
@@ -564,33 +557,7 @@ internal class DikcizLuaRuntime {
                 )
             }
 
-            MEDIA_CONTROL_ACTION_TYPE -> {
-                requireExactKeys(action, MEDIA_CONTROL_ACTION_KEYS)
-                val packageName = requireBoundedString(
-                    action,
-                    PACKAGE_NAME_FIELD,
-                    MAXIMUM_MEDIA_PACKAGE_NAME_CHARACTERS,
-                )
-                if (!ANDROID_PACKAGE_NAME_PATTERN.matches(packageName)) {
-                    throw IllegalArgumentException(INVALID_MEDIA_PACKAGE_NAME_MESSAGE)
-                }
-                val command = DikcizMediaControlCommand.fromPersistedValue(
-                    requireBoundedString(action, COMMAND_FIELD, MAXIMUM_MEDIA_COMMAND_CHARACTERS),
-                ) ?: throw IllegalArgumentException(INVALID_ACTION_TYPE_MESSAGE)
-                val positionMilliseconds = optionalMediaSeekPosition(action)
-                if (command == DikcizMediaControlCommand.SeekTo && positionMilliseconds == null) {
-                    throw IllegalArgumentException(MISSING_MEDIA_SEEK_POSITION_MESSAGE)
-                }
-                if (command != DikcizMediaControlCommand.SeekTo && positionMilliseconds != null) {
-                    throw IllegalArgumentException(UNEXPECTED_MEDIA_SEEK_POSITION_MESSAGE)
-                }
-                DikcizLuaAutomationAction.MediaControl(packageName, command, positionMilliseconds)
-            }
 
-            SET_MEDIA_VOLUME_ACTION_TYPE -> {
-                requireExactKeys(action, SET_MEDIA_VOLUME_ACTION_KEYS)
-                DikcizLuaAutomationAction.SetMediaVolume(requireMediaVolumePercent(action))
-            }
 
             NOTIFICATION_CONTROL_ACTION_TYPE -> {
                 requireExactKeys(action, NOTIFICATION_CONTROL_ACTION_KEYS)
@@ -605,10 +572,6 @@ internal class DikcizLuaRuntime {
                 DikcizLuaAutomationAction.NotificationControl(actionToken)
             }
 
-            LOCK_DEVICE_ACTION_TYPE -> {
-                requireExactKeys(action, LOCK_DEVICE_ACTION_KEYS)
-                DikcizLuaAutomationAction.LockDevice
-            }
 
             SWITCH_PROFILE_ACTION_TYPE -> {
                 requireExactKeys(action, SWITCH_PROFILE_ACTION_KEYS)
@@ -617,12 +580,6 @@ internal class DikcizLuaRuntime {
                 )
             }
 
-            ACTIVATE_CONTEXT_MODE_ACTION_TYPE -> {
-                requireExactKeys(action, ACTIVATE_CONTEXT_MODE_ACTION_KEYS)
-                DikcizLuaAutomationAction.ActivateContextMode(
-                    requireBoundedIdentifier(action, MODE_ID_FIELD, limits),
-                )
-            }
 
             ACCESSIBILITY_ACTION_TYPE -> {
                 requireAllowedKeys(action, ACCESSIBILITY_ACTION_KEYS)
@@ -794,42 +751,7 @@ internal class DikcizLuaRuntime {
         return text
     }
 
-    private fun optionalMediaSeekPosition(action: LuaTable): Long? {
-        val value = action.get(POSITION_MILLISECONDS_FIELD)
-        if (value.isnil()) {
-            return null
-        }
-        if (!value.isnumber()) {
-            throw IllegalArgumentException(INVALID_MEDIA_SEEK_POSITION_MESSAGE)
-        }
-        val position = value.checkdouble()
-        if (
-            !position.isFinite() ||
-            position < MINIMUM_MEDIA_SEEK_MILLISECONDS ||
-            position > MAXIMUM_MEDIA_SEEK_MILLISECONDS ||
-            position != kotlin.math.floor(position)
-        ) {
-            throw IllegalArgumentException(INVALID_MEDIA_SEEK_POSITION_MESSAGE)
-        }
-        return position.toLong()
-    }
 
-    private fun requireMediaVolumePercent(action: LuaTable): Int {
-        val value = action.get(LEVEL_PERCENT_FIELD)
-        if (!value.isnumber()) {
-            throw IllegalArgumentException(INVALID_MEDIA_VOLUME_PERCENT_MESSAGE)
-        }
-        val percent = value.checkdouble()
-        if (
-            !percent.isFinite() ||
-            percent < MINIMUM_MEDIA_VOLUME_PERCENT ||
-            percent > MAXIMUM_MEDIA_VOLUME_PERCENT ||
-            percent != kotlin.math.floor(percent)
-        ) {
-            throw IllegalArgumentException(INVALID_MEDIA_VOLUME_PERCENT_MESSAGE)
-        }
-        return percent.toInt()
-    }
 
     private fun requireGestureCoordinate(action: LuaTable, field: String): Int {
         val coordinate = action.get(field).checkdouble()
@@ -1015,18 +937,6 @@ internal class DikcizLuaRuntime {
         return appAction
     }
 
-    /**
-     * Reads a recipient that Android can dial.
-     *
-     * A script may build this from an inbound message or an external service,
-     * so the shape is restricted to digits and dialling punctuation. That keeps
-     * a URI, a component, or an intent out of the send path.
-     */
-    private fun requireDialableRecipient(action: LuaTable): String {
-        val value = requireBoundedString(action, RECIPIENT_FIELD, MAXIMUM_RECIPIENT_CHARACTERS)
-        require(RECIPIENT_PATTERN.matches(value))
-        return value
-    }
 
     private fun requireBoundedString(table: LuaTable, field: String, maximum: Int): String {
         val value = table.get(field).checkjstring()
@@ -1262,7 +1172,6 @@ internal class DikcizLuaRuntime {
         const val INSTRUCTION_HOOK_INTERVAL = 1_000
         const val INTENT_TYPE_FIELD = "intentType"
         const val JAVASCRIPT_FIELD = "javascript"
-        const val LEVEL_PERCENT_FIELD = "levelPercent"
         const val INVALID_ACTION_TYPE_MESSAGE = "Lua action type is unsupported"
         const val MAXIMUM_EXECUTION_DURATION_NANOS = DikcizScriptExecutionLimits.HANDLER_CPU_NANOS
         const val MAXIMUM_SETUP_DURATION_NANOS = DikcizScriptExecutionLimits.SETUP_CPU_NANOS
@@ -1278,8 +1187,6 @@ internal class DikcizLuaRuntime {
         const val MAXIMUM_DOM_SELECTOR_CHARACTERS = 512
         const val MAXIMUM_INTENT_ACTION_CHARACTERS = 256
         const val MAXIMUM_INTENT_TYPE_CHARACTERS = 16
-        const val MAXIMUM_MEDIA_COMMAND_CHARACTERS = 32
-        const val MAXIMUM_MEDIA_PACKAGE_NAME_CHARACTERS = 255
         const val MAXIMUM_MEDIA_SEEK_MILLISECONDS = 86_400_000.0
         const val MAXIMUM_MEDIA_VOLUME_PERCENT = 100.0
         const val MAXIMUM_LUA_DIAGNOSTIC_CHARACTERS = 256
@@ -1296,9 +1203,7 @@ internal class DikcizLuaRuntime {
         const val ONE_STATE_LEVEL = 1
         const val PAGE_ID_FIELD = "pageId"
         const val PROFILE_ID_FIELD = "profileId"
-        const val MODE_ID_FIELD = "modeId"
         const val PACKAGE_NAME_FIELD = "packageName"
-        const val POSITION_MILLISECONDS_FIELD = "positionMilliseconds"
         const val PRIVATE_SET_HOOK_GLOBAL_NAME = "__dikciz_set_hook"
         const val SCRIPT_DIRECTORY_NAME = "scripts"
         const val SCRIPT_EXECUTION_FAILED_MESSAGE = "Lua script execution failed"
@@ -1317,9 +1222,6 @@ internal class DikcizLuaRuntime {
         const val MINIMUM_MEDIA_VOLUME_PERCENT = 0.0
         const val MINIMUM_DOM_PATCH_FIELDS = 1
         const val MINIMUM_WIDGET_PATCH_FIELDS = 1
-        const val BODY_FIELD = "body"
-        const val RECIPIENT_FIELD = "recipient"
-        const val MAXIMUM_RECIPIENT_CHARACTERS = 20
         val RECIPIENT_PATTERN = Regex("^\\+?[0-9][0-9 ()#*-]{1,19}$")
         const val TEXT_FIELD = "text"
         const val TITLE_FIELD = "title"
@@ -1332,33 +1234,25 @@ internal class DikcizLuaRuntime {
         const val INVALID_EVENT_ACTION_LIST_MESSAGE = "Lua event actions must be an array"
         const val INVALID_CUSTOM_EVENT_NAME_MESSAGE = "Lua custom event name is invalid"
         const val INVALID_DOM_PATCH_MESSAGE = "Lua DOM patch is unsupported"
-        const val INVALID_MEDIA_PACKAGE_NAME_MESSAGE = "media control package name is invalid"
         const val INVALID_MEDIA_SEEK_POSITION_MESSAGE = "media control seek position is invalid"
         const val INVALID_MEDIA_VOLUME_PERCENT_MESSAGE = "media volume percent is invalid"
         const val INVALID_NOTIFICATION_ACTION_TOKEN_MESSAGE = "notification action token is invalid"
         const val INVALID_STATE_PATCH_MESSAGE = "Lua state patch is unsupported"
         const val INVALID_WIDGET_ADDRESS_MESSAGE = "Lua widget address is invalid"
         const val INVALID_WIDGET_PATCH_MESSAGE = "Lua widget patch is unsupported"
-        const val MISSING_MEDIA_SEEK_POSITION_MESSAGE = "media control seek needs a position"
         const val STATE_PATCH_DEPTH_MESSAGE = "Lua state patch is too deep"
         const val TOO_MANY_EVENT_ACTIONS_MESSAGE = "Lua returned too many event actions"
-        const val UNEXPECTED_MEDIA_SEEK_POSITION_MESSAGE = "media control position only applies to seek"
         const val APP_ACTION_ACTION_TYPE = "appAction"
         const val APP_ACTION_MAXIMUM_CHARACTERS = 32
         const val INVALID_APP_ACTION_MESSAGE = "Lua app action is unsupported"
         const val PAGE_SCOPED_APP_ACTION_MESSAGE =
             "Lua addShortcut needs a selected page and is not available to a script action"
         const val LAUNCH_APP_ACTION_TYPE = "launchApp"
-        const val LOCK_DEVICE_ACTION_TYPE = "lockDevice"
         const val SWITCH_PROFILE_ACTION_TYPE = "switchProfile"
-        const val ACTIVATE_CONTEXT_MODE_ACTION_TYPE = "activateContextMode"
         const val PATCH_DOM_ACTION_TYPE = "patchDom"
         const val PATCH_STATE_ACTION_TYPE = "patchState"
         const val PATCH_WIDGET_ACTION_TYPE = "patchWidget"
         const val POST_NOTIFICATION_ACTION_TYPE = "postNotification"
-        const val SEND_SMS_ACTION_TYPE = "sendSms"
-        const val MEDIA_CONTROL_ACTION_TYPE = "mediaControl"
-        const val SET_MEDIA_VOLUME_ACTION_TYPE = "setMediaVolume"
         const val NOTIFICATION_CONTROL_ACTION_TYPE = "notificationControl"
 
         const val MAXIMUM_STATE_PATCH_DEPTH = 8
@@ -1386,13 +1280,6 @@ internal class DikcizLuaRuntime {
             TYPE_FIELD,
         )
         val DOM_ATTRIBUTE_NAME_PATTERN = Regex("^[A-Za-z][A-Za-z0-9:_-]{0,63}$")
-        val MEDIA_CONTROL_ACTION_KEYS = setOf(
-            COMMAND_FIELD,
-            PACKAGE_NAME_FIELD,
-            POSITION_MILLISECONDS_FIELD,
-            TYPE_FIELD,
-        )
-        val SET_MEDIA_VOLUME_ACTION_KEYS = setOf(LEVEL_PERCENT_FIELD, TYPE_FIELD)
         val NOTIFICATION_CONTROL_ACTION_KEYS = setOf(ACTION_TOKEN_FIELD, TYPE_FIELD)
         val FORBIDDEN_GLOBALS = setOf(
             "collectgarbage",
@@ -1419,16 +1306,13 @@ internal class DikcizLuaRuntime {
         )
         val SELECT_PAGE_ACTION_KEYS = setOf(PAGE_ID_FIELD, TYPE_FIELD)
         val SWITCH_PROFILE_ACTION_KEYS = setOf(PROFILE_ID_FIELD, TYPE_FIELD)
-        val ACTIVATE_CONTEXT_MODE_ACTION_KEYS = setOf(MODE_ID_FIELD, TYPE_FIELD)
         val LAUNCH_APP_ACTION_KEYS = setOf(COMPONENT_FIELD, TYPE_FIELD)
         val APP_ACTION_ACTION_KEYS = setOf(ACTION_NAME_FIELD, COMPONENT_FIELD, TYPE_FIELD)
         val SCRIPT_DENIED_APP_ACTIONS = setOf(DikcizAppActionType.AddShortcut)
-        val LOCK_DEVICE_ACTION_KEYS = setOf(TYPE_FIELD)
         val PATCH_STATE_ACTION_KEYS = setOf(TYPE_FIELD, VALUES_FIELD)
         val PATCH_DOM_ACTION_KEYS = setOf(TYPE_FIELD, VALUES_FIELD, WIDGET_ADDRESS_FIELD, SELECTOR_FIELD)
         val PATCH_WIDGET_ACTION_KEYS = setOf(TYPE_FIELD, VALUES_FIELD, WIDGET_ADDRESS_FIELD)
         val POST_NOTIFICATION_ACTION_KEYS = setOf(TEXT_FIELD, TITLE_FIELD, TYPE_FIELD)
-        val SEND_SMS_ACTION_KEYS = setOf(BODY_FIELD, RECIPIENT_FIELD, TYPE_FIELD)
         val EVENT_RESULT_KEYS = setOf(EVENT_ACTIONS_FIELD, EVENT_STATUS_FIELD, "result")
         val UNBOUNDED_STRING_FUNCTIONS = setOf("format", "gsub", "rep")
         val UNBOUNDED_TABLE_FUNCTIONS = setOf("concat", "move", "unpack")

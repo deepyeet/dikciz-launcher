@@ -3,13 +3,12 @@ package org.fossify.home.dikciz
 
 internal enum class DikcizWidgetOriginKind(val persistedValue: String) {
     Widget("widget"),
-    CustomApp("app"),
     Preview("preview"),
 }
 
 /**
- * Per-instance WebView origin for HTML widgets, custom apps and package
- * previews. All three used to share `https://appassets.androidplatform.net`,
+ * Per-instance WebView origin for HTML widgets and package
+ * previews. Both used to share `https://appassets.androidplatform.net`,
  * so IndexedDB, Cache Storage and BroadcastChannel were cross-readable
  * between unrelated placed widgets even though localStorage was disabled.
  * Each instance now loads from its own hashed host under the reserved
