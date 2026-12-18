@@ -485,32 +485,6 @@ class DikcizFoundationsTest {
         }
     }
 
-    // ---- presence + snapshot filtering ------------------------------
-
-    @Test
-    fun presenceClassifierIsHeuristicAndFailClosed() {
-        assertEquals(
-            "unknown" to "low",
-            DikcizPresence.classify(false, false, true, 1.0, true),
-        )
-        assertEquals(
-            "unknown" to "low",
-            DikcizPresence.classify(true, true, true, 1.0, true),
-        )
-        assertEquals(
-            "inHand" to "high",
-            DikcizPresence.classify(true, false, true, 1.0, false),
-        )
-        assertEquals(
-            "onSurface" to "medium",
-            DikcizPresence.classify(true, false, false, 0.0, false),
-        )
-        assertEquals(
-            "unknown" to "low",
-            DikcizPresence.classify(true, false, null, null, false),
-        )
-    }
-
     @Test
     fun snapshotReadTimeFilteringShrinksRevokedViews() {
         val sections = JSONObject()
@@ -673,16 +647,6 @@ class DikcizFoundationsTest {
         assertTrue(DikcizUndo.consumeSuppressedExternalRevision("sha256:internal"))
         // Consumed: a later external edit to the same revision journals.
         assertFalse(DikcizUndo.consumeSuppressedExternalRevision("sha256:internal"))
-    }
-
-    @Test
-    fun presenceTypesAreBackgroundAndLeaseAuthorityIsEffective() {
-        assertTrue(
-            DikcizPresence.TYPES.all { it in DikcizNativeCommands.BACKGROUND_TYPES },
-        )
-        assertTrue(DikcizPresence.mayManageLease("token:a", "token:a", false))
-        assertFalse(DikcizPresence.mayManageLease("token:a", "token:b", false))
-        assertTrue(DikcizPresence.mayManageLease("token:a", "ownerUi:home", true))
     }
 
     @Test

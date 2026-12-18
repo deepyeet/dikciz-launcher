@@ -30,7 +30,7 @@ class DikcizT2Test {
     @Test
     fun verifiedInnerAllowlistExcludesPrivilegedAndNested() {
         for (type in listOf(
-            "shell", "androidApiInvoke", "configReplace", "remoteTokens",
+            "shell", "configReplace", "remoteTokens",
             "verifiedAction", "jobCreate",
         )) {
             expectInvalid {
@@ -219,23 +219,6 @@ class DikcizT2Test {
     }
 
     @Test
-    fun t2CellsDenyPlacedContentAndSafeMode() {
-        val types = setOf(
-            "verifiedAction", "layoutApply", "intentCatalogue",
-            "agentCardPost", "agentCardsList", "agentCardManage",
-            "agentCardsPolicy",
-        )
-        val cells = DikcizCommandRegistry.CELLS.filter { it.type in types }
-        assertEquals(types, cells.map { it.type }.toSet())
-        for (cell in cells) {
-            assertFalse(cell.widgetAllowed)
-            assertFalse(cell.customAppAllowed)
-            assertFalse(cell.safeModeAllowed)
-            assertTrue(cell.scriptGrant != null)
-        }
-    }
-
-    @Test
     fun cardActionsAreAllowlisted() {
         expectInvalid {
             DikcizAgentCards.validateActions(
@@ -338,14 +321,6 @@ class DikcizT2Test {
             ),
             DikcizChangeFeed.JOURNAL_ALWAYS_NAMES,
         )
-    }
-
-    @Test
-    fun presenceGateCoversInputInjectionOnly() {
-        assertTrue("tap" in DikcizPresence.INPUT_INJECTION_TYPES)
-        assertTrue("setText" in DikcizPresence.INPUT_INJECTION_TYPES)
-        assertFalse("snapshot" in DikcizPresence.INPUT_INJECTION_TYPES)
-        assertFalse("pageManage" in DikcizPresence.INPUT_INJECTION_TYPES)
     }
 
     @Test

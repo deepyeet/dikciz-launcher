@@ -306,38 +306,6 @@ class DikcizT7Test {
         assertNull(denial(scriptPackages = setOf("com.example.app")))
     }
 
-    // ---- registry / grants (G1) ----------------------------------
-
-    @Test
-    fun registryCellsDenyWidgetsAndCustomApps() {
-        for (type in DikcizPrivileged.TYPES) {
-            val cells = DikcizCommandRegistry.cells(type)
-            assertTrue(type, cells.isNotEmpty())
-            for (cell in cells) {
-                assertFalse(cell.id, cell.customAppAllowed)
-                if (type == DikcizPrivileged.TYPE_NOTIFICATIONS_IMPORTANT) {
-                    // Placed-widget projection only; the handler
-                    // additionally requires an enrolled address.
-                    assertTrue(cell.id, cell.widgetAllowed)
-                } else {
-                    assertFalse(cell.id, cell.widgetAllowed)
-                }
-            }
-        }
-        // Writes are not safe-mode; admin/read are.
-        assertTrue(
-            DikcizCommandRegistry.cells("privilegedGet")
-                .all { it.safeModeAllowed && it.readOnly },
-        )
-        assertTrue(
-            DikcizCommandRegistry.cells("accessibilityGesture")
-                .all { !it.safeModeAllowed && !it.readOnly },
-        )
-        assertTrue(
-            DikcizCommandRegistry.cells("accessibilityGesture")
-                .all { it.scriptGrant == "commandAccessibilityGesture" },
-        )
-    }
 
     @Test
     fun grantsDoNotWidenExistingBundles() {
@@ -358,10 +326,10 @@ class DikcizT7Test {
                 val names = (0 until tools.length())
                     .map { tools.optString(it) }
                 for (tool in listOf(
-                    "dikciz_accessibility_gesture",
-                    "dikciz_accessibility_global_action",
-                    "dikciz_notifications_important",
-                    "dikciz_media_control",
+                    "frecency_accessibility_gesture",
+                    "frecency_accessibility_global_action",
+                    "frecency_notifications_important",
+                    "frecency_media_control",
                 )) {
                     assertFalse("${grant.getString("id")} $tool",
                         tool in names)
@@ -398,64 +366,45 @@ class DikcizT7Test {
     }
 
     @Test
-    fun triageRuleVocabularyAndGrants() {
-        assertEquals(
-            setOf("notificationPosted", "notificationRemoved"),
-            DikcizAutomationRules.T7_EVENTS,
-        )
-        assertEquals(
-            setOf("notificationManage"),
-            DikcizAutomationRules.T7_COMMANDS,
-        )
-        assertFalse(
-            "notificationManage" in DikcizAutomationRules.T4_COMMANDS,
-        )
-        val rule = JSONObject().put(
-            "commands",
-            JSONArray().put(
-                JSONObject()
-                    .put("type", "notificationManage")
-                    .put("action", "dismiss"),
-            ),
-        )
-        val grants = DikcizAutomationRules.policyGrants(rule)
-        assertTrue(
-            DikcizAutomationActionCapability
-                .CommandDataWriteNotifications in grants,
-        )
-        assertTrue(
-            DikcizAutomationActionCapability.NotificationControl in grants,
-        )
-    }
-
-    @Test
-    fun toolCatalogueHas345ToolsAndDumpsDiscoveryOnRequest() {
+    fun toolCatalogueHas189ToolsAndDumpsDiscoveryOnRequest() {
         val catalogue = DikcizMcpControlPlane.toolCatalogue()
         val tools = catalogue.getJSONArray("tools")
-        assertEquals(345, tools.length())
+        assertEquals(189, tools.length())
         val names = (0 until tools.length())
             .map { tools.getJSONObject(it).getString("name") }.toSet()
         for (tool in listOf(
-            "dikciz_privileged_get", "dikciz_privileged_update",
-            "dikciz_accessibility_gesture",
-            "dikciz_accessibility_global_action",
-            "dikciz_notifications_important", "dikciz_media_control",
+            "frecency_privileged_get", "frecency_privileged_update",
+            "frecency_accessibility_gesture",
+            "frecency_accessibility_global_action",
+            "frecency_notifications_important",
         )) {
             assertTrue(tool, tool in names)
         }
-        // Removed with Shizuku in 0.52.0.
+        // Every listed tool uses the frecency_ prefix; dikciz_ names
+        // remain accepted as call aliases.
+        assertTrue(names.all { it.startsWith("frecency_") })
+        assertEquals(
+            "frecency_home_get",
+            DikcizMcpControlPlane.normalizeToolName("dikciz_home_get"),
+        )
+        assertEquals(
+            "frecency_home_get",
+            DikcizMcpControlPlane.normalizeToolName("frecency_home_get"),
+        )
+        // Removed with Shizuku in 0.52.0 and the 0.53.0 cleanup.
         for (tool in listOf(
-            "dikciz_shizuku_status", "dikciz_privileged_state",
-            "dikciz_privileged_app_state", "dikciz_privileged_permission",
-            "dikciz_privileged_appops", "dikciz_privileged_role",
-            "dikciz_privileged_setting",
+            "frecency_shizuku_status", "frecency_privileged_state",
+            "frecency_privileged_app_state", "frecency_privileged_permission",
+            "frecency_privileged_appops", "frecency_privileged_role",
+            "frecency_privileged_setting", "frecency_media_control",
         )) {
             assertFalse(tool, tool in names)
         }
         // Docs regeneration without a device: when the property
         // names a directory, dump captured-discovery equivalents
-        // for scripts/generate-dikciz-*-reference.py.
-        val directory = System.getProperty("dikciz.docsDiscoveryDir")
+        // for scripts/generate-frecency-*-reference.py.
+        val directory = System.getProperty("frecency.docsDiscoveryDir")
+            ?: System.getProperty("dikciz.docsDiscoveryDir")
         if (!directory.isNullOrBlank()) {
             val root = File(directory).apply { mkdirs() }
             File(root, "mcp-command-discovery.json").writeText(

@@ -33,7 +33,6 @@ class DikcizT8ReviewTest {
         DikcizPolicy.installForTest(DikcizPolicy.emptyDocument())
         DikcizRuntimeState.safeMode = false
         DikcizDataSurface.resetForTest()
-        DikcizSensorTriggerEngine.reset()
     }
 
     @After
@@ -42,7 +41,6 @@ class DikcizT8ReviewTest {
         DikcizPolicy.installForTest(DikcizPolicy.emptyDocument())
         DikcizRuntimeState.safeMode = null
         DikcizDataSurface.resetForTest()
-        DikcizSensorTriggerEngine.reset()
     }
 
     private fun assertCode(code: String, block: () -> Unit) {
@@ -53,51 +51,9 @@ class DikcizT8ReviewTest {
             assertEquals(code, exception.code)
         }
     }
-
-    private fun trigger(
-        id: String,
-        enter: Double = 100.0,
-        exit: Double = 50.0,
-        interval: Long = 60_000,
-    ) = DikcizDataSurface.SensorTrigger(
-        id = id, kind = "light", enabled = true, mode = "above",
-        enterThreshold = enter, exitThreshold = exit,
-        minimumIntervalMilliseconds = interval,
-    )
-
-    // ---- B1: phone UI patch shapes --------------------------------
-
-    /** dataSurfaceGet fileIndex shape: roots are status objects. */
-    private fun fileIndexStatus(vararg roots: String): JSONObject =
-        JSONObject()
-            .put("enabled", true)
-            .put(
-                "roots",
-                JSONArray(roots.map { root ->
-                    JSONObject()
-                        .put("rootId", DikcizDataSurface.rootId(root))
-                        .put("root", root)
-                        .put("state", "indexed")
-                        .put("indexed", 3)
-                        .put("skippedSymlinks", 0)
-                        .put("skippedHidden", 0)
-                        .put("skippedProtected", 0)
-                        .put("truncated", false)
-                }),
+),
             )
-
-    /** dataSurfaceGet sensorTriggers shape: definition + status. */
-    private fun triggerStatus(
-        vararg triggers: DikcizDataSurface.SensorTrigger,
-    ): JSONArray = JSONArray(triggers.map { definition ->
-        definition.toJson()
-            .put("sensorPresent", true)
-            .put("permissionFree", true)
-            .put("armed", false)
-            .put("unavailableReason", "no_subscriber")
-            .put("state", JSONObject.NULL)
-            .put("valueBand", JSONObject.NULL)
-    })
+)
 
     @Test
     fun uiRootsPatchCarriesPlainStringsAndApplies() {
@@ -149,64 +105,6 @@ class DikcizT8ReviewTest {
             documents.deleteRecursively()
             download.deleteRecursively()
         }
-    }
-
-    @Test
-    fun uiTriggersPatchStripsStatusFieldsAndApplies() {
-        val existing = trigger("dark", interval = 5_000)
-        val other = trigger("bright", enter = 500.0, exit = 200.0)
-        val status = triggerStatus(existing, other)
-        val current = DikcizDataSurface.State(
-            sensorTriggers = listOf(existing, other),
-        )
-        // Replace dark: sensorPresent etc. must not reach the
-        // handler (unknown-field rejection), the untouched
-        // trigger survives, and the form-less fields
-        // (minimumIntervalMilliseconds, enabled) are preserved.
-        val replacement = JSONObject()
-            .put("id", "dark").put("kind", "light")
-            .put("mode", "below")
-            .put("enterThreshold", 10.0)
-            .put("exitThreshold", 50.0)
-        val patch = DikcizDataSurfaceUiPatch.triggersPatch(
-            status, "dark", replacement,
-        )
-        val next = DikcizDataSurfaceCommands.applyPatch(
-            current, patch,
-        ) { null }
-        assertEquals(2, next.sensorTriggers.size)
-        val dark = next.sensorTriggers.first { it.id == "dark" }
-        assertEquals("below", dark.mode)
-        assertEquals(5_000L, dark.minimumIntervalMilliseconds)
-        assertTrue(dark.enabled)
-        assertEquals(
-            other, next.sensorTriggers.first { it.id == "bright" },
-        )
-        // Remove with other triggers present (the old UI sent
-        // sensorPresent back and every such patch was rejected).
-        val removed = DikcizDataSurfaceCommands.applyPatch(
-            current,
-            DikcizDataSurfaceUiPatch.triggersPatch(
-                status, "dark", null,
-            ),
-        ) { null }
-        assertEquals(listOf("bright"), removed.sensorTriggers.map { it.id })
-        // Add a brand-new trigger alongside existing ones.
-        val added = DikcizDataSurfaceCommands.applyPatch(
-            current,
-            DikcizDataSurfaceUiPatch.triggersPatch(
-                status, "motion1",
-                JSONObject()
-                    .put("id", "motion1").put("kind", "motion")
-                    .put("mode", "above")
-                    .put("enterThreshold", 2.0)
-                    .put("exitThreshold", 1.0),
-            ),
-        ) { null }
-        assertEquals(3, added.sensorTriggers.size)
-        assertTrue(
-            added.sensorTriggers.first { it.id == "motion1" }.enabled,
-        )
     }
 
     @Test
@@ -563,38 +461,6 @@ class DikcizT8ReviewTest {
         assertTrue(
             DikcizSearch.filesCollectionVisible(
                 true, emptySet(), emptySet(),
-            ),
-        )
-    }
-
-    @Test
-    fun sensorTriggerEventsNeverReachPlacedContent() {
-        val event = DikcizAutomationEvent(
-            type = DikcizAutomationEventType.SensorTrigger,
-            source = "sensorTrigger:dark",
-            timestampMilliseconds = 0,
-            coalescingKey = "sensorTrigger:dark",
-            payload = JSONObject()
-                .put("triggerId", "dark")
-                .put("kind", "light")
-                .put("state", "entered")
-                .put("valueBand", "dark"),
-        )
-        assertFalse(
-            DikcizAutomationEventAccess.mayDeliver(
-                DikcizActor.htmlWidget("1H1V-agenda"), event,
-                emptySet(),
-            ),
-        )
-        assertFalse(
-            DikcizAutomationEventAccess.mayDeliver(
-                DikcizActor.customApp("app-1"), event, emptySet(),
-            ),
-        )
-        assertTrue(
-            DikcizAutomationEventAccess.mayDeliver(
-                DikcizActor.script("s", emptySet()), event,
-                emptySet(),
             ),
         )
     }

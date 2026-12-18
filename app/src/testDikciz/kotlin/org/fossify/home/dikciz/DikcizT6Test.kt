@@ -351,51 +351,6 @@ class DikcizT6Test {
         }
     }
 
-    // ---- Registry / grants (G1) -------------------------------------------
-
-    @Test
-    fun bridgeCellsDeniedToPlacedContent() {
-        val widget = DikcizActor.htmlWidget("page:widget")
-        val custom = DikcizActor.customApp("app1")
-        val requests = mapOf(
-            DikcizBridges.TYPE_GET to JSONObject(),
-            DikcizBridges.TYPE_UPDATE to JSONObject()
-                .put("patch", JSONObject()),
-            DikcizBridges.TYPE_TERMUX_RUN to JSONObject()
-                .put("path", "/data/data/com.termux/files/home/x"),
-            DikcizBridges.TYPE_TASKER_RUN to JSONObject()
-                .put("taskName", "T"),
-            DikcizBridges.TYPE_MUSE_OPEN to JSONObject()
-                .put("action", "launch"),
-            DikcizBridges.TYPE_SHARE_SEND to JSONObject()
-                .put("text", "x"),
-            DikcizBridges.TYPE_INTENT_TYPED to JSONObject()
-                .put("kind", "activity")
-                .put("component", "com.example.app/.Main")
-                .put("action", "android.intent.action.VIEW"),
-            DikcizBridges.TYPE_ROLE_REQUEST to JSONObject()
-                .put("role", "home"),
-            DikcizBridges.TYPE_SHORTCUT_LAUNCH to JSONObject()
-                .put("packageName", "com.example.app")
-                .put("shortcutId", "s"),
-            DikcizBridges.TYPE_SHARE_INBOX_LIST to JSONObject(),
-        )
-        for ((type, request) in requests) {
-            assertFalse(
-                "widget must not run $type",
-                DikcizActorPipeline.allowsCommand(widget, type, request),
-            )
-            assertFalse(
-                "custom app must not run $type",
-                DikcizActorPipeline.allowsCommand(custom, type, request),
-            )
-            val cells = DikcizCommandRegistry.cells(type)
-            assertTrue(cells.isNotEmpty())
-            assertTrue(cells.none { it.widgetAllowed })
-            assertTrue(cells.none { it.customAppAllowed })
-        }
-    }
-
     @Test
     fun existingGrantsGainNoBridgeAccess() {
         // Pre-T6 bundles and buckets grant nothing bridge-shaped.

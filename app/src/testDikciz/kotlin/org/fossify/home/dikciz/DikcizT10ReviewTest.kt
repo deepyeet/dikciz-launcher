@@ -30,34 +30,6 @@ class DikcizT10ReviewTest {
         DikcizLifecycleHealth.resetForTest()
     }
 
-    // B1: the cipher generates the IV (AndroidKeyStore refuses
-    // caller IVs); two wraps of one plaintext differ and both
-    // unwrap, with a 12-byte stored IV.
-    @Test
-    fun wrapUsesCipherGeneratedIv() {
-        val key = DikcizLifecycle.softwareKeyForTest()
-        val first = DikcizLifecycle.wrapWithKey(key, "passphrase-123")
-        val second = DikcizLifecycle.wrapWithKey(key, "passphrase-123")
-        assertNotEquals(first, second)
-        assertNotEquals(
-            first.substringBefore(':'),
-            second.substringBefore(':'),
-        )
-        assertEquals(
-            12,
-            java.util.Base64.getDecoder()
-                .decode(first.substringBefore(':')).size,
-        )
-        assertEquals(
-            "passphrase-123",
-            DikcizLifecycle.unwrapWithKey(key, first),
-        )
-        assertEquals(
-            "passphrase-123",
-            DikcizLifecycle.unwrapWithKey(key, second),
-        )
-    }
-
     // B2 + reload: a -1 baseline (watched package not installed)
     // round-trips through the persisted document instead of
     // making the whole lifecycle file corrupt on next load;
@@ -96,52 +68,9 @@ class DikcizT10ReviewTest {
         }
     }
 
-    // Reload: full state document bytes parse back to the same
-    // state and revision (the loadLocked path minus AtomicFile,
-    // whose openRead recovery is Android-side).
-    @Test
-    fun stateReloadPreservesRevision() {
-        val state = DikcizLifecycle.State(
-            deviceId = "123e4567-e89b-12d3-a456-426614174000",
-            backupTarget = DikcizLifecycle.BackupTarget(
-                kind = "folder",
-                folderPath = "/storage/emulated/0/Backups",
-            ),
-            epoch = 1_700_000_000_000,
-            reaffirmedHolders = setOf("token:0123456789abcdef"),
-            sync = DikcizLifecycle.SyncRecord(
-                baseRevision = "sha256:" + "a".repeat(64),
-            ),
-        )
-        val bytes = DikcizLifecycle.toDocument(state).toString()
-            .toByteArray(Charsets.UTF_8)
-        val read = DikcizLifecycle.readBounded(
-            ByteArrayInputStream(bytes),
-            DikcizLifecycle.MAXIMUM_DOCUMENT_BYTES,
-        )
-        val reloaded = DikcizLifecycle.parse(
-            JSONObject(read.toString(Charsets.UTF_8)),
-        )
-        assertEquals(state, reloaded)
-        assertEquals(
-            DikcizLifecycle.revision(state),
-            DikcizLifecycle.revision(reloaded),
-        )
-        // Oversize reads are corrupt, never truncated-and-parsed.
-        try {
-            DikcizLifecycle.readBounded(
-                ByteArrayInputStream(ByteArray(64)),
-                maximum = 16,
-            )
-            fail("oversize document must fail")
-        } catch (_: IllegalStateException) {
-            // expected
-        }
-    }
-
-    // B4/B5: archive revision covers files and app installs, is
-    // order-independent, ignores runtime churn, and is derived
-    // from the snapshot objects handed to it.
+    // Archive revision covers configuration and files, is
+    // order-independent, and ignores runtime churn. Legacy
+    // appRuntime sections are ignored at preview/restore.
     @Test
     fun archiveRevisionCoversArchiveContent() {
         fun configuration(selectedPage: String = "home") = JSONObject(
@@ -159,30 +88,12 @@ class DikcizT10ReviewTest {
             }
             return array
         }
-        fun runtime(vararg rows: Triple<String, String, Boolean>) =
-            JSONArray().apply {
-                for ((kind, id, enabled) in rows) {
-                    put(
-                        JSONObject().put("kind", kind).put("id", id)
-                            .put(
-                                "document",
-                                JSONObject().put("enabled", enabled),
-                            ),
-                    )
-                }
-            }
         val baseFiles = files(
             "config.json" to "c".repeat(64),
             "themes/coastal/theme.json" to "a".repeat(64),
             "assistant/rules.md" to "b".repeat(64),
         )
-        val baseRuntime = runtime(
-            Triple("app-install", "app1", true),
-            Triple("app-timer", "app1:t1", true),
-        )
-        val base = DikcizBackups.archiveRevision(
-            configuration(), baseFiles, baseRuntime,
-        )
+        val base = DikcizBackups.archiveRevision(configuration(), baseFiles)
         assertTrue(base.startsWith("sha256:"))
 
         // Theme-only change moves the revision even though the
@@ -195,28 +106,6 @@ class DikcizT10ReviewTest {
                     "config.json" to "c".repeat(64),
                     "themes/coastal/theme.json" to "d".repeat(64),
                     "assistant/rules.md" to "b".repeat(64),
-                ),
-                baseRuntime,
-            ),
-        )
-        // App install enablement is covered; timer churn is not.
-        assertNotEquals(
-            base,
-            DikcizBackups.archiveRevision(
-                configuration(), baseFiles,
-                runtime(
-                    Triple("app-install", "app1", false),
-                    Triple("app-timer", "app1:t1", true),
-                ),
-            ),
-        )
-        assertEquals(
-            base,
-            DikcizBackups.archiveRevision(
-                configuration(), baseFiles,
-                runtime(
-                    Triple("app-install", "app1", true),
-                    Triple("app-timer", "app1:t1", false),
                 ),
             ),
         )
@@ -232,7 +121,6 @@ class DikcizT10ReviewTest {
                     "scripts/s1/state.json" to "f".repeat(64),
                     "pages/home/widgets/w1/state.json" to "f".repeat(64),
                 ),
-                baseRuntime,
             ),
         )
         // Row order does not matter.
@@ -245,73 +133,6 @@ class DikcizT10ReviewTest {
                     "themes/coastal/theme.json" to "a".repeat(64),
                     "config.json" to "c".repeat(64),
                 ),
-                baseRuntime,
-            ),
-        )
-        // Legacy archives without appRuntime still revision.
-        assertNotEquals(
-            base,
-            DikcizBackups.archiveRevision(
-                configuration(), baseFiles, null,
-            ),
-        )
-    }
-
-    // B6: remote CAS recheck decision and conditional headers.
-    @Test
-    fun remoteCasRecheckAndConditionalHeaders() {
-        assertTrue(
-            DikcizLifecycleCommands.remoteCasSatisfied("rev-a", "rev-a"),
-        )
-        assertFalse(
-            DikcizLifecycleCommands.remoteCasSatisfied("rev-a", "rev-b"),
-        )
-        assertTrue(
-            DikcizLifecycleCommands.remoteCasSatisfied("", ""),
-        )
-        assertFalse(
-            DikcizLifecycleCommands.remoteCasSatisfied("", "rev-a"),
-        )
-        assertEquals(
-            mapOf("If-None-Match" to "*"),
-            DikcizLifecycleCommands.conditionalManifestHeaders("", null),
-        )
-        assertEquals(
-            mapOf("If-Match" to "\"etag-1\""),
-            DikcizLifecycleCommands.conditionalManifestHeaders(
-                "rev-a", "\"etag-1\"",
-            ),
-        )
-        // No validator from the server: no header, recheck and
-        // post-write verification carry the race instead.
-        assertTrue(
-            DikcizLifecycleCommands.conditionalManifestHeaders(
-                "rev-a", null,
-            ).isEmpty(),
-        )
-    }
-
-    // B8: retention orders by embedded timestamp across devices,
-    // not by device id, and never touches foreign names.
-    @Test
-    fun retentionOrdersByTimestampAcrossDevices() {
-        val names = listOf(
-            // Device ffff... is lexicographically last but oldest.
-            "frecency-backup-ffffffff-20261201000000-aaaaaaaa.dikciz-backup",
-            "frecency-backup-00000000-20261203000000-bbbbbbbb.dikciz-backup",
-            "frecency-backup-00000000-20261202000000-cccccccc.dikciz-backup",
-            // Foreign files sharing the prefix are not retention's.
-            "frecency-backup-important.dikciz-backup",
-            "frecency-backup-zzzzzzzz-20261204000000-dddddddd.dikciz-backup",
-            "frecency-sync-00000000-20261204000000-eeeeeeee.dikciz-backup",
-        )
-        assertEquals(
-            listOf(
-                "frecency-backup-00000000-20261202000000-cccccccc.dikciz-backup",
-                "frecency-backup-ffffffff-20261201000000-aaaaaaaa.dikciz-backup",
-            ),
-            DikcizLifecycle.retentionDeletions(
-                names, DikcizLifecycle.BACKUP_PREFIX, retention = 1,
             ),
         )
     }

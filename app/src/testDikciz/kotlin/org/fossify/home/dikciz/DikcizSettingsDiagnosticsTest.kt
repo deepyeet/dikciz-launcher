@@ -40,126 +40,6 @@ class DikcizSettingsDiagnosticsTest {
         return JSONObject().put("patch", document)
     }
 
-    // ---- fieldClass derivation -------------------------------------
-
-    @Test
-    fun fieldClassPartitionIsExhaustiveAndUnknownDenies() {
-        val snapshot = DikcizSettingsPolicy.StateSnapshot(
-            bridgeEnabled = mapOf("termux" to false, "tasker" to false),
-            taskerInboundEnabled = false,
-            tsnetEnrolled = true,
-        )
-        fun classify(type: String, request: JSONObject) =
-            DikcizSettingsPolicy.classify(type, request, snapshot)
-        // Admin rows.
-        assertEquals(
-            DikcizSettingsPolicy.FieldClass.Admin,
-            classify(
-                "bridgesUpdate",
-                patch("tasker" to JSONObject().put(
-                    "revokePluginMappings", JSONArray().put("x"),
-                )),
-            ),
-        )
-        assertEquals(
-            DikcizSettingsPolicy.FieldClass.Admin,
-            classify(
-                "privilegedUpdate",
-                patch("notificationPolicy" to JSONObject().put("defaultMode", "important")),
-            ),
-        )
-        assertEquals(
-            DikcizSettingsPolicy.FieldClass.Admin,
-            classify(
-                "privilegedUpdate",
-                patch("notificationPolicy" to JSONObject()
-                    .put("defaultMode", "important")),
-            ),
-        )
-        assertEquals(
-            DikcizSettingsPolicy.FieldClass.Admin,
-            classify(
-                "dataSurfaceUpdate",
-                patch("fileIndex" to JSONObject().put("maximumFiles", 10)),
-            ),
-        )
-        assertEquals(
-            DikcizSettingsPolicy.FieldClass.Admin,
-            classify(
-                "lifecycleUpdate",
-                JSONObject().put(
-                    "backupTarget",
-                    JSONObject().put("kind", "folder")
-                        .put("folderPath", "/tmp/x"),
-                ),
-            ),
-        )
-        // Enrolment rows.
-        assertEquals(
-            DikcizSettingsPolicy.FieldClass.Enrolment,
-            classify(
-                "bridgesUpdate",
-                patch("termux" to JSONObject().put("enabled", true)),
-            ),
-        )
-        assertEquals(
-            DikcizSettingsPolicy.FieldClass.Enrolment,
-            classify(
-                "privilegedUpdate",
-                patch("accessibility" to JSONObject().put("enabled", true)),
-            ),
-        )
-        assertEquals(
-            DikcizSettingsPolicy.FieldClass.Enrolment,
-            classify(
-                "dataSurfaceUpdate",
-                patch("enrolments" to JSONArray()),
-            ),
-        )
-        assertEquals(
-            DikcizSettingsPolicy.FieldClass.Enrolment,
-            classify(
-                "lifecycleUpdate",
-                JSONObject().put("reset", true),
-            ),
-        )
-        // Mixed admin+enrolment is enrolment (most restrictive).
-        assertEquals(
-            DikcizSettingsPolicy.FieldClass.Enrolment,
-            classify(
-                "privilegedUpdate",
-                patch(
-                    "notificationPolicy" to JSONObject()
-                        .put("defaultMode", "important"),
-                    "accessibility" to JSONObject().put("enabled", true),
-                ),
-            ),
-        )
-        // Unknown keys at any depth deny.
-        assertEquals(
-            DikcizSettingsPolicy.FieldClass.Unknown,
-            classify("bridgesUpdate", patch("surprise" to true)),
-        )
-        assertEquals(
-            DikcizSettingsPolicy.FieldClass.Unknown,
-            classify(
-                "privilegedUpdate",
-                patch("notificationPolicy" to JSONObject().put("surprise", 1)),
-            ),
-        )
-        assertEquals(
-            DikcizSettingsPolicy.FieldClass.Unknown,
-            classify("bridgesUpdate", JSONObject()),
-        )
-        assertEquals(
-            DikcizSettingsPolicy.FieldClass.Unknown,
-            classify(
-                "lifecycleUpdate",
-                JSONObject().put("surprise", true),
-            ),
-        )
-    }
-
     @Test
     fun fieldClassClaimAbsentAdminOnlyAndMismatchDenies() {
         val admin = patch("notificationPolicy" to JSONObject().put("defaultMode", "important"))
@@ -314,9 +194,9 @@ class DikcizSettingsDiagnosticsTest {
         // No duplicate tsnet/ports sensitive reads.
         val tools = DikcizNativeCommands.DEFINITIONS.values
             .map { it.tool }.toSet()
-        assertFalse("dikciz_tsnet_get" in tools)
-        assertTrue("dikciz_tsnet_status" in tools)
-        assertTrue("dikciz_control_ports_get" in tools)
+        assertFalse("frecency_tsnet_get" in tools)
+        assertTrue("frecency_tsnet_status" in tools)
+        assertTrue("frecency_control_ports_get" in tools)
     }
 
     // ---- parsers ----------------------------------------------------

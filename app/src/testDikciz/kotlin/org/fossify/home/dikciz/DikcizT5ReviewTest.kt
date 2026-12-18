@@ -82,7 +82,7 @@ class DikcizT5ReviewTest {
     }
 
     private fun rateRule(maxCalls: Int) = rule("rate", "require") {
-        put("commands", JSONArray(listOf("torchControl")))
+        put("commands", JSONArray(listOf("dndSet")))
         put(
             "require",
             JSONObject().put(
@@ -145,10 +145,10 @@ class DikcizT5ReviewTest {
     @Test
     fun rateLastSlotUsableAcrossRechecks() {
         install(rateRule(maxCalls = 1))
-        val request = JSONObject().put("type", "torchControl")
+        val request = JSONObject().put("type", "dndSet")
             .put("requestId", "call-1").put("state", true)
         val target = call(
-            owner(), "torchControl", request,
+            owner(), "dndSet", request,
             executionId = DikcizActorPipeline.newExecutionId(),
         )
         DikcizPolicy.enforce(target, DikcizPolicy.Mode.PRECHECK)
@@ -156,7 +156,7 @@ class DikcizT5ReviewTest {
         DikcizPolicy.enforce(target, DikcizPolicy.Mode.EXECUTE)
         DikcizPolicy.enforce(target, DikcizPolicy.Mode.EXECUTE)
         val distinct = call(
-            owner(), "torchControl",
+            owner(), "dndSet",
             JSONObject(request.toString()).put("requestId", "call-2"),
             executionId = DikcizActorPipeline.newExecutionId(),
         )
@@ -173,7 +173,7 @@ class DikcizT5ReviewTest {
                 .put("state", true)
             DikcizPolicy.evaluate(
                 call(
-                    owner(), "torchControl", request,
+                    owner(), "dndSet", request,
                     executionId = DikcizActorPipeline.newExecutionId(),
                 ),
                 DikcizPolicy.Mode.EXECUTE,
@@ -240,7 +240,7 @@ class DikcizT5ReviewTest {
         DikcizPolicy.resetForTest()
         assertFalse(
             DikcizPolicy.evaluate(
-                call(owner(), "torchControl"), DikcizPolicy.Mode.EXECUTE,
+                call(owner(), "dndSet"), DikcizPolicy.Mode.EXECUTE,
             ).allowed,
         )
         assertFalse(
@@ -271,14 +271,14 @@ class DikcizT5ReviewTest {
         val request = JSONObject().put("requestId", "call-1")
             .put("state", true)
         DikcizPolicy.enforce(
-            call(first, "torchControl", request),
+            call(first, "dndSet", request),
             DikcizPolicy.Mode.EXECUTE,
         )
         // A fresh job id does not reset the origin's budget.
         denied {
             DikcizPolicy.enforce(
                 call(
-                    second, "torchControl",
+                    second, "dndSet",
                     JSONObject(request.toString())
                         .put("requestId", "call-2"),
                 ),
@@ -455,7 +455,7 @@ class DikcizT5ReviewTest {
                 put("when", JSONObject().put("safeMode", true))
             },
             rule("no-torch-unsafe", "deny") {
-                put("commands", JSONArray(listOf("torchControl")))
+                put("commands", JSONArray(listOf("dndSet")))
                 put("when", JSONObject().put("safeMode", false))
             },
         )
@@ -473,7 +473,7 @@ class DikcizT5ReviewTest {
         )
         denied {
             DikcizActorPipeline.requireCommand(
-                owner(), "torchControl",
+                owner(), "dndSet",
                 JSONObject().put("state", true),
             )
         }
@@ -487,7 +487,7 @@ class DikcizT5ReviewTest {
         )
         assertFalse(
             DikcizPolicy.evaluate(
-                call(owner(), "torchControl", safeMode = null),
+                call(owner(), "dndSet", safeMode = null),
                 DikcizPolicy.Mode.PROBE,
             ).allowed,
         )
@@ -495,18 +495,18 @@ class DikcizT5ReviewTest {
 
     // Blocker 8: applied mode/profile target selectors.
     @Test
-    fun appliedModeTargetSelectorNarrowsRule() {
+    fun appliedProfileTargetSelectorNarrowsRule() {
         install(
-            rule("no-work-mode", "deny") {
+            rule("no-work-profile", "deny") {
                 put(
                     "commands",
                     JSONArray(
                         listOf(
                             JSONObject().put(
-                                "type", "contextModeActivate",
+                                "type", "profileSwitch",
                             ).put(
                                 "selectors",
-                                JSONObject().put("modeId", "work"),
+                                JSONObject().put("profileId", "work"),
                             ),
                         ),
                     ),
@@ -515,34 +515,34 @@ class DikcizT5ReviewTest {
         )
         denied {
             DikcizPolicy.requireCommandTarget(
-                DikcizActor.system("contextModes"),
-                "contextModeActivate",
-                JSONObject().put("modeId", "work"),
+                DikcizActor.system("profiles"),
+                "profileSwitch",
+                JSONObject().put("profileId", "work"),
                 safeMode = false,
             )
         }
         // Other modes and deactivation are not narrowed by the rule.
         DikcizPolicy.requireCommandTarget(
-            DikcizActor.system("contextModes"),
-            "contextModeActivate",
-            JSONObject().put("modeId", "home"),
+            DikcizActor.system("profiles"),
+            "profileSwitch",
+            JSONObject().put("profileId", "home"),
             safeMode = false,
         )
         DikcizPolicy.requireCommandTarget(
-            DikcizActor.system("contextModes"),
-            "contextModeActivate",
+            DikcizActor.system("profiles"),
+            "profileSwitch",
             JSONObject(),
             safeMode = false,
         )
         // Automation action binding carries the applied mode.
         val cell = DikcizActionRegistry.cellFor(
-            DikcizLuaAutomationAction.ActivateContextMode("work"),
+            DikcizLuaAutomationAction.SwitchProfile("work"),
         )!!
         assertEquals(
             "work",
             cell.policyRequest(
-                DikcizLuaAutomationAction.ActivateContextMode("work"),
-            ).optString("modeId"),
+                DikcizLuaAutomationAction.SwitchProfile("work"),
+            ).optString("profileId"),
         )
     }
 
@@ -552,27 +552,27 @@ class DikcizT5ReviewTest {
     @Test
     fun pipelineEntryPointSequenceClaimsOnce() {
         install(rateRule(maxCalls = 1))
-        val request = JSONObject().put("type", "torchControl")
+        val request = JSONObject().put("type", "dndSet")
             .put("requestId", "call-1").put("state", true)
         val executionId = DikcizActorPipeline.newExecutionId()
         DikcizActorPipeline.requireCommand(
-            owner(), "torchControl", request,
+            owner(), "dndSet", request,
             recordAudit = false,
             policyMode = DikcizPolicy.Mode.PRECHECK,
             executionId = executionId,
         )
         DikcizActorPipeline.requireCommand(
-            owner(), "torchControl", request, executionId = executionId,
+            owner(), "dndSet", request, executionId = executionId,
         )
         DikcizActorPipeline.requireCommand(
-            owner(), "torchControl", request, executionId = executionId,
+            owner(), "dndSet", request, executionId = executionId,
         )
         DikcizActorPipeline.requireCommand(
-            owner(), "torchControl", request, executionId = executionId,
+            owner(), "dndSet", request, executionId = executionId,
         )
         denied {
             DikcizActorPipeline.requireCommand(
-                owner(), "torchControl",
+                owner(), "dndSet",
                 JSONObject(request.toString()).put("requestId", "call-2"),
                 executionId = DikcizActorPipeline.newExecutionId(),
             )
@@ -587,23 +587,23 @@ class DikcizT5ReviewTest {
     @Test
     fun secondDispatchSameRequestIdClaimsNewRateSlot() {
         install(rateRule(maxCalls = 2))
-        val request = JSONObject().put("type", "torchControl")
+        val request = JSONObject().put("type", "dndSet")
             .put("requestId", "replayed").put("state", true)
         fun dispatch() {
             val executionId = DikcizActorPipeline.newExecutionId()
             DikcizActorPipeline.requireCommand(
-                owner(), "torchControl", request,
+                owner(), "dndSet", request,
                 recordAudit = false,
                 policyMode = DikcizPolicy.Mode.PRECHECK,
                 executionId = executionId,
             )
             DikcizActorPipeline.requireCommand(
-                owner(), "torchControl", request,
+                owner(), "dndSet", request,
                 executionId = executionId,
             )
             // Handler re-check of the same dispatch recognises it.
             DikcizActorPipeline.requireCommand(
-                owner(), "torchControl", request,
+                owner(), "dndSet", request,
                 executionId = executionId,
             )
         }
@@ -646,32 +646,32 @@ class DikcizT5ReviewTest {
     @Test
     fun auditFrameThreadsExecutionIdentityToRechecks() {
         install(rateRule(maxCalls = 1))
-        val request = JSONObject().put("type", "torchControl")
+        val request = JSONObject().put("type", "dndSet")
             .put("requestId", "replayed").put("state", true)
-        val firstFrame = DikcizAuditContext.Frame("activity-1", "torchControl")
+        val firstFrame = DikcizAuditContext.Frame("activity-1", "dndSet")
         DikcizAuditContext.withFrame(firstFrame) {
             assertEquals(
                 firstFrame.executionId,
-                DikcizAuditContext.executionIdFor("torchControl"),
+                DikcizAuditContext.executionIdFor("dndSet"),
             )
             // Inner checks for other types never ride the frame.
             assertEquals(
                 null, DikcizAuditContext.executionIdFor("smsSend"),
             )
             DikcizActorPipeline.requireCommand(
-                owner(), "torchControl", request,
+                owner(), "dndSet", request,
             )
             DikcizActorPipeline.requireCommand(
-                owner(), "torchControl", request,
+                owner(), "dndSet", request,
             )
         }
         val secondFrame =
-            DikcizAuditContext.Frame("activity-2", "torchControl")
+            DikcizAuditContext.Frame("activity-2", "dndSet")
         assertFalse(firstFrame.executionId == secondFrame.executionId)
         DikcizAuditContext.withFrame(secondFrame) {
             denied {
                 DikcizActorPipeline.requireCommand(
-                    owner(), "torchControl", request,
+                    owner(), "dndSet", request,
                 )
             }
         }
@@ -681,11 +681,11 @@ class DikcizT5ReviewTest {
     // preserve it across copy() (dispatch/handler threading).
     @Test
     fun commandExecutionIdentityFreshPerDispatchPreservedOnCopy() {
-        val request = JSONObject().put("type", "torchControl")
+        val request = JSONObject().put("type", "dndSet")
             .put("requestId", "replayed").put("state", true)
-        val first = DikcizAutomationCommand("torchControl", request)
+        val first = DikcizAutomationCommand("dndSet", request)
         val second = DikcizAutomationCommand(
-            "torchControl", JSONObject(request.toString()),
+            "dndSet", JSONObject(request.toString()),
         )
         assertFalse(first.executionId == second.executionId)
         assertFalse(first.executionId == "replayed")

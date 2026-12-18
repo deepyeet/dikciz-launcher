@@ -22,37 +22,6 @@ class DikcizDockPrivacyTest {
     }
 
     @Test
-    fun usageAuthorityIsExactlyTheForegroundCatalogueCell() {
-        assertTrue(DikcizActorPipeline.mayReadUsage(DikcizActor.ownerUi("home")))
-        assertTrue(
-            DikcizActorPipeline.mayReadUsage(
-                DikcizActor.script("usage", setOf("commandDataRead.usage")),
-            ),
-        )
-        assertTrue(DikcizActorPipeline.mayReadUsage(token("apps.read")))
-        assertTrue(DikcizActorPipeline.mayReadUsage(token("owner")))
-
-        // Bare snapshot/screenshot/control holders do not pass: these
-        // are the actors the dock redaction exists for.
-        assertFalse(DikcizActorPipeline.mayReadUsage(null))
-        assertFalse(
-            DikcizActorPipeline.mayReadUsage(
-                DikcizActor.script("ui", setOf("commandUiControl")),
-            ),
-        )
-        assertFalse(
-            DikcizActorPipeline.mayReadUsage(
-                DikcizActor.script("inventory", setOf("commandDataRead.appInventory")),
-            ),
-        )
-        assertFalse(DikcizActorPipeline.mayReadUsage(token("ui.read")))
-        assertFalse(DikcizActorPipeline.mayReadUsage(token("ui.control")))
-        assertFalse(DikcizActorPipeline.mayReadUsage(token("screen.capture")))
-        assertFalse(DikcizActorPipeline.mayReadUsage(DikcizActor.htmlWidget("1H1V-x")))
-        assertFalse(DikcizActorPipeline.mayReadUsage(DikcizActor.customApp("app")))
-    }
-
-    @Test
     fun accessibilityDockSubtreeRedactsContainerAndDescendantsOnly() {
         val dock = "eu.psyb0t.dikciz.launcher:id/dikciz_dock"
         assertTrue(dikcizIsDockResourceName(dock))

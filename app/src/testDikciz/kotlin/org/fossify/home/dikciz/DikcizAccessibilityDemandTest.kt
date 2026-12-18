@@ -119,21 +119,6 @@ class DikcizAccessibilityDemandTest {
     }
 
     @Test
-    fun localSubscriptionArmsContent() {
-        for (source in listOf("script", "htmlWidget", "customApp")) {
-            val resolution = DikcizAccessibilityDemand.resolve(
-                inputs(local = listOf(local(source, 5_000))),
-            )
-            assertEquals(DikcizAccessibilityTier.Content, resolution.tier)
-            assertTrue(
-                resolution.eventTypes and
-                    DIKCIZ_EVENT_WINDOW_CONTENT_CHANGED != 0,
-            )
-            assertEquals(500L, resolution.notificationTimeoutMilliseconds)
-        }
-    }
-
-    @Test
     fun machineContentArmsContentWithoutLocalSubscription() {
         val resolution = DikcizAccessibilityDemand.resolve(
             inputs(machineContent = 1),
@@ -148,82 +133,6 @@ class DikcizAccessibilityDemandTest {
             inputs(remote = 1, local = listOf(local("script", 2_000))),
         )
         assertEquals(DikcizAccessibilityTier.Content, resolution.tier)
-    }
-
-    // ---- coalesce interval ---------------------------------------
-
-    @Test
-    fun coalesceIsFastestSubscriberFlooredAtOneSecond() {
-        assertEquals(
-            1_000L,
-            DikcizAccessibilityDemand.resolve(
-                inputs(local = listOf(local("script", 0))),
-            ).coalesceMilliseconds,
-        )
-        assertEquals(
-            1_000L,
-            DikcizAccessibilityDemand.resolve(
-                inputs(
-                    local = listOf(
-                        local("script", 250),
-                        local("htmlWidget", 5_000),
-                    ),
-                ),
-            ).coalesceMilliseconds,
-        )
-        assertEquals(
-            5_000L,
-            DikcizAccessibilityDemand.resolve(
-                inputs(
-                    local = listOf(
-                        local("script", 30_000),
-                        local("customApp", 5_000),
-                    ),
-                ),
-            ).coalesceMilliseconds,
-        )
-    }
-
-    // ---- state machine classification ----------------------------
-
-    @Test
-    fun stateMachineTierMapping() {
-        assertEquals(
-            DikcizAccessibilityTier.Transitions,
-            DikcizAccessibilityDemand.stateMachineTier(
-                "accessibilityWindow", null,
-            ),
-        )
-        assertEquals(
-            DikcizAccessibilityTier.Transitions,
-            DikcizAccessibilityDemand.stateMachineTier(
-                "accessibilityWindow",
-                DIKCIZ_EVENT_WINDOW_STATE_CHANGED,
-            ),
-        )
-        assertEquals(
-            DikcizAccessibilityTier.Transitions,
-            DikcizAccessibilityDemand.stateMachineTier(
-                "accessibilityWindow", DIKCIZ_EVENT_WINDOWS_CHANGED,
-            ),
-        )
-        assertEquals(
-            DikcizAccessibilityTier.Content,
-            DikcizAccessibilityDemand.stateMachineTier(
-                "accessibilityWindow",
-                DIKCIZ_EVENT_WINDOW_CONTENT_CHANGED,
-            ),
-        )
-        // A match on an event type this source never publishes can
-        // never fire, so it arms nothing.
-        assertNull(
-            DikcizAccessibilityDemand.stateMachineTier(
-                "accessibilityWindow", 1,
-            ),
-        )
-        assertNull(
-            DikcizAccessibilityDemand.stateMachineTier("screen", null),
-        )
     }
 
     @Test

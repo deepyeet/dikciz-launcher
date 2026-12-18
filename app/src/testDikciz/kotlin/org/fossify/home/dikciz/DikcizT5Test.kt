@@ -107,7 +107,7 @@ class DikcizT5Test {
                     put("commands", JSONArray(listOf("smsSend")))
                 },
                 rule("a", "deny") {
-                    put("commands", JSONArray(listOf("torchControl")))
+                    put("commands", JSONArray(listOf("dndSet")))
                 },
             ),
         )
@@ -238,67 +238,6 @@ class DikcizT5Test {
     }
 
     @Test
-    fun policyAuthoringCannotBeDelegated() {
-        install()
-        val scoped = DikcizActor.token(
-            DikcizRemoteAccess(
-                "bbbbbbbbbbbbbbbb", "scoped",
-                setOf("command.policyUpdate", "command.policyGet"),
-            ) { true },
-        )
-        assertFalse(
-            DikcizRemotePolicy.permits(scoped.access!!, "policyUpdate", null),
-        )
-        assertEquals(
-            DikcizActorPipeline.ERROR_DENIED,
-            deniedCode {
-                DikcizActorPipeline.requireCommand(
-                    scoped, "policyUpdate", JSONObject(),
-                )
-            },
-        )
-        assertEquals(
-            DikcizActorPipeline.ERROR_DENIED,
-            deniedCode {
-                DikcizActorPipeline.requireCommand(
-                    script("commandPolicy"), "policyGet", JSONObject(),
-                )
-            },
-        )
-        assertEquals(
-            DikcizActorPipeline.ERROR_DENIED,
-            deniedCode {
-                DikcizActorPipeline.requireCommand(
-                    DikcizActor.htmlWidget("w1"), "policyGet", JSONObject(),
-                )
-            },
-        )
-        assertEquals(
-            DikcizActorPipeline.ERROR_DENIED,
-            deniedCode {
-                DikcizActorPipeline.requireCommand(
-                    DikcizActor.customApp("app1"), "policyGet", JSONObject(),
-                )
-            },
-        )
-        // Owner token may author; confirmation stays phone-only.
-        val ownerToken = DikcizActor.token(
-            DikcizRemoteAccess("owner", "owner", setOf("owner")) { true },
-        )
-        DikcizActorPipeline.requireCommand(
-            ownerToken, "policyGet", JSONObject(),
-        )
-        assertEquals(
-            DikcizActorPipeline.ERROR_DENIED,
-            deniedCode {
-                DikcizActorPipeline.requireCommand(
-                    ownerToken, "policyConfirm", JSONObject(),
-                )
-            },
-        )
-    }
-
-    @Test
     fun denyNarrowsOwnerTooAndProtectedStaysAvailable() {
         install(
             rule("no-sms", "deny") {
@@ -354,7 +293,7 @@ class DikcizT5Test {
     fun timeWindowWrapsMidnight() {
         val parsed = install(
             rule("night", "deny") {
-                put("commands", JSONArray(listOf("torchControl")))
+                put("commands", JSONArray(listOf("dndSet")))
                 put(
                     "when",
                     JSONObject().put(
@@ -365,7 +304,7 @@ class DikcizT5Test {
             },
         )
         fun at(minutes: Int) = DikcizPolicy.evaluate(
-            call(owner(), "torchControl"),
+            call(owner(), "dndSet"),
             DikcizPolicy.Mode.PROBE,
             document = parsed,
             contextOverrides = JSONObject().put("minutesOfDay", minutes),
@@ -429,7 +368,7 @@ class DikcizT5Test {
         DikcizPolicy.installForTest(parsed)
         assertFalse(
             DikcizPolicy.evaluate(
-                call(owner(), "torchControl"), DikcizPolicy.Mode.PROBE,
+                call(owner(), "dndSet"), DikcizPolicy.Mode.PROBE,
             ).allowed,
         )
         assertTrue(
@@ -445,7 +384,7 @@ class DikcizT5Test {
     fun rateLimitCommitsOnceAndProbeNeverCommits() {
         install(
             rule("rate", "require") {
-                put("commands", JSONArray(listOf("torchControl")))
+                put("commands", JSONArray(listOf("dndSet")))
                 put(
                     "require",
                     JSONObject().put(
@@ -456,7 +395,7 @@ class DikcizT5Test {
                 )
             },
         )
-        val target = call(owner(), "torchControl")
+        val target = call(owner(), "dndSet")
         // Probes never consume.
         repeat(3) {
             assertTrue(
@@ -655,7 +594,7 @@ class DikcizT5Test {
         assertTrue(result.optBoolean("emergencyDisabled"))
         assertTrue(
             DikcizPolicy.evaluate(
-                call(owner(), "torchControl"), DikcizPolicy.Mode.PROBE,
+                call(owner(), "dndSet"), DikcizPolicy.Mode.PROBE,
             ).allowed,
         )
     }

@@ -194,7 +194,6 @@ class DikcizChromeTest {
         val widget = DikcizWidgetOrigin.host(DikcizWidgetOriginKind.Widget, "clock")
         assertEquals(widget, DikcizWidgetOrigin.host(DikcizWidgetOriginKind.Widget, "clock"))
         assertNotEquals(widget, DikcizWidgetOrigin.host(DikcizWidgetOriginKind.Widget, "weather"))
-        assertNotEquals(widget, DikcizWidgetOrigin.host(DikcizWidgetOriginKind.CustomApp, "clock"))
         assertNotEquals(widget, DikcizWidgetOrigin.host(DikcizWidgetOriginKind.Preview, "clock"))
         assertTrue(widget.endsWith(".invalid"))
         assertTrue(

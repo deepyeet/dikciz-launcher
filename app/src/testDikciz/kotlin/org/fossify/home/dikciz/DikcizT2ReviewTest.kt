@@ -421,20 +421,6 @@ class DikcizT2ReviewTest {
         )
     }
 
-    // --- Blocker 3: presence on every input path -----------------------
-
-    @Test
-    fun presenceGateCoversAccessibilityInputPaths() {
-        for (type in listOf(
-            "tap", "longPress", "setText", "scrollBy", "scrollTo",
-            "accessibilityAction", "accessibilityGesture",
-            "accessibilityGlobalAction",
-        )) {
-            assertTrue(type, type in DikcizPresence.INPUT_INJECTION_TYPES)
-        }
-        assertFalse("snapshot" in DikcizPresence.INPUT_INJECTION_TYPES)
-    }
-
     // --- Blocker 4: anti-spam stamps -----------------------------------
 
     @Test
