@@ -18898,9 +18898,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         dialog: AlertDialog,
         hiddenPackage: String? = null,
         policyDialog: Boolean = false,
+        settingsBack: SettingsBack = SettingsBack.Clear,
         onShown: () -> Unit = {},
         onDismiss: () -> Unit = {},
-        settingsBack: SettingsBack = SettingsBack.Clear,
     ) {
         suppressSettingsBackClear = true
         activeDialog?.dismiss()
