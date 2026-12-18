@@ -17969,8 +17969,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             setTextIsSelectable(true)
         }
-        lateinit var copyButton: Button
-        lateinit var shareButton: Button
+        var copyButton: Button? = null
+        var shareButton: Button? = null
         val form = createPanelColumn().apply {
             addView(summary)
         }
@@ -17982,8 +17982,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             // Clear first: copy/share during refresh (or after a
             // failure) must never emit the previous bundle.
             bundleJson = null
-            if (::copyButton.isInitialized) copyButton.isEnabled = false
-            if (::shareButton.isInitialized) shareButton.isEnabled = false
+            copyButton?.isEnabled = false
+            shareButton?.isEnabled = false
             summary.text = getString(R.string.dikciz_diagnostics_loading)
             summary.contentDescription = summary.text
             Thread {
@@ -18005,8 +18005,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         )
                     }
                     summary.contentDescription = summary.text
-                    copyButton.isEnabled = bundleJson != null
-                    shareButton.isEnabled = bundleJson != null
+                    copyButton?.isEnabled = bundleJson != null
+                    shareButton?.isEnabled = bundleJson != null
                     publishAutomationUIRendered()
                 }
             }.start()
@@ -18048,7 +18048,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             registerAutomationView("diagnostics:copy", this)
         }
-        form.addView(copyButton)
+        form.addView(copyButton!!)
         shareButton = Button(this).apply {
             isEnabled = false
             text = getString(R.string.dikciz_diagnostics_share)
@@ -18069,7 +18069,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             registerAutomationView("diagnostics:share", this)
         }
-        form.addView(shareButton)
+        form.addView(shareButton!!)
         registerAutomationView("diagnostics:summary", summary)
         dialog = panelDialogBuilder()
             .setTitle(R.string.dikciz_diagnostics_title)

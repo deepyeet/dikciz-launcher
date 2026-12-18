@@ -153,7 +153,7 @@ internal class DikcizLogger(
                 event = event,
                 fields = fields,
                 retentionDays = current.retentionDays,
-                maxTotalBytes = current.maxTotalBytes,
+                maxTotalBytes = current.maxTotalBytes.toLong(),
             )
             writeToLogcat(level, event)
             writerFor(logDirectory).enqueue(record)
