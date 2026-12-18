@@ -16072,11 +16072,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         // deliberate automation taps are not
                         // the finger this protects.
                         val actor = DikcizActorContext.current()
-                        val ownerFinger = actor == null ||
-                            actor.effective.kind ==
-                            DikcizActorKind.OwnerUi ||
-                            actor.effective.kind ==
-                            DikcizActorKind.Gesture
+                        val ownerFinger =
+                            when (actor?.effective?.kind) {
+                                null, DikcizActorKind.OwnerUi,
+                                DikcizActorKind.Gesture -> true
+                                else -> false
+                            }
                         val component = ComponentName
                             .unflattenFromString(entry.key)
                         if (component != null &&

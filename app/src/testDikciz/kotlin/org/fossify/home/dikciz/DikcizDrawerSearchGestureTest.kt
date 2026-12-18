@@ -19,13 +19,15 @@ class DikcizDrawerSearchGestureTest {
     fun geminiVariantsMatchAsSubsequences() {
         for (query in listOf(
             "gem", "gmi", "gmn", "gemini", "emi", "gii", "g",
+            // 0.58 typo tolerance: one extra letter still matches.
+            "geminii",
         )) {
             assertNotNull(
                 "$query should match Gemini",
                 DikcizFuzzySearch.score(query, "Gemini"),
             )
         }
-        for (query in listOf("xyz", "gemx", "img", "geminii")) {
+        for (query in listOf("xyz", "gemx", "img")) {
             assertNull(
                 "$query should not match Gemini",
                 DikcizFuzzySearch.score(query, "Gemini"),

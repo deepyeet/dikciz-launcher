@@ -218,6 +218,9 @@ class DikcizSecurityRegistryTest {
             // 0.52.0: weather projection; manual city only, no
             // location data, same per-widget consent.
             "DATA_READ.projectionWeather",
+            // 0.57: muse-status widget projection; same per-widget
+            // consent, notification count policy-filtered.
+            "DATA_READ.projectionMuse",
         )
         const val INTENT_VIEW_CELL =
             "intent[action=android.intent.action.VIEW,intentType=activity]"
