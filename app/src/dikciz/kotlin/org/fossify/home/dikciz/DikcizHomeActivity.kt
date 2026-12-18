@@ -257,6 +257,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private var lastControlPlaneHealAtElapsed = 0L
     private var isActivityStarted = false
     private var isActivityResumed = false
+    // Home-return diagnostics: how long the surface was stopped,
+    // and what memory pressure it saw meanwhile. Logged with the
+    // first frame after onStart so a flashing/empty return can be
+    // attributed (trim, slow first frame) instead of guessed at.
+    private var lastStoppedElapsedMilliseconds = 0L
+    private var trimCountSinceStop = 0
+    private var maxTrimLevelSinceStop = 0
     private var controlPlaneStartAttemptsRemaining = CONTROL_PLANE_START_ATTEMPTS
     // T10 self-healing: heal timestamps for the crash-loop guard,
     // network callback for configured-address rebind, degraded latch.
@@ -536,27 +543,159 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         if (homeConfiguration == null && isLauncherHomeIntent()) {
             hasPendingDefaultHomePageSelection = true
         }
+        val startElapsedMilliseconds = SystemClock.elapsedRealtime()
+        reselectHomePageSynchronously()
         reloadConfiguration(true, isLifecycleReload = true)
         refreshDock()
-        startLauncherServicesIfReady()
-        if (!isSafeMode) {
-            try { DikcizCustomApps.resumeAsync(applicationContext); DikcizJourneys.resume(applicationContext) }
-            catch (exception: DikcizAutomationRequestException) {
-                dikcizLogger.warn("journey_resume_rejected", mapOf("code" to exception.code))
-            }
-        }
+        startLauncherServicesAfterFirstFrame(resumePrograms = true)
+        logHomeReturnFirstFrame(startElapsedMilliseconds)
         openRequestedDeviceAccessSetup()
         openRequestedPolicyConfirmation()
         openRequestedShortcutSurface()
+    }
+
+    /**
+     * A Home intent reselects the home page. Doing that through the
+     * asynchronous configuration reload showed the previously
+     * selected page first, then swapped (with the page-slide
+     * animation) once the fingerprint scan and full load landed:
+     * the return-home flash. When the surface is already rendered,
+     * reselect synchronously and without animation before the
+     * first frame; persistence rides the existing async page-save
+     * path, which also defers the lifecycle reload until it lands.
+     * Cold start (nothing rendered yet) keeps the pending flag for
+     * the initial load.
+     */
+    private fun reselectHomePageSynchronously() {
+        if (!hasPendingDefaultHomePageSelection || isSafeMode) return
+        val configuration = homeConfiguration ?: return
+        if (renderedHomeConfiguration == null) return
+        if (configuration.selectedPageID == configuration.homePageID) {
+            hasPendingDefaultHomePageSelection = false
+            return
+        }
+        if (activeWidgetEdit != null || activeWidgetMove != null ||
+            activeWidgetResize != null || isWidgetDropPending ||
+            pendingWidgetMove != null
+        ) {
+            return
+        }
+        hasPendingDefaultHomePageSelection = false
+        updatePageSelection(animateTransition = false) { current ->
+            current.copy(selectedPageID = current.homePageID)
+        }
+    }
+
+    /**
+     * Service starts (control listeners, widget host listening,
+     * file observers, custom-app/journey resume) compete with the
+     * first frame after onStart: binder calls and observer setup
+     * on the main thread delayed it, leaving the transparent
+     * window showing empty wallpaper. The retained surface draws
+     * first; services start on the next animation frame. Every
+     * start here is idempotent, and a stop before the frame just
+     * defers to the next start.
+     */
+    private fun startLauncherServicesAfterFirstFrame(
+        resumePrograms: Boolean = false,
+    ) {
+        window.decorView.postOnAnimation {
+            if (!isActivityStarted || isFinishing || isDestroyed) {
+                return@postOnAnimation
+            }
+            startLauncherServicesIfReady()
+            if (resumePrograms && !isSafeMode) {
+                try {
+                    DikcizCustomApps.resumeAsync(applicationContext)
+                    DikcizJourneys.resume(applicationContext)
+                } catch (exception: DikcizAutomationRequestException) {
+                    dikcizLogger.warn(
+                        "journey_resume_rejected",
+                        mapOf("code" to exception.code),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun logHomeReturnFirstFrame(startElapsedMilliseconds: Long) {
+        val stoppedElapsedMilliseconds = lastStoppedElapsedMilliseconds
+        if (stoppedElapsedMilliseconds <= 0L) return
+        lastStoppedElapsedMilliseconds = 0L
+        val trimCount = trimCountSinceStop
+        val maxTrimLevel = maxTrimLevelSinceStop
+        trimCountSinceStop = 0
+        maxTrimLevelSinceStop = 0
+        window.decorView.postOnAnimation {
+            if (isFinishing || isDestroyed) return@postOnAnimation
+            dikcizLogger.info(
+                EVENT_HOME_RETURN_FIRST_FRAME,
+                mapOf(
+                    FIELD_STOPPED_MILLISECONDS to
+                        startElapsedMilliseconds - stoppedElapsedMilliseconds,
+                    FIELD_START_TO_FRAME_MILLISECONDS to
+                        SystemClock.elapsedRealtime() - startElapsedMilliseconds,
+                    FIELD_TRIM_COUNT_SINCE_STOP to trimCount,
+                    FIELD_MAX_TRIM_LEVEL_SINCE_STOP to maxTrimLevel,
+                    FIELD_SELECTED_IS_HOME to
+                        (homeConfiguration?.let {
+                            it.selectedPageID == it.homePageID
+                        } ?: false),
+                ),
+            )
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        trimCountSinceStop += 1
+        if (level > maxTrimLevelSinceStop) maxTrimLevelSinceStop = level
+        val action = dikcizTrimAction(level)
+        val fields = mapOf(
+            FIELD_TRIM_LEVEL to level,
+            FIELD_TRIM_ACTION to action.name,
+            FIELD_ACTIVITY_STARTED to isActivityStarted,
+        )
+        // UI_HIDDEN fires on every backgrounding; keep it at debug
+        // so the info log stays a pressure signal, not a heartbeat.
+        if (level <= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            dikcizLogger.debug(EVENT_TRIM_MEMORY, fields)
+        } else {
+            dikcizLogger.info(EVENT_TRIM_MEMORY, fields)
+        }
+        if (action != DikcizTrimAction.TrimRetainedNeighbors) return
+        if (activeWidgetEdit != null || activeWidgetMove != null ||
+            activeWidgetResize != null || isWidgetDropPending ||
+            pendingWidgetMove != null
+        ) {
+            return
+        }
+        // Free retained neighbors, never the visible page: its
+        // canvas, WebViews and icon bitmaps are the frame the user
+        // returns to. Neighbor pages rebuild on next selection.
+        val selectedPageID = homeConfiguration?.selectedPageID
+        cachedPageCanvases.keys.toList()
+            .filter { pageID ->
+                pageID != selectedPageID &&
+                    cachedPageCanvases[pageID] !== widgetContainer
+            }
+            .forEach { pageID ->
+                cachedPageAutomationViews.remove(pageID)
+                cachedPageModels.remove(pageID)
+                cachedPageCanvases.remove(pageID)?.let(pageCanvasHost::removeView)
+            }
+        appIconCache.trimToHalf()
     }
 
     override fun onResume() {
         super.onResume()
         isActivityResumed = true
         mainHandler.post { showPendingPermissionRequest() }
-        // Context-mode trigger fallback evaluation on return home.
-        mainHandler.post {
-            if (!isFinishing && !isDestroyed) {
+        // Context-mode trigger fallback evaluation on return home,
+        // after the first frame: its snapshot reads compete with
+        // that frame on the main thread.
+        window.decorView.postOnAnimation {
+            if (isActivityResumed && !isFinishing && !isDestroyed) {
                 runCatching { evaluateContextModes("resume") }
             }
         }
@@ -586,9 +725,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             openRequestedPolicyConfirmation()
             return
         }
+        reselectHomePageSynchronously()
         reloadConfiguration(true, isLifecycleReload = true)
         refreshDock()
-        startLauncherServicesIfReady()
+        if (isActivityStarted) {
+            startLauncherServicesAfterFirstFrame()
+        }
         openRequestedDeviceAccessSetup()
         openRequestedPolicyConfirmation()
         openRequestedShortcutSurface()
@@ -2585,6 +2727,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     override fun onStop() {
         isActivityStarted = false
+        lastStoppedElapsedMilliseconds = SystemClock.elapsedRealtime()
+        trimCountSinceStop = 0
+        maxTrimLevelSinceStop = 0
         mainHandler.removeCallbacks(cacheNeighborPageRunnable)
         DikcizClipboardMonitor.stop()
         appWidgetHost.stopListening()
@@ -3768,7 +3913,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     hasDeferredConfigurationReload = false
                     scheduleConfigurationReload()
                 }
-                if (isActivityStarted) startLauncherServicesIfReady()
+                if (isActivityStarted) startLauncherServicesAfterFirstFrame()
             }
         }
     }
@@ -4349,6 +4494,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun showCachedPage(
         configuration: HomeConfiguration,
         selectedPage: HomePage,
+        animateTransition: Boolean = true,
     ) {
         activeDialog?.dismiss()
         activeDialog = null
@@ -4372,7 +4518,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val destinationWasVisible = pageCanvas.visibility == View.VISIBLE
         val destinationTranslationX = pageCanvas.translationX
         val destinationTranslationY = pageCanvas.translationY
-        val animateTransition = previousCanvas !== pageCanvas && previousPage != null && previousCanvas.width > 0
+        val animateTransition = animateTransition &&
+            previousCanvas !== pageCanvas && previousPage != null &&
+            previousCanvas.width > 0
         cachedPageCanvases.values.forEach { canvas ->
             canvas.animate().cancel()
             canvas.translationX = 0f
@@ -13460,6 +13608,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun updatePageSelection(
+        animateTransition: Boolean = true,
         transform: (HomeConfiguration) -> HomeConfiguration,
     ): Boolean {
         if (isSafeMode) {
@@ -13478,7 +13627,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             updatedConfiguration.selectedPageID, updatedConfiguration.homePageID,
         )
         val selectedPage = updatedConfiguration.selectedPage() ?: return false
-        showCachedPage(updatedConfiguration, selectedPage)
+        showCachedPage(updatedConfiguration, selectedPage, animateTransition)
         scheduleNeighborPageCache()
         val revision = ++pageSelectionSaveRevision
         pendingPageSelectionSaves++
@@ -14583,6 +14732,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         } ?: return null
         val application = DikcizLaunchableApp(label = label, component = component)
         return DikcizDockView.Entry(
+            key = component.flattenToString(),
             label = label,
             icon = appIconCache.icon(
                 component,
@@ -21227,6 +21377,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val EVENT_ACTIVITY_CREATED = "activity_created"
         const val EVENT_ACTIVITY_STARTED = "activity_started"
         const val EVENT_ACTIVITY_STOPPED = "activity_stopped"
+        const val EVENT_HOME_RETURN_FIRST_FRAME = "home_return_first_frame"
+        const val EVENT_TRIM_MEMORY = "trim_memory"
         const val EVENT_DEVICE_ACCESS_REQUEST_STARTED = "device_access_request_started"
         const val EVENT_DEVICE_ACCESS_REQUEST_UNAVAILABLE = "device_access_request_unavailable"
         const val EVENT_DEVICE_ACCESS_SETUP_OPENED = "device_access_setup_opened"
@@ -21456,6 +21608,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val FIELD_TEXT = "text"
         const val FIELD_SCRIPT_LOG_RECORD_COUNT = "script_log_record_count"
         const val FIELD_SAFE_MODE = "safe_mode"
+        const val FIELD_STOPPED_MILLISECONDS = "stopped_ms"
+        const val FIELD_START_TO_FRAME_MILLISECONDS = "start_to_frame_ms"
+        const val FIELD_TRIM_COUNT_SINCE_STOP = "trim_count_since_stop"
+        const val FIELD_MAX_TRIM_LEVEL_SINCE_STOP = "max_trim_level_since_stop"
+        const val FIELD_SELECTED_IS_HOME = "selected_is_home"
+        const val FIELD_TRIM_LEVEL = "trim_level"
+        const val FIELD_TRIM_ACTION = "trim_action"
+        const val FIELD_ACTIVITY_STARTED = "activity_started"
         const val FIELD_SELECTED_PAGE_INDEX = "selected_page_index"
         const val FIELD_SELECTED_PAGE_ID = "selected_page_id"
         const val FIELD_SEMANTIC_ID = "semantic_id"

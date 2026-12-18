@@ -7,6 +7,26 @@ nav_order: 10
 
 # Changelog
 
+## [0.50.9] - 2026-12-18
+
+### Fixed
+
+- Flashing/empty wallpaper page when returning home after long
+  other-app use, with the process and rendered pages intact. The
+  home window no longer runs the Material3 enter/exit animation
+  over the retained surface; a Home intent reselects the home
+  page synchronously without the page-slide animation instead of
+  after the asynchronous configuration reload; a render-identical
+  dock refresh rebinds callbacks instead of rebuilding the row;
+  and service starts (control listeners, widget host, file
+  observers, custom-app/journey resume, context-mode evaluation)
+  run after the first frame instead of competing with it.
+  Memory trims are now handled: critical/background levels drop
+  retained neighbor pages and halve the icon cache, never the
+  visible page. Diagnostics log `home_return_first_frame`
+  (stopped duration, start-to-frame time, trims since stop) and
+  `trim_memory` levels so a recurrence is attributable from logs.
+
 ## [0.50.8] - 2026-12-18
 
 ### Fixed

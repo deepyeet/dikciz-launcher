@@ -39,6 +39,16 @@
     <style name="DikcizHomeTheme" parent="@style/LauncherTheme">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowShowWallpaper">true</item>
+        <!--
+            No activity window animation on the home surface. The
+            Material3 enter/exit animation fades and scales the
+            retained page on every return home, which reads as a
+            flash of empty wallpaper after long other-app use even
+            though the surface never died. Launchers present the
+            retained frame as-is; the system gesture transition
+            still animates the departing app.
+        -->
+        <item name="android:windowAnimationStyle">@null</item>
     </style>
 
 </resources>

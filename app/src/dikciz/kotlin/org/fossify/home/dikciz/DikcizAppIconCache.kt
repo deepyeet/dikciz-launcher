@@ -66,6 +66,16 @@ internal class DikcizAppIconCache(context: Context) {
         cache.evictAll()
     }
 
+    /**
+     * Halves the cache under memory pressure. Bitmaps the visible
+     * surface references stay alive through their drawables, so this
+     * never blanks a rendered icon; it only costs a re-decode for
+     * slots rendered later.
+     */
+    fun trimToHalf() {
+        cache.trimToSize(MAXIMUM_CACHE_BYTES / 2)
+    }
+
     private fun bitmap(key: String, requestedSizePixels: Int, load: () -> Drawable): Bitmap? {
         // Bound the raster: no caller needs an icon past this, and an
         // unbounded size is an OOM with a config value's help.
