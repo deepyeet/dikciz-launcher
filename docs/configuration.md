@@ -1,19 +1,19 @@
 ---
 title: "Frecency configuration"
 description: "Edit the public configuration tree, page grids, widget state, themes, scripts, logging and listener ports, with validation and reload behavior."
-permalink: /dikciz-configuration/
+permalink: /configuration/
 nav_order: 6
 parent: "Tutorial"
 ---
 
 # Frecency configuration
 
-Frecency keeps its editable home under `/sdcard/Dikciz/`. The directory is the source of truth for the launcher. Valid changes reload automatically, within a couple of seconds of the write, whether the edit came from the launcher, a script, adb, or a file manager. An invalid file leaves the last accepted home visible and records the failure in the local log.
+Frecency keeps its editable home under `/sdcard/Frecency/`. The directory is the source of truth for the launcher. Valid changes reload automatically, within a couple of seconds of the write, whether the edit came from the launcher, a script, adb, or a file manager. An invalid file leaves the last accepted home visible and records the failure in the local log.
 
 ## Public file tree
 
 ```text
-/sdcard/Dikciz/
+/sdcard/Frecency/
 ├── config.json
 ├── pages/<page-id>/page.json
 ├── pages/<page-id>/widgets/<widget-id>.json
@@ -52,18 +52,14 @@ On first run, Android must grant Frecency access to this directory. The storage 
 
 Each file has one job. `config.json` owns global settings and the home manifest. Pages own their metadata and widget references. Widgets, scripts, automation rules, themes, and library packages remain separate so a normal edit does not turn the root into one large document.
 
-The bundled [Travel todo](todo-app-tutorial.md) is a source-linked example of app state and native-event wiring.
-
-[Custom apps](custom-apps.md) live independently of `configGet` and page/widget configuration. Their manifest chooses `main.js` or `main.lua` and event subscriptions. All apps share the Android access granted to Frecency. UI edits reload that app; state updates reach its active WebView and backend source loads on invocation. Manifest edits require no permission approval and preserve running/stopped state. Existing edited bundles survive updates. Their data and source are excluded from current encrypted home backups.
-
 ## Edit and inspect configuration
 
 Use Android file tools, an ADB tunnel, or the control planes. In the lab, move only an artifact through the provided targets:
 
 ```bash
-DEVICE_FILE=/sdcard/Dikciz/config.json ARTIFACT_FILE=config.json make adb-pull
+DEVICE_FILE=/sdcard/Frecency/config.json ARTIFACT_FILE=config.json make adb-pull
 # Edit .android-lab/shared/artifacts/config.json.
-DEVICE_FILE=/sdcard/Dikciz/config.json ARTIFACT_FILE=config.json make adb-push
+DEVICE_FILE=/sdcard/Frecency/config.json ARTIFACT_FILE=config.json make adb-push
 ```
 
 The control planes expose a complete assembled document. They validate a full replacement atomically, write the matching public tree, and reload the home:
@@ -71,7 +67,7 @@ The control planes expose a complete assembled document. They validate a full re
 | Interface | Read | Replace | Restore bundled home |
 | --- | --- | --- | --- |
 | WebSocket | `configGet` | `configReplace` or `configSeed` | `reset` |
-| MCP | `dikciz_config_get` | `dikciz_config_replace` or `dikciz_config_seed` | `dikciz_config_reset` |
+| MCP | `frecency_config_get` | `frecency_config_replace` or `frecency_config_seed` | `frecency_config_reset` |
 
 `configReplace` is a complete replacement, never a partial patch. Start by reading `configGet`, edit the returned document, then replace it. The command result contains the normalized saved configuration and a fresh semantic UI snapshot.
 
@@ -196,7 +192,7 @@ Placement reports one of three finite failures. A rejected operation writes noth
 
 ### Editing the page grid
 
-The grid is editable in **Settings**, under **Page grid**, and through the `gridSet` command and the `dikciz_grid_set` tool. One grid applies to every page.
+The grid is editable in **Settings**, under **Page grid**, and through the `gridSet` command and the `frecency_grid_set` tool. One grid applies to every page.
 
 Changing dimensions reflows every page, including locked and unselected pages. Shrinking scales widget edges to the smaller grid, with at least one cell per axis. Full-width and full-height widgets follow the corresponding grid dimension when it grows too. Items are processed in saved order; a collision uses the first free rectangle of the adjusted size. An item with no fitting space is removed from the page. Removing an app shortcut leaves its app installed; removing a widget also removes its scoped state. The new grid and adjusted pages are saved together. Spacing-only changes preserve placements.
 
@@ -258,7 +254,7 @@ The native drawer and the `appCatalogue` and `appAction` commands share the same
 
 `chromeShortcuts` replaces the bottom mini-shortcut row with 0 to 8 ordered entries. Each entry is `{ "kind": "app", "component": "package/.Activity", "label": "optional" }` or `{ "kind": "action", "action": "appDrawer|pageSearch|assistant|launcherControl", "label": "optional" }`. An empty list hides the row; restore it through `chromeSet` or by editing this file. The row is hidden in safe mode regardless. One exception: empty `chromeShortcuts` together with `pageIndicatorMode: "hidden"` would leave no touch path to the drawer, page creation or settings, so that combination renders a single launcher-control pill anyway. The file is not rewritten; add a shortcut or unhide the indicators to render exactly as configured. The drawer swipe-up gesture works regardless of chrome visibility.
 
-Edit it here or through the `chromeGet`/`chromeSet` commands (MCP `dikciz_chrome_get`/`dikciz_chrome_set`); see [automation control](automation-control.md). `chromeGet` returns configuration plus `usageAccessAvailable`, never the dock app list.
+Edit it here or through the `chromeGet`/`chromeSet` commands (MCP `frecency_chrome_get`/`frecency_chrome_set`); see [automation control](automation-control.md). `chromeGet` returns configuration plus `usageAccessAvailable`, never the dock app list.
 
 ## Frecency model and hide list
 
@@ -279,7 +275,7 @@ Edit it here or through the `chromeGet`/`chromeSet` commands (MCP `dikciz_chrome
 
 Weights are 0 to 10, `halfLifeDays` 0.25 to 90, `windowDays` 1 to 90, boosts 0 to 10 per package, pins at most 64 (flattened components or bare packages, always first in list order), exclusions and hidden at most 512 packages each; duplicates reject. The score is `(frequency*log1p(decayedLaunches) + recency*0.5^(daysSinceLastUsed/halfLife) + foreground*log1p(foregroundMinutes) + search*log1p(decayedSearchSelections) + notification*log1p(decayedNotifications)) * boost`, where per-day counts decay with the half-life. Launch counts derive from activity-resumed usage events, foreground and last-used from aggregate usage stats (both need Usage access; without it the order is pins, boosts, then label). Search selections (drawer search launches) and notification posts accumulate as private per-day counters — package and day only, never query text or notification content; the notification signal stays empty in builds that declare no notification listener.
 
-`exclusions` never appear on the frequent surface (dock). `hidden` apps leave the drawer, drawer search, command sheet, dock, chrome mini-shortcut row, group previews, the app/intent catalogues and state snapshots. Hide is presentation, not access control: an explicit component launch still works and already-placed widgets remain. Unhide from Settings > Hidden apps, or edit here / through `frecencyUpdate` (MCP `dikciz_frecency_update`); `frecencyGet` returns the effective model plus signal availability, and `frecencyExplain` breaks every score down per app. Drawer and catalogue search rank by fzf-style fuzzy score before pins and frecency, so a frequent scattered match never buries an exact name.
+`exclusions` never appear on the frequent surface (dock). `hidden` apps leave the drawer, drawer search, command sheet, dock, chrome mini-shortcut row, group previews, the app/intent catalogues and state snapshots. Hide is presentation, not access control: an explicit component launch still works and already-placed widgets remain. Unhide from Settings > Hidden apps, or edit here / through `frecencyUpdate` (MCP `frecency_frecency_update`); `frecencyGet` returns the effective model plus signal availability, and `frecencyExplain` breaks every score down per app. Drawer and catalogue search rank by fzf-style fuzzy score before pins and frecency, so a frequent scattered match never buries an exact name.
 
 ## Gestures, search providers, profiles and context modes
 
@@ -358,7 +354,7 @@ The assembled HTML widget record returned by `configGet` is a normal, resizable 
   "title": "Device card",
   "html": "<main><output id=\"status\">Loading</output></main>",
   "css": "main { padding: 16px; color: white; }",
-  "javascript": "window.addEventListener('dikciz-ready', () => {});",
+  "javascript": "window.addEventListener('frecency-ready', () => {});",
   "state": { "status": "ready" },
   "heightMode": "content",
   "enabled": true,
@@ -376,7 +372,7 @@ The public widget descriptor `<widget-id>.json` stores source and layout. Wrappe
 
 JSON state patches preserve null values in objects and arrays; null does not remove a key.
 
-State changes do not reload the WebView. The document receives `dikciz-state`, and `selfWidget.state` becomes the full replacement state. Update only the DOM nodes that changed.
+State changes do not reload the WebView. The document receives `frecency-state`, and `selfWidget.state` becomes the full replacement state. Update only the DOM nodes that changed.
 
 The native editor is a source editor, not an HTML preview. Its labeled `HTML`, `CSS`, and `JavaScript` fields use code text and a boxed editor frame. They show literal source, including tags, comments, and entities. For example, a divider is shown as `<hr class="dikciz-block dikciz-block-divider" />`, not as a rendered rule. Opening **Edit HTML widget** always reads the current saved widget record, including source changed after the long-press menu opened.
 
@@ -514,7 +510,7 @@ Fresh Frecency includes six disabled example scripts, including the three Goblin
 
 The Goblin London and speed examples subscribe to precise location only after their Lua source is enabled. Goblin heat consumes `goblin.weather` events emitted by the visible Goblin widget. The [starter home guide](starter-home.md) covers all four pages, every bundled template and script, weather data sources, permissions, cooldowns and customization.
 
-Use the native Script dashboard or Settings to enable, disable, edit, import, export, delete, inspect status, and read logs. The dashboard, Settings, WebSocket `scriptLogs`, and MCP `dikciz_script_logs` read the same safe log projection. A failed Lua compile or handler run keeps `invalid_lua` as its stable run status. Its matching log record includes a bounded, sanitized `diagnostic` with the public `scripts/<script-id>/main.lua` location and line when LuaJ provides one. Credential-shaped values are redacted before the native viewer or either remote control plane receives the record.
+Use the native Script dashboard or Settings to enable, disable, edit, import, export, delete, inspect status, and read logs. The dashboard, Settings, WebSocket `scriptLogs`, and MCP `frecency_script_logs` read the same safe log projection. A failed Lua compile or handler run keeps `invalid_lua` as its stable run status. Its matching log record includes a bounded, sanitized `diagnostic` with the public `scripts/<script-id>/main.lua` location and line when LuaJ provides one. Credential-shaped values are redacted before the native viewer or either remote control plane receives the record.
 
 ## Playbooks and app state machines
 
@@ -530,19 +526,18 @@ machine cursors in private `filesDir/control/playbooks.json`,
 excluded from backup, sync, undo and public config. Corrupt
 private state fails closed; owner `resetRunState` recovers.
 Older builds ignore both directories and the private state.
-See [Playbooks](playbooks.md).
 
 ## Android access
 
 The Frecency manifest declares a broad Android access surface. It includes location, contacts, calendar, phone and call state, SMS, camera, microphone, Bluetooth, nearby Wi-Fi, media, notifications, activity and body sensors, Health Connect, files, exact alarms, overlays, writable system settings, usage access, package installation, battery-optimization exemption, Device Administration, and notification-listener support.
 
-The declaration allows Frecency to request access. Android, the installer, the selected device role, the OEM, and root manager still decide whether it is available. Enable the automation policy first, then use **Settings**, then **Automation**, then **Set up full device access**. Setup opens a separate **Full device access** task in Recents. Its checklist refreshes when you return from an Android access panel or another app, including after activity recreation. Closing it removes the setup task. Each missing access has its own button, and the next setup button follows current Android grants. `automationStatus` and `dikciz_automation_status` return the same machine-readable status.
+The declaration allows Frecency to request access. Android, the installer, the selected device role, the OEM, and root manager still decide whether it is available. Enable the automation policy first, then use **Settings**, then **Automation**, then **Set up full device access**. Setup opens a separate **Full device access** task in Recents. Its checklist refreshes when you return from an Android access panel or another app, including after activity recreation. Closing it removes the setup task. Each missing access has its own button, and the next setup button follows current Android grants. `automationStatus` and `frecency_automation_status` return the same machine-readable status.
 
 The `deviceAccess` inventory includes the `sms` runtime-permission entry for reading, receiving and sending SMS. It does not include a default SMS role or request replacing the default messaging app.
 
 Cross-app Android UI automation is an Accessibility service requirement. Its record is `deviceAccess.requirements[id="accessibility"]`; its current Boolean is `automationStatus.androidAccess.accessibility`. The state is `needsSetup` until the phone owner enables Frecency in Android's Accessibility settings, then becomes `granted`. This is not a runtime permission and is not configurable in `config.json`, a Lua policy, an HTML widget, WebSocket, or MCP. Those surfaces can inspect the state and open the Android panel only.
 
-The local `shell` command and `dikciz_shell` tool request `su` by default. Frecency first runs `su -c id -u`; only an exact UID of `0` permits the requested command and `executionScope: "root"`. A missing, denied, malformed, or timed out root probe returns `root_unavailable` through WebSocket and an MCP tool error. It never falls back to Frecency's app user. Pass `root: false` for the ordinary `/system/bin/sh` route, whose result reports `executionScope: "app_sandbox"`, exit code, output, and truncation state.
+The local `shell` command and `frecency_shell` tool request `su` by default. Frecency first runs `su -c id -u`; only an exact UID of `0` permits the requested command and `executionScope: "root"`. A missing, denied, malformed, or timed out root probe returns `root_unavailable` through WebSocket and an MCP tool error. It never falls back to Frecency's app user. Pass `root: false` for the ordinary `/system/bin/sh` route, whose result reports `executionScope: "app_sandbox"`, exit code, output, and truncation state.
 
 ## Remote bearer authentication
 
@@ -552,7 +547,6 @@ Create named credentials through **Manage access tokens**; see [token grants and
 
 ## Control ports
 
-`control/ports.json` sets the listen address and ports of both listeners. Plain HTTP JSON commands share `mcpPort` at `/v1/automation`; MCP uses `/mcp` on that port. Both use the same bearer and Origin checks. The [files, APKs and shell guide](files-and-apks.md) documents HTTP requests.
 
 Example:
 
@@ -582,7 +576,7 @@ Remotely, `launcherCatalogue` lists template packages, themes (with selected sta
 
 ## Logs
 
-Frecency writes JSON Lines diagnostics under `/sdcard/Dikciz/logs/YYYY-MM-DD.log`, with UTC dates in filenames and complete UTC timestamps in each record. Open **Settings**, **Configure logging** to choose the minimum level (`debug`, `info`, `warn` or `error`) and retention from 1 to 90 days. Saving applies immediately; Cancel does not change configuration. DEBUG includes all levels; INFO includes INFO, WARN and ERROR. Native edits preserve the other logging values. Existing file-based logging edits also reload automatically. Defaults are INFO, seven days and a 16 MiB cleanup budget. Cleanup removes older daily files; the active UTC day's file stays even if it exceeds the budget. The logging object can enable failed-script Android notifications and set the minimum interval for each script's failure alert. HTML widget console warnings and errors are included as HTML-kind records with the stable widget ID. Assignment-shaped credentials and bearer values in console text are redacted before persistence. If an Android WebView renderer is lost, Frecency destroys and recreates only that widget in its existing native frame. The Settings viewer and control planes return a bounded safe record list, including launcher-component records that use their component name in the record's script-ID field for compatibility. App-action records retain the action and target as `actionType` and nullable `componentPackage` in the viewer and both control planes. The raw files use `action` and `component_package`. Successful app launches remain logged without a success popup. They do not return raw script source, state, widget text, or configuration.
+Frecency writes JSON Lines diagnostics under `/sdcard/Frecency/logs/YYYY-MM-DD.log`, with UTC dates in filenames and complete UTC timestamps in each record. Open **Settings**, **Configure logging** to choose the minimum level (`debug`, `info`, `warn` or `error`) and retention from 1 to 90 days. Saving applies immediately; Cancel does not change configuration. DEBUG includes all levels; INFO includes INFO, WARN and ERROR. Native edits preserve the other logging values. Existing file-based logging edits also reload automatically. Defaults are INFO, seven days and a 16 MiB cleanup budget. Cleanup removes older daily files; the active UTC day's file stays even if it exceeds the budget. The logging object can enable failed-script Android notifications and set the minimum interval for each script's failure alert. HTML widget console warnings and errors are included as HTML-kind records with the stable widget ID. Assignment-shaped credentials and bearer values in console text are redacted before persistence. If an Android WebView renderer is lost, Frecency destroys and recreates only that widget in its existing native frame. The Settings viewer and control planes return a bounded safe record list, including launcher-component records that use their component name in the record's script-ID field for compatibility. App-action records retain the action and target as `actionType` and nullable `componentPackage` in the viewer and both control planes. The raw files use `action` and `component_package`. Successful app launches remain logged without a success popup. They do not return raw script source, state, widget text, or configuration.
 
 ## Recovery
 
@@ -596,7 +590,7 @@ The [Frecency source map](https://github.com/psyb0t/dikciz-launcher/blob/main/ap
 
 ### HTML instance state and files
 
-The complete ownership path is `/sdcard/Dikciz/pages/<page-id>/widgets/<webview-id>/items/<instance-id>/`. `selfWidget.storagePath` identifies the wrapper directory. `selfWidget.itemFor(element)` resolves the nearest saved `data-dikciz-item-id`, while `selfWidget.item(id)` selects that instance explicitly. An instance exposes `state`, `getState()`, `patchState(values)`, `storagePath`, `readFile(name, options)` and `writeFile(name, dataBase64, options)`. State patches replace that instance's object while preserving its siblings. Native edits and automation state patches read the latest saved configuration inside a shared file transaction, preserving unrelated state during concurrent changes. File methods accept basenames; use `patchState` for the reserved `state.json`.
+The complete ownership path is `/sdcard/Frecency/pages/<page-id>/widgets/<webview-id>/items/<instance-id>/`. `selfWidget.storagePath` identifies the wrapper directory. `selfWidget.itemFor(element)` resolves the nearest saved `data-dikciz-item-id`, while `selfWidget.item(id)` selects that instance explicitly. An instance exposes `state`, `getState()`, `patchState(values)`, `storagePath`, `readFile(name, options)` and `writeFile(name, dataBase64, options)`. State patches replace that instance's object while preserving its siblings. Native edits and automation state patches read the latest saved configuration inside a shared file transaction, preserving unrelated state during concurrent changes. File methods accept basenames; use `patchState` for the reserved `state.json`.
 
 Card state changes deliver `dikciz-item-state`, whose detail is the wrapper's current item-state map. `selfWidget.itemStates` and each instance's `state` getter update without reloading the WebView. Valid external edits to a wrapper or card state file use the same watcher. Malformed state retains the last valid running home. Instance IDs use 1 to 80 ASCII letters, digits, underscores, dots or hyphens, starting with a letter or digit. A wrapper accepts at most 1024 instance states; normal configuration size and state-value limits also apply.
 
@@ -617,7 +611,6 @@ bundles are the ordinary encrypted backup archive plus a
 versioned manifest at the owner-configured target; applying one
 preserves destination auth/ports/private state and leaves synced
 executable config inactive unless the owner activates it. See
-[Lifecycle](lifecycle.md).
 
 ## Settings command contract (0.50.5)
 

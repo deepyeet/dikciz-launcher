@@ -328,8 +328,8 @@ internal class DikcizAssistantLibrary(private val context: Context) {
         private const val DISABLED_SUFFIX = ".disabled"
         private const val BUILTIN_PREFIX = "@builtin/"
         private val BUILTIN_NAMES = listOf(
-            "dikciz-write-skill", "dikciz-write-agent", "dikciz-write-rule", "dikciz-debug-automation",
-            "dikciz-write-widget", "dikciz-write-script", "dikciz-write-app",
+            "frecency-write-skill", "frecency-write-agent", "frecency-debug-automation",
+            "frecency-write-widget", "frecency-write-script",
         )
         private fun revision(text: String): String = DikcizCanonicalJson.sha256Hex(text.toByteArray(Charsets.UTF_8))
         const val DIRECTORY = "assistant"

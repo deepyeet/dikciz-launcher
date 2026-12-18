@@ -1,16 +1,16 @@
 # HTML widgets
 
-An HTML widget stores `html`, `css`, `javascript`, `state`, `itemStates`, layout and optional `eventSubscriptions`. Frecency injects the native bridge. Register bridge work on `dikciz-ready`; read `selfWidget` for the current widget's address and state.
+An HTML widget stores `html`, `css`, `javascript`, `state`, `itemStates`, layout and optional `eventSubscriptions`. Frecency injects the native bridge. Register bridge work on `frecency-ready`; read `selfWidget` for the current widget's address and state.
 
-`dikciz.request(document, options)` returns the full command envelope. `dikciz.command(type, fields, options)` returns the result or rejects with the preserved error. `dikciz.dispatch({actions})` uses typed automation actions. The same command validation and Android access checks apply as network entrypoints.
+`dikciz.request(document, options)` returns the full command envelope. `frecency.command(type, fields, options)` returns the result or rejects with the preserved error. `frecency.dispatch({actions})` uses typed automation actions. The same command validation and Android access checks apply as network entrypoints.
 
-`selfWidget.visible` reports native page/window visibility. Listen for `dikciz-visibility` and inspect `event.detail.visible` before polling or asking for access. Neighbor pages may preload and receive `dikciz-ready` before selection.
+`selfWidget.visible` reports native page/window visibility. Listen for `frecency-visibility` and inspect `event.detail.visible` before polling or asking for access. Neighbor pages may preload and receive `frecency-ready` before selection.
 
-`selfWidget.patchState(values)` persists a replacement state. `dikciz-state` reports state replacement without destroying the document. Use `dikciz.patchWidget(address, values)` for another saved widget; only `title`, `html`, `css`, `javascript`, `state` and `itemStates` are patchable through that action. Subscription changes belong in the widget's saved JSON record or editor. Source changes may recreate the WebView.
+`selfWidget.patchState(values)` persists a replacement state. `frecency-state` reports state replacement without destroying the document. Use `dikciz.patchWidget(address, values)` for another saved widget; only `title`, `html`, `css`, `javascript`, `state` and `itemStates` are patchable through that action. Subscription changes belong in the widget's saved JSON record or editor. Source changes may recreate the WebView.
 
-`dikciz.emitEvent(name, payload)` publishes an event. `dikciz.onEvent(listener)` receives events matching this widget's configured `eventSubscriptions` while rendered. A hidden page is not a durable background worker. Put durable event handling in Lua. See [events](dikciz://docs/guides/events).
+`dikciz.emitEvent(name, payload)` publishes an event. `frecency.onEvent(listener)` receives events matching this widget's configured `eventSubscriptions` while rendered. A hidden page is not a durable background worker. Put durable event handling in Lua. See [events](frecency://docs/guides/events).
 
-A WebView owns one complete HTML/CSS/JavaScript document and its state. Long press content, background or the top handle for the same whole-widget controls. Edit exposes all source fields. There are no native card preset objects. To change one section, edit its saved markup and rendering code while preserving siblings. Read the [document editing recipe](dikciz://docs/recipes/html-item).
+A WebView owns one complete HTML/CSS/JavaScript document and its state. Long press content, background or the top handle for the same whole-widget controls. Edit exposes all source fields. There are no native card preset objects. To change one section, edit its saved markup and rendering code while preserving siblings. Read the [document editing recipe](frecency://docs/recipes/html-item).
 
 Renderer budgets and document-byte limits are reported by `diagnostics.htmlWidgetResources` and configuration limits. Console warnings, bridge refusals and renderer failures appear in bounded script logs.
 

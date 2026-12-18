@@ -52,11 +52,11 @@ for path in app/build.gradle.kts gradle/wrapper/gradle-wrapper.properties; do
     [[ "$path" != app/build.gradle.kts ]] || patch_name=app-build.gradle.kts.patch
     printf '%s\n' "--- a/$path" "+++ b/$path" '@@ -1 +1 @@' '-old' '+integrated' >"$fixture/app/.fossify/overlays/$patch_name"
 done
-if bash "$fixture/app/scripts/dikciz-upstream.sh" refresh .research_files/upstream; then
+if bash "$fixture/app/scripts/frecency-upstream.sh" refresh .research_files/upstream; then
     log ERROR "refresh accepted missing confirmation"
     exit 1
 fi
-DIKCIZ_UPSTREAM_REFRESH=1 bash "$fixture/app/scripts/dikciz-upstream.sh" refresh .research_files/upstream
+DIKCIZ_UPSTREAM_REFRESH=1 bash "$fixture/app/scripts/frecency-upstream.sh" refresh .research_files/upstream
 [[ "$(cat "$fixture/app/.git/sentinel")" == preserved ]]
 [[ -L "$fixture/app/.android-lab" && "$(cat "$fixture/state/sentinel")" == phone ]]
 [[ "$(cat "$fixture/app/app/src/main/sentinel")" == upstream ]]

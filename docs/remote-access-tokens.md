@@ -18,7 +18,7 @@ The [illustrated token workflow](screens.md#remote-access-tokens) shows creation
 2. Open **Manage access tokens**, then **Create token**. Name the client and select its grants.
 3. Copy the generated token once into the client's secret storage. Closing the copy screen discards the recoverable value. Revoke and create another token if it is lost.
 4. Send `Authorization: Bearer <token>` on every HTTP/MCP request and the WebSocket upgrade. The controller reads `DIKCIZ_REMOTE_BEARER_TOKEN` from its environment. Never put credentials in URLs, prompts or command arguments.
-5. Read `remoteAccessInfo` or `dikciz_remote_access_info`, then discover the permitted tools.
+5. Read `remoteAccessInfo` or `frecency_remote_access_info`, then discover the permitted tools.
 
 The existing owner password still grants full access. **Full owner access** tokens have the same authority, including creating or revoking other tokens. Keep them private. A scoped token can administer credentials only when explicitly given the corresponding command/action grant. Treat credential creation/update/rotation as owner-equivalent delegation.
 
@@ -61,7 +61,7 @@ All three network transports use the same procedure:
 | revoke | action, id | Remaining metadata. Revocation is permanent. |
 | rotate | action, id | Replacement token, returned once. The old secret stops working immediately; identity and grants remain. |
 
-HTTP/WebSocket use command `remoteTokens`; MCP uses `dikciz_remote_tokens`. Example arguments, sent with an existing owner credential:
+HTTP/WebSocket use command `remoteTokens`; MCP uses `frecency_remote_tokens`. Example arguments, sent with an existing owner credential:
 
 ```json
 {"action":"create","name":"Sensor dashboard","permissions":["sensors.read"]}
@@ -91,7 +91,7 @@ A valid credential calling an unauthorized operation gets `remote_permission_den
 
 ## Storage and local bindings
 
-The protected `/sdcard/Dikciz/control/remote-auth.json` record retains the owner's bcrypt cost-12 verifier. Generated tokens contain 256 random secret bits; only their SHA-256 digests and metadata are stored. File APIs reject the credential record, its atomic aliases and lock file. Full shell/SDK authority is an independent privilege and can reach files available to its Android identity.
+The protected `/sdcard/Frecency/control/remote-auth.json` record retains the owner's bcrypt cost-12 verifier. Generated tokens contain 256 random secret bits; only their SHA-256 digests and metadata are stored. File APIs reject the credential record, its atomic aliases and lock file. Full shell/SDK authority is an independent privilege and can reach files available to its Android identity.
 
 Existing password-only records remain compatible. Token records use an extended version, saved atomically under a shared record lock. Invalid records fail closed. Tokens survive activity recreation and app updates.
 

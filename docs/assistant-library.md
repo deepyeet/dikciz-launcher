@@ -8,7 +8,7 @@ parent: Developer manual
 
 # Assistant skills, agents and rules
 
-If you keep telling your assistant how to do the same job, give it a skill. Its instruction files live in `/sdcard/Dikciz/assistant/`. Open **Frecency > Skills, agents & rules** to manage them, or edit them with a file manager and the shared file commands. External agents read the current library through the assistant library tools; there is no built-in chat.
+If you keep telling your assistant how to do the same job, give it a skill. Its instruction files live in `/sdcard/Frecency/assistant/`. Open **Frecency > Skills, agents & rules** to manage them, or edit them with a file manager and the shared file commands. External agents read the current library through the assistant library tools; there is no built-in chat.
 
 ```text
 assistant/
@@ -45,7 +45,7 @@ restrictions. Do not change settings or stop applications.
 Read references/checks.md if the owner asks for a detailed interpretation.
 ```
 
-Only its metadata and content revision (`sha256`) enter discovery. A changed revision tells an external agent to re-read previously loaded instructions. Load a skill with `dikciz_assistant_library` action `loadSkill` and the exact skill name; read a supporting file with action `read` and the exact relative path. Skill names must match their directory, use lowercase letters, digits and single hyphens, and contain at most 64 characters. Descriptions are required and limited to 1024 characters.
+Only its metadata and content revision (`sha256`) enter discovery. A changed revision tells an external agent to re-read previously loaded instructions. Load a skill with `frecency_assistant_library` action `loadSkill` and the exact skill name; read a supporting file with action `read` and the exact relative path. Skill names must match their directory, use lowercase letters, digits and single hyphens, and contain at most 64 characters. Descriptions are required and limited to 1024 characters.
 
 Files under `references/`, `scripts/` and `assets/` stay available on demand. Reading a script never runs it. Execution uses the ordinary phone tools and their current permissions. Optional metadata such as `license`, `compatibility` and `metadata` remains descriptive. A skill's `allowed-tools` is not a grant or an executor boundary; use agent tool restrictions or a scoped remote token when that boundary is needed.
 
@@ -58,7 +58,7 @@ An agent is a specialized prompt file for external agent harnesses; the launcher
 name: device-reader
 description: Inspect device health without changing the phone.
 readOnly: true
-tools: [dikciz_device_state, dikciz_device_info]
+tools: [frecency_device_state, frecency_device_info]
 model: inherit
 ---
 
@@ -99,7 +99,7 @@ Front matter supports scalar fields, quoted strings, indented literal/folded tex
 
 ## Discovery, limits and backups
 
-`assistantLibrary` is exposed as `dikciz_assistant_library` on MCP and shares the native executor across HTTP, WebSocket, Lua and JavaScript. `action:list` returns the root and bounded entry metadata. `action:read` requires a relative `path`. Entry `id` values are stable SHA-256 hashes of their instruction paths without the `.disabled` suffix; they do not change when the content or enabled state changes. Use `action:loadSkill` with the exact `name` of an enabled skill to read its text, relative directory and revision. Remote clients need the installed library read grant; it does not imply file writes. Discover the current contract and grant IDs from the phone.
+`assistantLibrary` is exposed as `frecency_assistant_library` on MCP and shares the native executor across HTTP, WebSocket, Lua and JavaScript. `action:list` returns the root and bounded entry metadata. `action:read` requires a relative `path`. Entry `id` values are stable SHA-256 hashes of their instruction paths without the `.disabled` suffix; they do not change when the content or enabled state changes. Use `action:loadSkill` with the exact `name` of an enabled skill to read its text, relative directory and revision. Remote clients need the installed library read grant; it does not imply file writes. Discover the current contract and grant IDs from the phone.
 
 The library allows 512 files, 128 instruction entries, 12 directory levels, 64 KiB per text file, 512 KiB of instruction metadata/body data, and 128 KiB of injected owner instructions/catalog data. Exceeding a budget fails explicitly. The model's own input budget must also fit the selected instructions. Paths cannot escape the assistant root, include dot segments or follow symlinks. Keep credentials out of these files.
 

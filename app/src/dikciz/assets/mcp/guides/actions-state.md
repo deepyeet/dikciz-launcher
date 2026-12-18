@@ -1,6 +1,6 @@
 # Typed actions: state and events
 
-Actions differ from ordinary commands. HTML uses dikciz.dispatch({actions}); MCP uses dikciz_automation_dispatch; HTTP/WebSocket use automationDispatch. Network dispatch requires an existing HTML sourceWidgetAddress. Arrays contain 1..8 actions and execute in order without rollback. Inspect each outcome. Lua returns {status="...",actions={...}} and needs enabled subscription/event capability plus policy.actions for each returned action.
+Actions differ from ordinary commands. HTML uses frecency.dispatch({actions}); MCP uses frecency_automation_dispatch; HTTP/WebSocket use automationDispatch. Network dispatch requires an existing HTML sourceWidgetAddress. Arrays contain 1..8 actions and execute in order without rollback. Inspect each outcome. Lua returns {status="...",actions={...}} and needs enabled subscription/event capability plus policy.actions for each returned action.
 
 Every record has type. Required fields:
 - selectPage: pageId.
@@ -17,4 +17,4 @@ patchDom values: text, html, value, className and string-valued attributes (max1
 
 Enabled Lua context.request and HTML command calls have owner authority subject to Android access. The returned-action policy is not a command sandbox. Keep event handlers' journal reads nonblocking.
 
-[Device actions](dikciz://docs/guides/actions-device), [UI actions](dikciz://docs/guides/actions-ui), [Events](dikciz://docs/guides/events). Full reference: https://github.com/psyb0t/dikciz-launcher/blob/main/docs/typed-actions.md
+[Device actions](frecency://docs/guides/actions-device), [UI actions](frecency://docs/guides/actions-ui), [Events](frecency://docs/guides/events). Full reference: https://github.com/psyb0t/dikciz-launcher/blob/main/docs/typed-actions.md

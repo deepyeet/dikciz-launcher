@@ -34,7 +34,7 @@ For menus, forms and recovery dialogs, use [Screens and guided workflows](screen
 
 Download the signed APK from [GitHub Releases](https://github.com/psyb0t/dikciz-launcher/releases/latest). For ongoing updates, add `https://github.com/psyb0t/dikciz-launcher` to [Obtainium](https://github.com/ImranR98/Obtainium). Open Frecency, choose it as the Android Home app, tap **Grant file access**, allow the requested shared-storage access and return.
 
-Frecency creates `/sdcard/Dikciz/`. The public home is editable files: root configuration, pages, widget documents and state, scripts, automation policies, libraries, themes and logs.
+Frecency creates `/sdcard/Frecency/`. The public home is editable files: root configuration, pages, widget documents and state, scripts, automation policies, libraries, themes and logs.
 
 Open **Settings**, **Automation**, **Set up full device access**. This is a screen you can return to after Android opens another settings screen. Grant the capabilities you intend to use. For cross-app reading and control, enable **Frecency cross-app automation** in Android Accessibility settings. For most-used app ranking, allow usage access. Location, contacts, notifications, camera and microphone have their own grants.
 
@@ -86,7 +86,7 @@ Saved widget files belong to the exact page/widget instance, so two copies can k
 
 Add native app shortcuts or Android provider widgets through the same page controls. Hold an app icon until it lifts, then drag it. A quick swipe keeps its normal navigation behavior. Changing the global grid can shrink full-width widgets and reflow others. Read `evictedWidgets` when changing it programmatically: items that cannot fit are removed from the layout, with their scoped state. Evicting an app shortcut does not uninstall the app.
 
-**Check:** your two notes differ after leaving and returning to the page. Edit one document and confirm the other stays unchanged. See [configuration](dikciz-configuration.md) for the file layout, grid, locks, themes, wallpaper and validation.
+**Check:** your two notes differ after leaving and returning to the page. Edit one document and confirm the other stays unchanged. See [configuration](configuration.md) for the file layout, grid, locks, themes, wallpaper and validation.
 
 ### Page and editor screens
 
@@ -139,7 +139,7 @@ Add native app shortcuts or Android provider widgets through the same page contr
 
 ## 4. Open the assistant
 
-Tap the assistant button beside the launcher controls to open the Muse app if it is installed; otherwise Frecency says so and opens the app drawer. There is no built-in chat or provider setup in the launcher. Assistant skills, agents and rules under `/sdcard/Dikciz/assistant/` remain available to external agents through the assistant library tools.
+Tap the assistant button beside the launcher controls to open the Muse app if it is installed; otherwise Frecency says so and opens the app drawer. There is no built-in chat or provider setup in the launcher. Assistant skills, agents and rules under `/sdcard/Frecency/assistant/` remain available to external agents through the assistant library tools.
 
 ## 5. Connect without USB
 
@@ -159,7 +159,7 @@ From a checkout on the controlling computer, load the password into `DIKCIZ_REMO
 python3 scripts/dikciz-control.py websocket controlStatus --host phone.example --port 19001 --pretty
 python3 scripts/dikciz-control.py http deviceInfo --host phone.example --port 19002 --pretty
 python3 scripts/dikciz-control.py mcp-tools --host phone.example --port 19002 --pretty
-python3 scripts/dikciz-control.py mcp dikciz_snapshot --host phone.example --port 19002 --pretty
+python3 scripts/dikciz-control.py mcp frecency_snapshot --host phone.example --port 19002 --pretty
 ```
 
 | Entrypoint | Address | Use |
@@ -169,9 +169,9 @@ python3 scripts/dikciz-control.py mcp dikciz_snapshot --host phone.example --por
 | WebSocket | `ws://phone.example:19001/v1/automation` | Persistent commands and live events |
 | HTML, Lua and JavaScript | Local native bridge | Visible widgets and background event scripts |
 
-These bindings share validation, execution, Android access and outcome semantics. Transport envelopes differ. Discover current names and required arguments instead of guessing their spelling. Search a task with `dikciz_search_query` in collection `docs`, then read the relevant result URI. Collection `tools` returns installed input schemas. The embedded agent exposes `phone_search` directly and uses the same ranked engine for tool discovery. `searchIndex` can also index explicitly supplied owner text in separate persistent collections. See [offline search](search.md) for aliases, spelling correction, pagination and read-only behavior. MCP browsing still starts at `dikciz://docs/index`.
+These bindings share validation, execution, Android access and outcome semantics. Transport envelopes differ. Discover current names and required arguments instead of guessing their spelling. Search a task with `frecency_search_query` in collection `docs`, then read the relevant result URI. Collection `tools` returns installed input schemas. The embedded agent exposes `phone_search` directly and uses the same ranked engine for tool discovery. `searchIndex` can also index explicitly supplied owner text in separate persistent collections. See [offline search](search.md) for aliases, spelling correction, pagination and read-only behavior. MCP browsing still starts at `frecency://docs/index`.
 
-A writable call can opt into owner review with `autoRequestPermissions: true`. For a direct review request, discover `requestDeviceAccess` or MCP `dikciz_request_device_access` and choose the required capability. Read the returned status, review-delivery result and instructions. The user still approves in Android; a review request is not a grant or completed action. Read-only conversations cannot request these prompts.
+A writable call can opt into owner review with `autoRequestPermissions: true`. For a direct review request, discover `requestDeviceAccess` or MCP `frecency_request_device_access` and choose the required capability. Read the returned status, review-delivery result and instructions. The user still approves in Android; a review request is not a grant or completed action. Read-only conversations cannot request these prompts.
 
 **Check:** inspect the serving package and version through `deviceInfo`, then read a snapshot over MCP. Both must describe the intended installed instance. Continue with [connection troubleshooting](automation-control.md#connect-without-usb) or [agent setup](agent-integrations.md) if discovery fails.
 
@@ -180,8 +180,6 @@ A writable call can opt into owner review with `autoRequestPermissions: true`. F
 <p><a href="images/user-guide/40-control-ports.png"><img src="images/user-guide/40-control-ports.png" alt="Enter 0.0.0.0 before saving to enable direct IPv4 listening. This capture shows the edit form." width="280"></a><br>Enter 0.0.0.0 before saving to enable direct IPv4 listening. This capture shows the edit form.</p>
 
 ## 6. Build an event pipeline
-
-Start with [Build a todo app that reacts to GPS](todo-app-tutorial.md) for the shortest complete app example. **Frecency > Frecency apps > Travel todo** contains all five editable source files. Its explicit **Watch New York** action creates a native geofence, and its background JavaScript checks off the destination after the matching event. The same list accepts a custom event for another task. The walkthrough covers permissions, source editing, independent copies and stopping monitoring.
 
 <img src="images/custom-apps/todo-watching.png" alt="Travel todo with an opt-in New York rule" width="280"> <img src="images/custom-apps/todo-arrived.png" alt="Persisted task completion after a real emulator GPS event" width="280">
 
@@ -196,7 +194,7 @@ HTML button -> example.pipeline.request -> Lua -> saved widget state
 
 That exercise supplies the HTML, CSS, JavaScript, Lua, policy and subscription documents. Replace its sample target address with your actual widget address. Enable the script, its policy and its subscription, then press the button. Inspect the script log for both the state update and emitted result event.
 
-The widget waits for `dikciz-ready` before using the bridge. It reads `selfWidget.state`, updates saved state through the bridge, and listens for `dikciz-state` without reloading the document. Custom events use the same bus as native sources. External clients can publish them too; discover the installed event-publishing command and its schema before calling it.
+The widget waits for `frecency-ready` before using the bridge. It reads `selfWidget.state`, updates saved state through the bridge, and listens for `frecency-state` without reloading the document. Custom events use the same bus as native sources. External clients can publish them too; discover the installed event-publishing command and its schema before calling it.
 
 HTML receives subscribed events while its page is selected and its WebView exists. Lua and headless JavaScript handle enabled subscriptions in the background. Put work that must survive page changes in a background script or app backend, and visible rendering in JavaScript. Add interval limits and filters for noisy sources such as sensors, location or notifications.
 
@@ -220,18 +218,6 @@ Discover the installed tools for the task, grant its access, call the read opera
 
 | Task | Exercise and guide |
 | --- | --- |
-| Contacts and SIMs | Search contacts directly and inspect `simList`. Own numbers can remain unavailable even with the read-number grant. [Native data](native-device-control.md) |
-| SMS and calls | For an intentional test, choose an owner-approved recipient and SIM, use tracked SMS with an idempotency key, then inspect sent/delivery status. Calls, call logs and carrier USSD have separate requirements. [Native data](native-device-control.md), [USSD](ussd-control.md) |
-| Calendar and alarms | Read occurrences and the next alarm first. Contact/calendar mutations are separate explicit actions. [Native data](native-device-control.md#calendar-occurrences-and-next-alarm) |
-| Notifications and media | Inspect active notifications or media sessions. Replying, dismissing, snoozing and playback changes are writes. [Notification management](notification-management.md), [native data](native-device-control.md) |
-| Location and sensors | Get a fix with age/accuracy, enumerate actual sensors and subscribe only to needed samples. Stop streams after testing. [Location](location-services.md), [native hardware](native-device-control.md#sensors-camera-microphone-and-speech) |
-| Camera | Deliberately capture one JPEG, inspect actual frame metadata and view the output. Bounded video has a separate lifecycle. [Camera](camera-control.md), [native hardware](native-device-control.md) |
-| Microphone and sound | Record a short note, stop it, then play it. Live PCM is a managed stream with replay and an owner stop control. [Microphone streams](microphone-streams.md), [audio playback](audio-playback.md) |
-| Speech | Speak a short test or recognize microphone speech. Check available recognition languages/models before assuming offline support. [Recognition](speech-recognition.md), [speech models](speech-models.md) |
-| Torch, vibration and settings | Use one bounded effect and stop it. Settings changes need their corresponding access. [Hardware controls](hardware-controls.md) |
-| Bluetooth | Enumerate, scan and inspect a chosen peer before pairing or starting RFCOMM/GATT work. Close connections afterward. [Bluetooth](bluetooth-control.md) |
-| NFC | Present a tag and inspect discovery before a deliberate NDEF write or raw transaction. A bank card is not an unrestricted tag. [NFC](nfc-control.md) |
-| USB and Wi-Fi | Request access to the intended peripheral or scan, inspect freshness/status and close transfers/sessions. [USB](usb-control.md), [Wi-Fi](wifi-control.md) |
 | Other platform services | Consult declared coverage for Health Connect, inventories, administration and restricted paths. [Coverage](capability-coverage.md) |
 
 **Check:** each result describes the source, freshness and actual outcome. A permission grant cannot create absent hardware or privileged Android access. Ordinary app access does not provide unrestricted cellular-call audio interception/injection, other apps private data or fastboot control.
@@ -291,8 +277,6 @@ Shell commands default to a 30-second timeout with per-request options. Root is 
 
 For work that outlives one request, use a durable command job and retain its identity/idempotency key. Poll the recorded result or cancel the job. After interruption, inspect the outcome before retrying a side effect. Stream logs or shell output with cursors; stop and forget sessions when done. Logcat visibility follows Android privilege limits.
 
-**Check:** download the test file and compare its contents. For an intentional command test, inspect the exit status, not just transport success. See [files, APKs and shell](files-and-apks.md), [shell sessions](shell-sessions.md), [jobs](command-jobs.md) and [update recovery](remote-device-control.md#recover-after-an-apk-update).
-
 <p><a href="images/tutorial/api-files.png"><img src="images/tutorial/api-files.png" alt="Directory entries returned by the shared file API." width="280"></a><br>Directory entries returned by the shared file API.</p>
 
 <p><a href="images/tutorial/api-shell.png"><img src="images/tutorial/api-shell.png" alt="An unprivileged shell command with its real output and exit status." width="280"></a><br>An unprivileged shell command with its real output and exit status.</p>
@@ -318,7 +302,6 @@ Property `4` is Android `BATTERY_PROPERTY_CAPACITY`. Compare its returned value 
 
 `androidApiRead` permits only explicitly approved reads, even for writable callers. Writable invocation uses `androidApiInvoke` and requires an idempotency key. Object results use process-scoped handles. Page their contents with `androidApiObjects`; unregister/stop SDK sessions before releasing handles. Callbacks record events and can publish `android_api_callback` on the shared bus. A timeout can mean unknown completion, not cancellation.
 
-**Check:** distinguish a method returning from a downstream Android operation completing. Catalogue presence proves neither hardware availability nor platform privilege. Read the [SDK guide](android-sdk.md) before constructors, callbacks, mutable methods or handle cleanup.
 
 <p><a href="images/tutorial/api-sdk.png"><img src="images/tutorial/api-sdk.png" alt="The exact BatteryManager overload returned through androidApiRead." width="280"></a><br>The exact BatteryManager overload returned through androidApiRead.</p>
 
@@ -335,7 +318,7 @@ Read the response at the layer that owns the effect. These are different outcome
 | Agent turn queued | Conversation state, tool outcomes and final reply |
 | SDK method returned | Any separate callback, session or external completion |
 
-Daily UTC JSON Lines logs live under `/sdcard/Dikciz/logs/`. **Settings**, **Configure logging** selects DEBUG, INFO, WARN or ERROR and retention. Defaults are INFO and seven days. Use DEBUG for investigation, inspect script/tool failures and keep sensitive phone data out of shared bug reports.
+Daily UTC JSON Lines logs live under `/sdcard/Frecency/logs/`. **Settings**, **Configure logging** selects DEBUG, INFO, WARN or ERROR and retention. Defaults are INFO and seven days. Use DEBUG for investigation, inspect script/tool failures and keep sensitive phone data out of shared bug reports.
 
 Valid home/configuration and asset edits reload automatically. Invalid input reports an error rather than making a working configuration proof of a valid new edit. If a widget breaks, edit that document or restore its saved source before resetting the home. APK updates preserve placed custom documents; a new bundled template does not overwrite an old placed copy automatically.
 
@@ -398,7 +381,6 @@ These captures show the bundled documents as separate WebViews. The starter abov
 
 <p><a href="images/tutorial/template-voice-notes.png"><img src="images/tutorial/template-voice-notes.png" alt="Voice notes" width="280"></a><br>Voice notes</p>
 
-The optional [Vehicle console](device-connections.md#vehicle-document) adds a paired-adapter dashboard. Its documented capture uses an explicit deterministic adapter fixture.
 
 </details>
 
@@ -408,7 +390,6 @@ Use Settings, Activity & resources to inspect callers, failures and resource mea
 
 ## Companion workflows
 
-For safety, geofences, routes, peripherals, health and Wi-Fi, see [what access each feature needs and how to check the result](companion.md). SOS is an editable custom app. [Custom apps](custom-apps.md) explains complete UI/backend bundles, durable timers, dimmed urgent modals and source-only exports. [Travel todo](todo-app-tutorial.md) is the small working reference for that platform.
 
 
 Open **Frecency > Skills, agents & rules** to edit and validate assistant instructions. The bundled guides teach self-authoring through revision-checked tools. Use **Frecency > Automation debugger** for paged event, handler and command traces, retained payloads and effect-free Lua/JavaScript simulation. Read [instruction management](assistant-library.md#manage-instructions-on-the-phone) and [the debugger guide](automation-debugger.md).

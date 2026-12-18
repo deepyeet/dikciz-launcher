@@ -12,4 +12,4 @@ Keep the originating connection/session and `streamId`. Use `shellStreamStop` fr
 
 An app shell differs from ADB shell. Other apps' private data, full logcat, force-stop and reboot generally require separate privileges. Never claim a shell command succeeded without checking its exit status and intended effect.
 
-[Stream logcat](dikciz://docs/recipes/stream-logs).
+[Stream logcat](frecency://docs/recipes/stream-logs).

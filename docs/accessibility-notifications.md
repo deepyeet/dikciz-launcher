@@ -1,7 +1,7 @@
 ---
 title: "Privileged bridges"
 description: "Accessibility second gate and notification listener triage: phone-only gates, dormant grants and honest outcomes. Shizuku was removed in 0.52.0."
-permalink: /privileged-bridges/
+permalink: /accessibility-notifications/
 nav_order: 15
 parent: "Remote control"
 ---

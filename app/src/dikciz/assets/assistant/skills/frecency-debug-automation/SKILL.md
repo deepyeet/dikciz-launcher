@@ -1,5 +1,5 @@
 ---
-name: "dikciz-debug-automation"
+name: "frecency-debug-automation"
 description: "Trace a failed or surprising automation and simulate its current Lua or JavaScript handler without real phone effects."
 ---
 

@@ -1,14 +1,49 @@
-# Hardened fork notes (deepyeet/dikciz-launcher)
+# Frecency hardening notes
 
-Divergences from upstream psyb0t/dikciz-launcher, for a launcher managed by an
-external agent over loopback/Tailscale with fast search, frequent apps and
-compartments as the primary surface.
+Security model and divergences for the Frecency launcher: an
+owner-managed home with fast search, frequent apps, HTML data
+widgets and a local automation core, driven by the owner and their
+own agents over loopback/Tailscale.
+
+## 0.53.0 cleanup
+
+The upstream weirdness is gone: phone companion (Safety/Places/
+Trips/Devices/Scan/Health/Wi-Fi, SOS, journeys/geofences), custom-app
+runtime, playbooks/state machines, context modes, sensors/presence/
+wake, config sync/NAS/update-check/packages-watch, the device/
+telephony/SMS/call/health/speech/camera/microphone/Bluetooth/NFC/
+USB/Wi-Fi-control tool pile, Android SDK reflection bridge, APK
+installation, clipboard tools, visual automation rules, and the
+ML Kit / Health Connect dependencies. MCP tools went 345 -> 189,
+listed as `frecency_*` with `dikciz_*` call aliases; resources are
+`frecency://` with `dikciz://` read aliases; state moved to
+`/sdcard/Frecency` with in-place rename from `/sdcard/Dikciz`,
+both-exist conflict surfacing, and legacy read fallback. Nothing on
+shared storage is destructively deleted by migration.
+
+Migration safety: old backups restore ignoring removed sections
+(`appRuntime`, `apps/` paths); unknown capability/action grants drop
+with a warning and are inert; subscriptions for removed events drop
+with a warning; legacy lifecycle/token/data-surface document
+sections are accepted, ignored, and never written back; persisted
+policy vocabulary for removed commands still validates but never
+dispatches. Companion-era database kinds, if any remain on device,
+are orphaned rather than purged: no export-gated purge was verified
+safe, so they stay until a deliberate cleanup.
+
+Names intentionally not renamed (tradeoff): package
+`eu.psyb0t.dikciz.launcher`, notification channel IDs, keystore
+aliases, backup magic `DIKCIZB1`, Kotlin class names and the
+`dikciz` flavor (the accessibility service component name is part
+of enablement; renaming resets it), accessibility view IDs,
+`data-dikciz-*` attributes and theme IDs. Everything user-visible
+says Frecency.
 
 ## Auth and listeners
 - Remote auth fails closed: no password configured, or auth disabled, means
   no remote owner access. Headerless requests are never owner.
 - `remote-auth.json` and `ports.json` live in private app storage
-  (`filesDir/control/`), migrated once from shared `/sdcard/Dikciz/control/`.
+  (`filesDir/control/`), migrated once from shared `/sdcard/Frecency/control/`.
 - Non-loopback binds are refused (forced to 127.0.0.1) until owner
   authentication is configured and enabled.
 
@@ -448,7 +483,7 @@ compartments as the primary surface.
   enrolment/consent/roots/reset are phone-only, owner token
   refused.
 - File index: explicit bounded roots only (whole-storage,
-  `/sdcard/Dikciz` either spelling, protected/credential paths
+  `/sdcard/Frecency` either spelling, protected/credential paths
   refused at enrolment and walk), metadata only (contents
   never opened), hidden/symlink/protected children pruned with
   counts, canonical containment rechecked per child, depth/

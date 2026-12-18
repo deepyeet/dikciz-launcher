@@ -8,7 +8,7 @@ parent: "Developer manual"
 
 # Typed automation actions
 
-Typed actions are separate from ordinary commands. HTML uses `dikciz.dispatch({actions})`; HTTP/WebSocket use `automationDispatch`; MCP uses `dikciz_automation_dispatch`. Network dispatch requires an existing HTML `sourceWidgetAddress`. Lua returns `{status="...",actions={...}}` from `on_event`. An enabled Lua policy must allow the event capability and each returned action's policy name.
+Typed actions are separate from ordinary commands. HTML uses `frecency.dispatch({actions})`; HTTP/WebSocket use `automationDispatch`; MCP uses `frecency_automation_dispatch`. Network dispatch requires an existing HTML `sourceWidgetAddress`. Lua returns `{status="...",actions={...}}` from `on_event`. An enabled Lua policy must allow the event capability and each returned action's policy name.
 
 A dispatch contains 1 through 8 actions. Lua may also return one action, an action array, status without actions, or nil. Unknown fields and unsupported values fail validation. Actions execute in order, but the array is not a transaction: inspect every outcome and retry only work that did not complete. An Android permission prompt never grants access or retries work.
 
@@ -62,7 +62,7 @@ The Lua returned-action parser accepts at most 5 fields per `patchWidget` and do
 
 State patches replace the object rather than merge individual keys. Preserve existing keys when needed. JSON null is a saved value, not key deletion. Lua nil omits fields; use a JSON string through the command bridge when explicit null is needed. `patchDom.values` permits `text`, `html`, `value`, `className` and string-valued `attributes` (at most 16). A hidden/missing target or invalid selector is an explicit outcome. DOM changes disappear on rendering recreation; source or saved state changes persist.
 
-Source edits can recreate the calling WebView. Wait for `dikciz-ready` before further bridge calls. Whole-widget native Delete removes owned files; DOM sections do not have independent native Delete menus.
+Source edits can recreate the calling WebView. Wait for `frecency-ready` before further bridge calls. Whole-widget native Delete removes owned files; DOM sections do not have independent native Delete menus.
 
 ## Validation bounds
 

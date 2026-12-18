@@ -1,11 +1,49 @@
 ---
 title: "Changelog"
-description: "Read Dikciz release changes and migration notes for the launcher, app runtime, phone APIs, assistant, access controls and documentation."
+description: "Read Frecency release changes and migration notes for the launcher, widgets, automation, assistant, access controls and documentation."
 permalink: /changelog/
 nav_order: 10
 ---
 
 # Changelog
+
+## [0.53.0] - 2026-12-18
+
+### Removed
+
+- Phone companion whole (Safety/Places/Trips/Devices/Scan/Health/
+  Wi-Fi, SOS, journeys/geofences), custom-app runtime (HTML data
+  widgets remain), playbooks and state machines, context modes
+  (layout profiles remain), sensors/presence/wake, config sync, NAS
+  backup, lifecycle administration, update-check and packages-watch
+  (token lifecycle remains), the device/telephony/SMS/call/health/
+  speech/camera/microphone/Bluetooth/NFC/USB/Wi-Fi-control tool
+  pile, the Android SDK reflection bridge, APK installation,
+  clipboard tools, visual automation rules, and the ML Kit and
+  Health Connect dependencies. MCP tools: 345 -> 189. Manifest
+  permissions: 24 -> 20.
+
+### Changed
+
+- Tools are listed as `frecency_*`; `dikciz_*` names remain accepted
+  in calls. Resources are listed as `frecency://`; `dikciz://` URIs
+  remain readable. `window.frecency` and `frecency-*` events are the
+  current widget API, dual-dispatched with the `dikciz` aliases.
+  Server name is `frecency`; the control script reads
+  `FRECENCY_REMOTE_BEARER_TOKEN` (legacy env name still accepted).
+- State moved to `/sdcard/Frecency`: a legacy `/sdcard/Dikciz` tree
+  is renamed in place when `Frecency` is absent, read as fallback
+  when the rename fails, and left untouched with the conflict
+  surfaced in automation status when both exist. Nothing is
+  destructively deleted.
+- Settings: companion row, visual-rules editor, playbooks, sensor
+  triggers, media-allowed rows and dead grant buttons removed;
+  "Privileged" is now "Accessibility & notifications" and
+  "Lifecycle" is now "Token lifecycle".
+- Old backups and configuration keep loading: removed sections are
+  ignored, unknown grants are inert, subscriptions for removed
+  events drop with a warning.
+
 
 ## [0.52.0] - 2026-12-18
 
@@ -43,8 +81,8 @@ nav_order: 10
 
 - Shizuku is gone entirely: the typed facade, per-target
   enrolment, caps/confirmations, the Shizuku permission and
-  dependency, and the `dikciz_shizuku_status` /
-  `dikciz_privileged_*` facade tools. Existing enrolments in
+  dependency, and the `frecency_shizuku_status` /
+  `frecency_privileged_*` facade tools. Existing enrolments in
   the private state file are ignored and cleaned on next save.
   Accessibility (second gate) and notification triage remain
   the powerful surfaces.
@@ -282,7 +320,7 @@ nav_order: 10
 
 ### Added
 
-- T7 tranche: privileged bridges (302 tools; one new Android permission, merged total 24 to 25 — see below). Thirteen new commands, classified in the registry and denied to custom apps (widgets denied except the enrolled-address `notificationsImportant` projection): privileged administration (`privilegedGet`/`privilegedUpdate`, owner-only and non-delegable; every mutation — gate enable/disable, enrolment, caps, notification policy, confirmation approval, dormant-holder reaffirmation, corrupt reset — is a phone-only owner-UI act), the Shizuku allowlisted facade (`shizukuStatus`, `privilegedState`, `privilegedAppState`, `privilegedPermission`, `privilegedAppops`, `privilegedRole`, `privilegedSetting`: dimensional package × class × sub-target enrolment, critical/own-package floors, daily/hourly caps spent before the binder call, per-call phone confirmation for clearData/critical disables/permission grants/home role, privileged undo with live-state CAS; no generic shell or arbitrary binder/settings surface, server-side allowlist revalidation in the user service, root-mode server refused without phone opt-in), accessibility (`accessibilityGesture`, `accessibilityGlobalAction` behind a phone-only second gate beyond Android enablement), and notifications (`notificationsImportant`, `mediaControl`, metadata-default per-app policy with full/hidden opt-ins, bound single-use action/reply tokens, metadata-only events/journal, triage rules on `notificationPosted`/`notificationRemoved` with dismiss/snooze only). All three surfaces are off by default; enabling a gate suspends pre-existing scoped/script holders until owner reaffirmation (dormant grants, lineage-checked). State is private `filesDir/control/privileged.json`; corrupt state fails closed. See [Privileged bridges](privileged-bridges.md).
+- T7 tranche: privileged bridges (302 tools; one new Android permission, merged total 24 to 25 — see below). Thirteen new commands, classified in the registry and denied to custom apps (widgets denied except the enrolled-address `notificationsImportant` projection): privileged administration (`privilegedGet`/`privilegedUpdate`, owner-only and non-delegable; every mutation — gate enable/disable, enrolment, caps, notification policy, confirmation approval, dormant-holder reaffirmation, corrupt reset — is a phone-only owner-UI act), the Shizuku allowlisted facade (`shizukuStatus`, `privilegedState`, `privilegedAppState`, `privilegedPermission`, `privilegedAppops`, `privilegedRole`, `privilegedSetting`: dimensional package × class × sub-target enrolment, critical/own-package floors, daily/hourly caps spent before the binder call, per-call phone confirmation for clearData/critical disables/permission grants/home role, privileged undo with live-state CAS; no generic shell or arbitrary binder/settings surface, server-side allowlist revalidation in the user service, root-mode server refused without phone opt-in), accessibility (`accessibilityGesture`, `accessibilityGlobalAction` behind a phone-only second gate beyond Android enablement), and notifications (`notificationsImportant`, `mediaControl`, metadata-default per-app policy with full/hidden opt-ins, bound single-use action/reply tokens, metadata-only events/journal, triage rules on `notificationPosted`/`notificationRemoved` with dismiss/snooze only). All three surfaces are off by default; enabling a gate suspends pre-existing scoped/script holders until owner reaffirmation (dormant grants, lineage-checked). State is private `filesDir/control/privileged.json`; corrupt state fails closed. See [Privileged bridges](accessibility-notifications.md).
 - Manifest: declares `moe.shizuku.manager.permission.API_V23` (defined by the Shizuku app, default ungranted, inert until the owner enables the gate and grants Shizuku permission) and re-declares the accessibility service and notification listener, both default-disabled in Android Settings and behind the second phone-only gate, plus the Shizuku provider (`${applicationId}.shizuku`, exported as Shizuku requires, `INTERACT_ACROSS_USERS_FULL`). Justifications in HARDENING.md; merged-manifest snapshot regenerated.
 - Grants (G1): one new bundle ID only — `privileged.read` (status/state reads). Privileged writes, gestures, global actions, important notifications and media control are explicit selector grants only; existing bundles (`ui.control`, `notifications.*`, `media.read`) and script buckets (`commandUiControl`, notification/media buckets) gain nothing — scripts need dedicated `commandPrivileged`/`commandAccessibilityGesture`/`commandAccessibilityGlobal`/`commandDataRead.notificationsImportant`/`commandDataWrite.media` buckets, and `commandPrivilegedAdmin` is inert. Rules using notification events/`notificationManage` require notification authority to save. Downgrade: older builds ignore the private state and do not declare the components; re-upgrade finds epochs intact.
 
@@ -419,7 +457,7 @@ nav_order: 10
 
 ## [0.41.1] - 2026-12-17
 
-- In-app crash handler writes bounded stack traces (newest 10, 64 KiB each; stack/thread/app version/device/Android only) to `/sdcard/Dikciz/logs/crash-*.log` before delegating to the previous handler, so a crash loop is diagnosable from brief uptime. Crash hardening (no new commands or Android permissions; merged total stays 21). Foreground services promote only with manifest-declared types (`specialUse` on Android 14+, `dataSync|specialUse` for automation) instead of undeclared location/camera/microphone/connected-device types the platform refuses; every service handles the foreground-service timeout by stopping cleanly instead of being killed, and post-promotion work, source registration, receivers, observers and destroy paths are individually fail-safe — a failure disables that feature, never the launcher. The keepalive watchdog always reschedules its poll, dock refresh failures hide/keep the row and clear the in-flight flag, usage-stats queries degrade to unavailable on any binder failure, icon rasterisation is size-capped and OOM-safe, and logging itself never throws into its caller.
+- In-app crash handler writes bounded stack traces (newest 10, 64 KiB each; stack/thread/app version/device/Android only) to `/sdcard/Frecency/logs/crash-*.log` before delegating to the previous handler, so a crash loop is diagnosable from brief uptime. Crash hardening (no new commands or Android permissions; merged total stays 21). Foreground services promote only with manifest-declared types (`specialUse` on Android 14+, `dataSync|specialUse` for automation) instead of undeclared location/camera/microphone/connected-device types the platform refuses; every service handles the foreground-service timeout by stopping cleanly instead of being killed, and post-promotion work, source registration, receivers, observers and destroy paths are individually fail-safe — a failure disables that feature, never the launcher. The keepalive watchdog always reschedules its poll, dock refresh failures hide/keep the row and clear the in-flight flag, usage-stats queries degrade to unavailable on any binder failure, icon rasterisation is size-capped and OOM-safe, and logging itself never throws into its caller.
 - T1b review blockers. Crash recovery restores only the newest prepared journal entry, never rolls back over newer committed state, and re-adds `selectedPageId` to the restored document. Presence/wake/keep-awake run off the main thread with handler-thread sensor sampling and synchronized lease state; keep-awake renewal re-acquires the wake lock, an expiry timer prunes leases and updates/cancels the notification, results report `notificationPosted` honestly, and lease authority uses the effective owner. Undo authority covers limits/logging/chrome/home/pages/widgets (hard vs soft privilege tiers); scoped undo is own-entry, non-diverged, non-hard only, and `configDiff` `fromRevision` respects actor visibility. Audit `verifyChain` checks whole-chain sequence continuity against the signed checkpoint (deleted interior rows are detected), orphan intent rows are finalised/pruned on reconcile, and pruning refuses to checkpoint over a gap. The known-before fast path journals external edits before overwriting and consumes the internal-save suppression exactly once, so external edits are not silently destroyed.
 - Script buckets: `undoList`/`undoPreview`/`undoApply` now require `commandUndo` and `configDiff` requires `commandConfigDiff`; `commandConfig` alone no longer reaches the journal or pre-image diffs. State snapshots are evicted per-actor (owner partition 32, each other actor 8, global 64) so one actor cannot flood out the owner's snapshots. Duplicate-key documentation corrected: canonical revisions are over the parsed document and `org.json` ingress collapses duplicates last-wins before hashing.
 
@@ -456,7 +494,7 @@ nav_order: 10
 
 - Listener reliability: the MCP and WebSocket listeners now hold a `specialUse` foreground service (existing permission, no new Android permission) so the launcher process is no longer a cached process killed while other apps are foreground — the sustained MCP 502s. Accept loops back off and keep accepting through transient failures instead of dying with the socket bound, and a watchdog rebinds a dead listener or restarts the keepalive service without reopening Home. An ongoing low-importance notification shows while the listeners run.
 - Home-return performance: returning Home no longer re-reads and re-parses the whole configuration tree when its fingerprints are unchanged, app icons and the app catalogue are cached until a package change, group previews reuse cached members and icons, the wallpaper bitmap is decoded once per file version, the configuration poll backs off to five seconds (file observers stay instant), and the window background matches the theme colour so apps-to-home no longer flashes black. HTML widgets keep their retained WebViews on resume; unchanged documents are not reloaded.
-- Native dock row: `launcher.chrome` convenience configuration with `dockMode` (`static`, `recents` default, `frecency`), `dockCount`, `pageIndicatorMode` (`auto`, `compact` default, `overlay`, `autoHide`, `hidden`) and an ordered `chromeShortcuts` mini-shortcut row (apps or the built-in app-drawer/page-search/assistant/launcher-control actions; empty hides the row). The dock is native first-party UI fed by usage access — usage data stays denied to HTML widgets and custom apps — and excludes Frecency itself. Existing static dock widgets remain until removed or `dockMode` is set to `static`. New `chromeGet`/`chromeSet` commands (MCP `dikciz_chrome_get`/`dikciz_chrome_set`, 228 tools) are classified in the registry; `launcher.read`/`launcher.edit` are unchanged, with `launcher.read.v2`/`launcher.edit.v2` supersets and explicit `command.chromeGet`/`command.chromeSet` grants. Builds before 0.40.0 preserve but ignore `launcher.chrome`.
+- Native dock row: `launcher.chrome` convenience configuration with `dockMode` (`static`, `recents` default, `frecency`), `dockCount`, `pageIndicatorMode` (`auto`, `compact` default, `overlay`, `autoHide`, `hidden`) and an ordered `chromeShortcuts` mini-shortcut row (apps or the built-in app-drawer/page-search/assistant/launcher-control actions; empty hides the row). The dock is native first-party UI fed by usage access — usage data stays denied to HTML widgets and custom apps — and excludes Frecency itself. Existing static dock widgets remain until removed or `dockMode` is set to `static`. New `chromeGet`/`chromeSet` commands (MCP `frecency_chrome_get`/`frecency_chrome_set`, 228 tools) are classified in the registry; `launcher.read`/`launcher.edit` are unchanged, with `launcher.read.v2`/`launcher.edit.v2` supersets and explicit `command.chromeGet`/`command.chromeSet` grants. Builds before 0.40.0 preserve but ignore `launcher.chrome`.
 - Page-indicator rails shrink by default (compact), and the bottom chrome glyphs are centred in their pills (ImageButton `CENTER` over exact-size rasters instead of a compound drawable beside empty text).
 - HTML widget storage isolation: each widget, custom app and package preview now loads from its own hashed `.invalid` origin, so IndexedDB, Cache Storage and BroadcastChannel no longer cross between placed widgets; cookies are refused app-wide and DOM storage stays off. Documented config state and instance files are unchanged; anything stored in the old shared origin's IndexedDB/Cache is orphaned, not migrated, because it was cross-readable and undocumented.
 
@@ -901,7 +939,7 @@ Existing edited homes remain intact. Reset the home to load the fourth page and 
 
 - Native cheese-button assistant with half/full-screen streaming Markdown, persistent SQLite conversations, encrypted provider credentials, custom OpenAI/Anthropic hosts, model discovery and reasoning/output settings.
 - Complete-exchange trimming or summary compaction with reserved output budgets, shared MCP phone tools, configurable event-driven turns, hidden-reply badges and notifications, cancellation and interrupted-work recovery.
-- Shared chatControl/dikciz_chat commands, focused MCP chat guides and fake-provider Android acceptance tests.
+- Shared chatControl/frecency_chat commands, focused MCP chat guides and fake-provider Android acceptance tests.
 
 ### Fixed
 
@@ -1210,13 +1248,13 @@ HTML widget state now lives in page/widget directories instead of the widget JSO
 - Standalone APK installation stages uploads asynchronously, optionally verifies SHA-256 and exposes Android permission, confirmation, success, cancellation and failure states by session ID.
 - Plain HTTP POST `/v1/automation` shares the MCP listener, authentication, browser-Origin checks and validated command target, including shell output and exit status.
 - **Settings**, **Configure logging** selects DEBUG, INFO, WARN or ERROR and retention from 1 to 90 days. Saving applies immediately; Cancel leaves the saved configuration unchanged. Defaults remain INFO and seven days.
-- The native log viewer, WebSocket `scriptLogs` and MCP `dikciz_script_logs` include the target app as nullable `componentPackage`. App actions expose their `actionType`, and direct shortcut launches record their target package too.
+- The native log viewer, WebSocket `scriptLogs` and MCP `frecency_script_logs` include the target app as nullable `componentPackage`. App actions expose their `actionType`, and direct shortcut launches record their target package too.
 
 ### Changed
 
 - Shell commands now default to a 30-second timeout, increased from five seconds, and accept per-request `timeoutMilliseconds` and `maxOutputBytes` through WebSocket, MCP and HTTP. The output default remains 64 KiB. Discovery reports defaults and supported ranges, and the supplied client waits for the requested command budget.
 - Successful app launches no longer show a popup. App-action logs retain the action, target and outcome; failures still show feedback.
-- The guides document daily UTC log files at `/sdcard/Dikciz/logs/YYYY-MM-DD.log`, level filtering and retention controls.
+- The guides document daily UTC log files at `/sdcard/Frecency/logs/YYYY-MM-DD.log`, level filtering and retention controls.
 
 ### Migration
 
@@ -1269,7 +1307,7 @@ HTML widget state now lives in page/widget directories instead of the widget JSO
 
 ### Added
 
-- The WebSocket and MCP device ports are configurable in `/sdcard/Dikciz/control/ports.json` and under **Settings**, **Automation**, **Configure control ports**. Saving in Settings restarts both listeners. Direct file edits apply when the listeners next start. Ports must be 1024 to 65535 and differ; an invalid file falls back to 19001 and 19002. No control-plane command can change them, and `controlStatus` reports the ports in use.
+- The WebSocket and MCP device ports are configurable in `/sdcard/Frecency/control/ports.json` and under **Settings**, **Automation**, **Configure control ports**. Saving in Settings restarts both listeners. Direct file edits apply when the listeners next start. Ports must be 1024 to 65535 and differ; an invalid file falls back to 19001 and 19002. No control-plane command can change them, and `controlStatus` reports the ports in use.
 - The page menu's Cancel button has the semantic ID `page:menu:<page-id>:close`, so control clients can close the menu.
 
 ### Security
@@ -1364,7 +1402,7 @@ HTML widget state now lives in page/widget directories instead of the widget JSO
 
 ### Migration
 
-- Remove `zIndex` from every widget document under `/sdcard/Dikciz/pages/*/widgets/` before upgrading. Dikciz rejects the removed key and keeps the current home instead of applying that configuration.
+- Remove `zIndex` from every widget document under `/sdcard/Frecency/pages/*/widgets/` before upgrading. Dikciz rejects the removed key and keeps the current home instead of applying that configuration.
 
 ## [0.11.1] - 2026-09-23
 
@@ -1477,7 +1515,7 @@ HTML widget state now lives in page/widget directories instead of the widget JSO
   left half written by an interrupted process returned an I/O error and took
   the process down from a background thread. A failed comparison now answers
   that the content differs and the write goes ahead.
-- A change written to `/sdcard/Dikciz/` from outside the launcher now reloads.
+- A change written to `/sdcard/Frecency/` from outside the launcher now reloads.
   The launcher watched the tree with Android's `FileObserver`, which reports
   the FUSE view of shared storage and never saw a file that adb, a computer
   over MTP, or the launcher's own process wrote. An edit made the documented
@@ -1607,7 +1645,7 @@ HTML widget state now lives in page/widget directories instead of the widget JSO
 
 ### Migration
 
-- The grid schema is the only layout schema Dikciz reads. A `/sdcard/Dikciz/`
+- The grid schema is the only layout schema Dikciz reads. A `/sdcard/Frecency/`
   tree written by 0.7.0 or earlier carries `position`, old `size` records, or
   `minimized`, and the strict parser rejects all three. Copy the old tree first
   if you want to keep it, then either push a grid-shaped document through
@@ -1690,7 +1728,7 @@ HTML widget state now lives in page/widget directories instead of the widget JSO
 ### Changed
 
 - The shared emulator is the one persistent manual and automated test phone.
-  Clean resets remove only Dikciz and `/sdcard/Dikciz`, then restore the bundled
+  Clean resets remove only Dikciz and `/sdcard/Frecency`, then restore the bundled
   starter home after a passed, failed, or interrupted test.
 - Automation setup now presents the current Android permission, role, special
   access, accessibility, and root-shell state in one device-access inventory.
@@ -1791,13 +1829,13 @@ HTML widget state now lives in page/widget directories instead of the widget JSO
   Android Home role, or package data. It replace-installs the current build
   before it clears the app's standard private data and public tree, resets to
   the bundled home, and leaves Dikciz holding the Home role. Copy
-  `/sdcard/Dikciz` yourself first when you need the previous configuration.
+  `/sdcard/Frecency` yourself first when you need the previous configuration.
 
 ## [0.2.0] - 2026-09-06
 
 ### Added
 
-- Public Dikciz configuration tree rooted at `/sdcard/Dikciz/config.json`,
+- Public Dikciz configuration tree rooted at `/sdcard/Frecency/config.json`,
   with separate page, widget, and reusable theme files.
 - Native page and widget controls for app shortcuts, provider widgets, editing,
   styling, locking, resizing, page creation, and two-axis navigation.
@@ -1824,7 +1862,7 @@ HTML widget state now lives in page/widget directories instead of the widget JSO
 ### Migration
 
 - On first start after upgrading, Dikciz converts
-  `/sdcard/Dikciz/dikciz.config.json` into the public tree and archives the
+  `/sdcard/Frecency/dikciz.config.json` into the public tree and archives the
   old file as `dikciz.config.migrated-v2.json`.
 
 ## [0.1.0] - 2026-09-04

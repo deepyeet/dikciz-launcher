@@ -9,4 +9,4 @@ An HTML widget is one WebView with its own HTML, CSS, JavaScript and state. Sect
 
 Optional `selfWidget.item(id)` namespaces remain available for a document's own state and files. They do not create native child widgets. Complete reusable documents belong in the HTML widget library.
 
-[HTML guide](dikciz://docs/guides/html).
+[HTML guide](frecency://docs/guides/html).

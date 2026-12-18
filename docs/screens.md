@@ -40,18 +40,10 @@ Cold start goes straight to the home screen; there is no startup splash. The lau
 
 ## Apps and complete bundles
 
-Open the Frecency mark, then **Frecency apps**. Tap an app row to open it. Home leaves its task available in Recents. The row overflow contains editing, execution controls, export and removal. Edit one source file at a time and save the bundle together. Import from Android Files or enter a path, then review the destination before installing or replacing. Read [custom apps](custom-apps.md) and the [GPS todo tutorial](todo-app-tutorial.md) for source, state and events.
-
 ### Use a bundled app
 
 | App | Walkthrough |
 | --- | --- |
-| [Impact response](app-impact-response.md) | Save a recipient and motion threshold, preview the message, then explicitly arm. The countdown offers cancellation before outgoing actions. |
-| [SOS and check-ins](app-sos-check-ins.md) | Add exact recipients, save an inactive plan and preview it. Arm a missed check-in or explicitly start the countdown, then cancel pending work when needed. Follow the [phone setup steps](safety-and-journeys.md#on-the-phone). |
-| [Voice notes](app-voice-notes.md) | Tap Record voice note, allow the microphone if asked, then Stop and save. Use the saved recording's playback control. Leaving the interface stops recording; reopen it to complete a pending save. |
-| [Agenda and alarms](app-agenda.md) | Allow calendar access, then Refresh agenda. Open calendar and Open alarms hand off to Android's apps. The agenda reads upcoming events; it does not create them. |
-| [Device status](app-device-status.md) | Read the battery gauge, process CPU history and memory/storage meters. Expand Device details for additional readings. Protected system counters remain explicit. |
-| [Travel todo](app-travel-todo.md) | Add or check tasks manually. Review location access and choose Watch New York only when you want its background arrival rule. Follow the [GPS and custom-event tutorial](todo-app-tutorial.md). |
 
 <details>
 <summary>View the screens</summary>
@@ -177,8 +169,6 @@ Open **Settings**, **Backup and restore**. Enter a passphrase of at least 12 cha
 
 ## Places, trips and device connections
 
-Open Settings, Safety, journeys and devices. Safety opens the editable SOS app. Places creates a location boundary with radius and optional dwell time; enable it only when location events are wanted. Trips starts route recording and exposes retained routes. Devices opens a connection form for RFCOMM, GATT, USB or NFC. Each kind has different required fields. A form is configuration, not proof that hardware connected. Scan hosts image/document recognition; Health hosts Health Connect selection. Wi-Fi asks Android to save or approve a network. See [companion workflows](companion.md) for the Android handoffs and supported hardware.
-
 <details>
 <summary>View the screens</summary>
 
@@ -240,8 +230,6 @@ Open Settings and choose Reset Frecency home. Read the confirmation before conti
 </details>
 
 ## Urgent alerts and cancellation
-
-SOS opens a dimmed modal with the pending action and a large cancellation control. Review the message and countdown, then cancel before the deadline to prevent the pending send. A warning can request sound, vibration and speech; Android volume, notification and lock-screen settings still apply. The example uses a private emulator and was cancelled without sending. Read [SOS setup and outcomes](safety-and-journeys.md) before arming a real plan.
 
 <details>
 <summary>View the screens</summary>

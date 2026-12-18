@@ -10,7 +10,7 @@ parent: "Phone APIs"
 
 `notificationsList` returns active notifications with their Android key, package, title, text, post time and action tokens. Its new `actions` array describes each exposed action with `actionToken`, bounded `title` and `supportsReply`. Tokens expire after 60 seconds, are single-use and become unavailable when the notification changes or disappears.
 
-Use `notificationManage`, MCP tool `dikciz_notification_manage`, through any ordinary binding. Notification-listener access is required. Set `autoRequestPermissions: true` for the shared owner-review flow when access is missing, then explicitly retry after granting it.
+Use `notificationManage`, MCP tool `frecency_notification_manage`, through any ordinary binding. Notification-listener access is required. Set `autoRequestPermissions: true` for the shared owner-review flow when access is missing, then explicitly retry after granting it.
 
 | Action | Required fields | Effect |
 | --- | --- | --- |

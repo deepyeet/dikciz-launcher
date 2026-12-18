@@ -45,5 +45,3 @@ shellSessionStop requests cancellation by streamId. Keep reading until active is
 shellSessionsList pages metadata newest first with offset/limit, total and hasMore. It exposes no output contents. This can recover IDs after a transport reconnect.
 
 shellSessionForget removes a terminal session and its retained output. It refuses an active session; stop and observe completion first. Unknown, expired or forgotten IDs return shell_session_not_found. IDs and data do not survive process death.
-
-MCP names: dikciz_shell_session_start, dikciz_shell_session_read, dikciz_shell_sessions_list, dikciz_shell_session_stop and dikciz_shell_session_forget. HTML uses dikciz.command and Lua uses its ordinary command bridge. Existing connection-owned shellStream/SSE streaming remains available to network clients. See [shell and files](files-and-apks.md) and [durable jobs](command-jobs.md).

@@ -72,7 +72,7 @@ def main():
     )
     args = parser.parse_args()
     spec = importlib.util.spec_from_file_location(
-        "site_recipe_logging", ROOT / "scripts/dikciz-control.py"
+        "site_recipe_logging", ROOT / "scripts/frecency-control.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

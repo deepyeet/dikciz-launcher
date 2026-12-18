@@ -14,11 +14,11 @@ The Android APK is the MCP server. Each owner supplies a reachable phone endpoin
 
 The launcher's assistant button opens the Muse app (`com.facebook.aura`) when installed, and falls back to the app drawer otherwise. There is no built-in chat or provider configuration in the launcher.
 
-Install the launcher's own [skills, named agents and rules](assistant-library.md) under `/sdcard/Dikciz/assistant/`. Portable Markdown conventions are supported; copying files does not install an external harness or its hooks. External agents read the library through the `dikciz_assistant_library` tools.
+Install the launcher's own [skills, named agents and rules](assistant-library.md) under `/sdcard/Frecency/assistant/`. Portable Markdown conventions are supported; copying files does not install an external harness or its hooks. External agents read the library through the `frecency_assistant_library` tools.
 
 ## Find procedures and tool contracts
 
-Use `dikciz_search_query` with collection `docs` for relevant operating guides and recipes, then read the exact returned documentation URI. Collection `tools` returns ranked installed schemas directly. Reuse current contracts while the build and access context remain unchanged. The embedded assistant exposes `phone_search` and uses the same engine for `phone_tools`. Search is local and requires no embedding model. See [offline search](search.md) for separate owner collections, aliases, spelling correction and access rules.
+Use `frecency_search_query` with collection `docs` for relevant operating guides and recipes, then read the exact returned documentation URI. Collection `tools` returns ranked installed schemas directly. Reuse current contracts while the build and access context remain unchanged. The embedded assistant exposes `phone_search` and uses the same engine for `phone_tools`. Search is local and requires no embedding model. See [offline search](search.md) for separate owner collections, aliases, spelling correction and access rules.
 
 ## Codex
 
@@ -44,7 +44,7 @@ The manifests are packaged under [`.agents/`](https://github.com/psyb0t/dikciz-l
 
 ## Other MCP clients
 
-Use Streamable HTTP at `/mcp`. Modern clients use stateless discovery; legacy clients initialize and use their negotiated session. List tools and fetch `dikciz://docs/index` through resources. Follow resource pagination. Prefer focused guides and recipes over reading every section. Authentication is a static bearer credential, not OAuth. Endpoints have no built-in TLS; use an encrypted private network or a correctly configured HTTPS gateway.
+Use Streamable HTTP at `/mcp`. Modern clients use stateless discovery; legacy clients initialize and use their negotiated session. List tools and fetch `frecency://docs/index` through resources. Follow resource pagination. Prefer focused guides and recipes over reading every section. Authentication is a static bearer credential, not OAuth. Endpoints have no built-in TLS; use an encrypted private network or a correctly configured HTTPS gateway.
 
 ## Operating contract
 
@@ -62,4 +62,4 @@ No plugin lifecycle hook runs a local shell or installs an Android package. Expl
 
 The official registry descriptor uses its embedded-application format and links to installation instructions. It advertises no shared remote URL and no invented npm or Docker package. A tag-gated OIDC job publishes metadata only after APK release. Schema validity does not establish publication or directory approval; those are checked after release.
 
-Use a separate [named token](remote-access-tokens.md) for each external agent. Read `dikciz_remote_access_info` and discover its filtered catalog before invoking tools. A denied call cannot gain additional access through a different transport. Local owner bindings (HTML, Lua, JavaScript) retain their direct owner access.
+Use a separate [named token](remote-access-tokens.md) for each external agent. Read `frecency_remote_access_info` and discover its filtered catalog before invoking tools. A denied call cannot gain additional access through a different transport. Local owner bindings (HTML, Lua, JavaScript) retain their direct owner access.

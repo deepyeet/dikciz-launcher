@@ -1,6 +1,6 @@
 # Event pipeline Lua source
 
-Use this as `main.lua` for the enabled `example-events` script. Its policy must allow `patchState` and `emitEvent`, with `manualTrigger` for both custom subscriptions. See [setup](dikciz://docs/recipes/event-setup).
+Use this as `main.lua` for the enabled `example-events` script. Its policy must allow `patchState` and `emitEvent`, with `manualTrigger` for both custom subscriptions. See [setup](frecency://docs/recipes/event-setup).
 
 ```lua
 function on_event(event)
@@ -24,4 +24,4 @@ end
 
 The first action persists script state. The second publishes the result for rendered HTML subscribers. Inspect both action outcomes and the final script run status. This handler does not emit either input event, so it cannot loop back into its own subscriptions.
 
-[HTML receiver](dikciz://docs/recipes/event-widget).
+[HTML receiver](frecency://docs/recipes/event-widget).

@@ -3,7 +3,7 @@
 set -euo pipefail
 
 readonly DEVICE_OPERATION_SCRIPT=/opt/android-lab/scripts/lab-device.sh
-readonly AUTOMATION_RESET_SCRIPT=/work/scripts/test-dikciz-automation.py
+readonly AUTOMATION_RESET_SCRIPT=/work/scripts/test-frecency-automation.py
 readonly DIKCIZ_DEBUG_PACKAGE=eu.psyb0t.dikciz.launcher.debug
 readonly DIKCIZ_HOME_ACTIVITY=org.fossify.home.dikciz.DikcizHomeActivity
 readonly DIKCIZ_HOME_COMPONENT="$DIKCIZ_DEBUG_PACKAGE/$DIKCIZ_HOME_ACTIVITY"

@@ -8,7 +8,7 @@ parent: "Developer manual"
 
 # JavaScript API
 
-This is the reference for the injected WebView API and the separate headless JavaScript context. Start with the [developer manual](developer-manual.md) to choose a runtime. The [command reference](command-reference.md) lists every phone operation, required field, default and bound. Phone commands use `dikciz.command(type, fields)` in a WebView and `context.request({type, ...fields})` in a backend. There is no generated `dikciz.smsSend()` method.
+This is the reference for the injected WebView API and the separate headless JavaScript context. Start with the [developer manual](developer-manual.md) to choose a runtime. The [command reference](command-reference.md) lists every phone operation, required field, default and bound. Phone commands use `frecency.command(type, fields)` in a WebView and `context.request({type, ...fields})` in a backend. There is no generated `dikciz.smsSend()` method.
 
 ## Contents
 
@@ -24,12 +24,12 @@ This is the reference for the injected WebView API and the separate headless Jav
 
 ## Runtime and readiness
 
-HTML widgets and custom app interfaces run in Android WebView. They have ordinary browser DOM, CSS, JavaScript and browser timers. The bridge becomes available after the `dikciz-ready` window event. Register listeners immediately when the document loads; send commands from the ready callback. `dikciz.version` is the bridge API version, currently 4, rather than the APK version.
+HTML widgets and custom app interfaces run in Android WebView. They have ordinary browser DOM, CSS, JavaScript and browser timers. The bridge becomes available after the `frecency-ready` window event. Register listeners immediately when the document loads; send commands from the ready callback. `dikciz.version` is the bridge API version, currently 4, rather than the APK version.
 
 ```javascript
-window.addEventListener("dikciz-ready", async () => {
+window.addEventListener("frecency-ready", async () => {
     try {
-        const device = await dikciz.command("deviceState");
+        const device = await frecency.command("deviceState");
         document.querySelector("#status").textContent = JSON.stringify(device);
     } catch (error) {
         document.querySelector("#status").textContent = error.message;
@@ -43,9 +43,9 @@ An HTML widget's WebView and event listeners depend on its rendered page. Backgr
 
 | Member | Parameters | Return | Behavior |
 | --- | --- | --- | --- |
-| `dikciz.command(type, fields = {}, options = {})` | Ordinary command type; JSON object of that command's fields; local response options | `Promise<result>` | Generates a request ID. Resolves with the canonical result object. Rejects canonical errors as `Error` objects. `fields.type` cannot override the first argument. |
+| `frecency.command(type, fields = {}, options = {})` | Ordinary command type; JSON object of that command's fields; local response options | `Promise<result>` | Generates a request ID. Resolves with the canonical result object. Rejects canonical errors as `Error` objects. `fields.type` cannot override the first argument. |
 | `dikciz.request(document, options = {})` | Complete command object containing `type`; local response options | `Promise<response>` | Resolves the complete `type: "result"` or `type: "error"` envelope. A canonical operation error is a resolved response here. Bridge/transport failures reject. |
-| `dikciz.dispatch(documentOrActions)` | Nonempty action array or `{actions, autoRequestPermissions?}` | `Promise<result>` | Calls `automationDispatch` with the shared typed-action schema. This is not a generic command array. |
+| `frecency.dispatch(documentOrActions)` | Nonempty action array or `{actions, autoRequestPermissions?}` | `Promise<result>` | Calls `automationDispatch` with the shared typed-action schema. This is not a generic command array. |
 | `dikciz.emitEvent(event, payload = {}, coalescingKey?)` | Custom event name, JSON object payload, optional coalescing key | `Promise<result>` | Dispatches one `emitEvent` action. Acceptance does not prove subscribers completed. |
 
 `options.responseTimeoutMilliseconds` is a local reply deadline, an integer from 0 through 2147483647. Zero disables this local timer. Default is the greater of 60000 ms and the command's `timeoutMilliseconds`/`durationMilliseconds` plus 5000 ms. It does not alter the native operation's timeout or cancel work. A command's own timeout belongs in `fields`, with the units and bounds from its schema.
@@ -113,35 +113,33 @@ Widgets keep their complete HTML/CSS/JS package. Item helpers are optional names
 
 Item IDs start with an ASCII letter/digit and contain up to 80 ASCII letters, digits, underscores, dots or hyphens. File basenames have the same character set and a 120-character limit. A basename cannot contain `/`. Use `patchState` for `state.json`; `writeFile` rejects that reserved name. These helpers select a location; trusted document code can independently call the broader phone file APIs.
 
-Instance storage belongs to the exact page/widget identity. Independent copies have separate state. Removing the owning widget removes its state and instance files. See [configuration and instance storage](dikciz-configuration.md).
+Instance storage belongs to the exact page/widget identity. Independent copies have separate state. Removing the owning widget removes its state and instance files. See [configuration and instance storage](configuration.md).
 
 ## Custom app interfaces
 
 Custom app WebViews receive the same bridge object, with an app-local command host. `selfWidget.id`/`appId` identify the app, `state` is its delivered state, `address` is the app ID and `storagePath` ends in `/apps/<app-id>/files`. Page/cell metadata is absent. Page-address helpers such as `selfWidget.get`, `patch`, `patchDom` and item helpers are page-widget operations; their presence on the shared object does not make an app ID a valid widget address. Use `customAppRead`, `customAppState` and ordinary file commands for the app's own data.
 
-`selfWidget.patchState` works for app-local state and merges top-level keys. App-local `dispatch` without an explicit HTML `sourceWidgetAddress` accepts exactly one `patchState` action. Other page-action helpers, including `emitEvent`, require a real HTML source widget or an app backend that returns `emitEvent`. Use `dikciz.command("customAppEvent", {event: "example.clicked", payload: {}})` to invoke the app backend. The host fills omitted `appId` for app-local read/state/event/schedule/alert commands. Their complete schemas are in the command reference.
+`selfWidget.patchState` works for app-local state and merges top-level keys. App-local `dispatch` without an explicit HTML `sourceWidgetAddress` accepts exactly one `patchState` action. Other page-action helpers, including `emitEvent`, require a real HTML source widget or an app backend that returns `emitEvent`. Use `frecency.command("customAppEvent", {event: "example.clicked", payload: {}})` to invoke the app backend. The host fills omitted `appId` for app-local read/state/event/schedule/alert commands. Their complete schemas are in the command reference.
 
-App-local native results can omit the launcher's `revision`; consumers must not require that optional metadata. `command()` still unwraps `result` and `request()` still returns the envelope. See [app lifecycle, timers and alerts](custom-apps.md).
 
-For raw hardware capture, use `sensorStreamStart`, `sensorStreamStatus`, `sensorStreamRead` and `sensorStreamStop` through the standard command binding. Keep the cursor per reader. In a custom-app backend, opt into `app.sensor.samples` and `app.sensor.stopped` for native batch delivery. See [raw sensor sessions](native-device-control.md#raw-sensor-sessions).
 
 ## Events
 
 | API/event | Payload | Behavior |
 | --- | --- | --- |
-| `dikciz.onEvent(listener)` | Callback receives the canonical event object | Returns an unsubscribe function; a non-function listener throws TypeError. The document also needs a matching enabled native/custom subscription. |
-| `dikciz-ready` | No required detail | The bridge port is ready. |
-| `dikciz-event` | `event.detail` is the canonical event | Browser alternative to `onEvent`. Registering both runs both callbacks. |
-| `dikciz-state` | `event.detail` is the current instance state | Native persisted state update. |
+| `frecency.onEvent(listener)` | Callback receives the canonical event object | Returns an unsubscribe function; a non-function listener throws TypeError. The document also needs a matching enabled native/custom subscription. |
+| `frecency-ready` | No required detail | The bridge port is ready. |
+| `frecency-event` | `event.detail` is the canonical event | Browser alternative to `onEvent`. Registering both runs both callbacks. |
+| `frecency-state` | `event.detail` is the current instance state | Native persisted state update. |
 | `dikciz-item-state` | `event.detail` is the item-state map | Native item-state update. |
-| `dikciz-visibility` | `{visible: boolean}` | Native visibility change. |
+| `frecency-visibility` | `{visible: boolean}` | Native visibility change. |
 
 `dikciz.receiveEvent`, `receiveState` and `receiveItemStates` accept JSON strings and are native delivery hooks. Applications should subscribe rather than call them to simulate persisted state. Browser globals prefixed `dikcizSelfWidget`, `dikcizWidgetState` and `dikcizWidgetVisible` are host injection details, not persistence APIs.
 
 ```javascript
 let unsubscribe;
-window.addEventListener("dikciz-ready", () => {
-    unsubscribe = dikciz.onEvent(event => {
+window.addEventListener("frecency-ready", () => {
+    unsubscribe = frecency.onEvent(event => {
         if (event.type === "example.updated") {
             document.querySelector("#status").textContent = JSON.stringify(event.payload);
         }

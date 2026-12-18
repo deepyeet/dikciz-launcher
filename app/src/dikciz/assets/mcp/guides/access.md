@@ -7,7 +7,7 @@ Read automationStatus.deviceAccess.requirements for this package's actual setup,
 - SMS history, receive and send have corresponding grants; SIM inventory can need phone-state access. No default SMS role. Calls, history and USSD need their own phone grants and platform eligibility.
 - Clipboard reads can be foreground-restricted.
 - Notifications/media-session access needs the notification listener; posting and Do Not Disturb access are separate.
-- Cross-app UI needs Accessibility. Actual-display capture additionally needs Android11+; secure windows remain protected. Device Administration enables lockDevice.
+- Cross-app UI needs Accessibility. Actual-display capture additionally needs Android11+; secure windows remain protected.
 - Ordinary sensors can work without runtime access; restricted sensors report their own requirement/reason. Health Connect daily steps needs that provider's read consent.
 - Location needs appropriate precision/providers, and background access where used. Geocoding can send queries/coordinates to its provider. GNSS observation is not a location fix.
 - Camera/microphone need grants, foreground eligibility and exclusive hardware ownership. PCM can continue behind another app under its microphone foreground service. Bounded recording, recognition and video have their documented foreground restrictions.
@@ -23,4 +23,4 @@ File APIs protect remote-auth.json, .bak/.new and canonical aliases, plus ancest
 
 Native commands share all ordinary bindings. Network shellStream push is transport-only; shell sessions, event journal and PCM use shared cursor reads with bounded process memory. Durable jobs persist results and never replay interrupted work. Activity restart preserves the process; APK update/process death loses memory histories.
 
-[Permissions](dikciz://docs/guides/permissions), [Security](dikciz://docs/guides/security), [Hardware](dikciz://docs/guides/hardware). Full feature map: https://github.com/psyb0t/dikciz-launcher/blob/main/docs/android-access.md
+[Permissions](frecency://docs/guides/permissions), [Security](frecency://docs/guides/security), [Hardware](frecency://docs/guides/hardware). Full feature map: https://github.com/psyb0t/dikciz-launcher/blob/main/docs/android-access.md

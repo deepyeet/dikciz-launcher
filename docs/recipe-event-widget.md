@@ -27,11 +27,11 @@ const acknowledge = values => selfWidget.patchState({
 function show(running) {
   output.textContent = running ? "Running" : "Stopped";
 }
-window.addEventListener("dikciz-ready", () => {
+window.addEventListener("frecency-ready", () => {
   if (typeof selfWidget.state.running === "boolean") {
     show(selfWidget.state.running);
   }
-  dikciz.onEvent(async event => {
+  frecency.onEvent(async event => {
     if (event.type !== "example.changed") return;
     const running = event.payload.running === true;
     show(running);

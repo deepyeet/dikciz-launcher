@@ -17,11 +17,11 @@ const acknowledge = values => selfWidget.patchState({
 function show(running) {
   output.textContent = running ? "Running" : "Stopped";
 }
-window.addEventListener("dikciz-ready", () => {
+window.addEventListener("frecency-ready", () => {
   if (typeof selfWidget.state.running === "boolean") {
     show(selfWidget.state.running);
   }
-  dikciz.onEvent(async event => {
+  frecency.onEvent(async event => {
     if (event.type !== "example.changed") return;
     const running = event.payload.running === true;
     show(running);
@@ -41,4 +41,4 @@ Set `eventSubscriptions` in the saved widget record to `[{"event":"example.chang
 
 Keep the page selected so the document remains rendered. The visible text changes when the event arrives. The saved `ready: true` confirms that the bridge is connected. `renderedText` is read from the output element after rendering. The state patch is a persisted acknowledgement that can be read remotely through `widgetGet` or `configGet`. After rendering is recreated, the saved Boolean restores the display.
 
-[Setup and verification](dikciz://docs/recipes/event-setup). [Lua handler](dikciz://docs/recipes/event-lua).
+[Setup and verification](frecency://docs/recipes/event-setup). [Lua handler](frecency://docs/recipes/event-lua).

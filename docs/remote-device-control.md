@@ -14,7 +14,7 @@ Connect over a private network with the [USB-free setup](automation-control.md#c
 
 ```bash
 python3 scripts/dikciz-control.py http deviceInfo --host phone.example --port 19002 --pretty
-python3 scripts/dikciz-control.py mcp dikciz_package_info --host phone.example --port 19002 --arguments '{"packageName":"eu.psyb0t.dikciz.launcher"}' --pretty
+python3 scripts/dikciz-control.py mcp frecency_package_info --host phone.example --port 19002 --arguments '{"packageName":"eu.psyb0t.dikciz.launcher"}' --pretty
 ```
 
 `deviceInfo` returns `application`, `android` and `uptimeMilliseconds`. `application` identifies the serving package, installed version, process ID and launcher `instanceId`. The Android object reports SDK level, release, manufacturer and model. `packageInfo` reports a requested installed package, including its version, enabled/debuggable flags, target SDK and nullable launch component. It returns `package_not_found` when the package is absent or invisible. Package names are validated before PackageManager access.
@@ -33,7 +33,7 @@ The update receiver ships in the new APK, so it also handles the first update fr
 
 ```bash
 python3 scripts/dikciz-control.py websocket restart --host phone.example --port 19001 --pretty
-python3 scripts/dikciz-control.py mcp dikciz_restart --host phone.example --port 19002 --pretty
+python3 scripts/dikciz-control.py mcp frecency_restart --host phone.example --port 19002 --pretty
 python3 scripts/dikciz-control.py http restart --host phone.example --port 19002 --pretty
 ```
 
@@ -46,7 +46,7 @@ Do not kill the launcher through its own shell to restart it. An in-process sock
 ## Switch between debug and release
 
 ```bash
-python3 scripts/dikciz-control.py mcp dikciz_launcher_handoff --host phone.example --port 19002 --arguments '{"packageName":"eu.psyb0t.dikciz.launcher"}' --pretty
+python3 scripts/dikciz-control.py mcp frecency_launcher_handoff --host phone.example --port 19002 --arguments '{"packageName":"eu.psyb0t.dikciz.launcher"}' --pretty
 ```
 
 `launcherHandoff` accepts only the installed Frecency release and debug package names. It requires a target version of 0.15.3 or newer and checks that the target has file access before releasing the current listeners. Missing access returns `target_access_required`; an older build returns `unsupported_launcher_version`. Neither refusal disconnects the serving build. Grant file access to each build once through Android setup. A same-package request returns `already_active` and changes nothing.
@@ -60,7 +60,7 @@ Enable **Frecency cross-app automation** in Android Accessibility settings. `acc
 ```bash
 python3 scripts/dikciz-control.py websocket displayScreenshot --host phone.example --port 19001 --png-file ./display.png
 python3 scripts/dikciz-control.py http displayScreenshot --host phone.example --port 19002 --png-file ./display.png
-python3 scripts/dikciz-control.py mcp dikciz_display_screenshot --host phone.example --port 19002 --png-file ./display.png
+python3 scripts/dikciz-control.py mcp frecency_display_screenshot --host phone.example --port 19002 --png-file ./display.png
 ```
 
 `displayScreenshot` captures the visible Android display, including other apps, on Android 11 or newer with enabled Accessibility access. Every interface retains `pngBase64` and dimensions in its operation result. MCP also returns the standard image content block. Existing `screenshot` remains a capture of the launcher window. The client supports `--png-file` on WebSocket, HTTP and MCP, and refuses to replace an existing output file unless you pass `--overwrite`.
@@ -82,5 +82,3 @@ Missing Accessibility returns `accessibility_not_enabled`; older Android returns
 | Capture the visible display | `displayScreenshot` | Android 11+ and Accessibility. |
 | Execute ordinary CLI commands | `shell` with `root: false` | Frecency app permissions. |
 | Execute privileged commands, force-stop other apps or request reboot modes | `shell` with `root: true` | A working, approved root provider. |
-
-An ordinary app shell has different permissions from `adb shell`. It cannot silently grant protected permissions, read other apps or system logs, force-stop arbitrary packages, or reboot the device. Root is optional and never silently substituted after a denial. Frecency has no Shizuku backend (removed in 0.52.0). Use native controls where available and read `automationStatus` for missing Android access. The [files, APKs and shell guide](files-and-apks.md) owns timeout, output and installer contracts. Bootloader and fastboot operation happens outside Android and cannot be served by an Android app socket.

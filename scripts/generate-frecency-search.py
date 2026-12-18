@@ -92,7 +92,7 @@ def build(root=ROOT):
                 "title": title,
                 "text": text,
                 "aliases": aliases.get(slug, ""),
-                "uri": "dikciz://docs/" + slug,
+                "uri": "frecency://docs/" + slug,
             }
         )
     for path in sorted((root / "docs").rglob("*.md")):
@@ -130,7 +130,7 @@ def build(root=ROOT):
                         "title": title + (": " + heading if heading != title else ""),
                         "text": chunk,
                         "aliases": aliases.get(relative, ""),
-                        "uri": "dikciz://docs/" + identifier,
+                        "uri": "frecency://docs/" + identifier,
                     }
                 )
     if not documents or len({item["id"] for item in documents}) != len(documents):
@@ -147,7 +147,7 @@ def main():
     )
     args = parser.parse_args()
     spec = importlib.util.spec_from_file_location(
-        "search_generation_logging", ROOT / "scripts/dikciz-control.py"
+        "search_generation_logging", ROOT / "scripts/frecency-control.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -157,7 +157,7 @@ def main():
         rendered = json.dumps(documents, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
         if args.check:
             if not OUTPUT.exists() or OUTPUT.read_text() != rendered:
-                raise ValueError("Search corpus is stale; run make dikciz-search-docs")
+                raise ValueError("Search corpus is stale; run make frecency-search-docs")
         else:
             OUTPUT.parent.mkdir(parents=True, exist_ok=True)
             temporary = OUTPUT.with_suffix(".json.new")

@@ -16,10 +16,9 @@ Want a button on Home? Write a widget. Want the phone to do something while the 
 | --- | --- | --- | --- | --- |
 | Home widget | HTML/CSS/browser JavaScript | A separate script or app backend when needed | Page/widget instance state; WebView follows page visibility | [JavaScript API](javascript-api.md) |
 | Standalone automation | Optional separate widget | Lua `on_event` or headless JavaScript `onEvent` | Script state, policy and event subscriptions | [Lua API](lua-api.md), [background JavaScript](background-javascript.md) |
-| Complete custom app | HTML/CSS/browser JavaScript | Lua or headless JavaScript | Independent app state/files, subscriptions, native one-shot timers and alerts | [App lifecycle and bundle format](custom-apps.md) |
 | External controller or agent | Your client | Your process | Scoped bearer identity, transport sessions and operation-specific retained work | [Remote connection](automation-control.md), [token grants](token-permissions.md) |
 
-The browser API is `window.dikciz` and `window.selfWidget`. A headless backend uses `context`, not `window.dikciz`. JavaScript UI calls return Promises; Lua/headless JavaScript command calls are synchronous. All use the same ordinary command names and JSON fields. Their helper names and result-unwrapping behavior differ, as the language references explain.
+The browser API is `window.frecency` and `window.selfWidget`. A headless backend uses `context`, not `window.frecency`. JavaScript UI calls return Promises; Lua/headless JavaScript command calls are synchronous. All use the same ordinary command names and JSON fields. Their helper names and result-unwrapping behavior differ, as the language references explain.
 
 ## Complete references
 
@@ -29,9 +28,8 @@ The browser API is `window.dikciz` and `window.selfWidget`. A headless backend u
 | [Lua API](lua-api.md) | Handler, context functions/fields, event envelope, JSON/table conversion, state, actions and runtime limits. |
 | [Command reference](command-reference.md) | Every discovered MCP tool, ordinary command type, complete input schema and parameters, token scopes and language invocation pattern. |
 | [Token permission reference](token-permissions.md) | Every grant ID and definition, exact operation/action/resource coverage, broad authority and limits. |
-| [Configuration schema](dikciz-configuration.md) | Home/page/widget/script files, policies, subscriptions, validation, persistence and reload. |
+| [Configuration schema](configuration.md) | Home/page/widget/script files, policies, subscriptions, validation, persistence and reload. |
 | [Android access](android-access.md) | Runtime grants, special access, foreground requirements, roles and platform limits. |
-| [Public Android SDK](android-sdk.md) | Class/overload discovery, typed values, handles, callbacks and read-only execution. |
 | [Assistant library](assistant-library.md) | SD-card skills, named agents, owner rules, on-demand instructions and inherited access restrictions. |
 | [MCP resources](mcp-resources.md) | Short packaged guides and searchable manual sections for agents. |
 
@@ -39,7 +37,6 @@ Schemas from the installed build are authoritative. A new APK can add commands t
 
 ## Build an app step by step
 
-1. Follow the [GPS todo tutorial](todo-app-tutorial.md) for a complete five-file app whose background location event updates its UI state.
 2. Follow the [scripting tutorial](scripting-tutorial.md) for a custom event flowing from an HTML button to Lua and back into a widget.
 3. Choose a [bundled template](starter-home.md), add an independent copy, then edit its complete source and state.
 4. For a remote client, create only the scopes needed, inspect `remoteAccessInfo`, discover visible tools and use their exact input schemas. Direct hidden-tool calls are checked too.
@@ -50,12 +47,6 @@ Schemas from the installed build are authoritative. A new APK can add commands t
 | Family | Detailed behavior and results |
 | --- | --- |
 | Home, semantic UI, configuration and events | [Automation control](automation-control.md), [HTML DOM](automation-control.md#html-document-controls), [event scripts](scripting-tutorial.md) |
-| Apps, files, APK installation, shell and jobs | [Apps](custom-apps.md), [files/APKs](files-and-apks.md), [shell sessions](shell-sessions.md), [jobs](command-jobs.md) |
-| Contacts, calendar, SMS, calls, SIM and clipboard | [Native data and provider resources](native-device-control.md) |
-| Sensors, camera, audio, speech and location | [Hardware](native-device-control.md), [camera](camera-control.md), [audio](audio-playback.md), [speech](speech-recognition.md), [location](location-services.md) |
-| Bluetooth, Wi-Fi, NFC and USB | [Bluetooth](bluetooth-control.md), [Wi-Fi](wifi-control.md), [NFC](nfc-control.md), [USB](usb-control.md) |
-| Notifications, media, device settings and SDK | [Notifications](notification-management.md), [hardware](hardware-controls.md), [SDK](android-sdk.md) |
-| Safety, journeys, health and document capture | [Companion](companion.md), [journeys](safety-and-journeys.md), [coverage](capability-coverage.md) |
 | Search, operations and recovery | [search](search.md), [operations](operations.md), [backups](backups.md) |
 
 ## Result contract

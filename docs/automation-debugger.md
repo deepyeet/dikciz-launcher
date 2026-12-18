@@ -61,9 +61,9 @@ Traces link dispatched events, synchronous script/app handlers, returned script 
 
 | Ordinary command | MCP tool | Required input and result |
 | --- | --- | --- |
-| `automationHistory` | `dikciz_automation_history` | Optional exact `kind`, `name`, `outcome`, `traceId` and `recordId` filters. `limit` 1 to 200 and `offset` 0 to 1,000,000. Returns newest-first `items`, `total` and `hasMore`. |
-| `automationHistoryEvent` | `dikciz_automation_history_event` | Event `recordId`. Returns the retained event after current source-access checks. |
-| `automationSimulate` | `dikciz_automation_simulate` | Exactly one `scriptId`, `appId` or `source`; source supports `language` `lua` or `javascript`. Supply `event` or `recordId`. Optional ordered `replies`. Returns the intercepted execution result. |
+| `automationHistory` | `frecency_automation_history` | Optional exact `kind`, `name`, `outcome`, `traceId` and `recordId` filters. `limit` 1 to 200 and `offset` 0 to 1,000,000. Returns newest-first `items`, `total` and `hasMore`. |
+| `automationHistoryEvent` | `frecency_automation_history_event` | Event `recordId`. Returns the retained event after current source-access checks. |
+| `automationSimulate` | `frecency_automation_simulate` | Exactly one `scriptId`, `appId` or `source`; source supports `language` `lua` or `javascript`. Supply `event` or `recordId`. Optional ordered `replies`. Returns the intercepted execution result. |
 
 Records contain `id`, `traceId`, `parentId`, `kind`, `name`, `sourceRevision`, `startedAt`, `finishedAt`, `trigger`, `outcome` and `code`. Times are Unix milliseconds. A zero `finishedAt` means completion was not observed. Simulations allow up to 100 intercepted commands and 256 KiB of output.
 

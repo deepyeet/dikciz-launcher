@@ -30,11 +30,11 @@ HTTP and WebSocket accept an ordinary command:
 {"type":"searchQuery","collection":"docs","query":"custom event lua widget","limit":5,"offset":0}
 ```
 
-MCP uses `dikciz_search_query` with the same arguments except `type`. HTML uses `await dikciz.command("searchQuery", arguments)`; Lua uses `context.requestJson` with the command JSON. All bindings share validation, procedure, results and errors.
+MCP uses `frecency_search_query` with the same arguments except `type`. HTML uses `await frecency.command("searchQuery", arguments)`; Lua uses `context.requestJson` with the command JSON. All bindings share validation, procedure, results and errors.
 
 The result contains `items`, `collection`, `limit`, `offset`, `total`, `hasMore`, `corrections` and `engine:"sqlite-fts4-bm25"`. Every hit has `id`, `title`, `uri`, `score` and a bounded `excerpt`. Tool hits additionally carry the exact installed `tool` descriptor and `inputSchema`. Scores order one query's results; they are not probabilities or comparable across unrelated queries.
 
-Read full text with `searchRead` / `dikciz_search_read`:
+Read full text with `searchRead` / `frecency_search_read`:
 
 ```json
 {"collection":"docs","id":"recipes/event-setup"}
@@ -66,13 +66,13 @@ Use a lowercase collection name, up to 64 characters, containing letters, digits
 }
 ```
 
-Send this through `searchIndex` / `dikciz_search_index`. Upsert replaces each submitted ID in full and leaves other IDs unchanged. Retrying identical content is safe. A batch is atomic and accepts at most 32 unique documents. Each document requires a nonempty title up to 512 characters and nonempty text up to 32768 characters. Optional aliases allow 8192 characters; URI allows 1024. Unknown fields are rejected. Collection capacity is 2000 documents, with 10000 documents overall including built-ins.
+Send this through `searchIndex` / `frecency_search_index`. Upsert replaces each submitted ID in full and leaves other IDs unchanged. Retrying identical content is safe. A batch is atomic and accepts at most 32 unique documents. Each document requires a nonempty title up to 512 characters and nonempty text up to 32768 characters. Optional aliases allow 8192 characters; URI allows 1024. Unknown fields are rejected. Collection capacity is 2000 documents, with 10000 documents overall including built-ins.
 
-Use `action:"remove",ids:["device-checklist"]` to delete selected IDs, or `action:"clear"` to remove the collection. Missing IDs are safe to remove repeatedly. `searchCollections` / `dikciz_search_collections` lists collection names and counts using the same limit/offset pagination. Index mutations return `state:"completed"` only after their transaction commits. Capacity failures return `search_capacity_exceeded` and roll back the batch.
+Use `action:"remove",ids:["device-checklist"]` to delete selected IDs, or `action:"clear"` to remove the collection. Missing IDs are safe to remove repeatedly. `searchCollections` / `frecency_search_collections` lists collection names and counts using the same limit/offset pagination. Index mutations return `state:"completed"` only after their transaction commits. Capacity failures return `search_capacity_exceeded` and roll back the batch.
 
 ## Agents and access
 
-External agents search through `dikciz_search_query` and read sections with `dikciz_search_read`. Search once for the relevant procedure, read the needed section and reuse contracts while the supplied toolCatalogueRevision fingerprint and access context remain current.
+External agents search through `frecency_search_query` and read sections with `frecency_search_read`. Search once for the relevant procedure, read the needed section and reuse contracts while the supplied toolCatalogueRevision fingerprint and access context remain current.
 
 Trusted turn access filters writable tool documents before searching or reading them. Returned read-only schemas omit permission-prompt parameters. Forced index writes and permission prompts fail with `read_only_violation`; request arguments cannot relax that access. Read-only search may build its derived local cache, but it does not mutate owner collections. External owner clients retain their own access. Documentation can describe write procedures without granting execution rights.
 

@@ -111,7 +111,7 @@ does not replace domain enrolment or the Android permission.
 The file index is off until enabled with explicit roots on the
 phone. Roots are bounded subtrees (max 16): whole-storage roots
 (`/`, `/sdcard`, `/storage/emulated/0`, …), the Frecency config
-tree (`/sdcard/Dikciz` in either spelling), protected and
+tree (`/sdcard/Frecency` in either spelling), protected and
 credential paths are refused at enrolment and again at walk
 time. The walk is breadth-first with sorted children (depth
 ≤ 12, visited ≤ 100,000, 30 s budget, `maximumFiles` default

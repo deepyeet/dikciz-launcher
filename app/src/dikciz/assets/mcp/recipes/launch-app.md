@@ -8,4 +8,4 @@
 
 If the app is absent, check `packageInfo` and Android profile visibility. If it appears then disappears, inspect crash or activity logs available to Frecency. Do not claim every app's crash log is available without privileges. Preserve the exact launch error and access state.
 
-[Apps guide](dikciz://docs/guides/apps). [UI guide](dikciz://docs/guides/ui).
+[Apps guide](frecency://docs/guides/apps). [UI guide](frecency://docs/guides/ui).

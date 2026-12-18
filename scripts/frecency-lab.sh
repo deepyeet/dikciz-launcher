@@ -91,7 +91,7 @@ automation_smoke() {
         mutation_arguments=(--mutate)
     fi
     compose exec --no-TTY forward \
-        python3 /work/scripts/test-dikciz-automation.py \
+        python3 /work/scripts/test-frecency-automation.py \
         --port "${ANDROID_LAB_FORWARD_HOST_PORT:-$DEFAULT_FORWARD_PORT}" \
         --expected-control-port "${ANDROID_LAB_FORWARD_DEVICE_PORT:-$DEFAULT_FORWARD_PORT}" \
         "${mutation_arguments[@]}" || {
@@ -111,7 +111,7 @@ mcp_smoke() {
         mutation_arguments=(--mutate)
     fi
     compose exec --no-TTY forward \
-        python3 /work/scripts/test-dikciz-mcp.py \
+        python3 /work/scripts/test-frecency-mcp.py \
         --port "${ANDROID_LAB_MCP_HOST_PORT:-$DEFAULT_MCP_FORWARD_PORT}" \
         --expected-control-port "${ANDROID_LAB_MCP_DEVICE_PORT:-$DEFAULT_MCP_FORWARD_PORT}" \
         "${mutation_arguments[@]}" || {
@@ -192,7 +192,7 @@ dikciz_reboot_test() {
     trap 'restore_dikciz_after_test 143' TERM
     prepare_dikciz_test_device
     compose exec --no-TTY --env DIKCIZ_TEST_IN_FORWARD=true --env ANDROID_LAB_INSTANCE=shared \
-        forward python3 /work/scripts/test-dikciz-reboot.py prepare
+        forward python3 /work/scripts/test-frecency-reboot.py prepare
     if DEVICE_COMMAND=reboot run_device_operation device-shell; then
         log INFO "Android accepted the private-emulator reboot request"
     else
@@ -203,7 +203,7 @@ dikciz_reboot_test() {
     forward
     wait_for_dikciz_control_planes
     compose exec --no-TTY --env DIKCIZ_TEST_IN_FORWARD=true --env ANDROID_LAB_INSTANCE=shared \
-        forward python3 /work/scripts/test-dikciz-reboot.py verify
+        forward python3 /work/scripts/test-frecency-reboot.py verify
     log INFO "Dikciz real reboot recovery passed without replaying pending effects"
 }
 
@@ -260,13 +260,13 @@ wait_for_dikciz_control_planes() {
     deadline=$((SECONDS + DIKCIZ_CONTROL_READY_TIMEOUT_SECONDS))
     while ((SECONDS < deadline)); do
         if compose exec --no-TTY forward \
-            python3 /work/scripts/test-dikciz-automation.py \
+            python3 /work/scripts/test-frecency-automation.py \
             --port "$automation_port" \
             --expected-control-port "$automation_target_port" \
             --probe \
             >/dev/null 2>&1 &&
             compose exec --no-TTY forward \
-                python3 /work/scripts/test-dikciz-mcp.py \
+                python3 /work/scripts/test-frecency-mcp.py \
                 --port "$mcp_port" \
                 --expected-control-port "$mcp_target_port" \
                 --probe \

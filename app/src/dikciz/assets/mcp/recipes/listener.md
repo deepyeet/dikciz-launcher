@@ -1,6 +1,6 @@
 # Change listener endpoints
 
-Read `/sdcard/Dikciz/control/ports.json` and `controlStatus` before changing the endpoint. Plan the next reachable address and ports first. If direct access is needed, configure and enable bearer authentication through the owner's native settings before exposing a network interface.
+Read `/sdcard/Frecency/control/ports.json` and `controlStatus` before changing the endpoint. Plan the next reachable address and ports first. If direct access is needed, configure and enable bearer authentication through the owner's native settings before exposing a network interface.
 
 Save one complete port record:
 
@@ -14,4 +14,4 @@ The configuration watcher restarts listeners after a valid endpoint change, incl
 
 Tailscale policy must permit computer-to-phone TCP traffic on both selected ports. A tunnel ping or allowed reverse connection is insufficient. Keep phone and computer connected to the intended private network. A lab emulator port forward cannot prove the physical phone's direct network path works.
 
-[Connection guide](dikciz://docs/guides/connect).
+[Connection guide](frecency://docs/guides/connect).

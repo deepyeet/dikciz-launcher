@@ -13,7 +13,6 @@ This table describes dedicated Frecency operations. Generic intents, shell and A
 | Area | Implemented | Remaining |
 | --- | --- | --- |
 | Launcher | Pages, grid, widgets, shortcuts/groups, themes, editing and full configuration | Continued platform compatibility and focused UI improvements. |
-| Custom apps | Complete editable HTML/CSS/JS and Lua/JS bundles, independent state/files, shared Frecency command access, native/custom subscriptions, persistent timers, urgent modals and source-only archives; bundled SOS, Voice notes, Agenda, Device status and the GPS Travel todo reference | Separate APK identities are not implemented. Encrypted backups include app source, state, data and runtime metadata; imported pending timers require review. See [custom apps](custom-apps.md). |
 | Assistant library | SD-card skills, named agents and rules for external agents; the assistant button opens the Muse app when installed. There is no built-in chat or provider configuration. | External agents bring their own model and transport. |
 | Offline search | Persistent SQLite collections, weighted ranking, prefixes, reviewed aliases, typo correction, full-text reads, live schemas and trusted read-only filtering across every ordinary binding | Semantic embeddings, automatic translation and automatic private-data crawling are not implemented. |
 | Recovery and operations | Persistent metadata timeline, scoped resource measurements and pause controls, visual Lua rule testing, encrypted home/app/assistant backup with preview and coordinated rollback recovery | Per-widget battery attribution is unavailable from ordinary Android APIs. |
@@ -24,7 +23,6 @@ This table describes dedicated Frecency operations. Generic intents, shell and A
 | Audio | Bounded and managed microphone recording with input preference, foreground-service PCM streaming with cursor replay and owner stop, device inventory, local playback sessions with pause/resume/seek, volume, focus and preferred output | Live audio output and additional recording formats. |
 | Camera | Camera inventory, JPEG controls/actual frame metadata, bounded foreground H.264 MP4 with optional AAC, persistent JPEG preview streams and capability discovery | Managed multi-command video recording sessions. |
 | Sensors | Static/dynamic inventory, bounded readings, background subscriptions, live starter page and SQLite dispatch replay and acknowledged consumers | Raw sample replay before bus coalescing. |
-| Location | Bounded current fix/cache, accuracy/age/source, optional place name, background subscriptions, weather integration, geocoding/GNSS status, accuracy-aware geofences and recorded routes | Raw GNSS diagnostics. Dedicated geofences and route history are described in [journeys](safety-and-journeys.md). |
 | Torch/haptics | Bounded torch-state callback observation and on/off submission; vibration/effect support, pulses, finite waveforms, predefined effects and cancellation | Torch strength, advanced effect composition and vendor-specific haptics. |
 | System settings | Brightness/mode, rotation/mode and screen timeout read/write/read-back | Additional supported setting families and dedicated power/network control flows. |
 | Bluetooth | Adapter state events, paired inventory, BLE/classic discovery, bond requests, bounded and retained RFCOMM/GATT discovery/read/write/notification sessions | Additional Bluetooth profiles. |
@@ -43,8 +41,6 @@ This table describes dedicated Frecency operations. Generic intents, shell and A
 | SOS | Exact contact plans, dry-run preview, opt-in missed check-ins, cancellation grace, bounded tracked updates and owner stop | Android restrictions prevent guaranteed emergency delivery. |
 
 ## Public SDK coverage
-
-The [SDK bridge](android-sdk.md) supplements the dedicated operations above with a pinned public API catalogue, typed exact-overload calls, object handles and callback proxies. Discovery reports runtime availability and bridge exclusions. Read-only conversations hide write tools and members, while execution rejects forged writes before permissions or invocation. This inventory does not relabel dedicated remaining features as fully implemented or device-tested.
 
 ## Platform-restricted work
 

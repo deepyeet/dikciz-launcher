@@ -47,6 +47,4 @@ Records survive transport disconnects, launcher recreation and process restart. 
 
 Job commands cannot enqueue other job commands or mutate remote authentication. Arguments and results are kept in app-private storage and excluded from operation logs. Requests still use the existing authentication and safe-mode rules. Permissions are checked when work executes. Set `autoRequestPermissions` on the nested command, or inherit it from `jobStart`, to request owner review. Granting permission does not retry a failed job automatically.
 
-MCP tools: `dikciz_job_start`, `dikciz_job_status`, `dikciz_jobs_list`, `dikciz_job_cancel`. HTML uses `dikciz.command`; Lua uses its ordinary Android-command bridge. Read [command discovery](automation-control.md), [permissions](native-device-control.md) and [coverage](capability-coverage.md).
-
 Malformed or oversized retained records fail job initialization with `job_storage_invalid`. Repeated calls keep failing rather than exposing a partial record set. Removing or repairing the damaged app-private record allows a later initialization attempt; this does not replay interrupted work.

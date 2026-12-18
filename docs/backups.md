@@ -8,15 +8,13 @@ parent: "Operations"
 
 # Encrypted backup and restore
 
-Open **Frecency settings**, **Backup and restore**. Enter a passphrase of at least 12 characters and create a backup. Archives are stored in /sdcard/Dikciz/backups with the .dikciz-backup extension. Copy an archive somewhere safe with the ordinary file tools.
+Open **Frecency settings**, **Backup and restore**. Enter a passphrase of at least 12 characters and create a backup. Archives are stored in /sdcard/Frecency/backups with the .dikciz-backup extension. Copy an archive somewhere safe with the ordinary file tools.
 
 ## What is included
 
 A backup contains home configuration, page and widget documents and state, scripts, reusable HTML templates, themes, fonts, wallpapers, automation configuration and assistant instructions. Every archive is encrypted. Archives written before the built-in chat was removed may contain a chat section; preview accepts and ignores it.
 
 Remote passwords, access tokens, control listener settings, logs and unrelated operational databases are excluded. The undo journal, audit database and keys, state snapshots, keep-awake leases and token lineage are private operational state and are likewise excluded from backups; restoring a backup never resurrects them. Custom-app runtime records are the explicit exception described below. A restore preserves the destination device's authentication and listener address/ports. Android permissions and special access are device settings and must be granted separately. Package installations are not backed up.
-
-[Custom apps](custom-apps.md) are included with their complete `apps/` source, JSON state, data files and private installation/timer/run records. This includes SOS plan/run state and recordings within the archive limits. [Assistant skills, agents and rules](assistant-library.md) under `assistant/` are also included. Source-only app exports remain separate reusable bundles. An app backup holds up to 8192 runtime records and 4 MiB of runtime JSON in addition to the public-file limits.
 
 Limits are 4096 public files, 2048 UTF-8 bytes per relative path, 32 MiB of public file data and 64 MiB encoded archive size. Large recordings can exceed those bounds. Backups fail explicitly rather than omitting files.
 

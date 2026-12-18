@@ -10,8 +10,6 @@ parent: "Tutorial"
 
 Once Frecency is installed, your home screen is yours to mess with. Start here to move an icon, crack open an HTML widget or put a page back together when an edit goes sideways.
 
-For a complete editable app, follow [Travel todo](todo-app-tutorial.md). For events, HTML widgets, Lua/JavaScript scripts, and typed actions, start with the [scripting tutorial](scripting-tutorial.md). Read [Frecency configuration](dikciz-configuration.md) for the editable-file layout and [automation control](automation-control.md) for WebSocket, MCP, and remote-control commands.
-
 Tap the assistant button beside the launcher controls to open the Muse app. If it is not installed, Frecency says so and opens the app drawer instead.
 
 Use [Screens and guided workflows](screens.md) for complete app management, tokens, backups, permission reviews and device forms.
@@ -24,7 +22,7 @@ Use [Screens and guided workflows](screens.md) for complete app management, toke
 4. On a cold start, Frecency shows its mark and startup status lines. The bottom of this screen shows the running version and build type, such as release or debug. Tap anywhere to skip it.
 5. The first Frecency screen asks for shared-storage access. Tap **Grant file access**, enable access for Frecency in the Android panel, then return to Frecency.
 
-That access lets Frecency create and watch `/sdcard/Dikciz/`. It contains your pages, widgets, themes, scripts, packages, and logs. Frecency cannot load or save your home until Android grants it.
+That access lets Frecency create and watch `/sdcard/Frecency/`. It contains your pages, widgets, themes, scripts, packages, and logs. Frecency cannot load or save your home until Android grants it.
 
 The bundled home opens on `Home (1H1V)`. Its bottom and right rails show the current horizontal and vertical page coordinates. Focus a rail and use its arrow keys or accessibility actions to move between pages. Use **Search Frecency pages** to jump to a named page. Each page is a fixed grid. A full page rejects extra widgets.
 
@@ -76,11 +74,7 @@ New and reset homes start with 8 columns and 6 rows. Open **Settings**, then cha
 
 ## Open and edit complete Frecency apps
 
-Open **Frecency > Frecency apps** for [Impact response](app-impact-response.md), [SOS and check-ins](app-sos-check-ins.md), [Voice notes](app-voice-notes.md), [Agenda and alarms](app-agenda.md), [Device status](app-device-status.md), and [Travel todo](app-travel-todo.md). These have their own UI, backend and state, independent of page widgets. Each opens in its own Android task without a permanent Apps/Close toolbar. Use Home or Back to leave, Recents to switch, and Frecency > Frecency apps for management. Open **More actions** beside an app title for **Edit bundle**, execution controls, export and removal. The file selector exposes complete HTML, CSS, UI JavaScript, backend and manifest drafts. Stop active work before changing source; saving preserves its running or stopped state. **Export reusable bundle** shares source, without private state or recordings. **Remove app and its state** deletes that instance's public data.
 
-Impact Response opens disarmed. Save an exact contact, review Android access, and preview the message before arming. [Impact Response setup](app-impact-response.md#set-up-and-arm) covers the countdown, cancellation and optional actions.
-
-Travel todo is a working reference. Use the checklist normally, or grant location access and explicitly choose **Watch New York**. A matching GPS event checks off the trip even with the UI closed. Read [the full walkthrough](todo-app-tutorial.md) before changing the destination or event. Installation and opening do not start its location watch.
 
 <img src="images/custom-apps/custom-apps.png" alt="Custom apps manager with bundled source-editable apps" width="320">
 
@@ -184,8 +178,6 @@ Open the bundled `low-battery` script to view its source, policy, state, and ena
 
 ![Bundled battery reminder](images/user-guide/26-script-editor.png)
 
-For JavaScript, implement synchronous `onEvent(event)` in `main.js`. The [background JavaScript guide](background-javascript.md) covers events, state, limits and archives. For a complete UI/backend bundle, use the [Travel todo app tutorial](todo-app-tutorial.md).
-
 ![Native JavaScript source editor](images/user-guide/41-javascript-editor.png)
 
 ### Grant the Android access an automation needs
@@ -216,7 +208,7 @@ Choose a theme to apply its saved colors, fonts, and style defaults. Applying a 
 
 ### Recover from a broken configuration
 
-**Reset Frecency home** replaces the current Frecency home with the bundled home, scripts, and policies. **Safe mode** starts the bundled home without overwriting your files. Use safe mode when a broken configuration stops the normal home from opening, then repair or replace the files below `/sdcard/Dikciz/`.
+**Reset Frecency home** replaces the current Frecency home with the bundled home, scripts, and policies. **Safe mode** starts the bundled home without overwriting your files. Use safe mode when a broken configuration stops the normal home from opening, then repair or replace the files below `/sdcard/Frecency/`.
 
 ![Reset and safe mode](images/user-guide/30-safe-mode.png)
 
@@ -234,19 +226,17 @@ Saving a changed endpoint closes existing connections, so reconnect with the new
 
 ### Transfer files, install APKs and run commands
 
-A connected client can browse and transfer files anywhere Android lets Frecency access. MCP tools and WebSocket or HTTP commands can upload a standalone APK, request Android installation and read the final result. Grant installation from Frecency and approve the installer prompt on the phone when Android asks. Shell commands return output and exit status; set `root: false` for ordinary app access. The [files, APKs and shell guide](files-and-apks.md) provides examples. Plain HTTP shares the MCP port.
-
 ### Choose log detail and retention
 
 Open **Settings**, **Configure logging**. Choose **DEBUG**, **INFO**, **WARN** or **ERROR**, set retention from 1 to 90 days, then save. Changes apply immediately. Defaults are INFO and seven days. DEBUG includes all four levels; each other setting includes its own level and more severe levels. Cancel leaves the saved settings unchanged.
 
-Frecency appends structured records to `/sdcard/Dikciz/logs/YYYY-MM-DD.log`, using UTC dates and full timestamps within each file. **View logs** shows recent records, including app-action targets and outcomes. WebSocket `scriptLogs` and MCP `dikciz_script_logs` return the same bounded records. Credentials remain redacted at every level.
+Frecency appends structured records to `/sdcard/Frecency/logs/YYYY-MM-DD.log`, using UTC dates and full timestamps within each file. **View logs** shows recent records, including app-action targets and outcomes. WebSocket `scriptLogs` and MCP `frecency_script_logs` return the same bounded records. Credentials remain redacted at every level.
 
 ## Edit the public files directly
 
-All user-editable files live below `/sdcard/Dikciz/`. `config.json` is the root. Pages, widgets, themes, fonts, wallpapers, HTML packages, scripts, policies, remote-auth settings, and logs each have their own directory. Valid configuration and rendering-asset changes reload automatically. Direct edits to `control/ports.json` automatically restart both listeners when the listen address or ports change. Other valid file edits refresh their owning component. An invalid file leaves the last accepted home running and adds the reason to the local log.
+All user-editable files live below `/sdcard/Frecency/`. `config.json` is the root. Pages, widgets, themes, fonts, wallpapers, HTML packages, scripts, policies, remote-auth settings, and logs each have their own directory. Valid configuration and rendering-asset changes reload automatically. Direct edits to `control/ports.json` automatically restart both listeners when the listen address or ports change. Other valid file edits refresh their owning component. An invalid file leaves the last accepted home running and adds the reason to the local log.
 
-Use a file manager on the phone, an ADB connection, or a remote-control client to edit those files. The [configuration guide](dikciz-configuration.md) lists every path, field, validation rule, and recovery path.
+Use a file manager on the phone, an ADB connection, or a remote-control client to edit those files. The [configuration guide](configuration.md) lists every path, field, validation rule, and recovery path.
 
 ## Review remote permission requests
 
@@ -258,4 +248,3 @@ Settings offers Getting started for permission, widget, assistant and remote-con
 
 ## Companion workflows
 
-[Set up safety, journeys and connected devices](companion.md).

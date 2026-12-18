@@ -18,7 +18,7 @@ Each placed widget is your copy. Its HTML, CSS, JavaScript, state and files
 belong to that widget. Long press its content or handle to edit, resize,
 move, change appearance or delete it. Library templates create independent
 copies; later template changes do not modify placed widgets or copies
-already seeded under `/sdcard/Dikciz/widget-library/`.
+already seeded under `/sdcard/Frecency/widget-library/`.
 
 ## Home
 

@@ -10,8 +10,6 @@ parent: "Developer manual"
 
 You're going to push a button on Home, run some Lua, and see the widget change. Keep the [JavaScript API](javascript-api.md), [Lua API](lua-api.md) and [typed action table](typed-actions.md) handy for method names, fields and policies. The [developer manual](developer-manual.md) explains which runtime to use.
 
-For installation, the starter home, remote connections and Android hardware, start with the [complete Frecency tutorial](tutorial.md). This guide is the hands-on HTML and Lua companion. For a smaller complete app with JavaScript UI/backend, start with [the GPS todo tutorial](todo-app-tutorial.md).
-
 Frecency has two ways to make the home react to the phone. HTML widgets draw and handle visible interaction. Lua and background JavaScript scripts run when an event arrives. Both use the same event bus, page and widget addresses, action executor, Android access state, and logs.
 
 Here's the whole trip from tap to screen update:
@@ -22,13 +20,11 @@ HTML button -> custom event -> Lua script -> saved widget state + custom result 
 
 The same shape works for battery, location, notifications, calendar changes, sensors, media sessions, Android accessibility events, and the other native event sources listed below.
 
-Look up file fields in the [configuration guide](dikciz-configuration.md) and wire formats in [automation control](automation-control.md).
+Look up file fields in the [configuration guide](configuration.md) and wire formats in [automation control](automation-control.md).
 
 ## Start with the right pieces
 
-For an installable package containing both an interface and background logic, read [custom apps](custom-apps.md) and build the bundled [Travel todo example](todo-app-tutorial.md). An app has its own UI files, Lua/JavaScript backend, state, subscriptions and shared Frecency command access. The bundled SOS workflow uses this public platform. The standalone script/widget pipeline below remains available.
-
-Install Frecency, make it your Android Home app, and grant shared-storage access. The first run creates `/sdcard/Dikciz/`, which holds every script, policy, subscription, widget, package, state file, and log.
+Install Frecency, make it your Android Home app, and grant shared-storage access. The first run creates `/sdcard/Frecency/`, which holds every script, policy, subscription, widget, package, state file, and log.
 
 Use the native launcher for the visible parts:
 
@@ -52,7 +48,7 @@ Every native event and custom event has the same envelope:
 }
 ```
 
-`type` selects the event. `payload` carries the event-specific data. Lua receives the event as its `event` argument. An HTML widget receives the same record through `dikciz.onEvent(...)` and the browser `dikciz-event` event.
+`type` selects the event. `payload` carries the event-specific data. Lua receives the event as its `event` argument. An HTML widget receives the same record through `frecency.onEvent(...)` and the browser `frecency-event` event.
 
 The delivery path is deliberately simple:
 
@@ -65,7 +61,7 @@ Android source or custom event
           |                                           |              +--> saved widget state
           |                                           |              +--> custom result event
           |
-          +--> rendered HTML widget subscription --> dikciz.onEvent(listener) --> DOM update
+          +--> rendered HTML widget subscription --> frecency.onEvent(listener) --> DOM update
 ```
 
 An HTML widget only receives events while its page is selected and its WebView exists. Lua continues to receive enabled subscriptions in the background. Put durable work in Lua. Put rendering and taps in HTML.
@@ -234,14 +230,14 @@ function show(message) {
     status.textContent = message;
 }
 
-window.addEventListener("dikciz-state", event => {
+window.addEventListener("frecency-state", event => {
     show(event.detail.message || "Waiting");
 });
 
-window.addEventListener("dikciz-ready", () => {
+window.addEventListener("frecency-ready", () => {
     show(selfWidget.state.message || "Ready");
 
-    dikciz.onEvent(event => {
+    frecency.onEvent(event => {
         if (event.type !== "example.pipeline.done") return;
         show(event.payload.message);
     });
@@ -259,7 +255,7 @@ window.addEventListener("dikciz-ready", () => {
 });
 ```
 
-`dikciz-ready` means the native message channel is connected. `dikciz-state` carries a saved state replacement without a WebView reload. `dikciz.onEvent` handles a subscribed native or custom event while this widget is rendered.
+`frecency-ready` means the native message channel is connected. `frecency-state` carries a saved state replacement without a WebView reload. `frecency.onEvent` handles a subscribed native or custom event while this widget is rendered.
 
 ### 2. Create the Lua script and policy
 
@@ -292,7 +288,7 @@ end
 
 Replace `1H1V-example-widget` with the HTML widget's actual full address. Keep the code's `status` short. Frecency shows it under the script name and saves it in the run status.
 
-Create the matching public policy at `/sdcard/Dikciz/automation/policies/example-pipeline.json`:
+Create the matching public policy at `/sdcard/Frecency/automation/policies/example-pipeline.json`:
 
 ```json
 {
@@ -304,7 +300,7 @@ Create the matching public policy at `/sdcard/Dikciz/automation/policies/example
 }
 ```
 
-Create the subscription at `/sdcard/Dikciz/automation/scripts/example-pipeline.json`:
+Create the subscription at `/sdcard/Frecency/automation/scripts/example-pipeline.json`:
 
 ```json
 {
@@ -325,7 +321,7 @@ Save the script and ensure its switch is enabled. Tap the HTML button. The HTML 
 
 ### 3. Check the result
 
-Open the native script dashboard or **Settings**, then **Scripts**, and open the script logs. You should see the event, its final status, both action outcomes, and any reason for a failure. The dashboard, Settings log viewer, WebSocket `scriptLogs`, and MCP `dikciz_script_logs` show the same bounded safe log projection.
+Open the native script dashboard or **Settings**, then **Scripts**, and open the script logs. You should see the event, its final status, both action outcomes, and any reason for a failure. The dashboard, Settings log viewer, WebSocket `scriptLogs`, and MCP `frecency_script_logs` show the same bounded safe log projection.
 
 ## Read and change widget state
 
@@ -338,7 +334,7 @@ const current = selfWidget.state;
 await selfWidget.patchState({ refreshedAt: Date.now() });
 ```
 
-`selfWidget.patchState(values)` persists a replacement state for the current widget. The current rendered document receives `dikciz-state`. It stays alive.
+`selfWidget.patchState(values)` persists a replacement state for the current widget. The current rendered document receives `frecency-state`. It stays alive.
 
 ### Another widget's saved state
 
@@ -351,7 +347,7 @@ const result = await dikciz.patchWidgetState(
 console.log(result.actions[0].outcome);
 ```
 
-The target does not need to be rendered for a saved-state update. If it is on the selected page, it receives `dikciz-state` immediately. Otherwise it sees the saved state when its page renders.
+The target does not need to be rendered for a saved-state update. If it is on the selected page, it receives `frecency-state` immediately. Otherwise it sees the saved state when its page renders.
 
 Lua uses the same action shape:
 
@@ -399,19 +395,19 @@ Lua returns the same action:
 
 ## HTML bridge reference
 
-The native bridge creates `window.dikciz`, `window.selfWidget`, and a `dikciz-ready` event. Start bridge work from that event. Do not call the transport-only `receiveEvent` or `receiveState` functions yourself.
+The native bridge creates `window.frecency`, `window.selfWidget`, and a `frecency-ready` event. Start bridge work from that event. Do not call the transport-only `receiveEvent` or `receiveState` functions yourself.
 
-`selfWidget.visible` reports whether the owning WebView is visible in the launcher window. Listen for `dikciz-visibility` and inspect `event.detail.visible` to start or stop foreground polling. A preloaded neighboring page can receive `dikciz-ready` while invisible; readiness alone does not mean the user opened the page.
+`selfWidget.visible` reports whether the owning WebView is visible in the launcher window. Listen for `frecency-visibility` and inspect `event.detail.visible` to start or stop foreground polling. A preloaded neighboring page can receive `frecency-ready` while invisible; readiness alone does not mean the user opened the page.
 
 Long press the HTML content, background or top handle for whole-widget controls. Edit opens the complete HTML, CSS, JavaScript and state; Delete removes the WebView and its owned files. To change one section, edit the document source while preserving its siblings. DOM sections and `data-*` attributes do not create native preset objects or independent native Edit/Delete menus.
 
 | API | Use it for |
 | --- | --- |
 | `dikciz.request(document, options)` | Return the complete canonical command response, including error and permission metadata. `options.responseTimeoutMilliseconds` defaults to at least 60 seconds or the command timeout or duration plus five seconds; zero disables the response timer. A response timeout does not cancel dispatched work. |
-| `dikciz.command(type, fields, options)` | Run one launcher command and receive its result or rejected promise. Errors retain permission recovery and the raw response. Response timeout options match `dikciz.request`. Examples: `diagnostics`, `automationStatus`, `homeGet`, `widgetGet`, `scriptLogs`, `accessibilitySnapshot`, `shell`, and `intent`. The full command list is in [Automation control](automation-control.md). |
-| `dikciz.dispatch({ actions })` | Run one non-empty array of typed actions through the same executor Lua uses. Read `result.actions` for each outcome. |
+| `frecency.command(type, fields, options)` | Run one launcher command and receive its result or rejected promise. Errors retain permission recovery and the raw response. Response timeout options match `dikciz.request`. Examples: `diagnostics`, `automationStatus`, `homeGet`, `widgetGet`, `scriptLogs`, `accessibilitySnapshot`, `shell`, and `intent`. The full command list is in [Automation control](automation-control.md). |
+| `frecency.dispatch({ actions })` | Run one non-empty array of typed actions through the same executor Lua uses. Read `result.actions` for each outcome. |
 | `dikciz.emitEvent(name, payload, coalescingKey)` | Emit one custom event. This is shorthand for a one-action dispatch. |
-| `dikciz.onEvent(listener)` | Receive matching configured events while the widget renders. It returns an unsubscribe function. |
+| `frecency.onEvent(listener)` | Receive matching configured events while the widget renders. It returns an unsubscribe function. |
 | `dikciz.fitContent()` | Ask the native frame to remeasure a `heightMode: "content"` widget. It never expands past the assigned grid cells. |
 | `dikciz.pages()` | Read the current page map by ID, address, and `home`. |
 | `dikciz.home()` | Read the current saved home document. |
@@ -421,13 +417,13 @@ Long press the HTML content, background or top handle for whole-widget controls.
 | `dikciz.patchDom(address, selector, values)` | Change a rendered HTML target without saving it. |
 | `selfWidget.get()` | Read this widget's current saved record. |
 | `selfWidget.patch(values)` | Persist an allowed patch to this widget. |
-| `selfWidget.patchState(values)` | Persist this widget's state and receive `dikciz-state`. |
+| `selfWidget.patchState(values)` | Persist this widget's state and receive `frecency-state`. |
 | `selfWidget.patchDom(selector, values)` | Change a selected, rendered element inside this widget. |
 | `selfWidget.itemFor(element)`, `selfWidget.item(id)` | Resolve a card instance with independent state and an owned storage directory. |
 | `item.getState()`, `item.patchState(values)` | Read or replace one card's state while preserving its siblings. `item.state` reads the current live value. |
 | `item.readFile(name, options)`, `item.writeFile(name, dataBase64, options)` | Use file commands inside the instance directory. File contents use base64; `state.json` is reserved for `patchState`. |
 
-Wrapper state lives in `pages/<page-id>/widgets/<webview-id>/state.json`. Card state lives in that directory's `items/<instance-id>/state.json`. Use a stable `data-dikciz-item-id` on each authored card and scope DOM queries to its root. When authoring or copying a section, give its state namespace a distinct ID. Separate WebView instances already have separate owning directories. For example, inside a `dikciz-ready` handler:
+Wrapper state lives in `pages/<page-id>/widgets/<webview-id>/state.json`. Card state lives in that directory's `items/<instance-id>/state.json`. Use a stable `data-dikciz-item-id` on each authored card and scope DOM queries to its root. When authoring or copying a section, give its state namespace a distinct ID. Separate WebView instances already have separate owning directories. For example, inside a `frecency-ready` handler:
 
 ```javascript
 const root = document.querySelector("[data-dikciz-item-id]");
@@ -436,16 +432,16 @@ const previous = await item.getState();
 await item.patchState({...previous, text:"Saved for this instance"});
 ```
 
-`selfWidget.itemStates` is the current map of card states. `dikciz-item-state` delivers its replacement without recreating the document. Wrapper state continues to use `selfWidget.state` and `dikciz-state`. A source edit that removes a namespace marker and state entry removes its owned files on save. Native Delete removes the entire WebView. Removing the wrapper removes all its owned instance files. Do not use a shared library directory for live state.
+`selfWidget.itemStates` is the current map of card states. `dikciz-item-state` delivers its replacement without recreating the document. Wrapper state continues to use `selfWidget.state` and `frecency-state`. A source edit that removes a namespace marker and state entry removes its owned files on save. Native Delete removes the entire WebView. Removing the wrapper removes all its owned instance files. Do not use a shared library directory for live state.
 
 The browser also receives these events:
 
 | Event | Meaning |
 | --- | --- |
-| `dikciz-ready` | The native bridge is ready. |
-| `dikciz-visibility` | Native page/window visibility changed; `event.detail.visible` is a Boolean. |
-| `dikciz-state` | This widget's saved state was replaced. Read `event.detail`. |
-| `dikciz-event` | A matching native or custom automation event arrived. Read `event.detail`. |
+| `frecency-ready` | The native bridge is ready. |
+| `frecency-visibility` | Native page/window visibility changed; `event.detail.visible` is a Boolean. |
+| `frecency-state` | This widget's saved state was replaced. Read `event.detail`. |
+| `frecency-event` | A matching native or custom automation event arrived. Read `event.detail`. |
 
 ## Return device and launcher actions from Lua
 
@@ -509,7 +505,7 @@ Finish every workflow by checking all three layers:
 
 1. The visible widget result or Android effect.
 2. The script dashboard status and logs.
-3. The saved files under `/sdcard/Dikciz/` when your flow persists state.
+3. The saved files under `/sdcard/Frecency/` when your flow persists state.
 
 That gives you a stable loop: subscribe, inspect `event`, return typed actions, observe their exact outcome, and keep visible HTML state separate from background Lua logic.
 

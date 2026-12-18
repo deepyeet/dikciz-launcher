@@ -1,8 +1,8 @@
 # Discover the running build
 
-Call `dikciz_device_info` first. Its `application` reports the serving package, version, process and `instanceId`. Release is `eu.psyb0t.dikciz.launcher`; debug adds `.debug`. Updating one does not update the other. Both can read the same public configuration and compete for listener ports.
+Call `frecency_device_info` first. Its `application` reports the serving package, version, process and `instanceId`. Release is `eu.psyb0t.dikciz.launcher`; debug adds `.debug`. Updating one does not update the other. Both can read the same public configuration and compete for listener ports.
 
-Use `dikciz_search_query` with collection `docs` to find a procedure, or collection `tools` for ranked installed contracts. Read exact result URIs without enumerating resource pages. Call `tools/list` when a complete schema catalog is needed. Call `dikciz_control_status` for live command contracts, ports, events and limits. Call `dikciz_automation_status` for script and Android access state. Do not infer tool names by converting camel case; use discovery.
+Use `frecency_search_query` with collection `docs` to find a procedure, or collection `tools` for ranked installed contracts. Read exact result URIs without enumerating resource pages. Call `tools/list` when a complete schema catalog is needed. Call `frecency_control_status` for live command contracts, ports, events and limits. Call `frecency_automation_status` for script and Android access state. Do not infer tool names by converting camel case; use discovery.
 
 MCP `tools/call` wraps a command result in `structuredContent` and text blocks. Inspect `isError`, the command envelope, each action outcome and any `permissionRequest`. An HTTP success status only means the protocol request reached the server. A batch may contain both completed and refused actions.
 
@@ -10,6 +10,6 @@ WebSocket and plain HTTP use `{ "requestId": "<UUID>", "type": "<command>", ...f
 
 Use fresh `snapshot` results after UI changes. Semantic IDs and Accessibility snapshots describe a particular screen. Verify a resulting state before continuing a dependent operation. For delayed operations such as APK installation and restart, poll the documented completion signal.
 
-[UI guide](dikciz://docs/guides/ui). [Permissions](dikciz://docs/guides/permissions).
+[UI guide](frecency://docs/guides/ui). [Permissions](frecency://docs/guides/permissions).
 
-With an explicit `command.capabilities` grant, `dikciz_capabilities` reports the caller's own grants, callable feature registry and tools from a per-actor allowlist; it is not a baseline tool. `dikciz_state_snapshot`/`dikciz_state_diff` capture grant-filtered, actor-bound state sections for change detection. Configuration carries structural/full canonical revisions; `dikciz_config_diff` previews document changes by stable ID, and `dikciz_undo_list`/`dikciz_undo_preview`/`dikciz_undo_apply` expose the journaled pre-images (apply needs confirm plus mandatory expectedCurrentRevision CAS).
+With an explicit `command.capabilities` grant, `frecency_capabilities` reports the caller's own grants, callable feature registry and tools from a per-actor allowlist; it is not a baseline tool. `frecency_state_snapshot`/`frecency_state_diff` capture grant-filtered, actor-bound state sections for change detection. Configuration carries structural/full canonical revisions; `frecency_config_diff` previews document changes by stable ID, and `frecency_undo_list`/`frecency_undo_preview`/`frecency_undo_apply` expose the journaled pre-images (apply needs confirm plus mandatory expectedCurrentRevision CAS).

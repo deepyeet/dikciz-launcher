@@ -87,7 +87,7 @@ arm64-only or split release is the eventual answer if size matters.
    accepted over MCP/WebSocket/config files. (Upstream's control
    client retains its copy in process memory for re-login, another
    reason the key must be one-off.) Config lives in private storage
-   (`filesDir/control/tsnet.json`), not `/sdcard/Dikciz`, so no remote
+   (`filesDir/control/tsnet.json`), not `/sdcard/Frecency`, so no remote
    file tool can enable it.
 5. Every start — enrollment and each auto-start — requires remote bearer auth enabled and valid (same
    interlock as a non-loopback bind, re-checked, not only at

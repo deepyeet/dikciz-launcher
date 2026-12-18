@@ -2,7 +2,7 @@
 """Grant-expansion and merged-manifest security snapshot (design R4).
 
 The snapshot pins:
-- every registry cell's bucket/script grant/widget/custom/safe-mode/
+- every registry cell's bucket/script grant/widget/safe-mode/
   readOnly/result+schema filter-class verdicts;
 - per-grant tool sets and BASE_TOOLS;
 - full command schemas (properties, bounds, defaults, required,
@@ -47,7 +47,7 @@ def registry_cells():
     cells = []
     pattern = re.compile(
         r'cell\("(?P<type>[^"]+)", "(?P<predicate>[^"]*)", "(?P<bucket>[^"]+)", '
-        r'(?P<grant>null|"[^"]+"), (?P<widget>true|false), (?P<custom>true|false), '
+        r'(?P<grant>null|"[^"]+"), (?P<widget>true|false), '
         r'(?P<safe>true|false), (?P<readonly>true|false), "(?P<result>[^"]+)", '
         r'"(?P<schema>[^"]+)", "(?P<family>[^"]+)"\)'
     )
@@ -58,7 +58,6 @@ def registry_cells():
             "bucket": match["bucket"],
             "scriptGrant": None if match["grant"] == "null" else match["grant"].strip('"'),
             "widgetAllowed": match["widget"] == "true",
-            "customAppAllowed": match["custom"] == "true",
             "safeModeAllowed": match["safe"] == "true",
             "readOnly": match["readonly"] == "true",
             "resultFilterClass": match["result"],
@@ -71,18 +70,18 @@ def registry_cells():
 def base_grants():
     text = (KOTLIN / "DikcizRemotePolicy.kt").read_text()
     grants = {}
-    for match in re.finditer(r'grant\((\w+|OWNER), "[^"]*", "(?:[^"\\]|\\.)*"(?:, ((?:"dikciz_[^"]+",?\s*)+))?\)', text):
-        tools = re.findall(r'"(dikciz_[^"]+)"', match.group(2) or "")
+    for match in re.finditer(r'grant\((\w+|OWNER), "[^"]*", "(?:[^"\\]|\\.)*"(?:, ((?:"frecency_[^"]+",?\s*)+))?\)', text):
+        tools = re.findall(r'"(frecency_[^"]+)"', match.group(2) or "")
         grants[match.group(1)] = sorted(set(tools))
     for match in re.finditer(r'grant\((PERMISSION_\w+|UI_CONTROL|SEARCH_READ|OWNER),', text):
         start = match.start()
         end = text.find("\n        grant(", start + 1)
         block = text[start:end if end > 0 else len(text)]
-        tools = sorted(set(re.findall(r'"(dikciz_[a-z_]+)"', block)))
+        tools = sorted(set(re.findall(r'"(frecency_[a-z_]+)"', block)))
         if tools:
             grants[match.group(1)] = tools
     base_tools = re.search(r"BASE_TOOLS = setOf\((.*?)\)", text, re.S)
-    return grants, sorted(re.findall(r'"(dikciz_[^"]+)"', base_tools.group(1)))
+    return grants, sorted(re.findall(r'"(frecency_[^"]+)"', base_tools.group(1)))
 
 
 def command_schemas():
@@ -90,7 +89,7 @@ def command_schemas():
     text = (ROOT / "docs/command-reference.md").read_text()
     schemas = {}
     commands = {}
-    parts = re.split(r"\n## (dikciz_\w+)\n", text)
+    parts = re.split(r"\n## (frecency_\w+)\n", text)
     for index in range(1, len(parts), 2):
         tool, body = parts[index], parts[index + 1]
         ordinary = re.search(r"Ordinary command: `(\w+)`", body)
@@ -148,17 +147,11 @@ def result_field_allowlists():
     """Fields each result filter class strips or gates, asserted against
     the Kotlin filter implementation so the snapshot cannot drift."""
     policy = (KOTLIN / "DikcizRemotePolicy.kt").read_text()
-    for needle in ('"phoneNumber"', '"phoneNumberStatus"', "mayReadSimNumbers",
-                   '"resources"', '"commands"', '"events"',
+    for needle in ('"resources"', '"commands"', '"events"',
                    "capabilityFacets"):
         assert needle in policy, needle
     return {
         "standard": {"strippedWithoutGrant": []},
-        "simNumbers": {
-            "strippedWithoutGrant": ["phoneNumber", "phoneNumberPermissionGranted",
-                                     "phoneNumbersAllowed", "recovery"],
-            "gatedBy": "sim.read or command.simList",
-        },
         "nativeResources": {
             "strippedWithoutGrant": ["resources[] without contentQuery/contentWrite permit",
                                      "writableColumns", "requiredCreateFields"],

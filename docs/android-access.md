@@ -43,9 +43,7 @@ This map describes prerequisites, not permission grants. Android version, hardwa
 | NFC | Available/enabled adapter, foreground unlocked Frecency and a presented compatible tag. NDEF and raw ISO-DEP are different formats. No EMV decoder, persistent tag sessions or card emulation. |
 | USB host | Attached peripheral, Android approval for that device and supported endpoint/interface. Per-device access expires on disconnect. This is not ADB or fastboot access to the phone. |
 | APK install/update | Owner-approved installation from Frecency plus Android installer confirmation when required. Standalone APK support does not imply split-APK support or silent installation. |
-| Shell, root and other apps' data | `root:false` uses the app UID, not the ADB shell UID. Root defaults true and requires a working approved `su`; denial does not fall back. There is no Shizuku backend (removed in 0.52.0); accessibility behind its phone-only second gate is the powerful surface — see [Privileged bridges](privileged-bridges.md). |
-
-Use [native data](native-device-control.md), [hardware controls](hardware-controls.md) and the [documentation index](index.md) for each operation's fields, errors and limits.
+| Shell, root and other apps' data | `root:false` uses the app UID, not the ADB shell UID. Root defaults true and requires a working approved `su`; denial does not fall back. There is no Shizuku backend (removed in 0.52.0); accessibility behind its phone-only second gate is the powerful surface — see [Privileged bridges](accessibility-notifications.md). |
 
 ## Request missing access
 
@@ -71,7 +69,7 @@ Read the operation's terminal status. Request acceptance is not verified app lau
 
 ## Credentials and privilege limits
 
-File commands deny `/sdcard/Dikciz/control/remote-auth.json`, its atomic `.bak`/`.new` aliases, record lock and canonical aliases. File management also refuses moves/deletes of containing ancestors. HTTP binary transfers use the same file-command checks. This restriction covers those APIs, not an independently authorized shell: an app-UID or root shell can access what its Android identity permits. The verifier is not guaranteed ADB-only.
+File commands deny `/sdcard/Frecency/control/remote-auth.json`, its atomic `.bak`/`.new` aliases, record lock and canonical aliases. File management also refuses moves/deletes of containing ancestors. HTTP binary transfers use the same file-command checks. This restriction covers those APIs, not an independently authorized shell: an app-UID or root shell can access what its Android identity permits. The verifier is not guaranteed ADB-only.
 
 Enabling a Lua script or installing trusted HTML gives its command binding owner authority. Lua returned-action policies control automatic delivery and returned typed actions; they do not sandbox `context.request`. Keep untrusted code out of enabled scripts/widgets. Safe mode blocks ordinary mutations while preserving documented diagnostics and recovery.
 

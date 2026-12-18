@@ -26,7 +26,7 @@ History survives process death. Retention defaults to 10,000 finished records an
 
 ## Capabilities, state, undo and presence
 
-`capabilities` (explicit `command.capabilities` grant only; not a baseline tool and in no bundle) reports build, caller, feature registry and callable tools from a per-actor field allowlist. A scoped caller sees only its own grants, expiry and rate, features it can call, and its own keep-awake leases; transports, bridge readiness, audit counters and other actors are owner-only. Bridge readiness (Termux/Tasker/Muse/share) is reported from live gate state; see [Bridges](bridges.md) and [Privileged bridges](privileged-bridges.md).
+`capabilities` (explicit `command.capabilities` grant only; not a baseline tool and in no bundle) reports build, caller, feature registry and callable tools from a per-actor field allowlist. A scoped caller sees only its own grants, expiry and rate, features it can call, and its own keep-awake leases; transports, bridge readiness, audit counters and other actors are owner-only. Bridge readiness (Termux/Tasker/Muse/share) is reported from live gate state; see [Bridges](bridges.md) and [Privileged bridges](accessibility-notifications.md).
 
 `stateSnapshot` captures device, launcher, foreground, notification-count and app sections filtered against the caller's underlying grants, at capture and again at read, so revoking a grant shrinks a stored snapshot. Snapshots are actor-bound (another actor's snapshot ID reads as not found), capped at 64 snapshots, 256 KiB each and 24 hours. `stateDiff` diffs two stored snapshots or two client documents under fixed caps (200 changes, depth 8, 64 KiB encoded) and reports truncation with per-cap counts. Notification sections carry counts only, never titles or text; the foreground package needs usage authority.
 
@@ -59,10 +59,10 @@ The editor generates ordinary Lua and an event subscription. The script remains 
 
 | Command | MCP tool | Purpose |
 | --- | --- | --- |
-| automationRulePreview | dikciz_automation_rule_preview | Compile Lua and simulate a sample without invoking Android. |
-| automationRuleSave | dikciz_automation_rule_save | Validate and persist a rule, script and subscription. |
-| automationRuleDelete | dikciz_automation_rule_delete | Remove one visual rule, script and owned subscription. |
-| automationRulesList | dikciz_automation_rules_list | Read saved visual definitions with pagination. |
+| automationRulePreview | frecency_automation_rule_preview | Compile Lua and simulate a sample without invoking Android. |
+| automationRuleSave | frecency_automation_rule_save | Validate and persist a rule, script and subscription. |
+| automationRuleDelete | frecency_automation_rule_delete | Remove one visual rule, script and owned subscription. |
+| automationRulesList | frecency_automation_rules_list | Read saved visual definitions with pagination. |
 
 The installed tool schema documents nested rule fields. Supported triggers are custom events, time, battery, charging, alarms, approximate location and sensors. Other event families remain available through advanced script subscription configuration.
 

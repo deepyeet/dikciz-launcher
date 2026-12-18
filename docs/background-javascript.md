@@ -12,15 +12,13 @@ The [JavaScript API reference](javascript-api.md) defines both WebView helpers a
 
 Close the page. Your JavaScript can still wake up for an event. Background scripts run on the automation worker in their own interpreter, without a WebView or DOM. Like Lua, they can subscribe to events, schedule repeating alarms, return typed actions, save state and log what happened. Android permissions still apply.
 
-The [Travel todo tutorial](todo-app-tutorial.md) shows a complete JavaScript app reacting to a native GPS event and a custom event, including its full source.
 
-For a complete interface/backend bundle, use [custom apps](custom-apps.md). They reuse this interpreter and add app-local state, shared Frecency command access, one-shot native timers and urgent modal hosting. Standalone automation scripts retain the lifecycle described below.
 
 ## Create a script
 
 Open **Settings**, **Scripts**, **New JavaScript script**. The editor starts with `function onEvent(event)`. Saved JavaScript records include `"language": "javascript"`; existing records without `language` remain Lua. The only accepted language values are `lua` and `javascript`.
 
-The public directory is `/sdcard/Dikciz/scripts/<id>/`. `script.json` contains `id`, `title`, `enabled`, `apiVersion` and optional `language`; source lives in `main.js` for JavaScript or `main.lua` for Lua. `state.json` stores explicit state and `run-status.json` records the latest outcome. Valid file changes reload through the existing watcher. Configuration replacement includes `language`, `source` and `state` in the expanded script object.
+The public directory is `/sdcard/Frecency/scripts/<id>/`. `script.json` contains `id`, `title`, `enabled`, `apiVersion` and optional `language`; source lives in `main.js` for JavaScript or `main.lua` for Lua. `state.json` stores explicit state and `run-status.json` records the latest outcome. Valid file changes reload through the existing watcher. Configuration replacement includes `language`, `source` and `state` in the expanded script object.
 
 ## Handle an event
 
@@ -37,7 +35,7 @@ function onEvent(event) {
 }
 ```
 
-This handler needs an enabled policy allowing `manualTrigger` and actions `patchState` and `emitEvent`, plus an enabled subscription. Use `event: "manual"` for `automationTrigger`, or the exact custom event name for another component's input. Do not add a separate `customEventName` field to subscription files. Read the [policy and subscription schema](dikciz-configuration.md#lua-scripts-and-automation) and [event pipeline](scripting-tutorial.md#build-a-complete-custom-event-workflow).
+This handler needs an enabled policy allowing `manualTrigger` and actions `patchState` and `emitEvent`, plus an enabled subscription. Use `event: "manual"` for `automationTrigger`, or the exact custom event name for another component's input. Do not add a separate `customEventName` field to subscription files. Read the [policy and subscription schema](configuration.md#lua-scripts-and-automation) and [event pipeline](scripting-tutorial.md#build-a-complete-custom-event-workflow).
 
 `event` contains `type`, `source`, `timestampMilliseconds`, `coalescingKey`, `payload` and local `time.hour24`/`time.minute`. `context` contains `scriptId`, `state`, `widgets`, `androidAccess` and optional `accessibility`. Input objects are read-only. Return typed actions to persist changes; `patchState` merges fields into this script's state and preserves explicit JSON nulls and array positions. A null value clears the saved value while retaining its key. Globals are fresh for each invocation. Lua uses `on_event`; JavaScript uses `onEvent`. The returned action schema is shared.
 

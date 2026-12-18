@@ -1,0 +1,13 @@
+Frecency
+Copyright (C) the Frecency contributors
+
+Frecency is free software licensed under the GNU General Public
+License, version 3; see LICENSE.
+
+Attribution: Frecency is built on Fossify Launcher
+(https://github.com/FossifyOrg/Launcher, GPL-3.0) and descends from
+the Dikciz launcher fork by psyb0t
+(https://github.com/psyb0t/dikciz-launcher, GPL-3.0). The Fossify
+base remains in app/src/main; the Frecency product layer lives in
+app/src/dikciz. Third-party dependency licenses are listed in
+docs/dependency-licenses.md.

@@ -7,6 +7,6 @@
 5. Set `eventSubscriptions` with a JSON `patchWidget` action. Read the current array through `widgetGet` and send the complete array, including subscriptions you want to keep.
 6. Read the saved widget and inspect its rendered page. Use a persisted bridge acknowledgement when testing event delivery.
 
-Do not replace the full home with a one-widget example. Read and preserve the current configuration before a complete replacement. Source edits can recreate the WebView, so wait for `dikciz-ready` in widget JavaScript. State-only patches send `dikciz-state` or `dikciz-item-state` without reloading the document. Give reusable cards unique `data-dikciz-item-id` values and use `selfWidget.itemFor(element)` for their state and files.
+Do not replace the full home with a one-widget example. Read and preserve the current configuration before a complete replacement. Source edits can recreate the WebView, so wait for `frecency-ready` in widget JavaScript. State-only patches send `frecency-state` or `dikciz-item-state` without reloading the document. Give reusable cards unique `data-dikciz-item-id` values and use `selfWidget.itemFor(element)` for their state and files.
 
-[HTML guide](dikciz://docs/guides/html). [Event receiver source](dikciz://docs/recipes/event-widget).
+[HTML guide](frecency://docs/guides/html). [Event receiver source](frecency://docs/recipes/event-widget).

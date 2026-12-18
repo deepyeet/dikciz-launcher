@@ -11,7 +11,7 @@ nav_order: 12
 # Restart and reconnect
 
 1. Read `deviceInfo` and confirm the serving package is the intended release or debug installation.
-2. Call `dikciz_restart` with no arguments. Preserve its `state: "scheduled"` and `instanceId` before the connection closes.
+2. Call `frecency_restart` with no arguments. Preserve its `state: "scheduled"` and `instanceId` before the connection closes.
 3. Reconnect to the same host and port, initialize a new MCP session and read `deviceInfo` until `application.instanceId` differs from the acknowledged value.
 4. Verify the expected version, configuration and current Home state. A scheduled acknowledgement is not completed recovery.
 

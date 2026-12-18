@@ -2,7 +2,7 @@
 
 Goal: `example.start` and `example.stop` drive a Lua script. It persists a Boolean, emits `example.changed`, and a rendered HTML widget displays and acknowledges the result.
 
-Read [Lua source](dikciz://docs/recipes/event-lua) and [HTML source](dikciz://docs/recipes/event-widget). Install the script as `example-events` and one HTML widget. Use their real IDs and address. Follow [script installation](dikciz://docs/recipes/install-script) and [widget installation](dikciz://docs/recipes/install-widget); preserve existing configuration.
+Read [Lua source](frecency://docs/recipes/event-lua) and [HTML source](frecency://docs/recipes/event-widget). Install the script as `example-events` and one HTML widget. Use their real IDs and address. Follow [script installation](frecency://docs/recipes/install-script) and [widget installation](frecency://docs/recipes/install-widget); preserve existing configuration.
 
 Create an enabled automation policy:
 
@@ -22,7 +22,7 @@ Set the widget record's subscription field:
 [{"event":"example.changed","minimumIntervalMilliseconds":0}]
 ```
 
-Select the widget's page. Read `widgetGet` until its state has `ready: true` and `renderedText: "Waiting"`; this confirms the rendered bridge is listening. Dispatch through `dikciz_automation_dispatch`:
+Select the widget's page. Read `widgetGet` until its state has `ready: true` and `renderedText: "Waiting"`; this confirms the rendered bridge is listening. Dispatch through `frecency_automation_dispatch`:
 
 ```json
 {"sourceWidgetAddress":"1H1V-example-widget","actions":[{"type":"emitEvent","event":"example.start","payload":{}}]}

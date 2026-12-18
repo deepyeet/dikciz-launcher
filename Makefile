@@ -200,7 +200,7 @@ DEV_RUN_DIND := docker run --rm --init \
 	--pids-limit $(ANDROID_LAB_TOOL_PIDS_LIMIT) \
 	-e DOCKER_HOST=unix:///var/run/docker.sock \
 	-e ANDROID_LAB_WORKSPACE="$(CURDIR)" \
-	-e ANDROID_LAB_EXTENSION=scripts/dikciz-lab.sh \
+	-e ANDROID_LAB_EXTENSION=scripts/frecency-lab.sh \
 	-e ANDROID_LAB_VERSION \
 	-e ANDROID_LAB_COMPOSE_PROJECT \
 	-e ANDROID_LAB_ACCESSIBILITY_SERVICE_CLASS=org.fossify.home.dikciz.DikcizAccessibilityAutomationService \
@@ -282,10 +282,10 @@ version: ## Print the launcher repository version
 # Signing passwords come from the environment by name and never appear in a command line.
 release-apk: ensure-dev-image ## Build the signed Dikciz release APK into dist/ (needs SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD, SIGNING_STORE_PASSWORD)
 	@[[ "$(DIKCIZ_RELEASE_KEYSTORE)" != /* && "$(DIKCIZ_RELEASE_KEYSTORE)" != *..* ]] || { printf '%s\n' "DIKCIZ_RELEASE_KEYSTORE must be a workspace-relative path" >&2; exit 1; }
-	@$(subst -w /work,-e SIGNING_KEY_ALIAS -e SIGNING_KEY_PASSWORD -e SIGNING_STORE_PASSWORD -e SIGNING_STORE_FILE=/work/$(DIKCIZ_RELEASE_KEYSTORE) -e DIKCIZ_RELEASE_CERT_SHA256=$(DIKCIZ_RELEASE_CERT_SHA256) -w /work,$(DEV_RUN)) bash scripts/dikciz-release-apk.sh "$(DIKCIZ_RELEASE_APK)"
+	@$(subst -w /work,-e SIGNING_KEY_ALIAS -e SIGNING_KEY_PASSWORD -e SIGNING_STORE_PASSWORD -e SIGNING_STORE_FILE=/work/$(DIKCIZ_RELEASE_KEYSTORE) -e DIKCIZ_RELEASE_CERT_SHA256=$(DIKCIZ_RELEASE_CERT_SHA256) -w /work,$(DEV_RUN)) bash scripts/frecency-release-apk.sh "$(DIKCIZ_RELEASE_APK)"
 .PHONY: dikciz-vision-fixtures
 dikciz-vision-fixtures: ensure-dev-image ## Regenerate deterministic OCR and QR fixtures in Docker
-	@$(DEV_RUN) python3 scripts/generate-dikciz-vision-fixtures.py
+	@$(DEV_RUN) python3 scripts/generate-frecency-vision-fixtures.py
 
 test-tooling: audit-compose dikciz-command-docs-test dikciz-android-sdk-test dikciz-search-docs-test dikciz-search-docs-check dikciz-unit-test ## Check lab contracts, command docs, Dikciz unit tests and reversible upstream refresh
 	@$(DEV_RUN) bash scripts/test-upstream-refresh.sh
@@ -293,7 +293,7 @@ check-images: emulator-ready ## Check both local lab images, installing the pinn
 build: GRADLE_TASK := :app:assembleDikcizDebug
 build: gradle ## Build the Dikciz debug APK using the local lab image
 control: ensure-dev-image ## Run the Dikciz control client, passing arguments through CONTROL_ARGS
-	@$(subst --init,--init --network host -e DIKCIZ_REMOTE_BEARER_TOKEN,$(DEV_RUN)) python3 scripts/dikciz-control.py $(CONTROL_ARGS)
+	@$(subst --init,--init --network host -e FRECENCY_REMOTE_BEARER_TOKEN -e DIKCIZ_REMOTE_BEARER_TOKEN,$(DEV_RUN)) python3 scripts/frecency-control.py $(CONTROL_ARGS)
 
 dev-image: ensure-dev-image ## Install or verify the pinned local lab image
 
@@ -341,10 +341,10 @@ lint: lint-scripts dikciz-search-docs-check docs-recipes-check docs-check ## Che
 .PHONY: dikciz-search-docs dikciz-search-docs-check dikciz-search-docs-test
 
 dikciz-search-docs: ensure-dev-image ## Generate the packaged offline documentation search corpus
-	@$(DEV_RUN) python3 scripts/generate-dikciz-search.py
+	@$(DEV_RUN) python3 scripts/generate-frecency-search.py
 
 dikciz-search-docs-check: ensure-dev-image ## Reject a stale packaged documentation search corpus
-	@$(DEV_RUN) python3 scripts/generate-dikciz-search.py --check
+	@$(DEV_RUN) python3 scripts/generate-frecency-search.py --check
 
 dikciz-search-docs-test: ensure-dev-image ## Test deterministic documentation search corpus generation
 	@$(DEV_RUN) python3 -m pytest -q tests/search
@@ -352,13 +352,13 @@ dikciz-search-docs-test: ensure-dev-image ## Test deterministic documentation se
 .PHONY: dikciz-command-docs dikciz-command-docs-test dikciz-permission-docs dikciz-permission-docs-test
 
 dikciz-command-docs: ensure-dev-image ## Generate command input docs from .testing/mcp-command-discovery.json
-	@$(DEV_RUN) python3 scripts/generate-dikciz-command-reference.py
+	@$(DEV_RUN) python3 scripts/generate-frecency-command-reference.py
 
 dikciz-command-docs-test: ensure-dev-image ## Test command-reference generation with complete input schemas
 	@$(DEV_RUN) python3 -m pytest -q tests/command_reference
 
 dikciz-permission-docs: ensure-dev-image ## Generate every token grant and operation definition from captured discovery
-	@$(DEV_RUN) python3 scripts/generate-dikciz-permission-reference.py
+	@$(DEV_RUN) python3 scripts/generate-frecency-permission-reference.py
 
 dikciz-permission-docs-test: dikciz-command-docs-test ## Check command and permission manual generation
 
@@ -530,15 +530,15 @@ dikciz-control-ready: ensure-dev-image ## Wait until both Dikciz control planes 
 	@$(DEV_RUN_DIND) android-lab dikciz-control-ready
 
 dikciz-upstream-compare: dev-image ## Stage a Fossify source tree and show only safe refresh differences
-	@$(DEV_RUN) bash scripts/dikciz-upstream.sh compare "$(DIKCIZ_UPSTREAM_DIR)" "$(DIKCIZ_UPSTREAM_BACKUP_DIR)"
+	@$(DEV_RUN) bash scripts/frecency-upstream.sh compare "$(DIKCIZ_UPSTREAM_DIR)" "$(DIKCIZ_UPSTREAM_BACKUP_DIR)"
 
 dikciz-upstream-refresh-dry-run: dev-image ## Stage and validate a Fossify refresh without changing Dikciz
-	@$(DEV_RUN) bash scripts/dikciz-upstream.sh dry-run "$(DIKCIZ_UPSTREAM_DIR)" "$(DIKCIZ_UPSTREAM_BACKUP_DIR)"
+	@$(DEV_RUN) bash scripts/frecency-upstream.sh dry-run "$(DIKCIZ_UPSTREAM_DIR)" "$(DIKCIZ_UPSTREAM_BACKUP_DIR)"
 
 dikciz-upstream-refresh: ## Replace the base only after DIKCIZ_UPSTREAM_REFRESH=1
 	@[[ "$(DIKCIZ_UPSTREAM_REFRESH)" == 1 ]] || { printf '%s\n' "set DIKCIZ_UPSTREAM_REFRESH=1 to replace the Dikciz source tree" >&2; exit 1; }
 	@$(MAKE) --no-print-directory dev-image
-	@$(DEV_RUN) bash scripts/dikciz-upstream.sh refresh "$(DIKCIZ_UPSTREAM_DIR)" "$(DIKCIZ_UPSTREAM_BACKUP_DIR)"
+	@$(DEV_RUN) bash scripts/frecency-upstream.sh refresh "$(DIKCIZ_UPSTREAM_DIR)" "$(DIKCIZ_UPSTREAM_BACKUP_DIR)"
 
 dikciz-storage-access: PACKAGE_NAME := eu.psyb0t.dikciz.launcher.debug
 dikciz-storage-access: ensure-dev-image ## Grant Dikciz file access on the isolated emulator without clearing configuration
@@ -1094,7 +1094,7 @@ dikciz-test-real-existing-apk: ensure-dev-image ## Run one selected Dikciz test 
 			-e ANDROID_LAB_FORWARD_DEVICE_PORT=19001 \
 			-v "$(CURDIR):/work" \
 			-w /work \
-			$(DEV_IMAGE) bash scripts/dikciz-test-real.sh
+			$(DEV_IMAGE) bash scripts/frecency-test-real.sh
 
 dikciz-test-stop: ANDROID_LAB_INSTANCE := shared
 dikciz-test-stop: ANDROID_LAB_VNC_HOST_PORT := 61326
@@ -1118,7 +1118,7 @@ clean: ensure-dev-image ## Remove only ignored Android lab build artifacts
 .PHONY: dikciz-android-sdk dikciz-android-sdk-test
 
 dikciz-android-sdk: ensure-dev-image ## Generate the pinned public Android SDK catalogue
-	@$(DEV_RUN) python3 scripts/generate-dikciz-android-sdk.py $(if $(ANDROID_SDK_SOURCE),--input $(ANDROID_SDK_SOURCE))
+	@$(DEV_RUN) python3 scripts/generate-frecency-android-sdk.py $(if $(ANDROID_SDK_SOURCE),--input $(ANDROID_SDK_SOURCE))
 
 dikciz-android-sdk-test: ensure-dev-image ## Test SDK signature parsing and read-policy generation
 	@$(DEV_RUN) python3 -m pytest -q tests/android_sdk
@@ -1132,7 +1132,7 @@ dikciz-sdk-tooling-test: ensure-dev-image ## Check SDK scripts, source refresh p
 
 .PHONY: dikciz-split-fixture
 dikciz-split-fixture: ensure-dev-image ## Generate a signed base/config-split fixture from the built provider APK
-	@$(DEV_RUN) python3 scripts/generate-dikciz-split-fixture.py
+	@$(DEV_RUN) python3 scripts/generate-frecency-split-fixture.py
 
 DOCS_NODE_IMAGE := node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
 DOCS_RUN := docker run --rm --init --cap-drop ALL --security-opt no-new-privileges:true \
@@ -1144,10 +1144,10 @@ DOCS_PREVIEW_PORT ?= 61327
 .PHONY: docs-build docs-check docs-preview docs-recipes docs-recipes-check docs-lock docs-audit
 
 docs-recipes: ensure-dev-image ## Generate browser-readable pages from the packaged MCP recipes
-	@$(DEV_RUN) python3 scripts/generate-dikciz-site-recipes.py
+	@$(DEV_RUN) python3 scripts/generate-frecency-site-recipes.py
 
 docs-recipes-check: ensure-dev-image ## Reject stale website copies of packaged MCP recipes
-	@$(DEV_RUN) python3 scripts/generate-dikciz-site-recipes.py --check
+	@$(DEV_RUN) python3 scripts/generate-frecency-site-recipes.py --check
 
 docs-lock: ## Refresh the Docusaurus lockfile from website/package.json
 	@$(DOCS_RUN) $(DOCS_NODE_IMAGE) corepack pnpm install --lockfile-only --ignore-scripts

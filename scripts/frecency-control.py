@@ -139,7 +139,7 @@ EXIT_REMOTE_REJECTION = 2
 EXIT_SUCCESS = 0
 
 LOGGER = logging.getLogger(__name__)
-DEFAULT_LOG_PATH = Path(__file__).resolve().parents[1] / ".android-lab" / "dikciz-control.log"
+DEFAULT_LOG_PATH = Path(__file__).resolve().parents[1] / ".android-lab" / "frecency-control.log"
 
 
 class FrecencyControlError(RuntimeError):
@@ -792,7 +792,7 @@ def start_mcp_session(arguments: argparse.Namespace) -> str:
         KEY_METHOD: METHOD_INITIALIZE,
         KEY_PARAMS: {
             "capabilities": {},
-            "clientInfo": {KEY_NAME: "dikciz-control", "version": "1"},
+            "clientInfo": {KEY_NAME: "frecency-control", "version": "1"},
             KEY_PROTOCOL_VERSION: MCP_PROTOCOL_VERSION,
         },
         "jsonrpc": JSON_RPC_VERSION,
@@ -1045,7 +1045,7 @@ def main() -> int:
     try:
         configure_logging(arguments.log_file)
     except OSError:
-        sys.stderr.write("dikciz-control: could not configure diagnostics\n")
+        sys.stderr.write("frecency-control: could not configure diagnostics\n")
         return EXIT_CLIENT_FAILURE
     try:
         if arguments.operation == "websocket":
@@ -1101,7 +1101,7 @@ def main() -> int:
             "Dikciz control client failed",
             extra={"operation": arguments.operation, "error_type": type(exception).__name__},
         )
-        sys.stderr.write(f"dikciz-control: {exception}\n")
+        sys.stderr.write(f"frecency-control: {exception}\n")
         return EXIT_CLIENT_FAILURE
 
 

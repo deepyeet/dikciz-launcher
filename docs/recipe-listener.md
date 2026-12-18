@@ -10,7 +10,7 @@ nav_order: 11
 
 # Change listener endpoints
 
-Read `/sdcard/Dikciz/control/ports.json` and `controlStatus` before changing the endpoint. Plan the next reachable address and ports first. If direct access is needed, configure and enable bearer authentication through the owner's native settings before exposing a network interface.
+Read `/sdcard/Frecency/control/ports.json` and `controlStatus` before changing the endpoint. Plan the next reachable address and ports first. If direct access is needed, configure and enable bearer authentication through the owner's native settings before exposing a network interface.
 
 Save one complete port record:
 

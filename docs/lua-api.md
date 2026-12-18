@@ -8,8 +8,6 @@ parent: "Developer manual"
 
 # Lua API
 
-Lua backends run in a fresh LuaJ interpreter for each event. They share phone commands, event subscriptions, typed actions and persisted state with headless JavaScript. They have no WebView or browser DOM. For interfaces use [HTML/CSS/JavaScript](javascript-api.md); for complete UI/backend bundles use [custom apps](custom-apps.md). Every ordinary phone operation is listed in the [command reference](command-reference.md).
-
 ## Contents
 
 - [Handler](#handler)
@@ -79,7 +77,7 @@ Place this logic inside `on_event` for an executable script. Never assume that a
 | `event.time.hour24` | Number | Local hour derived from the event timestamp. |
 | `event.time.minute` | Number | Local minute derived from the event timestamp. |
 
-Native event names, payload fields, required access and subscription options are documented in the [event tutorial](scripting-tutorial.md) and [configuration schema](dikciz-configuration.md#lua-scripts-and-automation). Custom events use the exact `event` name in a subscription. Publishing is asynchronous with respect to subscribers. Event replay and acknowledgement use the ordinary journal commands.
+Native event names, payload fields, required access and subscription options are documented in the [event tutorial](scripting-tutorial.md) and [configuration schema](configuration.md#lua-scripts-and-automation). Custom events use the exact `event` name in a subscription. Publishing is asynchronous with respect to subscribers. Event replay and acknowledgement use the ordinary journal commands.
 
 ## Command results and errors
 
@@ -87,7 +85,6 @@ Success responses contain `type = "result"`, `requestId` and `result`. Launcher 
 
 Use `autoRequestPermissions = true` in an ordinary command to request an owner-reviewed Android permission handoff. It neither grants access nor retries the command. A background notification is not a completed grant. Request again only after the owner grants access and the relevant command's retry behavior permits it.
 
-For raw hardware capture, use `sensorStreamStart`, `sensorStreamStatus`, `sensorStreamRead` and `sensorStreamStop` through the standard command binding. Keep the cursor per reader. In a custom-app backend, opt into `app.sensor.samples` and `app.sensor.stopped` for native batch delivery. See [raw sensor sessions](native-device-control.md#raw-sensor-sessions).
 
 ## Returned actions
 
@@ -100,7 +97,7 @@ For raw hardware capture, use `sensorStreamStart`, `sensorStreamStatus`, `sensor
 | `{status = "...", actions = {...}, result = {...}}` | Shared result object. Fields are optional; status is bounded by `maxTitleCharacters`, actions contain at most eight entries, and result is a JSON object for an app-event response. Unknown fields are rejected. |
 
 
-The handler returns a shared result object with optional status and an action list. Use the exact fields from `automationDispatch` in the [command reference](command-reference.md#dikciz_automation_dispatch), and the executable examples in the [scripting tutorial](scripting-tutorial.md). Unsupported action fields fail validation. A standalone script's enabled policy must allow each returned action and its event source.
+The handler returns a shared result object with optional status and an action list. Use the exact fields from `automationDispatch` in the [command reference](command-reference.md#frecency_automation_dispatch), and the executable examples in the [scripting tutorial](scripting-tutorial.md). Unsupported action fields fail validation. A standalone script's enabled policy must allow each returned action and its event source.
 
 Returned actions cover page selection, widget patches/state, DOM patches, app launch/actions, notifications, SMS, explicit intents, custom events, media controls, device controls and supported typed automation operations. The [typed action table](typed-actions.md) defines every action's fields and policy name; ordinary phone commands remain available independently through `context.request`.
 
@@ -112,11 +109,10 @@ That complete returned-action list applies to standalone scripts. Custom app bac
 
 Use `context.state` for reads and returned `patchState` actions for persistence. Context/event tables and decoded `request` response tables are read-only. Build new tables for changes. Do not mutate them or depend on global variables surviving another invocation. JSON arrays use Lua's one-based indexing. JSON null becomes Lua `nil`, which omits object keys and can leave holes in arrays. An empty Lua table is also ambiguous between an object and an array. For a lossless unchanged response keep the JSON string from `requestJson`; send JSON strings when exact JSON structure is required. Use JavaScript for transformations that must preserve explicit null values and array positions.
 
-State changes are explicit writes. Keep source, state and event subscriptions separate. Standalone Lua scripts live under `/sdcard/Dikciz/scripts/<id>/` with `script.json`, `main.lua`, `state.json` and run status. Complete apps use `/sdcard/Dikciz/apps/<id>/`. Widget instance paths belong to their page and wrapper identities. Use provided context paths and the [public file schema](dikciz-configuration.md).
+State changes are explicit writes. Keep source, state and event subscriptions separate. Standalone Lua scripts live under `/sdcard/Frecency/scripts/<id>/` with `script.json`, `main.lua`, `state.json` and run status. Complete apps use `/sdcard/Frecency/apps/<id>/`. Widget instance paths belong to their page and wrapper identities. Use provided context paths and the [public file schema](configuration.md).
 
 ## Lifecycle and limits
 
-Standalone subscriptions run through the native background automation host. Android can delay alarms or block background starts. Repeating alarms have a 60000 ms minimum. Complete apps add durable one-shot timers, cancellation and explicit recovery; read [timers and alerts](custom-apps.md#timers-and-alerts).
 
 The shared default execution budgets are 50000 observed instructions, 250 ms setup CPU, 50 ms handler CPU and a 2 MiB observed memory delta. Native command CPU is excluded from interpreter CPU accounting. These are interpreter checks and observations, not an isolated-process heap sandbox. Exact configurable/action limits belong to the configuration guide. Disabled scripts do not run; a missing handler has its own outcome. Syntax/runtime, invalid result, instruction/CPU/memory budget and cancellation failures are recorded in run status.
 
