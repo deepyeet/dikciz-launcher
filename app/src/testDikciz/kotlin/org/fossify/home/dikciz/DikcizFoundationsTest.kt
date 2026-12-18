@@ -40,6 +40,26 @@ class DikcizFoundationsTest {
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
             DikcizCanonicalJson.sha256Hex("abc".toByteArray(Charsets.UTF_8)),
         )
+        // A default locale with localized digits (ar-EG) must
+        // not change hex digests or canonical escapes.
+        val previous = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(
+                java.util.Locale.forLanguageTag("ar-EG"),
+            )
+            assertEquals(
+                "000f10ff80",
+                DikcizCanonicalJson.hex(
+                    byteArrayOf(0, 15, 16, -1, -128),
+                ),
+            )
+            assertEquals(
+                "\"\\u001f\"",
+                DikcizCanonicalJson.canonicalize("\u001f"),
+            )
+        } finally {
+            java.util.Locale.setDefault(previous)
+        }
     }
 
     @Test

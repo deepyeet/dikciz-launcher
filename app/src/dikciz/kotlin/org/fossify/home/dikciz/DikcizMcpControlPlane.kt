@@ -2091,7 +2091,9 @@ internal class DikcizMcpControlPlane(
                     "action delete: confirm true; provider widgets release their appWidgetId; the echoed title is null for a hidden placed app/provider widget without hidden authority. " +
                     "action patch: at least one of title, enabled, locked, style (object, or null to clear the override), " +
                     "component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), " +
-                    "components (appGroup only: 1 to 32 unique components in display order). Title patch also renames provider widgets. " +
+                    "components (appGroup only: 1 to 32 unique components in display order), " +
+                    "showTitle (HTML widgets only: native title label above the widget, default false; reported by dikciz_widget_get). " +
+                    "Title patch also renames provider widgets. " +
                     "Fields invalid for the widget type are rejected. " +
                     "action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. " +
                     "A locked page or widget refuses delete and patch, except a patch whose only field is locked false. Blocked in safe mode.",
@@ -2101,6 +2103,7 @@ internal class DikcizMcpControlPlane(
                     confirmArgument(), groupTitleArgument(), enabledArgument(), lockedArgument(),
                     styleArgument(), appComponentArgument().copy(isRequired = false),
                     displayStyleArgument(), groupComponentsArgument(), packageIDArgument(),
+                    showTitleArgument(),
                 ),
                 false, isDestructive = true,
             ),
@@ -2274,6 +2277,13 @@ internal class DikcizMcpControlPlane(
             SCHEMA_TYPE_STRING,
             false,
             maximumLength = DikcizAutomationControlPlane.MAXIMUM_ACTION_CHARACTERS,
+        )
+
+        private fun showTitleArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_SHOW_TITLE,
+            "HTML widget native title label visibility for widgetManage patch (default false).",
+            SCHEMA_TYPE_BOOLEAN,
+            false,
         )
 
         private fun packageIDArgument(): ToolArgument = ToolArgument(

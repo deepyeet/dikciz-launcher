@@ -82,6 +82,54 @@ class DikcizAsyncLogWriterTest {
     }
 
     @Test
+    fun errorRecordIsDroppedCountedAndWriterSurvives() {
+        val directory = Files.createTempDirectory("dikciz-log").toFile()
+        val writer = DikcizAsyncLogWriter(
+            directory,
+            serialize = { record ->
+                if (record.event == "boom") {
+                    throw AssertionError("serialization died")
+                }
+                "${record.event}\n"
+            },
+            syncIntervalMilliseconds = 60_000,
+        )
+        writer.enqueue(record("before"))
+        writer.enqueue(record("boom"))
+        writer.enqueue(record("after"))
+        // The barrier latch releases despite the Error in its
+        // batch, and later records still land.
+        assertTrue(writer.flush(5_000))
+        assertEquals(listOf("before", "after"), lines(directory))
+        assertEquals(1L, writer.droppedRecords())
+        writer.enqueue(record("later"))
+        assertTrue(writer.flush(5_000))
+        assertEquals(
+            listOf("before", "after", "later"), lines(directory),
+        )
+    }
+
+    @Test
+    fun deadWriterRestartsOnNextEnqueue() {
+        val directory = Files.createTempDirectory("dikciz-log").toFile()
+        val writer = writer(directory)
+        writer.enqueue(record("first"))
+        assertTrue(writer.flush(5_000))
+        // Kill the idle writer thread; the next enqueue must
+        // restart it rather than queue behind a dead thread.
+        val field = DikcizAsyncLogWriter::class.java
+            .getDeclaredField("writerThread")
+        field.isAccessible = true
+        val thread = field.get(writer) as Thread
+        thread.interrupt()
+        thread.join(5_000)
+        assertTrue(!thread.isAlive)
+        writer.enqueue(record("second"))
+        assertTrue(writer.flush(5_000))
+        assertEquals(listOf("first", "second"), lines(directory))
+    }
+
+    @Test
     fun warnRecordIsWrittenWithoutFlush() {
         val directory = Files.createTempDirectory("dikciz-log").toFile()
         val writer = writer(directory)

@@ -58,6 +58,39 @@ class DikcizAccessibilityDemandTest {
     }
 
     @Test
+    fun gateOffForcesIdleBeforeConfigurationLoad() {
+        // Decided before the load is attempted (null), and a
+        // failed load (false) cannot keep a previous tier alive
+        // behind a closed gate.
+        assertEquals(
+            DikcizAccessibilityDemand.SyncAction.ForceIdle,
+            DikcizAccessibilityDemand.syncAction(
+                gateEnabled = false, configurationAvailable = null,
+            ),
+        )
+        assertEquals(
+            DikcizAccessibilityDemand.SyncAction.ForceIdle,
+            DikcizAccessibilityDemand.syncAction(
+                gateEnabled = false, configurationAvailable = false,
+            ),
+        )
+        // Gate on: a failed load keeps the previous resolution,
+        // an available configuration resolves fresh demand.
+        assertEquals(
+            DikcizAccessibilityDemand.SyncAction.KeepPrevious,
+            DikcizAccessibilityDemand.syncAction(
+                gateEnabled = true, configurationAvailable = false,
+            ),
+        )
+        assertEquals(
+            DikcizAccessibilityDemand.SyncAction.Resolve,
+            DikcizAccessibilityDemand.syncAction(
+                gateEnabled = true, configurationAvailable = true,
+            ),
+        )
+    }
+
+    @Test
     fun remoteJournalAndMachineArmTransitionsOnly() {
         for (demand in listOf(
             inputs(remote = 1),

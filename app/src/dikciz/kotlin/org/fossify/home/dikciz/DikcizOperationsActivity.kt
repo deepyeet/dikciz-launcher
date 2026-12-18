@@ -218,7 +218,8 @@ internal class DikcizOperationsActivity : Activity() {
                                 handler.post { status.text = "Could not request cancellation. Check the operation's current state." }
                             }
                         }
-                    }.setNegativeButton("Keep running", null).show().also(::showModal)
+                    }.setNegativeButton("Keep running", null).show()
+                        .also { showModal(it, DikcizButtonRole.Destructive) }
             }.also { views["operations:row:" + row.getString("id") + ":stop"] = it })
         }
         if (result.optBoolean("hasMore")) content.addView(label("Showing the latest $PAGE_SIZE records. Use activityRead to page through older history.", 13, MUTED))
@@ -264,7 +265,17 @@ internal class DikcizOperationsActivity : Activity() {
                                         "settings:resources",
                                         DikcizOperations.TYPE_CONTROL,
                                         JSONObject().put("target", "activation")
-                                            .put("units", org.json.JSONArray(listOf(key))),
+                                            .put("units", org.json.JSONArray(listOf(key)))
+                                            // Reviewed-hash TOCTOU guard:
+                                            // a unit changed since this
+                                            // screen rendered is refused.
+                                            .put(
+                                                "expectedHashes",
+                                                JSONObject().put(
+                                                    key,
+                                                    unit.optString("currentHash"),
+                                                ),
+                                            ),
                                     )
                                     handler.post { refresh(true) }
                                 } catch (exception: Exception) {

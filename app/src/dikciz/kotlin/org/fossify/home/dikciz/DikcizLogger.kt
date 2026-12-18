@@ -464,7 +464,11 @@ internal data class DikcizLogRecord(
  * directory. The queue is bounded: under overflow debug/info
  * records drop first, warn/error evict the oldest debug/info
  * (then the oldest record), and drops are counted. A flush
- * barrier is never dropped.
+ * barrier is never dropped and its latch is released in a
+ * finally even when the batch fails. The writer loop catches
+ * Throwable per batch, failed records count as dropped, and a
+ * dead writer thread is restarted on the next enqueue/flush:
+ * logging failures can lose records, never the writer.
  */
 internal class DikcizAsyncLogWriter(
     private val directory: File,
@@ -489,6 +493,8 @@ internal class DikcizAsyncLogWriter(
     private var stream: FileOutputStream? = null
     private var streamDate: LocalDate? = null
     private var lastSyncAtMilliseconds = 0L
+
+    @Volatile
     private var unsynced = false
     private var lastCleanupKey: String? = null
 
@@ -540,7 +546,15 @@ internal class DikcizAsyncLogWriter(
         if (Thread.currentThread() === writerThread) return true
         val latch = CountDownLatch(1)
         synchronized(lock) {
-            if (writerThread == null && queue.isEmpty()) return true
+            // Nothing queued, nothing unsynced and no live writer
+            // (never started, or died): already flushed. A dead
+            // writer with queued/unsynced work falls through and
+            // ensureWriterLocked restarts it for the barrier.
+            if (queue.isEmpty() && !unsynced &&
+                writerThread?.isAlive != true
+            ) {
+                return true
+            }
             // Make room without dropping the barrier: evict
             // low-priority records first.
             while (queue.size >= capacity) {
@@ -565,7 +579,11 @@ internal class DikcizAsyncLogWriter(
     }
 
     private fun ensureWriterLocked() {
-        if (writerThread != null) return
+        // Restart a dead writer: a non-null thread reference is
+        // not proof of life, and a writer that died (interrupt,
+        // fatal error escaping the loop) must not silently take
+        // every later record and flush barrier with it.
+        if (writerThread?.isAlive == true) return
         writerThread = Thread(::runWriter, "dikciz-log-writer").apply {
             isDaemon = true
             start()
@@ -574,32 +592,50 @@ internal class DikcizAsyncLogWriter(
 
     private fun runWriter() {
         while (true) {
-            val batch = mutableListOf<Entry>()
-            synchronized(lock) {
-                while (queue.isEmpty()) {
-                    val waitMilliseconds = syncWaitMilliseconds()
-                    if (waitMilliseconds == 0L) break
-                    try {
+            try {
+                val batch = mutableListOf<Entry>()
+                synchronized(lock) {
+                    while (queue.isEmpty()) {
+                        val waitMilliseconds = syncWaitMilliseconds()
+                        if (waitMilliseconds == 0L) break
                         if (waitMilliseconds < 0) {
                             lock.wait()
                         } else {
                             lock.wait(waitMilliseconds)
                         }
-                    } catch (_: InterruptedException) {
-                        Thread.currentThread().interrupt()
-                        return
+                    }
+                    while (queue.isNotEmpty() &&
+                        batch.size < MAXIMUM_BATCH
+                    ) {
+                        batch.add(queue.removeFirst())
                     }
                 }
-                while (queue.isNotEmpty() && batch.size < MAXIMUM_BATCH) {
-                    batch.add(queue.removeFirst())
+                if (batch.isEmpty()) {
+                    // Sync deadline reached with data outstanding.
+                    syncStream()
+                    continue
                 }
+                processBatch(batch)
+            } catch (_: InterruptedException) {
+                // Interrupted idle writer exits; clear the slot so
+                // the next enqueue/flush restarts a writer instead
+                // of queueing behind a dead thread.
+                Thread.currentThread().interrupt()
+                synchronized(lock) {
+                    if (writerThread === Thread.currentThread()) {
+                        writerThread = null
+                    }
+                }
+                return
+            } catch (_: Throwable) {
+                // The writer cannot die: a fatal error escaping a
+                // batch (serialization, stream, cleanup) is
+                // counted with the dropped records in
+                // processBatch/writeRecord and the loop continues
+                // with the next batch. A short pause keeps a
+                // persistently failing stream from hot-spinning.
+                runCatching { Thread.sleep(WRITER_FAILURE_PAUSE_MS) }
             }
-            if (batch.isEmpty()) {
-                // Sync deadline reached with data outstanding.
-                syncStream()
-                continue
-            }
-            processBatch(batch)
         }
     }
 
@@ -613,26 +649,41 @@ internal class DikcizAsyncLogWriter(
 
     private fun processBatch(batch: List<Entry>) {
         var urgent = false
-        batch.forEach { entry ->
-            when (entry) {
-                is Entry.Record -> {
-                    if (entry.record.level.priority >=
-                        DikcizLogLevel.Warn.priority
-                    ) {
-                        urgent = true
+        try {
+            batch.forEach { entry ->
+                when (entry) {
+                    is Entry.Record -> {
+                        if (entry.record.level.priority >=
+                            DikcizLogLevel.Warn.priority
+                        ) {
+                            urgent = true
+                        }
+                        writeRecord(entry.record)
                     }
-                    writeRecord(entry.record)
-                }
-                is Entry.Barrier -> {
-                    syncStream()
-                    entry.latch.countDown()
+                    is Entry.Barrier -> {
+                        try {
+                            syncStream()
+                        } finally {
+                            entry.latch.countDown()
+                        }
+                    }
                 }
             }
-        }
-        if (urgent ||
-            (unsynced && syncWaitMilliseconds() == 0L)
-        ) {
-            syncStream()
+            if (urgent ||
+                (unsynced && syncWaitMilliseconds() == 0L)
+            ) {
+                syncStream()
+            }
+        } catch (_: Throwable) {
+            // Catch-all: nothing in a batch may kill the writer.
+            // Per-record failures are already counted as dropped
+            // in writeRecord; barriers are released in finally.
+        } finally {
+            // A barrier latch is released no matter how the batch
+            // failed; countDown past zero is a no-op.
+            batch.forEach { entry ->
+                if (entry is Entry.Barrier) entry.latch.countDown()
+            }
         }
     }
 
@@ -641,9 +692,12 @@ internal class DikcizAsyncLogWriter(
             val output = streamFor(record)
             output.write(serialize(record).toByteArray(Charsets.UTF_8))
             unsynced = true
-        } catch (exception: Exception) {
-            // A failed record is dropped, never thrown into the
-            // writer loop; the next record retries the stream.
+        } catch (exception: Throwable) {
+            // A failed record (including an Error from
+            // serialization) is dropped and counted, never thrown
+            // into the writer loop; the next record retries the
+            // stream.
+            dropped.incrementAndGet()
             closeStream()
             runCatching {
                 Log.e(record.component, "persistent log write failed", exception)
@@ -677,7 +731,7 @@ internal class DikcizAsyncLogWriter(
         try {
             output.flush()
             output.fd.sync()
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             closeStream()
         }
         lastSyncAtMilliseconds = System.currentTimeMillis()
@@ -691,12 +745,12 @@ internal class DikcizAsyncLogWriter(
         try {
             output.flush()
             output.fd.sync()
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             // Closing anyway.
         }
         try {
             output.close()
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             // Closing anyway.
         }
         lastSyncAtMilliseconds = System.currentTimeMillis()
@@ -745,6 +799,7 @@ internal class DikcizAsyncLogWriter(
         const val DEFAULT_CAPACITY = 1_024
         const val DEFAULT_SYNC_INTERVAL_MILLISECONDS = 250L
         private const val MAXIMUM_BATCH = 256
+        private const val WRITER_FAILURE_PAUSE_MS = 10L
         private val LOG_FILE_NAME_PATTERN =
             Regex("^(\\d{4}-\\d{2}-\\d{2})\\.log$")
     }

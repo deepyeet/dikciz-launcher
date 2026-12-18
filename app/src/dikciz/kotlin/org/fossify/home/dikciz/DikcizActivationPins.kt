@@ -211,6 +211,22 @@ internal object DikcizActivationPins {
     fun isUnitActive(context: Context, unit: Unit): Boolean =
         pins(context)[unit.key]?.hash == unit.hash
 
+    /**
+     * TOCTOU guard for reviewed activation: keys in [units]
+     * whose current hash differs from the hash the owner
+     * reviewed in [expectedHashes] (a missing entry counts as
+     * changed). Activation refuses the whole request when this
+     * is non-empty, so content swapped between review and
+     * activation is never pinned unreviewed.
+     */
+    fun changedSinceReview(
+        units: Collection<Unit>,
+        expectedHashes: Map<String, String>,
+    ): List<String> = units
+        .filter { expectedHashes[it.key] != it.hash }
+        .map(Unit::key)
+        .sorted()
+
     /** Explicit owner deactivation: remove pins for exactly [keys]. */
     @Synchronized
     fun deactivate(
@@ -244,6 +260,9 @@ internal object DikcizActivationPins {
             output.write(document.toString(2).toByteArray(StandardCharsets.UTF_8))
             output.fd.sync()
             atomicFile.finishWrite(output)
+            // A pin change can arm or disarm accessibility demand
+            // (script/widget/machine deliverability); re-resolve.
+            DikcizAccessibilityDemandCoordinator.syncAsync(context)
             keys.sorted()
         } catch (_: Exception) {
             output?.let(atomicFile::failWrite)
@@ -407,6 +426,9 @@ internal object DikcizActivationPins {
             output.write(document.toString(2).toByteArray(StandardCharsets.UTF_8))
             output.fd.sync()
             atomicFile.finishWrite(output)
+            // A pin change can arm or disarm accessibility demand
+            // (script/widget/machine deliverability); re-resolve.
+            DikcizAccessibilityDemandCoordinator.syncAsync(context)
             units.map(Unit::key).sorted()
         } catch (_: Exception) {
             output?.let(atomicFile::failWrite)

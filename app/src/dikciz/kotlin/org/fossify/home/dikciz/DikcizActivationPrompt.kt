@@ -93,11 +93,20 @@ internal object DikcizActivationPrompt {
         )
     }
 
-    /** The `resourceControl` activation request for one unit. */
+    /**
+     * The `resourceControl` activation request for one unit.
+     * Carries the reviewed hash as `expectedHashes` so a unit
+     * changed between the confirmation dialog and the pin
+     * write is refused instead of pinned unreviewed.
+     */
     fun activationRequest(request: Request): JSONObject =
         JSONObject()
             .put("target", "activation")
             .put("units", JSONArray(listOf(request.unitKey)))
+            .put(
+                "expectedHashes",
+                JSONObject().put(request.unitKey, request.currentHash),
+            )
 
     /**
      * Pin the unit through the phone-only owner-UI path,

@@ -136,6 +136,10 @@ internal class DikcizRemoteTokensSettings(
                                 error(exception)
                             }
                         }.setNegativeButton("Cancel", null).create()
+                    DikcizDialogs.markDialogRole(
+                        confirmation,
+                        DikcizButtonRole.Destructive,
+                    )
                     showDialog(confirmation) {
                         mapOf("remote-tokens:confirm-revoke" to confirmation.getButton(AlertDialog.BUTTON_POSITIVE))
                     }

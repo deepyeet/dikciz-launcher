@@ -55,6 +55,51 @@ class DikcizActivationPromptTest {
         val units = json.getJSONArray("units")
         assertEquals(1, units.length())
         assertEquals("widget:agenda-1", units.getString(0))
+        // The reviewed hash rides along as the TOCTOU guard.
+        assertEquals(
+            "abc123",
+            json.getJSONObject("expectedHashes")
+                .getString("widget:agenda-1"),
+        )
+    }
+
+    @Test
+    fun changedSinceReviewRefusesSwappedContent() {
+        val unit = DikcizActivationPins.Unit(
+            key = "widget:agenda-1",
+            hash = "newhash",
+            components = emptyMap(),
+        )
+        val other = DikcizActivationPins.Unit(
+            key = "script:demo",
+            hash = "samehash",
+            components = emptyMap(),
+        )
+        assertEquals(
+            listOf("widget:agenda-1"),
+            DikcizActivationPins.changedSinceReview(
+                listOf(unit, other),
+                mapOf(
+                    "widget:agenda-1" to "reviewedhash",
+                    "script:demo" to "samehash",
+                ),
+            ),
+        )
+        assertEquals(
+            emptyList<String>(),
+            DikcizActivationPins.changedSinceReview(
+                listOf(unit),
+                mapOf("widget:agenda-1" to "newhash"),
+            ),
+        )
+        // A missing reviewed hash counts as changed, never as
+        // a match.
+        assertEquals(
+            listOf("widget:agenda-1"),
+            DikcizActivationPins.changedSinceReview(
+                listOf(unit), emptyMap(),
+            ),
+        )
     }
 
     @Test

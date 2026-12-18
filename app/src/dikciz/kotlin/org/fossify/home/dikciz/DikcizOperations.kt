@@ -230,6 +230,11 @@ internal object DikcizOperations {
         if (target != "activation" && request.has("units")) {
             DikcizNativeCommands.invalid("units is only valid for activation")
         }
+        if (target != "activation" && request.has("expectedHashes")) {
+            DikcizNativeCommands.invalid(
+                "expectedHashes is only valid for activation",
+            )
+        }
         val context = requireNotNull(application)
         if (target == "activation") return activateUnits(request, actor, context)
         val id = request.optString("id", request.optString("scriptId"))
@@ -316,7 +321,11 @@ internal object DikcizOperations {
      * token, script, widget, custom app or unknown actor is denied here
      * even if it holds the resourceControl grant, and no save path pins
      * as a side effect. Unknown unit keys fail the whole request so a
-     * typo cannot silently activate a subset.
+     * typo cannot silently activate a subset. `expectedHashes`
+     * (unit key to the `currentHash` the owner reviewed) is the
+     * TOCTOU guard the phone surfaces always send: when present it
+     * must cover exactly the requested units, and any unit whose
+     * hash changed since review refuses the whole request.
      */
     private fun activateUnits(
         request: JSONObject,
@@ -348,6 +357,34 @@ internal object DikcizOperations {
         if (requested.isEmpty() || requested.distinct().size != requested.size) {
             DikcizNativeCommands.invalid("Provide units (or id) naming each unit once")
         }
+        val expectedHashes = if (request.has("expectedHashes")) {
+            val hashes = request.optJSONObject("expectedHashes")
+                ?: DikcizNativeCommands.invalid(
+                    "expectedHashes must map unit keys to reviewed hashes",
+                )
+            val parsed = hashes.keys().asSequence().associateWith { key ->
+                val hash = hashes.opt(key) as? String
+                    ?: DikcizNativeCommands.invalid(
+                        "expectedHashes values must be hash strings",
+                    )
+                if (hash.length != MAXIMUM_UNIT_HASH ||
+                    hash.any { it !in '0'..'9' && it !in 'a'..'f' }
+                ) {
+                    DikcizNativeCommands.invalid(
+                        "expectedHashes values must be SHA-256 hex",
+                    )
+                }
+                hash
+            }
+            if (parsed.keys != requested.toSet()) {
+                DikcizNativeCommands.invalid(
+                    "expectedHashes must cover exactly the requested units",
+                )
+            }
+            parsed
+        } else {
+            null
+        }
         val configStore = HomeConfigStore(context)
         val configuration = configStore.loadOrCreate()
         val available = DikcizActivationPins.configurationUnits(configuration).toMutableMap()
@@ -364,8 +401,23 @@ internal object DikcizOperations {
                 "Unknown activation units: " + unknown.joinToString(", "),
             )
         }
+        val units = requested.map { available.getValue(it) }
+        if (expectedHashes != null) {
+            val changed = DikcizActivationPins.changedSinceReview(
+                units, expectedHashes,
+            )
+            if (changed.isNotEmpty()) {
+                DikcizNativeCommands.failure(
+                    "activation_changed_since_review",
+                    "Changed since review: " +
+                        changed.joinToString(", ") +
+                        ". Nothing was activated; review the current " +
+                        "units and retry.",
+                )
+            }
+        }
         val activated = DikcizActivationPins.activate(
-            context, origin, requested.map { available.getValue(it) },
+            context, origin, units,
         )
         if (activated.size != requested.size) {
             DikcizNativeCommands.failure(
@@ -565,6 +617,7 @@ internal object DikcizOperations {
     private const val MAXIMUM_ACTOR = 80
     private const val MAXIMUM_ACTIVATION_UNITS = 512
     private const val MAXIMUM_UNIT_KEY = 160
+    private const val MAXIMUM_UNIT_HASH = 64
     private fun text(maximum: Int) = JSONObject().put("type", "string").put("maxLength", maximum)
     private fun integer(minimum: Int, maximum: Int) = JSONObject().put("type", "integer").put("minimum", minimum).put("maximum", maximum)
     val DEFINITIONS = listOf(
@@ -589,10 +642,12 @@ internal object DikcizOperations {
         DikcizNativeCommands.Definition(TYPE_RESOURCES, "dikciz_resource_usage",
             "Read measured process CPU/RAM/storage, UID network counters and command executor CPU grouped by actor. Explicitly excludes unmeasurable per-widget battery and WebView CPU attribution. Requires the matching explicit operation grant for scoped remote clients.", emptyMap()),
         DikcizNativeCommands.Definition(TYPE_CONTROL, "dikciz_resource_control",
-            "Stop one resource: target script/widget disables future configuration work; imageStream/speechStream stops capture. Supply target and id, plus pageId for widgets. Legacy scriptId is accepted alone. target activation is the explicit owner-only activation action: units lists exact inactive unit keys (script:<id>, widget:<id>, customApp:<id> from automationStatus.inactiveUnitDetails) to pin; scoped tokens and placed content can never activate, and saving configuration never pins. Requires the matching explicit operation grant for scoped remote clients.",
+            "Stop one resource: target script/widget disables future configuration work; imageStream/speechStream stops capture. Supply target and id, plus pageId for widgets. Legacy scriptId is accepted alone. target activation is the explicit owner-only activation action: units lists exact inactive unit keys (script:<id>, widget:<id>, customApp:<id> from automationStatus.inactiveUnitDetails) to pin; expectedHashes maps each unit key to the currentHash reviewed and refuses the whole request if a unit changed since review; scoped tokens and placed content can never activate, and saving configuration never pins. Requires the matching explicit operation grant for scoped remote clients.",
             mapOf("scriptId" to text(MAXIMUM_ACTOR), "id" to text(MAXIMUM_UNIT_KEY), "pageId" to text(MAXIMUM_ACTOR),
                 "units" to JSONObject().put("type", "array").put("minItems", 1).put("maxItems", MAXIMUM_ACTIVATION_UNITS)
                     .put("uniqueItems", true).put("items", text(MAXIMUM_UNIT_KEY)),
+                "expectedHashes" to JSONObject().put("type", "object")
+                    .put("additionalProperties", text(MAXIMUM_UNIT_HASH)),
                 "target" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("script", "widget", "imageStream", "speechStream", "activation")))),
             readOnly = false),
         DikcizNativeCommands.Definition(TYPE_CANCEL, "dikciz_activity_cancel",

@@ -113,6 +113,34 @@ internal object DikcizAccessibilityDemand {
      */
     const val MINIMUM_COALESCE_MILLISECONDS = 1_000L
 
+    /** What one coordinator sync does, decided before any load. */
+    internal enum class SyncAction {
+        /** Gate off: force Idle without touching configuration. */
+        ForceIdle,
+
+        /** Gate on but configuration unavailable: keep previous. */
+        KeepPrevious,
+
+        /** Gate on and configuration available: resolve demand. */
+        Resolve,
+    }
+
+    /**
+     * Gate state decides first: a closed gate forces Idle even
+     * when the configuration tree cannot be loaded, so a load
+     * failure can never leave a previously armed tier running
+     * behind a closed gate. [configurationAvailable] is null
+     * when the load has not been attempted yet.
+     */
+    fun syncAction(
+        gateEnabled: Boolean,
+        configurationAvailable: Boolean?,
+    ): SyncAction = when {
+        !gateEnabled -> SyncAction.ForceIdle
+        configurationAvailable == false -> SyncAction.KeepPrevious
+        else -> SyncAction.Resolve
+    }
+
     fun resolve(
         inputs: DikcizAccessibilityDemandInputs,
     ): DikcizAccessibilityDemandResolution {
@@ -277,9 +305,10 @@ internal class DikcizAccessibilityContentCoalescer<T>(
  * Main-thread and hot-path callers use [syncAsync], which coalesces
  * queued syncs on one worker; the queued run reads the latest
  * state, so dropping a duplicate sync loses nothing. A
- * configuration load failure keeps the previous resolution whole:
- * a transient unreadable tree must not disarm (or arm) the service
- * on a guess.
+ * configuration load failure keeps the previous resolution whole
+ * while the gate is on: a transient unreadable tree must not
+ * disarm (or arm) the service on a guess. Gate off is decided
+ * before the load and always forces Idle, load failure or not.
  */
 internal object DikcizAccessibilityDemandCoordinator {
     private val syncLock = Any()
@@ -342,6 +371,21 @@ internal object DikcizAccessibilityDemandCoordinator {
             val gateEnabled = DikcizPrivileged.gateEnabled(
                 DikcizPrivileged.FEATURE_ACCESSIBILITY,
             )
+            // Gate off forces Idle before any configuration load:
+            // a load failure must not keep a previously armed tier
+            // alive behind a closed gate. Previous demand inputs
+            // are kept for diagnostics; only the gate flips.
+            if (DikcizAccessibilityDemand.syncAction(
+                    gateEnabled, configurationAvailable = null,
+                ) == DikcizAccessibilityDemand.SyncAction.ForceIdle
+            ) {
+                applyResolution(
+                    DikcizAccessibilityDemand.resolve(
+                        resolution.inputs.copy(gateEnabled = false),
+                    ),
+                )
+                return
+            }
             val config = configuration ?: loadConfiguration(applicationContext)
                 ?: return
             val local = if (safeMode) {
@@ -375,13 +419,18 @@ internal object DikcizAccessibilityDemandCoordinator {
                     localSubscriptions = local,
                 ),
             )
-            val previous = resolution
-            resolution = next
-            if (next.tier != previous.tier) {
-                lastTierChangeAtMilliseconds = System.currentTimeMillis()
-            }
-            DikcizAccessibilityAutomation.applyDemand(next)
+            applyResolution(next)
         }
+    }
+
+    /** Caller holds [syncLock]. */
+    private fun applyResolution(next: DikcizAccessibilityDemandResolution) {
+        val previous = resolution
+        resolution = next
+        if (next.tier != previous.tier) {
+            lastTierChangeAtMilliseconds = System.currentTimeMillis()
+        }
+        DikcizAccessibilityAutomation.applyDemand(next)
     }
 
     private fun loadConfiguration(context: Context): HomeConfiguration? {

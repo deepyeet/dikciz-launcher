@@ -1275,14 +1275,14 @@ internal class DikcizAutomationControlPlane(
                 request.requireOnlyFields(
                     setOf(
                         KEY_ACTION, KEY_WIDGET_ADDRESS, KEY_TITLE, KEY_ENABLED, KEY_LOCKED, KEY_STYLE,
-                        KEY_COMPONENT, KEY_DISPLAY_STYLE, KEY_COMPONENTS,
+                        KEY_COMPONENT, KEY_DISPLAY_STYLE, KEY_COMPONENTS, KEY_SHOW_TITLE,
                     ),
                     "widgetManage patch",
                 )
                 request.requireBoundedString(KEY_WIDGET_ADDRESS, MAXIMUM_SEMANTIC_ID_CHARACTERS)
                 val patchFields = listOf(
                     KEY_TITLE, KEY_ENABLED, KEY_LOCKED, KEY_STYLE,
-                    KEY_COMPONENT, KEY_DISPLAY_STYLE, KEY_COMPONENTS,
+                    KEY_COMPONENT, KEY_DISPLAY_STYLE, KEY_COMPONENTS, KEY_SHOW_TITLE,
                 ).filter(request::has)
                 if (patchFields.isEmpty()) {
                     throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "patch requires at least one field to change")
@@ -1290,6 +1290,7 @@ internal class DikcizAutomationControlPlane(
                 if (request.has(KEY_TITLE)) validateWidgetTitle(request)
                 if (request.has(KEY_ENABLED)) request.requireBooleanField(KEY_ENABLED)
                 if (request.has(KEY_LOCKED)) request.requireBooleanField(KEY_LOCKED)
+                if (request.has(KEY_SHOW_TITLE)) request.requireBooleanField(KEY_SHOW_TITLE)
                 if (request.has(KEY_STYLE) && !request.isNull(KEY_STYLE)) request.requireObject(KEY_STYLE)
                 if (request.has(KEY_COMPONENT) && parseComponent(request.opt(KEY_COMPONENT)) == null) {
                     throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "component must be an Android component")
@@ -2359,6 +2360,7 @@ internal class DikcizAutomationControlPlane(
         const val KEY_PROVIDER = "provider"
         const val KEY_STYLE = "style"
         const val KEY_DISPLAY_STYLE = "displayStyle"
+        const val KEY_SHOW_TITLE = "showTitle"
         const val KEY_OFFSET = "offset"
         const val KEY_LIMIT = "limit"
         const val KEY_SORT = "sort"
@@ -2636,7 +2638,7 @@ internal class DikcizAutomationControlPlane(
             TYPE_WIDGET_MANAGE to setOf(
                 KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION, KEY_WIDGET_ADDRESS, KEY_CONFIRM, KEY_TITLE,
                 KEY_ENABLED, KEY_LOCKED, KEY_STYLE, KEY_COMPONENT, KEY_DISPLAY_STYLE,
-                KEY_COMPONENTS, KEY_PACKAGE_ID,
+                KEY_COMPONENTS, KEY_PACKAGE_ID, KEY_SHOW_TITLE,
             ),
             TYPE_THEME_APPLY to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_THEME_ID),
             TYPE_LAUNCHER_CATALOGUE to setOf(KEY_REQUEST_ID, KEY_TYPE),

@@ -3,6 +3,7 @@ package org.fossify.home.dikciz
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.security.MessageDigest
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -35,9 +36,13 @@ internal object DikcizCanonicalJson {
         return out.toString()
     }
 
-    /** Lowercase hex, two digits per byte; the one hex encoder for digests and random IDs. */
+    /**
+     * Lowercase hex, two digits per byte; the one hex encoder
+     * for digests and random IDs. Locale.ROOT: a default locale
+     * with localized digits must never change a digest.
+     */
     fun hex(bytes: ByteArray): String =
-        bytes.joinToString("") { "%02x".format(it) }
+        bytes.joinToString("") { "%02x".format(Locale.ROOT, it) }
 
     fun sha256Hex(bytes: ByteArray): String =
         hex(MessageDigest.getInstance("SHA-256").digest(bytes))
@@ -193,7 +198,7 @@ internal object DikcizCanonicalJson {
                 '\r' -> out.append("\\r")
                 '\t' -> out.append("\\t")
                 else -> if (character < ' ') {
-                    out.append("\\u%04x".format(character.code))
+                    out.append("\\u%04x".format(Locale.ROOT, character.code))
                 } else {
                     out.append(character)
                 }

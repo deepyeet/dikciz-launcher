@@ -59,8 +59,13 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     // must not wait on disk or contact scans. A generation
     // counter guards delivery — a result computed for an older
     // query, or after close, is dropped instead of rendering
-    // under the current query.
+    // under the current query. Volatile: the executor thread
+    // reads it before invoking the provider, so a queued query
+    // already superseded (newer keystroke, close, detach) is
+    // skipped without paying the provider scan at all.
     private var providerExecutor: ExecutorService? = null
+
+    @Volatile
     private var providerGeneration = 0
     private var providerQuery: String? = null
 
@@ -517,6 +522,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                         }
                     }.also { providerExecutor = it }
                 executor.execute {
+                    if (generation != providerGeneration) {
+                        return@execute
+                    }
                     val results = runCatching { provider(query) }
                         .getOrNull().orEmpty()
                     post {

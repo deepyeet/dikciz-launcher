@@ -337,6 +337,22 @@ internal object DikcizAccessibilityAutomation {
     var tier: DikcizAccessibilityTier = DikcizAccessibilityTier.Idle
         private set
 
+    /**
+     * Serializes [applyDemand], [connect] and [disconnect] (and
+     * the identity check in [interrupt]). Demand applies arrive
+     * on the coordinator worker while connect/disconnect arrive
+     * on the main thread; without one lock an apply could read
+     * the outgoing service, a reconnect could reset the applied
+     * shape, and the stale apply could then stamp its shape as
+     * applied on the new service (or a stale disconnect could
+     * null the new service). [serviceGeneration] increments on
+     * every connect/disconnect under the same lock.
+     */
+    private val demandLock = Any()
+
+    @Volatile
+    private var serviceGeneration: Long = 0L
+
     @Volatile
     private var resolution: DikcizAccessibilityDemandResolution =
         DikcizAccessibilityDemand.resolve(
@@ -379,6 +395,7 @@ internal object DikcizAccessibilityAutomation {
     }
 
     fun eventCounters(): JSONObject = JSONObject()
+        .put("serviceGeneration", serviceGeneration)
         .put("received", eventsReceived.get())
         .put("coalesced", eventsCoalesced.get())
         .put("published", eventsPublished.get())
@@ -397,6 +414,13 @@ internal object DikcizAccessibilityAutomation {
      * armed it.
      */
     fun applyDemand(next: DikcizAccessibilityDemandResolution) {
+        synchronized(demandLock) { applyDemandLocked(next) }
+    }
+
+    /** Caller holds [demandLock] (connect re-enters it). */
+    private fun applyDemandLocked(
+        next: DikcizAccessibilityDemandResolution,
+    ) {
         val previousTier = tier
         resolution = next
         tier = next.tier
@@ -535,6 +559,13 @@ internal object DikcizAccessibilityAutomation {
         )?.let { bounds -> Rect(bounds[0], bounds[1], bounds[2], bounds[3]) }
 
     fun connect(service: DikcizAccessibilityAutomationService) {
+        synchronized(demandLock) { connectLocked(service) }
+    }
+
+    private fun connectLocked(
+        service: DikcizAccessibilityAutomationService,
+    ) {
+        serviceGeneration += 1
         this.service = service
         snapshots.clear()
         // A fresh service instance starts from the XML idle shape;
@@ -556,10 +587,22 @@ internal object DikcizAccessibilityAutomation {
     }
 
     fun disconnect(service: DikcizAccessibilityAutomationService) {
-        if (this.service !== service) {
-            return
+        synchronized(demandLock) {
+            // Identity check and clear are one atomic step: a
+            // stale disconnect racing a reconnect must not null
+            // the new service.
+            if (this.service !== service) {
+                return
+            }
+            serviceGeneration += 1
+            this.service = null
+            disconnectLocked(service)
         }
-        this.service = null
+    }
+
+    private fun disconnectLocked(
+        service: DikcizAccessibilityAutomationService,
+    ) {
         appliedServiceInfo = null
         val context = service.applicationContext
         // Same executor as window events: events already queued
@@ -572,9 +615,17 @@ internal object DikcizAccessibilityAutomation {
     }
 
     fun interrupt(service: DikcizAccessibilityAutomationService) {
-        if (this.service !== service) {
-            return
+        synchronized(demandLock) {
+            if (this.service !== service) {
+                return
+            }
+            interruptLocked(service)
         }
+    }
+
+    private fun interruptLocked(
+        service: DikcizAccessibilityAutomationService,
+    ) {
         val context = service.applicationContext
         eventExecutor.execute {
             recordLifecycleEvent(context, ACCESSIBILITY_STATE_INTERRUPTED)

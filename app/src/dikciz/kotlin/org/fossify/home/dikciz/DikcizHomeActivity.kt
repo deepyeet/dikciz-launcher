@@ -186,6 +186,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private lateinit var dikcizThemeStore: DikcizThemeStore
     private lateinit var automationControlPlane: DikcizAutomationControlPlane
     private lateinit var mcpControlPlane: DikcizMcpControlPlane
+
+    // This instance's accessibility remote-demand provider, kept
+    // for identity comparison on destroy: a recreated activity
+    // registers its own, and the outgoing instance must not
+    // clear the incoming one's provider.
+    private var remoteDemandProvider: (() -> Int)? = null
     private val deviceFiles by lazy { DikcizDeviceFiles(this, dikcizLogger) }
     private val nativeData by lazy { DikcizNativeData(this, dikcizLogger) }
     private lateinit var dikcizLogger: DikcizLogger
@@ -552,9 +558,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // Accessibility demand: a deliverable WebSocket client arms
         // the transitions tier; connect/disconnect re-resolves.
         DikcizAccessibilityDemandCoordinator.setSafeMode(isSafeMode)
-        DikcizAccessibilityDemandCoordinator.remoteDemandProvider = {
+        val provider: () -> Int = {
             automationControlPlane.accessibilityDemandCount()
         }
+        remoteDemandProvider = provider
+        DikcizAccessibilityDemandCoordinator.remoteDemandProvider = provider
         automationControlPlane.onClientsChanged = {
             DikcizAccessibilityDemandCoordinator.syncAsync(
                 applicationContext,
@@ -3039,6 +3047,20 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         DikcizAutomationEventBus.setRemoteEventListener(applicationContext, null)
         mcpControlPlane.stop()
         automationControlPlane.stop()
+        // Clear the remote-demand provider only if this instance
+        // still owns it (a recreated activity may already have
+        // registered its own), then re-resolve so a destroyed
+        // control plane stops arming the transitions tier.
+        if (remoteDemandProvider != null &&
+            DikcizAccessibilityDemandCoordinator.remoteDemandProvider ===
+            remoteDemandProvider
+        ) {
+            DikcizAccessibilityDemandCoordinator.remoteDemandProvider = null
+            DikcizAccessibilityDemandCoordinator.syncAsync(
+                applicationContext,
+            )
+        }
+        remoteDemandProvider = null
         controlPlanesStarted = false
         DikcizControlPlaneService.setListenersRunning(this, false)
         DikcizControlPlaneService.detachHost(this)
@@ -9639,7 +9661,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     )
                     .put("appWidgetId", widget.appWidgetID)
             }
-            is HtmlHomeWidget -> document.put("heightMode", widget.heightMode.persistedValue)
+            is HtmlHomeWidget -> document
+                .put("heightMode", widget.heightMode.persistedValue)
+                .put(
+                    DikcizAutomationControlPlane.KEY_SHOW_TITLE,
+                    widget.showTitle,
+                )
             is ScriptDashboardHomeWidget -> Unit
         }
         return document
@@ -9758,6 +9785,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizAutomationControlPlane.KEY_COMPONENT,
             DikcizAutomationControlPlane.KEY_DISPLAY_STYLE,
             DikcizAutomationControlPlane.KEY_COMPONENTS,
+            DikcizAutomationControlPlane.KEY_SHOW_TITLE,
         ).filter(request::has)
         val isUnlockOnly = patchFields == listOf(DikcizAutomationControlPlane.KEY_LOCKED) &&
             !request.getBoolean(DikcizAutomationControlPlane.KEY_LOCKED)
@@ -9833,9 +9861,24 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENT)) rejectField("component", "html")
                 if (request.has(DikcizAutomationControlPlane.KEY_DISPLAY_STYLE)) rejectField("displayStyle", "html")
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENTS)) rejectField("components", "html")
-                widget.copy(title = title, enabled = enabled, locked = locked, style = style)
+                widget.copy(
+                    title = title,
+                    enabled = enabled,
+                    locked = locked,
+                    style = style,
+                    showTitle = if (
+                        request.has(DikcizAutomationControlPlane.KEY_SHOW_TITLE)
+                    ) {
+                        request.getBoolean(
+                            DikcizAutomationControlPlane.KEY_SHOW_TITLE,
+                        )
+                    } else {
+                        widget.showTitle
+                    },
+                )
             }
             is AppHomeWidget -> {
+                if (request.has(DikcizAutomationControlPlane.KEY_SHOW_TITLE)) rejectField("showTitle", "app")
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENTS)) rejectField("components", "app")
                 widget.copy(
                     title = title,
@@ -9857,6 +9900,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 )
             }
             is AppGroupHomeWidget -> {
+                if (request.has(DikcizAutomationControlPlane.KEY_SHOW_TITLE)) rejectField("showTitle", "appGroup")
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENT)) rejectField("component", "appGroup")
                 if (request.has(DikcizAutomationControlPlane.KEY_DISPLAY_STYLE)) rejectField("displayStyle", "appGroup")
                 widget.copy(
@@ -9873,12 +9917,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 )
             }
             is ProviderHomeWidget -> {
+                if (request.has(DikcizAutomationControlPlane.KEY_SHOW_TITLE)) rejectField("showTitle", "provider")
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENT)) rejectField("component", "provider")
                 if (request.has(DikcizAutomationControlPlane.KEY_DISPLAY_STYLE)) rejectField("displayStyle", "provider")
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENTS)) rejectField("components", "provider")
                 widget.copy(title = title, enabled = enabled, locked = locked, style = style)
             }
             is ScriptDashboardHomeWidget -> {
+                if (request.has(DikcizAutomationControlPlane.KEY_SHOW_TITLE)) rejectField("showTitle", "scriptDashboard")
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENT)) rejectField("component", "scriptDashboard")
                 if (request.has(DikcizAutomationControlPlane.KEY_DISPLAY_STYLE)) rejectField("displayStyle", "scriptDashboard")
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENTS)) rejectField("components", "scriptDashboard")
@@ -18606,7 +18652,17 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         // Keep, not another To(manager): the import picker already
         // pushed the manager, so Back/install pops exactly once.
-        showActiveDialog(dialog, settingsBack = SettingsBack.Keep) {
+        // Replacing an existing script is destructive-role; a
+        // fresh import keeps the primary confirm.
+        showActiveDialog(
+            dialog,
+            settingsBack = SettingsBack.Keep,
+            positiveRole = if (existingScript != null) {
+                DikcizButtonRole.Destructive
+            } else {
+                null
+            },
+        ) {
             if (activeDialog !== dialog) {
                 return@showActiveDialog
             }
@@ -19814,8 +19870,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // dialog wholesale, which used to reset scroll and focus
         // to the top. Capture both from the outgoing dialog and
         // restore them when the incoming dialog re-registers the
-        // same focused semantic ID.
+        // same focused semantic ID. Only a self-refresh qualifies
+        // (SettingsBack.Keep with an outgoing dialog still up):
+        // navigating to another page (To/Clear, or a Keep
+        // sub-dialog with a different title) must not inherit the
+        // previous page's scroll or steal focus, and the restored
+        // view must be a descendant of the incoming dialog.
         val outgoing = activeDialog
+            .takeIf { settingsBack == SettingsBack.Keep }
+        val outgoingTitle = outgoing?.let(::dialogTitleText)
         val outgoingFocusedID = outgoing?.window?.decorView?.findFocus()
             ?.let { focused ->
                 automationViews.entries
@@ -19876,19 +19939,43 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
         }
         onShown()
-        if (outgoingFocusedID != null && outgoingScrollY != null) {
+        if (outgoingFocusedID != null && outgoingScrollY != null &&
+            outgoingTitle != null
+        ) {
             val restored = automationViews[outgoingFocusedID]
             if (restored != null) {
                 dialog.window?.decorView?.post {
                     if (activeDialog !== dialog) return@post
-                    findFirstScrollView(
-                        dialog.window?.decorView ?: return@post,
-                    )?.scrollTo(NO_PADDING, outgoingScrollY)
+                    val decor = dialog.window?.decorView ?: return@post
+                    // Same dialog (same title on a Keep refresh)
+                    // and the restored view inside it; otherwise
+                    // this is a different page and scroll/focus
+                    // start fresh.
+                    if (dialogTitleText(dialog) != outgoingTitle) {
+                        return@post
+                    }
+                    if (!isDescendantOf(restored, decor)) return@post
+                    findFirstScrollView(decor)
+                        ?.scrollTo(NO_PADDING, outgoingScrollY)
                     restored.requestFocus()
                 }
             }
         }
         publishAutomationUIRendered()
+    }
+
+    private fun dialogTitleText(dialog: AlertDialog): String? =
+        dialog.window?.decorView
+            ?.findViewById<TextView>(android.R.id.title)
+            ?.text?.toString()?.takeIf { it.isNotBlank() }
+
+    private fun isDescendantOf(view: View, ancestor: View): Boolean {
+        var current: View? = view
+        while (current != null) {
+            if (current === ancestor) return true
+            current = current.parent as? View
+        }
+        return false
     }
 
     private fun findFirstScrollView(view: View): ScrollView? {
