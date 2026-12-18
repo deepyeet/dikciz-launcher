@@ -102,8 +102,10 @@ class DikcizMigration053Test {
         val state = DikcizLifecycle.parse(
             JSONObject()
                 .put("version", 1)
-                .put("deviceId", "device-1")
+                .put("deviceId", "123e4567-e89b-12d3-a456-426614174000")
                 .put("epoch", 7)
+                .put("tokenRotations", JSONObject())
+                .put("reaffirmedHolders", JSONArray())
                 .put(
                     "tokenPolicy",
                     JSONObject()
@@ -118,7 +120,7 @@ class DikcizMigration053Test {
                 .put("updateCheck", JSONObject())
                 .put("sync", JSONObject()),
         )
-        assertEquals("device-1", state.deviceId)
+        assertEquals("123e4567-e89b-12d3-a456-426614174000", state.deviceId)
         assertEquals(7, state.epoch)
         val written = DikcizLifecycle.toDocument(state)
         for (key in listOf(

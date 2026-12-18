@@ -259,7 +259,7 @@ class DikcizT5Test {
             deniedCode {
                 DikcizActorPipeline.requireCommand(
                     owner(), "notificationManage",
-                    JSONObject().put("recipient", "+1").put("body", "hi"),
+                    JSONObject().put("action", "dismiss"),
                 )
             },
         )
