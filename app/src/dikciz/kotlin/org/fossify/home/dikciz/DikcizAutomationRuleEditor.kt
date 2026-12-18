@@ -24,8 +24,8 @@ internal class DikcizAutomationRuleEditor(
         val result = try {
             DikcizUiCommands.execute("settings:rules", DikcizAutomationRules.TYPE_LIST, JSONObject().put("limit", 200))
         } catch (exception: Exception) {
-            val dialog = AlertDialog.Builder(context).setTitle("Automation rules")
-                .setMessage("Could not load rules. Reopen this screen to retry.").setPositiveButton("Close", null).create()
+            val dialog = DikcizDialogs.builder(context).setTitle("Automation rules")
+                .setMessage("Could not load rules. Reopen this screen to retry.").setNegativeButton("Close", null).create()
             showDialog(dialog) { emptyMap() }
             return
         }
@@ -34,7 +34,7 @@ internal class DikcizAutomationRuleEditor(
             val rule = rows.getJSONObject(it)
             rule.getString("title") + if (rule.optBoolean("enabled")) " · Enabled" else " · Disabled"
         }
-        val dialog = AlertDialog.Builder(context).setTitle("Automation rules")
+        val dialog = DikcizDialogs.builder(context).setTitle("Automation rules")
             .setItems(choices.toTypedArray()) { _, index -> if (index == 0) show() else show(rows.getJSONObject(index - 1)) }
             .setNegativeButton("Close", null).create()
         showDialog(dialog) { (0 until dialog.listView.childCount).associate { index ->
@@ -176,7 +176,7 @@ internal class DikcizAutomationRuleEditor(
             val remove = Button(context).apply {
                 text = "Delete rule"
                 setOnClickListener {
-                    val confirmation = AlertDialog.Builder(context).setTitle("Delete this rule?")
+                    val confirmation = DikcizDialogs.builder(context).setTitle("Delete this rule?")
                         .setMessage("Removes the generated script and its event subscription. In-flight actions may finish.")
                         .setNegativeButton("Keep rule", null)
                         .setPositiveButton("Delete") { _, _ ->
@@ -185,11 +185,15 @@ internal class DikcizAutomationRuleEditor(
                                 manage()
                             } catch (exception: Exception) {
                                 android.util.Log.e("DikcizRules", "Rule deletion failed: " + exception.javaClass.simpleName)
-                                val error = AlertDialog.Builder(context).setTitle("Could not delete this rule")
-                                    .setMessage("Check storage access and reopen the rule to retry.").setPositiveButton("Close", null).create()
+                                val error = DikcizDialogs.builder(context).setTitle("Could not delete this rule")
+                                    .setMessage("Check storage access and reopen the rule to retry.").setNegativeButton("Close", null).create()
                                 showDialog(error) { emptyMap() }
                             }
                         }.create()
+                    DikcizDialogs.markDialogRole(
+                        confirmation,
+                        DikcizButtonRole.Destructive,
+                    )
                     showDialog(confirmation) {
                         mapOf("automation-rule:delete-confirm" to confirmation.getButton(AlertDialog.BUTTON_POSITIVE))
                     }
@@ -197,7 +201,7 @@ internal class DikcizAutomationRuleEditor(
             }
             form.addView(remove); views["automation-rule:delete"] = remove
         }
-        val dialog = AlertDialog.Builder(context).setTitle("Automation rule")
+        val dialog = DikcizDialogs.builder(context).setTitle("Automation rule")
             .setView(ScrollView(context).apply { addView(form) }).setNegativeButton("Cancel", null)
             .setPositiveButton("Save rule", null).create()
         showDialog(dialog) {

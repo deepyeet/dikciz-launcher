@@ -70,7 +70,7 @@ internal class DikcizOperationsActivity : Activity() {
         header.addView(button("Close") { finish() }.also { views["operations:close"] = it })
         root.addView(header)
         sectionButton = button("Choose section") {
-            AlertDialog.Builder(this).setTitle("Frecency tools")
+            DikcizDialogs.builder(this).setTitle("Frecency tools")
                 .setItems(arrayOf("Automation debugger", "Skills, agents & rules", "Command activity", "Resources")) { _, selected ->
                     mode = listOf("history", "library", "activity", "resources")[selected]
                     resourcesTab = mode == "resources"; historyOffset = 0; updateTabs(); refresh(true)
@@ -90,14 +90,14 @@ internal class DikcizOperationsActivity : Activity() {
         root.addView(tabs)
         filterButton = button(FILTERS[filterMode] + " ▾") {
             if (mode == "history") {
-                AlertDialog.Builder(this).setTitle("Show history")
+                DikcizDialogs.builder(this).setTitle("Show history")
                     .setItems(arrayOf("All records", "Events", "Scripts", "Apps", "Commands", "Returned actions")) { _, selected ->
                         historyKind = listOf("", "event", "script", "app", "command", "action")[selected]
                         historyOffset = 0; updateTabs(); refresh(true)
                     }.setNegativeButton("Cancel", null).show().also(::showModal)
                 return@button
             }
-            AlertDialog.Builder(this).setTitle("Show activity")
+            DikcizDialogs.builder(this).setTitle("Show activity")
                 .setSingleChoiceItems(FILTERS.toTypedArray(), filterMode) { dialog, selected ->
                     filterMode = selected
                     filterButton.text = FILTERS[selected] + " ▾"
@@ -206,7 +206,7 @@ internal class DikcizOperationsActivity : Activity() {
                 14, if (outcome in setOf("failed", "rejected", "interrupted")) ERROR else ACCENT))
             if (!row.isNull("code")) box.addView(label(row.getString("code"), 13, MUTED))
             if (outcome == "running") box.addView(button("Stop this operation") {
-                AlertDialog.Builder(this).setTitle("Stop this operation?")
+                DikcizDialogs.builder(this).setTitle("Stop this operation?")
                     .setMessage("Requests interruption. Android work may already have completed. Completed effects will remain.")
                     .setPositiveButton("Stop") { _, _ ->
                         worker.execute {
@@ -254,7 +254,7 @@ internal class DikcizOperationsActivity : Activity() {
                 }
                 val box = card("Inactive: $key", detail)
                 box.addView(button("Activate $key") {
-                    AlertDialog.Builder(this).setTitle("Activate this unit?")
+                    DikcizDialogs.builder(this).setTitle("Activate this unit?")
                         .setMessage("$key\n\n$detail\n\nOnly this unit is activated.")
                         .setNegativeButton("Keep inactive", null)
                         .setPositiveButton("Activate") { _, _ ->
@@ -286,7 +286,7 @@ internal class DikcizOperationsActivity : Activity() {
             val box = card(script.getString("title"), if (script.getBoolean("enabled")) "Enabled · " +
                 script.getJSONArray("subscriptions").toString() else "Disabled")
             if (script.getBoolean("enabled")) box.addView(button("Disable script") {
-                AlertDialog.Builder(this).setTitle("Disable this script?")
+                DikcizDialogs.builder(this).setTitle("Disable this script?")
                     .setMessage("Future event deliveries will stop. An in-flight action may finish.")
                     .setPositiveButton("Disable") { _, _ -> worker.execute {
                         try {
@@ -296,7 +296,8 @@ internal class DikcizOperationsActivity : Activity() {
                             android.util.Log.e("DikcizOperations", "Script disable failed", exception)
                             handler.post { status.text = "Could not disable the script. Check storage access and retry." }
                         }
-                    } }.setNegativeButton("Cancel", null).show().also(::showModal)
+                    } }.setNegativeButton("Cancel", null).show()
+                        .also { showModal(it, DikcizButtonRole.Destructive) }
             }.also { views["operations:row:" + script.getString("id") + ":disable"] = it })
         }
         val widgets = result.getJSONArray("widgets")
@@ -324,7 +325,7 @@ internal class DikcizOperationsActivity : Activity() {
 
     private fun resourceButton(box: LinearLayout, title: String, target: String, id: String, pageId: String? = null) {
         box.addView(button(title) {
-            AlertDialog.Builder(this).setTitle(title + "?")
+            DikcizDialogs.builder(this).setTitle(title + "?")
                 .setMessage("Future work stops. Completed effects remain and in-flight actions may finish.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton(title) { _, _ ->
@@ -339,7 +340,8 @@ internal class DikcizOperationsActivity : Activity() {
                             handler.post { status.text = "Could not stop this resource. Refresh and retry." }
                         }
                     }
-                }.show().also(::showModal)
+                }.show()
+                    .also { showModal(it, DikcizButtonRole.Destructive) }
         }.also { views["operations:row:" + target + ":" + id + ":pause"] = it })
     }
 
@@ -393,9 +395,12 @@ internal class DikcizOperationsActivity : Activity() {
         else -> value
     }
 
-    private fun showModal(dialog: AlertDialog) {
+    private fun showModal(
+        dialog: AlertDialog,
+        positiveRole: DikcizButtonRole = DikcizButtonRole.Primary,
+    ) {
         modal = dialog
-        DikcizUiStyle.dialog(dialog)
+        DikcizDialogs.style(dialog, positiveRole = positiveRole)
         dialog.setOnDismissListener { if (modal === dialog) modal = null }
     }
 

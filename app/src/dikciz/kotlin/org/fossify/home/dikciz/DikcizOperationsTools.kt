@@ -48,7 +48,7 @@ internal class DikcizOperationsTools(
     fun renderLibrary(result: JSONObject) {
         status.text = "Owner instructions on shared storage."
         content.addView(button("New instruction", "operations:library:new") {
-            AlertDialog.Builder(activity).setTitle("New instruction").setItems(arrayOf("Skill", "Agent", "Rule")) { _, index ->
+            DikcizDialogs.builder(activity).setTitle("New instruction").setItems(arrayOf("Skill", "Agent", "Rule")) { _, index ->
                 val name = "my-instruction"
                 val path = listOf("skills/$name/SKILL.md", "agents/$name.md", "rules/$name.md")[index]
                 val text = if (index == 2) "# Owner rule\n\nWrite the rule here.\n" else "---\nname: $name\ndescription: \"Describe when to use this instruction.\"\n---\n\nWrite the instructions here.\n"
@@ -81,20 +81,28 @@ internal class DikcizOperationsTools(
             }, LinearLayout.LayoutParams(0, -2, 1f))
             if (!row.optBoolean("bundled")) line.addView(button("More", "operations:library:more:${row.getString("id")}") {
                 val toggle = if (row.optBoolean("enabled")) "Disable" else "Enable"
-                AlertDialog.Builder(activity).setTitle(row.getString("name")).setItems(arrayOf("Edit", toggle, "Delete instruction")) { _, selected ->
+                DikcizDialogs.builder(activity).setTitle(row.getString("name")).setItems(arrayOf("Edit", toggle, "Delete instruction")) { _, selected ->
                     if (selected == 0) {
                         task({ command(DikcizAssistantLibrary.TYPE, JSONObject().put("action", "read").put("path", path)) }) {
                             edit(path, it.getString("text"), it.getString("revision"), false, false)
                         }
                     } else {
                         val message = if (selected == 2) "Delete $path? Supporting files remain on shared storage." else "$toggle $path? Changes apply when instructions reload. Existing agent turns keep their current instructions."
-                        AlertDialog.Builder(activity).setTitle(if (selected == 2) "Delete instruction?" else "$toggle instruction?").setMessage(message)
+                        DikcizDialogs.builder(activity).setTitle(if (selected == 2) "Delete instruction?" else "$toggle instruction?").setMessage(message)
                             .setNegativeButton("Cancel", null).setPositiveButton(if (selected == 2) "Delete" else toggle) { _, _ ->
                                 task({
                                     command(DikcizAssistantLibrary.TYPE_MANAGE, JSONObject().put("action", if (selected == 2) "delete" else "setEnabled")
                                         .put("path", path).put("expectedRevision", row.getString("revision")).apply { if (selected == 1) put("enabled", !row.optBoolean("enabled")) })
                                 }) { refresh() }
-                            }.show().also(modal)
+                            }.show().also {
+                                modal(it)
+                                if (selected == 2) {
+                                    DikcizDialogs.style(
+                                        it,
+                                        positiveRole = DikcizButtonRole.Destructive,
+                                    )
+                                }
+                            }
                     }
                 }.setNegativeButton("Cancel", null).show().also(modal)
             }, LinearLayout.LayoutParams(-2, -2))
@@ -121,7 +129,7 @@ internal class DikcizOperationsTools(
         views["operations:editor:feedback"] = feedback
         fields.addView(pathInput); fields.addView(textInput); fields.addView(feedback)
         val scroll = ScrollView(activity).apply { addView(fields) }
-        val builder = AlertDialog.Builder(activity).setTitle(if (bundled) "Authoring guide" else if (creating) "New instruction" else "Edit instruction")
+        val builder = DikcizDialogs.builder(activity).setTitle(if (bundled) "Authoring guide" else if (creating) "New instruction" else "Edit instruction")
             .setView(scroll).setNegativeButton(if (bundled) "Close" else "Cancel", null)
         if (!bundled) builder.setPositiveButton("Save", null).setNeutralButton("Validate", null)
         val dialog = builder.create()
@@ -154,6 +162,7 @@ internal class DikcizOperationsTools(
         }
         editor = dialog
         dialog.show()
+        DikcizDialogs.style(dialog)
     }
 
     fun save(out: Bundle) {
@@ -205,12 +214,12 @@ internal class DikcizOperationsTools(
             navigation.addView(button("Older", "operations:trace:older") {
                 showing?.dismiss(); detail(row, offset + TRACE_PAGE_SIZE)
             }.apply { isEnabled = trace.getBoolean("hasMore") }, LinearLayout.LayoutParams(0, -2, 1f))
-            val builder = AlertDialog.Builder(activity).setTitle(row.getString("name")).setMessage(message)
+            val builder = DikcizDialogs.builder(activity).setTitle(row.getString("name")).setMessage(message)
                 .setView(navigation).setNegativeButton("Close", null)
             if (row.getString("kind") == "event") {
                 builder.setNeutralButton("Event payload") { _, _ ->
                     task({ command(DikcizAutomationDebugger.TYPE_EVENT, JSONObject().put("recordId", row.getString("id"))) }) {
-                        AlertDialog.Builder(activity).setTitle("Retained event").setMessage(it.toString(2)).setPositiveButton("Close", null).show().also(modal)
+                        DikcizDialogs.builder(activity).setTitle("Retained event").setMessage(it.toString(2)).setNegativeButton("Close", null).show().also(modal)
                     }
                 }
                 builder.setPositiveButton("Simulate") { _, _ -> chooseTarget(row.getString("id")) }
@@ -228,13 +237,13 @@ internal class DikcizOperationsTools(
         }) { result ->
             val targets = result.getJSONArray("items")
             if (targets.length() == 0) { status.text = "No scripts or apps to simulate. Install one first."; return@task }
-            AlertDialog.Builder(activity).setTitle("Simulate current handler")
+            DikcizDialogs.builder(activity).setTitle("Simulate current handler")
                 .setItems((0 until targets.length()).map { targets.getJSONObject(it).getString("title") }.toTypedArray()) { _, selected ->
                     val target = targets.getJSONObject(selected)
                     val request = JSONObject().put("recordId", recordId)
                     listOf("scriptId", "appId").filter(target::has).forEach { request.put(it, target.getString(it)) }
                     task({ command(DikcizAutomationDebugger.TYPE_SIMULATE, request) }) {
-                        AlertDialog.Builder(activity).setTitle("Simulation only").setMessage(it.toString(2)).setPositiveButton("Close", null).show().also(modal)
+                        DikcizDialogs.builder(activity).setTitle("Simulation only").setMessage(it.toString(2)).setNegativeButton("Close", null).show().also(modal)
                     }
                 }.setNegativeButton("Cancel", null).show().also(modal)
         }

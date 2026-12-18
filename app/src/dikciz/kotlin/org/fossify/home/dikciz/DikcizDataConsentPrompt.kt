@@ -340,7 +340,7 @@ internal object DikcizDataConsentPrompt {
         request: Request,
         onConsented: () -> Unit,
     ): AlertDialog {
-        val dialog = AlertDialog.Builder(activity)
+        val dialog = DikcizDialogs.builder(activity)
             .setTitle(dialogTitle(request.kind))
             .setMessage(dialogMessage(request))
             .setPositiveButton("Allow", null)

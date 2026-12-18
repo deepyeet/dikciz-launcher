@@ -453,11 +453,11 @@ internal class DikcizCompanionActivity : Activity() {
         }
     }
     private fun confirm(title: String,message: String,action: ()->Unit) {
-        show(AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("Confirm") { _,_ -> action() }
+        show(DikcizDialogs.builder(this).setTitle(title).setMessage(message).setPositiveButton("Confirm") { _,_ -> action() }
             .setNegativeButton("Cancel",null).show())
     }
     private fun show(dialog: AlertDialog) {
-        modal=dialog; DikcizUiStyle.dialog(dialog)
+        modal=dialog; DikcizDialogs.style(dialog)
         dialog.setOnDismissListener { if (modal===dialog) modal=null }
     }
     fun semanticViews(): Map<String,View> {

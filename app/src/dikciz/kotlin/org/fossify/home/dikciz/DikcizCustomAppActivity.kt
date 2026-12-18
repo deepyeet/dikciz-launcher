@@ -119,7 +119,12 @@ internal open class DikcizCustomAppActivity : androidx.activity.ComponentActivit
         if (savingBundle) return
         val dirty = editorFields?.any { (name, field) -> field.text.toString() != editorOriginal?.get(name) } == true
         if (!dirty) { finishEditor(); return }
-        confirm("Discard changes?", "Your unsaved bundle edits will be discarded.", ::finishEditor)
+        confirm(
+            "Discard changes?",
+            "Your unsaved bundle edits will be discarded.",
+            DikcizButtonRole.Destructive,
+            ::finishEditor,
+        )
     }
     override fun onPause() { hidden(); if (foreground.get() === this) foreground.clear(); super.onPause() }
     override fun onStop() {
@@ -182,13 +187,18 @@ internal open class DikcizCustomAppActivity : androidx.activity.ComponentActivit
     }
     private fun control(id: String, action: String, confirm: Boolean = false) = owner(DikcizCustomAppCommands.CONTROL,
         JSONObject().put("appId", id).put("action", action).put("confirm", confirm))
-    private fun confirm(title: String, detail: String, action: () -> Unit) {
-        modal = AlertDialog.Builder(this).setTitle(title).setMessage(detail).setNegativeButton("Cancel", null)
+    private fun confirm(
+        title: String,
+        detail: String,
+        role: DikcizButtonRole = DikcizButtonRole.Primary,
+        action: () -> Unit,
+    ) {
+        modal = DikcizDialogs.builder(this).setTitle(title).setMessage(detail).setNegativeButton("Cancel", null)
             .setPositiveButton("Continue") { _, _ -> action() }.create().also { dialog ->
                 dialog.setOnShowListener { views["custom-app:confirm"] = dialog.getButton(AlertDialog.BUTTON_POSITIVE) }
                 dialog.setOnDismissListener { views.remove("custom-app:confirm"); modal = null }
                 dialog.show()
-                DikcizUiStyle.dialog(dialog)
+                DikcizDialogs.style(dialog, positiveRole = role)
             }
     }
 
@@ -310,15 +320,15 @@ internal open class DikcizCustomAppActivity : androidx.activity.ComponentActivit
                 })
                 actions.addView(button("custom-app:$id:remove", "Remove app and its state") {
                     modal?.dismiss()
-                    confirm("Remove app?", "This removes this app's files and state. Export a reusable bundle first if needed.") { modal?.dismiss(); perform({ control(id, "remove", true) }) }
+                    confirm("Remove app?", "This removes this app's files and state. Export a reusable bundle first if needed.", DikcizButtonRole.Destructive) { modal?.dismiss(); perform({ control(id, "remove", true) }) }
                 })
-                val dialog = AlertDialog.Builder(this).setTitle(app.getString("title"))
+                val dialog = DikcizDialogs.builder(this).setTitle(app.getString("title"))
                     .setView(ScrollView(this).apply { addView(actions) })
                     .setNegativeButton("Cancel", null).create()
                 modal = dialog
                 dialog.setOnDismissListener { if (modal === dialog) modal = null }
                 dialog.show()
-                DikcizUiStyle.dialog(dialog)
+                DikcizDialogs.style(dialog)
             }.apply { contentDescription = "Actions for $title" }, FrameLayout.LayoutParams(actionsSize, actionsSize, Gravity.TOP or Gravity.END))
             list.addView(row)
         }
@@ -467,10 +477,10 @@ internal open class DikcizCustomAppActivity : androidx.activity.ComponentActivit
             setSingleLine()
             setText(sourceID.take(36) + "-copy")
         }
-        val dialog = AlertDialog.Builder(this).setTitle("Save as copy").setView(input)
+        val dialog = DikcizDialogs.builder(this).setTitle("Save as copy").setView(input)
             .setNegativeButton("Cancel", null).setPositiveButton("Save copy", null).create()
         dialog.show()
-        DikcizUiStyle.dialog(dialog)
+        DikcizDialogs.style(dialog)
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val id = input.text.toString().trim()
             if (id == sourceID || !DikcizCustomAppCommands.ID_PATTERN.matches(id)) {
@@ -495,7 +505,7 @@ internal open class DikcizCustomAppActivity : androidx.activity.ComponentActivit
             addView(path)
             addView(error)
         }
-        val dialog = AlertDialog.Builder(this).setTitle("Import app bundle")
+        val dialog = DikcizDialogs.builder(this).setTitle("Import app bundle")
             .setView(form).setNegativeButton("Cancel", null).setPositiveButton("Review archive", null).create()
         modal = dialog
         views["custom-app:import:path"] = path
@@ -508,7 +518,7 @@ internal open class DikcizCustomAppActivity : androidx.activity.ComponentActivit
             if (modal === dialog) modal = null
         }
         dialog.show()
-        DikcizUiStyle.dialog(dialog)
+        DikcizDialogs.style(dialog)
         val submit = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
         views["custom-app:import:confirm"] = submit
         submit.setOnClickListener {
@@ -565,7 +575,7 @@ internal open class DikcizCustomAppActivity : androidx.activity.ComponentActivit
                 }
             })
         }
-        val builder = AlertDialog.Builder(this).setTitle("Import ${incoming.title}?")
+        val builder = DikcizDialogs.builder(this).setTitle("Import ${incoming.title}?")
         if (existing == null) {
             builder.setMessage("This installs a new app with ID ${incoming.id}. Apps share the Android access granted to Frecency.")
                 .setNegativeButton("Cancel", null)
@@ -585,7 +595,7 @@ internal open class DikcizCustomAppActivity : androidx.activity.ComponentActivit
             if (modal === dialog) modal = null
         }
         dialog.show()
-        DikcizUiStyle.dialog(dialog)
+        DikcizDialogs.style(dialog)
         views["custom-app:import:install"] = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
         views["custom-app:import:copy"] = dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
         views["custom-app:import:keep"] = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)

@@ -93,7 +93,7 @@ internal class DikcizRemoteTokensSettings(
                         "\n" + (if (rate == 0) "No request limit" else "$rate requests per minute")
                 })
                 val rotate = button("Rotate token") {
-                    val confirmation = AlertDialog.Builder(context).setTitle("Rotate " + item.getString(KEY_NAME) + "?")
+                    val confirmation = DikcizDialogs.builder(context).setTitle("Rotate " + item.getString(KEY_NAME) + "?")
                         .setMessage("The old token stops working immediately. Copy the replacement before closing the next screen.")
                         .setPositiveButton("Rotate") { _, _ ->
                             try {
@@ -101,6 +101,10 @@ internal class DikcizRemoteTokensSettings(
                                 showCreated(replacement.getString(KEY_TOKEN))
                             } catch (exception: Exception) { error(exception) }
                         }.setNegativeButton("Cancel", null).create()
+                    DikcizDialogs.markDialogRole(
+                        confirmation,
+                        DikcizButtonRole.Destructive,
+                    )
                     showDialog(confirmation) { emptyMap() }
                 }
                 actions.addView(rotate, LinearLayout.LayoutParams(0, -2, 1f))
@@ -122,7 +126,7 @@ internal class DikcizRemoteTokensSettings(
                 destructive.addView(toggle, LinearLayout.LayoutParams(0, -2, 1f))
                 views["remote-tokens:$id:toggle"] = toggle
                 val revoke = button("Revoke") {
-                    val confirmation = AlertDialog.Builder(context).setTitle("Revoke " + item.getString(KEY_NAME) + "?")
+                    val confirmation = DikcizDialogs.builder(context).setTitle("Revoke " + item.getString(KEY_NAME) + "?")
                         .setMessage("Connected clients lose access. This cannot be undone.")
                         .setPositiveButton("Revoke") { _, _ ->
                             try {
@@ -143,7 +147,7 @@ internal class DikcizRemoteTokensSettings(
         } catch (exception: Exception) {
             error(exception)
         }
-        val dialog = AlertDialog.Builder(context).setTitle("Access tokens").setView(scroll(form))
+        val dialog = DikcizDialogs.builder(context).setTitle("Access tokens").setView(scroll(form))
             .setNegativeButton("Close", null).create()
         showDialog(dialog) { views }
     }
@@ -261,7 +265,7 @@ internal class DikcizRemoteTokensSettings(
         val views = linkedMapOf<String, View>("remote-tokens:name" to name, "remote-tokens:filter" to filter, "remote-tokens:advanced" to advanced, "remote-tokens:selection" to summary,
             "remote-tokens:expiry" to expiry, "remote-tokens:rate" to rate, "remote-tokens:sms-addresses" to addresses)
         checks.forEach { (id, view) -> views["remote-tokens:grant:$id"] = view }
-        val dialog = AlertDialog.Builder(context).setTitle(if (item == null) "Create access token" else "Edit access token")
+        val dialog = DikcizDialogs.builder(context).setTitle(if (item == null) "Create access token" else "Edit access token")
             .setView(scroll(form)).setPositiveButton(if (item == null) "Create" else "Save", null)
             .setNegativeButton("Cancel") { _, _ -> show() }.create()
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -286,7 +290,7 @@ internal class DikcizRemoteTokensSettings(
             clipboard.setPrimaryClip(clip)
         }
         form.addView(copy)
-        val dialog = AlertDialog.Builder(context).setTitle("Copy access token").setView(form)
+        val dialog = DikcizDialogs.builder(context).setTitle("Copy access token").setView(form)
             .setNegativeButton("Done") { _, _ -> show() }.create()
         showDialog(dialog) { mapOf("remote-tokens:copy" to copy) }
     }

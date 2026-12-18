@@ -1185,7 +1185,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 },
             )
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle("Policy")
             .setView(form)
             .setNegativeButton(android.R.string.cancel, null)
@@ -1460,7 +1460,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val scroll = android.widget.ScrollView(this).apply {
             addView(form)
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle("Bridges")
             .setView(scroll)
             .setNegativeButton(android.R.string.cancel, null)
@@ -2004,7 +2004,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val scroll = android.widget.ScrollView(this).apply {
             addView(form)
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle("Privileged")
             .setView(scroll)
             .setNegativeButton(android.R.string.cancel, null)
@@ -2361,7 +2361,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val scroll = android.widget.ScrollView(this).apply {
             addView(form)
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle("Data surface")
             .setView(scroll)
             .setNegativeButton(android.R.string.cancel, null)
@@ -2475,7 +2475,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val scroll = android.widget.ScrollView(this).apply {
             addView(form)
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle("Playbooks")
             .setView(scroll)
             .setNegativeButton(android.R.string.cancel, null)
@@ -2923,7 +2923,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val scroll = android.widget.ScrollView(this).apply {
             addView(form)
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle("Lifecycle")
             .setView(scroll)
             .setNegativeButton(android.R.string.cancel, null)
@@ -7246,6 +7246,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }
                 .setNegativeButton(R.string.dikciz_dialog_cancel, null)
                 .create(),
+            neutralRole = DikcizButtonRole.Destructive,
         )
     }
 
@@ -7326,14 +7327,17 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         component: String,
     ) {
         showActiveDialog(
-            panelDialogBuilder()
-                .setTitle(getString(R.string.dikciz_app_group_remove_title, label))
-                .setMessage(getString(R.string.dikciz_app_group_remove_message, widget.title))
-                .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-                .setPositiveButton(R.string.dikciz_dialog_remove) { _, _ ->
-                    removeAppGroupMember(widget, component)
-                }
-                .create(),
+            DikcizDialogs.confirm(
+                context = this,
+                title = getString(R.string.dikciz_app_group_remove_title, label),
+                message = getString(
+                    R.string.dikciz_app_group_remove_message,
+                    widget.title,
+                ),
+                confirmLabel = getString(R.string.dikciz_dialog_remove),
+                role = DikcizButtonRole.Destructive,
+            ) { removeAppGroupMember(widget, component) },
+            positiveRole = DikcizButtonRole.Destructive,
         )
     }
 
@@ -14047,7 +14051,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }
             }
         }
-        dialog = AlertDialog.Builder(this)
+        dialog = DikcizDialogs.builder(this)
             .setTitle(getString(R.string.dikciz_page_menu_title, page.title, page.scriptPageAddress()))
             .setView(ScrollView(this).apply { addView(actionList) })
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
@@ -14192,7 +14196,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             style = initialStyle,
             standardPaddingPixels = standardPadding(),
         )
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(title)
             .setView(editor.view)
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
@@ -14297,7 +14301,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             list.addView(input)
         }
         val scroll = ScrollView(this).apply { addView(list) }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_widget_locks_title)
             .setView(scroll)
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
@@ -14389,7 +14393,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             )
             publishAutomationUIRendered()
         }
-        dialog = AlertDialog.Builder(this)
+        dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_command_sheet_title)
             .setView(form)
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
@@ -14506,7 +14510,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         page: HomePage,
         application: DikcizLaunchableApp,
     ) {
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(application.label)
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
             .setNeutralButton(R.string.dikciz_app_action_launch) { _, _ ->
@@ -15545,7 +15549,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      * plumbing next to the launcher's own chrome.
      */
     private fun panelDialogBuilder(): AlertDialog.Builder {
-        return AlertDialog.Builder(this, R.style.DikcizPanelDialog)
+        return DikcizDialogs.builder(this)
     }
 
     private fun createPanelColumn(): LinearLayout {
@@ -16239,7 +16243,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             setText(page.title)
             setSelectAllOnFocus(true)
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_dialog_rename)
             .setView(titleInput)
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
@@ -16306,7 +16310,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             "Configure remote control") {
             showAutomationSettings(SettingsBack.To(settingsReopen(::showGettingStarted)))
         }
-        val dialog = AlertDialog.Builder(this).setTitle("Getting started")
+        val dialog = DikcizDialogs.builder(this).setTitle("Getting started")
             .setView(ScrollView(this).apply { addView(form) }).setNegativeButton("Done", null).create()
         showActiveDialog(dialog, settingsBack = settingsBack) {
             controls.forEach { (id, view) -> registerAutomationView(id, view) }
@@ -16570,7 +16574,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             setOnClickListener { restartInMode(true) }
             registerAutomationView(SEMANTIC_SETTINGS_SAFE_MODE, this)
         })
-        dialog = AlertDialog.Builder(this)
+        dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_settings_title)
             .setView(ScrollView(this).apply { addView(form) })
             .setNegativeButton(R.string.dikciz_dialog_close, null)
@@ -16896,7 +16900,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_OPEN_APP_SETTINGS, this)
             })
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_automation_title)
             .setView(ScrollView(this).apply { addView(form) })
             .setNegativeButton(R.string.dikciz_dialog_close, null)
@@ -17053,7 +17057,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 ).show()
             }
         }
-        dialog = AlertDialog.Builder(this)
+        dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_remote_auth_title)
             .setView(form)
             .setNegativeButton(R.string.dikciz_dialog_close, null)
@@ -17189,7 +17193,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         form.addView(enableButton)
         form.addView(disableButton)
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_tsnet_title)
             .setView(form)
             .setNegativeButton(R.string.dikciz_dialog_close, null)
@@ -17320,7 +17324,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         form.addView(saveButton)
         form.addView(resetButton)
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_control_ports_title)
             .setView(form)
             .setNegativeButton(R.string.dikciz_dialog_close, null)
@@ -17403,7 +17407,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             permissionRequests.clearPending(requirement)
             return
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_permission_title)
             .setMessage(getString(R.string.dikciz_permission_message, getString(requirement.titleResourceID)))
             .setPositiveButton(R.string.dikciz_permission_allow) { _, _ ->
@@ -17878,7 +17882,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }
             }
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_script_logs_title)
             .setView(ScrollView(this).apply { addView(form) })
             .setNegativeButton(R.string.dikciz_dialog_close, null)
@@ -18015,7 +18019,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 registerAutomationView(themeSemanticID(theme.id), this)
             })
         }
-        dialog = AlertDialog.Builder(this)
+        dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_theme_picker_title)
             .setView(form)
             .setNegativeButton(R.string.dikciz_dialog_close, null)
@@ -18074,7 +18078,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             setOnClickListener { showLuaScriptEditor(null, DikcizScriptLanguage.JavaScript) }
             createJavaScriptButton = this
         })
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_script_manager_title)
             .setView(ScrollView(this).apply { addView(form) })
             .setNegativeButton(R.string.dikciz_dialog_close, null)
@@ -18135,7 +18139,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 })
             }
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_script_import_choose)
             .setView(ScrollView(this).apply { addView(form) })
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
@@ -18167,7 +18171,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val existingScript = homeConfiguration?.scripts?.firstOrNull { script ->
             script.id.equals(importedScript.id, ignoreCase = true)
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_script_import)
             .setMessage(
                 getString(
@@ -18344,7 +18348,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 setOnClickListener { exportLuaScriptArchive(savedScript) }
             }.also(form::addView)
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(if (script != null) R.string.dikciz_script_edit else if (language == DikcizScriptLanguage.JavaScript) {
                 R.string.dikciz_script_create_javascript
             } else R.string.dikciz_script_create)
@@ -18503,7 +18507,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         clearLuaScriptAutomationViews()
         automationViews.remove(SEMANTIC_DIALOG_CLOSE)
         var didDelete = false
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_script_delete)
             .setMessage(getString(R.string.dikciz_script_delete_message, script.title))
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
@@ -18549,6 +18553,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             restoreEditorAutomationViews()
         }
         dialog.show()
+        DikcizDialogs.style(dialog, positiveRole = DikcizButtonRole.Destructive)
     }
 
     private fun themeSelectionDescription(configuration: HomeConfiguration): String {
@@ -18707,7 +18712,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun showResetConfirmation(settingsBack: SettingsBack = SettingsBack.Clear) {
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_reset_title)
             .setMessage(R.string.dikciz_reset_message)
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
@@ -18719,7 +18724,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 publishAutomationUIRendered()
             }
         }
-        showActiveDialog(dialog, settingsBack = settingsBack) {
+        showActiveDialog(
+            dialog,
+            settingsBack = settingsBack,
+            positiveRole = DikcizButtonRole.Destructive,
+        ) {
             automationViews.remove(SEMANTIC_SETTINGS_RESET_CONFIRM)
             publishAutomationUIRendered()
         }
@@ -18816,7 +18825,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 displayStyleButtons.values.forEach(::addView)
             })
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_dialog_edit_app)
             .setView(form)
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
@@ -18931,7 +18940,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             })
             addView(ScrollView(this@DikcizHomeActivity).apply { addView(selection) })
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(
                 if (existingWidget == null) {
                     R.string.dikciz_dialog_add_app_group
@@ -19079,7 +19088,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }
             }
         }
-        dialog = AlertDialog.Builder(this)
+        dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_dialog_retarget_app)
             .setView(form)
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
@@ -19108,7 +19117,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             setSelectAllOnFocus(true)
         }
         val providerInfo = providerInfoFor(widget)
-        val dialogBuilder = AlertDialog.Builder(this)
+        val dialogBuilder = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_dialog_edit_provider)
             .setView(titleInput)
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
@@ -19247,7 +19256,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             setText(widget.title)
             setSelectAllOnFocus(true)
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(dialogTitle)
             .setView(titleInput)
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
@@ -19385,7 +19394,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 })
             }
         }
-        dialog = AlertDialog.Builder(this)
+        dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_widget_picker_title)
             .setView(form)
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
@@ -19438,6 +19447,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         hiddenPackage: String? = null,
         policyDialog: Boolean = false,
         settingsBack: SettingsBack = SettingsBack.Clear,
+        positiveRole: DikcizButtonRole? = null,
+        neutralRole: DikcizButtonRole = DikcizButtonRole.Neutral,
         onShown: () -> Unit = {},
         onDismiss: () -> Unit = {},
     ) {
@@ -19479,7 +19490,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             publishAutomationUIRendered()
         }
         dialog.show()
-        DikcizUiStyle.dialog(dialog)
+        DikcizDialogs.style(dialog, positiveRole, neutralRole)
         registerDialogCloseAutomationView(dialog)
         // Dialog bounds settle after the first layout pass, which
         // can follow the publish below; republish on layout (and
@@ -19796,7 +19807,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 null,
             )
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(getString(R.string.dikciz_html_widget_preview_title, packageValue.title))
             .setView(preview)
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
@@ -19900,7 +19911,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 })
             }
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_html_widget_manager_title)
             .setView(ScrollView(this).apply { addView(content) })
             .setNegativeButton(R.string.dikciz_dialog_close, null)
@@ -20000,7 +20011,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             addView(packageIDInput)
             addView(saveToLibraryButton)
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_html_widget_edit_title)
             .setView(ScrollView(this).apply { addView(form) })
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)

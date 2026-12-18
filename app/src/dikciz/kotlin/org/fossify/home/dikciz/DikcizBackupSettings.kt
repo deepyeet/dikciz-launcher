@@ -61,7 +61,7 @@ internal class DikcizBackupSettings(
                     if (rows.length() == 0) { feedback.text = "No encrypted backups saved yet."; return@execute }
                     val files = (0 until rows.length()).map { rows.getJSONObject(it).getString("path") }
                     password.text.clear()
-                    val picker = AlertDialog.Builder(context).setTitle("Choose backup")
+                    val picker = DikcizDialogs.builder(context).setTitle("Choose backup")
                         .setItems(files.map { it.substringAfterLast('/') }.toTypedArray()) { _, index -> show(files[index]) }
                         .setNegativeButton("Cancel") { _, _ -> show() }.create()
                     showDialog(picker) { emptyMap() }
@@ -96,7 +96,7 @@ internal class DikcizBackupSettings(
                 if (error != null) feedback.text = error else confirm(result!!)
             }
         }
-        dialog = AlertDialog.Builder(context).setTitle("Backup and restore")
+        dialog = DikcizDialogs.builder(context).setTitle("Backup and restore")
             .setView(ScrollView(context).apply { addView(form) }).setNegativeButton("Close", null).create()
         showDialog(dialog) { views }
     }
@@ -116,8 +116,9 @@ internal class DikcizBackupSettings(
         form.addView(activate)
         val status = TextView(context).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         form.addView(status)
-        val dialog = AlertDialog.Builder(context).setTitle("Restore this backup?")
+        val dialog = DikcizDialogs.builder(context).setTitle("Restore this backup?")
             .setView(ScrollView(context).apply { addView(form) }).setPositiveButton("Restore", null).setNegativeButton("Cancel", null).create()
+        DikcizDialogs.markDialogRole(dialog, DikcizButtonRole.Destructive)
         showDialog(dialog) {
             val button = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
             button.setOnClickListener {

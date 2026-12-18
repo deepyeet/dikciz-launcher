@@ -740,7 +740,7 @@ private class DikcizColorPicker(
                 }
             })
         }
-        dialog = AlertDialog.Builder(context)
+        dialog = DikcizDialogs.builder(context)
             .setTitle(context.getString(R.string.dikciz_appearance_choose_color_title, label))
             .setView(ScrollView(context).apply { addView(palette) })
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
@@ -805,7 +805,7 @@ private class DikcizFontPicker(
                 }
             })
         }
-        dialog = AlertDialog.Builder(context)
+        dialog = DikcizDialogs.builder(context)
             .setTitle(R.string.dikciz_appearance_choose_font_title)
             .setView(ScrollView(context).apply { addView(choices) })
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
