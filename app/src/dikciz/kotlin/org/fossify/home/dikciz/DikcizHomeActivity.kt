@@ -1521,15 +1521,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 DikcizActor.ownerUi("privileged"),
             )
         }.getOrNull() ?: JSONObject()
-        val shizuku = state.optJSONObject("shizuku") ?: JSONObject()
-        val shizukuStatus = shizuku.optJSONObject("status") ?: JSONObject()
         val accessibility =
             state.optJSONObject("accessibility") ?: JSONObject()
         val notification =
             state.optJSONObject("notification") ?: JSONObject()
         val policy = notification.optJSONObject("policy") ?: JSONObject()
-        val caps = state.optJSONObject("caps") ?: JSONObject()
-        val enrolments = state.optJSONArray("enrolments") ?: JSONArray()
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
@@ -1557,17 +1553,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 append("All privileged surfaces are off until enabled ")
                 append("here. Enabling suspends pre-existing scoped/")
                 append("script holders until reaffirmed.\n\n")
-                append("Shizuku: ")
-                append(shizukuStatus.optString("state", "unknown"))
-                append(" (gate ")
-                append(if (shizuku.optBoolean("enabled")) "on" else "off")
-                append(", server ")
-                append(shizukuStatus.optString("serverMode", "none"))
-                append(" uid ")
-                append(shizukuStatus.opt("serverUid")?.toString() ?: "none")
-                append(", root opt-in ")
-                append(shizuku.optBoolean("rootServerAllowed"))
-                append(")\nAccessibility: Android ")
+                append("Accessibility: Android ")
                 append(
                     if (accessibility.optBoolean("androidEnabled")) {
                         "enabled"
@@ -1601,18 +1587,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 append(policy.optJSONArray("actionAllowedApps")?.length() ?: 0)
                 append(", media ")
                 append(policy.optJSONArray("mediaAllowedApps")?.length() ?: 0)
-                append("\nEnrolments: ").append(enrolments.length())
-                append("\nCaps: clearData ")
-                append(caps.optInt("clearDataPerDay"))
-                append("/day, disable ").append(caps.optInt("disablePerDay"))
-                append("/day, permission grants ")
-                append(caps.optInt("permissionGrantPerDay"))
-                append("/day, writes ").append(caps.optInt("writesPerHour"))
-                append("/hour")
             })
             // Gate toggles.
             for ((feature, section) in listOf(
-                "shizuku" to shizuku,
                 "accessibility" to accessibility,
                 "notification" to notification,
             )) {
@@ -1677,39 +1654,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }
             }
             addView(policyDialogButton(
-                "Request Shizuku permission",
-                "policy:privileged:shizuku:request-permission",
-            ) {
-                runCatching {
-                    DikcizShizukuClient.requestPermission(
-                        applicationContext,
-                    )
-                }.onFailure { exception ->
-                    Toast.makeText(
-                        this@DikcizHomeActivity,
-                        DikcizUserErrors.message(exception, "Shizuku not ready"),
-                        Toast.LENGTH_LONG,
-                    ).show()
-                }
-                showPrivilegedSettings(settingsBack = SettingsBack.Keep)
-            })
-            addView(policyDialogButton(
-                if (shizuku.optBoolean("rootServerAllowed")) {
-                    "Refuse root-mode Shizuku server"
-                } else {
-                    "Allow root-mode Shizuku server"
-                },
-                "policy:privileged:shizuku:root",
-            ) {
-                privilegedUpdateFromUi(
-                    JSONObject().put(
-                        "rootServerAllowed",
-                        !shizuku.optBoolean("rootServerAllowed"),
-                    ),
-                )
-                showPrivilegedSettings(settingsBack = SettingsBack.Keep)
-            })
-            addView(policyDialogButton(
                 "Open Android Accessibility settings",
                 "policy:privileged:accessibility:android-settings",
             ) {
@@ -1725,98 +1669,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS,
                 )
             })
-            // Pending destructive confirmations.
-            val confirmations =
-                state.optJSONArray("confirmations") ?: JSONArray()
-            for (index in 0 until confirmations.length()) {
-                val entry = confirmations.optJSONObject(index) ?: continue
-                val id = entry.optString("id")
-                label(
-                    "Confirmation ${entry.optString("status")}: " +
-                        entry.optString("summary") + " (" +
-                        entry.optString("actor") + ")",
-                )
-                if (entry.optString("status") == "pending") {
-                    addView(policyDialogButton(
-                        "Approve " + entry.optString("summary"),
-                        "policy:privileged:confirm:approve:$id",
-                    ) {
-                        privilegedUpdateFromUi(
-                            JSONObject().put(
-                                "confirmations",
-                                JSONObject().put(
-                                    "approve", JSONArray().put(id),
-                                ),
-                            ),
-                        )
-                        showPrivilegedSettings(settingsBack = SettingsBack.Keep)
-                    })
-                }
-                addView(policyDialogButton(
-                    "Deny " + entry.optString("summary"),
-                    "policy:privileged:confirm:deny:$id",
-                ) {
-                    privilegedUpdateFromUi(
-                        JSONObject().put(
-                            "confirmations",
-                            JSONObject().put(
-                                "deny", JSONArray().put(id),
-                            ),
-                        ),
-                    )
-                    showPrivilegedSettings(settingsBack = SettingsBack.Keep)
-                })
-            }
-            // Enrolment authoring.
-            label(
-                "Enrolments (package x class x sub-target):\n" +
-                    enrolments.toString(),
-            )
-            val enrolPackage = field(
-                "Package name", "policy:privileged:enrol:package",
-            )
-            val enrolClass = field(
-                "Class: read, appState, permission, appops, role",
-                "policy:privileged:enrol:class",
-            )
-            val enrolSub = field(
-                "Sub-target (permission/op/role, if any)",
-                "policy:privileged:enrol:sub",
-            )
-            fun enrolmentPatch(add: Boolean) {
-                val entry = JSONObject()
-                    .put("packageName", enrolPackage.text.toString().trim())
-                    .put(
-                        "operationClass",
-                        enrolClass.text.toString().trim(),
-                    )
-                val sub = enrolSub.text.toString().trim()
-                if (sub.isNotEmpty()) entry.put("subTarget", sub)
-                val next = JSONArray()
-                for (index in 0 until enrolments.length()) {
-                    val existing = enrolments.optJSONObject(index)
-                        ?: continue
-                    val same =
-                        existing.optString("packageName") ==
-                            entry.optString("packageName") &&
-                            existing.optString("operationClass") ==
-                            entry.optString("operationClass") &&
-                            existing.optString("subTarget") ==
-                            entry.optString("subTarget")
-                    if (!same) next.put(existing)
-                }
-                if (add) next.put(entry)
-                privilegedUpdateFromUi(
-                    JSONObject().put("enrolments", next),
-                )
-                showPrivilegedSettings(settingsBack = SettingsBack.Keep)
-            }
-            addView(policyDialogButton(
-                "Add enrolment", "policy:privileged:enrol:add",
-            ) { enrolmentPatch(true) })
-            addView(policyDialogButton(
-                "Remove enrolment", "policy:privileged:enrol:remove",
-            ) { enrolmentPatch(false) })
             // Notification policy authoring.
             label(
                 "Notification policy apps: " +
@@ -1890,6 +1742,53 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 "Mode: metadata, full or hidden",
                 "policy:privileged:notification:mode",
             )
+            // App picker: the package field doubles as the search
+            // filter; no manual package typing needed.
+            addView(policyDialogButton(
+                "Pick app (field above filters)",
+                "policy:privileged:notification:pick-app",
+            ) {
+                val filter = policyPackage.text.toString()
+                    .trim().lowercase()
+                val apps = DikcizAppCatalogue.load(
+                    packageManager, packageName,
+                ).filter { app ->
+                    filter.isEmpty() ||
+                        app.label.lowercase().contains(filter) ||
+                        app.component.packageName.lowercase()
+                            .contains(filter)
+                }.sortedBy { it.label.lowercase() }.take(100)
+                if (apps.isEmpty()) {
+                    Toast.makeText(
+                        this@DikcizHomeActivity,
+                        "No apps match",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                } else {
+                    DikcizDialogs.builder(this@DikcizHomeActivity)
+                        .setTitle("Pick app")
+                        .setItems(
+                            apps.map {
+                                "${it.label}\n" +
+                                    it.component.packageName
+                            }.toTypedArray(),
+                        ) { _, which ->
+                            policyPackage.setText(
+                                apps[which].component.packageName,
+                            )
+                        }
+                        .setNegativeButton(
+                            R.string.dikciz_dialog_close, null,
+                        )
+                        .show()
+                }
+            })
+            for (mode in listOf("metadata", "full", "hidden")) {
+                addView(policyDialogButton(
+                    "Mode: $mode",
+                    "policy:privileged:notification:mode:$mode",
+                ) { policyMode.setText(mode) })
+            }
             addView(policyDialogButton(
                 "Set app notification mode",
                 "policy:privileged:notification:set-mode",
@@ -1972,36 +1871,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         ),
                     ),
                 )
-                showPrivilegedSettings(settingsBack = SettingsBack.Keep)
-            })
-            // Caps authoring.
-            val capsField = field(
-                "Caps: clearData,disable,permissionGrant,writesPerHour",
-                "policy:privileged:caps",
-            )
-            addView(policyDialogButton(
-                "Save caps", "policy:privileged:caps:save",
-            ) {
-                val parts = capsField.text.toString()
-                    .split(",").map { it.trim().toIntOrNull() }
-                if (parts.size == 4 && parts.all { it != null }) {
-                    privilegedUpdateFromUi(
-                        JSONObject().put(
-                            "caps",
-                            JSONObject()
-                                .put("clearDataPerDay", parts[0])
-                                .put("disablePerDay", parts[1])
-                                .put("permissionGrantPerDay", parts[2])
-                                .put("writesPerHour", parts[3]),
-                        ),
-                    )
-                } else {
-                    Toast.makeText(
-                        this@DikcizHomeActivity,
-                        "Caps must be four integers",
-                        Toast.LENGTH_LONG,
-                    ).show()
-                }
                 showPrivilegedSettings(settingsBack = SettingsBack.Keep)
             })
             if (state.optBoolean("corrupt")) {
@@ -2168,6 +2037,52 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     })
                 }
             }
+            // One-tap grant: enrol read + Android permission
+            // together, so a blocked agenda/contacts widget is
+            // fixed from here without hunting two switches.
+            for (index in 0 until enrolments.length()) {
+                val row = enrolments.optJSONObject(index) ?: continue
+                val domain = row.optString("domain")
+                val permission = when (domain) {
+                    "calendar" -> Manifest.permission.READ_CALENDAR
+                    "contacts" -> Manifest.permission.READ_CONTACTS
+                    else -> null
+                } ?: continue
+                val ready = row.optBoolean("readEnrolled") &&
+                    row.optBoolean("readPermissionGranted")
+                if (ready) continue
+                addView(policyDialogButton(
+                    "Turn on $domain reading (enrol + permission)",
+                    "policy:dataSurface:grant:$domain",
+                ) {
+                    val entry = JSONObject()
+                        .put("domain", domain)
+                        .put("read", true)
+                        .put("write", row.optBoolean("writeEnrolled"))
+                    dataSurfaceUpdateFromUi(
+                        JSONObject().put(
+                            "enrolments", JSONArray().put(entry),
+                        ),
+                        revision,
+                    )
+                    if (checkSelfPermission(permission) !=
+                        android.content.pm.PackageManager
+                            .PERMISSION_GRANTED
+                    ) {
+                        requestPermissions(
+                            arrayOf(permission),
+                            if (domain == "calendar") {
+                                AUTOMATION_CALENDAR_PERMISSION_REQUEST_CODE
+                            } else {
+                                AUTOMATION_CONTACTS_PERMISSION_REQUEST_CODE
+                            },
+                        )
+                    }
+                    showDataSurfaceSettings(
+                        settingsBack = SettingsBack.Keep,
+                    )
+                })
+            }
             // Per-widget consent authoring. Addresses are the
             // real H/V spelling (1H1V-<widgetId>); the picker
             // lists placed HTML widgets so the owner never has
@@ -2268,6 +2183,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 "Absolute root path (bounded subtree)",
                 "policy:dataSurface:fileIndex:root",
             )
+            for (preset in listOf(
+                "/storage/emulated/0/Download",
+                "/storage/emulated/0/Documents",
+                "/storage/emulated/0/DCIM",
+            )) {
+                addView(policyDialogButton(
+                    "Root: $preset",
+                    "policy:dataSurface:fileIndex:root:$preset",
+                ) { rootField.setText(preset) })
+            }
             fun rootsPatch(add: Boolean) {
                 dataSurfaceUpdateFromUi(
                     DikcizDataSurfaceUiPatch.rootsPatch(
@@ -2352,6 +2277,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 "Exit threshold (hysteresis)",
                 "policy:dataSurface:trigger:exit",
             )
+            for (kind in listOf("light", "proximity", "motion", "step")) {
+                addView(policyDialogButton(
+                    "Trigger kind: $kind",
+                    "policy:dataSurface:trigger:kind:$kind",
+                ) { triggerKind.setText(kind) })
+            }
+            for (mode in listOf("above", "below")) {
+                addView(policyDialogButton(
+                    "Trigger mode: $mode",
+                    "policy:dataSurface:trigger:mode:$mode",
+                ) { triggerMode.setText(mode) })
+            }
             fun triggersPatch(add: Boolean) {
                 val id = triggerId.text.toString().trim()
                 val replacement = if (add) {
@@ -6527,6 +6464,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 },
                 { showHtmlWidgetActions(page.id, widget.id) },
                 { recoverHtmlWidgetRenderer(widget.id, container, widgetFrame) },
+                { target ->
+                    when (target) {
+                        DikcizDataConsentPrompt.NextStepTarget
+                            .DataSurface -> showDataSurfaceSettings()
+                        DikcizDataConsentPrompt.NextStepTarget
+                            .Privileged -> showPrivilegedSettings()
+                    }
+                },
             ),
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -10386,6 +10331,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         request.getInt(DikcizAutomationControlPlane.KEY_DOCK_HEIGHT_DP)
                     } else {
                         current.dockHeightDp
+                    },
+                    dockShowLabels = if (request.has(DikcizAutomationControlPlane.KEY_DOCK_SHOW_LABELS)) {
+                        request.getBoolean(DikcizAutomationControlPlane.KEY_DOCK_SHOW_LABELS)
+                    } else {
+                        current.dockShowLabels
                     },
                     pageIndicatorMode = if (
                         request.has(DikcizAutomationControlPlane.KEY_PAGE_INDICATOR_MODE)
@@ -15140,6 +15090,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // Effective dock: context mode over profile over chrome.
         val chrome = DikcizContextModes.effectiveChrome(configuration)
         dockView.dockHeightDp = chrome.dockHeightDp
+        dockView.dockShowLabels = chrome.dockShowLabels
         if (isSafeMode || chrome.dockMode == DikcizDockMode.Static) {
             dockRefreshGeneration += 1
             dockRefreshPending = false
@@ -15246,7 +15197,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         val entries = rankedPackages.asSequence()
             .mapNotNull { packageName ->
-                runCatching { dockEntry(packageName, chrome.dockHeightDp) }.getOrNull()
+                runCatching {
+                    dockEntry(
+                        packageName, chrome.dockHeightDp,
+                        chrome.dockShowLabels,
+                    )
+                }.getOrNull()
             }
             .take(chrome.dockCount)
             .mapIndexed { index, entry ->
@@ -15256,7 +15212,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         return entries to usageAvailable
     }
 
-    private fun dockEntry(packageName: String, dockHeightDp: Int): DikcizDockView.Entry? {
+    private fun dockEntry(
+        packageName: String,
+        dockHeightDp: Int,
+        dockShowLabels: Boolean,
+    ): DikcizDockView.Entry? {
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName) ?: return null
         val component = launchIntent.component ?: return null
         val label = activityLabel(component) ?: try {
@@ -15272,10 +15232,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             label = label,
             icon = appIconCache.icon(
                 component,
-                densityPixels(DikcizDockView.iconSizeDp(dockHeightDp)),
+                densityPixels(
+                    DikcizDockView.iconSizeDp(
+                        dockHeightDp, dockShowLabels,
+                    ),
+                ),
             ) ?: appIconCache.packageIcon(
                 packageName,
-                densityPixels(DikcizDockView.iconSizeDp(dockHeightDp)),
+                densityPixels(
+                    DikcizDockView.iconSizeDp(
+                        dockHeightDp, dockShowLabels,
+                    ),
+                ),
             ),
             // Placeholder; refreshDock assigns the opaque slot index once
             // filtering settles which entries actually render.
@@ -15286,6 +15254,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     /** Gesture context from real view bounds (T4 precedence). */
+    private fun findHtmlWidgetView(view: View): DikcizHtmlWidgetView? {
+        if (view is DikcizHtmlWidgetView) return view
+        if (view is android.view.ViewGroup) {
+            for (index in 0 until view.childCount) {
+                findHtmlWidgetView(view.getChildAt(index))?.let {
+                    return it
+                }
+            }
+        }
+        return null
+    }
+
     private fun homeGestureContext(rawX: Float, rawY: Float): DikcizGestureContext {
         val configuration = homeConfiguration
         fun contains(view: View): Boolean {
@@ -15305,11 +15285,29 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 DikcizHomeGestureDetector.ACTIVATION_HEIGHT_DP,
             )
         var startOnWidget = false
+        var scrollDeclaration: DikcizHtmlWidgetView
+            .ScrollDeclaration? = null
+        var startInWidgetEdgeStrip = false
         if (::widgetContainer.isInitialized) {
             for (index in 0 until widgetContainer.childCount) {
                 val child = widgetContainer.getChildAt(index)
-                if (child.visibility == View.VISIBLE && contains(child)) {
+                if (child.visibility == View.VISIBLE &&
+                    contains(child)
+                ) {
                     startOnWidget = true
+                    val htmlView = findHtmlWidgetView(child)
+                    val declaration = htmlView?.scrollDeclaration
+                    if (htmlView != null && declaration != null) {
+                        scrollDeclaration = declaration
+                        val location = IntArray(2)
+                        htmlView.getLocationOnScreen(location)
+                        val strip = densityPixels(
+                            WIDGET_EDGE_STRIP_DP,
+                        )
+                        startInWidgetEdgeStrip =
+                            rawX < location[0] + strip ||
+                            rawX >= location[0] + htmlView.width - strip
+                    }
                     break
                 }
             }
@@ -15347,6 +15345,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 contains(launcherControl)) ||
                 (::bottomChromeRow.isInitialized && contains(bottomChromeRow)),
             startOnWidget = startOnWidget,
+            startOnScrollableWidget = scrollDeclaration != null,
+            widgetCanScrollUp =
+                scrollDeclaration?.canScrollUp == true,
+            widgetCanScrollDown =
+                scrollDeclaration?.canScrollDown == true,
+            startInWidgetEdgeStrip = startInWidgetEdgeStrip,
             startInBottomZone = bottomZone,
             hasPageToLeft = columnIndex > 0,
             hasPageToRight = columnIndex < columns.size - 1,
@@ -22748,6 +22752,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val HTML_WIDGET_STATE_MINIMUM_LINES = 3
         const val SCRIPT_DASHBOARD_TEXT_SIZE_SP = 16F
         const val WIDGET_CORNER_RADIUS_DP = 12
+        const val WIDGET_EDGE_STRIP_DP = 20
         const val WIDGET_BORDER_WIDTH_DP = 1
         const val MINIMUM_WIDGET_ID_SLUG_LENGTH = 1
         const val WIDGET_ID_FALLBACK_SLUG = "widget"

@@ -104,13 +104,17 @@ internal data class DikcizChromeConfiguration(
      * primary surface and its swipe-up opens the drawer.
      */
     val dockHeightDp: Int = DEFAULT_DOCK_HEIGHT_DP,
+    /** Text labels under dock icons; off by default. */
+    val dockShowLabels: Boolean = false,
     val pageIndicatorMode: DikcizPageIndicatorMode = DikcizPageIndicatorMode.AutoHide,
     val chromeShortcuts: List<DikcizChromeShortcut> = DEFAULT_SHORTCUTS,
 ) {
     companion object {
-        const val DEFAULT_DOCK_COUNT = 6
+        const val DEFAULT_DOCK_COUNT = 8
         const val MINIMUM_DOCK_COUNT = 1
-        const val MAXIMUM_DOCK_COUNT = 8
+        // The row scrolls horizontally past the screen width,
+        // so the cap is a density choice, not a fit limit.
+        const val MAXIMUM_DOCK_COUNT = 16
         const val DEFAULT_DOCK_HEIGHT_DP = 64
         const val MINIMUM_DOCK_HEIGHT_DP = 48
         const val MAXIMUM_DOCK_HEIGHT_DP = 96
@@ -167,6 +171,7 @@ internal object DikcizChromeCodec {
     const val DOCK_MODE_KEY = "dockMode"
     const val DOCK_COUNT_KEY = "dockCount"
     const val DOCK_HEIGHT_DP_KEY = "dockHeightDp"
+    const val DOCK_SHOW_LABELS_KEY = "dockShowLabels"
     const val PAGE_INDICATOR_MODE_KEY = "pageIndicatorMode"
     const val CHROME_SHORTCUTS_KEY = "chromeShortcuts"
 
@@ -182,6 +187,7 @@ internal object DikcizChromeCodec {
         DOCK_MODE_KEY,
         DOCK_COUNT_KEY,
         DOCK_HEIGHT_DP_KEY,
+        DOCK_SHOW_LABELS_KEY,
         PAGE_INDICATOR_MODE_KEY,
         CHROME_SHORTCUTS_KEY,
     )
@@ -205,6 +211,10 @@ internal object DikcizChromeCodec {
             ),
             dockHeightDp = document.optionalInt(
                 DOCK_HEIGHT_DP_KEY, chromeContext, defaults.dockHeightDp,
+            ),
+            dockShowLabels = document.optionalBoolean(
+                DOCK_SHOW_LABELS_KEY, chromeContext,
+                defaults.dockShowLabels,
             ),
             pageIndicatorMode = document.optionalEnum(
                 PAGE_INDICATOR_MODE_KEY,
@@ -285,6 +295,11 @@ internal object DikcizChromeCodec {
             ) {
                 put(DOCK_HEIGHT_DP_KEY, dockHeightDp)
             }
+            // Same downgrade rule as the height: only the
+            // non-default value is persisted.
+            if (dockShowLabels) {
+                put(DOCK_SHOW_LABELS_KEY, true)
+            }
         }
         .put(PAGE_INDICATOR_MODE_KEY, pageIndicatorMode.persistedValue)
         .put(CHROME_SHORTCUTS_KEY, JSONArray().apply {
@@ -295,6 +310,7 @@ internal object DikcizChromeCodec {
     fun DikcizChromeConfiguration.toResultJson(usageAccessAvailable: Boolean): JSONObject =
         toJson()
             .put(DOCK_HEIGHT_DP_KEY, dockHeightDp)
+            .put(DOCK_SHOW_LABELS_KEY, dockShowLabels)
             .put("usageAccessAvailable", usageAccessAvailable)
 
     private fun DikcizChromeShortcut.toJson(): JSONObject = JSONObject()
@@ -430,6 +446,21 @@ internal object DikcizChromeCodec {
             throw HomeConfigException("$context.$key must be an integer")
         }
         return value.toInt()
+    }
+
+    private fun JSONObject.optionalBoolean(
+        key: String,
+        context: String,
+        defaultValue: Boolean,
+    ): Boolean {
+        if (!has(key)) {
+            return defaultValue
+        }
+        val value = opt(key)
+        if (value !is Boolean) {
+            throw HomeConfigException("$context.$key must be a boolean")
+        }
+        return value
     }
 
     private fun JSONObject.optionalLabel(context: String): String? {

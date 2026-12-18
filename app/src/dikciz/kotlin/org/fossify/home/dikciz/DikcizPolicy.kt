@@ -158,13 +158,7 @@ internal object DikcizPolicy {
         "dndSet" to listOf("filter"),
         "widgetManage" to listOf("widgetId"),
         "pageManage" to listOf("pageId"),
-        // T7: policy can narrow privileged/media calls to one
-        // target package (and permission/op sub-target).
-        "privilegedState" to listOf("packageName"),
-        "privilegedAppState" to listOf("packageName"),
-        "privilegedPermission" to listOf("packageName", "permission"),
-        "privilegedAppops" to listOf("packageName"),
-        "privilegedRole" to listOf("packageName"),
+        // T7: policy can narrow media calls to one target package.
         "mediaControl" to listOf("packageName"),
         // T9: policy can narrow playbook/machine calls to one
         // definition id.

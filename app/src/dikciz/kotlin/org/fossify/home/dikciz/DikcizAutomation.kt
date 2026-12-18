@@ -390,15 +390,13 @@ internal enum class DikcizAutomationActionCapability(
     CommandShortcuts("commandShortcuts"),
     CommandBridges("commandBridges"),
     CommandShareInbox("commandShareInbox"),
-    // T7 privileged buckets (design §8). commandPrivileged is the
-    // Shizuku facade bucket; commandPrivilegedAdmin is deliberately
-    // inert (privileged administration is owner-only and
+    // T7 privileged buckets (design §8). commandPrivilegedAdmin is
+    // deliberately inert (privileged administration is owner-only and
     // non-delegable). Gesture/global commands get dedicated
     // buckets: riding commandUiControl would silently widen every
     // existing UI script to gestures and global actions (G1).
     // notificationsImportant and media writes likewise never ride
     // the pre-existing notifications/media read buckets.
-    CommandPrivileged("commandPrivileged"),
     CommandPrivilegedAdmin("commandPrivilegedAdmin"),
     CommandAccessibilityGesture("commandAccessibilityGesture"),
     CommandAccessibilityGlobal("commandAccessibilityGlobal"),
@@ -416,6 +414,7 @@ internal enum class DikcizAutomationActionCapability(
     CommandDataReadProjectionNotifications("commandDataRead.projectionNotifications"),
     CommandDataReadProjectionDevice("commandDataRead.projectionDevice"),
     CommandDataReadProjectionClock("commandDataRead.projectionClock"),
+    CommandDataReadProjectionWeather("commandDataRead.projectionWeather"),
     CommandDataReadFilesIndex("commandDataRead.filesIndex"),
     CommandDataWriteFilesIndex("commandDataWrite.filesIndex"),
     CommandDataReadSensorTriggers("commandDataRead.sensorTriggers"),

@@ -1,10 +1,1 @@
-{
-  "version": 2,
-  "id": "brightness",
-  "title": "Android display settings",
-  "description": "Opens Android display settings through the local bridge.",
-  "span": {
-    "columnSpan": 4,
-    "rowSpan": 2
-  }
-}
+{"version":2,"id":"brightness","title":"Android display settings","description":"Opens Android display settings.","span":{"columnSpan":4,"rowSpan":2}}

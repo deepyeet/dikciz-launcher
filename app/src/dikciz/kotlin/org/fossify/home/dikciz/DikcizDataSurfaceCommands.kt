@@ -88,8 +88,11 @@ internal object DikcizDataSurfaceCommands {
                 "(ranked labels and components, hidden apps excluded, " +
                 "no counts or scores), notifications (the policy-" +
                 "filtered important projection, no action tokens), " +
-                "device (battery/charging/storage/network) or clock " +
-                "(time, timezone, next alarm). Agenda/contacts need " +
+                "device (battery/charging/storage/network), clock " +
+                "(time, timezone, next alarm) or weather (current/" +
+                "today/hourly/daily for a manually chosen city via " +
+                "Open-Meteo; no location permission, city and units " +
+                "are request parameters). Agenda/contacts need " +
                 "the Android read permission plus phone enrolment and " +
                 "degrade to state=unavailable with a reason. Placed " +
                 "widgets need a per-widget consent for this exact kind " +
@@ -102,6 +105,10 @@ internal object DikcizDataSurfaceCommands {
                 ),
                 "limit" to integer(1, 50),
                 "hours" to integer(1, 168),
+                "city" to text(80),
+                "units" to enumeration(
+                    *DikcizWeatherProvider.UNITS.toTypedArray(),
+                ),
             ),
             setOf("kind"), readOnly = true,
         ),
@@ -172,6 +179,23 @@ internal object DikcizDataSurfaceCommands {
                 }
                 if (request.has("hours") && kind != "agenda") {
                     invalid("hours applies to kind=agenda only")
+                }
+                if ((request.has("city") || request.has("units")) &&
+                    kind != "weather"
+                ) {
+                    invalid("city/units apply to kind=weather only")
+                }
+                if (kind == "weather") {
+                    val city = request.optString("city")
+                    DikcizWeatherProvider.validateCity(city)
+                        ?.let { invalid(it) }
+                    val units = request.optString(
+                        "units",
+                        DikcizWeatherProvider.UNITS_FAHRENHEIT,
+                    )
+                    if (units !in DikcizWeatherProvider.UNITS) {
+                        invalid("units must be fahrenheit or celsius")
+                    }
                 }
             }
         }
@@ -748,6 +772,14 @@ internal object DikcizDataSurfaceCommands {
             "notifications" -> notifications(context, limit, actor)
             "device" -> device(context)
             "clock" -> clock(context)
+            "weather" -> DikcizWeatherProvider.projection(
+                context,
+                request.optString("city"),
+                request.optString(
+                    "units",
+                    DikcizWeatherProvider.UNITS_FAHRENHEIT,
+                ),
+            )
             else -> DikcizNativeCommands.invalid()
         }
         return result

@@ -99,16 +99,12 @@ internal object DikcizRemotePolicy {
     // automation, or exfiltrate-shaped share to other apps.
     const val PERMISSION_APPS_READ_V4 = "apps.read.v4"
     const val PERMISSION_APPS_LAUNCH_V2 = "apps.launch.v2"
-    // T7 bundle is a new ID (G1): existing holders gain nothing.
-    // privileged.read covers Shizuku status and enrolled-target
-    // state reads only. Privileged writes (app state, permission,
-    // app-ops, role, setting), accessibility gesture/global
-    // actions, the important-notifications projection and media
-    // control are explicit per-operation selector grants only:
-    // there is deliberately no privileged write bundle, and
-    // ui.control / notifications.* / media.read are unchanged and
-    // do not include the new tools.
-    const val PERMISSION_PRIVILEGED_READ = "privileged.read"
+    // T7: accessibility gesture/global actions, the
+    // important-notifications projection and media control are
+    // explicit per-operation selector grants only: there is
+    // deliberately no privileged bundle, and ui.control /
+    // notifications.* / media.read are unchanged and do not
+    // include them.
     // T8 bundles are new IDs (G1): existing holders gain nothing.
     // files.read.v2 is the indexed-file metadata surface (status +
     // search collection=files only); files.read and search.read do
@@ -255,8 +251,6 @@ internal object DikcizRemotePolicy {
         grant(PERMISSION_APPS_LAUNCH_V2, "Open apps and launch app shortcuts", "Everything apps.launch permits, plus launching one app shortcut with dikciz_shortcut_launch (shortcut-host permission required, hidden authority re-checked). Pinning shortcuts and requesting roles are not included. apps.launch itself is unchanged.",
             "dikciz_app_catalogue", "dikciz_app_icon", "dikciz_package_info", "dikciz_launch_app",
             "dikciz_shortcut_launch"),
-        grant(PERMISSION_PRIVILEGED_READ, "Read privileged bridge status and enrolled state", "Read Shizuku bridge status (including server uid/mode) and enrolled-target state (package enabled state, permission grants, app-op modes, role holders, allowlisted setting values) through the allowlisted Shizuku facade. Reads are enrolment-gated per target and the bridge must be owner-enabled on the phone. No privileged write is included; writes need explicit per-operation command.privileged* selector grants, target enrolment, caps and, for destructive operations, per-call phone confirmation.",
-            "dikciz_shizuku_status", "dikciz_privileged_state"),
         grant(PERMISSION_FILES_READ_V2, "Read indexed file metadata", "Read file-index status and search the metadata-only file index with dikciz_search_query/dikciz_search_read collection=files (name, path, size, modified time; never contents). Roots are owner-enrolled on the phone. Owner search collections, raw file reads and index rebuild are not included; files.read and search.read are unchanged and do not include the index.", "dikciz_file_index_status", "dikciz_search_query", "dikciz_search_read"),
         grant(PERMISSION_SENSORS_READ_V2, "Read sensors and sensor triggers", "Everything sensors.read permits, plus sensor-trigger definitions, availability and last coarsened state with dikciz_sensor_trigger_status, and authoring visual rules on the sensorTrigger event. Trigger definitions themselves are owner-authored. sensors.read is unchanged.", "dikciz_sensor_readings", "dikciz_sensor_trigger_status"),
         grant(PERMISSION_PLAYBOOKS_READ, "Read playbooks and app state machines", "List, read and validate playbook and per-app state machine definitions and read derived machine status. Definitions are executable configuration: reading them does not run, author or activate anything. Running, advancing, rollback, authoring and run records need explicit command.playbook*/command.appStateMachine* grants plus every inner action grant; activation is owner-only. No existing bundle gains playbook access.",

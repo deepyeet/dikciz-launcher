@@ -16,12 +16,3 @@
     public <init>();
 }
 
-# T7 Shizuku: the user service is instantiated by class name in
-# the shell-uid process and the AIDL stub/proxy transact by
-# descriptor; renaming either breaks the bridge. The provider is
-# named in the manifest. Keep the whole privileged surface.
--keep class org.fossify.home.dikciz.DikcizPrivilegedUserService { *; }
--keep class org.fossify.home.dikciz.IDikcizPrivilegedService { *; }
--keep class org.fossify.home.dikciz.IDikcizPrivilegedService$* { *; }
--keep class rikka.shizuku.** { *; }
--keep class moe.shizuku.** { *; }

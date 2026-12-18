@@ -1,1 +1,1 @@
-{"description":"Battery, storage and network state. Shows nothing until you tap Allow on the widget to consent it to read battery, storage and network status.","id":"device-status","span":{"columnSpan":8,"rowSpan":3},"title":"Device status","version":2}
+{"description":"Battery, storage and network at a glance. Asks before reading device status.","id":"device-status","span":{"columnSpan":8,"rowSpan":3},"title":"Device status","version":2}

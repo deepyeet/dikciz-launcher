@@ -65,7 +65,7 @@ internal object DikcizDataSurface {
     /** Projection kinds; each is its own registry cell and grant. */
     val PROJECTION_KINDS = listOf(
         "agenda", "contacts", "frecency", "notifications",
-        "device", "clock",
+        "device", "clock", "weather",
     )
 
     /** Fields version per projection kind; bump on any field change. */

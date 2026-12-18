@@ -72,10 +72,6 @@ android {
     buildFeatures {
         viewBinding = true
         buildConfig = true
-        // T7: the Shizuku user-service interface is AIDL
-        // (src/dikciz/aidl). Only the dikciz source set carries
-        // .aidl files; other flavors compile none.
-        aidl = true
     }
 
     buildTypes {
@@ -178,15 +174,6 @@ dependencies {
     add("dikcizImplementation", "com.google.mlkit:barcode-scanning:17.3.0")
     add("dikcizImplementation", "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     add("dikcizImplementation", "at.favre.lib:bcrypt:0.10.2")
-    // T7 Shizuku bridge (design §8.1): official API + provider,
-    // pinned and checksum-verified below with their transitive
-    // aidl/shared artifacts. The provider AAR declares only the
-    // API_V23 permission and V3 meta-data; the ShizukuProvider
-    // component itself is declared explicitly in the dikciz
-    // manifest and snapshot-asserted. No generic-shell surface
-    // of the API is used (see HARDENING.md).
-    add("dikcizImplementation", "dev.rikka.shizuku:api:13.1.5")
-    add("dikcizImplementation", "dev.rikka.shizuku:provider:13.1.5")
     // Embedded tsnet node AAR: a build artifact of tsnet/ (see
     // scripts/build-tsnet-aar.sh), never committed. Builds without it
     // are identical except the default-off feature reports
@@ -213,10 +200,6 @@ val dikcizSdkDependencyHashes = mapOf(
     "com.google.mlkit:barcode-scanning:17.3.0" to "64c5cf48bb94b6c54f2c785c660640a7d167aff6ad72bc2c920706dc4187b79a",
     "com.linkedin.dexmaker:dexmaker:2.28.6" to "fdb1d3632c66694ed4cd3445cd86da70286f93b55d613e30361abec6d23404ac",
     "com.jakewharton.android.repackaged:dalvik-dx:9.0.0_r3" to "b29c1c21e52ed6238cd3fed39d880a17ecf2360118604548cea8821be6801e1c",
-    "dev.rikka.shizuku:api:13.1.5" to "4def9bde498ef8626614c2fc5db9af4749c86f16f6c33e3f5658d35e70bab59b",
-    "dev.rikka.shizuku:provider:13.1.5" to "b0f18cd9812464ec171c53cac93a819fe411718a3965c311f01eb4de265381b3",
-    "dev.rikka.shizuku:aidl:13.1.5" to "33fe7191cdd69fcb66d649264f3b0c47acb2f3d6343afc05b98dbbff6f221963",
-    "dev.rikka.shizuku:shared:13.1.5" to "4659642c9339be0a26e9c65bb8648f7ad6d8f4a465f557993ccbc78802381635",
 )
 listOf("DikcizDebug", "DikcizRelease", "DikcizMinified").forEach { variant ->
     val verification = tasks.register("verify${variant}SdkDependencies") {

@@ -1632,13 +1632,14 @@ internal class DikcizAutomationControlPlane(
     private fun validateChromeSet(request: JSONObject) {
         val fields = listOf(
             KEY_DOCK_MODE, KEY_DOCK_COUNT, KEY_DOCK_HEIGHT_DP,
-            KEY_PAGE_INDICATOR_MODE, KEY_CHROME_SHORTCUTS,
+            KEY_DOCK_SHOW_LABELS, KEY_PAGE_INDICATOR_MODE,
+            KEY_CHROME_SHORTCUTS,
         )
         if (fields.none { request.has(it) }) {
             throw DikcizAutomationRequestException(
                 ERROR_VALIDATION_FAILED,
                 "chromeSet requires at least one of dockMode, dockCount, " +
-                    "dockHeightDp, pageIndicatorMode, chromeShortcuts",
+                    "dockHeightDp, dockShowLabels, pageIndicatorMode, chromeShortcuts",
             )
         }
         if (request.has(KEY_DOCK_MODE)) {
@@ -1662,6 +1663,14 @@ internal class DikcizAutomationControlPlane(
                 KEY_DOCK_HEIGHT_DP,
                 DikcizChromeConfiguration.MINIMUM_DOCK_HEIGHT_DP,
                 DikcizChromeConfiguration.MAXIMUM_DOCK_HEIGHT_DP,
+            )
+        }
+        if (request.has(KEY_DOCK_SHOW_LABELS) &&
+            request.opt(KEY_DOCK_SHOW_LABELS) !is Boolean
+        ) {
+            throw DikcizAutomationRequestException(
+                ERROR_VALIDATION_FAILED,
+                "field dockShowLabels must be a boolean",
             )
         }
         if (request.has(KEY_PAGE_INDICATOR_MODE)) {
@@ -2355,6 +2364,7 @@ internal class DikcizAutomationControlPlane(
         const val KEY_DOCK_MODE = DikcizChromeCodec.DOCK_MODE_KEY
         const val KEY_DOCK_COUNT = DikcizChromeCodec.DOCK_COUNT_KEY
         const val KEY_DOCK_HEIGHT_DP = DikcizChromeCodec.DOCK_HEIGHT_DP_KEY
+        const val KEY_DOCK_SHOW_LABELS = DikcizChromeCodec.DOCK_SHOW_LABELS_KEY
         const val KEY_PAGE_INDICATOR_MODE = DikcizChromeCodec.PAGE_INDICATOR_MODE_KEY
         const val KEY_CHROME_SHORTCUTS = DikcizChromeCodec.CHROME_SHORTCUTS_KEY
         const val KEY_PROVIDER = "provider"

@@ -101,9 +101,93 @@ internal object DikcizDataConsentPrompt {
         }
         if (response.optString(DikcizAutomationControlPlane.KEY_TYPE) !=
             DikcizAutomationControlPlane.TYPE_RESULT) return null
+        // An unavailable result is not a success: it raises the
+        // next-step card instead of clearing prompts.
+        val result = response.optJSONObject(KEY_RESULT)
+        if (result?.optString(KEY_STATE) == STATE_UNAVAILABLE) {
+            return null
+        }
         return request.optString(KEY_KIND)
             .takeIf { it in DikcizDataSurface.PROJECTION_KINDS }
     }
+
+    /** Settings surface a next-step card deep-links to. */
+    enum class NextStepTarget { DataSurface, Privileged }
+
+    /** One blocked-but-consented read the owner can unblock. */
+    data class NextStep(
+        val kind: String,
+        val reason: String,
+        val target: NextStepTarget,
+    ) {
+        val key: String get() = "$kind:$reason"
+    }
+
+    /**
+     * The next step for a consented read that returned
+     * `state:"unavailable"` for an owner-fixable reason
+     * (enrolment, Android permission, notification gate or
+     * listener), or null for anything else. The reason set is
+     * closed: a widget cannot fabricate a card, and reasons
+     * with no settings fix (offline weather, suspended grant)
+     * render in-widget only.
+     */
+    fun unavailableNextStep(
+        request: JSONObject,
+        response: JSONObject,
+    ): NextStep? {
+        if (request.optString(DikcizAutomationControlPlane.KEY_TYPE) !=
+            DikcizDataSurface.TYPE_PROJECTION
+        ) {
+            return null
+        }
+        if (response.optString(DikcizAutomationControlPlane.KEY_TYPE) !=
+            DikcizAutomationControlPlane.TYPE_RESULT) return null
+        val result = response.optJSONObject(KEY_RESULT) ?: return null
+        if (result.optString(KEY_STATE) != STATE_UNAVAILABLE) {
+            return null
+        }
+        val kind = request.optString(KEY_KIND)
+            .takeIf { it in DikcizDataSurface.PROJECTION_KINDS }
+            ?: return null
+        val reason = result.optString(KEY_REASON)
+        val target = when (reason) {
+            "enrolment_required", "permission_required" ->
+                NextStepTarget.DataSurface
+            "notification_gate_disabled",
+            "notification_listener_unavailable" ->
+                NextStepTarget.Privileged
+            else -> return null
+        }
+        return NextStep(kind, reason, target)
+    }
+
+    /** Plain-words next-step card message for one blocked read. */
+    fun nextStepMessage(step: NextStep): String = when (step.reason) {
+        "enrolment_required" -> when (step.kind) {
+            "agenda" -> "Calendar isn't turned on for widgets yet."
+            "contacts" -> "Contacts aren't turned on for widgets yet."
+            else -> "This data isn't turned on for widgets yet."
+        }
+        "permission_required" -> when (step.kind) {
+            "agenda" ->
+                "Frecency needs permission to read your calendar."
+            "contacts" ->
+                "Frecency needs permission to read your contacts."
+            else -> "Frecency needs an Android permission for this."
+        }
+        "notification_gate_disabled" ->
+            "Important notifications are turned off."
+        "notification_listener_unavailable" ->
+            "Frecency can't see notifications yet."
+        else -> "This widget needs a settings change."
+    }
+
+    fun nextStepButtonText(step: NextStep): String =
+        when (step.target) {
+            NextStepTarget.DataSurface -> "Open Data surface"
+            NextStepTarget.Privileged -> "Open Privileged settings"
+        }
 
     /** Plain-words name of the data one projection kind reads. */
     fun dataDescription(kind: String): String = when (kind) {
@@ -114,6 +198,7 @@ internal object DikcizDataConsentPrompt {
         "notifications" -> "your important notifications"
         "device" -> "battery, storage and network status"
         "clock" -> "the time and your next alarm"
+        "weather" -> "weather for a city you choose"
         else -> "this data"
     }
 
@@ -233,6 +318,8 @@ internal object DikcizDataConsentPrompt {
     internal class State {
         private val pending = LinkedHashSet<String>()
         private val dismissed = mutableSetOf<String>()
+        private val pendingNextSteps = LinkedHashMap<String, NextStep>()
+        private val dismissedNextSteps = mutableSetOf<String>()
 
         /** Record a no-consent failure; true if the UI changes. */
         fun onNoConsent(kind: String): Boolean {
@@ -243,8 +330,31 @@ internal object DikcizDataConsentPrompt {
         /** Consent granted or a read succeeded: stop prompting. */
         fun onResolved(kind: String): Boolean {
             dismissed.remove(kind)
-            return pending.remove(kind)
+            dismissedNextSteps.removeAll { it.startsWith("$kind:") }
+            val nextStepRemoved =
+                pendingNextSteps.keys.removeAll {
+                    it.startsWith("$kind:")
+                }
+            return pending.remove(kind) || nextStepRemoved
         }
+
+        /** Record a blocked read; true if the UI changes. */
+        fun onUnavailable(step: NextStep): Boolean {
+            if (step.key in dismissedNextSteps) return false
+            if (pendingNextSteps.containsKey(step.key)) return false
+            pendingNextSteps[step.key] = step
+            return true
+        }
+
+        /** Owner said "Not now" for this next step in this view. */
+        fun onNextStepDismiss(step: NextStep): Boolean {
+            dismissedNextSteps.add(step.key)
+            return pendingNextSteps.remove(step.key) != null
+        }
+
+        /** The next step the overlay should show, if any. */
+        fun currentNextStep(): NextStep? =
+            pendingNextSteps.values.firstOrNull()
 
         /** Owner said "Not now" for this kind in this view. */
         fun onDismiss(kind: String): Boolean {
@@ -464,6 +574,10 @@ internal object DikcizDataConsentPrompt {
 
     private const val MAX_DISPLAY_TITLE_CHARS = 70
     private const val KEY_KIND = "kind"
+    private const val KEY_RESULT = "result"
+    private const val KEY_STATE = "state"
+    private const val KEY_REASON = "reason"
+    private const val STATE_UNAVAILABLE = "unavailable"
     private const val ARM_WINDOW_MS = 10_000L
     // Literal ARGB (Color.argb(242, 24, 30, 42) / (90, 255, 255, 255)):
     // calling Color.argb in the object initializer breaks JVM unit

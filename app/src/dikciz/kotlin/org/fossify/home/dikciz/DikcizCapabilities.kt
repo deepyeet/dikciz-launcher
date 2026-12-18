@@ -182,16 +182,6 @@ internal object DikcizCapabilities {
             listOf("dndGet", "dndSet"),
             listOf("notificationPolicy"),
         ),
-        Feature(
-            "bridge.shizuku",
-            listOf(
-                "shizukuStatus", "privilegedState",
-                "privilegedAppState", "privilegedPermission",
-                "privilegedAppops", "privilegedRole",
-                "privilegedSetting",
-            ),
-            bridge = "shizukuGate",
-        ),
         // T6 bridges: state reflects private enablement; scoped
         // callers see a bridge feature only when they can call one
         // of its tools (fail-closed allowlist view unchanged).
@@ -309,16 +299,13 @@ internal object DikcizCapabilities {
             }
             val state = when {
                 feature.bridge in setOf(
-                    "shizukuGate", "accessibilityGate",
-                    "notificationGate",
+                    "accessibilityGate", "notificationGate",
                 ) -> {
                     // T7 gates: available only when the phone-only
                     // second gate is on and Android access is
                     // granted; disabled is the default state.
                     DikcizPrivileged.attach(context)
                     val gate = when (feature.bridge) {
-                        "shizukuGate" ->
-                            DikcizPrivileged.state().shizuku
                         "accessibilityGate" ->
                             DikcizPrivileged.state().accessibility
                         else -> DikcizPrivileged.state().notification
@@ -327,9 +314,6 @@ internal object DikcizCapabilities {
                         DikcizPrivileged.isCorrupt() -> "blocked"
                         !gate.enabled -> "disabled"
                         blockedBy.isNotEmpty() -> "blocked"
-                        feature.bridge == "shizukuGate" &&
-                            DikcizShizukuClient.status(context).state !=
-                            DikcizShizukuClient.STATE_READY -> "blocked"
                         else -> "available"
                     }
                 }
@@ -446,22 +430,6 @@ internal object DikcizCapabilities {
         result.put(
             "bridges",
             JSONObject()
-                .put(
-                    "shizuku",
-                    JSONObject()
-                        .put(
-                            "state",
-                            DikcizShizukuClient.status(context).state,
-                        )
-                        .put(
-                            "epoch",
-                            DikcizPrivileged.state().shizuku.epoch,
-                        )
-                        .put(
-                            "enrolmentCount",
-                            DikcizPrivileged.state().enrolments.size,
-                        ),
-                )
                 .put("termux", bridgeBlock(DikcizBridges.BRIDGE_TERMUX))
                 .put(
                     "tasker",

@@ -1,33 +1,44 @@
 package org.fossify.home.dikciz
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.InsetDrawable
-import android.graphics.drawable.LayerDrawable
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.View
+import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.view.ViewCompat
 import org.fossify.home.R
 
 /**
- * The native dynamic dock row: recent or frecent apps as a taskbar-style
- * strip above the bottom chrome. It is first-party UI fed directly from
- * usage access in the home activity; usage data is never handed to HTML
- * widgets or custom apps, which the command registry denies usage reads.
+ * The native dynamic dock row: recent or frecent apps as a
+ * taskbar-style strip above the bottom chrome. It is first-party
+ * UI fed directly from usage access in the home activity; usage
+ * data is never handed to HTML widgets or custom apps, which the
+ * command registry denies usage reads.
  *
- * The row hides itself when it has no entries (static mode, usage access
- * missing, or nothing resumed yet) instead of leaving an empty band.
+ * Icons sit directly on the wallpaper — no pill/circle surface
+ * behind them, only the press/focus feedback drawable. Icon size
+ * matches the frequent-apps grid (48dp at the default row
+ * height) instead of deriving from the row height. The row
+ * scrolls horizontally when entries exceed the width, so a
+ * larger dock count stays dense instead of shrinking targets.
+ * Labels are optional (chrome `dockShowLabels`, default off).
+ *
+ * The row hides itself when it has no entries (static mode,
+ * usage access missing, or nothing resumed yet) instead of
+ * leaving an empty band.
  */
 internal class DikcizDockView @JvmOverloads constructor(
     context: Context,
     attributes: AttributeSet? = null,
     defaultStyleAttribute: Int = 0,
-) : LinearLayout(context, attributes, defaultStyleAttribute) {
+) : HorizontalScrollView(context, attributes, defaultStyleAttribute) {
     internal data class Entry(
         /** Stable component identity, for render-unchanged checks. */
         val key: String,
@@ -38,16 +49,21 @@ internal class DikcizDockView @JvmOverloads constructor(
         val onLongPressed: () -> Unit,
     )
 
-    /** Buttons parallel to the last [setEntries] call, for semantic registration. */
-    var buttons: List<ImageButton> = emptyList()
+    /** Cells parallel to the last [setEntries] call, for semantic registration. */
+    var buttons: List<View> = emptyList()
         private set
 
     var entries: List<Entry> = emptyList()
         private set
 
+    private val row = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+    }
+
     /**
      * Row height in dp (chrome `dockHeightDp`). Changing it
-     * relayouts the retained buttons immediately; the next
+     * relayouts the retained cells immediately; the next
      * [setEntries] rebuilds instead of taking the
      * render-unchanged path, so icons re-decode at the new size.
      */
@@ -55,29 +71,55 @@ internal class DikcizDockView @JvmOverloads constructor(
         set(value) {
             if (field == value) return
             field = value
-            buttons.forEach { button ->
-                button.layoutParams = LayoutParams(
-                    densityPixels(buttonWidthDp(value)),
-                    densityPixels(value),
-                )
+            relayoutCells()
+        }
+
+    /** Optional text labels under icons (chrome `dockShowLabels`). */
+    var dockShowLabels: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            // Force a rebuild on the next setEntries.
+            renderedHeightDp = -1
+            if (entries.isNotEmpty()) {
+                val current = entries
+                entries = emptyList()
+                buttons = emptyList()
+                setEntries(current)
             }
-            requestLayout()
         }
 
     private var renderedHeightDp: Int = dockHeightDp
 
     init {
-        orientation = HORIZONTAL
-        gravity = Gravity.CENTER
+        isHorizontalScrollBarEnabled = false
+        isFillViewport = true
+        overScrollMode = OVER_SCROLL_NEVER
         visibility = View.GONE
+        addView(
+            row,
+            LayoutParams(
+                LayoutParams.WRAP_CONTENT,
+                LayoutParams.WRAP_CONTENT,
+            ),
+        )
+    }
+
+    private fun relayoutCells() {
+        buttons.forEach { cell ->
+            cell.layoutParams = LinearLayout.LayoutParams(
+                densityPixels(buttonWidthDp(dockHeightDp)),
+                densityPixels(dockHeightDp),
+            )
+        }
+        requestLayout()
     }
 
     fun setEntries(newEntries: List<Entry>) {
         // Home return refreshes the dock on every start. Rebuilding
-        // identical buttons (removeAllViews + new ImageButtons) made
-        // the row flash and re-layout even when nothing changed, so
-        // a render-identical refresh only rebinds callbacks onto the
-        // retained buttons.
+        // identical cells made the row flash and re-layout even
+        // when nothing changed, so a render-identical refresh only
+        // rebinds callbacks onto the retained cells.
         if (buttons.size == newEntries.size &&
             renderedHeightDp == dockHeightDp &&
             dikcizDockRenderUnchanged(
@@ -86,9 +128,9 @@ internal class DikcizDockView @JvmOverloads constructor(
             )
         ) {
             entries = newEntries
-            buttons.zip(newEntries).forEach { (button, entry) ->
-                button.setOnClickListener { entry.onSelected() }
-                button.setOnLongClickListener {
+            buttons.zip(newEntries).forEach { (cell, entry) ->
+                cell.setOnClickListener { entry.onSelected() }
+                cell.setOnLongClickListener {
                     entry.onLongPressed()
                     true
                 }
@@ -98,65 +140,73 @@ internal class DikcizDockView @JvmOverloads constructor(
         }
         entries = newEntries
         renderedHeightDp = dockHeightDp
-        removeAllViews()
+        row.removeAllViews()
         buttons = newEntries.map { entry ->
-            ImageButton(context).apply {
-                backgroundTintList = null
-                val surface = requireNotNull(context.getDrawable(R.drawable.dikciz_control_pill))
-                val feedback = requireNotNull(context.getDrawable(R.drawable.dikciz_drawer_row))
-                background = InsetDrawable(
-                    LayerDrawable(arrayOf(surface, feedback)),
-                    densityPixels(DOCK_INSET_DP),
+            val cell = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                // Press/focus feedback only; no surface behind
+                // the icon.
+                background = context.getDrawable(
+                    R.drawable.dikciz_drawer_row,
                 )
-                scaleType = ImageView.ScaleType.CENTER
-                setPadding(NO_SIZE, NO_SIZE, NO_SIZE, NO_SIZE)
                 contentDescription = entry.label
                 ViewCompat.setStateDescription(
                     this,
                     context.getString(R.string.dikciz_dock_entry_state),
                 )
-                entry.icon?.let { icon -> setImageDrawable(icon) }
+                isClickable = true
+                isLongClickable = true
                 setOnClickListener { entry.onSelected() }
                 setOnLongClickListener {
                     entry.onLongPressed()
                     true
                 }
-            }.also { button ->
-                addView(
-                    button,
-                    LayoutParams(
-                        densityPixels(buttonWidthDp(dockHeightDp)),
-                        densityPixels(dockHeightDp),
+            }
+            val iconSize = densityPixels(
+                iconSizeDp(dockHeightDp, dockShowLabels),
+            )
+            cell.addView(
+                ImageButton(context).apply {
+                    background = null
+                    backgroundTintList = null
+                    scaleType = ImageView.ScaleType.CENTER
+                    setPadding(NO_SIZE, NO_SIZE, NO_SIZE, NO_SIZE)
+                    contentDescription = entry.label
+                    isClickable = false
+                    isLongClickable = false
+                    entry.icon?.let { icon -> setImageDrawable(icon) }
+                },
+                LinearLayout.LayoutParams(iconSize, iconSize),
+            )
+            if (dockShowLabels) {
+                cell.addView(
+                    TextView(context).apply {
+                        text = entry.label
+                        textSize = LABEL_TEXT_SP
+                        setTextColor(Color.WHITE)
+                        gravity = Gravity.CENTER
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils
+                            .TruncateAt.END
+                        setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                    },
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
                     ),
                 )
             }
+            row.addView(
+                cell,
+                LinearLayout.LayoutParams(
+                    densityPixels(buttonWidthDp(dockHeightDp)),
+                    densityPixels(dockHeightDp),
+                ),
+            )
+            cell
         }
         visibility = if (newEntries.isEmpty()) View.GONE else View.VISIBLE
-    }
-
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        // Overflow-safe: at the maximum dock count the preferred
-        // width clips on a 360dp screen, so buttons shrink evenly
-        // to the measured width instead.
-        val availablePx = MeasureSpec.getSize(widthMeasureSpec) -
-            paddingLeft - paddingRight
-        if (availablePx > 0 && buttons.isNotEmpty()) {
-            val density = resources.displayMetrics.density
-            val widthDp = DikcizOverflowSizing.fitButtonWidthDp(
-                availableDp = (availablePx / density).toInt(),
-                count = buttons.size,
-                preferredDp = buttonWidthDp(dockHeightDp),
-            )
-            val widthPx = densityPixels(widthDp)
-            buttons.forEach { button ->
-                val params = button.layoutParams as LayoutParams
-                if (params.width != widthPx) {
-                    params.width = widthPx
-                    button.layoutParams = params
-                }
-            }
-        }
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     private fun renderIdentity(entry: Entry): DikcizDockRenderIdentity =
@@ -176,22 +226,30 @@ internal class DikcizDockView @JvmOverloads constructor(
     }
 
     internal companion object {
-        private const val DOCK_INSET_DP = 4
         private const val NO_SIZE = 0
-        private const val MINIMUM_BUTTON_WIDTH_DP = 48
-        private const val ICON_INSET_DP = 20
+        private const val MINIMUM_BUTTON_WIDTH_DP = 52
+        private const val LABEL_TEXT_SP = 11f
+
+        /** Frequent-apps grid icon edge; the dock matches it. */
+        const val GRID_ICON_DP = 48
 
         /**
-         * Buttons are taller than wide so the default row
-         * (64dp, 6 entries) fits a 360dp-wide screen:
-         * 6 * 56dp = 336dp. Width never drops below the 48dp
-         * minimum touch target.
+         * Cell width: icon plus breathing room, never below a
+         * comfortable touch target. Overflow scrolls instead of
+         * shrinking cells.
          */
         fun buttonWidthDp(dockHeightDp: Int): Int =
             maxOf(MINIMUM_BUTTON_WIDTH_DP, dockHeightDp * 7 / 8)
 
-        /** Icon edge for a row height: 44dp at the 64dp default. */
-        fun iconSizeDp(dockHeightDp: Int): Int =
-            (dockHeightDp - ICON_INSET_DP).coerceAtLeast(24)
+        /**
+         * Icon edge: grid-consistent 48dp at the default 64dp
+         * row, stepping down only when the row is too short (or
+         * labels take the bottom band).
+         */
+        fun iconSizeDp(dockHeightDp: Int, showLabels: Boolean = false): Int {
+            val reserved = if (showLabels) 30 else 12
+            return minOf(GRID_ICON_DP, dockHeightDp - reserved)
+                .coerceAtLeast(24)
+        }
     }
 }

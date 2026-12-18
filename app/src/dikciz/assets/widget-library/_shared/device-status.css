@@ -1,0 +1,14 @@
+/* device-status delta */
+.card{justify-content:center}
+.battery{display:flex;align-items:baseline;gap:10px}
+.battery .bolt{color:var(--accent);line-height:0}
+.battery .bolt svg{width:22px;height:22px}
+.battery.low .display{color:var(--accent-warm)}
+.bar{height:5px;border-radius:3px;background:rgba(255,255,255,.08);margin:10px 0 14px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.low .bar i{background:var(--accent-warm)}
+.figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.figures .cell{min-width:0}
+.figures .name{color:var(--muted);font-size:11.5px;font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+.figures .value{font-size:15px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.figures .value small{color:var(--muted);font-weight:500;font-size:12px}

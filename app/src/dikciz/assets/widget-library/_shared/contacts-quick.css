@@ -1,0 +1,4 @@
+/* contacts-quick delta */
+.phone{flex:0 0 auto;color:var(--muted);line-height:0}
+.phone svg{width:16px;height:16px}
+.star{color:var(--accent);font-size:12px;margin-left:5px}

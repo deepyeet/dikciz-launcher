@@ -1,10 +1,1 @@
-{
-  "version": 2,
-  "id": "most-used-apps",
-  "title": "Most used apps",
-  "description": "Android app icons ranked by seven-day foreground use with optional Usage access.",
-  "span": {
-    "columnSpan": 8,
-    "rowSpan": 3
-  }
-}
+{"version":2,"id":"most-used-apps","title":"Most used apps","description":"Your most-used apps, sized to fit the widget. Ranking uses Android app history when you allow it.","span":{"columnSpan":8,"rowSpan":3}}

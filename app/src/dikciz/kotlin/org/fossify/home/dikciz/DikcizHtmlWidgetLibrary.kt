@@ -22,55 +22,86 @@ internal class DikcizHtmlWidgetLibrary(
     private val context: Context,
     private val directory: File,
 ) {
+    /**
+     * Seed or refresh every bundled package from APK assets.
+     *
+     * Absent packages are seeded. A present package whose
+     * html/css/javascript hash is a shipped version of that
+     * package (see [DikcizBundledWidgetRefresh]) is overwritten
+     * from assets, so widget fixes in an APK upgrade actually
+     * reach the picker; the manifest is bundled metadata and
+     * refreshes with it. Owner-edited source (hash in no shipped
+     * set) is left byte-identical. Files are written atomically
+     * and only when their content differs.
+     */
     fun installBundledPackages() {
         ensureDirectory(directory, DIRECTORY_LABEL)
         BUNDLED_PACKAGE_IDS.forEach { packageID ->
             recoverInterruptedReplacement(packageID)
             val target = packageDirectory(packageID)
-            if (target.exists()) {
-                migrateLegacyMostUsedPackage(packageID, target)
+            val assetFiles = PACKAGE_FILE_NAMES.associateWith { name ->
+                context.assets.open("$ASSET_DIRECTORY/$packageID/$name")
+                    .bufferedReader(StandardCharsets.UTF_8)
+                    .use { reader -> reader.readText() }
+            }
+            if (!target.exists()) {
+                ensureDirectory(target, packageID)
+                assetFiles.forEach { (name, content) ->
+                    writeAtomicFile(File(target, name), content)
+                }
                 return@forEach
             }
-            ensureDirectory(target, packageID)
-            PACKAGE_FILE_NAMES.forEach { name ->
-                writeAtomicFile(
-                    File(target, name),
-                    context.assets.open("$ASSET_DIRECTORY/$packageID/$name")
-                        .bufferedReader(StandardCharsets.UTF_8)
-                        .use { reader -> reader.readText() },
+            // Present but unreadable is corrupt/edited, not absent:
+            // leave it alone (recoverInterruptedReplacement above
+            // already validated readable packages).
+            val existing = existingSource(target, packageID)
+                ?: return@forEach
+            val current = DikcizBundledWidgetRefresh.BundledSource(
+                packageId = packageID,
+                html = assetFiles.getValue(HTML_FILE_NAME),
+                css = assetFiles.getValue(CSS_FILE_NAME),
+                javascript = assetFiles.getValue(JAVASCRIPT_FILE_NAME),
+            )
+            if (!DikcizBundledWidgetRefresh.libraryShouldWrite(
+                    packageID,
+                    existing,
+                    current,
                 )
+            ) {
+                // Owner-edited (or unreadable) library copy: the
+                // library is the picker's stock, but an edit is
+                // still the owner's; never overwrite it.
+                return@forEach
+            }
+            assetFiles.forEach { (name, content) ->
+                val file = File(target, name)
+                val onDisk = runCatching {
+                    file.readText(StandardCharsets.UTF_8)
+                }.getOrNull()
+                if (onDisk != content) {
+                    writeAtomicFile(file, content)
+                }
             }
         }
     }
 
-    /**
-     * Signature-gated one-time refresh of the seeded most-used-apps library
-     * copy: homes seeded before the Frecency rename still hold the old
-     * footer/speech source on disk. Only a copy still carrying the old
-     * markers is overwritten from assets; afterwards the markers are gone,
-     * so this never re-runs against an owner's edited copy.
-     */
-    private fun migrateLegacyMostUsedPackage(packageID: String, target: File) {
-        if (packageID != LEGACY_MOST_USED_PACKAGE_ID) {
-            return
-        }
-        val htmlFile = File(target, HTML_FILE_NAME)
-        val scriptFile = File(target, JAVASCRIPT_FILE_NAME)
-        val html = runCatching { htmlFile.readText(StandardCharsets.UTF_8) }.getOrNull() ?: return
-        val script = runCatching { scriptFile.readText(StandardCharsets.UTF_8) }.getOrNull() ?: return
-        if (LEGACY_HTML_MARKER !in html || LEGACY_SCRIPT_MARKER !in script) {
-            return
-        }
-        PACKAGE_FILE_NAMES.forEach { name ->
-            runCatching {
-                writeAtomicFile(
-                    File(target, name),
-                    context.assets.open("$ASSET_DIRECTORY/$packageID/$name")
-                        .bufferedReader(StandardCharsets.UTF_8)
-                        .use { reader -> reader.readText() },
-                )
-            }
-        }
+    /** On-disk source of a present package, or null if unreadable. */
+    private fun existingSource(
+        target: File,
+        packageID: String,
+    ): DikcizBundledWidgetRefresh.BundledSource? {
+        fun read(name: String): String? = runCatching {
+            File(target, name).readText(StandardCharsets.UTF_8)
+        }.getOrNull()
+        val html = read(HTML_FILE_NAME) ?: return null
+        val css = read(CSS_FILE_NAME) ?: return null
+        val javascript = read(JAVASCRIPT_FILE_NAME) ?: return null
+        return DikcizBundledWidgetRefresh.BundledSource(
+            packageId = packageID,
+            html = html,
+            css = css,
+            javascript = javascript,
+        )
     }
 
     fun listPackages(): List<DikcizHtmlWidgetPackage> {
@@ -480,9 +511,6 @@ internal class DikcizHtmlWidgetLibrary(
         const val KEY_ROW_SPAN = "rowSpan"
         const val KEY_TITLE = "title"
         const val KEY_VERSION = "version"
-        const val LEGACY_HTML_MARKER = "quick-actions"
-        const val LEGACY_MOST_USED_PACKAGE_ID = "most-used-apps"
-        const val LEGACY_SCRIPT_MARKER = "speechSpeak"
         const val KEY_SPAN = "span"
         const val MANIFEST_FILE_NAME = "widget.json"
         const val MAXIMUM_DESCRIPTION_CHARACTERS = 512
@@ -515,6 +543,7 @@ internal class DikcizHtmlWidgetLibrary(
             "frecency-apps",
             "device-status",
             "clock-alarm",
+            "weather",
         )
         val MANIFEST_KEYS = setOf(
             KEY_VERSION,

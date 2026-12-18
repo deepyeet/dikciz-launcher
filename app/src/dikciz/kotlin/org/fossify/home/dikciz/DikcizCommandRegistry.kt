@@ -161,12 +161,6 @@ internal object DikcizCommandRegistry {
         "roleRequest" to listOf("role"),
         "shareInboxManage" to listOf("action"),
         // T7 privileged discriminators (design §8).
-        "privilegedState" to listOf("kind"),
-        "privilegedAppState" to listOf("action"),
-        "privilegedPermission" to listOf("action"),
-        "privilegedAppops" to listOf("op"),
-        "privilegedRole" to listOf("role"),
-        "privilegedSetting" to listOf("settingId"),
         "accessibilityGesture" to listOf("gesture"),
         "accessibilityGlobalAction" to listOf("action"),
         "mediaControl" to listOf("command"),
@@ -894,48 +888,15 @@ internal object DikcizCommandRegistry {
         cell("shareInboxManage", "action=saveNote", "BRIDGE.share", "commandShareInbox", false, false, false, false, "standard", "standard", "bridgeRun"),
         cell("intentTyped", "kind=activity", "BRIDGE.intent", "commandIntentTyped", false, false, false, false, "standard", "standard", "bridgeRun"),
         cell("intentTyped", "kind=broadcast", "BRIDGE.intent", "commandIntentTyped", false, false, false, false, "standard", "standard", "bridgeRun"),
-        // T7 privileged bridges (design §8, R4/R8/R9). Placed
+        // T7 privileged surfaces (design §8, R4/R9). Placed
         // content is denied everywhere except the narrow
         // notificationsImportant projection, whose handler
         // additionally requires the calling widget address to be
         // owner-enrolled in private state. Privileged admin is
         // owner-only with an inert script bucket; the pipeline
-        // additionally refuses scoped tokens outright. Shizuku
-        // writes are never safe-mode; status/state reads are
-        // safe-mode reads (enrolment and the bridge gate still
-        // apply in the handler).
+        // additionally refuses scoped tokens outright.
         cell("privilegedGet", "", "PRIVILEGED.admin", "commandPrivilegedAdmin", false, false, true, true, "standard", "standard", "privilegedWrite"),
         cell("privilegedUpdate", "", "PRIVILEGED.admin", "commandPrivilegedAdmin", false, false, true, false, "standard", "standard", "privilegedWrite"),
-        cell("shizukuStatus", "", "PRIVILEGED.read", "commandPrivileged", false, false, true, true, "standard", "standard", "dataRead"),
-        cell("privilegedState", "kind=package", "PRIVILEGED.read", "commandPrivileged", false, false, true, true, "standard", "standard", "dataRead"),
-        cell("privilegedState", "kind=permission", "PRIVILEGED.read", "commandPrivileged", false, false, true, true, "standard", "standard", "dataRead"),
-        cell("privilegedState", "kind=appops", "PRIVILEGED.read", "commandPrivileged", false, false, true, true, "standard", "standard", "dataRead"),
-        cell("privilegedState", "kind=role", "PRIVILEGED.read", "commandPrivileged", false, false, true, true, "standard", "standard", "dataRead"),
-        cell("privilegedState", "kind=setting", "PRIVILEGED.read", "commandPrivileged", false, false, true, true, "standard", "standard", "dataRead"),
-        cell("privilegedAppState", "action=disable", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedAppState", "action=enable", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedAppState", "action=forceStop", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedAppState", "action=clearData", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedPermission", "action=grant", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedPermission", "action=revoke", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedAppops", "op=runInBackground", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedAppops", "op=runAnyInBackground", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedAppops", "op=wakeLock", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedAppops", "op=postNotification", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedAppops", "op=pictureInPicture", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedAppops", "op=startForeground", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedRole", "role=home", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedRole", "role=sms", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedRole", "role=browser", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedRole", "role=dialer", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedRole", "role=assistant", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedSetting", "settingId=headsUpNotificationsEnabled", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedSetting", "settingId=windowAnimationScale", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedSetting", "settingId=transitionAnimationScale", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedSetting", "settingId=animatorDurationScale", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedSetting", "settingId=stayOnWhilePluggedIn", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedSetting", "settingId=wifiScanAlwaysEnabled", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("privilegedSetting", "settingId=immersiveModeConfirmations", "PRIVILEGED.write", "commandPrivileged", false, false, false, false, "standard", "standard", "privilegedWrite"),
         cell("accessibilityGesture", "gesture=tap", "UI_CONTROL.gesture", "commandAccessibilityGesture", false, false, false, false, "standard", "standard", "inputInjection"),
         cell("accessibilityGesture", "gesture=hold", "UI_CONTROL.gesture", "commandAccessibilityGesture", false, false, false, false, "standard", "standard", "inputInjection"),
         cell("accessibilityGesture", "gesture=doubleTap", "UI_CONTROL.gesture", "commandAccessibilityGesture", false, false, false, false, "standard", "standard", "inputInjection"),
@@ -969,6 +930,7 @@ internal object DikcizCommandRegistry {
         cell("dataProjection", "kind=notifications", "DATA_READ.projectionNotifications", "commandDataRead.projectionNotifications", true, false, false, true, "standard", "standard", "dataRead"),
         cell("dataProjection", "kind=device", "DATA_READ.projectionDevice", "commandDataRead.projectionDevice", true, false, true, true, "standard", "standard", "dataRead"),
         cell("dataProjection", "kind=clock", "DATA_READ.projectionClock", "commandDataRead.projectionClock", true, false, true, true, "standard", "standard", "dataRead"),
+        cell("dataProjection", "kind=weather", "DATA_READ.projectionWeather", "commandDataRead.projectionWeather", true, false, true, true, "standard", "standard", "dataRead"),
         cell("fileIndexStatus", "", "DATA_READ.filesIndex", "commandDataRead.filesIndex", false, false, true, true, "standard", "standard", "dataSurface"),
         cell("fileIndexRebuild", "", "DATA_WRITE.filesIndex", "commandDataWrite.filesIndex", false, false, false, false, "standard", "standard", "dataSurface"),
         cell("sensorTriggerStatus", "", "DATA_READ.sensorTriggers", "commandDataRead.sensorTriggers", false, false, true, true, "standard", "standard", "dataSurface"),

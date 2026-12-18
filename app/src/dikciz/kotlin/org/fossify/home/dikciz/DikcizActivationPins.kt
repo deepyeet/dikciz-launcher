@@ -63,269 +63,109 @@ internal object DikcizActivationPins {
         // T8 consented data widgets (grandfathered as bundled;
         // data access still needs per-widget consent).
         "agenda", "contacts-quick", "frecency-apps",
-        "device-status", "clock-alarm",
+        "device-status", "clock-alarm", "weather",
     )
     /**
      * SHA-256 of html + NUL + css + NUL + javascript (UTF-8) for
      * every bundled widget-library package version ever shipped,
-     * grouped by package. See the drift note above.
+     * grouped by package id. The grouping is load-bearing: seeded
+     * library copies and placed widgets whose source hash is in
+     * their package set are refreshed from APK assets on upgrade
+     * (owner-edited source, whose hash is in no set, is never
+     * overwritten), and the flat union keeps activation
+     * grandfathering working. See the drift note above.
      */
-    internal val BUNDLED_SOURCE_HASHES = setOf(
-        // app-launcher
-        "6582434bf9dd587a7dc09f23182acde8c493cfd110e1094724c2a1d4c88c2590",
-        "d0f1e87bb8df16648413ba18cea11f77534ca22309e7ad37464fe25a4e9b9e8d",
-        // home-dashboard
-        "30158b8c84006d9b4749462871dd6f651c81f7c9691a64311726b9cfbcd5f8d6",
-        "40b66f768b359c9ed8ebde7ff1a27be1c689b199d242337d84bdfbe4f83bdd73",
-        "4785de480725250c0b257fb4865ba5839da65996ffb165112e8f37785ae1dc69",
-        // most-used-apps
-        "0221528efbcd93647cb733382bc46ba9dd4cd2b933caff6bfc27cbd70b6ced50",
-        "25c97d71fc10bdb1108d5bca77076358904ac9fc79ba79961bea238f140d23c3",
-        "6f3775d74263ef71eb2ea00ad8c048b8374d54454907be57cf7f71e0f0283451",
-        "97d735b31b44fbc48264d565795e950332fed011013e23b7168aee996b9b09cd",
-        "b01318407c699aaf161a86e0b42aa75899cddfd67cd056497057c01b01d7bd82",
-        // command-deck
-        "93523061067c7ae206bba52f63e0f81e1f4f499cfe7b15a727f1726628a999ec",
-        "9cc92bb015d6cf1130022a9691af67561d0f1456350cd3e8f3d595963fba2ea4",
-        // quick-apps
-        "7434a5fcb01a78b8b8c4da9e907386a2fc544db5c1ef1dae37f66ec09dcc9755",
-        "846514efcff62eae9ffae54e5aaec1d3934633426895ed98f4f9334a9eb924bf",
-        "f340686a19dcd7f76eab1959455d3849a9ebd71a0c56dc6341bd4cf7aad1af0c",
-        // quick-note
-        "746bf064d7b480c049faeb923424fcaec14d5f225797e682406581d3b4a8b588",
-        // brightness
-        "0b15424d39f7217cfe578f9a9ec98cca1222f9a7b5fd55cdc3ef3ac3fe0181ea",
-        "93541e76d2e9c05a40488678bf9656ba743122741e82f0a7e3f2642ba285f436",
-        // lock-screen
-        "ace9643c41c4e55dc70ae89fd96477eef147b0769fca0c627d17962114505732",
-        "e86e89d2dccde84339e0dab47c2b1da92dc38cbd4393066c7e235ee3ec1503bd",
-        // notifications-important
-        "958eab89b09048828e01c6ce755b907ce8bd1239d8fb1fde7cee0773195d9543",
-        "b350d666671568e8954709bb2d7fb954c837a12d0ec51f1799964d39117e61e2",
-        // agenda
-        "2b91abfaca0f9af4deec2fed2c22dea196651aad6b72e9f0e1b3b609f8d4e0b9",
-        "4a5821220d4411c560355ae3cfd7807dad0a53e2590155fd4e5f578499767a18",
-        "4ed9ad49908434d8a9b6dee52ed47591743e910a927a0fdd0ceb66e799e803d8",
-        "dce573bd08eee6e1c2072e7e89bc8d75cfeb7bd20dfe033a17c89b7288bbbe54",
-        // contacts-quick
-        "0b36d353e503c07e81281c0f6d23edf7cf451f53dea6b622fa4fb6307bc1ba66",
-        "4feb5bbdef0a189d4fae1789e647cf15753f1924baa69a7f9ceef3d5654095b3",
-        // frecency-apps
-        "21b4d63559ae227de12185a1e1afbe249fde410b00fc9518f0d5e9525aaf049f",
-        "2a97dc647dce5e35ad5034224a6382012f46c02c93d72c4357d420f797b04709",
-        "b7cb250aaacf8cb1ccdb4ce1df4780ad71a08f171d3e9db096e23d22036913aa",
-        // device-status
-        "299696586c886c4950f55c3edab214b70771deb730f10edfd92d0bd93446d546",
-        "517b6b46568e811cabdfbb9c4547063f3885688ef588b0d7557fa7184d026c91",
-        "94795a03a67154ef72405b78b85d07f3b837b6d92c2049e0fca3287c38f92a32",
-        "c1744a61aed10a41940aac057a8dc2c87b964be79e22134bd711ea6461cb571a",
-        "f7a7adf123c89c0990f6dede55c69dc7c021fdfa56e3c67629392ce905e5a8f3",
-        // clock-alarm
-        "49d196ad4b6e94e3c09bc4b28c10a8f02ddce4e46f77d4c837eb721c792c9799",
-        "56197878b55545400e0339787dc0ac21d7795ffa1e91ce579eda4e0078df7f2c",
-        "c2c867c3e3dad2b052258409d6783010bea82aff5a5b0e4b3f9ad92c97f5c48c",
-        // agenda (0.51.0 title/grid)
-        "f689969684352fc082a78f8dce2a50729e4b30fea80684655446b8e6bf58ebfb",
-        // app-launcher (0.51.0 title/grid)
-        "15f229c1ad58efb6e1dc0957a05274e54fc40825edefb5f7a4831b8354f64681",
-        // brightness (0.51.0 title/grid)
-        "afd4e01759467442a7ca3a6f8022e3ffbb2b5986d2f5439fa43dd9738f73aed7",
-        // clock-alarm (0.51.0 title/grid)
-        "e21339922bd97cfce2f0370eeb8fd6355d2732f9123f9420aef261cc99b6a6fb",
-        // clock-alarm (0.51.0 timeZone)
-        "1bacbe5ddc1bc0ff99a566cb4eeede0ba592bccb68a4e9687cab5224e806710c",
-        // contacts-quick (0.51.0 title/grid)
-        "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
-        // device-status (0.51.0 title/grid)
-        "0714eb6e36d43fdd1fc68ca952c6834d76bc890259ab78d9e7c6c8c6edc18933",
-        // frecency-apps (0.51.0 title/grid)
-        "81b01aacd76c9bde986d924842b5a5b285f6920c552e41f618a73ec6f9857260",
-        // home-dashboard (0.51.0 title/grid)
-        "d38d42e076e415ddb09d98a0323e6a732f7d04a2e552b6d5406c90b2751facd9",
-        // lock-screen (0.51.0 title/grid)
-        "a0662517bcfb7f4a5d3a5b9ff921c374a78a68ebd8ca3c80110cefce357b7355",
-        // most-used-apps (0.51.0 title/grid)
-        "d3e14544d476655620049c4bb4ba7c843d70795053963e7a10be2f3506409acd",
-        // notifications-important (0.51.0 title/grid)
-        "cfa13b5bb358346265882fe5c69709ab759edcd885e27857a41a9abd3ac77253",
-        // quick-apps (0.51.0 title/grid)
-        "f3dd7d204cc7d853b783afd6c72795cd4903ee7b52bfd45636ed6e1f88efef87",
-        // quick-note (0.51.0 title/grid)
-        "8e8912b375cf3e6cf69cdb2191a29593bd4ba0263a2df083d4d0ec60dc6e4208",
-    )
-    private const val VERSION = 2
-    private const val LEGACY_VERSION = 1
-
-    fun scriptKey(scriptId: String) = "script:$scriptId"
-    fun playbookKey(playbookId: String) = "playbook:$playbookId"
-    fun appStateMachineKey(machineId: String) =
-        "appStateMachine:$machineId"
-    fun widgetKey(widgetId: String) = "widget:$widgetId"
-    fun customAppKey(appId: String) = "customApp:$appId"
-
-    /** One pinnable unit: whole-unit hash plus per-component hashes. */
-    internal data class Unit(
-        val key: String,
-        val hash: String,
-        val components: Map<String, String>,
-    )
-
-    /** A present-but-inactive unit, for owner review before activation. */
-    internal data class InactiveUnit(
-        val key: String,
-        val kind: String,
-        val id: String,
-        /** "new" (never pinned) or "changed" (pin exists, hash differs). */
-        val change: String,
-        /** Component names whose hash differs from the pin; empty for new. */
-        val changedComponents: List<String>,
-        val currentHash: String,
-        val pinnedHash: String?,
-    ) {
-        fun toJson(): JSONObject = JSONObject()
-            .put("unit", key)
-            .put("kind", kind)
-            .put("id", id)
-            .put("change", change)
-            .put("changedComponents", JSONArray(changedComponents))
-            .put("currentHash", currentHash)
-            .put("pinnedHash", pinnedHash ?: JSONObject.NULL)
-    }
-
-    private fun unit(key: String, components: Map<String, Any?>): Unit {
-        val componentHashes = components.mapValues { (_, value) ->
-            hash(JSONObject().put("value", value ?: JSONObject.NULL))
-        }
-        val whole = JSONObject()
-        components.forEach { (name, value) -> whole.put(name, value ?: JSONObject.NULL) }
-        return Unit(key, hash(whole), componentHashes)
-    }
-
-    /**
-     * T9: a playbook / app-state-machine definition document as one
-     * pinnable unit. The whole canonical document is the unit, so
-     * any field change (states, transitions, actions, gates,
-     * inputs) deactivates it until owner re-activation.
-     */
-    fun documentUnit(key: String, document: JSONObject): Unit =
-        unit(key, linkedMapOf("document" to document))
-
-    fun isUnitActive(context: Context, unit: Unit): Boolean =
-        pins(context)[unit.key]?.hash == unit.hash
-
-    /**
-     * TOCTOU guard for reviewed activation: keys in [units]
-     * whose current hash differs from the hash the owner
-     * reviewed in [expectedHashes] (a missing entry counts as
-     * changed). Activation refuses the whole request when this
-     * is non-empty, so content swapped between review and
-     * activation is never pinned unreviewed.
-     */
-    fun changedSinceReview(
-        units: Collection<Unit>,
-        expectedHashes: Map<String, String>,
-    ): List<String> = units
-        .filter { expectedHashes[it.key] != it.hash }
-        .map(Unit::key)
-        .sorted()
-
-    /** Explicit owner deactivation: remove pins for exactly [keys]. */
-    @Synchronized
-    fun deactivate(
-        context: Context,
-        actor: DikcizActor?,
-        keys: Collection<String>,
-    ): List<String> {
-        if (!DikcizActorContext.mayActivate(actor) || keys.isEmpty()) {
-            return emptyList()
-        }
-        val merged = pins(context).toMutableMap()
-        val removed = keys.filter { merged.remove(it) != null }
-        if (removed.isEmpty()) return keys.sorted()
-        val file = storeFile(context)
-        val parent = file.parentFile ?: return emptyList()
-        if (!parent.exists() && !parent.mkdirs()) return emptyList()
-        val pinsJson = JSONObject()
-        merged.forEach { (key, pin) ->
-            pinsJson.put(
-                key,
-                JSONObject().put("hash", pin.hash)
-                    .put("components", JSONObject(pin.components as Map<*, *>)),
-            )
-        }
-        val document = JSONObject().put("version", VERSION)
-            .put("pins", pinsJson)
-        val atomicFile = AtomicFile(file)
-        var output: FileOutputStream? = null
-        return try {
-            output = atomicFile.startWrite()
-            output.write(document.toString(2).toByteArray(StandardCharsets.UTF_8))
-            output.fd.sync()
-            atomicFile.finishWrite(output)
-            // A pin change can arm or disarm accessibility demand
-            // (script/widget/machine deliverability); re-resolve.
-            DikcizAccessibilityDemandCoordinator.syncAsync(context)
-            keys.sorted()
-        } catch (_: Exception) {
-            output?.let(atomicFile::failWrite)
-            emptyList()
-        }
-    }
-
-    fun scriptUnit(configuration: HomeConfiguration, scriptId: String): Unit? {
-        val script = configuration.scripts.firstOrNull { it.id == scriptId } ?: return null
-        val automation = configuration.automation.scripts.firstOrNull { it.scriptID == scriptId }
-        val policy = automation?.let { configuration.automation.policy(it.policyID) }
-        val rule = configuration.rootNamespaces.optJSONObject("automationRules")?.optJSONObject(scriptId)
-        return unit(
-            scriptKey(scriptId),
-            linkedMapOf(
-                "source" to script.source,
-                "language" to script.language.persistedValue,
-                "apiVersion" to script.apiVersion,
-                "scriptEnabled" to script.enabled,
-                "automationEnabled" to (automation?.enabled ?: false),
-                "policy" to policy?.let {
-                    JSONObject()
-                        .put("id", it.id)
-                        .put("enabled", it.enabled)
-                        .put("capabilities", JSONArray(it.capabilities.map { cap -> cap.persistedValue }.sorted()))
-                        .put("actions", JSONArray(it.actions.map { cap -> cap.persistedValue }.sorted()))
-                        .put("mediaSessionPackages", JSONArray(it.mediaSessionPackages.sorted()))
-                        .put("notificationActionPackages", JSONArray(it.notificationActionPackages.sorted()))
-                },
-                "subscriptions" to JSONArray(automation?.subscriptions.orEmpty().map(::subscriptionJson)),
-                "rule" to rule,
-            ),
-        )
-    }
-
-    fun widgetUnit(widget: HomeWidget): Unit? = when (widget) {
-        is HtmlHomeWidget -> unit(
-            widgetKey(widget.id),
-            linkedMapOf(
-                "html" to widget.html,
-                "css" to widget.css,
-                "javascript" to widget.javascript,
-                "enabled" to widget.enabled,
-                "subscriptions" to JSONArray(widget.eventSubscriptions.map(::subscriptionJson)),
-            ),
-        )
-        is ScriptDashboardHomeWidget -> unit(
-            widgetKey(widget.id),
-            linkedMapOf("dashboard" to widget.id, "enabled" to widget.enabled),
-        )
-        else -> null
-    }
-
-    fun customAppUnit(app: DikcizCustomApp): Unit = unit(
-        customAppKey(app.id),
-        linkedMapOf(
-            "manifest" to app.manifest,
-            "html" to app.html,
-            "css" to app.css,
-            "javascript" to app.javascript,
-            "source" to app.source,
+    internal val BUNDLED_SOURCE_HASHES_BY_PACKAGE: Map<String, Set<String>> = mapOf(
+        "app-launcher" to setOf(
+            "15f229c1ad58efb6e1dc0957a05274e54fc40825edefb5f7a4831b8354f64681",
+            "6582434bf9dd587a7dc09f23182acde8c493cfd110e1094724c2a1d4c88c2590",
+            "d0f1e87bb8df16648413ba18cea11f77534ca22309e7ad37464fe25a4e9b9e8d",
+        ),
+        "home-dashboard" to setOf(
+            "30158b8c84006d9b4749462871dd6f651c81f7c9691a64311726b9cfbcd5f8d6",
+            "40b66f768b359c9ed8ebde7ff1a27be1c689b199d242337d84bdfbe4f83bdd73",
+            "4785de480725250c0b257fb4865ba5839da65996ffb165112e8f37785ae1dc69",
+            "d38d42e076e415ddb09d98a0323e6a732f7d04a2e552b6d5406c90b2751facd9",
+        ),
+        "most-used-apps" to setOf(
+            "0221528efbcd93647cb733382bc46ba9dd4cd2b933caff6bfc27cbd70b6ced50",
+            "25c97d71fc10bdb1108d5bca77076358904ac9fc79ba79961bea238f140d23c3",
+            "6f3775d74263ef71eb2ea00ad8c048b8374d54454907be57cf7f71e0f0283451",
+            "87f2b62b555cfc98033cbf0eb487cc1ddbd37c1efdf4178ee54d59790a6039f7",
+            "97d735b31b44fbc48264d565795e950332fed011013e23b7168aee996b9b09cd",
+            "b01318407c699aaf161a86e0b42aa75899cddfd67cd056497057c01b01d7bd82",
+            "d3e14544d476655620049c4bb4ba7c843d70795053963e7a10be2f3506409acd",
+        ),
+        "command-deck" to setOf(
+            "93523061067c7ae206bba52f63e0f81e1f4f499cfe7b15a727f1726628a999ec",
+            "9cc92bb015d6cf1130022a9691af67561d0f1456350cd3e8f3d595963fba2ea4",
+        ),
+        "quick-apps" to setOf(
+            "7434a5fcb01a78b8b8c4da9e907386a2fc544db5c1ef1dae37f66ec09dcc9755",
+            "846514efcff62eae9ffae54e5aaec1d3934633426895ed98f4f9334a9eb924bf",
+            "f340686a19dcd7f76eab1959455d3849a9ebd71a0c56dc6341bd4cf7aad1af0c",
+            "f3dd7d204cc7d853b783afd6c72795cd4903ee7b52bfd45636ed6e1f88efef87",
+        ),
+        "quick-note" to setOf(
+            "746bf064d7b480c049faeb923424fcaec14d5f225797e682406581d3b4a8b588",
+            "8e8912b375cf3e6cf69cdb2191a29593bd4ba0263a2df083d4d0ec60dc6e4208",
+        ),
+        "brightness" to setOf(
+            "0b15424d39f7217cfe578f9a9ec98cca1222f9a7b5fd55cdc3ef3ac3fe0181ea",
+            "93541e76d2e9c05a40488678bf9656ba743122741e82f0a7e3f2642ba285f436",
+            "afd4e01759467442a7ca3a6f8022e3ffbb2b5986d2f5439fa43dd9738f73aed7",
+        ),
+        "lock-screen" to setOf(
+            "a0662517bcfb7f4a5d3a5b9ff921c374a78a68ebd8ca3c80110cefce357b7355",
+            "ace9643c41c4e55dc70ae89fd96477eef147b0769fca0c627d17962114505732",
+            "e86e89d2dccde84339e0dab47c2b1da92dc38cbd4393066c7e235ee3ec1503bd",
+        ),
+        "notifications-important" to setOf(
+            "958eab89b09048828e01c6ce755b907ce8bd1239d8fb1fde7cee0773195d9543",
+            "b350d666671568e8954709bb2d7fb954c837a12d0ec51f1799964d39117e61e2",
+            "c14432fdef21ad2af0e6aeead6c64e6b4fdd72e7eceea14571c679111ded85f8",
+            "cfa13b5bb358346265882fe5c69709ab759edcd885e27857a41a9abd3ac77253",
+        ),
+        "agenda" to setOf(
+            "13f7f557a3e615267da8bf72e974a6e8c6dd816ee0228a7b37b557535975f2b3",
+            "2b91abfaca0f9af4deec2fed2c22dea196651aad6b72e9f0e1b3b609f8d4e0b9",
+            "4a5821220d4411c560355ae3cfd7807dad0a53e2590155fd4e5f578499767a18",
+            "4ed9ad49908434d8a9b6dee52ed47591743e910a927a0fdd0ceb66e799e803d8",
+            "dce573bd08eee6e1c2072e7e89bc8d75cfeb7bd20dfe033a17c89b7288bbbe54",
+            "f689969684352fc082a78f8dce2a50729e4b30fea80684655446b8e6bf58ebfb",
+        ),
+        "contacts-quick" to setOf(
+            "0b36d353e503c07e81281c0f6d23edf7cf451f53dea6b622fa4fb6307bc1ba66",
+            "4feb5bbdef0a189d4fae1789e647cf15753f1924baa69a7f9ceef3d5654095b3",
+            "a6c40457076d8513fd8a24777cd3859bab9904586daf8b98c25d3b52568e4479",
+            "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
+        ),
+        "frecency-apps" to setOf(
+            "21b4d63559ae227de12185a1e1afbe249fde410b00fc9518f0d5e9525aaf049f",
+            "2a97dc647dce5e35ad5034224a6382012f46c02c93d72c4357d420f797b04709",
+            "64275e294a33c046edd1d21b59cee9721a889f0d2db1d2d87694b66ccf3df913",
+            "81b01aacd76c9bde986d924842b5a5b285f6920c552e41f618a73ec6f9857260",
+            "b7cb250aaacf8cb1ccdb4ce1df4780ad71a08f171d3e9db096e23d22036913aa",
+        ),
+        "device-status" to setOf(
+            "0714eb6e36d43fdd1fc68ca952c6834d76bc890259ab78d9e7c6c8c6edc18933",
+            "299696586c886c4950f55c3edab214b70771deb730f10edfd92d0bd93446d546",
+            "517b6b46568e811cabdfbb9c4547063f3885688ef588b0d7557fa7184d026c91",
+            "94795a03a67154ef72405b78b85d07f3b837b6d92c2049e0fca3287c38f92a32",
+            "a79768e3046683fb5d48d1571b0aa507ebc23eac8dddeb6478ea73b8d36049eb",
+            "c1744a61aed10a41940aac057a8dc2c87b964be79e22134bd711ea6461cb571a",
+            "f7a7adf123c89c0990f6dede55c69dc7c021fdfa56e3c67629392ce905e5a8f3",
+        ),
+        "clock-alarm" to setOf(
+            "1bacbe5ddc1bc0ff99a566cb4eeede0ba592bccb68a4e9687cab5224e806710c",
+            "311a9b7e81cd8dc0e0eacebdc42d58d24f4bd19b2ac47906e255f45f8bfe612b",
+            "49d196ad4b6e94e3c09bc4b28c10a8f02ddce4e46f77d4c837eb721c792c9799",
+            "56197878b55545400e0339787dc0ac21d7795ffa1e91ce579eda4e0078df7f2c",
+            "c2c867c3e3dad2b052258409d6783010bea82aff5a5b0e4b3f9ad92c97f5c48c",
+            "e21339922bd97cfce2f0370eeb8fd6355d2732f9123f9420aef261cc99b6a6fb",
+        ),
+        "weather" to setOf(
+            "f608309afdabfc03d0c52136dcdef2244ce9b1cb5204d7f9c9e68e53281d4efb",
         ),
     )
 

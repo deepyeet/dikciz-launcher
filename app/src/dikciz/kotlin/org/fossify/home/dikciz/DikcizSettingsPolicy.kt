@@ -21,9 +21,9 @@ import org.json.JSONObject
  *
  * Phone-only (enrolment) rows, exhaustive: bridge enablement /
  * Tasker inbound enablement / Tasker secret rotation, privileged
- * gates (Shizuku/root/accessibility/notification) and target
- * enrolments, data-surface domain enrolments / widget consents /
- * file-index enablement+roots, confirmation approvals, dormant
+ * gates (accessibility/notification), data-surface domain
+ * enrolments / widget consents / file-index enablement+roots,
+ * dormant
  * reaffirmation and corrupt-state resets in every domain, policy
  * confirmation, unenrolled tsnet enable. Owner password, listen
  * address and tsnet enrolment/auth-key have no command at all
@@ -31,7 +31,7 @@ import org.json.JSONObject
  *
  * Admin (sensitive, owner-only, non-delegable) rows: everything
  * else in these patches, including policy emergencyDisabled,
- * privileged caps/notification policy, bridge allowlists and
+ * privileged notification policy, bridge allowlists and
  * plugin-mapping revocation, lifecycle destinations/passphrase/
  * schedule/heartbeat, data-surface limits/sensor triggers.
  * `policyUpdate` deliberately has no fieldClass fragmentation: the
@@ -222,10 +222,7 @@ internal object DikcizSettingsPolicy {
 
     // ---- privileged ---------------------------------------------------
 
-    private val PRIVILEGED_GATE_KEYS = setOf("shizuku", "accessibility", "notification")
-    private val PRIVILEGED_CAPS_KEYS = setOf(
-        "clearDataPerDay", "disablePerDay", "permissionGrantPerDay", "writesPerHour",
-    )
+    private val PRIVILEGED_GATE_KEYS = setOf("accessibility", "notification")
     private val PRIVILEGED_NOTIFICATION_POLICY_KEYS = setOf(
         "defaultMode", "apps", "replyAllowedApps", "actionAllowedApps",
         "mediaAllowedApps", "importantWidgetAddresses",
@@ -256,27 +253,6 @@ internal object DikcizSettingsPolicy {
                         result = enrolment(result)
                     }
                 }
-                "rootServerAllowed" -> {
-                    if (patch.opt(key) !is Boolean) return FieldClass.Unknown
-                    result = enrolment(result)
-                }
-                "enrolments" -> {
-                    val enrolments = patch.optJSONArray(key) ?: return FieldClass.Unknown
-                    if (!arrayObjectsHaveOnlyKeys(
-                            enrolments,
-                            setOf("packageName", "operationClass", "subTarget"),
-                        )
-                    ) {
-                        return FieldClass.Unknown
-                    }
-                    result = enrolment(result)
-                }
-                "caps" -> {
-                    val section = patch.optJSONObject(key) ?: return FieldClass.Unknown
-                    if (section.keys().asSequence().any { it !in PRIVILEGED_CAPS_KEYS }) {
-                        return FieldClass.Unknown
-                    }
-                }
                 "notificationPolicy" -> {
                     val section = patch.optJSONObject(key) ?: return FieldClass.Unknown
                     if (section.keys().asSequence()
@@ -288,13 +264,6 @@ internal object DikcizSettingsPolicy {
                 "reaffirmHolders" -> {
                     val holders = patch.optJSONArray(key) ?: return FieldClass.Unknown
                     if (holders.length() > 0) result = enrolment(result)
-                }
-                "confirmations" -> {
-                    val section = patch.optJSONObject(key) ?: return FieldClass.Unknown
-                    if (section.keys().asSequence().any { it !in setOf("approve", "deny") }) {
-                        return FieldClass.Unknown
-                    }
-                    result = enrolment(result)
                 }
                 else -> return FieldClass.Unknown
             }

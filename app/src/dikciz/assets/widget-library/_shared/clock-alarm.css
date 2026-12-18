@@ -1,0 +1,8 @@
+/* clock-alarm delta */
+.card{justify-content:center}
+.alarm{color:var(--muted);font-size:12.5px;margin-top:8px;display:flex;align-items:center;gap:6px}
+.alarm svg{width:15px;height:15px;color:var(--accent)}
+.alarm.none svg{color:var(--muted)}
+.wide .layout{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.wide .side{text-align:right}
+.wide .alarm{justify-content:flex-end}

@@ -1,10 +1,1 @@
-{
-  "version": 2,
-  "id": "lock-screen",
-  "title": "Lock screen",
-  "description": "Calls Frecency's direct native device-lock action.",
-  "span": {
-    "columnSpan": 4,
-    "rowSpan": 2
-  }
-}
+{"version":2,"id":"lock-screen","title":"Lock screen","description":"Tap to lock the screen.","span":{"columnSpan":4,"rowSpan":2}}

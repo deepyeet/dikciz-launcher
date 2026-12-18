@@ -298,6 +298,17 @@ internal data class DikcizGestureContext(
     /** Bottom chrome row specifically (not the page-indicator rails). */
     val startOnBottomChrome: Boolean = false,
     val startOnWidget: Boolean = false,
+    /**
+     * Touch started on a bundled widget that declared a vertical
+     * scroll region (agenda list). Vertical drags scroll the
+     * widget while it can scroll that way; horizontal drags and
+     * edge-strip drags still page.
+     */
+    val startOnScrollableWidget: Boolean = false,
+    val widgetCanScrollUp: Boolean = false,
+    val widgetCanScrollDown: Boolean = false,
+    /** Within the widget's left/right edge strip: always pages. */
+    val startInWidgetEdgeStrip: Boolean = false,
     val startInBottomZone: Boolean = false,
     /** A visible page exists in the direction paging would move. */
     val hasPageToLeft: Boolean = false,
@@ -386,7 +397,11 @@ internal object DikcizGesturePrecedence {
      *    wins over mappings with `edgeOnly` (the default); an
      *    explicit `edgeOnly: false` mapping is the owner's
      *    deliberate takeover of that swipe from paging.
-     * 5. No neighbour that way: the mapping fires on empty space.
+     * 5. Scrollable bundled widget (agenda): a vertical swipe
+     *    the widget can still scroll is the widget's, before
+     *    paging; at the scroll edge the same swipe pages.
+     *    Horizontal swipes and edge-strip starts always page.
+     * 6. No neighbour that way: the mapping fires on empty space.
      *    Widgets still own their touches, except the bottom-zone
      *    swipe-up. The drawer mapping is the one exception to
      *    canvas firing: swipe-up opens the drawer only from the
@@ -429,6 +444,21 @@ internal object DikcizGesturePrecedence {
                 DikcizGestureDecision.Fire(mapping.action)
             } else {
                 DikcizGestureDecision.Ignore("chrome")
+            }
+        }
+        // Scrollable widget: vertical drags belong to the widget
+        // while it can scroll that way (nested-scroll handoff:
+        // at the edge, paging below takes the same swipe).
+        if (context.startOnScrollableWidget &&
+            !context.startInWidgetEdgeStrip
+        ) {
+            val widgetScrolls = when (gesture) {
+                DikcizGesture.SwipeUp -> context.widgetCanScrollDown
+                DikcizGesture.SwipeDown -> context.widgetCanScrollUp
+                else -> false
+            }
+            if (widgetScrolls) {
+                return DikcizGestureDecision.Ignore("widget_scroll")
             }
         }
         // Canvas paging: a swipe toward an existing neighbour page

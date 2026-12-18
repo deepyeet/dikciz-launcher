@@ -57,7 +57,7 @@ internal object DikcizUndoCommands {
         ),
         DikcizNativeCommands.Definition(
             TYPE_UNDO_LIST, "dikciz_undo_list",
-            "List undo journal entries (metadata only, never documents), including privileged-domain (Shizuku facade) entries. Non-owners see only their own entries; " +
+            "List undo journal entries (metadata only, never documents). Non-owners see only their own entries; " +
                 "the owner sees all. Includes per-partition evicted counts so lost history is visible. " +
                 "Explicit command.undoList grant only.",
             mapOf(
@@ -70,8 +70,7 @@ internal object DikcizUndoCommands {
             TYPE_UNDO_PREVIEW, "dikciz_undo_preview",
             "Preview restoring one undo entry: structural config diff from current to the pre-image, " +
                 "appliesCleanly/diverged, and the partial-scope notes (runtime state, provider bindings, assets " +
-                "and activations are not restored). Privileged-domain entries preview through the Shizuku gate " +
-                "and enrolment checks and report mayApply. Explicit command.undoPreview grant only.",
+                "and activations are not restored). Explicit command.undoPreview grant only.",
             mapOf("undoId" to text(36), "includeSource" to bool()),
             setOf("undoId"),
         ),
@@ -80,9 +79,7 @@ internal object DikcizUndoCommands {
             "Apply one undo entry. Requires confirm=true and expectedCurrentRevision (mandatory CAS: the " +
                 "structural revision you previewed against). The undo is itself journaled, so it can be undone. " +
                 "Restoring scripts/automation/unknown namespaces requires owner or config authority. Restored " +
-                "units stay inactive unless already pinned. Privileged-domain entries restore through the " +
-                "forward operation's gate, enrolment, selector, policy, confirmation and cap checks and are " +
-                "refused in safe mode. Explicit command.undoApply grant only.",
+                "units stay inactive unless already pinned. Explicit command.undoApply grant only.",
             mapOf(
                 "undoId" to text(36),
                 "confirm" to bool(),
@@ -290,16 +287,6 @@ internal object DikcizUndoCommands {
     private fun undoList(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject {
         val journal = journal(context)
         var entries = journal.entries().filter { visible(it, actor) }
-        // T7: privileged-domain entries (private state, never in
-        // the config journal) merge into the same list with the
-        // same actor visibility.
-        DikcizPrivileged.attach(context)
-        var privileged = DikcizPrivileged.state().undoEntries.filter {
-            isOwner(actor) || it.actorLabel == actor?.effective?.label
-        }
-        request.optString("actor").takeIf { it.isNotEmpty() }?.let { filter ->
-            privileged = privileged.filter { it.actorLabel == filter }
-        }
         request.optString("actor").takeIf { it.isNotEmpty() }?.let { filter ->
             // The actor filter can only narrow the caller's visible set.
             entries = entries.filter { it.actorLabel == filter }
@@ -309,8 +296,7 @@ internal object DikcizUndoCommands {
         val evicted = journal.evictedCounts().filterKeys { partition ->
             isOwner(actor) || partition == partitionOf(actor)
         }
-        val merged = (entries.map { it.at to it.toJson() } +
-            privileged.map { it.at to it.metadataJson() })
+        val merged = entries.map { it.at to it.toJson() }
             .sortedByDescending { it.first }
         return JSONObject()
             .put(
@@ -339,73 +325,7 @@ internal object DikcizUndoCommands {
         ),
     )
 
-    private fun privilegedEntry(
-        context: Context,
-        undoId: String,
-        actor: DikcizActor?,
-    ): DikcizPrivileged.UndoEntry? {
-        DikcizPrivileged.attach(context)
-        val entry = DikcizPrivileged.undoEntry(undoId) ?: return null
-        return if (isOwner(actor) ||
-            entry.actorLabel == actor?.effective?.label
-        ) {
-            entry
-        } else {
-            null
-        }
-    }
-
     private fun undoPreview(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject {
-        privilegedEntry(context, request.getString("undoId"), actor)
-            ?.let { entry ->
-                // Preview is a privileged state read: gate,
-                // dormant suspension and enrolment apply exactly
-                // as for privilegedState, so a retained entry
-                // cannot be used to probe live state after the
-                // gate closes or the target is unenrolled.
-                DikcizPrivileged.requireShizuku(actor)
-                val forward = DikcizPrivilegedExecution
-                    .undoForwardRequest(entry)
-                if (forward != null) {
-                    DikcizPrivilegedExecution
-                        .requireUndoForwardTarget(entry, forward)
-                }
-                val live = DikcizPrivilegedExecution
-                    .liveState(context, entry)
-                val currentRevision = live?.let { entry.revisionOf(it) }
-                return JSONObject()
-                    .put("undoId", entry.undoId)
-                    .put("entry", entry.metadataJson())
-                    .put("domain", "privileged")
-                    .put(
-                        "currentRevision",
-                        currentRevision ?: JSONObject.NULL,
-                    )
-                    .put(
-                        "appliesCleanly",
-                        currentRevision ==
-                            entry.revisionOf(entry.after),
-                    )
-                    .put(
-                        "diverged",
-                        currentRevision !=
-                            entry.revisionOf(entry.after),
-                    )
-                    .put(
-                        "mayApply",
-                        forward != null &&
-                            DikcizRuntimeState.safeMode != true &&
-                            (isOwner(actor) ||
-                                entry.actorLabel ==
-                                actor?.effective?.label) &&
-                            actor?.effective?.let { effective ->
-                                DikcizActorPipeline.allowsCommand(
-                                    effective, entry.operation, forward,
-                                )
-                            } == true,
-                    )
-                    .put("scopeNotes", scopeNotes())
-            }
         val entry = entryOrNotFound(context, request.getString("undoId"), actor)
         val current = currentDocument(context)
         val preimage = journal(context).preimage(entry)
@@ -437,29 +357,6 @@ internal object DikcizUndoCommands {
     }
 
     private fun undoApply(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject {
-        privilegedEntry(context, request.getString("undoId"), actor)
-            ?.let { entry ->
-                // Privileged undo authority: owner, or the entry's
-                // own actor. The forward operation's selector
-                // grant and policy are rechecked inside applyUndo
-                // on the synthesised forward request (a null-request
-                // probe here could not see the action/package
-                // selectors); enrolment, confirmation and caps
-                // likewise run there.
-                val ownEntry =
-                    entry.actorLabel == actor?.effective?.label
-                if (!isOwner(actor) && !ownEntry) {
-                    throw DikcizAutomationRequestException(
-                        "undo_privilege_denied",
-                        "Privileged undo requires the owner or the " +
-                            "entry's own actor",
-                    )
-                }
-                return DikcizPrivilegedExecution.applyUndo(
-                    context, entry, actor,
-                    request.getString("expectedCurrentRevision"),
-                )
-            }
         val entry = entryOrNotFound(context, request.getString("undoId"), actor)
         if (entry.state !in setOf(
                 DikcizUndoJournal.STATE_COMMITTED, DikcizUndoJournal.STATE_RECOVERED,

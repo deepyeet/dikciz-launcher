@@ -38,6 +38,7 @@ internal class DikcizHtmlWidgetView(
     private val onContentHeightChanged: (Int) -> Unit,
     private val onLongClick: () -> Unit,
     private val onRendererGone: () -> Unit,
+    private val onOpenSettings: (DikcizDataConsentPrompt.NextStepTarget) -> Unit = {},
 ) : FrameLayout(context) {
     private val webView = WebView(context)
 
@@ -83,6 +84,28 @@ internal class DikcizHtmlWidgetView(
                     widgetContext.opt(FIELD_APP_ID) !is String
             }
     private val consentState = DikcizDataConsentPrompt.State()
+
+    /**
+     * Vertical scroll-region declaration from widget JavaScript
+     * (`scrollRegion` host command), honoured only for
+     * bundled-shipped source in v1: owner-authored widgets keep
+     * today's paging behaviour. The home gesture detector reads
+     * this through the activity's gesture context.
+     */
+    data class ScrollDeclaration(
+        val canScrollUp: Boolean,
+        val canScrollDown: Boolean,
+    )
+
+    @Volatile
+    var scrollDeclaration: ScrollDeclaration? = null
+        private set
+
+    private val isBundledSource: Boolean by lazy {
+        DikcizActivationPins.bundledSourceHash(
+            widget.html, widget.css, widget.javascript,
+        ) in DikcizActivationPins.BUNDLED_SOURCE_HASHES
+    }
     private var consentOverlay: View? = null
     private var consentOverlayKind: String? = null
     private var consentDialog: AlertDialog? = null
@@ -302,7 +325,8 @@ internal class DikcizHtmlWidgetView(
         commandBridge = DikcizWebCommandBridge(
             widget.id,
             { request ->
-                val reply = executeCommand(request)
+                val reply = interceptScrollRegion(request)
+                    ?: executeCommand(request)
                 observeDataProjection(request, reply.response)
                 reply
             },
@@ -354,17 +378,31 @@ internal class DikcizHtmlWidgetView(
         if (consentAddress == null) return
         val refused = DikcizDataConsentPrompt
             .noConsentKind(request, response)
-        val succeeded = if (refused == null) {
+        val nextStep = if (refused == null) {
+            DikcizDataConsentPrompt
+                .unavailableNextStep(request, response)
+        } else {
+            null
+        }
+        val succeeded = if (refused == null && nextStep == null) {
             DikcizDataConsentPrompt.successKind(request, response)
         } else {
             null
         }
-        if (refused == null && succeeded == null) return
+        if (refused == null && nextStep == null &&
+            succeeded == null
+        ) {
+            return
+        }
         post {
             if (isReleased) return@post
             when {
                 refused != null ->
                     if (consentState.onNoConsent(refused)) {
+                        refreshConsentOverlay()
+                    }
+                nextStep != null ->
+                    if (consentState.onUnavailable(nextStep)) {
                         refreshConsentOverlay()
                     }
                 succeeded != null ->
@@ -375,62 +413,101 @@ internal class DikcizHtmlWidgetView(
         }
     }
 
-    /** Render the consent overlay for the current pending kind. */
+    /**
+     * Render the prompt overlay: a pending consent Allow card
+     * first, otherwise the next-step card for a consented but
+     * blocked read (enrolment/permission/gate), whose button
+     * deep-links the settings surface that fixes it. Same-card
+     * re-renders keep the arming clock untouched.
+     */
     private fun refreshConsentOverlay() {
         val address = consentAddress ?: return
         val kind = consentState.current()
-        if (kind == null) {
+        val nextStep = if (kind == null) {
+            consentState.currentNextStep()
+        } else {
+            null
+        }
+        val overlayKey = kind?.let { "consent:$it" }
+            ?: nextStep?.let { "next:${it.key}" }
+        if (overlayKey == null) {
             consentOverlay?.let(::removeView)
             consentOverlay = null
             consentOverlayKind = null
             return
         }
-        // Same kind already showing (periodic refresh failed
-        // again): keep the card and its arming clock untouched.
-        if (kind == consentOverlayKind && consentOverlay != null) {
+        if (overlayKey == consentOverlayKind &&
+            consentOverlay != null
+        ) {
             return
         }
         val activity = context as? Activity ?: return
         if (activity.isFinishing || activity.isDestroyed) return
         consentOverlay?.let(::removeView)
-        val request = DikcizDataConsentPrompt.Request(
-            kind = kind,
-            widgetAddress = address,
-            widgetTitle = widget.title,
-        )
         val margin = (CONSENT_OVERLAY_MARGIN_DP *
             context.resources.displayMetrics.density).toInt()
-        val overlay = DikcizDataConsentPrompt.createOverlay(
-            context = context,
-            request = request,
-            shownAtUptimeMilliseconds = SystemClock.uptimeMillis(),
-            onAllow = {
-                if (!isReleased &&
-                    !activity.isFinishing && !activity.isDestroyed
-                ) {
-                    consentDialog?.dismiss()
-                    consentDialog =
-                        DikcizDataConsentPrompt.showConfirmation(
-                            activity,
-                            request,
-                        ) {
-                            // Consented: clear this kind, show
-                            // any next pending kind, and reload
-                            // so the widget reads its data now.
-                            consentState.onResolved(kind)
-                            refreshConsentOverlay()
-                            if (!isReleased) loadWidget()
-                        }
-                }
-            },
-            onDismiss = {
-                consentState.onDismiss(kind)
-                refreshConsentOverlay()
-            },
-            onLongClick = onLongClick,
-        )
+        val overlay = if (kind != null) {
+            val request = DikcizDataConsentPrompt.Request(
+                kind = kind,
+                widgetAddress = address,
+                widgetTitle = widget.title,
+            )
+            DikcizDataConsentPrompt.createOverlay(
+                context = context,
+                request = request,
+                shownAtUptimeMilliseconds =
+                    SystemClock.uptimeMillis(),
+                onAllow = {
+                    if (!isReleased &&
+                        !activity.isFinishing &&
+                        !activity.isDestroyed
+                    ) {
+                        consentDialog?.dismiss()
+                        consentDialog =
+                            DikcizDataConsentPrompt
+                                .showConfirmation(activity, request) {
+                                    // Consented: clear this kind,
+                                    // show any next prompt, and
+                                    // reload so the widget reads
+                                    // its data now.
+                                    consentState.onResolved(kind)
+                                    refreshConsentOverlay()
+                                    if (!isReleased) loadWidget()
+                                }
+                    }
+                },
+                onDismiss = {
+                    consentState.onDismiss(kind)
+                    refreshConsentOverlay()
+                },
+                onLongClick = onLongClick,
+            )
+        } else {
+            val step = nextStep!!
+            DikcizDataConsentPrompt.createPromptCard(
+                context = context,
+                message = DikcizDataConsentPrompt
+                    .nextStepMessage(step),
+                primaryText = DikcizDataConsentPrompt
+                    .nextStepButtonText(step),
+                primaryDescription = DikcizDataConsentPrompt
+                    .nextStepButtonText(step),
+                shownAtUptimeMilliseconds =
+                    SystemClock.uptimeMillis(),
+                onPrimary = {
+                    consentState.onNextStepDismiss(step)
+                    refreshConsentOverlay()
+                    onOpenSettings(step.target)
+                },
+                onDismiss = {
+                    consentState.onNextStepDismiss(step)
+                    refreshConsentOverlay()
+                },
+                onLongClick = onLongClick,
+            )
+        }
         consentOverlay = overlay
-        consentOverlayKind = kind
+        consentOverlayKind = overlayKey
         addView(
             overlay,
             LayoutParams(
@@ -439,6 +516,56 @@ internal class DikcizHtmlWidgetView(
                 Gravity.BOTTOM,
             ).apply { setMargins(margin, margin, margin, margin) },
         )
+    }
+
+    /**
+     * Host-protocol `scrollRegion` declaration: widget JS reports
+     * whether its vertical list can still scroll each way. This
+     * never reaches the command registry (no grant, no audit
+     * entry, no data); it only steers touch precedence, and only
+     * for bundled-shipped source. Malformed declarations are
+     * ignored with a plain failure reply.
+     */
+    private fun interceptScrollRegion(
+        request: JSONObject,
+    ): DikcizLocalCommands.Reply? {
+        if (request.optString(DikcizAutomationControlPlane.KEY_TYPE) !=
+            COMMAND_SCROLL_REGION
+        ) {
+            return null
+        }
+        val requestID =
+            request.opt(DikcizAutomationControlPlane.KEY_REQUEST_ID)
+        val axis = request.optString("axis")
+        val canUp = request.opt("canScrollUp") as? Boolean
+        val canDown = request.opt("canScrollDown") as? Boolean
+        if (axis != "vertical" || canUp == null || canDown == null) {
+            return DikcizLocalCommands.failure(
+                requestID,
+                DikcizAutomationControlPlane.ERROR_VALIDATION_FAILED,
+                "scrollRegion needs axis=vertical and boolean " +
+                    "canScrollUp/canScrollDown",
+            )
+        }
+        if (isBundledSource) {
+            scrollDeclaration = ScrollDeclaration(canUp, canDown)
+        }
+        val response = JSONObject()
+            .put(
+                DikcizAutomationControlPlane.KEY_TYPE,
+                DikcizAutomationControlPlane.TYPE_RESULT,
+            )
+            .put(
+                DikcizAutomationControlPlane.KEY_REQUEST_ID,
+                requestID ?: JSONObject.NULL,
+            )
+            .put(
+                DikcizAutomationControlPlane.KEY_RESULT,
+                JSONObject().put("declared", isBundledSource),
+            )
+        return DikcizLocalCommands.Reply(
+            response, COMMAND_SCROLL_REGION,
+        ) {}
     }
 
     fun requestContentHeight(): Boolean {
@@ -628,6 +755,7 @@ internal class DikcizHtmlWidgetView(
         const val CHARSET = "UTF-8"
         const val CONSENT_OVERLAY_MARGIN_DP = 12
         const val CONTENT_HEIGHT_MESSAGE_TYPE = "htmlContentHeight"
+        const val COMMAND_SCROLL_REGION = "scrollRegion"
         const val CONTENT_HEIGHT_REQUEST_JAVASCRIPT = "window.dikciz?.fitContent?.()"
         const val EMPTY_DOCUMENT_BYTES = 0
         const val EVENT_CONSOLE = "html_widget_console"

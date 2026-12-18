@@ -1,10 +1,1 @@
-{
-  "version": 2,
-  "id": "quick-note",
-  "title": "Quick note",
-  "description": "Ready-made quick note HTML widget.",
-  "span": {
-    "columnSpan": 4,
-    "rowSpan": 2
-  }
-}
+{"version":2,"id":"quick-note","title":"Quick note","description":"A note that stays on your home screen.","span":{"columnSpan":4,"rowSpan":2}}

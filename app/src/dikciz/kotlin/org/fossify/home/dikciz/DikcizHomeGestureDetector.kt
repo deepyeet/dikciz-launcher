@@ -47,6 +47,11 @@ internal class DikcizHomeGestureDetector(
     private var hasClaimedGesture = false
     private var sawSecondPointer = false
     private var startContext: DikcizGestureContext? = null
+    // Yielded to a scrollable widget at touch slop; paging may
+    // still claim the drag once the widget reaches its scroll
+    // edge and the finger travels a further trigger distance.
+    private var yieldedToWidgetScroll = false
+    private var scrollEdgeAnchorY: Float? = null
 
     private var lastTapUpTimeMilliseconds = 0L
     private var lastTapX = NO_COORDINATE
@@ -112,6 +117,22 @@ internal class DikcizHomeGestureDetector(
         val verticalDistance = event.rawY - initialY
         if (maxOf(abs(horizontalDistance), abs(verticalDistance)) > touchSlop) {
             handler.removeCallbacks(longPressRunnable)
+            // Axis-dominant vertical drag on a scrollable widget:
+            // yield at slop, not at the 64dp trigger, so the
+            // widget scroll is never fought or cancelled late.
+            val context = startContext
+            if (!sawSecondPointer && context != null &&
+                context.startOnScrollableWidget &&
+                !context.startInWidgetEdgeStrip &&
+                abs(verticalDistance) > abs(horizontalDistance) &&
+                ((verticalDistance < 0 && context.widgetCanScrollDown) ||
+                    (verticalDistance > 0 && context.widgetCanScrollUp))
+            ) {
+                yieldedToWidgetScroll = true
+            }
+        }
+        if (yieldedToWidgetScroll) {
+            return continueWidgetScrollHandoff(event, verticalDistance)
         }
         if (abs(horizontalDistance) < triggerDistancePixels &&
             abs(verticalDistance) < triggerDistancePixels
@@ -133,6 +154,43 @@ internal class DikcizHomeGestureDetector(
         } else {
             if (horizontalDistance < 0) DikcizGesture.SwipeLeft else DikcizGesture.SwipeRight
         }
+        return fireIfAllowed(gesture)
+    }
+
+    /**
+     * After yielding to a widget scroll, watch for the nested-
+     * scroll handoff: once the widget reports it cannot scroll
+     * further in the drag direction, a further trigger distance
+     * pages. The declaration is re-read from the live context;
+     * direction reversal back into scrollable range re-yields.
+     */
+    private fun continueWidgetScrollHandoff(
+        event: MotionEvent,
+        verticalDistance: Float,
+    ): Boolean {
+        val live = gestureContext(initialX, initialY)
+        startContext = live
+        val canStillScroll = when {
+            verticalDistance < 0 -> live.widgetCanScrollDown
+            verticalDistance > 0 -> live.widgetCanScrollUp
+            else -> true
+        }
+        if (canStillScroll) {
+            scrollEdgeAnchorY = null
+            return false
+        }
+        val anchor = scrollEdgeAnchorY ?: event.rawY.also {
+            scrollEdgeAnchorY = it
+        }
+        if (abs(event.rawY - anchor) < triggerDistancePixels) {
+            return false
+        }
+        val gesture = if (verticalDistance < 0) {
+            DikcizGesture.SwipeUp
+        } else {
+            DikcizGesture.SwipeDown
+        }
+        yieldedToWidgetScroll = false
         return fireIfAllowed(gesture)
     }
 
@@ -196,6 +254,8 @@ internal class DikcizHomeGestureDetector(
         hasClaimedGesture = false
         sawSecondPointer = false
         startContext = null
+        yieldedToWidgetScroll = false
+        scrollEdgeAnchorY = null
     }
 
     private fun densityPixels(context: Context, valueDP: Int): Int {

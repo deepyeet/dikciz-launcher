@@ -125,7 +125,7 @@ internal class HomeConfigStore(
             )
         }
 
-        val configuration = migrateLegacyMostUsedWidget(loadConfigurationTree())
+        val configuration = refreshBundledPlacedWidgets(loadConfigurationTree())
         if (serializeConfiguration(configuration).toByteArray(StandardCharsets.UTF_8).size >
             configuration.limits.maxConfigBytes
         ) {
@@ -146,60 +146,53 @@ internal class HomeConfigStore(
     }
 
     /**
-     * One-time, signature-gated migration for homes seeded before the Frecency
-     * rename. A pristine starter is already replaced wholesale by
-     * [reconcileBundledStarter], but a customised home keeps its placed
-     * most-used-apps copy, including the old footer with flash/speech
-     * actions. Only a widget still carrying both old-seed markers is
-     * replaced with the bundled source; title, cell, state and subscriptions
-     * are preserved. After replacement the markers are gone, so this is
-     * idempotent and never touches a widget the owner has rewritten without
-     * those markers.
+     * Bundled placed-widget refresh on every load (widgets
+     * redesign §3.3): a placed copy whose source is an older
+     * shipped bundled version is replaced with the current APK
+     * asset source, preserving address, cell, title, showTitle,
+     * state and subscriptions; owner-edited source is untouched.
+     * Idempotent and cheap, so no version gate or migration flag.
+     *
+     * Consent carry-over runs before the config save: the
+     * migration is regenerated on every load while the config
+     * still holds the old source, so a crash between the two
+     * writes self-heals next load instead of stranding the
+     * consent on a hash no widget has. A consent-store failure
+     * never blocks loading the home; the Allow card is the
+     * fallback. If the config save fails, the old configuration
+     * is kept in memory and on disk (no half-refreshed home).
      */
-    private fun migrateLegacyMostUsedWidget(
+    private fun refreshBundledPlacedWidgets(
         configuration: HomeConfiguration,
     ): HomeConfiguration {
-        val hasLegacyWidget = configuration.pages.any { page ->
-            page.widgets.filterIsInstance<HtmlHomeWidget>().any { widget ->
-                LEGACY_MOST_USED_HTML_MARKER in widget.html &&
-                    LEGACY_MOST_USED_SCRIPT_MARKER in widget.javascript
-            }
-        }
-        if (!hasLegacyWidget) {
+        val result = DikcizBundledWidgetRefresh.refreshPlaced(
+            configuration,
+            DikcizBundledWidgetRefresh.currentAssetSources(context),
+        )
+        if (!result.changed) {
             return configuration
         }
-        val html = readBundledAsset(LEGACY_MOST_USED_HTML_ASSET) ?: return configuration
-        val css = readBundledAsset(LEGACY_MOST_USED_CSS_ASSET) ?: return configuration
-        val javascript = readBundledAsset(LEGACY_MOST_USED_SCRIPT_ASSET) ?: return configuration
-        val migrated = configuration.copy(
-            pages = configuration.pages.map { page ->
-                page.copy(
-                    widgets = page.widgets.map { widget ->
-                        if (widget is HtmlHomeWidget &&
-                            LEGACY_MOST_USED_HTML_MARKER in widget.html &&
-                            LEGACY_MOST_USED_SCRIPT_MARKER in widget.javascript
-                        ) {
-                            widget.copy(html = html, css = css, javascript = javascript)
-                        } else {
-                            widget
-                        }
-                    },
+        runCatching {
+            DikcizDataSurface.attach(context)
+            DikcizDataSurface.transactUpdate(null) { state ->
+                DikcizBundledWidgetRefresh.migrateConsents(
+                    state,
+                    result.migrations,
                 )
-            },
-        )
-        save(
-            migrated,
-            DikcizUndoContext.system("legacyWidgetMigration", skipJournalReason = "migration"),
-        )
-        return migrated
-    }
-
-    private fun readBundledAsset(path: String): String? = try {
-        context.assets.open(path).bufferedReader(StandardCharsets.UTF_8).use { reader ->
-            reader.readText()
+            }
         }
-    } catch (_: java.io.IOException) {
-        null
+        return try {
+            save(
+                result.configuration,
+                DikcizUndoContext.system(
+                    "bundledWidgetRefresh",
+                    skipJournalReason = "migration",
+                ),
+            )
+            result.configuration
+        } catch (_: HomeConfigException) {
+            configuration
+        }
     }
 
     fun parseHtmlEventSubscriptions(
@@ -3722,11 +3715,6 @@ internal class HomeConfigStore(
         const val LOGS_DIRECTORY_NAME = "logs"
         const val THEMES_DIRECTORY_NAME = "themes"
         const val WIDGET_LIBRARY_DIRECTORY_NAME = "widget-library"
-        const val LEGACY_MOST_USED_HTML_MARKER = "quick-actions"
-        const val LEGACY_MOST_USED_SCRIPT_MARKER = "speechSpeak"
-        const val LEGACY_MOST_USED_HTML_ASSET = "widget-library/most-used-apps/index.html"
-        const val LEGACY_MOST_USED_CSS_ASSET = "widget-library/most-used-apps/style.css"
-        const val LEGACY_MOST_USED_SCRIPT_ASSET = "widget-library/most-used-apps/script.js"
 
         private const val API_VERSION_KEY = "apiVersion"
         private const val APP_WIDGET_TYPE = "app"

@@ -1,10 +1,1 @@
-{
-  "version": 2,
-  "id": "command-deck",
-  "title": "Clock and search",
-  "description": "Ready-made clock and search HTML widget.",
-  "span": {
-    "columnSpan": 4,
-    "rowSpan": 2
-  }
-}
+{"version":2,"id":"command-deck","title":"Clock and search","description":"Clock and app search in one card.","span":{"columnSpan":4,"rowSpan":2}}

@@ -1,6 +1,14 @@
 <main class="card">
-<div id="big" class="big">—</div>
+<div id="battery" class="battery">
+<div id="big" class="display">—</div>
+<span id="bolt" class="bolt" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5z"/></svg></span>
+</div>
 <p id="charge" class="sub"></p>
-<ul id="items" aria-label="Device status"></ul>
+<div class="bar" aria-hidden="true"><i id="bar-fill" style="width:0%"></i></div>
+<div class="figures">
+<div class="cell"><div class="name">Storage</div><div id="storage" class="value">—</div></div>
+<div class="cell"><div class="name">Network</div><div id="network" class="value">—</div></div>
+<div class="cell" id="power-cell"><div class="name">Power save</div><div id="power" class="value">—</div></div>
+</div>
 <p id="status" class="status" role="status"></p>
 </main>

@@ -1,1 +1,1 @@
-{"description":"Current time and next alarm. Shows nothing until you tap Allow on the widget to consent it to read the time and your next alarm.","id":"clock-alarm","span":{"columnSpan":8,"rowSpan":3},"title":"Clock and alarm","version":2}
+{"description":"The time, date and your next alarm. Asks before reading them.","id":"clock-alarm","span":{"columnSpan":8,"rowSpan":3},"title":"Clock and alarm","version":2}

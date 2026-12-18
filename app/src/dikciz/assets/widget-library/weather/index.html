@@ -1,0 +1,32 @@
+<main class="card">
+<div id="config" class="config" hidden>
+<label for="city">Weather for which city?</label>
+<div class="row">
+<input id="city" type="text" autocomplete="off" placeholder="City name">
+<button id="save" type="button">Show</button>
+</div>
+<div class="units" role="group" aria-label="Units">
+<button id="units-f" type="button" aria-pressed="true">°F</button>
+<button id="units-c" type="button" aria-pressed="false">°C</button>
+</div>
+</div>
+<div id="body" hidden>
+<button id="place" class="place" type="button" aria-label="Change city"></button>
+<div class="now">
+<span id="glyph" class="glyph" aria-hidden="true"></span>
+<div>
+<div id="temp" class="display">—</div>
+<div id="condition" class="condition"></div>
+<div id="meta" class="meta"></div>
+</div>
+</div>
+<div id="hourly" class="hourly" aria-label="Next hours"></div>
+<ul id="daily" class="daily" aria-label="Next days"></ul>
+<p id="attribution" class="attribution"></p>
+</div>
+<div id="empty" class="empty" hidden>
+<div class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="8" cy="8" r="3.5"/><path d="M10 20h8a4 4 0 0 0 .5-7.97A5.5 5.5 0 0 0 8 13.5 3.5 3.5 0 0 0 10 20z"/></svg></div>
+<p id="empty-title" class="headline"></p>
+<p id="empty-hint" class="hint"></p>
+</div>
+</main>

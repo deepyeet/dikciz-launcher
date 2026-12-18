@@ -1,0 +1,5 @@
+/* notifications-important delta */
+.rows li{align-items:flex-start}
+.rows .detail{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.app-name{color:var(--accent-warm);font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.when{flex:0 0 auto;color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}

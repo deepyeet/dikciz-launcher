@@ -1,1 +1,1 @@
-{"description":"Next calendar events (title, time, location only). Shows nothing until you tap Allow on the widget to consent it to read your calendar events, enrol calendar reading and grant READ_CALENDAR in Data surface settings.","id":"agenda","span":{"columnSpan":8,"rowSpan":3},"title":"Agenda","version":2}
+{"description":"Your next calendar events. Asks before reading your calendar; shows title, time and place only.","id":"agenda","span":{"columnSpan":8,"rowSpan":3},"title":"Agenda","version":2}

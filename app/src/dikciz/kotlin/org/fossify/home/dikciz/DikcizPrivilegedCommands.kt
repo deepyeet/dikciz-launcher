@@ -5,14 +5,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Privileged bridge commands (design §8, R4/R8/R9; tranche T7).
- * Administration (privilegedGet/Update) is owner-only and every
- * mutation is a phone-only owner-UI act: enablement, enrolment,
- * root-server opt-in, caps, notification policy, confirmation
- * approval and dormant-holder reaffirmation cannot be done by an
- * owner token, job or script. The Shizuku facade is allowlisted
- * only — no generic shell — with dimensional target enrolment,
- * destructive caps, per-call phone confirmation and CAS undo.
+ * Privileged surface commands (design §8, R4/R9; tranche T7).
+ * Administration (privilegedGet/Update) is owner-only: gate
+ * enablement, dormant-holder reaffirmation and reset are
+ * phone-only owner-UI acts; the notification policy is sensitive
+ * admin. Accessibility gestures/global actions and the
+ * notification/media surfaces execute in
+ * [DikcizPrivilegedExecution].
  */
 internal object DikcizPrivilegedCommands {
     private fun text(maximum: Int, description: String? = null): JSONObject =
@@ -31,25 +30,22 @@ internal object DikcizPrivilegedCommands {
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(
             DikcizPrivileged.TYPE_GET, "dikciz_privileged_get",
-            "Read privileged bridge state: Shizuku/accessibility/notification gates and epochs, " +
-                "dormant-holder suspension, target enrolments, destructive caps and usage, pending " +
-                "phone confirmations, and the per-app notification policy with migration proposals. " +
+            "Read privileged surface state: accessibility/notification gates and epochs, " +
+                "dormant-holder suspension, and the per-app notification policy with migration proposals. " +
                 "Owner-only and non-delegable: explicit command.privilegedGet grants are inert. " +
                 "Works in safe mode.",
             emptyMap(), readOnly = true,
         ),
         DikcizNativeCommands.Definition(
             DikcizPrivileged.TYPE_UPDATE, "dikciz_privileged_update",
-            "Update privileged bridge state. Owner-only. Gate enablement, target enrolment, root-server opt-in, " +
-                "confirmation approval, dormant-holder reaffirmation and reset are phone-only enrolment acts " +
-                "refused for owner tokens and jobs; caps and notification policy are sensitive admin " +
-                "(owner token allowed). patch fields: reset, shizuku{enabled}, " +
-                "rootServerAllowed, enrolments[{packageName,operationClass,subTarget}], " +
-                "caps{clearDataPerDay,disablePerDay,permissionGrantPerDay,writesPerHour}, " +
+            "Update privileged surface state. Owner-only. Gate enablement, " +
+                "dormant-holder reaffirmation and reset are phone-only enrolment acts " +
+                "refused for owner tokens and jobs; notification policy is sensitive admin " +
+                "(owner token allowed). patch fields: reset, " +
                 "accessibility{enabled}, notification{enabled}, notificationPolicy{defaultMode," +
                 "apps,replyAllowedApps,actionAllowedApps,mediaAllowedApps," +
-                "importantWidgetAddresses}, reaffirmHolders (feature:holder ids), " +
-                "confirmations{approve,deny}. Optional expectedRevision CAS from privilegedGet. " +
+                "importantWidgetAddresses}, reaffirmHolders (feature:holder ids). " +
+                "Optional expectedRevision CAS from privilegedGet. " +
                 "Enabling a gate bumps its dormant-grant epoch: pre-existing scoped/script " +
                 "holders are suspended until reaffirmed on the phone.",
             mapOf(
@@ -58,115 +54,6 @@ internal object DikcizPrivilegedCommands {
                 "fieldClass" to text(16, "Optional claim: admin or enrolment. Derived server-side from patch keys; a mismatched claim is denied. Absent is accepted for admin patches only."),
             ),
             setOf("patch"), readOnly = false,
-        ),
-        DikcizNativeCommands.Definition(
-            DikcizPrivileged.TYPE_SHIZUKU_STATUS, "dikciz_shizuku_status",
-            "Read Shizuku bridge status: not_installed, not_running, permission_required, ready, " +
-                "disabled_by_owner, version_unsupported or root_server_refused, with server " +
-                "uid/mode for owner and privileged.read holders. Shizuku is never auto-started; " +
-                "not running after a reboot is normal. Needs privileged.read or the explicit " +
-                "command.shizukuStatus grant. Works in safe mode.",
-            emptyMap(), readOnly = true,
-        ),
-        DikcizNativeCommands.Definition(
-            DikcizPrivileged.TYPE_STATE, "dikciz_privileged_state",
-            "Read enrolled-target state through the Shizuku facade: package enabled state, " +
-                "permission grant, app-op mode, role holders or an allowlisted setting value. " +
-                "Reads are enrolment-gated per target (setting reads need no enrolment). Needs " +
-                "privileged.read or an explicit command.privilegedState selector grant, and the " +
-                "bridge owner-enabled on the phone. Works in safe mode.",
-            mapOf(
-                "kind" to enumeration(
-                    "package", "permission", "appops", "role", "setting",
-                ),
-                "packageName" to text(255),
-                "permission" to text(255),
-                "op" to text(64),
-                "role" to text(64),
-                "settingId" to text(64),
-            ),
-            setOf("kind"), readOnly = true,
-        ),
-        DikcizNativeCommands.Definition(
-            DikcizPrivileged.TYPE_APP_STATE, "dikciz_privileged_app_state",
-            "Disable, enable, force-stop or clear data of an enrolled package through the " +
-                "allowlisted Shizuku facade (no generic shell). Explicit per-action selector " +
-                "grant only; there is no privileged write bundle. clearData and disabling a " +
-                "launcher/IME/telephony package need per-call phone confirmation; destructive " +
-                "caps apply. Critical packages and Frecency itself are refused. disable/enable " +
-                "are CAS-undoable; forceStop and clearData are not.",
-            mapOf(
-                "packageName" to text(255),
-                "action" to enumeration(
-                    "disable", "enable", "forceStop", "clearData",
-                ),
-            ),
-            setOf("packageName", "action"), readOnly = false,
-        ),
-        DikcizNativeCommands.Definition(
-            DikcizPrivileged.TYPE_PERMISSION, "dikciz_privileged_permission",
-            "Grant or revoke one runtime permission the enrolled target declares, through the " +
-                "allowlisted Shizuku facade. Enrolment is dimensional (package x permission). " +
-                "Explicit per-action selector grant only. Grants need per-call phone " +
-                "confirmation and count against the daily cap. CAS-undoable.",
-            mapOf(
-                "packageName" to text(255),
-                "permission" to text(255),
-                "action" to enumeration("grant", "revoke"),
-            ),
-            setOf("packageName", "permission", "action"),
-            readOnly = false,
-        ),
-        DikcizNativeCommands.Definition(
-            DikcizPrivileged.TYPE_APPOPS, "dikciz_privileged_appops",
-            "Set one allowlisted app-op mode (runInBackground, runAnyInBackground, wakeLock, " +
-                "postNotification, pictureInPicture, startForeground) for an enrolled package " +
-                "through the Shizuku facade. Explicit per-op selector grant only. CAS-undoable.",
-            mapOf(
-                "packageName" to text(255),
-                "op" to enumeration(
-                    "runInBackground", "runAnyInBackground", "wakeLock",
-                    "postNotification", "pictureInPicture",
-                    "startForeground",
-                ),
-                "mode" to text(16),
-            ),
-            setOf("packageName", "op", "mode"), readOnly = false,
-        ),
-        DikcizNativeCommands.Definition(
-            DikcizPrivileged.TYPE_ROLE, "dikciz_privileged_role",
-            "Assign an enrolled package as holder of an allowlisted role (home, sms, browser, " +
-                "dialer, assistant) through the Shizuku facade, with holder read-back. Explicit " +
-                "per-role selector grant only. The home role needs per-call phone confirmation. " +
-                "CAS-undoable when a single previous holder can be restored.",
-            mapOf(
-                "role" to enumeration(
-                    "home", "sms", "browser", "dialer", "assistant",
-                ),
-                "packageName" to text(255),
-            ),
-            setOf("role", "packageName"), readOnly = false,
-        ),
-        DikcizNativeCommands.Definition(
-            DikcizPrivileged.TYPE_SETTING, "dikciz_privileged_setting",
-            "Write one enumerated setting through the Shizuku facade: " +
-                "headsUpNotificationsEnabled and wifiScanAlwaysEnabled (boolean), " +
-                "windowAnimationScale/transitionAnimationScale/animatorDurationScale (discrete " +
-                "0..5 steps), stayOnWhilePluggedIn (bitmask 0..7), immersiveModeConfirmations " +
-                "(confirmed|prompt). Explicit per-setting selector grant only. " +
-                "Enabled-accessibility-services, enabled-notification-listeners, package " +
-                "verifier and location mode are permanently excluded. CAS-undoable.",
-            mapOf(
-                "settingId" to enumeration(
-                    "headsUpNotificationsEnabled", "windowAnimationScale",
-                    "transitionAnimationScale", "animatorDurationScale",
-                    "stayOnWhilePluggedIn", "wifiScanAlwaysEnabled",
-                    "immersiveModeConfirmations",
-                ),
-                "value" to JSONObject()
-                    .put("description", "Typed value for the settingId."),
-            ),
-            setOf("settingId", "value"), readOnly = false,
         ),
         DikcizNativeCommands.Definition(
             DikcizPrivileged.TYPE_ACCESSIBILITY_GESTURE,
@@ -253,70 +140,14 @@ internal object DikcizPrivilegedCommands {
                 val patch = request.optJSONObject("patch")
                     ?: invalid("patch must be an object")
                 val allowed = setOf(
-                    "reset", "shizuku", "rootServerAllowed", "enrolments",
-                    "caps", "accessibility", "notification",
+                    "reset", "accessibility", "notification",
                     "notificationPolicy", "reaffirmHolders",
-                    "confirmations",
                 )
                 if (patch.keys().asSequence().any { it !in allowed }) {
                     invalid("unknown privileged patch field")
                 }
                 if (patch.length() == 0) invalid("patch is empty")
             }
-            DikcizPrivileged.TYPE_STATE -> {
-                val kind = request.getString("kind")
-                val required = when (kind) {
-                    "package" -> setOf("packageName")
-                    "permission" -> setOf("packageName", "permission")
-                    "appops" -> setOf("packageName", "op")
-                    "role" -> setOf("packageName", "role")
-                    "setting" -> setOf("settingId")
-                    else -> invalid("unknown kind")
-                }
-                val fields = setOf(
-                    "packageName", "permission", "op", "role", "settingId",
-                )
-                if (required.any { request.optString(it).isBlank() } ||
-                    fields.any { request.has(it) && it !in required }
-                ) {
-                    invalid("privilegedState fields do not match kind")
-                }
-                request.optString("packageName").takeIf { it.isNotEmpty() }
-                    ?.let {
-                        if (!DikcizBridges.isPackageName(it)) {
-                            invalid("packageName is invalid")
-                        }
-                    }
-                if (kind == "appops" &&
-                    request.getString("op") !in
-                    DikcizPrivilegedAllowlist.APPOPS
-                ) {
-                    invalid("op is not allowlisted")
-                }
-                if (kind == "role" &&
-                    request.getString("role") !in
-                    DikcizPrivilegedAllowlist.ROLES
-                ) {
-                    invalid("role is not allowlisted")
-                }
-                if (kind == "setting" &&
-                    request.getString("settingId") !in
-                    DikcizPrivilegedAllowlist.SETTINGS
-                ) {
-                    invalid("settingId is not allowlisted")
-                }
-                if (kind == "permission" &&
-                    !DikcizPrivileged.isPermissionName(
-                        request.getString("permission"),
-                    )
-                ) {
-                    invalid("permission is invalid")
-                }
-            }
-            DikcizPrivileged.TYPE_APP_STATE,
-            DikcizPrivileged.TYPE_PERMISSION,
-            DikcizPrivileged.TYPE_APPOPS,
-            DikcizPrivileged.TYPE_ROLE,
             DikcizPrivileged.TYPE_MEDIA_CONTROL -> {
                 if (!DikcizBridges.isPackageName(
                         request.getString("packageName"),
@@ -324,36 +155,13 @@ internal object DikcizPrivilegedCommands {
                 ) {
                     invalid("packageName is invalid")
                 }
-                if (type == DikcizPrivileged.TYPE_PERMISSION &&
-                    !DikcizPrivileged.isPermissionName(
-                        request.getString("permission"),
+                val seek = request.getString("command") == "seekTo"
+                if (seek != request.has("positionMilliseconds")) {
+                    invalid(
+                        "positionMilliseconds is required for " +
+                            "seekTo and refused otherwise",
                     )
-                ) {
-                    invalid("permission is invalid")
                 }
-                if (type == DikcizPrivileged.TYPE_APPOPS &&
-                    request.getString("mode") !in
-                    DikcizPrivilegedAllowlist.APPOP_MODES
-                ) {
-                    invalid("mode must be allow, ignore, deny or default")
-                }
-                if (type == DikcizPrivileged.TYPE_MEDIA_CONTROL) {
-                    val seek = request.getString("command") == "seekTo"
-                    if (seek != request.has("positionMilliseconds")) {
-                        invalid(
-                            "positionMilliseconds is required for " +
-                                "seekTo and refused otherwise",
-                        )
-                    }
-                }
-            }
-            DikcizPrivileged.TYPE_SETTING -> {
-                val error = DikcizPrivilegedAllowlist
-                    .validateSettingValue(
-                        request.getString("settingId"),
-                        request.opt("value"),
-                    )
-                if (error != null) invalid(error)
             }
             DikcizPrivileged.TYPE_ACCESSIBILITY_GESTURE -> {
                 val kind = DikcizAccessibilityGestureKind
@@ -390,15 +198,6 @@ internal object DikcizPrivilegedCommands {
     // ---- holders ----------------------------------------------------
 
     internal val FEATURE_COMMANDS = mapOf(
-        DikcizPrivileged.FEATURE_SHIZUKU to setOf(
-            DikcizPrivileged.TYPE_SHIZUKU_STATUS,
-            DikcizPrivileged.TYPE_STATE,
-            DikcizPrivileged.TYPE_APP_STATE,
-            DikcizPrivileged.TYPE_PERMISSION,
-            DikcizPrivileged.TYPE_APPOPS,
-            DikcizPrivileged.TYPE_ROLE,
-            DikcizPrivileged.TYPE_SETTING,
-        ),
         DikcizPrivileged.FEATURE_ACCESSIBILITY to setOf(
             "accessibilitySnapshot", "accessibilityAction",
             "displayScreenshot",
@@ -414,8 +213,6 @@ internal object DikcizPrivilegedCommands {
     )
 
     private val FEATURE_BUNDLES = mapOf(
-        DikcizPrivileged.FEATURE_SHIZUKU to
-            setOf(DikcizRemotePolicy.PERMISSION_PRIVILEGED_READ),
         DikcizPrivileged.FEATURE_ACCESSIBILITY to setOf(
             DikcizRemotePolicy.UI_CONTROL,
             DikcizRemotePolicy.PERMISSION_UI_READ,
@@ -429,7 +226,6 @@ internal object DikcizPrivilegedCommands {
     )
 
     internal val FEATURE_SCRIPT_GRANTS = mapOf(
-        DikcizPrivileged.FEATURE_SHIZUKU to setOf("commandPrivileged"),
         DikcizPrivileged.FEATURE_ACCESSIBILITY to setOf(
             "commandUiControl", "commandAccessibilityGesture",
             "commandAccessibilityGlobal", "accessibilityAction",
@@ -528,7 +324,6 @@ internal object DikcizPrivilegedCommands {
     internal fun privilegedGet(context: Context): JSONObject {
         val state = DikcizPrivileged.state()
         val policy = state.notificationPolicy
-        val now = System.currentTimeMillis()
         // Migration proposals (R9): automation-policy package lists
         // are proposed for the private policy, never auto-applied;
         // reply/full migrate empty by construction.
@@ -549,51 +344,6 @@ internal object DikcizPrivilegedCommands {
             .put(
                 "corruptReason",
                 DikcizPrivileged.corruptReason() ?: JSONObject.NULL,
-            )
-            .put(
-                "shizuku",
-                gateJson(
-                    context, DikcizPrivileged.FEATURE_SHIZUKU, state,
-                ).put(
-                    "status",
-                    DikcizShizukuClient.status(context).toJson(),
-                ).put("rootServerAllowed", state.rootServerAllowed),
-            )
-            .put(
-                "enrolments",
-                JSONArray(state.enrolments.map { it.toJson() }),
-            )
-            .put(
-                "caps",
-                JSONObject()
-                    .put("clearDataPerDay", state.caps.clearDataPerDay)
-                    .put("disablePerDay", state.caps.disablePerDay)
-                    .put(
-                        "permissionGrantPerDay",
-                        state.caps.permissionGrantPerDay,
-                    )
-                    .put("writesPerHour", state.caps.writesPerHour),
-            )
-            .put(
-                "usage",
-                JSONObject()
-                    .put("day", state.usage.day)
-                    .put("clearData", state.usage.clearData)
-                    .put("disable", state.usage.disable)
-                    .put("permissionGrant", state.usage.permissionGrant)
-                    .put("writesThisHour", state.usage.writes),
-            )
-            .put(
-                "confirmations",
-                JSONArray(state.confirmations.filter {
-                    it.expiresAt > now && it.status != "claimed"
-                }.map { entry ->
-                    JSONObject().put("id", entry.id)
-                        .put("summary", entry.summary)
-                        .put("actor", entry.actorLabel)
-                        .put("status", entry.status)
-                        .put("expiresAt", entry.expiresAt)
-                }),
             )
             .put(
                 "accessibility",
@@ -668,8 +418,9 @@ internal object DikcizPrivilegedCommands {
         request: JSONObject,
         actor: DikcizActor?,
     ): JSONObject {
-        // Enrolment mutations are phone-only; caps/notification
-        // policy are sensitive admin (owner token). Checked before
+        // Gate/reaffirm/reset mutations are phone-only;
+        // notification policy is sensitive admin (owner token).
+        // Checked before
         // and inside the update lock against the state actually
         // being mutated. Direct execute bypasses dispatch, so the
         // handler re-derives the field class itself.
@@ -689,7 +440,7 @@ internal object DikcizPrivilegedCommands {
             )
         }
         if (derived == DikcizSettingsPolicy.FieldClass.Enrolment) {
-            requirePhoneOnly(actor, "Privileged enrolment")
+            requirePhoneOnly(actor, "Privileged gate change")
         }
         val patch = request.getJSONObject("patch")
         val expectedRevision =
@@ -698,7 +449,6 @@ internal object DikcizPrivilegedCommands {
             DikcizPrivileged.update(force = true) {
                 DikcizPrivileged.State()
             }
-            DikcizShizukuClient.unbind(context)
             DikcizNotificationActionRegistry.clear()
             // Reset closes every gate: accessibility demand drops
             // to idle with it.
@@ -712,11 +462,10 @@ internal object DikcizPrivilegedCommands {
                     "phone first",
             )
         }
-        var shizukuDisabled = false
         var notificationChanged = false
         val next = DikcizPrivileged.update { state ->
             if (derived == DikcizSettingsPolicy.FieldClass.Enrolment) {
-                requirePhoneOnly(actor, "Privileged enrolment")
+                requirePhoneOnly(actor, "Privileged gate change")
             }
             if (DikcizPrivileged.isCorrupt()) {
                 throw DikcizAutomationRequestException(
@@ -755,91 +504,9 @@ internal object DikcizPrivilegedCommands {
                         gate.copy(enabled = false)
                     },
                 )
-                if (feature == DikcizPrivileged.FEATURE_SHIZUKU &&
-                    !enabled
-                ) {
-                    shizukuDisabled = true
-                }
                 if (feature == DikcizPrivileged.FEATURE_NOTIFICATION) {
                     notificationChanged = true
                 }
-            }
-            if (patch.has("rootServerAllowed")) {
-                updated = updated.copy(
-                    rootServerAllowed =
-                        patch.optBoolean("rootServerAllowed"),
-                )
-            }
-            patch.optJSONArray("enrolments")?.let { array ->
-                val enrolments = DikcizBridges.objectList(
-                    patch, "enrolments",
-                    DikcizPrivileged.MAXIMUM_ENROLMENTS,
-                ).map { entry ->
-                    val enrolment = DikcizPrivileged.Enrolment(
-                        packageName = entry.optString("packageName"),
-                        operationClass =
-                            entry.optString("operationClass"),
-                        subTarget = entry.optString("subTarget")
-                            .ifEmpty { null },
-                    )
-                    DikcizPrivileged.validateEnrolment(enrolment)
-                        ?.let { error ->
-                            throw DikcizAutomationRequestException(
-                                "validation_failed", error,
-                            )
-                        }
-                    if (DikcizPrivilegedAllowlist
-                            .isOwnPackage(enrolment.packageName)
-                    ) {
-                        throw DikcizAutomationRequestException(
-                            DikcizPrivileged.ERROR_SELF,
-                            "Frecency itself can never be enrolled",
-                        )
-                    }
-                    if (enrolment.operationClass != "read" &&
-                        DikcizPrivilegedAllowlist
-                            .isCriticalPackage(enrolment.packageName)
-                    ) {
-                        throw DikcizAutomationRequestException(
-                            DikcizPrivileged.ERROR_CRITICAL,
-                            enrolment.packageName +
-                                " is a critical package and cannot " +
-                                "be enrolled for " +
-                                enrolment.operationClass,
-                        )
-                    }
-                    enrolment
-                }
-                if (enrolments.distinct().size != enrolments.size) {
-                    throw DikcizAutomationRequestException(
-                        "validation_failed", "duplicate enrolment",
-                    )
-                }
-                updated = updated.copy(enrolments = enrolments)
-            }
-            patch.optJSONObject("caps")?.let { section ->
-                val caps = DikcizPrivileged.Caps(
-                    clearDataPerDay = section.optInt(
-                        "clearDataPerDay",
-                        updated.caps.clearDataPerDay,
-                    ),
-                    disablePerDay = section.optInt(
-                        "disablePerDay", updated.caps.disablePerDay,
-                    ),
-                    permissionGrantPerDay = section.optInt(
-                        "permissionGrantPerDay",
-                        updated.caps.permissionGrantPerDay,
-                    ),
-                    writesPerHour = section.optInt(
-                        "writesPerHour", updated.caps.writesPerHour,
-                    ),
-                )
-                DikcizPrivileged.validateCaps(caps)?.let { error ->
-                    throw DikcizAutomationRequestException(
-                        "validation_failed", error,
-                    )
-                }
-                updated = updated.copy(caps = caps)
             }
             patch.optJSONObject("notificationPolicy")?.let { section ->
                 val current = updated.notificationPolicy
@@ -932,31 +599,8 @@ internal object DikcizPrivilegedCommands {
                     )
                 }
             }
-            patch.optJSONObject("confirmations")?.let { section ->
-                val approve = DikcizBridges.stringList(
-                    section, "approve",
-                    DikcizPrivileged.MAXIMUM_CONFIRMATIONS, 64,
-                ).toSet()
-                val deny = DikcizBridges.stringList(
-                    section, "deny",
-                    DikcizPrivileged.MAXIMUM_CONFIRMATIONS, 64,
-                ).toSet()
-                updated = updated.copy(
-                    confirmations = updated.confirmations.mapNotNull {
-                        entry ->
-                        when {
-                            entry.id in deny -> null
-                            entry.id in approve &&
-                                entry.status == "pending" ->
-                                entry.copy(status = "approved")
-                            else -> entry
-                        }
-                    },
-                )
-            }
             updated
         }
-        if (shizukuDisabled) DikcizShizukuClient.unbind(context)
         if (notificationChanged) {
             DikcizNotificationActionRegistry.clear()
         }
