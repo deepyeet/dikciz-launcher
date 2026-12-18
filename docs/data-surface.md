@@ -74,9 +74,17 @@ Bundled widgets (`agenda`, `contacts-quick`, `frecency-apps`,
 `weather`) render only a plain-language hint until consented,
 and render through `textContent` only. Blocked reads
 (enrolment/permission/notification gate/listener) also surface
-a native next-step card on the widget that opens the exact
-settings screen; the Data surface dialog has one-tap
-enrol-plus-permission buttons for calendar/contacts. Widgets
+a native next-step card on the widget. Calendar/contacts
+blocks are fixed in place (0.56.0): the card's **Grant
+calendar/contacts permission** (or **Turn on
+calendar/contacts**) button enrols and/or shows the Android
+runtime prompt directly; if Android has permanently denied
+the permission, where a request would silently no-op, the
+card states that plainly and deep-links to Frecency's Android
+app settings. Notification blocks open the exact settings
+screen. The Data surface dialog shows each domain's visible
+granted/not-granted state (permanent denial included) and the
+same one-tap enrol-plus-permission / app-settings action. Widgets
 hold no consent and are denied every projection. Device/clock
 projection fields are top-level (`batteryPercent`,
 `storageFreeBytes`, `powerSaveMode`, `nextAlarmAtMilliseconds`,

@@ -162,32 +162,118 @@ internal object DikcizDataConsentPrompt {
         return NextStep(kind, reason, target)
     }
 
+    /**
+     * What the next-step card's button does. Calendar/contacts
+     * blocks are fixed in place (0.56.0): enrol and/or show the
+     * Android permission prompt directly from the widget, or —
+     * when Android has permanently denied the permission and
+     * would silently no-op a request — deep-link to Frecency's
+     * Android app settings with that state stated plainly.
+     * Everything else still deep-links its settings surface.
+     */
+    enum class NextStepAction {
+        GrantPermission,
+        TurnOnDomain,
+        OpenAppSettings,
+        OpenDataSurface,
+        OpenPrivileged,
+    }
+
+    fun nextStepAction(
+        step: NextStep,
+        grantState: DikcizPermissionUx.GrantState?,
+    ): NextStepAction {
+        val domain = DikcizPermissionUx.forKind(step.kind)
+        if (domain != null && grantState != null) {
+            when (step.reason) {
+                "permission_required" -> return when (grantState) {
+                    DikcizPermissionUx.GrantState
+                        .PermanentlyDenied ->
+                        NextStepAction.OpenAppSettings
+                    else -> NextStepAction.GrantPermission
+                }
+                "enrolment_required" -> return when (grantState) {
+                    DikcizPermissionUx.GrantState
+                        .PermanentlyDenied ->
+                        NextStepAction.OpenAppSettings
+                    else -> NextStepAction.TurnOnDomain
+                }
+            }
+        }
+        return when (step.target) {
+            NextStepTarget.DataSurface ->
+                NextStepAction.OpenDataSurface
+            NextStepTarget.Privileged ->
+                NextStepAction.OpenPrivileged
+        }
+    }
+
     /** Plain-words next-step card message for one blocked read. */
-    fun nextStepMessage(step: NextStep): String = when (step.reason) {
-        "enrolment_required" -> when (step.kind) {
-            "agenda" -> "Calendar isn't turned on for widgets yet."
-            "contacts" -> "Contacts aren't turned on for widgets yet."
-            else -> "This data isn't turned on for widgets yet."
+    fun nextStepMessage(step: NextStep): String =
+        nextStepMessage(step, null)
+
+    fun nextStepMessage(
+        step: NextStep,
+        grantState: DikcizPermissionUx.GrantState?,
+    ): String {
+        val domain = DikcizPermissionUx.forKind(step.kind)
+        if (domain != null &&
+            grantState ==
+            DikcizPermissionUx.GrantState.PermanentlyDenied &&
+            step.reason in setOf(
+                "permission_required", "enrolment_required",
+            )
+        ) {
+            return DikcizPermissionUx.statusLine(
+                domain,
+                enrolled = step.reason == "permission_required",
+                state = grantState,
+            )
         }
-        "permission_required" -> when (step.kind) {
-            "agenda" ->
-                "Frecency needs permission to read your calendar."
-            "contacts" ->
-                "Frecency needs permission to read your contacts."
-            else -> "Frecency needs an Android permission for this."
+        return when (step.reason) {
+            "enrolment_required" -> when (step.kind) {
+                "agenda" ->
+                    "Calendar isn't turned on for widgets yet."
+                "contacts" ->
+                    "Contacts aren't turned on for widgets yet."
+                else -> "This data isn't turned on for widgets yet."
+            }
+            "permission_required" -> when (step.kind) {
+                "agenda" ->
+                    "Frecency needs permission to read your calendar."
+                "contacts" ->
+                    "Frecency needs permission to read your contacts."
+                else ->
+                    "Frecency needs an Android permission for this."
+            }
+            "notification_gate_disabled" ->
+                "Important notifications are turned off."
+            "notification_listener_unavailable" ->
+                "Frecency can't see notifications yet."
+            else -> "This widget needs a settings change."
         }
-        "notification_gate_disabled" ->
-            "Important notifications are turned off."
-        "notification_listener_unavailable" ->
-            "Frecency can't see notifications yet."
-        else -> "This widget needs a settings change."
     }
 
     fun nextStepButtonText(step: NextStep): String =
-        when (step.target) {
-            NextStepTarget.DataSurface -> "Open Data surface"
-            NextStepTarget.Privileged -> "Open Privileged settings"
+        nextStepButtonText(step, null)
+
+    fun nextStepButtonText(
+        step: NextStep,
+        grantState: DikcizPermissionUx.GrantState?,
+    ): String {
+        val domain = DikcizPermissionUx.forKind(step.kind)
+        return when (nextStepAction(step, grantState)) {
+            NextStepAction.GrantPermission ->
+                "Grant ${domain?.plainName ?: "Android"} permission"
+            NextStepAction.TurnOnDomain ->
+                "Turn on ${domain?.plainName ?: "this data"}"
+            NextStepAction.OpenAppSettings ->
+                "Open Android settings"
+            NextStepAction.OpenDataSurface -> "Open Data surface"
+            NextStepAction.OpenPrivileged ->
+                "Open Accessibility & notifications"
         }
+    }
 
     /** Plain-words name of the data one projection kind reads. */
     fun dataDescription(kind: String): String = when (kind) {
@@ -338,10 +424,16 @@ internal object DikcizDataConsentPrompt {
             return pending.remove(kind) || nextStepRemoved
         }
 
-        /** Record a blocked read; true if the UI changes. */
+        /**
+         * Record a blocked read; true if the UI should
+         * re-render. A repeat of an already-pending step also
+         * re-renders: the permission grant state behind it may
+         * have changed (asked -> permanently denied), and the
+         * view's overlay-key check suppresses the re-render
+         * when nothing actually changed.
+         */
         fun onUnavailable(step: NextStep): Boolean {
             if (step.key in dismissedNextSteps) return false
-            if (pendingNextSteps.containsKey(step.key)) return false
             pendingNextSteps[step.key] = step
             return true
         }
