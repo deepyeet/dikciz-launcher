@@ -15254,18 +15254,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     /** Gesture context from real view bounds (T4 precedence). */
-    private fun findHtmlWidgetView(view: View): DikcizHtmlWidgetView? {
-        if (view is DikcizHtmlWidgetView) return view
-        if (view is android.view.ViewGroup) {
-            for (index in 0 until view.childCount) {
-                findHtmlWidgetView(view.getChildAt(index))?.let {
-                    return it
-                }
-            }
-        }
-        return null
-    }
-
     private fun homeGestureContext(rawX: Float, rawY: Float): DikcizGestureContext {
         val configuration = homeConfiguration
         fun contains(view: View): Boolean {
@@ -15295,7 +15283,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     contains(child)
                 ) {
                     startOnWidget = true
-                    val htmlView = findHtmlWidgetView(child)
+                    val htmlView = child.findHtmlWidgetView()
                     val declaration = htmlView?.scrollDeclaration
                     if (htmlView != null && declaration != null) {
                         scrollDeclaration = declaration
