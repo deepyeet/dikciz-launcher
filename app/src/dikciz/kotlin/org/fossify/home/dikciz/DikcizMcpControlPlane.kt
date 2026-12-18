@@ -1858,7 +1858,7 @@ internal class DikcizMcpControlPlane(
             ),
             ToolDefinition(
                 "dikciz_chrome_get", "Read Frecency chrome settings",
-                "Read the native chrome configuration: dockMode (static, recents or frecency), dockCount, " +
+                "Read the native chrome configuration: dockMode (static, recents or frecency), dockCount, dockHeightDp, " +
                     "pageIndicatorMode (auto, compact, overlay, autoHide or hidden), the ordered chromeShortcuts " +
                     "mini-shortcut row, and usageAccessAvailable for the recents/frecency dock. " +
                     "Returns configuration only, never the dock app list or usage data.",
@@ -1869,7 +1869,7 @@ internal class DikcizMcpControlPlane(
                 "Partially update the native chrome configuration; at least one field is required and omitted fields keep their values. " +
                     "dockMode static hides the native dock row (page dock widgets only), recents shows most recently foregrounded apps, " +
                     "frecency ranks by frequency plus recency; both need Android usage access and exclude Frecency itself. " +
-                    "dockCount is 1 to 8. pageIndicatorMode auto is the full rail, compact shrinks it in layout, overlay floats it over the page, " +
+                    "dockCount is 1 to 8. dockHeightDp is the dock row height, 48 to 96, default 64 (button width and icon size derive from it). pageIndicatorMode auto is the full rail, compact shrinks it in layout, overlay floats it over the page, " +
                     "autoHide (default) floats it over the page taking no layout space and fades it after page changes, hidden removes it. Both axes use the same mode; a rail appears only when its axis has at least two pages. chromeShortcuts replaces the whole bottom mini-shortcut row " +
                     "(0 to 8 entries; empty hides the row unless page indicators are also hidden, in which case one launcher-control pill stays as a touch path to settings): each entry is {kind:app, component, label?} with a component from " +
                     "dikciz_app_catalogue, or {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}. " +
@@ -1877,6 +1877,7 @@ internal class DikcizMcpControlPlane(
                 listOf(
                     ToolArgument(DikcizAutomationControlPlane.KEY_DOCK_MODE, "Dock row mode: static, recents or frecency.", SCHEMA_TYPE_STRING, false, maximumLength = 32),
                     ToolArgument(DikcizAutomationControlPlane.KEY_DOCK_COUNT, "Dock entries to show, 1 to 8.", SCHEMA_TYPE_INTEGER, false, minimum = DikcizChromeConfiguration.MINIMUM_DOCK_COUNT, maximum = DikcizChromeConfiguration.MAXIMUM_DOCK_COUNT),
+                    ToolArgument(DikcizAutomationControlPlane.KEY_DOCK_HEIGHT_DP, "Dock row height in dp, 48 to 96, default 64.", SCHEMA_TYPE_INTEGER, false, minimum = DikcizChromeConfiguration.MINIMUM_DOCK_HEIGHT_DP, maximum = DikcizChromeConfiguration.MAXIMUM_DOCK_HEIGHT_DP),
                     ToolArgument(DikcizAutomationControlPlane.KEY_PAGE_INDICATOR_MODE, "Page indicator mode: auto, compact, overlay, autoHide or hidden.", SCHEMA_TYPE_STRING, false, maximumLength = 32),
                     ToolArgument(
                         DikcizAutomationControlPlane.KEY_CHROME_SHORTCUTS,
@@ -1937,7 +1938,7 @@ internal class DikcizMcpControlPlane(
             ),
             ToolDefinition(
                 "dikciz_gestures_get", "Read home gesture mappings",
-                "Read effective home gesture mappings (base, active profile override, active context-mode override) for swipeUp, swipeDown, swipeLeft, swipeRight, doubleTapEmpty, longPressEmpty, twoFingerSwipeUp and twoFingerSwipeDown. Actions: none, openDrawer, openSearch, selectPage, switchProfile, launchApp, toggleDnd (fires only when the mapping was pinned by a DND-authorized save; config-file/backup mappings are inert), runScript (activation-pinned scripts only, revalidated at fire time), activateContextMode. Horizontal swipes yield to paging unless at the edge page or edgeOnly is false. Gestures never fire over the dock, agent cards, chrome, widgets (except legacy bottom-zone swipeUp), dialogs, the drawer, keyguard, editing or safe mode. Needs explicit command.gesturesGet, launcher.read.v4 or launcher.edit.v5.",
+                "Read effective home gesture mappings (base, active profile override, active context-mode override) for swipeUp, swipeDown, swipeLeft, swipeRight, doubleTapEmpty, longPressEmpty, twoFingerSwipeUp and twoFingerSwipeDown. Actions: none, openDrawer, openSearch, selectPage, switchProfile, launchApp, toggleDnd (fires only when the mapping was pinned by a DND-authorized save; config-file/backup mappings are inert), runScript (activation-pinned scripts only, revalidated at fire time), activateContextMode. Canvas swipes page (horizontal changes column, vertical changes row) whenever a neighbour page exists, yielding only to an explicit edgeOnly=false mapping; the drawer opens by swipe-up only from the dock/recents row, the bottom-edge zone, or the drawer button, never mid-canvas. Other gestures never fire over the dock, agent cards, chrome, or widgets (except bottom-zone swipeUp), nor over dialogs, the drawer, keyguard, editing or safe mode. Needs explicit command.gesturesGet, launcher.read.v4 or launcher.edit.v5.",
                 emptyList(), true,
             ),
             ToolDefinition(

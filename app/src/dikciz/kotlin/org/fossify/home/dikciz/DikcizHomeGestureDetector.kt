@@ -17,10 +17,12 @@ import kotlin.math.abs
  * widget, which would otherwise swallow the drag. A gesture is only
  * claimed once it clears its distance/direction thresholds AND
  * [DikcizGesturePrecedence] resolves it to an action for where the
- * touch started, so taps, widget drags, dock/card touches and
- * paging swipes still reach the page exactly as before. The default
- * mapping preserves the pre-T4 behaviour: swipe-up from the bottom
- * zone opens the drawer.
+ * touch started, so taps, widget drags and card touches still
+ * reach the page exactly as before; a claimed gesture cancels the
+ * pending child touch, so a dock swipe-up never also launches the
+ * dock app under the finger. The gesture map: canvas swipes page
+ * (horizontal = column, vertical = row); swipe-up opens the
+ * drawer only from the dock/recents row or the bottom-edge zone.
  *
  * Presence safety: the context supplier reports keyguard/drawer/
  * dialog/safe-mode/editing state and the resolver refuses every

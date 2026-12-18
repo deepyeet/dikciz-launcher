@@ -9910,6 +9910,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     } else {
                         current.dockCount
                     },
+                    dockHeightDp = if (request.has(DikcizAutomationControlPlane.KEY_DOCK_HEIGHT_DP)) {
+                        request.getInt(DikcizAutomationControlPlane.KEY_DOCK_HEIGHT_DP)
+                    } else {
+                        current.dockHeightDp
+                    },
                     pageIndicatorMode = if (
                         request.has(DikcizAutomationControlPlane.KEY_PAGE_INDICATOR_MODE)
                     ) {
@@ -10147,7 +10152,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val applications = launchableApps().filter { application ->
             (includeHidden ||
                 application.component.packageName !in configuration.hiddenPackages) &&
-                DikcizAppCatalogue.matchesQuery(
+                DikcizFuzzySearch.matches(
                     query, application.label, application.component.packageName,
                 )
         }
@@ -12700,7 +12705,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val matching = launchableApps().filter { application ->
             (includeHidden ||
                 application.component.packageName !in frecency.hiddenPackages) &&
-                DikcizAppCatalogue.matchesQuery(
+                DikcizFuzzySearch.matches(
                     query,
                     application.label,
                     application.component.packageName,
@@ -12761,17 +12766,28 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }.thenBy(String.CASE_INSENSITIVE_ORDER) { application -> application.label }
                     .thenBy { application -> application.component.flattenToString() },
             )
-            query.isNotBlank() && frecencyAllowed -> DikcizFrecencyScoring.rankSearch(
+            // Fuzzy score ranks every query; pins/frecency only
+            // break ties for actors allowed to see that order, so
+            // a label-only actor gains no usage signal.
+            query.isNotBlank() -> DikcizFrecencyScoring.rankSearch(
                 matching, query,
-                matching.associate {
-                    it.component.packageName to
-                        (scores[it.component.flattenToString()] ?: 0.0)
-                },
-                breakdowns.mapNotNull { breakdown ->
-                    breakdown.pinIndex?.let {
-                        breakdown.packageName to it
+                if (frecencyAllowed) {
+                    matching.associate {
+                        it.component.packageName to
+                            (scores[it.component.flattenToString()] ?: 0.0)
                     }
-                }.toMap(),
+                } else {
+                    emptyMap()
+                },
+                if (frecencyAllowed) {
+                    breakdowns.mapNotNull { breakdown ->
+                        breakdown.pinIndex?.let {
+                            breakdown.packageName to it
+                        }
+                    }.toMap()
+                } else {
+                    emptyMap()
+                },
             )
             else -> {
                 // launchableApps is already label-sorted; a foreground sort
@@ -14604,6 +14620,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val configuration = homeConfiguration ?: return
         // Effective dock: context mode over profile over chrome.
         val chrome = DikcizContextModes.effectiveChrome(configuration)
+        dockView.dockHeightDp = chrome.dockHeightDp
         if (isSafeMode || chrome.dockMode == DikcizDockMode.Static) {
             dockRefreshGeneration += 1
             dockRefreshPending = false
@@ -14710,7 +14727,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         val entries = rankedPackages.asSequence()
             .mapNotNull { packageName ->
-                runCatching { dockEntry(packageName) }.getOrNull()
+                runCatching { dockEntry(packageName, chrome.dockHeightDp) }.getOrNull()
             }
             .take(chrome.dockCount)
             .mapIndexed { index, entry ->
@@ -14720,7 +14737,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         return entries to usageAvailable
     }
 
-    private fun dockEntry(packageName: String): DikcizDockView.Entry? {
+    private fun dockEntry(packageName: String, dockHeightDp: Int): DikcizDockView.Entry? {
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName) ?: return null
         val component = launchIntent.component ?: return null
         val label = activityLabel(component) ?: try {
@@ -14736,10 +14753,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             label = label,
             icon = appIconCache.icon(
                 component,
-                densityPixels(DikcizDockView.DOCK_ICON_SIZE_DP),
+                densityPixels(DikcizDockView.iconSizeDp(dockHeightDp)),
             ) ?: appIconCache.packageIcon(
                 packageName,
-                densityPixels(DikcizDockView.DOCK_ICON_SIZE_DP),
+                densityPixels(DikcizDockView.iconSizeDp(dockHeightDp)),
             ),
             // Placeholder; refreshDock assigns the opaque slot index once
             // filtering settles which entries actually render.
@@ -14807,6 +14824,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     contains(horizontalPageIndicator)) ||
                 (::verticalPageIndicator.isInitialized &&
                     contains(verticalPageIndicator)),
+            startOnBottomChrome = (::launcherControl.isInitialized &&
+                contains(launcherControl)) ||
+                (::bottomChromeRow.isInitialized && contains(bottomChromeRow)),
             startOnWidget = startOnWidget,
             startInBottomZone = bottomZone,
             hasPageToLeft = columnIndex > 0,

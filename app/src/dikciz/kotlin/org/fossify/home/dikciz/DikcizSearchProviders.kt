@@ -255,6 +255,8 @@ internal data class DikcizSearchResult(
     val tier: Int,
     val score: Double = 0.0,
     val providerOrder: Int,
+    /** fzf-style fuzzy score for app results; 0 for other kinds. */
+    val fuzzyScore: Int = 0,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("providerId", providerId)
@@ -270,10 +272,11 @@ internal object DikcizSearchRanking {
     /**
      * Ranking contract (documented, unit-tested): text-match tier
      * first — 0 exact title, 1 title prefix, 2 alias exact/prefix,
-     * 3 title substring, 4 subtitle/package/path substring — then
-     * frecency score (apps), then provider order, then title. An
-     * exact match in a later provider beats a substring match in
-     * an earlier one; provider order only breaks tier ties.
+     * 3 title substring, 4 subtitle/package/path substring,
+     * 5 fuzzy-only app match (subsequence, no substring) — then
+     * fuzzy score, frecency score (apps), provider order, then
+     * title. An exact match in a later provider beats a substring
+     * match in an earlier one; provider order only breaks ties.
      */
     fun tier(
         query: String,
@@ -301,6 +304,7 @@ internal object DikcizSearchRanking {
     fun rank(results: List<DikcizSearchResult>): List<DikcizSearchResult> =
         results.sortedWith(
             compareBy<DikcizSearchResult> { it.tier }
+                .thenByDescending { it.fuzzyScore }
                 .thenByDescending { it.score }
                 .thenBy { it.providerOrder }
                 .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
@@ -382,6 +386,9 @@ internal object DikcizSearchProviders {
         ),
     )
 
+    /** Tier for an app that fuzzy-matches without a substring. */
+    const val FUZZY_ONLY_TIER = 5
+
     data class AppCandidate(
         val label: String,
         val component: String,
@@ -437,9 +444,15 @@ internal object DikcizSearchProviders {
                 DikcizSearchProviderKind.Apps -> {
                     providerStatus.put("state", "available")
                     for (app in apps) {
+                        // Apps fuzzy-match (fzf subsequence +
+                        // smart case); a match with no substring
+                        // tier ranks after every substring match.
+                        val fuzzyScore = DikcizFuzzySearch.appScore(
+                            query, app.label, app.packageName,
+                        ) ?: continue
                         val tier = DikcizSearchRanking.tier(
                             query, app.label, subtitle = app.packageName,
-                        ) ?: continue
+                        ) ?: FUZZY_ONLY_TIER
                         results += DikcizSearchResult(
                             providerId = provider.id,
                             kind = provider.kind,
@@ -450,6 +463,7 @@ internal object DikcizSearchProviders {
                             // Pins outrank score within a tier.
                             score = app.score + if (app.pinned) 1000.0 else 0.0,
                             providerOrder = order,
+                            fuzzyScore = fuzzyScore,
                         )
                     }
                 }

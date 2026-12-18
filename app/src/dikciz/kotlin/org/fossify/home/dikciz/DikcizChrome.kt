@@ -97,6 +97,13 @@ internal data class DikcizChromeShortcut(
 internal data class DikcizChromeConfiguration(
     val dockMode: DikcizDockMode = DikcizDockMode.Recents,
     val dockCount: Int = DEFAULT_DOCK_COUNT,
+    /**
+     * Dock row height in dp; button width and icon size derive
+     * from it in the dock view. The default is deliberately
+     * larger than a minimum touch target: the recents row is a
+     * primary surface and its swipe-up opens the drawer.
+     */
+    val dockHeightDp: Int = DEFAULT_DOCK_HEIGHT_DP,
     val pageIndicatorMode: DikcizPageIndicatorMode = DikcizPageIndicatorMode.AutoHide,
     val chromeShortcuts: List<DikcizChromeShortcut> = DEFAULT_SHORTCUTS,
 ) {
@@ -104,6 +111,9 @@ internal data class DikcizChromeConfiguration(
         const val DEFAULT_DOCK_COUNT = 6
         const val MINIMUM_DOCK_COUNT = 1
         const val MAXIMUM_DOCK_COUNT = 8
+        const val DEFAULT_DOCK_HEIGHT_DP = 64
+        const val MINIMUM_DOCK_HEIGHT_DP = 48
+        const val MAXIMUM_DOCK_HEIGHT_DP = 96
         const val MAXIMUM_CHROME_SHORTCUTS = 8
 
         /** The four fixed buttons the chrome row shipped with, in order. */
@@ -156,6 +166,7 @@ internal object DikcizChromeCodec {
     const val CHROME_KEY = "chrome"
     const val DOCK_MODE_KEY = "dockMode"
     const val DOCK_COUNT_KEY = "dockCount"
+    const val DOCK_HEIGHT_DP_KEY = "dockHeightDp"
     const val PAGE_INDICATOR_MODE_KEY = "pageIndicatorMode"
     const val CHROME_SHORTCUTS_KEY = "chromeShortcuts"
 
@@ -170,6 +181,7 @@ internal object DikcizChromeCodec {
     private val CHROME_KEYS = setOf(
         DOCK_MODE_KEY,
         DOCK_COUNT_KEY,
+        DOCK_HEIGHT_DP_KEY,
         PAGE_INDICATOR_MODE_KEY,
         CHROME_SHORTCUTS_KEY,
     )
@@ -188,7 +200,12 @@ internal object DikcizChromeCodec {
             dockMode = document.optionalEnum(DOCK_MODE_KEY, chromeContext, defaults.dockMode) {
                 DikcizDockMode.fromPersistedValue(it)
             },
-            dockCount = document.optionalDockCount(chromeContext, defaults.dockCount),
+            dockCount = document.optionalInt(
+                DOCK_COUNT_KEY, chromeContext, defaults.dockCount,
+            ),
+            dockHeightDp = document.optionalInt(
+                DOCK_HEIGHT_DP_KEY, chromeContext, defaults.dockHeightDp,
+            ),
             pageIndicatorMode = document.optionalEnum(
                 PAGE_INDICATOR_MODE_KEY,
                 chromeContext,
@@ -233,6 +250,16 @@ internal object DikcizChromeCodec {
                     "${DikcizChromeConfiguration.MAXIMUM_DOCK_COUNT}",
             )
         }
+        if (configuration.dockHeightDp !in
+            DikcizChromeConfiguration.MINIMUM_DOCK_HEIGHT_DP..
+            DikcizChromeConfiguration.MAXIMUM_DOCK_HEIGHT_DP
+        ) {
+            throw HomeConfigException(
+                "$context.$DOCK_HEIGHT_DP_KEY must be between " +
+                    "${DikcizChromeConfiguration.MINIMUM_DOCK_HEIGHT_DP} and " +
+                    "${DikcizChromeConfiguration.MAXIMUM_DOCK_HEIGHT_DP}",
+            )
+        }
         if (configuration.chromeShortcuts.size >
             DikcizChromeConfiguration.MAXIMUM_CHROME_SHORTCUTS
         ) {
@@ -249,6 +276,16 @@ internal object DikcizChromeCodec {
     fun DikcizChromeConfiguration.toJson(): JSONObject = JSONObject()
         .put(DOCK_MODE_KEY, dockMode.persistedValue)
         .put(DOCK_COUNT_KEY, dockCount)
+        // Only a non-default height is persisted: older builds'
+        // strict chrome codec rejects unknown keys, so writing
+        // the default would break downgrade for everyone.
+        .apply {
+            if (dockHeightDp !=
+                DikcizChromeConfiguration.DEFAULT_DOCK_HEIGHT_DP
+            ) {
+                put(DOCK_HEIGHT_DP_KEY, dockHeightDp)
+            }
+        }
         .put(PAGE_INDICATOR_MODE_KEY, pageIndicatorMode.persistedValue)
         .put(CHROME_SHORTCUTS_KEY, JSONArray().apply {
             chromeShortcuts.forEach { shortcut -> put(shortcut.toJson()) }
@@ -256,7 +293,9 @@ internal object DikcizChromeCodec {
 
     /** Flat result document shared by the chromeGet and chromeSet commands. */
     fun DikcizChromeConfiguration.toResultJson(usageAccessAvailable: Boolean): JSONObject =
-        toJson().put("usageAccessAvailable", usageAccessAvailable)
+        toJson()
+            .put(DOCK_HEIGHT_DP_KEY, dockHeightDp)
+            .put("usageAccessAvailable", usageAccessAvailable)
 
     private fun DikcizChromeShortcut.toJson(): JSONObject = JSONObject()
         .put(KIND_KEY, kind.persistedValue)
@@ -378,13 +417,17 @@ internal object DikcizChromeCodec {
             ?: throw HomeConfigException("$context.$key has an unknown value")
     }
 
-    private fun JSONObject.optionalDockCount(context: String, defaultValue: Int): Int {
-        if (!has(DOCK_COUNT_KEY)) {
+    private fun JSONObject.optionalInt(
+        key: String,
+        context: String,
+        defaultValue: Int,
+    ): Int {
+        if (!has(key)) {
             return defaultValue
         }
-        val value = opt(DOCK_COUNT_KEY)
+        val value = opt(key)
         if (value !is Number || value.toDouble() != value.toInt().toDouble()) {
-            throw HomeConfigException("$context.$DOCK_COUNT_KEY must be an integer")
+            throw HomeConfigException("$context.$key must be an integer")
         }
         return value.toInt()
     }

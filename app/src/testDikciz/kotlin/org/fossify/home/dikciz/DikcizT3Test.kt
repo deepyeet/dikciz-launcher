@@ -115,7 +115,7 @@ class DikcizT3Test {
     }
 
     @Test
-    fun searchTierBeatsFrecencyWithinTierFrecencyWins() {
+    fun fuzzyScoreBeatsFrecencyTiesBreakByFrecency() {
         data class App(val label: String, val pkg: String)
         val apps = listOf(
             App("Camera", "com.camera"),
@@ -132,8 +132,9 @@ class DikcizT3Test {
             label = { it.label }, packageName = { it.pkg },
             component = { "${it.pkg}/.Main" }, score = { scores[it.pkg] ?: 0.0 },
         )
-        // Prefix tier (Camera, Camcorder) before substring (Scam),
-        // package match last; within prefix, frecency wins.
+        // Prefix matches (Camera, Camcorder) before substring
+        // (Scam), package match last; equal fuzzy scores break
+        // by frecency.
         assertEquals(
             listOf("com.camcorder", "com.camera", "com.scam", "com.cam.photos"),
             ranked.map { it.pkg },
@@ -146,8 +147,11 @@ class DikcizT3Test {
             score = { if (it.pkg == "com.camera") 100.0 else 0.0 },
         )
         assertEquals("com.cam", exact.first().pkg)
-        assertEquals(0, DikcizFrecencyScoring.searchTier("cam", "Cam", "com.x"))
-        assertEquals(4, DikcizFrecencyScoring.searchTier("", "Cam", "com.x"))
+        assertTrue(
+            DikcizFrecencyScoring.searchScore("cam", "Cam", "com.x") >
+                DikcizFrecencyScoring.searchScore("cam", "Camera", "com.x"),
+        )
+        assertEquals(0, DikcizFrecencyScoring.searchScore("", "Cam", "com.x"))
     }
 
     @Test

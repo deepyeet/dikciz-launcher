@@ -171,9 +171,15 @@ class DikcizT4Test {
                 DikcizGestureContext(hasPageToRight = false),
             ) is DikcizGestureDecision.Fire,
         )
-        // Dock/cards/chrome own their touches.
+        // Dock swipe-up is the drawer handle; cards/chrome own
+        // their touches.
+        assertTrue(
+            resolve(
+                DikcizGesture.SwipeUp,
+                DikcizGestureContext(startOnDock = true),
+            ) is DikcizGestureDecision.Fire,
+        )
         for (context in listOf(
-            DikcizGestureContext(startOnDock = true),
             DikcizGestureContext(startOnCards = true),
             DikcizGestureContext(startOnChrome = true),
         )) {

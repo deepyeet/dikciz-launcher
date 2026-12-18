@@ -331,7 +331,23 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         visibility = View.VISIBLE
         bringToFront()
         applyQuery(EMPTY_QUERY)
-        requestFocus()
+        // Every open path (dock/bottom-edge swipe-up, drawer
+        // button, shortcut) lands ready to type: focus the search
+        // field and raise the keyboard. Posted because the window
+        // may not have focus yet in the gesture dispatch that
+        // opened the drawer, and showSoftInput before focus lands
+        // is dropped.
+        searchInput.requestFocus()
+        searchInput.post {
+            if (isOpen) {
+                searchInput.requestFocus()
+                context.getSystemService(InputMethodManager::class.java)
+                    ?.showSoftInput(
+                        searchInput,
+                        InputMethodManager.SHOW_IMPLICIT,
+                    )
+            }
+        }
     }
 
     fun close() {
@@ -349,21 +365,19 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
     private fun applyQuery(query: String) {
         val matching = applications.filter { application ->
-            DikcizAppCatalogue.matchesQuery(
+            DikcizFuzzySearch.matches(
                 query,
                 application.label,
                 application.component.packageName,
             )
         }
-        // Search ranking: text-match quality first, frecency within a
-        // tier. Empty query keeps the alphabetical drawer.
-        visibleApplications = if (query.isBlank() ||
-            (frecencyScores.isEmpty() && frecencyPins.isEmpty())
-        ) {
+        // Search ranking: fuzzy score first, pins then frecency
+        // break ties, even before async frecency scores land (or
+        // without usage access at all). Empty query keeps the
+        // alphabetical drawer.
+        visibleApplications = if (query.isBlank()) {
             matching
         } else {
-            // No-usage fallback: pins alone still rank, matching
-            // explain/catalogue instead of dropping to label order.
             DikcizFrecencyScoring.rankSearch(
                 matching, query, frecencyScores, frecencyPins,
             )

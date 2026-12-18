@@ -249,11 +249,12 @@ internal data class DikcizGestureAction(
 internal data class DikcizGestureMapping(
     val action: DikcizGestureAction = DikcizGestureAction.NONE,
     /**
-     * Horizontal swipes only: when true (default) page navigation
-     * wins and the gesture fires only at the edge page in the swipe
-     * direction, so mapping swipeLeft/Right never breaks paging.
-     * Setting it false is an explicit owner choice to take the
-     * gesture over from paging on empty space.
+     * When true (default) canvas paging wins: the gesture fires
+     * only where paging cannot (no neighbour page that way, or
+     * the dock/bottom-zone drawer handle for swipeUp), so mapping
+     * a swipe never breaks page navigation. Setting it false is
+     * an explicit owner choice to take that swipe over from
+     * paging on the canvas.
      */
     val edgeOnly: Boolean = true,
 ) {
@@ -294,6 +295,8 @@ internal data class DikcizGestureContext(
     val startOnDock: Boolean = false,
     val startOnCards: Boolean = false,
     val startOnChrome: Boolean = false,
+    /** Bottom chrome row specifically (not the page-indicator rails). */
+    val startOnBottomChrome: Boolean = false,
     val startOnWidget: Boolean = false,
     val startInBottomZone: Boolean = false,
     /** A visible page exists in the direction paging would move. */
@@ -366,13 +369,30 @@ internal sealed interface DikcizGestureDecision {
 
 internal object DikcizGesturePrecedence {
     /**
-     * Precedence, highest first: keyguard / drawer / dialog /
-     * safe-mode / widget editing (no gesture at all); dock, agent
-     * cards and chrome own their touches; widgets own theirs except
-     * the legacy bottom-zone swipe-up (the starter pages can be one
-     * edge-to-edge HTML widget, which is why swipe-up watches raw
-     * touches); empty-space gestures require empty space; page
-     * navigation wins over edgeOnly horizontal swipes.
+     * The gesture map, highest precedence first:
+     *
+     * 1. Presence safety: keyguard / drawer / dialog / safe-mode /
+     *    widget editing refuse every gesture.
+     * 2. Dock/recents row: swipe-up fires the swipeUp mapping
+     *    (the drawer by default) — the row is a drawer handle, not
+     *    a paging surface. Every other dock gesture is the dock's
+     *    own (tap launches, long-press actions).
+     * 3. Agent cards own their touches. Chrome owns its touches
+     *    except a bottom-zone swipe-up, which is the bottom-edge
+     *    drawer swipe starting on the chrome row.
+     * 4. Canvas (including widgets/tiles, which cover it):
+     *    horizontal swipe changes column, vertical swipe changes
+     *    row, whenever a neighbour page exists that way. Paging
+     *    wins over mappings with `edgeOnly` (the default); an
+     *    explicit `edgeOnly: false` mapping is the owner's
+     *    deliberate takeover of that swipe from paging.
+     * 5. No neighbour that way: the mapping fires on empty space.
+     *    Widgets still own their touches, except the bottom-zone
+     *    swipe-up. The drawer mapping is the one exception to
+     *    canvas firing: swipe-up opens the drawer only from the
+     *    dock, the bottom zone, or the drawer button — never from
+     *    mid-canvas, neighbour or not — unless the owner mapped
+     *    it explicitly with `edgeOnly: false`.
      */
     fun resolve(
         gesture: DikcizGesture,
@@ -380,6 +400,7 @@ internal object DikcizGesturePrecedence {
         context: DikcizGestureContext,
     ): DikcizGestureDecision {
         val mapping = configuration.mapping(gesture)
+        val mapped = mapping.action.kind != DikcizGestureActionKind.None
         when {
             context.keyguardLocked ->
                 return DikcizGestureDecision.Ignore("keyguard_locked")
@@ -391,20 +412,31 @@ internal object DikcizGesturePrecedence {
                 return DikcizGestureDecision.Ignore("safe_mode")
             context.editing ->
                 return DikcizGestureDecision.Ignore("editing")
-            context.startOnDock ->
-                return DikcizGestureDecision.Ignore("dock")
+            context.startOnDock -> return if (
+                gesture == DikcizGesture.SwipeUp && mapped
+            ) {
+                DikcizGestureDecision.Fire(mapping.action)
+            } else {
+                DikcizGestureDecision.Ignore("dock")
+            }
             context.startOnCards ->
                 return DikcizGestureDecision.Ignore("agent_cards")
-            context.startOnChrome ->
-                return DikcizGestureDecision.Ignore("chrome")
+            context.startOnChrome -> return if (
+                gesture == DikcizGesture.SwipeUp &&
+                context.startOnBottomChrome &&
+                context.startInBottomZone && mapped
+            ) {
+                DikcizGestureDecision.Fire(mapping.action)
+            } else {
+                DikcizGestureDecision.Ignore("chrome")
+            }
         }
-        // Relative paging: a swipe toward an existing neighbour page
+        // Canvas paging: a swipe toward an existing neighbour page
         // changes pages, including swipes starting on tiles/widgets
         // (the page canvas covers the screen, so empty-space-only
-        // paging would never fire). An explicit owner mapping wins,
-        // except edgeOnly horizontal mappings yield to paging; the
-        // default swipe-up drawer yields except in the bottom zone,
-        // where the legacy drawer swipe lives.
+        // paging would never fire). The bottom zone is exempt for
+        // swipe-up: that band is the drawer handle, so it never
+        // pages down a row.
         val pagingDirection = when (gesture) {
             DikcizGesture.SwipeUp ->
                 PageMoveDirection.Down.takeIf {
@@ -419,22 +451,30 @@ internal object DikcizGesturePrecedence {
             else -> null
         }
         val explicitlyMapped = configuration.mappings.containsKey(gesture) &&
-            mapping.action.kind != DikcizGestureActionKind.None
+            mapped
         if (pagingDirection != null &&
-            (!explicitlyMapped ||
-                (mapping.edgeOnly &&
-                    (gesture == DikcizGesture.SwipeLeft ||
-                        gesture == DikcizGesture.SwipeRight)))
+            (!explicitlyMapped || mapping.edgeOnly)
         ) {
             return DikcizGestureDecision.Paging(pagingDirection)
         }
-        if (mapping.action.kind == DikcizGestureActionKind.None) {
+        if (!mapped) {
             return DikcizGestureDecision.Ignore("unmapped")
         }
+        // Drawer only from dock / bottom zone / button: a canvas
+        // swipe-up with no page below falls through to nothing,
+        // not the drawer, so canvas always means paging. An
+        // explicit edgeOnly=false mapping opts back in.
+        if (gesture == DikcizGesture.SwipeUp &&
+            mapping.action.kind == DikcizGestureActionKind.OpenDrawer &&
+            !context.startInBottomZone &&
+            !(explicitlyMapped && !mapping.edgeOnly)
+        ) {
+            return DikcizGestureDecision.Ignore("drawer_edge_only")
+        }
         if (context.startOnWidget) {
-            val legacyBottomSwipeUp = gesture == DikcizGesture.SwipeUp &&
+            val bottomSwipeUp = gesture == DikcizGesture.SwipeUp &&
                 context.startInBottomZone
-            if (!legacyBottomSwipeUp) {
+            if (!bottomSwipeUp) {
                 return DikcizGestureDecision.Ignore("widget")
             }
         }

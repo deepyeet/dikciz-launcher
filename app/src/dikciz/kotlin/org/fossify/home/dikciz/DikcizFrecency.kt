@@ -318,24 +318,16 @@ internal object DikcizFrecencyScoring {
         .map { it.packageName }
 
     /**
-     * Search order: text-match quality always beats frecency, so an
-     * exact/prefix label match is never buried under a frequent
-     * substring match. Within a tier, frecency score, then label.
-     * Tier 0 exact label, 1 label prefix, 2 label substring,
-     * 3 package substring, 4 no match (empty query: frecency order).
+     * Search order: fzf-style fuzzy score first (see
+     * [DikcizFuzzySearch]), so an exact/prefix/consecutive label
+     * match is never buried under a frequent scattered match;
+     * pins, then frecency score, then label break score ties.
+     * A non-match scores [Int.MIN_VALUE] and sorts last; callers
+     * filter non-matches out before ranking. An empty query
+     * scores 0 for everything, leaving pin/frecency order.
      */
-    fun searchTier(query: String, label: String, packageName: String): Int {
-        val normalized = query.trim().lowercase()
-        if (normalized.isEmpty()) return 4
-        val lowerLabel = label.lowercase()
-        return when {
-            lowerLabel == normalized -> 0
-            lowerLabel.startsWith(normalized) -> 1
-            lowerLabel.contains(normalized) -> 2
-            packageName.lowercase().contains(normalized) -> 3
-            else -> 4
-        }
-    }
+    fun searchScore(query: String, label: String, packageName: String): Int =
+        DikcizFuzzySearch.appScore(query, label, packageName) ?: Int.MIN_VALUE
 
     fun rankSearch(
         applications: List<DikcizLaunchableApp>,
@@ -360,7 +352,7 @@ internal object DikcizFrecencyScoring {
         score: (T) -> Double,
         pinIndex: (T) -> Int? = { null },
     ): List<T> = items.sortedWith(
-        compareBy<T> { searchTier(query, label(it), packageName(it)) }
+        compareByDescending<T> { searchScore(query, label(it), packageName(it)) }
             .thenBy { pinIndex(it) ?: Int.MAX_VALUE }
             .thenByDescending { score(it) }
             .thenBy(String.CASE_INSENSITIVE_ORDER) { label(it) }

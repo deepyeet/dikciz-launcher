@@ -44,6 +44,27 @@ internal class DikcizDockView @JvmOverloads constructor(
     var entries: List<Entry> = emptyList()
         private set
 
+    /**
+     * Row height in dp (chrome `dockHeightDp`). Changing it
+     * relayouts the retained buttons immediately; the next
+     * [setEntries] rebuilds instead of taking the
+     * render-unchanged path, so icons re-decode at the new size.
+     */
+    var dockHeightDp: Int = DikcizChromeConfiguration.DEFAULT_DOCK_HEIGHT_DP
+        set(value) {
+            if (field == value) return
+            field = value
+            buttons.forEach { button ->
+                button.layoutParams = LayoutParams(
+                    densityPixels(buttonWidthDp(value)),
+                    densityPixels(value),
+                )
+            }
+            requestLayout()
+        }
+
+    private var renderedHeightDp: Int = dockHeightDp
+
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER
@@ -57,6 +78,7 @@ internal class DikcizDockView @JvmOverloads constructor(
         // a render-identical refresh only rebinds callbacks onto the
         // retained buttons.
         if (buttons.size == newEntries.size &&
+            renderedHeightDp == dockHeightDp &&
             dikcizDockRenderUnchanged(
                 entries.map(::renderIdentity),
                 newEntries.map(::renderIdentity),
@@ -74,6 +96,7 @@ internal class DikcizDockView @JvmOverloads constructor(
             return
         }
         entries = newEntries
+        renderedHeightDp = dockHeightDp
         removeAllViews()
         buttons = newEntries.map { entry ->
             ImageButton(context).apply {
@@ -96,7 +119,10 @@ internal class DikcizDockView @JvmOverloads constructor(
             }.also { button ->
                 addView(
                     button,
-                    LayoutParams(densityPixels(DOCK_BUTTON_SIZE_DP), densityPixels(DOCK_BUTTON_SIZE_DP)),
+                    LayoutParams(
+                        densityPixels(buttonWidthDp(dockHeightDp)),
+                        densityPixels(dockHeightDp),
+                    ),
                 )
             }
         }
@@ -120,9 +146,22 @@ internal class DikcizDockView @JvmOverloads constructor(
     }
 
     internal companion object {
-        const val DOCK_BUTTON_SIZE_DP = 48
-        const val DOCK_ICON_SIZE_DP = 32
         private const val DOCK_INSET_DP = 4
         private const val NO_SIZE = 0
+        private const val MINIMUM_BUTTON_WIDTH_DP = 48
+        private const val ICON_INSET_DP = 20
+
+        /**
+         * Buttons are taller than wide so the default row
+         * (64dp, 6 entries) fits a 360dp-wide screen:
+         * 6 * 56dp = 336dp. Width never drops below the 48dp
+         * minimum touch target.
+         */
+        fun buttonWidthDp(dockHeightDp: Int): Int =
+            maxOf(MINIMUM_BUTTON_WIDTH_DP, dockHeightDp * 7 / 8)
+
+        /** Icon edge for a row height: 44dp at the 64dp default. */
+        fun iconSizeDp(dockHeightDp: Int): Int =
+            (dockHeightDp - ICON_INSET_DP).coerceAtLeast(24)
     }
 }

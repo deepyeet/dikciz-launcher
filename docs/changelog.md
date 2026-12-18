@@ -7,6 +7,22 @@ nav_order: 10
 
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Drawer search is fzf-style fuzzy matching with smart case
+  (`gmn` finds Gemini, `GEM` does not), ranked by fuzzy score,
+  then pins, then frecency; opening the drawer from the
+  dock/bottom-edge swipe-up or the drawer button focuses search
+  with the keyboard up. Gesture map made coherent: canvas
+  swipes page (horizontal = column, vertical = row), and
+  swipe-up opens the drawer only from the dock/recents row, the
+  bottom-edge zone, or the drawer button — never mid-canvas.
+  The recents dock is larger by default (64dp row, 44dp icons)
+  and configurable via chrome `dockHeightDp` (48–96, also
+  `chromeSet`).
+
 ## [0.50.9] - 2026-12-18
 
 ### Fixed
