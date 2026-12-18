@@ -85,6 +85,13 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
         val label: String,
         val icon: Drawable?,
         val semanticID: String,
+        /**
+         * Toggle state for quick-toggle tiles: true = on (full
+         * opacity, state description), false = off (dimmed),
+         * null = not a toggle or state unknown.
+         */
+        val toggleOn: Boolean? = null,
+        val onLongPressed: (() -> Unit)? = null,
         val onSelected: () -> Unit,
     )
 
@@ -138,10 +145,22 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
             contentDescription = entry.label
             ViewCompat.setStateDescription(
                 this,
-                context.getString(R.string.dikciz_chrome_entry_state),
+                when (entry.toggleOn) {
+                    true -> "On"
+                    false -> "Off"
+                    null -> context.getString(R.string.dikciz_chrome_entry_state)
+                },
             )
+            alpha = if (entry.toggleOn == false) TOGGLE_OFF_ALPHA else 1f
             entry.icon?.let { icon -> setImageDrawable(icon) }
             setOnClickListener { entry.onSelected() }
+            entry.onLongPressed?.let { longPress ->
+                isLongClickable = true
+                setOnLongClickListener {
+                    longPress()
+                    true
+                }
+            }
         }
     }
 
@@ -190,6 +209,7 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
         private const val MINIMUM_CONTROL_SIZE_DP = 36
         private const val CONTROL_INSET_DP = 8
         private const val NO_SIZE = 0
+        private const val TOGGLE_OFF_ALPHA = 0.45f
     }
 }
 

@@ -386,6 +386,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     // before the change must not store their stale result afterwards.
     private var appCatalogueGeneration = 0
     private var renderedChromeShortcuts: List<DikcizChromeShortcut>? = null
+    private var dockToggleController: DikcizDockToggleController? = null
+
+    private fun dockToggles(): DikcizDockToggleController =
+        dockToggleController ?: DikcizDockToggleController(
+            context = applicationContext,
+            remoteAuthStatus = { remoteAccessAuth.status() },
+            setRemoteAuthEnabled = { enabled ->
+                remoteAccessAuth.setEnabledFromPhone(enabled)
+            },
+            safeMode = { isSafeMode },
+            restartTsnet = { startTsnetNode() },
+        ).also { dockToggleController = it }
     private val registeredChromeSemanticIDs = mutableSetOf<String>()
     private val registeredDockSemanticIDs = mutableSetOf<String>()
     private val registeredSuggestionSemanticIDs = mutableSetOf<String>()
@@ -15490,12 +15502,68 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         tintResourceID,
                     ),
                     semanticID = semanticID,
+                    onLongPressed = { showDockEditSheet(index) },
                 ) {
                     when (action) {
                         DikcizChromeAction.AppDrawer -> openAppDrawer(DRAWER_SOURCE_CONTROL)
                         DikcizChromeAction.PageSearch -> showPageSearchSheet()
                         DikcizChromeAction.Assistant -> openAssistantApp()
                         DikcizChromeAction.LauncherControl -> showLauncherControlSheet()
+                    }
+                }
+            }
+            DikcizChromeShortcutKind.Toggle -> {
+                val toggle = checkNotNull(shortcut.toggle)
+                val state = dockToggles().state(toggle)
+                DikcizLauncherControlView.Entry(
+                    label = shortcut.label ?: toggle.label,
+                    icon = chromeGlyphDrawable(
+                        this,
+                        when (toggle) {
+                            DikcizDockToggle.Mcp -> R.drawable.dikciz_brand_mark
+                            DikcizDockToggle.Tsnet -> R.drawable.dikciz_icon_route_settings
+                            DikcizDockToggle.AccessibilityGate ->
+                                R.drawable.dikciz_icon_route_settings
+                            DikcizDockToggle.NotificationGate ->
+                                R.drawable.dikciz_icon_route_settings
+                            DikcizDockToggle.DoNotDisturb ->
+                                R.drawable.dikciz_icon_route_settings
+                            DikcizDockToggle.Flashlight ->
+                                R.drawable.dikciz_icon_route_settings
+                            DikcizDockToggle.SafeMode ->
+                                R.drawable.dikciz_icon_route_settings
+                        },
+                        densityPixels(CHROME_GLYPH_SIZE_DP),
+                        R.color.dikciz_foreground,
+                    ),
+                    semanticID = "launcher:chrome:toggle:${toggle.persistedValue}",
+                    toggleOn = state.on,
+                    onLongPressed = {
+                        dockToggles().settingsIntent(toggle)?.let { intent ->
+                            runCatching { startActivity(intent) }
+                        } ?: showDockEditSheet(index)
+                    },
+                ) {
+                    onDockToggleTapped(toggle)
+                }
+            }
+            DikcizChromeShortcutKind.Page -> {
+                val pageId = checkNotNull(shortcut.pageId)
+                DikcizLauncherControlView.Entry(
+                    label = shortcut.label ?: pageId,
+                    icon = chromeGlyphDrawable(
+                        this,
+                        R.drawable.dikciz_icon_route_page,
+                        densityPixels(CHROME_GLYPH_SIZE_DP),
+                        R.color.dikciz_foreground,
+                    ),
+                    semanticID = "launcher:chrome:page:$index",
+                    onLongPressed = { showDockEditSheet(index) },
+                ) {
+                    if (!selectPage(pageId)) {
+                        Toast.makeText(
+                            this, "Page not found: $pageId", Toast.LENGTH_SHORT,
+                        ).show()
                     }
                 }
             }
@@ -15513,6 +15581,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             densityPixels(CHROME_APP_ICON_SIZE_DP),
                         ),
                     semanticID = "$SEMANTIC_CHROME_APP_PREFIX$index:${component.flattenToShortString()}",
+                    onLongPressed = { showDockEditSheet(index) },
                 ) {
                     launchExplicitComponent(component)
                 }
@@ -15540,6 +15609,101 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
+    private fun onDockToggleTapped(toggle: DikcizDockToggle) {
+        val controller = dockToggles()
+        val state = controller.state(toggle)
+        fun apply() {
+            val outcome = controller.toggle(toggle)
+            Toast.makeText(this, outcome, Toast.LENGTH_SHORT).show()
+            renderedChromeShortcuts = null
+            configureLauncherControl()
+        }
+        if (toggle.requiresConfirm && state.on == true) {
+            AlertDialog.Builder(this)
+                .setTitle("Turn off ${toggle.label}?")
+                .setMessage(
+                    "This cuts remote control access. " +
+                        "Tap this tile again on the phone to turn it back on; " +
+                        "re-enabling never needs MCP.",
+                )
+                .setPositiveButton("Turn off") { _, _ -> apply() }
+                .setNegativeButton("Cancel", null)
+                .show()
+        } else {
+            apply()
+        }
+    }
+
+    /**
+     * Long-press dock editor (0.61.0 tranche): add a toggle/action,
+     * move the pressed slot, or remove it. Full drag-reorder and
+     * app picker remain backlog; MCP chromeSet edits everything.
+     */
+    private fun showDockEditSheet(index: Int) {
+        val configuration = homeConfiguration ?: return
+        val shortcuts = configuration.chrome.chromeShortcuts
+        val options = mutableListOf<String>()
+        val actions = mutableListOf<() -> Unit>()
+        DikcizDockToggle.entries.forEach { toggle ->
+            options += "Add toggle: ${toggle.label}"
+            actions += {
+                saveChromeShortcuts(
+                    (shortcuts + DikcizChromeShortcut.toggle(toggle))
+                        .take(DikcizChromeConfiguration.MAXIMUM_CHROME_SHORTCUTS),
+                )
+            }
+        }
+        DikcizChromeAction.entries.forEach { action ->
+            options += "Add action: ${action.persistedValue}"
+            actions += {
+                saveChromeShortcuts(
+                    (shortcuts + DikcizChromeShortcut.action(action))
+                        .take(DikcizChromeConfiguration.MAXIMUM_CHROME_SHORTCUTS),
+                )
+            }
+        }
+        if (index > 0) {
+            options += "Move slot left"
+            actions += {
+                saveChromeShortcuts(shortcuts.toMutableList().apply {
+                    val item = removeAt(index); add(index - 1, item)
+                })
+            }
+        }
+        if (index < shortcuts.lastIndex) {
+            options += "Move slot right"
+            actions += {
+                saveChromeShortcuts(shortcuts.toMutableList().apply {
+                    val item = removeAt(index); add(index + 1, item)
+                })
+            }
+        }
+        options += "Remove this slot"
+        actions += {
+            saveChromeShortcuts(shortcuts.filterIndexed { i, _ -> i != index })
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Edit dock")
+            .setItems(options.toTypedArray()) { _, which -> actions[which]() }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun saveChromeShortcuts(shortcuts: List<DikcizChromeShortcut>) {
+        val updated = updateConfiguration { configuration ->
+            configuration.copy(
+                chrome = configuration.chrome.copy(chromeShortcuts = shortcuts),
+            )
+        }
+        if (!updated) {
+            Toast.makeText(
+                this, "Could not save dock", Toast.LENGTH_SHORT,
+            ).show()
+        }
+        renderedChromeShortcuts = null
+        configureLauncherControl()
+    }
+
     private fun registerChromeAutomationViews() {
         registeredChromeSemanticIDs.forEach(automationViews::remove)
         registeredChromeSemanticIDs.clear()
@@ -15560,6 +15724,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         ?: return@forEachIndexed
                     "$SEMANTIC_CHROME_APP_PREFIX$index:${component.flattenToShortString()}"
                 }
+                DikcizChromeShortcutKind.Toggle ->
+                    "launcher:chrome:toggle:${shortcut.toggle?.persistedValue}"
+                DikcizChromeShortcutKind.Page -> "launcher:chrome:page:$index"
             }
             // A repeated built-in action keeps the first button's semantic
             // ID; later duplicates stay reachable by touch and accessibility.

@@ -1890,7 +1890,8 @@ internal class DikcizMcpControlPlane(
                     "dockCount is 1 to 16 (the row scrolls horizontally past the screen width). dockHeightDp is the dock row height, 48 to 96, default 64; icons match the frequent-apps grid (48dp at the default height) with no pill background. dockShowLabels shows text labels under dock icons (default false). pageIndicatorMode auto is the full rail, compact shrinks it in layout, overlay floats it over the page, " +
                     "autoHide (default) floats it over the page taking no layout space and fades it after page changes, hidden removes it. Both axes use the same mode; a rail appears only when its axis has at least two pages. chromeShortcuts replaces the whole bottom mini-shortcut row " +
                     "(0 to 8 entries; empty hides the row unless page indicators are also hidden, in which case one launcher-control pill stays as a touch path to settings): each entry is {kind:app, component, label?} with a component from " +
-                    "frecency_app_catalogue, or {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}. " +
+                    "frecency_app_catalogue, {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}, " +
+                    "{kind:toggle, toggle:mcp|tsnet|accessibilityGate|notificationGate|doNotDisturb|flashlight|safeMode, label?} quick-toggle tile with live state, or {kind:page, pageId, label?}. " +
                     "Saved under launcher.chrome; builds before 0.40.0 preserve but ignore it. Blocked in safe mode.",
                 listOf(
                     ToolArgument(DikcizAutomationControlPlane.KEY_DOCK_MODE, "Dock row mode: static, recents or frecency.", SCHEMA_TYPE_STRING, false, maximumLength = 32),
@@ -1901,7 +1902,7 @@ internal class DikcizMcpControlPlane(
                     ToolArgument(
                         DikcizAutomationControlPlane.KEY_CHROME_SHORTCUTS,
                         "Ordered mini-shortcuts replacing the bottom chrome row. Each item is an object: " +
-                            "{kind:app, component, label?} or {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}.",
+                            "{kind:app, component, label?}, {kind:action, action, label?}, {kind:toggle, toggle, label?} or {kind:page, pageId, label?}.",
                         SCHEMA_TYPE_ARRAY, false,
                         items = JSONObject()
                             .put(KEY_TYPE, SCHEMA_TYPE_OBJECT)
@@ -1909,9 +1910,11 @@ internal class DikcizMcpControlPlane(
                             .put(
                                 KEY_PROPERTIES,
                                 JSONObject()
-                                    .put("kind", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "app or action."))
+                                    .put("kind", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "app, action, toggle or page."))
                                     .put("component", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Launchable component for kind app, from frecency_app_catalogue."))
                                     .put("action", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Built-in action for kind action: appDrawer, pageSearch, assistant or launcherControl."))
+                                    .put("toggle", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Quick toggle for kind toggle: mcp, tsnet, accessibilityGate, notificationGate, doNotDisturb, flashlight or safeMode."))
+                                    .put("pageId", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Launcher page ID for kind page."))
                                     .put("label", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Optional accessible label override.")),
                             )
                             .put(KEY_REQUIRED, org.json.JSONArray().put("kind")),

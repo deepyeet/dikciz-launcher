@@ -71,6 +71,10 @@ internal enum class DikcizChromeAction(val persistedValue: String) {
 internal enum class DikcizChromeShortcutKind(val persistedValue: String) {
     App("app"),
     Action("action"),
+    /** Quick-toggle tile with live state (0.61.0). */
+    Toggle("toggle"),
+    /** Jump to a launcher page by ID (0.61.0). */
+    Page("page"),
     ;
 
     companion object {
@@ -83,6 +87,8 @@ internal data class DikcizChromeShortcut(
     val kind: DikcizChromeShortcutKind,
     val component: String? = null,
     val action: DikcizChromeAction? = null,
+    val toggle: DikcizDockToggle? = null,
+    val pageId: String? = null,
     val label: String? = null,
 ) {
     companion object {
@@ -91,6 +97,12 @@ internal data class DikcizChromeShortcut(
 
         fun action(action: DikcizChromeAction, label: String? = null): DikcizChromeShortcut =
             DikcizChromeShortcut(DikcizChromeShortcutKind.Action, action = action, label = label)
+
+        fun toggle(toggle: DikcizDockToggle, label: String? = null): DikcizChromeShortcut =
+            DikcizChromeShortcut(DikcizChromeShortcutKind.Toggle, toggle = toggle, label = label)
+
+        fun page(pageId: String, label: String? = null): DikcizChromeShortcut =
+            DikcizChromeShortcut(DikcizChromeShortcutKind.Page, pageId = pageId, label = label)
     }
 }
 
@@ -178,6 +190,8 @@ internal object DikcizChromeCodec {
     private const val KIND_KEY = "kind"
     private const val COMPONENT_KEY = "component"
     private const val ACTION_KEY = "action"
+    private const val TOGGLE_KEY = "toggle"
+    private const val PAGE_ID_KEY = "pageId"
     private const val LABEL_KEY = "label"
     private const val MAXIMUM_LABEL_CHARACTERS = 64
     private const val MAXIMUM_COMPONENT_CHARACTERS = 512
@@ -191,7 +205,7 @@ internal object DikcizChromeCodec {
         PAGE_INDICATOR_MODE_KEY,
         CHROME_SHORTCUTS_KEY,
     )
-    private val SHORTCUT_KEYS = setOf(KIND_KEY, COMPONENT_KEY, ACTION_KEY, LABEL_KEY)
+    private val SHORTCUT_KEYS = setOf(KIND_KEY, COMPONENT_KEY, ACTION_KEY, TOGGLE_KEY, PAGE_ID_KEY, LABEL_KEY)
 
     fun parseOptional(launcher: JSONObject, context: String): DikcizChromeConfiguration {
         if (!launcher.has(CHROME_KEY)) {
@@ -318,6 +332,8 @@ internal object DikcizChromeCodec {
         .apply {
             component?.let { put(COMPONENT_KEY, it) }
             action?.let { put(ACTION_KEY, it.persistedValue) }
+            toggle?.let { put(TOGGLE_KEY, it.persistedValue) }
+            pageId?.let { put(PAGE_ID_KEY, it) }
             label?.let { put(LABEL_KEY, it) }
         }
 
@@ -328,11 +344,19 @@ internal object DikcizChromeCodec {
         val kindValue = document.requireBoundedString(KIND_KEY, context)
         val kind = DikcizChromeShortcutKind.fromPersistedValue(kindValue)
             ?: throw HomeConfigException("$context.$KIND_KEY has an unknown kind")
+        val allowedField = when (kind) {
+            DikcizChromeShortcutKind.App -> COMPONENT_KEY
+            DikcizChromeShortcutKind.Action -> ACTION_KEY
+            DikcizChromeShortcutKind.Toggle -> TOGGLE_KEY
+            DikcizChromeShortcutKind.Page -> PAGE_ID_KEY
+        }
+        listOf(COMPONENT_KEY, ACTION_KEY, TOGGLE_KEY, PAGE_ID_KEY)
+            .filter { it != allowedField && document.has(it) }
+            .forEach {
+                throw HomeConfigException("$context.$it is not valid for ${kind.persistedValue} shortcuts")
+            }
         val shortcut = when (kind) {
             DikcizChromeShortcutKind.App -> {
-                if (document.has(ACTION_KEY)) {
-                    throw HomeConfigException("$context.$ACTION_KEY is only valid for action shortcuts")
-                }
                 DikcizChromeShortcut.app(
                     component = document.requireBoundedString(
                         COMPONENT_KEY,
@@ -343,16 +367,23 @@ internal object DikcizChromeCodec {
                 )
             }
             DikcizChromeShortcutKind.Action -> {
-                if (document.has(COMPONENT_KEY)) {
-                    throw HomeConfigException(
-                        "$context.$COMPONENT_KEY is only valid for app shortcuts",
-                    )
-                }
                 val actionValue = document.requireBoundedString(ACTION_KEY, context)
                 val action = DikcizChromeAction.fromPersistedValue(actionValue)
                     ?: throw HomeConfigException("$context.$ACTION_KEY has an unknown action")
                 DikcizChromeShortcut.action(action, document.optionalLabel(context))
             }
+            DikcizChromeShortcutKind.Toggle -> {
+                val toggleValue = document.requireBoundedString(TOGGLE_KEY, context)
+                val toggle = DikcizDockToggle.fromPersistedValue(toggleValue)
+                    ?: throw HomeConfigException("$context.$TOGGLE_KEY has an unknown toggle")
+                DikcizChromeShortcut.toggle(toggle, document.optionalLabel(context))
+            }
+            DikcizChromeShortcutKind.Page -> DikcizChromeShortcut.page(
+                pageId = document.requireBoundedString(
+                    PAGE_ID_KEY, context, MAXIMUM_COMPONENT_CHARACTERS,
+                ),
+                label = document.optionalLabel(context),
+            )
         }
         validateShortcut(shortcut, context)
         return shortcut
@@ -363,8 +394,12 @@ internal object DikcizChromeCodec {
             DikcizChromeShortcutKind.App -> {
                 val component = shortcut.component
                     ?: throw HomeConfigException("$context.$COMPONENT_KEY is required")
-                if (shortcut.action != null) {
-                    throw HomeConfigException("$context.$ACTION_KEY is only valid for action shortcuts")
+                if (shortcut.action != null || shortcut.toggle != null ||
+                    shortcut.pageId != null
+                ) {
+                    throw HomeConfigException(
+                        "$context has fields that are not valid for app shortcuts",
+                    )
                 }
                 if (component.length > MAXIMUM_COMPONENT_CHARACTERS ||
                     !isValidComponentString(component)
@@ -376,9 +411,40 @@ internal object DikcizChromeCodec {
                 if (shortcut.action == null) {
                     throw HomeConfigException("$context.$ACTION_KEY is required")
                 }
-                if (shortcut.component != null) {
+                if (shortcut.component != null || shortcut.toggle != null ||
+                    shortcut.pageId != null
+                ) {
                     throw HomeConfigException(
-                        "$context.$COMPONENT_KEY is only valid for app shortcuts",
+                        "$context has fields that are not valid for action shortcuts",
+                    )
+                }
+            }
+            DikcizChromeShortcutKind.Toggle -> {
+                if (shortcut.toggle == null) {
+                    throw HomeConfigException("$context.$TOGGLE_KEY is required")
+                }
+                if (shortcut.component != null || shortcut.action != null ||
+                    shortcut.pageId != null
+                ) {
+                    throw HomeConfigException(
+                        "$context has fields that are not valid for toggle shortcuts",
+                    )
+                }
+            }
+            DikcizChromeShortcutKind.Page -> {
+                val pageId = shortcut.pageId
+                    ?: throw HomeConfigException("$context.$PAGE_ID_KEY is required")
+                if (pageId.isBlank() ||
+                    pageId.length > MAXIMUM_COMPONENT_CHARACTERS ||
+                    pageId.any { it.isISOControl() }
+                ) {
+                    throw HomeConfigException("$context.$PAGE_ID_KEY must be a bounded page ID")
+                }
+                if (shortcut.component != null || shortcut.action != null ||
+                    shortcut.toggle != null
+                ) {
+                    throw HomeConfigException(
+                        "$context has fields that are not valid for page shortcuts",
                     )
                 }
             }
