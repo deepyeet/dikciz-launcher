@@ -913,6 +913,7 @@ internal object DikcizFrecencyCodec {
             dockVariableSlotEnabled = optionalBoolean(
                 document, DOCK_VARIABLE_SLOT_KEY, context,
                 defaults.dockVariableSlotEnabled,
+            ),
             chargingContext = optionalBoolean(
                 document, CHARGING_CONTEXT_KEY, context, false,
             ),
@@ -1070,6 +1071,7 @@ internal object DikcizFrecencyCodec {
             dockVariableSlotEnabled = optionalBoolean(
                 patch, DOCK_VARIABLE_SLOT_KEY, context,
                 current.dockVariableSlotEnabled,
+            ),
             chargingContext = optionalBoolean(
                 patch, CHARGING_CONTEXT_KEY, context,
                 current.chargingContext,
@@ -1525,8 +1527,6 @@ internal object DikcizFrecencyCodec {
             if (!dockVariableSlotEnabled) {
                 put(DOCK_VARIABLE_SLOT_KEY, false)
             }
-        }
-
             if (chargingContext) put(CHARGING_CONTEXT_KEY, true)
             if (bluetoothContext) put(BLUETOOTH_CONTEXT_KEY, true)
             if (calendarChip) put(CALENDAR_CHIP_KEY, true)

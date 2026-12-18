@@ -954,8 +954,6 @@ internal object DikcizAccessibilityAutomation {
                 "Dock long-press requires usage authority",
             )
         }
-        // Suggestion strips name predicted apps on long-press,
-        // same gate as the dock.
         for (suggestionBounds in suggestionBoundsInScreen) {
             if (dikcizDockLongPressGestureDenied(
                     gesture = gesture,
@@ -981,6 +979,17 @@ internal object DikcizAccessibilityAutomation {
                     "Suggestion long-press requires usage authority",
                 )
             }
+        }
+        // Suggestion strips name predicted apps on long-press,
+        // same gate as the dock.
+        if (action == DikcizAccessibilityNodeAction.LongClick &&
+            !allowDockLongClick &&
+            suggestionBoundsInScreen.any { node.intersectsBounds(it) }
+        ) {
+            throw DikcizAccessibilityAutomationException(
+                DikcizActorPipeline.ERROR_DENIED,
+                "Suggestion long-press requires usage authority",
+            )
         }
         if (descriptor.nodeFingerprints[nodeID] != node.fingerprint()) {
             throw DikcizAccessibilityAutomationException(ERROR_SNAPSHOT_STALE, MESSAGE_SNAPSHOT_STALE)
