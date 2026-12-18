@@ -11,6 +11,7 @@ import android.view.View
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import androidx.core.view.ViewCompat
 import org.fossify.home.R
 
 /**
@@ -110,6 +111,10 @@ internal class DikcizDockView @JvmOverloads constructor(
                 scaleType = ImageView.ScaleType.CENTER
                 setPadding(NO_SIZE, NO_SIZE, NO_SIZE, NO_SIZE)
                 contentDescription = entry.label
+                ViewCompat.setStateDescription(
+                    this,
+                    context.getString(R.string.dikciz_dock_entry_state),
+                )
                 entry.icon?.let { icon -> setImageDrawable(icon) }
                 setOnClickListener { entry.onSelected() }
                 setOnLongClickListener {
@@ -127,6 +132,31 @@ internal class DikcizDockView @JvmOverloads constructor(
             }
         }
         visibility = if (newEntries.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        // Overflow-safe: at the maximum dock count the preferred
+        // width clips on a 360dp screen, so buttons shrink evenly
+        // to the measured width instead.
+        val availablePx = MeasureSpec.getSize(widthMeasureSpec) -
+            paddingLeft - paddingRight
+        if (availablePx > 0 && buttons.isNotEmpty()) {
+            val density = resources.displayMetrics.density
+            val widthDp = DikcizOverflowSizing.fitButtonWidthDp(
+                availableDp = (availablePx / density).toInt(),
+                count = buttons.size,
+                preferredDp = buttonWidthDp(dockHeightDp),
+            )
+            val widthPx = densityPixels(widthDp)
+            buttons.forEach { button ->
+                val params = button.layoutParams as LayoutParams
+                if (params.width != widthPx) {
+                    params.width = widthPx
+                    button.layoutParams = params
+                }
+            }
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     private fun renderIdentity(entry: Entry): DikcizDockRenderIdentity =

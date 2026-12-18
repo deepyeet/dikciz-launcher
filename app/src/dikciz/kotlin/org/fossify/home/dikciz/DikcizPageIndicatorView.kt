@@ -87,6 +87,16 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
      * edge-insertion targets) are claimed; the rest fall through.
      */
     var isOverlay: Boolean = false
+
+    /**
+     * Auto-hidden (faded out) rails stay VISIBLE at alpha 0 so
+     * they remain in the accessibility tree for TalkBack page
+     * navigation; touches pass through while hidden, and an
+     * accessibility focus restores visibility via
+     * [onAccessibilityFocusRequested].
+     */
+    var isAutoHidden: Boolean = false
+    var onAccessibilityFocusRequested: (() -> Unit)? = null
     var onPageSelectionRequested: ((Int) -> Unit)? = null
     var onPageEdgeLongPressed: ((PageInsertionSide) -> Unit)? = null
     var onInteraction: ((PageIndicatorInteraction) -> Unit)? = null
@@ -99,6 +109,11 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
     }
     private val pressedDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.dikciz_brand_cheese)
+    }
+    // Scrim behind the dot strip: dots float over arbitrary
+    // wallpaper, so contrast cannot rely on the wallpaper.
+    private val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = SCRIM_COLOR
     }
     private val mainHandler = Handler(Looper.getMainLooper())
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
@@ -170,6 +185,7 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
         if (pageTitles.size < MINIMUM_PAGES_TO_DRAW) {
             return
         }
+        drawScrim(canvas)
         val first = firstVisibleDot()
         val pressedIndex = if (isPressed) nearestDotIndex(initialMainAxisCoordinate()) else null
         repeat(visibleDotCount()) { position ->
@@ -191,7 +207,7 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (pageTitles.isEmpty()) {
+        if (pageTitles.isEmpty() || isAutoHidden) {
             return false
         }
         if (isOverlay && event.actionMasked == MotionEvent.ACTION_DOWN &&
@@ -232,7 +248,41 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
     override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean = when (action) {
         AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> stepPage(NEXT_PAGE_OFFSET)
         AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> stepPage(PREVIOUS_PAGE_OFFSET)
+        AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS -> {
+            // TalkBack landed on an auto-hidden rail: bring it back
+            // so the focused control is also visible.
+            if (isAutoHidden) onAccessibilityFocusRequested?.invoke()
+            super.performAccessibilityAction(action, arguments)
+        }
         else -> super.performAccessibilityAction(action, arguments)
+    }
+
+    private fun drawScrim(canvas: Canvas) {
+        if (!isOverlay && !isCompact) return
+        val radius = densityPixels(SCRIM_RADIUS_DP)
+        val padding = densityPixels(SCRIM_PADDING_DP)
+        val stripStart = firstDotCoordinate() - padding
+        val stripEnd = firstDotCoordinate() + dotStripLength() + padding
+        val crossCenter = when (axis) {
+            PageIndicatorAxis.Horizontal -> height / 2F
+            PageIndicatorAxis.Vertical -> width / 2F
+        }
+        val halfThickness = activeDotRadius() + densityPixels(SCRIM_CROSS_PADDING_DP)
+        val rect = when (axis) {
+            PageIndicatorAxis.Horizontal -> android.graphics.RectF(
+                stripStart,
+                crossCenter - halfThickness,
+                stripEnd,
+                crossCenter + halfThickness,
+            )
+            PageIndicatorAxis.Vertical -> android.graphics.RectF(
+                crossCenter - halfThickness,
+                stripStart,
+                crossCenter + halfThickness,
+                stripEnd,
+            )
+        }
+        canvas.drawRoundRect(rect, radius, radius, scrimPaint)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -507,9 +557,9 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
     private companion object {
         const val ACTIVE_DOT_RADIUS_DP = 5
         const val COMPACT_ACTIVE_DOT_RADIUS_DP = 3.5F
-        const val COMPACT_DOT_GAP_DP = 10F
+        const val COMPACT_DOT_GAP_DP = 12F
         const val COMPACT_INACTIVE_DOT_RADIUS_DP = 2F
-        const val COMPACT_MINIMUM_TOUCH_SIZE_DP = 24
+        const val COMPACT_MINIMUM_TOUCH_SIZE_DP = 32
         const val DOT_GAP_DP = 14
         const val FIRST_PAGE_POSITION = 1
         const val INACTIVE_DOT_RADIUS_DP = 3
@@ -520,5 +570,9 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
         const val PAGE_SWITCH_THRESHOLD_DP = 24
         const val PREVIOUS_PAGE_OFFSET = -1
         const val TOUCH_SLOP_MULTIPLIER = 2
+        const val SCRIM_COLOR = 0x66000000
+        const val SCRIM_RADIUS_DP = 12F
+        const val SCRIM_PADDING_DP = 10F
+        const val SCRIM_CROSS_PADDING_DP = 5F
     }
 }

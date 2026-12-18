@@ -90,6 +90,8 @@
     <string name="dikciz_settings_discard_message">Page names or grid values you edited have not been saved.</string>
     <string name="dikciz_settings_discard_confirm">Discard changes</string>
     <string name="dikciz_settings_keep_editing">Keep editing</string>
+    <string name="dikciz_dock_entry_state">Dock app</string>
+    <string name="dikciz_chrome_entry_state">Launcher shortcut</string>
     <string name="dikciz_real_touch_required">Security changes need a real finger touch on this phone. Automation and keyboard activation are refused here.</string>
     <string name="dikciz_settings_pages">Pages</string>
     <string name="dikciz_settings_page_name">Page name</string>
@@ -481,6 +483,10 @@
     <plurals name="dikciz_app_drawer_count">
         <item quantity="one">%1$d app</item>
         <item quantity="other">%1$d apps</item>
+    </plurals>
+    <plurals name="dikciz_app_drawer_result_count">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d results</item>
     </plurals>
     <string name="dikciz_app_drawer_entry_description">%1$s. Package %2$s.</string>
     <string name="dikciz_app_drawer_entry_actions_description">More actions for %1$s</string>

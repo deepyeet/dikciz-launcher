@@ -3170,6 +3170,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         pageScrollView = findViewById(R.id.dikciz_page_scroll)
         safeModeControls = findViewById(R.id.dikciz_safe_mode_controls)
         agentCardsContainer = findViewById(R.id.dikciz_agent_cards)
+        agentCardsContainer.accessibilityLiveRegion =
+            View.ACCESSIBILITY_LIVE_REGION_POLITE
         // Keep the accessibility layer's card bounds current for
         // screenshot masking and card gesture gating, like the
         // dock: the listener fires during the layout pass, before
@@ -3265,6 +3267,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         placePageIndicator(indicator, axis, mode)
         indicator.animate().cancel()
+        indicator.isAutoHidden = false
+        indicator.onAccessibilityFocusRequested = {
+            showPageIndicatorsTemporarily()
+        }
         indicator.alpha = ENABLED_WIDGET_ALPHA
         indicator.visibility = if (eligible) View.VISIBLE else View.GONE
         // Only an in-layout rail earns the grid's outer-padding credit.
@@ -3395,6 +3401,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         ).forEach { (indicator, eligible) ->
             if (eligible) {
                 indicator.animate().cancel()
+                indicator.isAutoHidden = false
                 indicator.alpha = ENABLED_WIDGET_ALPHA
                 indicator.visibility = View.VISIBLE
             }
@@ -3409,21 +3416,26 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         if (homeConfiguration?.chrome?.pageIndicatorMode != DikcizPageIndicatorMode.AutoHide) {
             return
         }
-        // Fade to INVISIBLE, not GONE: the overlay rail takes no layout
-        // space either way, and INVISIBLE keeps its bounds stable for
-        // the next show.
+        // Fade to alpha 0 but stay VISIBLE: INVISIBLE would drop
+        // the rail from the accessibility tree and take TalkBack
+        // page navigation with it. While auto-hidden the rail
+        // passes touches through, and accessibility focus on it
+        // restores visibility (see DikcizPageIndicatorView).
         listOf(horizontalPageIndicator, verticalPageIndicator).forEach { indicator ->
-            if (indicator.visibility == View.VISIBLE) {
+            if (indicator.visibility == View.VISIBLE && !indicator.isAutoHidden) {
+                if (indicator.isAccessibilityFocused) {
+                    // Never fade out from under TalkBack focus;
+                    // re-check after another delay.
+                    mainHandler.postDelayed(
+                        hidePageIndicatorsRunnable,
+                        PAGE_INDICATOR_AUTO_HIDE_DELAY_MILLISECONDS,
+                    )
+                    return@forEach
+                }
+                indicator.isAutoHidden = true
                 indicator.animate()
                     .alpha(TRANSPARENT_OPACITY)
                     .setDuration(PAGE_INDICATOR_FADE_MILLISECONDS)
-                    .withEndAction {
-                        if (homeConfiguration?.chrome?.pageIndicatorMode ==
-                            DikcizPageIndicatorMode.AutoHide
-                        ) {
-                            indicator.visibility = View.INVISIBLE
-                        }
-                    }
                     .start()
             }
         }
@@ -16377,6 +16389,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun showRenamePageDialog(page: HomePage) {
         val titleInput = EditText(this).apply {
             hint = getString(R.string.dikciz_dialog_title_hint)
+            contentDescription = getString(
+                R.string.dikciz_settings_page_name_for,
+                page.title,
+                page.scriptPageAddress(),
+            )
             setText(page.title)
             setSelectAllOnFocus(true)
         }
@@ -22553,7 +22570,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val APP_SHORTCUT_ICON_MAXIMUM_DP = 48
         const val MINIMUM_PAGES_FOR_RAIL = 2
         const val PAGE_INDICATOR_THICKNESS_DP = 48
-        const val COMPACT_PAGE_INDICATOR_THICKNESS_DP = 24
+        const val COMPACT_PAGE_INDICATOR_THICKNESS_DP = 32
         const val PAGE_INDICATOR_AUTO_HIDE_DELAY_MILLISECONDS = 1_800L
         const val PAGE_INDICATOR_FADE_MILLISECONDS = 250L
         const val NO_WEIGHT = 0f

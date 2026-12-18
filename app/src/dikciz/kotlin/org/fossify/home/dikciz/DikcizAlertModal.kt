@@ -13,6 +13,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
+import androidx.core.view.ViewCompat
 
 /** A blocking backdrop and bounded alert card, hosted over apps or in the foreground activity. */
 internal class DikcizAlertModal(
@@ -57,11 +58,39 @@ internal class DikcizAlertModal(
             presentation = "dialog"
         }
         root = container
-        container.requestFocus()
+        // Initial focus lands on the card's first action, not the
+        // backdrop, so keyboard/TalkBack start at the decision.
+        val firstAction = findFirstAction(content)
+        if (firstAction != null) {
+            firstAction.requestFocus()
+            firstAction.post {
+                firstAction.performAccessibilityAction(
+                    android.view.accessibility.AccessibilityNodeInfo
+                        .ACTION_ACCESSIBILITY_FOCUS,
+                    null,
+                )
+            }
+        } else {
+            container.requestFocus()
+        }
         return true
     }
 
     fun visibleRoot(): View? = root?.takeIf { it.isAttachedToWindow }
+
+    private fun findFirstAction(view: View): View? {
+        if (view.isClickable && view.isFocusable &&
+            view.visibility == View.VISIBLE
+        ) {
+            return view
+        }
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                findFirstAction(view.getChildAt(index))?.let { return it }
+            }
+        }
+        return null
+    }
 
     fun close() {
         check(Looper.myLooper() == Looper.getMainLooper())
@@ -87,7 +116,13 @@ internal class DikcizAlertModal(
             setBackgroundColor(BACKDROP_COLOR)
             isClickable = true
             isFocusableInTouchMode = true
-            contentDescription = "Alert modal background"
+            // The backdrop is not content: keep it out of the
+            // accessibility tree (the card stays). The card's own
+            // description becomes the pane title TalkBack announces.
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            card.contentDescription?.takeIf { it.isNotBlank() }?.let { title ->
+                ViewCompat.setAccessibilityPaneTitle(card, title)
+            }
             setPadding(dp(WINDOW_MARGIN), dp(WINDOW_MARGIN), dp(WINDOW_MARGIN), dp(WINDOW_MARGIN))
             addView(card, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         }

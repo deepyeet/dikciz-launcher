@@ -11,6 +11,7 @@ import android.view.View
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import androidx.core.view.ViewCompat
 import org.fossify.home.R
 
 internal enum class DikcizLauncherControlAction(
@@ -140,9 +141,43 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
             scaleType = ImageView.ScaleType.CENTER
             setPadding(NO_SIZE, NO_SIZE, NO_SIZE, NO_SIZE)
             contentDescription = entry.label
+            ViewCompat.setStateDescription(
+                this,
+                context.getString(R.string.dikciz_chrome_entry_state),
+            )
             entry.icon?.let { icon -> setImageDrawable(icon) }
             setOnClickListener { entry.onSelected() }
         }
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        // Overflow-safe: eight shortcuts at 48dp exceed a 360dp
+        // row (the page indicator shares it), so pills shrink
+        // evenly to the measured width instead of clipping.
+        val availablePx = MeasureSpec.getSize(widthMeasureSpec) -
+            paddingLeft - paddingRight
+        if (availablePx > 0 && buttons.isNotEmpty() &&
+            MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED
+        ) {
+            val density = resources.displayMetrics.density
+            val sizeDp = DikcizOverflowSizing.fitButtonWidthDpWithReserve(
+                availableDp = (availablePx / density).toInt(),
+                count = buttons.size,
+                preferredDp = CONTROL_SIZE_DP,
+                reserveDp = INDICATOR_RESERVE_DP,
+                minimumDp = MINIMUM_CONTROL_SIZE_DP,
+            )
+            val sizePx = densityPixels(sizeDp)
+            buttons.forEach { button ->
+                val params = button.layoutParams as LayoutParams
+                if (params.width != sizePx || params.height != sizePx) {
+                    params.width = sizePx
+                    params.height = sizePx
+                    button.layoutParams = params
+                }
+            }
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     private fun pillLayoutParameters(): LayoutParams {
@@ -156,6 +191,8 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
 
     internal companion object {
         const val CONTROL_SIZE_DP = 48
+        private const val INDICATOR_RESERVE_DP = 48
+        private const val MINIMUM_CONTROL_SIZE_DP = 36
         private const val CONTROL_INSET_DP = 8
         private const val NO_SIZE = 0
     }

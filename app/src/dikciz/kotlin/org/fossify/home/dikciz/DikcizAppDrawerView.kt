@@ -14,6 +14,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewConfiguration
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.BaseAdapter
 import android.widget.EditText
@@ -119,6 +120,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             textSize = TITLE_TEXT_SIZE_SP
         }
         countView = TextView(context).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             setSingleLine()
             setTextColor(context.getColor(R.color.dikciz_muted_foreground))
             textSize = COUNT_TEXT_SIZE_SP
@@ -158,7 +160,18 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             background = null
             contentDescription = context.getString(R.string.dikciz_app_drawer_search)
             hint = context.getString(R.string.dikciz_app_drawer_search)
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_SEARCH ||
+                    actionId == EditorInfo.IME_ACTION_GO ||
+                    actionId == EditorInfo.IME_ACTION_DONE
+                ) {
+                    launchFirstResult()
+                } else {
+                    false
+                }
+            }
             setHintTextColor(context.getColor(R.color.dikciz_muted_foreground))
             setPadding(NO_SIZE, NO_SIZE, NO_SIZE, NO_SIZE)
             setSingleLine()
@@ -521,10 +534,29 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         renderResults(query)
     }
 
+    /** IME Search/Enter launches the top result, app or provider. */
+    private fun launchFirstResult(): Boolean {
+        visibleApplications.firstOrNull()?.let { application ->
+            onLaunchRequested?.invoke(application)
+            return true
+        }
+        providerResults.firstOrNull()?.let { result ->
+            onProviderResultRequested?.invoke(result, currentQuery)
+            return true
+        }
+        return false
+    }
+
     private fun renderResults(query: String) {
         val resultCount = visibleApplications.size + providerResults.size
+        // Provider rows are not apps: once they are included the
+        // count says "results", not "apps".
         countView.text = resources.getQuantityString(
-            R.plurals.dikciz_app_drawer_count,
+            if (providerResults.isEmpty()) {
+                R.plurals.dikciz_app_drawer_count
+            } else {
+                R.plurals.dikciz_app_drawer_result_count
+            },
             resultCount,
             resultCount,
         )
@@ -606,6 +638,8 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 true
             }
             overflow.visibility = View.VISIBLE
+            overflow.importantForAccessibility =
+                View.IMPORTANT_FOR_ACCESSIBILITY_YES
             overflow.contentDescription = context.getString(
                 R.string.dikciz_app_drawer_entry_actions_description,
                 application.label,
@@ -636,6 +670,8 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             }
             row.setOnLongClickListener(null)
             overflow.visibility = View.INVISIBLE
+            overflow.importantForAccessibility =
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO
             overflow.setOnClickListener(null)
             return row
         }
@@ -653,14 +689,21 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                     densityPixels(ROW_VERTICAL_PADDING_DP),
                 )
             }
+            row.importantForAccessibility =
+                View.IMPORTANT_FOR_ACCESSIBILITY_YES
             row.addView(
-                ImageView(context),
+                ImageView(context).apply {
+                    importantForAccessibility =
+                        View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                },
                 LinearLayout.LayoutParams(
                     densityPixels(ROW_ICON_SIZE_DP),
                     densityPixels(ROW_ICON_SIZE_DP),
                 ),
             )
             val labels = LinearLayout(context).apply {
+                importantForAccessibility =
+                    View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                 orientation = LinearLayout.VERTICAL
                 setPadding(
                     densityPixels(ROW_LABEL_GAP_DP),
