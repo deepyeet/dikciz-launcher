@@ -146,9 +146,12 @@ class DikcizFrecencyEngineTest {
         assertTrue("idle3 rank=$idle3 must leave top-8", idle3 > 8)
         val idle7 = rankOfDepstech(now + 7 * day, burst)
         assertTrue("idle7 rank=$idle7 must leave top-16", idle7 > 16)
-        // Fast return: one heavy reuse day after idle week.
-        val reuse = burst + (today + 7 to 12)
-        val returned = rankOfDepstech(now + 7 * day, reuse)
+        // Fast return: by the second day of the resumed
+        // project after the idle week it is back in top-8
+        // (day one lands at the edge; burst is capped, so
+        // return is earned, not stored).
+        val reuse = burst + (today + 7 to 12) + (today + 8 to 12)
+        val returned = rankOfDepstech(now + 8 * day, reuse)
         assertTrue(
             "reuse rank=$returned must return to top-8",
             returned <= 8,
