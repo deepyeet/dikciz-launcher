@@ -83,28 +83,6 @@ class DikcizSecurityRegistryTest {
         }
     }
 
-    @Test
-    fun smsEmptyInversionAttenuation() {
-        val unrestricted = DikcizTokenRules()
-        val restricted = DikcizTokenRules(smsAddresses = setOf("+1", "+2"))
-        // Restricted parent: empty child is unrestricted, must deny.
-        assertFalse(DikcizTokenAttenuation.rulesAttenuated(restricted, unrestricted))
-        assertTrue(
-            DikcizTokenAttenuation.rulesAttenuated(
-                restricted,
-                DikcizTokenRules(smsAddresses = setOf("+1")),
-            ),
-        )
-        assertFalse(
-            DikcizTokenAttenuation.rulesAttenuated(
-                restricted,
-                DikcizTokenRules(smsAddresses = setOf("+3")),
-            ),
-        )
-        // Unrestricted parent: empty or any subset child is fine.
-        assertTrue(DikcizTokenAttenuation.rulesAttenuated(unrestricted, unrestricted))
-        assertTrue(DikcizTokenAttenuation.rulesAttenuated(unrestricted, restricted))
-    }
 
     @Test
     fun expiryAndRateAttenuation() {

@@ -7,7 +7,7 @@ import org.junit.Test
 
 /**
  * Demand-tiered accessibility arming contract: idle by default,
- * transitions for remote/journal/state-machine observers, content
+ * transitions for remote/journal observers, content
  * only for explicit deliverable local subscriptions, gate off
  * always idle, and the per-window trailing coalescer.
  */
@@ -16,15 +16,11 @@ class DikcizAccessibilityDemandTest {
         gate: Boolean = true,
         remote: Int = 0,
         journal: Int = 0,
-        machineTransitions: Int = 0,
-        machineContent: Int = 0,
         local: List<DikcizAccessibilityLocalDemand> = emptyList(),
     ) = DikcizAccessibilityDemandInputs(
         gateEnabled = gate,
         remoteClients = remote,
         journalWaits = journal,
-        stateMachineTransitions = machineTransitions,
-        stateMachineContent = machineContent,
         localSubscriptions = local,
     )
 
@@ -48,8 +44,6 @@ class DikcizAccessibilityDemandTest {
                 gate = false,
                 remote = 2,
                 journal = 1,
-                machineTransitions = 1,
-                machineContent = 1,
                 local = listOf(local("script", 0)),
             ),
         )
@@ -91,12 +85,11 @@ class DikcizAccessibilityDemandTest {
     }
 
     @Test
-    fun remoteJournalAndMachineArmTransitionsOnly() {
+    fun remoteAndJournalArmTransitionsOnly() {
         for (demand in listOf(
             inputs(remote = 1),
             inputs(journal = 1),
-            inputs(machineTransitions = 1),
-            inputs(remote = 1, journal = 2, machineTransitions = 3),
+            inputs(remote = 1, journal = 2),
         )) {
             val resolution = DikcizAccessibilityDemand.resolve(demand)
             assertEquals(
@@ -118,14 +111,6 @@ class DikcizAccessibilityDemandTest {
         }
     }
 
-    @Test
-    fun machineContentArmsContentWithoutLocalSubscription() {
-        val resolution = DikcizAccessibilityDemand.resolve(
-            inputs(machineContent = 1),
-        )
-        assertEquals(DikcizAccessibilityTier.Content, resolution.tier)
-        assertEquals(1_000L, resolution.coalesceMilliseconds)
-    }
 
     @Test
     fun contentWinsOverTransitions() {

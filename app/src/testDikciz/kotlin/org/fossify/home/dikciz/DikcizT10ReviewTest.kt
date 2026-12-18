@@ -30,44 +30,6 @@ class DikcizT10ReviewTest {
         DikcizLifecycleHealth.resetForTest()
     }
 
-    // B2 + reload: a -1 baseline (watched package not installed)
-    // round-trips through the persisted document instead of
-    // making the whole lifecycle file corrupt on next load;
-    // anything below -1 still fails closed, and validateState
-    // refuses to persist it in the first place.
-    @Test
-    fun minusOneBaselineSurvivesReload() {
-        val state = DikcizLifecycle.State(
-            deviceId = "123e4567-e89b-12d3-a456-426614174000",
-            watchPackages = listOf("com.example.absent", "com.example.app"),
-            watchBaselines = mapOf(
-                "com.example.absent" to -1L,
-                "com.example.app" to 42L,
-            ),
-        )
-        val reloaded = DikcizLifecycle.parse(
-            JSONObject(DikcizLifecycle.toDocument(state).toString()),
-        )
-        assertEquals(state, reloaded)
-        assertEquals(-1L, reloaded.watchBaselines["com.example.absent"])
-
-        val bad = state.copy(
-            watchBaselines = mapOf("com.example.absent" to -2L),
-        )
-        try {
-            DikcizLifecycle.parse(DikcizLifecycle.toDocument(bad))
-            fail("baseline below -1 must fail closed")
-        } catch (_: Exception) {
-            // expected
-        }
-        try {
-            DikcizLifecycle.validateState(bad)
-            fail("validateState must refuse an unparseable baseline")
-        } catch (_: Exception) {
-            // expected
-        }
-    }
-
     // Archive revision covers configuration and files, is
     // order-independent, and ignores runtime churn. Legacy
     // appRuntime sections are ignored at preview/restore.

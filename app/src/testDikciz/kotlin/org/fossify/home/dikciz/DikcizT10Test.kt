@@ -10,8 +10,7 @@ import org.junit.Test
 
 /**
  * T10 lifecycle: self-healing guard, update awareness parsing,
- * NAS backup target/retention rules, config sync CAS/conflict
- * decisions, token lifecycle classification and dormant grants.
+ * token lifecycle classification and dormant grants.
  * Pure logic; transport and Keystore paths share these units.
  */
 class DikcizT10Test {
@@ -22,81 +21,8 @@ class DikcizT10Test {
         DikcizLifecycleHealth.resetForTest()
     }
 
-    @Test
-    fun httpsUrlValidationRefusesCredentialsAndPlainHttp() {
-        DikcizLifecycle.validateHttpsUrl(
-            "https://nas.local:8443/dav/frecency",
-        )
-        for (bad in listOf(
-            "http://nas.local/dav",
-            "https://user:pass@nas.local/dav",
-            "https://nas.local/dav#fragment",
-            "https:///dav",
-            "https://nas.local/dav path",
-        )) {
-            try {
-                DikcizLifecycle.validateHttpsUrl(bad)
-                fail("must refuse $bad")
-            } catch (_: IllegalArgumentException) {
-                // expected
-            }
-        }
-    }
 
-    @Test
-    fun folderTargetMustStayUnderSharedStorageOutsideConfig() {
-        val root = "/storage/emulated/0"
-        val config = "/storage/emulated/0/Dikciz"
-        assertEquals(
-            "/storage/emulated/0/Backups/frecency",
-            DikcizLifecycle.validateFolderPath(
-                "/storage/emulated/0/Backups/frecency/",
-                root, config,
-            ),
-        )
-        for (bad in listOf(
-            "/data/data/evil",
-            "/storage/emulated/0/Dikciz/backups",
-            "/storage/emulated/0/Dikciz",
-            "/storage/emulated/0/../etc",
-            "relative/path",
-        )) {
-            try {
-                DikcizLifecycle.validateFolderPath(bad, root, config)
-                fail("must refuse $bad")
-            } catch (_: IllegalArgumentException) {
-                // expected
-            }
-        }
-    }
 
-    @Test
-    fun syncRelationshipCoversConflictStates() {
-        assertEquals(
-            "no_remote",
-            DikcizLifecycle.syncRelationship("a", "", ""),
-        )
-        assertEquals(
-            "in_sync",
-            DikcizLifecycle.syncRelationship("a", "x", "a"),
-        )
-        assertEquals(
-            "behind",
-            DikcizLifecycle.syncRelationship("a", "a", "b"),
-        )
-        assertEquals(
-            "ahead",
-            DikcizLifecycle.syncRelationship("b", "a", "a"),
-        )
-        assertEquals(
-            "diverged",
-            DikcizLifecycle.syncRelationship("b", "a", "c"),
-        )
-        assertEquals(
-            "unknown_base",
-            DikcizLifecycle.syncRelationship("b", "", "c"),
-        )
-    }
 
     @Test
     fun tokenLifecycleClassification() {

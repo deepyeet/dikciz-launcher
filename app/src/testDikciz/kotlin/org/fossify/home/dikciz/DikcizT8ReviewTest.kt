@@ -55,9 +55,14 @@ class DikcizT8ReviewTest {
             assertEquals(code, exception.code)
         }
     }
-),
-            )
-)
+
+    private fun fileIndexStatus(vararg roots: String): JSONObject =
+        JSONObject().put(
+            "roots",
+            JSONArray().apply {
+                roots.forEach { put(JSONObject().put("root", it)) }
+            },
+        )
 
     @Test
     fun uiRootsPatchCarriesPlainStringsAndApplies() {
