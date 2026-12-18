@@ -91,32 +91,35 @@ class DikcizFrecencyEngineTest {
     fun depstechBurstAcceptance() {
         val today = now / day
         // 24 baseline apps, graded daily habits over 28 days.
-        fun baseline(index: Int): DikcizAppSignals {
-            val perDay = when {
-                index < 4 -> 6
-                index < 8 -> 4
-                index < 16 -> 3
-                else -> 2
+        // Baselines keep being used through the idle period:
+        // their buckets are relative to the evaluation time.
+        fun baseline(index: Int, at: Long): DikcizAppSignals {
+            val (perDay, foregroundMinutes) = when {
+                index < 4 -> 4 to 60L
+                index < 8 -> 3 to 40L
+                index < 16 -> 2 to 20L
+                else -> 1 to 8L
             }
+            val atDay = at / day
             return DikcizAppSignals(
                 packageName = "com.base$index",
-                launchesByDay = (today - 27..today)
+                launchesByDay = (atDay - 27..atDay)
                     .associateWith { perDay },
-                foregroundMilliseconds = 30 * 60_000,
-                lastUsedMilliseconds = now - 3_600_000,
+                foregroundMilliseconds = foregroundMinutes * 60_000,
+                lastUsedMilliseconds = at - 3_600_000,
             )
         }
         fun rankOfDepstech(at: Long, extraDays: Map<Long, Int>): Int {
             val depstech = DikcizAppSignals(
                 packageName = "com.depstech",
                 launchesByDay = extraDays,
-                foregroundMilliseconds = 20 * 60_000,
+                foregroundMilliseconds = 240 * 60_000,
                 lastUsedMilliseconds =
                     (extraDays.keys.max() * day) + day / 2,
             )
             val breakdowns = (0 until 24).map { index ->
                 breakdown(
-                    "Base$index", "com.base$index", baseline(index),
+                    "Base$index", "com.base$index", baseline(index, at),
                     at = at,
                 )
             } + breakdown(

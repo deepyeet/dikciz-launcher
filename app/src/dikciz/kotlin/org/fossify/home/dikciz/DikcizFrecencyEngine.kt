@@ -274,7 +274,13 @@ internal object DikcizStability {
             val window = min(protectedSlots, previousOrder.size)
             var churn = 0
             for (index in 0 until window) {
-                if (candidateOrder.getOrNull(index) != previousOrder[index]) {
+                val current = candidateOrder.getOrNull(index)
+                // Pin arrivals/departures are explicit owner
+                // order, not churn.
+                if (current != previousOrder[index] &&
+                    current !in pinned &&
+                    previousOrder[index] !in pinned
+                ) {
                     churn += 1
                 }
             }
@@ -287,7 +293,8 @@ internal object DikcizStability {
             while (churn > churnBudget && index >= 0) {
                 val incumbent = previousOrder[index]
                 if (incumbent in rankedSet && incumbent !in pinned &&
-                    restored.getOrNull(index) != incumbent
+                    restored.getOrNull(index) != incumbent &&
+                    restored.getOrNull(index) !in pinned
                 ) {
                     restored.remove(incumbent)
                     restored.add(min(index, restored.size), incumbent)
