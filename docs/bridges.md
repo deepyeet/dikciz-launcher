@@ -17,6 +17,24 @@ destinations and secrets are private security-policy state
 sync. Corrupt state fails closed (all bridges disabled) and is
 reset from the phone.
 
+Each bridge row in the phone dialog (0.56.0) states what
+turning it on changed, where the surface appears, a
+prerequisite checklist with Done/Missing/Unknown states
+(Termux `allow-external-apps` and Tasker Allow External
+Access cannot be read by Frecency and stay Unknown until a
+test proves them), and a Test button: open Muse, run `echo`
+in Termux, run an allowlisted Tasker task (completion is
+never claimed), or check the share inbox including its empty
+state. A blocked test explains the missing prerequisite in
+place instead of failing silently. The Termux `RUN_COMMAND`
+and Tasker run permissions get in-app grant buttons that ask
+Android to show the runtime prompt, plus an app-settings deep
+link; if Android shows no prompt and does not list the
+permission under Frecency, Frecency cannot grant another
+app's permission from its own UI and the dialog says so
+plainly (with the `adb shell pm grant` last resort for
+Termux). The Tasker task allowlist is editable in the dialog.
+
 Enabling a bridge bumps its dormant-grant epoch: scoped tokens
 created before enablement and script/rule holders are suspended
 (`bridge_grant_suspended`) until the owner reaffirms each holder

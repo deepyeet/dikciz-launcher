@@ -80,7 +80,12 @@ the phone-only second gate (with dormant suspension on enable).
 
 Notification policy is per-app: `metadata` (default for every
 app), `full` (title/text visible), or `hidden` (invisible to
-remote actors). The default mode cannot be changed away from
+remote actors). On the phone (0.56.0) it is authored as
+**Metadata only / Full text / Hidden** plus **Allow reply /
+Allow actions / Allow media** toggles in a searchable app
+picker with icons (configured apps first) and a per-app
+editor — no raw JSON and no package/mode typing.
+Important-widget enrolment picks from placed widgets. The default mode cannot be changed away from
 metadata; full and hidden are per-app owner opt-ins. Separate
 allowlists govern reply, action (dismiss/snooze/action-button)
 and media access per package. There is no OTP redaction claim:

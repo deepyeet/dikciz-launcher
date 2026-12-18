@@ -38,7 +38,10 @@ internal class DikcizHtmlWidgetView(
     private val onContentHeightChanged: (Int) -> Unit,
     private val onLongClick: () -> Unit,
     private val onRendererGone: () -> Unit,
-    private val onOpenSettings: (DikcizDataConsentPrompt.NextStepTarget) -> Unit = {},
+    private val onNextStepAction: (
+        DikcizDataConsentPrompt.NextStep,
+        DikcizDataConsentPrompt.NextStepAction,
+    ) -> Unit = { _, _ -> },
 ) : FrameLayout(context) {
     private val webView = WebView(context)
 
@@ -145,6 +148,18 @@ internal class DikcizHtmlWidgetView(
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
         if (isAttachedToWindow) publishVisibility()
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        // Returning from the Android permission prompt or app
+        // settings: the grant state behind a next-step card
+        // may have changed (granted, or now permanently
+        // denied), so re-derive the card. The overlay-key
+        // check makes this a no-op when nothing changed.
+        if (hasWindowFocus && !isReleased) {
+            refreshConsentOverlay()
+        }
     }
 
     private fun publishVisibility() {
@@ -421,8 +436,20 @@ internal class DikcizHtmlWidgetView(
         } else {
             null
         }
+        // The grant state is part of the card identity: a
+        // permission denial that turns permanent must replace
+        // the Grant button with the Android-settings deep
+        // link, not keep offering a prompt Android will
+        // silently swallow.
+        val grantState = nextStep?.let { step ->
+            DikcizPermissionUx.forKind(step.kind)?.let { domain ->
+                (context as? Activity)?.let { activity ->
+                    DikcizPermissionUx.grantState(activity, domain)
+                }
+            }
+        }
         val overlayKey = kind?.let { "consent:$it" }
-            ?: nextStep?.let { "next:${it.key}" }
+            ?: nextStep?.let { "next:${it.key}:$grantState" }
         if (overlayKey == null) {
             consentOverlay?.let(::removeView)
             consentOverlay = null
@@ -477,20 +504,38 @@ internal class DikcizHtmlWidgetView(
             )
         } else {
             val step = nextStep!!
+            val action = DikcizDataConsentPrompt
+                .nextStepAction(step, grantState)
+            val buttonText = DikcizDataConsentPrompt
+                .nextStepButtonText(step, grantState)
             DikcizDataConsentPrompt.createPromptCard(
                 context = context,
                 message = DikcizDataConsentPrompt
-                    .nextStepMessage(step),
-                primaryText = DikcizDataConsentPrompt
-                    .nextStepButtonText(step),
-                primaryDescription = DikcizDataConsentPrompt
-                    .nextStepButtonText(step),
+                    .nextStepMessage(step, grantState),
+                primaryText = buttonText,
+                primaryDescription = buttonText,
                 shownAtUptimeMilliseconds =
                     SystemClock.uptimeMillis(),
                 onPrimary = {
-                    consentState.onNextStepDismiss(step)
-                    refreshConsentOverlay()
-                    onOpenSettings(step.target)
+                    // Grant / turn-on / Android-settings taps
+                    // keep the card pending: focus return
+                    // re-derives it (granted clears via the
+                    // next successful read, permanent denial
+                    // swaps in the settings deep link).
+                    // Settings-surface deep links dismiss, as
+                    // before, so the card is not left under
+                    // the dialog.
+                    if (action ==
+                        DikcizDataConsentPrompt.NextStepAction
+                            .OpenDataSurface ||
+                        action ==
+                        DikcizDataConsentPrompt.NextStepAction
+                            .OpenPrivileged
+                    ) {
+                        consentState.onNextStepDismiss(step)
+                        refreshConsentOverlay()
+                    }
+                    onNextStepAction(step, action)
                 },
                 onDismiss = {
                     consentState.onNextStepDismiss(step)

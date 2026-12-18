@@ -51,6 +51,48 @@ nav_order: 10
   unused configs stay loadable by older builds; setting one
   is the downgrade break. No new permissions, no new MCP
   tools (189).
+## [0.56.0] - 2026-12-18
+
+### Changed
+
+- Calendar/contacts permission flow: a blocked agenda/contacts
+  widget now offers **Grant calendar/contacts permission** (or
+  **Turn on calendar/contacts**) on the widget itself, showing
+  the Android runtime prompt in place instead of only opening
+  Data surface settings. When Android has permanently denied
+  the permission — where a runtime request silently no-ops —
+  the card and the Data surface dialog state that plainly and
+  deep-link to Frecency's Android app settings. The Data
+  surface dialog shows the visible granted/not-granted state
+  per domain at all times. (Merge order: after tranche A
+  0.55.0; this branch was based on 0.54.0 main.)
+- Notification policy UI: the raw JSON dump and package/mode
+  typing are replaced by a plain-language summary, a
+  searchable app picker with icons (configured apps first,
+  including non-launchable/uninstalled configured packages),
+  and a per-app editor — Metadata only / Full text / Hidden
+  plus Allow reply / Allow actions / Allow media toggles and
+  reset-to-default. Important-widget enrolment picks from
+  placed widgets instead of typing an address. Policy
+  semantics are unchanged (metadata default, per-app opt-ins,
+  epoch burns tokens on change).
+- Bridge enablement UX: each bridge row in Bridges settings
+  now states what turning it on changed, where the surface
+  appears, a prerequisite checklist (Done/Missing/Unknown —
+  Termux `allow-external-apps` and Tasker Allow External
+  Access stay honestly Unknown until proven), and a Test
+  button (open Muse, Termux echo, run an allowlisted Tasker
+  task, check the share inbox including its empty state).
+  Blocked tests explain themselves in place. Termux
+  `RUN_COMMAND` and Tasker run permission get in-app grant
+  buttons (Android runtime prompt) plus an app-settings deep
+  link, with plain text when Frecency cannot grant another
+  app's permission from its own UI. The Tasker task allowlist
+  is editable in the dialog so the test is reachable.
+- No new permissions, no new MCP tools, no config or state
+  format change. New private prefs record only whether a
+  permission prompt was ever requested (needed to tell
+  never-asked from permanently denied).
 
 ## [0.54.0] - 2026-12-18
 
