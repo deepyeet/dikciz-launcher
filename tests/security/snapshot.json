@@ -76,6 +76,13 @@
    "dikciz_device_state",
    "dikciz_dnd_get"
   ],
+  "PERMISSION_DIAGNOSTICS_READ": [
+   "dikciz_crash_logs",
+   "dikciz_diagnostics_bundle",
+   "dikciz_launcher_logs_tail",
+   "dikciz_listener_status",
+   "dikciz_tsnet_status"
+  ],
   "PERMISSION_EVENTS_READ": [
    "dikciz_event_journal_read",
    "dikciz_event_journal_status"
@@ -215,6 +222,44 @@
    "dikciz_widget_move",
    "dikciz_widget_resize"
   ],
+  "PERMISSION_LAUNCHER_EDIT_V6": [
+   "dikciz_add_widget",
+   "dikciz_app_catalogue",
+   "dikciz_appearance_get",
+   "dikciz_appearance_set",
+   "dikciz_chrome_get",
+   "dikciz_chrome_set",
+   "dikciz_config_validate",
+   "dikciz_context_mode_activate",
+   "dikciz_context_modes_get",
+   "dikciz_context_modes_update",
+   "dikciz_control_ports_get",
+   "dikciz_frecency_get",
+   "dikciz_frecency_update",
+   "dikciz_gestures_get",
+   "dikciz_gestures_update",
+   "dikciz_grid_set",
+   "dikciz_home_get",
+   "dikciz_launcher_catalogue",
+   "dikciz_layout_apply",
+   "dikciz_limits_get",
+   "dikciz_logging_get",
+   "dikciz_logging_set",
+   "dikciz_page_manage",
+   "dikciz_profile_switch",
+   "dikciz_profiles_list",
+   "dikciz_profiles_update",
+   "dikciz_provider_catalogue",
+   "dikciz_provider_manage",
+   "dikciz_search_providers_get",
+   "dikciz_search_providers_update",
+   "dikciz_select_page",
+   "dikciz_theme_apply",
+   "dikciz_widget_get",
+   "dikciz_widget_manage",
+   "dikciz_widget_move",
+   "dikciz_widget_resize"
+  ],
   "PERMISSION_LAUNCHER_READ": [
    "dikciz_app_catalogue",
    "dikciz_config_validate",
@@ -251,6 +296,24 @@
    "dikciz_gestures_get",
    "dikciz_home_get",
    "dikciz_launcher_catalogue",
+   "dikciz_profiles_list",
+   "dikciz_provider_catalogue",
+   "dikciz_search_providers_get",
+   "dikciz_widget_get"
+  ],
+  "PERMISSION_LAUNCHER_READ_V5": [
+   "dikciz_app_catalogue",
+   "dikciz_appearance_get",
+   "dikciz_chrome_get",
+   "dikciz_config_validate",
+   "dikciz_context_modes_get",
+   "dikciz_control_ports_get",
+   "dikciz_frecency_get",
+   "dikciz_gestures_get",
+   "dikciz_home_get",
+   "dikciz_launcher_catalogue",
+   "dikciz_limits_get",
+   "dikciz_logging_get",
    "dikciz_profiles_list",
    "dikciz_provider_catalogue",
    "dikciz_search_providers_get",
@@ -2112,6 +2175,357 @@
    "schemaFilterClass": "standard",
    "scriptGrant": "commandLauncherChrome",
    "type": "chromeSet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.logging",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLauncherLogging",
+   "type": "loggingGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.logging",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLauncherLogging",
+   "type": "loggingSet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.limits",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLauncherLimits",
+   "type": "limitsGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.limits",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandSettingsAdmin",
+   "type": "limitsSet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.appearance",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "scope=widgetDefault",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLauncherAppearance",
+   "type": "appearanceGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.appearance",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "scope=background",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLauncherAppearance",
+   "type": "appearanceGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.appearance",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "scope=themeFile",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLauncherAppearance",
+   "type": "appearanceGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.appearance",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "scope=widgetDefault",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLauncherAppearance",
+   "type": "appearanceSet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.appearance",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "scope=background",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLauncherAppearance",
+   "type": "appearanceSet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.appearance",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "scope=themeFile",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandSettingsAdmin",
+   "type": "appearanceSet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.scripts",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "action=create",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandScriptManage",
+   "type": "scriptManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.scripts",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "action=update",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandScriptManage",
+   "type": "scriptManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.scripts",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "action=delete",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandScriptManage",
+   "type": "scriptManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.scripts",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "action=enable",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandScriptManage",
+   "type": "scriptManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.scripts",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "action=setSource",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandScriptManage",
+   "type": "scriptManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.scripts",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "action=policyUpsert",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandSettingsAdmin",
+   "type": "scriptAuthorityManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.scripts",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "action=policyDelete",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandSettingsAdmin",
+   "type": "scriptAuthorityManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.scripts",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "action=subscriptionUpsert",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandSettingsAdmin",
+   "type": "scriptAuthorityManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.scripts",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "action=subscriptionDelete",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandSettingsAdmin",
+   "type": "scriptAuthorityManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.ports",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLauncherPorts",
+   "type": "controlPortsGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.ports",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandSettingsAdmin",
+   "type": "controlPortsSet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.tsnet",
+   "customAppAllowed": false,
+   "policyFamily": "settings",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandSettingsAdmin",
+   "type": "tsnetSet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "AUDIT",
+   "customAppAllowed": false,
+   "policyFamily": "audit",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAudit",
+   "type": "launcherLogsTail",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "AUDIT",
+   "customAppAllowed": false,
+   "policyFamily": "audit",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAudit",
+   "type": "crashLogs",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "AUDIT",
+   "customAppAllowed": false,
+   "policyFamily": "audit",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAudit",
+   "type": "tsnetStatus",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "AUDIT",
+   "customAppAllowed": false,
+   "policyFamily": "audit",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAudit",
+   "type": "listenerStatus",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "AUDIT",
+   "customAppAllowed": false,
+   "policyFamily": "audit",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandAudit",
+   "type": "diagnosticsBundle",
    "widgetAllowed": false
   },
   {
@@ -10479,6 +10893,18 @@
   "appStateMachinesList": [
    "command.appStateMachinesList"
   ],
+  "appearanceGet": [
+   "command.appearanceGet",
+   "command.appearanceGet.scope.background",
+   "command.appearanceGet.scope.themeFile",
+   "command.appearanceGet.scope.widgetDefault"
+  ],
+  "appearanceSet": [
+   "command.appearanceSet",
+   "command.appearanceSet.scope.background",
+   "command.appearanceSet.scope.themeFile",
+   "command.appearanceSet.scope.widgetDefault"
+  ],
   "assistantLibrary": [
    "command.assistantLibrary",
    "command.assistantLibrary.action.inspect",
@@ -10718,8 +11144,17 @@
   "contextModesUpdate": [
    "command.contextModesUpdate"
   ],
+  "controlPortsGet": [
+   "command.controlPortsGet"
+  ],
+  "controlPortsSet": [
+   "command.controlPortsSet"
+  ],
   "controlStatus": [
    "command.controlStatus"
+  ],
+  "crashLogs": [
+   "command.crashLogs"
   ],
   "customAppAlert": [
    "command.customAppAlert",
@@ -10855,6 +11290,9 @@
   ],
   "diagnostics": [
    "command.diagnostics"
+  ],
+  "diagnosticsBundle": [
+   "command.diagnosticsBundle"
   ],
   "displayScreenshot": [
    "command.displayScreenshot"
@@ -11119,6 +11557,9 @@
   "launcherHandoff": [
    "command.launcherHandoff"
   ],
+  "launcherLogsTail": [
+   "command.launcherLogsTail"
+  ],
   "layoutApply": [
    "command.layoutApply"
   ],
@@ -11131,6 +11572,12 @@
   "lifecycleUpdate": [
    "command.lifecycleUpdate"
   ],
+  "limitsGet": [
+   "command.limitsGet"
+  ],
+  "limitsSet": [
+   "command.limitsSet"
+  ],
   "listenerHeal": [
    "command.listenerHeal"
   ],
@@ -11140,8 +11587,17 @@
   "listenerKeepaliveSet": [
    "command.listenerKeepaliveSet"
   ],
+  "listenerStatus": [
+   "command.listenerStatus"
+  ],
   "locationGet": [
    "command.locationGet"
+  ],
+  "loggingGet": [
+   "command.loggingGet"
+  ],
+  "loggingSet": [
+   "command.loggingSet"
   ],
   "longPress": [
    "command.longPress"
@@ -11425,8 +11881,23 @@
   "screenshot": [
    "command.screenshot"
   ],
+  "scriptAuthorityManage": [
+   "command.scriptAuthorityManage",
+   "command.scriptAuthorityManage.action.policyDelete",
+   "command.scriptAuthorityManage.action.policyUpsert",
+   "command.scriptAuthorityManage.action.subscriptionDelete",
+   "command.scriptAuthorityManage.action.subscriptionUpsert"
+  ],
   "scriptLogs": [
    "command.scriptLogs"
+  ],
+  "scriptManage": [
+   "command.scriptManage",
+   "command.scriptManage.action.create",
+   "command.scriptManage.action.delete",
+   "command.scriptManage.action.enable",
+   "command.scriptManage.action.setSource",
+   "command.scriptManage.action.update"
   ],
   "scrollBy": [
    "command.scrollBy"
@@ -11666,6 +12137,12 @@
    "command.torchControl.action.off",
    "command.torchControl.action.on",
    "command.torchControl.action.status"
+  ],
+  "tsnetSet": [
+   "command.tsnetSet"
+  ],
+  "tsnetStatus": [
+   "command.tsnetStatus"
   ],
   "uiDump": [
    "command.uiDump"
@@ -12937,6 +13414,20 @@
     "resetRunState"
    ]
   },
+  "dikciz_appearance_get": {
+   "scope": [
+    "widgetDefault",
+    "background",
+    "themeFile"
+   ]
+  },
+  "dikciz_appearance_set": {
+   "scope": [
+    "widgetDefault",
+    "background",
+    "themeFile"
+   ]
+  },
   "dikciz_assistant_library": {
    "action": [
     "list",
@@ -13395,6 +13886,23 @@
     "browser",
     "dialer",
     "assistant"
+   ]
+  },
+  "dikciz_script_authority": {
+   "action": [
+    "policyUpsert",
+    "policyDelete",
+    "subscriptionUpsert",
+    "subscriptionDelete"
+   ]
+  },
+  "dikciz_script_manage": {
+   "action": [
+    "create",
+    "update",
+    "delete",
+    "enable",
+    "setSource"
    ]
   },
   "dikciz_search_index": {
@@ -14706,6 +15214,67 @@
     }
    },
    "required": [],
+   "type": "object"
+  },
+  "dikciz_appearance_get": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "scope": {
+     "enum": [
+      "widgetDefault",
+      "background",
+      "themeFile"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    },
+    "themeId": {
+     "maxLength": 128,
+     "type": "string"
+    }
+   },
+   "required": [
+    "scope"
+   ],
+   "type": "object"
+  },
+  "dikciz_appearance_set": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "clear": {
+     "type": "boolean"
+    },
+    "document": {
+     "description": "Style or background document.",
+     "type": "object"
+    },
+    "expectedConfigRevision": {
+     "maxLength": 128,
+     "type": "string"
+    },
+    "scope": {
+     "enum": [
+      "widgetDefault",
+      "background",
+      "themeFile"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [
+    "scope"
+   ],
    "type": "object"
   },
   "dikciz_assistant_library": {
@@ -16180,6 +16749,11 @@
      "maxLength": 128,
      "type": "string"
     },
+    "fieldClass": {
+     "description": "Optional claim: admin or enrolment. Derived server-side from patch keys; a mismatched claim is denied. Absent is accepted for admin patches only.",
+     "maxLength": 16,
+     "type": "string"
+    },
     "patch": {
      "description": "Bridge patch document; unknown fields are rejected.",
      "type": "object"
@@ -16953,6 +17527,43 @@
    ],
    "type": "object"
   },
+  "dikciz_control_ports_get": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_control_ports_set": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "mcpPort": {
+     "maximum": 65535,
+     "minimum": 1024,
+     "type": "integer"
+    },
+    "websocketPort": {
+     "maximum": 65535,
+     "minimum": 1024,
+     "type": "integer"
+    }
+   },
+   "required": [
+    "websocketPort",
+    "mcpPort"
+   ],
+   "type": "object"
+  },
   "dikciz_control_status": {
    "additionalProperties": false,
    "properties": {
@@ -16962,6 +17573,28 @@
      "type": "boolean"
     }
    },
+   "type": "object"
+  },
+  "dikciz_crash_logs": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "maxBytes": {
+     "default": 32768,
+     "maximum": 65536,
+     "minimum": 4096,
+     "type": "integer"
+    },
+    "name": {
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [],
    "type": "object"
   },
   "dikciz_custom_app_alert": {
@@ -17408,6 +18041,11 @@
      "maxLength": 80,
      "type": "string"
     },
+    "fieldClass": {
+     "description": "Optional claim: admin or enrolment. Derived server-side from patch keys; a mismatched claim is denied. Absent is accepted for admin patches only.",
+     "maxLength": 16,
+     "type": "string"
+    },
     "patch": {
      "type": "object"
     }
@@ -17692,6 +18330,34 @@
      "type": "boolean"
     }
    },
+   "type": "object"
+  },
+  "dikciz_diagnostics_bundle": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "includeCrash": {
+     "default": true,
+     "type": "boolean"
+    },
+    "includeLogs": {
+     "default": true,
+     "type": "boolean"
+    },
+    "includeScriptLogs": {
+     "default": true,
+     "type": "boolean"
+    },
+    "includeTsnetLogs": {
+     "default": false,
+     "type": "boolean"
+    }
+   },
+   "required": [],
    "type": "object"
   },
   "dikciz_display_screenshot": {
@@ -19505,6 +20171,46 @@
    ],
    "type": "object"
   },
+  "dikciz_launcher_logs_tail": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "component": {
+     "maxLength": 64,
+     "type": "string"
+    },
+    "eventContains": {
+     "maxLength": 64,
+     "type": "string"
+    },
+    "maxBytes": {
+     "default": 65536,
+     "maximum": 262144,
+     "minimum": 4096,
+     "type": "integer"
+    },
+    "maxLines": {
+     "default": 100,
+     "maximum": 500,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "minLevel": {
+     "maxLength": 16,
+     "type": "string"
+    },
+    "since": {
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
   "dikciz_layout_apply": {
    "additionalProperties": false,
    "properties": {
@@ -19586,6 +20292,10 @@
      "maxLength": 128,
      "type": "string"
     },
+    "fieldClass": {
+     "maxLength": 16,
+     "type": "string"
+    },
     "heartbeat": {
      "description": "{enabled, url, token?, intervalMinutes}",
      "type": "object"
@@ -19621,6 +20331,40 @@
     }
    },
    "required": [],
+   "type": "object"
+  },
+  "dikciz_limits_get": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_limits_set": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "expectedConfigRevision": {
+     "maxLength": 128,
+     "type": "string"
+    },
+    "fields": {
+     "description": "Partial limits fields; unknown keys rejected.",
+     "type": "object"
+    }
+   },
+   "required": [
+    "fields"
+   ],
    "type": "object"
   },
   "dikciz_listener_heal": {
@@ -19664,6 +20408,18 @@
    ],
    "type": "object"
   },
+  "dikciz_listener_status": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
   "dikciz_location_get": {
    "additionalProperties": false,
    "properties": {
@@ -19686,6 +20442,40 @@
     }
    },
    "required": [],
+   "type": "object"
+  },
+  "dikciz_logging_get": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_logging_set": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "expectedConfigRevision": {
+     "maxLength": 128,
+     "type": "string"
+    },
+    "fields": {
+     "description": "Partial logging fields; unknown keys rejected.",
+     "type": "object"
+    }
+   },
+   "required": [
+    "fields"
+   ],
    "type": "object"
   },
   "dikciz_long_press": {
@@ -21050,6 +21840,11 @@
      "maxLength": 80,
      "type": "string"
     },
+    "fieldClass": {
+     "description": "Optional claim: admin or enrolment. Derived server-side from patch keys; a mismatched claim is denied. Absent is accepted for admin patches only.",
+     "maxLength": 16,
+     "type": "string"
+    },
     "patch": {
      "type": "object"
     }
@@ -21449,6 +22244,47 @@
    },
    "type": "object"
   },
+  "dikciz_script_authority": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "enum": [
+      "policyUpsert",
+      "policyDelete",
+      "subscriptionUpsert",
+      "subscriptionDelete"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "expectedConfigRevision": {
+     "maxLength": 128,
+     "type": "string"
+    },
+    "id": {
+     "maxLength": 128,
+     "type": "string"
+    },
+    "policy": {
+     "description": "Automation policy document.",
+     "type": "object"
+    },
+    "subscription": {
+     "description": "Automation script subscription document.",
+     "type": "object"
+    }
+   },
+   "required": [
+    "action",
+    "id"
+   ],
+   "type": "object"
+  },
   "dikciz_script_logs": {
    "additionalProperties": false,
    "properties": {
@@ -21458,6 +22294,51 @@
      "type": "boolean"
     }
    },
+   "type": "object"
+  },
+  "dikciz_script_manage": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "enum": [
+      "create",
+      "update",
+      "delete",
+      "enable",
+      "setSource"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "enabled": {
+     "type": "boolean"
+    },
+    "expectedConfigRevision": {
+     "maxLength": 128,
+     "type": "string"
+    },
+    "id": {
+     "maxLength": 128,
+     "type": "string"
+    },
+    "record": {
+     "description": "Script record fields.",
+     "type": "object"
+    },
+    "source": {
+     "maxLength": 1000000,
+     "type": "string"
+    }
+   },
+   "required": [
+    "action",
+    "id"
+   ],
    "type": "object"
   },
   "dikciz_scroll_by": {
@@ -23303,6 +24184,42 @@
    "required": [
     "action"
    ],
+   "type": "object"
+  },
+  "dikciz_tsnet_set": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "enabled": {
+     "type": "boolean"
+    },
+    "hostname": {
+     "maxLength": 63,
+     "type": "string"
+    },
+    "tags": {
+     "description": "Comma-separated tag:<name> list.",
+     "maxLength": 256,
+     "type": "string"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "dikciz_tsnet_status": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
    "type": "object"
   },
   "dikciz_ui_dump": {
