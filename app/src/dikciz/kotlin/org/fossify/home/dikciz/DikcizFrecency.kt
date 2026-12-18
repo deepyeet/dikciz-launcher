@@ -408,6 +408,8 @@ internal object DikcizFrecencyScoring {
         signals: DikcizAppSignals?,
         configuration: DikcizFrecencyConfiguration,
         nowMilliseconds: Long,
+        adjustment: DikcizSignalAdjustments.Adjustment =
+            DikcizSignalAdjustments.Adjustment(),
     ): DikcizFrecencyBreakdown = breakdown(
         label = application.label,
         packageName = application.component.packageName,
@@ -415,6 +417,7 @@ internal object DikcizFrecencyScoring {
         signals = signals,
         configuration = configuration,
         nowMilliseconds = nowMilliseconds,
+        adjustment = adjustment,
     )
 
     fun breakdown(

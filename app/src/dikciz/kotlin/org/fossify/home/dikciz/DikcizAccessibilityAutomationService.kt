@@ -1088,6 +1088,32 @@ internal object DikcizAccessibilityAutomation {
                 "Dock long-press requires usage authority",
             )
         }
+        for (suggestionBounds in suggestionBoundsInScreen) {
+            if (dikcizDockLongPressGestureDenied(
+                    gesture = gesture,
+                    allowDockLongPress = allowDockLongPress,
+                    foregroundIsFrecency = isDikcizPackage(
+                        root.packageName?.toString(),
+                    ),
+                    dockBounds = intArrayOf(
+                        suggestionBounds.left, suggestionBounds.top,
+                        suggestionBounds.right,
+                        suggestionBounds.bottom,
+                    ),
+                    pixelsPerMillimetre = dockGatePixelsPerMillimetre(
+                        metrics.xdpi,
+                        metrics.densityDpi,
+                    ),
+                    longPressTimeoutMilliseconds =
+                        ViewConfiguration.getLongPressTimeout().toLong(),
+                )
+            ) {
+                throw DikcizAccessibilityAutomationException(
+                    DikcizActorPipeline.ERROR_DENIED,
+                    "Suggestion long-press requires usage authority",
+                )
+            }
+        }
         if (!gesture.isWithin(metrics.widthPixels, metrics.heightPixels)) {
             throw DikcizAccessibilityAutomationException(ERROR_GESTURE_INVALID, MESSAGE_GESTURE_INVALID)
         }
