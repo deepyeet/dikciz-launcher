@@ -9091,7 +9091,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }
                 var deletedTitle: String? = ""
                 var deletedType = ""
-                if (!withSettingsBackPreserved { updateConfiguration { current ->
+                if (!updateConfiguration { current ->
                         val page = current.pages.firstOrNull { it.id == target.pageID }
                             ?: throw launcherFailure("widget_not_found", "Widget address does not exist")
                         val widget = page.findWidget(target.widgetID)
