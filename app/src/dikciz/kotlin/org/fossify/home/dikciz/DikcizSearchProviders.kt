@@ -6,7 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.CalendarContract
 import android.provider.ContactsContract
+import android.provider.MediaStore
 import android.provider.Settings
 import android.util.AtomicFile
 import java.io.File
@@ -52,12 +54,17 @@ internal enum class DikcizSearchProviderKind(val persistedValue: String) {
     // provider is disabled by default and additionally requires
     // the Muse bridge enabled on the phone.
     Muse("muse"),
+    // Tranche D: calendar event search. Not in DEFAULT_PROVIDERS:
+    // older builds reject unknown kinds, so the owner adds it
+    // explicitly via searchProvidersUpdate (default-off), and it
+    // additionally needs calendar enrolment + READ_CALENDAR.
+    Calendar("calendar"),
     ;
 
     val privacyClass: String
         get() = when (this) {
             Apps, Settings, Actions -> "localOnly"
-            Contacts, Files -> "localOnlySensitive"
+            Contacts, Files, Calendar -> "localOnlySensitive"
             Web, Muse -> "queryLeavesDeviceOnExecute"
         }
 
@@ -481,6 +488,13 @@ internal object DikcizSearchProviders {
         // destination (anti-spoof). Command query results carry
         // the scheme class only, never the private destination.
         includePrivateDestinations: Boolean = false,
+        // Tranche D: conditional ranking + owner tags/notes,
+        // smart groups and saved searches from frecency config.
+        conditionalRanking: Boolean = false,
+        tagsByPackage: Map<String, List<String>> = emptyMap(),
+        notesByPackage: Map<String, String> = emptyMap(),
+        smartGroups: List<DikcizSmartGroup> = emptyList(),
+        savedSearches: List<DikcizSavedSearch> = emptyList(),
     ): QueryOutcome {
         // Search grammar (item 4): scope prefixes restrict
         // kinds, operators filter; matching runs on the
@@ -523,7 +537,15 @@ internal object DikcizSearchProviders {
                 .put("state", "unavailable")
                 .put("reason", "notification_search_deferred_privacy"))
         }
-        configuration.providers.forEachIndexed { order, provider ->
+        val queryClass = if (conditionalRanking) {
+            DikcizProviderRanking.classify(text)
+        } else {
+            DikcizProviderRanking.QueryClass.General
+        }
+        configuration.providers.forEachIndexed { rawOrder, provider ->
+            val order = rawOrder + DikcizProviderRanking.orderOffset(
+                queryClass, provider.kind,
+            )
             val providerStatus = JSONObject()
                 .put("providerId", provider.id)
                 .put("kind", provider.kind.persistedValue)
@@ -557,7 +579,13 @@ internal object DikcizSearchProviders {
                         // tier ranks after every substring match.
                         val fuzzyScore = DikcizFuzzySearch.appScore(
                             text, app.label, app.packageName,
-                        ) ?: continue
+                        ) ?: DikcizFuzzySearch.score(
+                            text,
+                            (tagsByPackage[app.packageName].orEmpty()
+                                .joinToString(" ") + " " +
+                                notesByPackage[app.packageName]
+                                    .orEmpty()).trim(),
+                        )?.minus(16) ?: continue
                         val tier = DikcizSearchRanking.tier(
                             text, app.label, subtitle = app.packageName,
                         ) ?: FUZZY_ONLY_TIER
@@ -617,6 +645,37 @@ internal object DikcizSearchProviders {
                             ),
                             tier, 0.0, order,
                         )
+                    }
+                    // Saved searches + smart groups (tranche D):
+                    // rows re-run the stored query / list members
+                    // in the drawer; execution is owner-UI only.
+                    for (saved in DikcizSmartGroups.savedSearchMatches(
+                        savedSearches, text,
+                    )) {
+                        results += DikcizSearchResult(
+                            provider.id, provider.kind,
+                            SAVED_SEARCH_PREFIX + saved.query,
+                            saved.name,
+                            "Saved search · ${saved.query}",
+                            tier = 2, score = 0.0, providerOrder = order,
+                        )
+                    }
+                    for (group in smartGroups) {
+                        if (text.isBlank() ||
+                            DikcizFuzzySearch.matches(text, group.name)
+                        ) {
+                            val members = DikcizSmartGroups.members(
+                                group, apps, tagsByPackage,
+                            )
+                            results += DikcizSearchResult(
+                                provider.id, provider.kind,
+                                SMART_GROUP_PREFIX + group.query,
+                                group.name,
+                                "Smart group · ${members.size} apps",
+                                tier = 2, score = 0.0,
+                                providerOrder = order,
+                            )
+                        }
                     }
                     // App shortcuts/deep links as first-class
                     // fzf results (item 4): own rows under
@@ -712,6 +771,20 @@ internal object DikcizSearchProviders {
                         }
                     }
                 }
+                DikcizSearchProviderKind.Calendar -> {
+                    if (!calendarPermissionGranted(context)) {
+                        providerStatus.put("state", "unavailable")
+                            .put(
+                                "reason",
+                                "calendar_permission_or_enrolment_missing",
+                            )
+                    } else {
+                        providerStatus.put("state", "available")
+                        results += calendarResults(
+                            context, provider, text, order,
+                        )
+                    }
+                }
                 DikcizSearchProviderKind.Files -> {
                     if (privateState.fileRoots.isEmpty()) {
                         providerStatus.put("state", "unavailable")
@@ -720,6 +793,10 @@ internal object DikcizSearchProviders {
                         providerStatus.put("state", "available")
                         results += fileResults(
                             privateState.fileRoots, provider, text, order,
+                        )
+                        results += mediaStoreResults(
+                            context, privateState.fileRoots,
+                            provider, text, order,
                         )
                     }
                 }
@@ -767,10 +844,25 @@ internal object DikcizSearchProviders {
                     val number = cursor.getString(2)
                     val tier = DikcizSearchRanking.tier(query, name, subtitle = number)
                         ?: continue
+                    // Contact actions (tranche D): view, call
+                    // (dialer, never direct CALL), message.
+                    // Numbers resolve again at execute time.
                     results += DikcizSearchResult(
                         provider.id, provider.kind,
                         "contact:$contactId", name, number, tier, 0.0, order,
                     )
+                    if (!number.isNullOrBlank()) {
+                        results += DikcizSearchResult(
+                            provider.id, provider.kind,
+                            "contact:$contactId:call",
+                            "Call $name", number, tier + 1, 0.0, order,
+                        )
+                        results += DikcizSearchResult(
+                            provider.id, provider.kind,
+                            "contact:$contactId:message",
+                            "Message $name", number, tier + 1, 0.0, order,
+                        )
+                    }
                 }
             }
         }
@@ -853,6 +945,154 @@ internal object DikcizSearchProviders {
             "credential" in name || "secret" in name
     }
 
+
+    const val SAVED_SEARCH_PREFIX = "saved:"
+    const val SMART_GROUP_PREFIX = "smart:"
+    const val MEDIASTORE_PREFIX = "mediastore:"
+
+    fun calendarPermissionGranted(context: Context): Boolean {
+        DikcizDataSurface.attach(context)
+        return context.checkSelfPermission(
+            Manifest.permission.READ_CALENDAR,
+        ) == PackageManager.PERMISSION_GRANTED &&
+            DikcizDataSurface.enrolled("calendar", write = false)
+    }
+
+    private fun contactNumber(context: Context, contactId: Long): String? =
+        runCatching {
+            context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
+                ContactsContract.CommonDataKinds.Phone.CONTACT_ID + " = ?",
+                arrayOf(contactId.toString()), null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrElse { null }
+
+    /**
+     * Calendar event search over Instances in a bounded window
+     * (past 30d, next 180d), title match only. Enrolment +
+     * permission gated by the caller.
+     */
+    private fun calendarResults(
+        context: Context,
+        provider: DikcizSearchProvider,
+        query: String,
+        order: Int,
+    ): List<DikcizSearchResult> {
+        if (query.isBlank()) return emptyList()
+        val now = System.currentTimeMillis()
+        val day = 24L * 60 * 60 * 1000
+        val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
+            .appendPath((now - 30 * day).toString())
+            .appendPath((now + 180 * day).toString()).build()
+        val projection = arrayOf(
+            CalendarContract.Instances.EVENT_ID,
+            CalendarContract.Instances.TITLE,
+            CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.EVENT_LOCATION,
+        )
+        val results = mutableListOf<DikcizSearchResult>()
+        runCatching {
+            context.contentResolver.query(
+                uri, projection,
+                CalendarContract.Instances.TITLE + " LIKE ?",
+                arrayOf("%${query.trim()}%"),
+                CalendarContract.Instances.BEGIN + " ASC",
+            )?.use { cursor ->
+                while (cursor.moveToNext() &&
+                    results.size < MAXIMUM_CALENDAR_RESULTS
+                ) {
+                    val title = cursor.getString(1) ?: continue
+                    val tier = DikcizSearchRanking.tier(
+                        query, title, subtitle = cursor.getString(3),
+                    ) ?: continue
+                    val begin = cursor.getLong(2)
+                    results += DikcizSearchResult(
+                        provider.id, provider.kind,
+                        "event:" + cursor.getLong(0), title,
+                        java.text.DateFormat.getDateTimeInstance(
+                            java.text.DateFormat.MEDIUM,
+                            java.text.DateFormat.SHORT,
+                        ).format(java.util.Date(begin)),
+                        tier, 0.0, order,
+                    )
+                }
+            }
+        }
+        return results
+    }
+
+    /**
+     * MediaStore search, only under explicit owner roots: a row
+     * surfaces only when its relative path sits under one of the
+     * configured roots (or the root is the shared-storage root
+     * itself). Without media permission the provider returns
+     * only this app's own media — empty is honest, no new
+     * permission is declared for this.
+     */
+    private fun mediaStoreResults(
+        context: Context,
+        roots: List<String>,
+        provider: DikcizSearchProvider,
+        query: String,
+        order: Int,
+    ): List<DikcizSearchResult> {
+        if (query.isBlank() ||
+            android.os.Build.VERSION.SDK_INT < 29
+        ) {
+            // RELATIVE_PATH needs API 29; older devices keep
+            // plain explicit-root file search only.
+            return emptyList()
+        }
+        val canonicalRoots = roots.mapNotNull { canonicalFileRoot(it) }
+        if (canonicalRoots.isEmpty()) return emptyList()
+        val collection = MediaStore.Files.getContentUri("external")
+        val projection = arrayOf(
+            MediaStore.Files.FileColumns._ID,
+            MediaStore.Files.FileColumns.DISPLAY_NAME,
+            MediaStore.Files.FileColumns.RELATIVE_PATH,
+            MediaStore.Files.FileColumns.MIME_TYPE,
+        )
+        val results = mutableListOf<DikcizSearchResult>()
+        runCatching {
+            context.contentResolver.query(
+                collection, projection,
+                MediaStore.Files.FileColumns.DISPLAY_NAME + " LIKE ?",
+                arrayOf("%${query.trim()}%"), null,
+            )?.use { cursor ->
+                while (cursor.moveToNext() &&
+                    results.size < MAXIMUM_FILE_RESULTS
+                ) {
+                    val name = cursor.getString(1) ?: continue
+                    val relative = cursor.getString(2).orEmpty()
+                    val underRoot = canonicalRoots.any { root ->
+                        root == "/storage/emulated/0" ||
+                            root == "/sdcard" ||
+                            ("/storage/emulated/0/" + relative)
+                                .startsWith(root.trimEnd('/') + "/") ||
+                            ("/sdcard/" + relative)
+                                .startsWith(root.trimEnd('/') + "/")
+                    }
+                    if (!underRoot) continue
+                    if (isCredentialPath(File(name))) continue
+                    val tier = DikcizSearchRanking.tier(
+                        query, name, subtitle = relative,
+                    ) ?: continue
+                    val uri = android.content.ContentUris
+                        .withAppendedId(collection, cursor.getLong(0))
+                    results += DikcizSearchResult(
+                        provider.id, provider.kind,
+                        MEDIASTORE_PREFIX + uri.toString(),
+                        name, relative, tier, 0.0, order,
+                    )
+                }
+            }
+        }
+        return results
+    }
+
     /**
      * Execute one result by ID, re-validating at fire time. Custom
      * actions resolve against private state; the caller never
@@ -914,6 +1154,17 @@ internal object DikcizSearchProviders {
                 ) ?: outcome("target_unavailable")
             }
             DikcizSearchProviderKind.Actions -> {
+                if (actionId.startsWith(SAVED_SEARCH_PREFIX) ||
+                    actionId.startsWith(SMART_GROUP_PREFIX)
+                ) {
+                    // Re-running a query is a drawer action; the
+                    // command surface gets the query back, it
+                    // does not execute anything itself.
+                    return outcome("rerun_query").put(
+                        "query",
+                        actionId.substringAfter(':'),
+                    )
+                }
                 if (actionId == "grammar-help") {
                     return outcome("unsupported", "grammar_help")
                 }
@@ -931,16 +1182,58 @@ internal object DikcizSearchProviders {
                     ?: outcome("target_unavailable")
             }
             DikcizSearchProviderKind.Contacts -> {
-                val contactId = actionId.removePrefix("contact:")
-                    .toLongOrNull() ?: return outcome("invalid_action")
                 if (!contactsPermissionGranted(context)) {
                     return outcome("permission_required")
                 }
-                val uri = Uri.withAppendedPath(
-                    ContactsContract.Contacts.CONTENT_URI, contactId.toString(),
-                )
+                val parts = actionId.removePrefix("contact:")
+                    .split(":")
+                val contactId = parts.firstOrNull()?.toLongOrNull()
+                    ?: return outcome("invalid_action")
+                when (parts.getOrNull(1)) {
+                    null, "view" -> {
+                        val uri = Uri.withAppendedPath(
+                            ContactsContract.Contacts.CONTENT_URI,
+                            contactId.toString(),
+                        )
+                        startActivity(
+                            context,
+                            Intent(Intent.ACTION_VIEW, uri),
+                            outcome("launched"),
+                        ) ?: outcome("target_unavailable")
+                    }
+                    "call", "message" -> {
+                        // Resolve the number fresh; the actionId
+                        // never carries it.
+                        val number = contactNumber(context, contactId)
+                            ?: return outcome("target_unavailable")
+                        val intent = if (parts[1] == "call") {
+                            Intent(
+                                Intent.ACTION_DIAL,
+                                Uri.parse("tel:$number"),
+                            )
+                        } else {
+                            Intent(
+                                Intent.ACTION_SENDTO,
+                                Uri.parse("smsto:$number"),
+                            )
+                        }
+                        startActivity(context, intent, outcome("launched"))
+                            ?: outcome("target_unavailable")
+                    }
+                    else -> outcome("invalid_action")
+                }
+            }
+            DikcizSearchProviderKind.Calendar -> {
+                if (!calendarPermissionGranted(context)) {
+                    return outcome("permission_required")
+                }
+                val eventId = actionId.removePrefix("event:")
+                    .toLongOrNull() ?: return outcome("invalid_action")
+                val uri = CalendarContract.Events.CONTENT_URI
+                    .buildUpon().appendPath(eventId.toString()).build()
                 startActivity(
-                    context, Intent(Intent.ACTION_VIEW, uri), outcome("launched"),
+                    context, Intent(Intent.ACTION_VIEW, uri),
+                    outcome("launched"),
                 ) ?: outcome("target_unavailable")
             }
             DikcizSearchProviderKind.Muse -> {
@@ -972,10 +1265,31 @@ internal object DikcizSearchProviders {
                 }
             }
             DikcizSearchProviderKind.Files -> {
-                // Informational results only: opening arbitrary files
-                // needs a content URI grant this surface does not
-                // mint. fileManage remains the file path.
-                outcome("unsupported", "file_results_are_informational")
+                // MediaStore rows open via their content URI
+                // (grant flag, no path disclosure); plain file
+                // rows stay informational — opening arbitrary
+                // paths needs a grant this surface does not mint.
+                if (actionId.startsWith(MEDIASTORE_PREFIX)) {
+                    val uri = Uri.parse(
+                        actionId.removePrefix(MEDIASTORE_PREFIX),
+                    )
+                    if (uri.scheme != "content" ||
+                        uri.authority != MediaStore.AUTHORITY
+                    ) {
+                        outcome("invalid_action")
+                    } else {
+                        startActivity(
+                            context,
+                            Intent(Intent.ACTION_VIEW, uri)
+                                .addFlags(
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                                ),
+                            outcome("launched"),
+                        ) ?: outcome("target_unavailable")
+                    }
+                } else {
+                    outcome("unsupported", "file_results_are_informational")
+                }
             }
         }
     }
@@ -1332,6 +1646,7 @@ internal object DikcizSearchProviders {
     }
 
     private const val MAXIMUM_CONTACT_RESULTS = 20
+    private const val MAXIMUM_CALENDAR_RESULTS = 20
     private const val MAXIMUM_FILE_RESULTS = 50
     private const val MAXIMUM_FILE_ENTRIES = 2000
     private const val MAXIMUM_FILE_DEPTH = 6
@@ -1574,6 +1889,11 @@ internal object DikcizSearchProvidersCodec {
                                 "unavailable"
                             provider.kind == DikcizSearchProviderKind.Files &&
                                 privateState.fileRoots.isEmpty() ->
+                                "unavailable"
+                            provider.kind ==
+                                DikcizSearchProviderKind.Calendar &&
+                                !DikcizSearchProviders
+                                    .calendarPermissionGranted(context) ->
                                 "unavailable"
                             else -> "available"
                         },

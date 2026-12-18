@@ -724,6 +724,11 @@ internal object DikcizActorPipeline {
         ) {
             kinds += DikcizSearchProviderKind.Contacts
         }
+        if (DikcizRemotePolicy.PERMISSION_CALENDAR_READ in permissions ||
+            "commandDataRead.calendar" in effective.scriptGrants
+        ) {
+            kinds += DikcizSearchProviderKind.Calendar
+        }
         if (DikcizRemotePolicy.PERMISSION_FILES_READ in permissions ||
             "commandDataRead.files" in effective.scriptGrants
         ) {

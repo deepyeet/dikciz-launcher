@@ -150,6 +150,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private lateinit var appDrawer: DikcizAppDrawerView
+    private var calendarChipView: android.widget.TextView? = null
+    private var lastUnlockAutoSwitchMilliseconds = 0L
+    // Unlock page auto-select (tranche D, opt-in): USER_PRESENT
+    // only, hysteresis/cooldown in DikcizUnlockPage.
+    private val unlockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_USER_PRESENT) {
+                applyUnlockPageAutoSelect()
+                refreshCalendarChip()
+            }
+        }
+    }
     private lateinit var bottomChromeRow: LinearLayout
     private lateinit var dockView: DikcizDockView
     private lateinit var suggestionStrip: DikcizSuggestionStripView
@@ -593,6 +605,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             },
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        ContextCompat.registerReceiver(
+            this, unlockReceiver,
+            IntentFilter(Intent.ACTION_USER_PRESENT),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         dikcizLogger.info(EVENT_ACTIVITY_CREATED)
     }
 
@@ -908,6 +925,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     override fun onResume() {
         super.onResume()
         isActivityResumed = true
+        refreshCalendarChip()
         mainHandler.post { showPendingPermissionRequest() }
     }
 
@@ -3217,6 +3235,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizLifecycle.healCallback = null
         }
         unregisterReceiver(appGroupPackageReceiver)
+        runCatching { unregisterReceiver(unlockReceiver) }
         DikcizAgentCards.removeListener(agentCardListener)
         DikcizDeviceAccessActivity.detachHost(automationInstanceID)
         DikcizLocalCommands.detach(automationInstanceID)
@@ -10769,6 +10788,52 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 "dockVariableSlotEnabled",
                 configuration.dockVariableSlotEnabled,
             )
+            .put("chargingContext", configuration.chargingContext)
+            .put("bluetoothContext", configuration.bluetoothContext)
+            .put("calendarChip", configuration.calendarChip)
+            .put(
+                "unlockPageAutoSelect",
+                configuration.unlockPageAutoSelect,
+            )
+            .put("negativeSignals", configuration.negativeSignals)
+            .put("coldStartGrace", configuration.coldStartGrace)
+            .put(
+                "seasonalReactivation",
+                configuration.seasonalReactivation,
+            )
+            .put(
+                "providerConditionalRanking",
+                configuration.providerConditionalRanking,
+            )
+            .put(
+                "frozen",
+                DikcizFreeze.isFrozen(
+                    configuration, System.currentTimeMillis(),
+                ),
+            )
+            .put(
+                "freezeUntilEpochMilliseconds",
+                configuration.freezeUntilEpochMilliseconds
+                    ?: JSONObject.NULL,
+            )
+            .put("tags", JSONObject().apply {
+                configuration.tags.forEach { (pkg, tags) ->
+                    put(pkg, JSONArray(tags))
+                }
+            })
+            .put("notes", JSONObject(configuration.notes))
+            .put("smartGroups", JSONArray().apply {
+                configuration.smartGroups.forEach { group ->
+                    put(JSONObject().put("name", group.name)
+                        .put("query", group.query))
+                }
+            })
+            .put("savedSearches", JSONArray().apply {
+                configuration.savedSearches.forEach { saved ->
+                    put(JSONObject().put("name", saved.name)
+                        .put("query", saved.query))
+                }
+            })
             .put("usageAvailable", usageAccessGranted())
             .put("signals", JSONObject()
                 .put("launch", usageAccessGranted())
@@ -10782,6 +10847,41 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val patch = command.request.getJSONObject(
             DikcizAutomationControlPlane.KEY_PATCH,
         )
+        // Simulate/propose (tranche D): {"simulate": true, ...}
+        // applies the patch to a copy and returns the diff plus
+        // ranked movement, saving nothing. Applying the proposal
+        // is the same patch without simulate.
+        if (patch.optBoolean("simulate")) {
+            val simulatePatch = JSONObject(patch.toString())
+                .apply { remove("simulate") }
+            val current = frecencyConfiguration()
+            val proposed = try {
+                DikcizFrecencyCodec.applyPatch(
+                    current, simulatePatch,
+                    DikcizAutomationControlPlane.KEY_PATCH,
+                )
+            } catch (exception: HomeConfigException) {
+                throw automationFailure(
+                    exception.message
+                        ?: MESSAGE_CONFIGURATION_SAVE_FAILED,
+                )
+            }
+            val applications = launchableApps()
+            val before = frecencyBreakdowns(current, applications)
+                .first.map { it.packageName }
+            val after = frecencyBreakdowns(proposed, applications)
+                .first.map { it.packageName }
+            return JSONObject()
+                .put("simulated", true)
+                .put(
+                    "proposal",
+                    DikcizFrecencySimulate.diff(current, proposed),
+                )
+                .put(
+                    "rankMovement",
+                    DikcizFrecencySimulate.rankMovement(before, after),
+                )
+        }
         var saved: DikcizFrecencyConfiguration? = null
         val updated = updateConfiguration { configuration ->
             val merged = try {
@@ -10825,10 +10925,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     "0.54 fields (preset/tempPins/demotions/dontLearn/" +
                     "aliases/hysteresis/churn/burst weight), 0.55 " +
                     "fields (suggestionsEnabled/" +
-                    "dockVariableSlotEnabled) and the 0.57 " +
-                    "archived list are omitted when default/empty; " +
-                    "once set, older builds reject the frecency " +
-                    "document and archived apps reappear there.",
+                    "dockVariableSlotEnabled), the 0.57 archived " +
+                    "list and 0.58 fields (context/chip/unlock/" +
+                    "freeze/tags/notes/smartGroups/savedSearches) " +
+                    "are omitted when default/empty; once set, " +
+                    "older builds reject the frecency document " +
+                    "and archived apps reappear there.",
             )
     }
 
@@ -10864,13 +10966,39 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         explainOrder: Boolean = false,
     ): Pair<List<DikcizFrecencyBreakdown>, DikcizDetailedUsage> {
         val (signals, detailed) = frecencySignals(configuration)
-        val now = System.currentTimeMillis()
+        val wallNow = System.currentTimeMillis()
+        // Freeze: scores evaluate as of the freeze start.
+        val now = DikcizFreeze.effectiveNow(configuration, wallNow)
+        val events = runCatching {
+            DikcizLaunchEventLog.read(applicationContext).filter {
+                it.packageName !in configuration.dontLearnPackages &&
+                    it.packageName !in configuration.hiddenPackages
+            }
+        }.getOrElse { emptyList() }
+        val seasonal = if (configuration.seasonalReactivation) {
+            runCatching { DikcizSeasonalMemory.read(applicationContext) }
+                .getOrElse { emptyMap() }
+        } else {
+            emptyMap()
+        }
+        val month = dikcizCurrentMonth(wallNow)
         val breakdowns = applications.map { application ->
+            val packageName = application.component.packageName
             DikcizFrecencyScoring.breakdown(
                 application,
-                signals[application.component.packageName],
+                signals[packageName],
                 configuration,
                 now,
+                adjustment = DikcizSignalAdjustments.adjustment(
+                    packageName, events, wallNow,
+                    monthCounts = seasonal[packageName].orEmpty(),
+                    currentMonth = month,
+                    negativeSignalsEnabled =
+                        configuration.negativeSignals,
+                    coldStartEnabled = configuration.coldStartGrace,
+                    seasonalEnabled =
+                        configuration.seasonalReactivation,
+                ),
             )
         }
         val ranked = if (explainOrder) {
@@ -10916,9 +11044,22 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .filter { it.packageName !in dontLearn }
         if (events.size < 4) return emptyMap()
         val calendar = java.util.Calendar.getInstance()
+        val frecency = homeConfiguration?.frecency
         val context = DikcizSearchContext(
             hourOfDay = calendar.get(java.util.Calendar.HOUR_OF_DAY),
+            charging = if (frecency?.chargingContext == true) {
+                DikcizLiveContext.charging(applicationContext)
+            } else {
+                false
+            },
             previousPackage = events.lastOrNull()?.packageName,
+            bluetoothBucket = if (frecency?.bluetoothContext == true) {
+                DikcizLiveContext.bluetoothBucket(applicationContext)
+            } else {
+                null
+            },
+            useCharging = frecency?.chargingContext == true,
+            useBluetooth = frecency?.bluetoothContext == true,
         )
         val hourCache = mutableMapOf<Long, Int>()
         val hourOf: (Long) -> Int = { timestamp ->
@@ -12361,6 +12502,30 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }
             }
         }
+        // Tags and smart-group names join the group filter
+        // space, so tag:name / in:name / g:name all resolve.
+        val frecency = configuration.frecency
+        for ((packageName, tags) in frecency.tags) {
+            members.getOrPut(packageName) { mutableSetOf() }
+                .addAll(tags)
+        }
+        if (frecency.smartGroups.isNotEmpty()) {
+            val candidates = launchableApps().map { application ->
+                DikcizSearchProviders.AppCandidate(
+                    application.label,
+                    application.component.flattenToString(),
+                    application.component.packageName,
+                )
+            }
+            for (group in frecency.smartGroups) {
+                for (packageName in DikcizSmartGroups.members(
+                    group, candidates, frecency.tags,
+                )) {
+                    members.getOrPut(packageName) { mutableSetOf() }
+                        .add(group.name)
+                }
+            }
+        }
         return members
     }
 
@@ -12418,6 +12583,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 DikcizActorPipeline.searchProviderKinds(command.actor),
             groupMembersByPackage = groupMembersByPackage(),
             hiddenPackages = configuration.frecency.hiddenPackages,
+            conditionalRanking =
+                configuration.frecency.providerConditionalRanking,
+            tagsByPackage = configuration.frecency.tags,
+            notesByPackage = configuration.frecency.notes,
+            smartGroups = configuration.frecency.smartGroups,
+            savedSearches = configuration.frecency.savedSearches,
         )
         return JSONObject()
             .put("query", query)
@@ -15130,6 +15301,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     // Owner drawer: custom-action rows name the
                     // exact destination (anti-spoof, B2).
                     includePrivateDestinations = true,
+                    conditionalRanking =
+                        configuration.frecency
+                            .providerConditionalRanking,
+                    tagsByPackage = configuration.frecency.tags,
+                    notesByPackage = configuration.frecency.notes,
+                    smartGroups = configuration.frecency.smartGroups,
+                    savedSearches =
+                        configuration.frecency.savedSearches,
                 ).results
             }
         }
@@ -15139,6 +15318,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             // help rows are informational.
             when {
                 result.actionId == "grammar-help" -> Unit
+                result.actionId.startsWith(
+                    DikcizSearchProviders.SAVED_SEARCH_PREFIX,
+                ) || result.actionId.startsWith(
+                    DikcizSearchProviders.SMART_GROUP_PREFIX,
+                ) -> {
+                    val rerun = result.actionId.substringAfter(':')
+                    appDrawer.searchInput.setText(rerun)
+                    appDrawer.searchInput.setSelection(rerun.length)
+                }
                 result.actionId.startsWith(
                     DikcizSearchProviders.SHORTCUT_ACTION_PREFIX,
                 ) -> {
@@ -15794,12 +15982,30 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     .sortedBy { it.pinIndex ?: Int.MAX_VALUE }
                     .map { it.packageName }
                     .distinct()
+                // Cold-start exploration slot (0.58.0): one new
+                // app gets a visible position to earn evidence,
+                // applied before the variable-slot plan so anchors
+                // and the variable slot still hold.
+                val coldPackages = if (frecency.coldStartGrace) {
+                    breakdowns.filter {
+                        it.adjustmentLabels.any { label ->
+                            label.startsWith("New app")
+                        }
+                    }.map { it.packageName }.toSet()
+                } else {
+                    emptySet()
+                }
+                val exploredOrder =
+                    DikcizSignalAdjustments.explorationSlot(
+                        stabilized.order, coldPackages,
+                        protectedPrefix = anchors.size,
+                    )
                 // Variable candidate: top confident suggestion
                 // (never the exploration pick).
                 val candidate = suggestionEntries.firstOrNull()
                     ?.key?.substringBefore('/')
                 val plan = DikcizDockVariableSlot.plan(
-                    rankedStable = stabilized.order,
+                    rankedStable = exploredOrder,
                     anchors = anchors,
                     dockCount = chrome.dockCount,
                     variableCandidate = candidate,
@@ -16622,6 +16828,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         appDrawer.frecencyScores = emptyMap()
         appDrawer.frecencyPins = emptyMap()
         appDrawer.searchAliases = frecency?.aliases ?: emptyMap()
+        appDrawer.extraTextByPackage = frecency?.let { config ->
+            (config.tags.keys + config.notes.keys).associateWith { pkg ->
+                (config.tags[pkg].orEmpty().joinToString(" ") + " " +
+                    config.notes[pkg].orEmpty()).trim()
+            }
+        } ?: emptyMap()
         appDrawer.groupMembersByPackage = groupMembersByPackage()
         dockExecutor.execute {
             val (scores, pins) = runCatching { frecencyScoresByPackage() }
@@ -22695,14 +22907,104 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         ) {
             return
         }
-        val dontLearn = homeConfiguration?.frecency?.dontLearnPackages
-            ?: emptySet()
+        val frecency = homeConfiguration?.frecency
+        // Travel/project freeze: no learning while frozen.
+        if (frecency != null && !DikcizFreeze.shouldLearn(
+                frecency, System.currentTimeMillis(),
+            )
+        ) {
+            return
+        }
+        val dontLearn = frecency?.dontLearnPackages ?: emptySet()
         DikcizLaunchEventLog.record(
             applicationContext, packageName, source,
             queryLength = queryLength,
             rankShown = rankShown,
             dontLearn = dontLearn,
+            charging = if (frecency?.chargingContext == true) {
+                DikcizLiveContext.charging(applicationContext)
+            } else {
+                null
+            },
+            bluetoothBucket = if (frecency?.bluetoothContext == true) {
+                DikcizLiveContext.bluetoothBucket(applicationContext)
+            } else {
+                null
+            },
         )
+        if (frecency?.seasonalReactivation == true) {
+            DikcizSeasonalMemory.record(
+                applicationContext, packageName,
+                dikcizCurrentMonth(System.currentTimeMillis()),
+                dontLearn,
+            )
+        }
+    }
+
+    /**
+     * Calendar next-event chip (tranche D, opt-in + enrolment).
+     * A single line above the dock; tap opens the event. Any
+     * missing gate hides it.
+     */
+    private fun refreshCalendarChip() {
+        val chip = calendarChipView ?: run {
+            calendarChipView =
+                findViewById(R.id.dikciz_calendar_chip)
+            calendarChipView
+        } ?: return
+        val enabled = homeConfiguration?.frecency?.calendarChip == true
+        if (!enabled || isSafeMode) {
+            chip.visibility = View.GONE
+            return
+        }
+        dockExecutor.execute {
+            val event = runCatching {
+                DikcizCalendarChip.nextEvent(applicationContext)
+            }.getOrNull()
+            mainHandler.post {
+                if (event == null) {
+                    chip.visibility = View.GONE
+                } else {
+                    chip.text = DikcizCalendarChip.label(
+                        event, System.currentTimeMillis(),
+                    )
+                    chip.visibility = View.VISIBLE
+                    chip.setOnClickListener {
+                        runCatching {
+                            startActivity(
+                                DikcizCalendarChip.viewIntent(event),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Unlock page auto-select (tranche D, opt-in). */
+    private fun applyUnlockPageAutoSelect() {
+        val configuration = homeConfiguration ?: return
+        val frecency = configuration.frecency
+        if (!frecency.unlockPageAutoSelect || isSafeMode) return
+        val now = System.currentTimeMillis()
+        val calendar = java.util.Calendar.getInstance()
+        val decision = DikcizUnlockPage.decide(
+            currentPageId = configuration.selectedPageID,
+            rules = frecency.unlockPageRules,
+            hourOfDay = calendar.get(java.util.Calendar.HOUR_OF_DAY),
+            charging = DikcizLiveContext.charging(applicationContext),
+            lastAutoSwitchMilliseconds =
+                lastUnlockAutoSwitchMilliseconds,
+            nowMilliseconds = now,
+        )
+        if (!decision.switched) return
+        if (configuration.pages.none { it.id == decision.pageId }) {
+            return
+        }
+        lastUnlockAutoSwitchMilliseconds = now
+        updatePageSelection(animateTransition = false) { current ->
+            current.copy(selectedPageID = decision.pageId)
+        }
     }
 
     private fun launchExplicitComponent(
