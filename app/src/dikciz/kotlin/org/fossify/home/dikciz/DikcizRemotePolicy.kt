@@ -125,6 +125,13 @@ internal object DikcizRemotePolicy {
     // listener heal and token lifecycle are explicit-grant only;
     // lifecycle administration is owner-only.
     const val PERMISSION_LIFECYCLE_READ = "lifecycle.read"
+    // Settings/diagnostics bundles are new IDs (G1): existing
+    // holders gain nothing. Sensitive settings rows (limitsSet,
+    // controlPortsSet, tsnetSet, scriptAuthorityManage) and
+    // scriptManage are in no bundle.
+    const val PERMISSION_LAUNCHER_READ_V5 = "launcher.read.v5"
+    const val PERMISSION_LAUNCHER_EDIT_V6 = "launcher.edit.v6"
+    const val PERMISSION_DIAGNOSTICS_READ = "diagnostics.read"
     const val ACTION_CATALOG = "catalog"
     const val ACTION_LIST = "list"
     const val ACTION_CREATE = "create"
@@ -259,6 +266,24 @@ internal object DikcizRemotePolicy {
         grant(PERMISSION_LIFECYCLE_READ, "Read lifecycle health and sync state", "Read listener/watchdog health, update-check record, backup schedule state, watched package versions and config sync relationship with dikciz_lifecycle_status, dikciz_packages_watch and dikciz_config_sync_status. Target paths, URLs and credentials are never returned to bundle holders. Update check, NAS backup, sync publish/apply, listener heal and token lifecycle need explicit command grants; lifecycle administration is owner-only. No existing bundle gains lifecycle access.",
             "dikciz_lifecycle_status", "dikciz_packages_watch",
             "dikciz_config_sync_status"),
+        grant(PERMISSION_LAUNCHER_READ_V5, "Read launcher structure and settings", "Everything launcher.read.v4 permits, plus logging, limits, appearance (widgetDefault/background scopes) and control-ports reads. Appearance scope=themeFile is explicit-grant only and never bundle authority. launcher.read.v4 and earlier are unchanged.",
+            "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue",
+            "dikciz_app_catalogue", "dikciz_config_validate", "dikciz_chrome_get", "dikciz_frecency_get",
+            "dikciz_gestures_get", "dikciz_search_providers_get", "dikciz_profiles_list", "dikciz_context_modes_get",
+            "dikciz_logging_get", "dikciz_limits_get", "dikciz_appearance_get", "dikciz_control_ports_get"),
+        grant(PERMISSION_LAUNCHER_EDIT_V6, "Edit launcher structure and settings", "Everything launcher.edit.v5 permits, plus the launcher.read.v5 settings reads and logging/appearance (widgetDefault/background) writes with hard caps. Limits set, script management, control-ports set, tsnet set and theme-file write are not included. launcher.edit.v5 and earlier are unchanged.",
+            "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue",
+            "dikciz_app_catalogue", "dikciz_config_validate", "dikciz_page_manage", "dikciz_widget_manage",
+            "dikciz_theme_apply", "dikciz_provider_manage", "dikciz_add_widget", "dikciz_grid_set",
+            "dikciz_widget_move", "dikciz_widget_resize", "dikciz_select_page", "dikciz_chrome_get",
+            "dikciz_chrome_set", "dikciz_layout_apply", "dikciz_frecency_get", "dikciz_frecency_update",
+            "dikciz_gestures_get", "dikciz_gestures_update", "dikciz_search_providers_get", "dikciz_search_providers_update",
+            "dikciz_profiles_list", "dikciz_profile_switch", "dikciz_profiles_update", "dikciz_context_modes_get",
+            "dikciz_context_modes_update", "dikciz_context_mode_activate", "dikciz_logging_get", "dikciz_limits_get",
+            "dikciz_appearance_get", "dikciz_control_ports_get", "dikciz_logging_set", "dikciz_appearance_set"),
+        grant(PERMISSION_DIAGNOSTICS_READ, "Read diagnostics", "Redacted launcher log tail, crash logs, tsnet status (never the auth URL), listener status and the diagnostics bundle. Existing logs.read/lifecycle.read holders gain nothing.",
+            "dikciz_launcher_logs_tail", "dikciz_crash_logs", "dikciz_tsnet_status",
+            "dikciz_listener_status", "dikciz_diagnostics_bundle"),
         grant(PERMISSION_LAUNCHER_SAFE_MODE, "Restart into safe mode", "Restart Frecency into safe mode only (restart with safeMode true). Does not permit a plain restart, leaving safe mode, or any other operation; a plain restart needs the explicit command.restart grant.",
             "dikciz_restart"),
     )

@@ -80,7 +80,23 @@ var (
 	lastHandshakeError string
 	lastHandshakeAt    int64 // unix millis
 	logRing            []string
+	// certLog pins cert/prewarm/handshake lines so a chatty node
+	// cannot evict the exact lines that explain a TLS failure from
+	// the bounded ring before anyone reads Status.
+	certLog []string
 )
+
+const maxCertLogLines = 20
+
+func appendCertLog(msg string) {
+	appendLog(msg)
+	mu.Lock()
+	certLog = append(certLog, msg)
+	if len(certLog) > maxCertLogLines {
+		certLog = append([]string(nil), certLog[len(certLog)-maxCertLogLines:]...)
+	}
+	mu.Unlock()
+}
 
 const (
 	maxLogLines   = 200
@@ -111,6 +127,21 @@ func appendLog(msg string) {
 		logRing = append([]string(nil), logRing[len(logRing)-maxLogLines:]...)
 	}
 	mu.Unlock()
+}
+
+// pinnedLogsLocked returns the log ring with cert lines pinned at
+// the end. Caller holds mu.
+func pinnedLogsLocked() []string {
+	if len(certLog) == 0 {
+		return append([]string(nil), logRing...)
+	}
+	keep := maxLogLines - len(certLog)
+	ring := logRing
+	if len(ring) > keep {
+		ring = ring[len(ring)-keep:]
+	}
+	out := append([]string(nil), ring...)
+	return append(out, certLog...)
 }
 
 func recordCertResult(err error) {
@@ -171,6 +202,21 @@ func validateStartArgs(stateDir, host, tagsCSV string, mcpPort, wsPort int64) ([
 	return tags, nil
 }
 
+// sniMatchesDomains reports whether an SNI name belongs to this
+// node: an exact cert domain, or the bare first label of one (which
+// LocalClient.GetCertificate expands to the full MagicDNS name).
+func sniMatchesDomains(name string, domains []string) bool {
+	for _, domain := range domains {
+		if name == domain {
+			return true
+		}
+		if label, _, found := strings.Cut(domain, "."); found && name == label {
+			return true
+		}
+	}
+	return false
+}
+
 // Start brings the embedded node up and begins proxying. It blocks until
 // the node is running and both TLS listeners are bound, or upTimeout
 // passes. stateDir must be app-private storage; it holds the node key.
@@ -206,19 +252,15 @@ func Start(stateDir, host, authKey, tagsCSV string, mcpPort, wsPort int64) error
 		setLastErr(err)
 		return err
 	}
-	// Go and parts of tsnet consult HOME/TMPDIR/XDG_CACHE_HOME (the
-	// cert cache lives under the cache dir). Android apps get none
-	// of these reliably, and gomobile may set HOME to a location the
-	// app cannot write, which makes cert caching fail inside the
-	// handshake. Force all three at private storage unconditionally:
-	// this process is the launcher, nothing else reads its env.
+	// Go and parts of tsnet consult HOME/TMPDIR, which Android apps
+	// do not get reliably. Point both at private storage before
+	// constructing Server. (Certificates themselves are stored by
+	// tsnet under Dir/certs, i.e. filesDir/tsnet/certs, which is
+	// app-private and writable; no cache-dir env is involved.)
 	_ = os.Setenv("HOME", stateDir)
 	tmp := filepath.Join(stateDir, "tmp")
 	_ = os.MkdirAll(tmp, 0o700)
 	_ = os.Setenv("TMPDIR", tmp)
-	cache := filepath.Join(stateDir, "cache")
-	_ = os.MkdirAll(cache, 0o700)
-	_ = os.Setenv("XDG_CACHE_HOME", cache)
 	srv := &tsnet.Server{
 		Dir:           stateDir,
 		Hostname:      host,
@@ -281,36 +323,39 @@ func Start(stateDir, host, authKey, tagsCSV string, mcpPort, wsPort int64) error
 	tlsConfig := &tls.Config{
 		MinVersion: tls.VersionTLS12,
 		GetCertificate: func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+			domains := srv.CertDomains()
 			name := hello.ServerName
 			if name == "" {
 				// SNI-less client (dialled the IP): serve the
 				// node's own cert rather than failing the
 				// handshake outright; a verifying client still
 				// rejects the name mismatch on its side.
-				domains := srv.CertDomains()
 				if len(domains) == 0 {
 					err := errors.New("tsnetmobile: no cert domains")
 					recordCertResult(err)
 					return nil, err
 				}
-				name = domains[0]
-				appendLog("tls handshake without SNI; serving " + name)
+				copyHello := *hello
+				copyHello.ServerName = domains[0]
+				hello = &copyHello
+				appendCertLog("tls handshake without SNI; serving " + domains[0])
+			} else if !sniMatchesDomains(name, domains) {
+				// Wrong-SNI probes must not pollute certError,
+				// which is reserved for this node's own cert
+				// fetch health.
+				err := fmt.Errorf("tsnetmobile: SNI %q is not a cert domain", name)
+				appendCertLog("tls handshake rejected: " + err.Error())
+				return nil, err
 			}
-			ctx, cancel := context.WithTimeout(hello.Context(), 60*time.Second)
-			defer cancel()
-			certPEM, keyPEM, err := lc.CertPair(ctx, name)
+			// Delegate to LocalClient.GetCertificate: it expands
+			// bare-label SNI (ExpandSNIName) and fetches via
+			// CertPair. Record the outcome exactly once here.
+			cert, err := lc.GetCertificate(hello)
 			recordCertResult(err)
 			if err != nil {
-				appendLog("cert fetch for " + name + " failed: " + err.Error())
-				return nil, err
+				appendCertLog("cert fetch for " + hello.ServerName + " failed: " + err.Error())
 			}
-			cert, err := tls.X509KeyPair(certPEM, keyPEM)
-			if err != nil {
-				recordCertResult(err)
-				appendLog("cert parse for " + name + " failed: " + err.Error())
-				return nil, err
-			}
-			return &cert, nil
+			return cert, err
 		},
 	}
 	for _, p := range []struct{ tlsPort, loopbackPort int64 }{
@@ -398,10 +443,10 @@ func (n *node) proxy(client net.Conn, loopbackPort int) {
 	// SNI, client abort) is recorded instead of vanishing into the
 	// first io.Copy.
 	if tc, ok := client.(*tls.Conn); ok {
-		_ = tc.SetDeadline(time.Now().Add(30 * time.Second))
+		_ = tc.SetDeadline(time.Now().Add(75 * time.Second)) // >= cert-fetch budget inside GetCertificate
 		if err := tc.HandshakeContext(context.Background()); err != nil {
 			recordHandshakeError(err)
-			appendLog("tls handshake failed: " + err.Error())
+			appendCertLog("tls handshake failed: " + err.Error())
 			return
 		}
 		_ = tc.SetDeadline(time.Time{})
@@ -430,6 +475,22 @@ func halfClose(c net.Conn) {
 	}
 }
 
+// isRateLimited recognises ACME/control-plane rate limiting in a
+// CertPair error. The typed error does not reliably survive the
+// localapi boundary, so this matches the stable substrings.
+func isRateLimited(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "429") ||
+		strings.Contains(msg, "rate limit") ||
+		strings.Contains(msg, "ratelimit") ||
+		strings.Contains(msg, "too many requests") ||
+		strings.Contains(msg, "retry-after") ||
+		strings.Contains(msg, "retryafter")
+}
+
 // prewarmCert fetches the MagicDNS certificate at startup so the
 // first connector call does not pay Let's Encrypt DNS-01 latency
 // inside its TLS handshake. Issuance can take minutes, so it retries
@@ -443,7 +504,7 @@ func (n *node) prewarmCert() {
 	if len(domains) == 0 {
 		prewarmState = "no_domains"
 		mu.Unlock()
-		appendLog("prewarm: no cert domains")
+		appendCertLog("prewarm: no cert domains")
 		return
 	}
 	prewarmState = "running"
@@ -454,10 +515,12 @@ func (n *node) prewarmCert() {
 		mu.Lock()
 		prewarmState = "failed"
 		mu.Unlock()
-		appendLog("prewarm: local client: " + err.Error())
+		appendCertLog("prewarm: local client: " + err.Error())
 		return
 	}
-	for attempt, delay := range []time.Duration{0, 30 * time.Second, 60 * time.Second, 120 * time.Second} {
+	delays := []time.Duration{0, 30 * time.Second, 60 * time.Second, 120 * time.Second, 300 * time.Second}
+	for attempt := 0; attempt < len(delays); attempt++ {
+		delay := delays[attempt]
 		if delay > 0 {
 			select {
 			case <-n.done:
@@ -473,10 +536,19 @@ func (n *node) prewarmCert() {
 			mu.Lock()
 			prewarmState = "ok"
 			mu.Unlock()
-			appendLog("prewarm: certificate ready for " + domains[0])
+			appendCertLog("prewarm: certificate ready for " + domains[0])
 			return
 		}
-		appendLog(fmt.Sprintf("prewarm attempt %d for %s failed: %v", attempt+1, domains[0], err))
+		appendCertLog(fmt.Sprintf("prewarm attempt %d for %s failed: %v", attempt+1, domains[0], err))
+		if isRateLimited(err) {
+			// Let's Encrypt / control-plane rate limiting: back
+			// off hard instead of burning the remaining attempts
+			// (and the issuance quota) in two minutes.
+			appendCertLog("prewarm: rate limited; backing off")
+			if attempt+1 < len(delays) {
+				delays[attempt+1] = 15 * time.Minute
+			}
+		}
 	}
 	mu.Lock()
 	prewarmState = "failed"
@@ -527,7 +599,7 @@ func Status() string {
 		HandshakeErrors:    handshakeErrors,
 		LastHandshakeError: lastHandshakeError,
 		LastHandshakeAt:    lastHandshakeAt,
-		Logs:               append([]string(nil), logRing...),
+		Logs:               pinnedLogsLocked(),
 	}
 	n := current
 	mu.Unlock()

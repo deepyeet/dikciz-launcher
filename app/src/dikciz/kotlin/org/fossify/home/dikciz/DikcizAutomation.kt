@@ -437,6 +437,18 @@ internal enum class DikcizAutomationActionCapability(
     CommandLifecycleRun("commandLifecycle.run"),
     CommandLifecycleAdmin("commandLifecycleAdmin"),
     CommandTokenLifecycle("commandTokenLifecycle"),
+    // Settings tranche buckets (G1): logging/limits/appearance each
+    // get their own grant so no existing script grant widens.
+    // commandSettingsAdmin is deliberately inert: limitsSet,
+    // controlPortsSet, tsnetSet and scriptAuthorityManage are
+    // owner-only and non-delegable. commandScriptManage is the
+    // delegable script-record bucket (policy/subscription authority
+    // is not in it).
+    CommandLauncherLogging("commandLauncherLogging"),
+    CommandLauncherLimits("commandLauncherLimits"),
+    CommandLauncherAppearance("commandLauncherAppearance"),
+    CommandScriptManage("commandScriptManage"),
+    CommandSettingsAdmin("commandSettingsAdmin"),
     // T4 automation actions (script-returned / dispatch).
     SwitchProfile("switchProfile"),
     ActivateMode("activateMode"),

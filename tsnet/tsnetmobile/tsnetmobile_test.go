@@ -110,3 +110,57 @@ func TestRecordCertResult(t *testing.T) {
 type errString string
 
 func (e errString) Error() string { return string(e) }
+
+func TestSNIMatchesDomains(t *testing.T) {
+	domains := []string{"frecency.tail1234.ts.net"}
+	for name, want := range map[string]bool{
+		"frecency.tail1234.ts.net": true,
+		"frecency":                 true, // bare label, expanded upstream
+		"other.tail1234.ts.net":    false,
+		"evil.example.com":         false,
+		"":                         false,
+	} {
+		if got := sniMatchesDomains(name, domains); got != want {
+			t.Errorf("sniMatchesDomains(%q) = %v, want %v", name, got, want)
+		}
+	}
+}
+
+func TestIsRateLimited(t *testing.T) {
+	if isRateLimited(nil) || isRateLimited(errString("connection refused")) {
+		t.Fatal("non-rate-limit error classified as rate limited")
+	}
+	for _, msg := range []string{
+		"429 Too Many Requests", "rate limit exceeded",
+		"acme: too many requests", "RetryAfter: 3600",
+	} {
+		if !isRateLimited(errString(msg)) {
+			t.Errorf("%q not classified rate limited", msg)
+		}
+	}
+}
+
+func TestCertLogPinned(t *testing.T) {
+	mu.Lock()
+	logRing, certLog = nil, nil
+	mu.Unlock()
+	appendCertLog("cert fetch failed: boom")
+	for i := 0; i < maxLogLines+50; i++ {
+		appendLog("chatty")
+	}
+	mu.Lock()
+	logs := pinnedLogsLocked()
+	mu.Unlock()
+	found := false
+	for _, line := range logs {
+		if strings.Contains(line, "cert fetch failed: boom") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("cert line evicted from pinned logs")
+	}
+	if len(logs) > maxLogLines {
+		t.Fatalf("pinned logs len %d > %d", len(logs), maxLogLines)
+	}
+}
