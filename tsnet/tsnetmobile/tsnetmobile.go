@@ -83,6 +83,14 @@ var (
 	handshakeErrors    int64
 	lastHandshakeError string
 	lastHandshakeAt    int64 // unix millis
+	// Backend (loopback dial/copy) diagnostics: previously a failed
+	// dial to 127.0.0.1:<port> returned silently and the client saw
+	// only an empty reply, indistinguishable from a dead listener,
+	// a frozen process, or a copy failure.
+	backendErrors    int64
+	lastBackendError string
+	lastBackendAt    int64 // unix millis
+	proxiedConns     int64
 	certGeneration     int64
 	logRing            []string
 	// certLog pins cert/prewarm/handshake lines so a chatty node
@@ -178,6 +186,10 @@ func resetCertStateLocked() int64 {
 	handshakeErrors = 0
 	lastHandshakeError = ""
 	lastHandshakeAt = 0
+	backendErrors = 0
+	lastBackendError = ""
+	lastBackendAt = 0
+	proxiedConns = 0
 	return certGeneration
 }
 
@@ -210,6 +222,17 @@ func recordHandshakeError(err error, gen int64) {
 	handshakeErrors++
 	lastHandshakeError = err.Error()
 	lastHandshakeAt = time.Now().UnixMilli()
+}
+
+func recordBackendError(err error, gen int64) {
+	mu.Lock()
+	defer mu.Unlock()
+	if gen != certGeneration {
+		return
+	}
+	backendErrors++
+	lastBackendError = err.Error()
+	lastBackendAt = time.Now().UnixMilli()
 }
 
 func setPrewarmState(gen int64, state string) {
@@ -520,12 +543,29 @@ func (n *node) proxy(client net.Conn, loopbackPort int) {
 	}
 	upstream, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", loopbackPort), dialTimeout)
 	if err != nil {
+		err = fmt.Errorf("backend dial 127.0.0.1:%d: %w", loopbackPort, err)
+		recordBackendError(err, n.gen)
+		appendCertLog(err.Error())
 		return
 	}
 	defer upstream.Close()
+	mu.Lock()
+	if n.gen == certGeneration {
+		proxiedConns++
+	}
+	mu.Unlock()
 	done := make(chan struct{}, 2)
-	go func() { _, _ = io.Copy(upstream, client); halfClose(upstream); done <- struct{}{} }()
-	go func() { _, _ = io.Copy(client, upstream); halfClose(client); done <- struct{}{} }()
+	copyDir := func(dst, src net.Conn, dir string) {
+		if _, err := io.Copy(dst, src); err != nil {
+			err = fmt.Errorf("backend copy %s (127.0.0.1:%d): %w", dir, loopbackPort, err)
+			recordBackendError(err, n.gen)
+			appendCertLog(err.Error())
+		}
+		halfClose(dst)
+		done <- struct{}{}
+	}
+	go copyDir(upstream, client, "client->backend")
+	go copyDir(client, upstream, "backend->client")
 	<-done
 	// One direction finished (e.g. MCP session DELETE, WS close). Give
 	// the other a brief chance to flush, then tear down via defers.
@@ -637,6 +677,10 @@ type status struct {
 	HandshakeErrors    int64    `json:"handshakeErrors,omitempty"`
 	LastHandshakeError string   `json:"lastHandshakeError,omitempty"`
 	LastHandshakeAt    int64    `json:"lastHandshakeAt,omitempty"`
+	BackendErrors      int64    `json:"backendErrors,omitempty"`
+	LastBackendError   string   `json:"lastBackendError,omitempty"`
+	LastBackendAt      int64    `json:"lastBackendAt,omitempty"`
+	ProxiedConns       int64    `json:"proxiedConns,omitempty"`
 	Logs               []string `json:"logs,omitempty"`
 }
 
@@ -659,6 +703,10 @@ func Status() string {
 		HandshakeErrors:    handshakeErrors,
 		LastHandshakeError: lastHandshakeError,
 		LastHandshakeAt:    lastHandshakeAt,
+		BackendErrors:      backendErrors,
+		LastBackendError:   lastBackendError,
+		LastBackendAt:      lastBackendAt,
+		ProxiedConns:       proxiedConns,
 		Logs:               pinnedLogsLocked(),
 	}
 	n := current

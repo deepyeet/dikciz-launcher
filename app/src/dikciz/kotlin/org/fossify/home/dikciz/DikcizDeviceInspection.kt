@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
@@ -37,10 +38,45 @@ internal object DikcizDeviceInspection {
         return packageName
     }
 
+    // Process-lifetime counters: activityCreateCount > 1 in one
+    // process means activity recreation; a fresh count with a
+    // recent exit reason means process death. Distinguishes the
+    // "empty page on return home" causes in diagnostics.
+    @Volatile var activityCreateCount = 0
+    private val processStartElapsed = SystemClock.elapsedRealtime()
+
     fun application(context: Context, instanceID: String): JSONObject {
+        val exits = org.json.JSONArray()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching {
+                val manager = context.getSystemService(ActivityManager::class.java)
+                manager?.getHistoricalProcessExitReasons(
+                    context.packageName, 0, 3,
+                )?.forEach { info ->
+                    exits.put(
+                        JSONObject()
+                            .put("reason", info.reason)
+                            .put("status", info.status)
+                            .put("importance", info.importance)
+                            .put("timestamp", info.timestamp)
+                            .put(
+                                "description",
+                                info.description?.take(200)
+                                    ?: JSONObject.NULL,
+                            ),
+                    )
+                }
+            }
+        }
         return packageInfo(context, context.packageName)
             .put("processId", Process.myPid())
             .put(KEY_INSTANCE_ID, instanceID)
+            .put("activityCreateCount", activityCreateCount)
+            .put(
+                "processUptimeMilliseconds",
+                SystemClock.elapsedRealtime() - processStartElapsed,
+            )
+            .put("recentProcessExits", exits)
     }
 
     fun deviceInfo(context: Context, instanceID: String): JSONObject {

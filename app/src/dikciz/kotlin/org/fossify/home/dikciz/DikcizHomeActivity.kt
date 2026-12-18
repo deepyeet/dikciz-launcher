@@ -317,6 +317,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DikcizDeviceInspection.activityCreateCount += 1
         DikcizLegacyChatCleanup.runOnce(applicationContext)
         setContentView(R.layout.activity_dikciz_home)
         bindViews()
@@ -17199,6 +17200,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             tsnet.optString("lastHandshakeError")
                 .takeIf { it.isNotBlank() }?.let {
                     appendLine("  last handshake error: $it")
+                }
+            appendLine("  proxied connections: " +
+                "${tsnet.optLong("proxiedConns")}" +
+                "  backend errors: ${tsnet.optLong("backendErrors")}")
+            tsnet.optString("lastBackendError")
+                .takeIf { it.isNotBlank() }?.let {
+                    appendLine("  last backend error: $it")
                 }
             appendLine()
             appendLine("Listeners")

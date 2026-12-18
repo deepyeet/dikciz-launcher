@@ -7,6 +7,18 @@ nav_order: 10
 
 # Changelog
 
+## [0.50.8] - 2026-12-18
+
+### Fixed
+
+- Tsnet backend failures are no longer silent: loopback dial and
+  copy errors are recorded in tsnet status/diagnostics
+  (`backendErrors`, `lastBackendError`, `proxiedConns`) instead of
+  surfacing only as an empty reply. Diagnostics also report
+  activity create count, process uptime, and recent process exit
+  reasons to distinguish process death from activity recreation
+  when returning home shows an empty page.
+
 ## [0.50.7] - 2026-12-18
 
 ### Fixed

@@ -2,6 +2,8 @@ package tsnetmobile
 
 import (
 	"encoding/json"
+	"io"
+	"net"
 	"strings"
 	"testing"
 	"time"
@@ -218,5 +220,68 @@ func TestAppendCertLogStripsAndTruncatesLikeAppendLog(t *testing.T) {
 	}
 	if certLog[0] != logRing[0] {
 		t.Fatalf("pinned line differs from ring line: %q vs %q", certLog[0], logRing[0])
+	}
+}
+
+func TestProxySplicesToLoopbackBackend(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		buf := make([]byte, 4)
+		if _, err := io.ReadFull(c, buf); err == nil {
+			_, _ = c.Write(append([]byte("echo:"), buf...))
+		}
+	}()
+	mu.Lock()
+	gen := resetCertStateLocked()
+	mu.Unlock()
+	n := &node{done: make(chan struct{}), gen: gen}
+	client, server := net.Pipe()
+	go n.proxy(server, ln.Addr().(*net.TCPAddr).Port)
+	_ = client.SetDeadline(time.Now().Add(5 * time.Second))
+	if _, err := client.Write([]byte("ping")); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 9)
+	if _, err := io.ReadFull(client, buf); err != nil {
+		t.Fatalf("read echo: %v", err)
+	}
+	if string(buf) != "echo:ping" {
+		t.Fatalf("echo = %q", buf)
+	}
+	_ = client.Close()
+	mu.Lock()
+	defer mu.Unlock()
+	if proxiedConns != 1 {
+		t.Fatalf("proxiedConns = %d, want 1", proxiedConns)
+	}
+}
+
+func TestProxyBackendDialFailureRecorded(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	_ = ln.Close() // nothing listening: dial refused
+	mu.Lock()
+	gen := resetCertStateLocked()
+	mu.Unlock()
+	n := &node{done: make(chan struct{}), gen: gen}
+	client, server := net.Pipe()
+	defer client.Close()
+	n.proxy(server, port)
+	mu.Lock()
+	defer mu.Unlock()
+	if backendErrors != 1 || !strings.Contains(lastBackendError, "backend dial") {
+		t.Fatalf("backendErrors=%d last=%q", backendErrors, lastBackendError)
 	}
 }

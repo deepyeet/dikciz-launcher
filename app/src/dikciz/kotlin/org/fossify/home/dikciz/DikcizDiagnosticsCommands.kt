@@ -369,6 +369,16 @@ internal object DikcizDiagnosticsCommands {
                 "lastHandshakeAt",
                 goStatus?.optLong("lastHandshakeAt") ?: 0L,
             )
+            .put("backendErrors", goStatus?.optLong("backendErrors") ?: 0L)
+            .put(
+                "lastBackendError",
+                DikcizRedaction.redactText(
+                    goStatus?.optString("lastBackendError").orEmpty(),
+                    MAX_TSNET_ERROR_CHARS,
+                ),
+            )
+            .put("lastBackendAt", goStatus?.optLong("lastBackendAt") ?: 0L)
+            .put("proxiedConns", goStatus?.optLong("proxiedConns") ?: 0L)
             .put(
                 "tailscaleVersion",
                 goStatus?.optString("tailscaleVersion").orEmpty(),
