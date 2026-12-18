@@ -130,8 +130,6 @@ internal object DikcizAutomationStatus {
     private fun DikcizAutomationEventType.requiredSubscriptionFields(): List<String> {
         return when (this) {
             DikcizAutomationEventType.Alarm -> listOf(FIELD_ALARM_INTERVAL_MILLISECONDS)
-            )
-
             else -> emptyList()
         }
     }

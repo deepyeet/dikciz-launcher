@@ -36,7 +36,7 @@ internal class DikcizWidgetPickerCatalogue(
         }
         val dikcizCategory = WidgetPickerCategory(
             automationID = PICKER_CATEGORY_DIKCIZ,
-            label = context.getString(R.string.dikciz_widget_picker_frecency_category),
+            label = context.getString(R.string.dikciz_widget_picker_dikciz_category),
             icon = context.applicationInfo.loadIcon(context.packageManager),
             entries = nativeEntries,
         )

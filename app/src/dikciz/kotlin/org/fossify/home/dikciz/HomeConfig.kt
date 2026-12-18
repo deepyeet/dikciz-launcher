@@ -45,7 +45,7 @@ internal data class HomeConfiguration(
                         subscription.event != DikcizAutomationEventType.AppLaunched &&
                         subscription.event != DikcizAutomationEventType.AgentCardPosted &&
                         subscription.event != DikcizAutomationEventType.AgentCardAction &&
-                        subscription.event != DikcizAutomationEventType.ProfileChanged &&
+                        subscription.event != DikcizAutomationEventType.ProfileChanged
                 }
         } || pages.any { page ->
             page.widgets.filterIsInstance<HtmlHomeWidget>().any { widget ->

@@ -188,7 +188,6 @@ internal object DikcizAutomationDebugger {
         // Simulated actor: the real script/app authority, checked and
         // reported per command/action, never executed.
         val simulatedActor = when {
-            request.has("appId") -> DikcizActor.customApp(request.getString("appId"))
             request.has("scriptId") -> {
                 val automation = configuration.automation.scripts.firstOrNull { it.scriptID == script.id }
                 val policy = automation?.let { configuration.automation.policy(it.policyID) }
@@ -247,20 +246,14 @@ internal object DikcizAutomationDebugger {
             is DikcizLuaAutomationAction.LaunchApp -> value.put("component", action.component)
             is DikcizLuaAutomationAction.AppAction -> value.put("component", action.component).put("action", action.action.persistedValue)
             is DikcizLuaAutomationAction.PostNotification -> value.put("title", action.title).put("text", action.text)
-            is DikcizLuaAutomationAction.SendSms -> value.put("recipient", action.recipient).put("body", action.body)
             is DikcizLuaAutomationAction.ExplicitIntent -> value.put("intentType", action.intentType.persistedValue).put("component", action.component).put("action", action.action ?: JSONObject.NULL)
             is DikcizLuaAutomationAction.EmitEvent -> value.put("event", action.eventName).put("payload", action.payload).put("coalescingKey", action.coalescingKey ?: JSONObject.NULL)
-            is DikcizLuaAutomationAction.MediaControl -> value.put("packageName", action.packageName).put("command", action.command.persistedValue).put("positionMilliseconds", action.positionMilliseconds ?: JSONObject.NULL)
-            is DikcizLuaAutomationAction.SetMediaVolume -> value.put("levelPercent", action.levelPercent)
             is DikcizLuaAutomationAction.NotificationControl -> value.put("actionToken", "[REDACTED]")
             is DikcizLuaAutomationAction.AccessibilityAction -> value.put("snapshotId", action.snapshotID).put("nodeId", action.nodeID).put("action", action.action).put("text", action.text ?: JSONObject.NULL)
             is DikcizLuaAutomationAction.AccessibilityGlobalAction -> value.put("action", action.action.persistedValue)
             is DikcizLuaAutomationAction.AccessibilityGesture -> action.gesture.writeFields(value)
-            DikcizLuaAutomationAction.LockDevice -> Unit
             is DikcizLuaAutomationAction.SwitchProfile ->
                 value.put("profileId", action.profileID)
-            is DikcizLuaAutomationAction.ActivateContextMode ->
-                value.put("modeId", action.modeID)
         }
         return value
     }

@@ -43,16 +43,9 @@ internal class DikcizHtmlWidgetView(
     private val webView = WebView(context)
 
     // One origin per placed instance, so IndexedDB, Cache Storage and
-    // BroadcastChannel cannot cross between widgets or custom apps. The
-    // kind prefix keeps a custom app ID from colliding with a widget ID.
-    private val originHost: String = run {
-        val appID = widgetContext.opt("appId") as? String
-        if (appID != null) {
-            DikcizWidgetOrigin.host(DikcizWidgetOriginKind.CustomApp, appID)
-        } else {
-            DikcizWidgetOrigin.host(DikcizWidgetOriginKind.Widget, widget.id)
-        }
-    }
+    // BroadcastChannel cannot cross between widgets.
+    private val originHost: String =
+        DikcizWidgetOrigin.host(DikcizWidgetOriginKind.Widget, widget.id)
     private val origin: String = "https://$originHost"
     private var commandBridge: DikcizWebCommandBridge? = null
     private var currentState = JSONObject(widget.state.toString())

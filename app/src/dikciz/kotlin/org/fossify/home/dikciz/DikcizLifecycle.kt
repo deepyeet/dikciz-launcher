@@ -37,6 +37,8 @@ internal object DikcizLifecycle {
     const val ERROR_CORRUPT = "lifecycle_state_corrupt"
     const val ERROR_CONFLICT = "lifecycle_revision_conflict"
     const val ERROR_SUSPENDED = "lifecycle_grant_suspended"
+    const val MAXIMUM_DOCUMENT_BYTES = 256 * 1024
+    const val MAXIMUM_REAFFIRMED = 256
 
 
     private const val FILE_NAME = "lifecycle.json"

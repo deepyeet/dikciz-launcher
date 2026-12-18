@@ -53,7 +53,7 @@ internal data class DikcizAutomationConfiguration(
                     subscription.event != DikcizAutomationEventType.AppLaunched &&
                     subscription.event != DikcizAutomationEventType.AgentCardPosted &&
                     subscription.event != DikcizAutomationEventType.AgentCardAction &&
-                    subscription.event != DikcizAutomationEventType.ProfileChanged &&
+                    subscription.event != DikcizAutomationEventType.ProfileChanged
             }
         }
     }

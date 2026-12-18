@@ -370,10 +370,8 @@ internal object DikcizDeviceAccess {
 
     private fun permissions(requirement: DikcizDeviceAccessRequirement): List<String> {
         return when (requirement) {
-            )
 
 
-            )
 
             // T8: read-only restoration. The contacts/calendar
             // requirements now mean the read permission only; no
@@ -387,15 +385,10 @@ internal object DikcizDeviceAccess {
                 Manifest.permission.READ_CALENDAR,
             )
 
-            )
 
-            )
 
-            )
 
-            )
 
-            )
 
 
 
@@ -403,7 +396,6 @@ internal object DikcizDeviceAccess {
                 listOf(Manifest.permission.POST_NOTIFICATIONS)
             }
 
-            )
 
 
             else -> emptyList()

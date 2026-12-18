@@ -47,7 +47,6 @@ internal object DikcizPrivileged {
     val TYPES = setOf(
         TYPE_GET, TYPE_UPDATE, TYPE_ACCESSIBILITY_GESTURE,
         TYPE_ACCESSIBILITY_GLOBAL, TYPE_NOTIFICATIONS_IMPORTANT,
-        TYPE_MEDIA_CONTROL,
     )
 
     /** Owner-only, non-delegable privileged administration. */
