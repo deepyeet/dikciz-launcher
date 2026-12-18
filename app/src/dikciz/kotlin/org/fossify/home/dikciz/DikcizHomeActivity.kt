@@ -17984,7 +17984,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         dialog.setOnShowListener {
             val confirmButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
             confirmButton.setOnClickListener {
-                if (!updateConfiguration { current ->
+                if (!withSettingsBackPreserved { updateConfiguration { current ->
                         current.copy(
                             scripts = current.scripts.filterNot { currentScript ->
                                 currentScript.id == script.id
