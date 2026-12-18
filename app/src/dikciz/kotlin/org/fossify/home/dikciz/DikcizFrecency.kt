@@ -112,6 +112,32 @@ internal data class DikcizFrecencyConfiguration(
     val hysteresisMargin: Double? = null,
     /** Explicit daily churn budget; null derives from [preset]. */
     val churnBudgetPerDay: Int? = null,
+    // Tranche D (0.58.0), all opt-in/default-off or empty.
+    /** Learn/use charging state as a search context signal. */
+    val chargingContext: Boolean = false,
+    /** Learn/use connected-Bluetooth bucket as context. */
+    val bluetoothContext: Boolean = false,
+    /** Show the calendar next-event chip (enrolment-gated). */
+    val calendarChip: Boolean = false,
+    /** Auto-select a home page on unlock per [unlockPageRules]. */
+    val unlockPageAutoSelect: Boolean = false,
+    val unlockPageRules: List<DikcizUnlockPageRule> = emptyList(),
+    /** Correction/bypass/dwell penalties (default on: pure model). */
+    val negativeSignals: Boolean = true,
+    val coldStartGrace: Boolean = true,
+    val seasonalReactivation: Boolean = true,
+    /** Travel/project freeze window; null = not frozen. */
+    val freezeStartedAtEpochMilliseconds: Long? = null,
+    val freezeUntilEpochMilliseconds: Long? = null,
+    val freezeLabel: String? = null,
+    /** Package -> owner tags (searchable, tag: filter). */
+    val tags: Map<String, List<String>> = emptyMap(),
+    /** Package -> owner note (searchable). */
+    val notes: Map<String, String> = emptyMap(),
+    val smartGroups: List<DikcizSmartGroup> = emptyList(),
+    val savedSearches: List<DikcizSavedSearch> = emptyList(),
+    /** Query-class provider promotion (tier still dominates). */
+    val providerConditionalRanking: Boolean = true,
 ) {
     val hiddenPackages: Set<String> get() = hidden.toSet()
     val excludedPackages: Set<String> get() = exclusions.toSet()
@@ -146,6 +172,12 @@ internal data class DikcizFrecencyConfiguration(
         const val MAXIMUM_ALIASES = 256
         const val MAXIMUM_HYSTERESIS_MARGIN = 2.0
         const val MAXIMUM_CHURN_BUDGET = 32
+        const val MAXIMUM_UNLOCK_RULES = 16
+        const val MAXIMUM_TAGGED_PACKAGES = 512
+        const val MAXIMUM_TAGS_PER_PACKAGE = 16
+        const val MAXIMUM_NOTES = 512
+        const val MAXIMUM_SMART_GROUPS = 64
+        const val MAXIMUM_SAVED_SEARCHES = 64
     }
 }
 
@@ -194,6 +226,9 @@ internal data class DikcizFrecencyBreakdown(
     val tempPinExpiresAtEpochMilliseconds: Long? = null,
     val demotion: Double = 1.0,
     val dontLearn: Boolean = false,
+    /** Tranche D adjustment multiplier + its why-labels. */
+    val adjustment: Double = 1.0,
+    val adjustmentLabels: List<String> = emptyList(),
 ) {
     /**
      * Why-labels (item 5): short human reasons for this rank,
@@ -217,6 +252,7 @@ internal data class DikcizFrecencyBreakdown(
                 "Project tray"
             }
         }
+        labels += adjustmentLabels
         if (dontLearn) labels += "Not learned from (your setting)"
         if (demotion < 1.0) labels += "Demoted by you"
         if (boost > 1.0) labels += "Boosted by you"
@@ -287,6 +323,9 @@ internal data class DikcizFrecencyBreakdown(
             .put("tempPinned", tempPinned)
             .put("tempPinIndex", tempPinIndex ?: JSONObject.NULL)
             .put("demotion", demotion)
+            .put("adjustment",
+                if (coarsen) DikcizFrecencyScoring.coarsenScore(adjustment)
+                else adjustment)
             .put("dontLearn", dontLearn))
 }
 
@@ -340,6 +379,8 @@ internal object DikcizFrecencyScoring {
         signals: DikcizAppSignals?,
         configuration: DikcizFrecencyConfiguration,
         nowMilliseconds: Long,
+        adjustment: DikcizSignalAdjustments.Adjustment =
+            DikcizSignalAdjustments.Adjustment(),
     ): DikcizFrecencyBreakdown {
         val halfLife = configuration.halfLifeDays
         val dontLearn = packageName in configuration.dontLearnPackages
@@ -402,7 +443,8 @@ internal object DikcizFrecencyScoring {
             weights.foreground * fgScore +
             weights.search * searchScore +
             weights.notification * notificationScore +
-            weights.burst * burst) * boost * demotion
+            weights.burst * burst) * boost * demotion *
+            adjustment.multiplier
         val pinIndex = configuration.pins.indexOfFirst { pin ->
             pin == component || pin == packageName
         }.takeIf { it >= 0 }
@@ -441,6 +483,8 @@ internal object DikcizFrecencyScoring {
             },
             demotion = demotion,
             dontLearn = dontLearn,
+            adjustment = adjustment.multiplier,
+            adjustmentLabels = adjustment.labels,
         )
     }
 
@@ -565,6 +609,7 @@ internal object DikcizFrecencyScoring {
         pinIndexByPackage: Map<String, Int> = emptyMap(),
         contextByPackage: Map<String, Double> = emptyMap(),
         aliasPackages: Set<String> = emptySet(),
+        extraTextByPackage: Map<String, String> = emptyMap(),
     ): List<DikcizLaunchableApp> = rankSearchMatchingBy(
         applications, query,
         label = { it.label },
@@ -576,6 +621,9 @@ internal object DikcizFrecencyScoring {
             contextByPackage[it.component.packageName] ?: 1.0
         },
         aliasMatch = { it.component.packageName in aliasPackages },
+        extraText = {
+            extraTextByPackage[it.component.packageName].orEmpty()
+        },
     )
 
     fun <T> rankSearchMatchingBy(
@@ -588,13 +636,17 @@ internal object DikcizFrecencyScoring {
         pinIndex: (T) -> Int? = { null },
         contextMultiplier: (T) -> Double = { 1.0 },
         aliasMatch: (T) -> Boolean = { false },
+        extraText: (T) -> String = { "" },
     ): List<T> = decoratedSort(
         items.mapNotNull { item ->
             // Alias matches are admitted even when the label
             // does not fuzzy-match the alias token at all.
+            // Owner tags/notes (tranche D) match at a handicap.
             val fuzzy = DikcizFuzzySearch.appScore(
                 query, label(item), packageName(item),
-            )
+            ) ?: extraText(item).takeIf { it.isNotBlank() }?.let { text ->
+                DikcizFuzzySearch.score(query, text)?.minus(16)
+            }
             when {
                 fuzzy != null -> item to fuzzy
                 aliasMatch(item) -> item to ALIAS_MATCH_SCORE
@@ -700,6 +752,23 @@ internal object DikcizFrecencyCodec {
     private const val ALIASES_KEY = "aliases"
     private const val HYSTERESIS_KEY = "hysteresisMargin"
     private const val CHURN_KEY = "churnBudgetPerDay"
+    // Tranche D keys, omitted when default/empty (downgrade rule).
+    private const val CHARGING_CONTEXT_KEY = "chargingContext"
+    private const val BLUETOOTH_CONTEXT_KEY = "bluetoothContext"
+    private const val CALENDAR_CHIP_KEY = "calendarChip"
+    private const val UNLOCK_AUTO_KEY = "unlockPageAutoSelect"
+    private const val UNLOCK_RULES_KEY = "unlockPageRules"
+    private const val NEGATIVE_SIGNALS_KEY = "negativeSignals"
+    private const val COLD_START_KEY = "coldStartGrace"
+    private const val SEASONAL_KEY = "seasonalReactivation"
+    private const val FREEZE_START_KEY = "freezeStartedAtEpochMilliseconds"
+    private const val FREEZE_UNTIL_KEY = "freezeUntilEpochMilliseconds"
+    private const val FREEZE_LABEL_KEY = "freezeLabel"
+    private const val TAGS_KEY = "tags"
+    private const val NOTES_KEY = "notes"
+    private const val SMART_GROUPS_KEY = "smartGroups"
+    private const val SAVED_SEARCHES_KEY = "savedSearches"
+    private const val PROVIDER_RANKING_KEY = "providerConditionalRanking"
     private const val VERSION = 1
     private const val MAXIMUM_PACKAGE_CHARACTERS = 256
     private const val MAXIMUM_COMPONENT_CHARACTERS = 512
@@ -708,6 +777,12 @@ internal object DikcizFrecencyCodec {
         PINS_KEY, BOOSTS_KEY, EXCLUSIONS_KEY, HIDDEN_KEY,
         PRESET_KEY, TEMP_PINS_KEY, DEMOTIONS_KEY, DONT_LEARN_KEY,
         ALIASES_KEY, HYSTERESIS_KEY, CHURN_KEY,
+        CHARGING_CONTEXT_KEY, BLUETOOTH_CONTEXT_KEY,
+        CALENDAR_CHIP_KEY, UNLOCK_AUTO_KEY, UNLOCK_RULES_KEY,
+        NEGATIVE_SIGNALS_KEY, COLD_START_KEY, SEASONAL_KEY,
+        FREEZE_START_KEY, FREEZE_UNTIL_KEY, FREEZE_LABEL_KEY,
+        TAGS_KEY, NOTES_KEY, SMART_GROUPS_KEY, SAVED_SEARCHES_KEY,
+        PROVIDER_RANKING_KEY,
     )
     private val WEIGHT_KEYS = setOf(
         "frequency", "recency", "foreground", "search", "notification",
@@ -779,6 +854,50 @@ internal object DikcizFrecencyCodec {
             ),
             churnBudgetPerDay = optionalNullableInt(
                 document, CHURN_KEY, context,
+            ),
+            chargingContext = optionalBoolean(
+                document, CHARGING_CONTEXT_KEY, context, false,
+            ),
+            bluetoothContext = optionalBoolean(
+                document, BLUETOOTH_CONTEXT_KEY, context, false,
+            ),
+            calendarChip = optionalBoolean(
+                document, CALENDAR_CHIP_KEY, context, false,
+            ),
+            unlockPageAutoSelect = optionalBoolean(
+                document, UNLOCK_AUTO_KEY, context, false,
+            ),
+            unlockPageRules = parseUnlockRules(document, context),
+            negativeSignals = optionalBoolean(
+                document, NEGATIVE_SIGNALS_KEY, context, true,
+            ),
+            coldStartGrace = optionalBoolean(
+                document, COLD_START_KEY, context, true,
+            ),
+            seasonalReactivation = optionalBoolean(
+                document, SEASONAL_KEY, context, true,
+            ),
+            freezeStartedAtEpochMilliseconds = optionalNullableLong(
+                document, FREEZE_START_KEY, context,
+            ),
+            freezeUntilEpochMilliseconds = optionalNullableLong(
+                document, FREEZE_UNTIL_KEY, context,
+            ),
+            freezeLabel = optionalNullableString(
+                document, FREEZE_LABEL_KEY, context,
+            ),
+            tags = parseTags(document, context),
+            notes = parseNotes(document, context),
+            smartGroups = parseNamedQueries(
+                document, SMART_GROUPS_KEY, context,
+                DikcizFrecencyConfiguration.MAXIMUM_SMART_GROUPS,
+            ).map { DikcizSmartGroup(it.first, it.second) },
+            savedSearches = parseNamedQueries(
+                document, SAVED_SEARCHES_KEY, context,
+                DikcizFrecencyConfiguration.MAXIMUM_SAVED_SEARCHES,
+            ).map { DikcizSavedSearch(it.first, it.second) },
+            providerConditionalRanking = optionalBoolean(
+                document, PROVIDER_RANKING_KEY, context, true,
             ),
         )
         validate(configuration, context)
@@ -881,6 +1000,84 @@ internal object DikcizFrecencyCodec {
             } else {
                 current.churnBudgetPerDay
             },
+            chargingContext = optionalBoolean(
+                patch, CHARGING_CONTEXT_KEY, context,
+                current.chargingContext,
+            ),
+            bluetoothContext = optionalBoolean(
+                patch, BLUETOOTH_CONTEXT_KEY, context,
+                current.bluetoothContext,
+            ),
+            calendarChip = optionalBoolean(
+                patch, CALENDAR_CHIP_KEY, context, current.calendarChip,
+            ),
+            unlockPageAutoSelect = optionalBoolean(
+                patch, UNLOCK_AUTO_KEY, context,
+                current.unlockPageAutoSelect,
+            ),
+            unlockPageRules = if (patch.has(UNLOCK_RULES_KEY)) {
+                parseUnlockRules(patch, context)
+            } else {
+                current.unlockPageRules
+            },
+            negativeSignals = optionalBoolean(
+                patch, NEGATIVE_SIGNALS_KEY, context,
+                current.negativeSignals,
+            ),
+            coldStartGrace = optionalBoolean(
+                patch, COLD_START_KEY, context, current.coldStartGrace,
+            ),
+            seasonalReactivation = optionalBoolean(
+                patch, SEASONAL_KEY, context,
+                current.seasonalReactivation,
+            ),
+            freezeStartedAtEpochMilliseconds =
+                if (patch.has(FREEZE_START_KEY)) {
+                    optionalNullableLong(patch, FREEZE_START_KEY, context)
+                } else {
+                    current.freezeStartedAtEpochMilliseconds
+                },
+            freezeUntilEpochMilliseconds =
+                if (patch.has(FREEZE_UNTIL_KEY)) {
+                    optionalNullableLong(patch, FREEZE_UNTIL_KEY, context)
+                } else {
+                    current.freezeUntilEpochMilliseconds
+                },
+            freezeLabel = if (patch.has(FREEZE_LABEL_KEY)) {
+                optionalNullableString(patch, FREEZE_LABEL_KEY, context)
+            } else {
+                current.freezeLabel
+            },
+            tags = if (patch.has(TAGS_KEY)) {
+                parseTags(patch, context)
+            } else {
+                current.tags
+            },
+            notes = if (patch.has(NOTES_KEY)) {
+                parseNotes(patch, context)
+            } else {
+                current.notes
+            },
+            smartGroups = if (patch.has(SMART_GROUPS_KEY)) {
+                parseNamedQueries(
+                    patch, SMART_GROUPS_KEY, context,
+                    DikcizFrecencyConfiguration.MAXIMUM_SMART_GROUPS,
+                ).map { DikcizSmartGroup(it.first, it.second) }
+            } else {
+                current.smartGroups
+            },
+            savedSearches = if (patch.has(SAVED_SEARCHES_KEY)) {
+                parseNamedQueries(
+                    patch, SAVED_SEARCHES_KEY, context,
+                    DikcizFrecencyConfiguration.MAXIMUM_SAVED_SEARCHES,
+                ).map { DikcizSavedSearch(it.first, it.second) }
+            } else {
+                current.savedSearches
+            },
+            providerConditionalRanking = optionalBoolean(
+                patch, PROVIDER_RANKING_KEY, context,
+                current.providerConditionalRanking,
+            ),
         )
         validate(updated, context)
         return updated
@@ -1029,6 +1226,111 @@ internal object DikcizFrecencyCodec {
                 )
             }
         }
+        validateTrancheD(configuration, context)
+    }
+
+    private fun validateTrancheD(
+        configuration: DikcizFrecencyConfiguration,
+        context: String,
+    ) {
+        if (configuration.unlockPageRules.size >
+            DikcizFrecencyConfiguration.MAXIMUM_UNLOCK_RULES
+        ) {
+            throw HomeConfigException(
+                "$context.$UNLOCK_RULES_KEY has too many entries",
+            )
+        }
+        for (rule in configuration.unlockPageRules) {
+            if (rule.pageId.isBlank() || rule.pageId.length > 128 ||
+                rule.hourStart !in 0..23 || rule.hourEnd !in 0..23 ||
+                rule.priority !in -100..100
+            ) {
+                throw HomeConfigException(
+                    "$context.$UNLOCK_RULES_KEY entries must be " +
+                        "{pageId, hourStart 0..23, hourEnd 0..23, " +
+                        "charging?, priority?}",
+                )
+            }
+        }
+        val freezeStart = configuration.freezeStartedAtEpochMilliseconds
+        val freezeUntil = configuration.freezeUntilEpochMilliseconds
+        if ((freezeStart == null) != (freezeUntil == null) ||
+            (freezeStart != null && freezeUntil != null &&
+                freezeUntil <= freezeStart)
+        ) {
+            throw HomeConfigException(
+                "$context freeze needs start < until, or neither",
+            )
+        }
+        if (configuration.freezeLabel != null &&
+            (configuration.freezeLabel.isBlank() ||
+                configuration.freezeLabel.length > 64)
+        ) {
+            throw HomeConfigException(
+                "$context.$FREEZE_LABEL_KEY must be 1..64 characters",
+            )
+        }
+        if (configuration.tags.size >
+            DikcizFrecencyConfiguration.MAXIMUM_TAGGED_PACKAGES
+        ) {
+            throw HomeConfigException("$context.$TAGS_KEY has too many entries")
+        }
+        for ((packageName, tags) in configuration.tags) {
+            if (!isValidPackage(packageName) ||
+                tags.size > DikcizFrecencyConfiguration
+                    .MAXIMUM_TAGS_PER_PACKAGE ||
+                tags.any {
+                    it.isBlank() || it.length > 32 ||
+                        it.any { character -> character.isWhitespace() }
+                } ||
+                tags.distinct().size != tags.size
+            ) {
+                throw HomeConfigException(
+                    "$context.$TAGS_KEY entries must map a package " +
+                        "to at most 16 single-word tags",
+                )
+            }
+        }
+        if (configuration.notes.size >
+            DikcizFrecencyConfiguration.MAXIMUM_NOTES
+        ) {
+            throw HomeConfigException("$context.$NOTES_KEY has too many entries")
+        }
+        for ((packageName, note) in configuration.notes) {
+            if (!isValidPackage(packageName) || note.length > 512) {
+                throw HomeConfigException(
+                    "$context.$NOTES_KEY entries must map a package " +
+                        "to a note of at most 512 characters",
+                )
+            }
+        }
+        fun validateNamed(
+            entries: List<Pair<String, String>>, key: String, maximum: Int,
+        ) {
+            if (entries.size > maximum ||
+                entries.map { it.first.lowercase() }.distinct().size !=
+                entries.size ||
+                entries.any {
+                    it.first.isBlank() || it.first.length > 64 ||
+                        it.second.isBlank() || it.second.length > 256
+                }
+            ) {
+                throw HomeConfigException(
+                    "$context.$key entries must be unique " +
+                        "{name, query} pairs",
+                )
+            }
+        }
+        validateNamed(
+            configuration.smartGroups.map { it.name to it.query },
+            SMART_GROUPS_KEY,
+            DikcizFrecencyConfiguration.MAXIMUM_SMART_GROUPS,
+        )
+        validateNamed(
+            configuration.savedSearches.map { it.name to it.query },
+            SAVED_SEARCHES_KEY,
+            DikcizFrecencyConfiguration.MAXIMUM_SAVED_SEARCHES,
+        )
     }
 
     /** Alias token: one lowercase word, no scope/operator chars. */
@@ -1104,7 +1406,233 @@ internal object DikcizFrecencyCodec {
             }
             hysteresisMargin?.let { put(HYSTERESIS_KEY, it) }
             churnBudgetPerDay?.let { put(CHURN_KEY, it) }
+            if (chargingContext) put(CHARGING_CONTEXT_KEY, true)
+            if (bluetoothContext) put(BLUETOOTH_CONTEXT_KEY, true)
+            if (calendarChip) put(CALENDAR_CHIP_KEY, true)
+            if (unlockPageAutoSelect) put(UNLOCK_AUTO_KEY, true)
+            if (unlockPageRules.isNotEmpty()) {
+                put(UNLOCK_RULES_KEY, JSONArray().apply {
+                    unlockPageRules.forEach { rule ->
+                        put(JSONObject()
+                            .put("pageId", rule.pageId)
+                            .put("hourStart", rule.hourStart)
+                            .put("hourEnd", rule.hourEnd)
+                            .apply {
+                                rule.charging?.let { put("charging", it) }
+                                if (rule.priority != 0) {
+                                    put("priority", rule.priority)
+                                }
+                            })
+                    }
+                })
+            }
+            if (!negativeSignals) put(NEGATIVE_SIGNALS_KEY, false)
+            if (!coldStartGrace) put(COLD_START_KEY, false)
+            if (!seasonalReactivation) put(SEASONAL_KEY, false)
+            freezeStartedAtEpochMilliseconds?.let {
+                put(FREEZE_START_KEY, it)
+            }
+            freezeUntilEpochMilliseconds?.let { put(FREEZE_UNTIL_KEY, it) }
+            freezeLabel?.let { put(FREEZE_LABEL_KEY, it) }
+            if (tags.isNotEmpty()) {
+                put(TAGS_KEY, JSONObject().apply {
+                    tags.entries.sortedBy { it.key }.forEach { entry ->
+                        put(entry.key, JSONArray(entry.value))
+                    }
+                })
+            }
+            if (notes.isNotEmpty()) {
+                put(NOTES_KEY, JSONObject().apply {
+                    notes.entries.sortedBy { it.key }.forEach { entry ->
+                        put(entry.key, entry.value)
+                    }
+                })
+            }
+            if (smartGroups.isNotEmpty()) {
+                put(SMART_GROUPS_KEY, JSONArray().apply {
+                    smartGroups.forEach { group ->
+                        put(JSONObject().put("name", group.name)
+                            .put("query", group.query))
+                    }
+                })
+            }
+            if (savedSearches.isNotEmpty()) {
+                put(SAVED_SEARCHES_KEY, JSONArray().apply {
+                    savedSearches.forEach { saved ->
+                        put(JSONObject().put("name", saved.name)
+                            .put("query", saved.query))
+                    }
+                })
+            }
+            if (!providerConditionalRanking) {
+                put(PROVIDER_RANKING_KEY, false)
+            }
         }
+
+
+    private fun optionalBoolean(
+        document: JSONObject,
+        key: String,
+        context: String,
+        defaultValue: Boolean,
+    ): Boolean {
+        if (!document.has(key)) return defaultValue
+        return document.opt(key) as? Boolean
+            ?: throw HomeConfigException("$context.$key must be a boolean")
+    }
+
+    private fun optionalNullableLong(
+        document: JSONObject,
+        key: String,
+        context: String,
+    ): Long? {
+        if (!document.has(key) || document.isNull(key)) return null
+        val value = document.opt(key) as? Number
+            ?: throw HomeConfigException("$context.$key must be a number")
+        return value.toLong()
+    }
+
+    private fun optionalNullableString(
+        document: JSONObject,
+        key: String,
+        context: String,
+    ): String? {
+        if (!document.has(key) || document.isNull(key)) return null
+        return document.opt(key) as? String
+            ?: throw HomeConfigException("$context.$key must be a string")
+    }
+
+    private fun parseUnlockRules(
+        document: JSONObject,
+        context: String,
+    ): List<DikcizUnlockPageRule> {
+        if (!document.has(UNLOCK_RULES_KEY)) return emptyList()
+        val array = document.opt(UNLOCK_RULES_KEY) as? JSONArray
+            ?: throw HomeConfigException(
+                "$context.$UNLOCK_RULES_KEY must be an array",
+            )
+        return List(array.length()) { index ->
+            val row = array.opt(index) as? JSONObject
+                ?: throw HomeConfigException(
+                    "$context.$UNLOCK_RULES_KEY[$index] must be an object",
+                )
+            requireOnlyKeys(
+                row,
+                setOf("pageId", "hourStart", "hourEnd", "charging",
+                    "priority"),
+                "$context.$UNLOCK_RULES_KEY[$index]",
+            )
+            DikcizUnlockPageRule(
+                pageId = row.opt("pageId") as? String
+                    ?: throw HomeConfigException(
+                        "$context.$UNLOCK_RULES_KEY[$index].pageId " +
+                            "must be a string",
+                    ),
+                hourStart = (row.opt("hourStart") as? Number)?.toInt()
+                    ?: throw HomeConfigException(
+                        "$context.$UNLOCK_RULES_KEY[$index].hourStart " +
+                            "must be a number",
+                    ),
+                hourEnd = (row.opt("hourEnd") as? Number)?.toInt()
+                    ?: throw HomeConfigException(
+                        "$context.$UNLOCK_RULES_KEY[$index].hourEnd " +
+                            "must be a number",
+                    ),
+                charging = if (row.has("charging") &&
+                    !row.isNull("charging")
+                ) {
+                    row.opt("charging") as? Boolean
+                        ?: throw HomeConfigException(
+                            "$context.$UNLOCK_RULES_KEY[$index]" +
+                                ".charging must be a boolean",
+                        )
+                } else {
+                    null
+                },
+                priority = (row.opt("priority") as? Number)?.toInt() ?: 0,
+            )
+        }
+    }
+
+    private fun parseTags(
+        document: JSONObject,
+        context: String,
+    ): Map<String, List<String>> {
+        if (!document.has(TAGS_KEY)) return emptyMap()
+        val map = document.opt(TAGS_KEY) as? JSONObject
+            ?: throw HomeConfigException("$context.$TAGS_KEY must be an object")
+        val result = linkedMapOf<String, List<String>>()
+        val iterator = map.keys()
+        while (iterator.hasNext()) {
+            val packageName = iterator.next()
+            val array = map.opt(packageName) as? JSONArray
+                ?: throw HomeConfigException(
+                    "$context.$TAGS_KEY.$packageName must be an array",
+                )
+            result[packageName] = List(array.length()) { index ->
+                array.opt(index) as? String
+                    ?: throw HomeConfigException(
+                        "$context.$TAGS_KEY.$packageName[$index] " +
+                            "must be a string",
+                    )
+            }
+        }
+        return result
+    }
+
+    private fun parseNotes(
+        document: JSONObject,
+        context: String,
+    ): Map<String, String> {
+        if (!document.has(NOTES_KEY)) return emptyMap()
+        val map = document.opt(NOTES_KEY) as? JSONObject
+            ?: throw HomeConfigException(
+                "$context.$NOTES_KEY must be an object",
+            )
+        val result = linkedMapOf<String, String>()
+        val iterator = map.keys()
+        while (iterator.hasNext()) {
+            val packageName = iterator.next()
+            result[packageName] = map.opt(packageName) as? String
+                ?: throw HomeConfigException(
+                    "$context.$NOTES_KEY.$packageName must be a string",
+                )
+        }
+        return result
+    }
+
+    private fun parseNamedQueries(
+        document: JSONObject,
+        key: String,
+        context: String,
+        maximum: Int,
+    ): List<Pair<String, String>> {
+        if (!document.has(key)) return emptyList()
+        val array = document.opt(key) as? JSONArray
+            ?: throw HomeConfigException("$context.$key must be an array")
+        if (array.length() > maximum) {
+            throw HomeConfigException(
+                "$context.$key must contain at most $maximum entries",
+            )
+        }
+        return List(array.length()) { index ->
+            val row = array.opt(index) as? JSONObject
+                ?: throw HomeConfigException(
+                    "$context.$key[$index] must be an object",
+                )
+            requireOnlyKeys(row, setOf("name", "query"),
+                "$context.$key[$index]")
+            val name = row.opt("name") as? String
+                ?: throw HomeConfigException(
+                    "$context.$key[$index].name must be a string",
+                )
+            val query = row.opt("query") as? String
+                ?: throw HomeConfigException(
+                    "$context.$key[$index].query must be a string",
+                )
+            name to query
+        }
+    }
 
     private fun parseWeights(
         document: JSONObject,

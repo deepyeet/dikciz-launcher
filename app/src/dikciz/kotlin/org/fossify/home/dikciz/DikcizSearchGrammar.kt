@@ -30,6 +30,7 @@ internal enum class DikcizSearchScope(val prefix: String, val label: String) {
     Contacts("c:", "Contacts"),
     Notifications("n:", "Notifications"),
     Files("f:", "Files"),
+    Calendar("e:", "Calendar"),
     Help("?", "Help"),
 }
 
@@ -95,6 +96,8 @@ internal data class DikcizParsedQuery(
             setOf(DikcizSearchProviderKind.Contacts)
         DikcizSearchScope.Files ->
             setOf(DikcizSearchProviderKind.Files)
+        DikcizSearchScope.Calendar ->
+            setOf(DikcizSearchProviderKind.Calendar)
         // Notification search is deferred (highest privacy);
         // the scope parses and yields no kinds, so surfaces
         // report it unavailable rather than silently searching
@@ -107,7 +110,7 @@ internal data class DikcizParsedQuery(
 internal object DikcizSearchGrammar {
     const val HELP_TEXT =
         "Scopes: a: apps · g: groups · s: settings · > actions " +
-            "· c: contacts · f: files · ? help. " +
+            "· c: contacts · f: files · e: calendar · ? help. " +
             "Operators: -exclude, \"exact phrase\", in:group, tag:name."
 
     fun parse(rawQuery: String): DikcizParsedQuery {

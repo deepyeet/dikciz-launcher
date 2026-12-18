@@ -112,6 +112,8 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
     /** Package -> group titles it belongs to (in:/g: search). */
     var groupMembersByPackage: Map<String, Set<String>> = emptyMap()
+    /** Owner tags/notes text per package (tranche D search). */
+    var extraTextByPackage: Map<String, String> = emptyMap()
 
     /** Rank the app currently holds in the visible list, -1 if absent. */
     fun rankOf(application: DikcizLaunchableApp): Int =
@@ -378,6 +380,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             "Settings" to "s:",
             "Actions" to ">",
             "Files" to "f:",
+            "Calendar" to "e:",
             "Help" to "?",
         )
         for ((label, prefix) in chips) {
@@ -617,6 +620,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                     parsed.text, frecencyScores, frecencyPins,
                     contextByPackage = contextByPackage,
                     aliasPackages = aliasPackages,
+                    extraTextByPackage = extraTextByPackage,
                 )
             }
         }

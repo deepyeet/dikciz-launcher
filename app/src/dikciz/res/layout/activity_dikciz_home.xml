@@ -104,6 +104,18 @@
             android:layout_height="match_parent" />
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/dikciz_calendar_chip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:background="@color/dikciz_widget_background"
+        android:clickable="true"
+        android:focusable="true"
+        android:padding="8dp"
+        android:textColor="@color/dikciz_foreground"
+        android:visibility="gone" />
+
     <org.fossify.home.dikciz.DikcizDockView
         android:id="@+id/dikciz_dock"
         android:layout_width="match_parent"

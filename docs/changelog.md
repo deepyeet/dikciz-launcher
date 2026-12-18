@@ -7,6 +7,46 @@ nav_order: 10
 
 # Changelog
 
+## [0.58.0] - 2026-12-18
+
+### Added
+
+- Tranche D (backlog 13-16 feasible subset), all opt-in or
+  default-off where a permission or new signal is involved; no
+  new permissions, no new MCP tools.
+- Charging and Bluetooth-audio context boosts for search
+  (`chargingContext`/`bluetoothContext`): charging from the
+  sticky battery intent, Bluetooth as a connected-device bucket
+  hash only (no name stored, no Bluetooth permission/control).
+- Calendar next-event chip (`calendarChip`, existing calendar
+  enrolment + READ_CALENDAR) and calendar event search
+  (`e:` scope; `calendar` provider added explicitly via
+  searchProvidersUpdate, enrolment + permission +
+  calendar.read authority for remote callers).
+- Unlock page auto-selection (`unlockPageAutoSelect` +
+  `unlockPageRules`): USER_PRESENT only, priority-margin
+  hysteresis and a 30-minute cooldown; manual selection wins.
+- Negative signals (correction launches, search bypass, short
+  dwell), cold-start grace with a dock exploration slot,
+  travel/project freeze (no learning, no decay while frozen),
+  and seasonal reactivation from a private month-count
+  aggregate. Adjustment shows in explain why-labels.
+- Transliteration/pinyin/typo-tolerant matching (diacritic
+  folding, common-character pinyin + initials, edit-distance
+  typo fallback below real matches).
+- Contacts call/message actions (dialer/composer, number
+  resolved at execute), MediaStore file search only under
+  explicit file roots, owner tags/notes (searchable, `tag:`
+  filter), smart groups and saved searches as Actions rows,
+  query-class provider conditional ranking (tier dominates),
+  and MCP simulate/propose (`simulate:true` in a frecencyUpdate
+  patch returns diff + proposalId + rank movement, saves
+  nothing).
+- Deferred with reasons: notification search and message/OCR
+  search (privacy design), GPS place profiles (permission/
+  tracking design), command palette (approval design), global
+  search overlay (overlay-permission design).
+
 ## [0.54.0] - 2026-12-18
 
 ### Added

@@ -72,6 +72,9 @@ internal data class DikcizLaunchEvent(
     val queryLength: Int = 0,
     val rankShown: Int = -1,
     val previousPackage: String? = null,
+    // Tranche D context, recorded only when the owner opted in.
+    val charging: Boolean? = null,
+    val bluetoothBucket: String? = null,
 )
 
 internal object DikcizFrecencyMath {
@@ -320,6 +323,9 @@ internal data class DikcizSearchContext(
     val hourOfDay: Int,
     val charging: Boolean = false,
     val previousPackage: String? = null,
+    val bluetoothBucket: String? = null,
+    val useCharging: Boolean = false,
+    val useBluetooth: Boolean = false,
 )
 
 internal object DikcizContextBoost {
@@ -350,6 +356,25 @@ internal object DikcizContextBoost {
         // Expected share if uniform over 6 buckets.
         val bucketShare = (inBucket + 1.0) / (own.size + 6.0)
         lift += max(0.0, bucketShare - 1.0 / 6.0) * 1.5
+        if (context.useCharging) {
+            val known = own.filter { it.charging != null }
+            if (known.size >= 4) {
+                val matching = known.count {
+                    it.charging == context.charging
+                }
+                val share = (matching + 1.0) / (known.size + 2.0)
+                lift += max(0.0, share - 0.5) * 0.8
+            }
+        }
+        if (context.useBluetooth && context.bluetoothBucket != null) {
+            val known = own.filter { it.bluetoothBucket != null }
+            val matching = known.count {
+                it.bluetoothBucket == context.bluetoothBucket
+            }
+            if (known.size >= 3 && matching > 0) {
+                lift += min(0.5, matching.toDouble() / known.size * 0.6)
+            }
+        }
         val previous = context.previousPackage
         if (previous != null && previous != packageName) {
             val transitions = events.count {
@@ -552,6 +577,8 @@ internal object DikcizLaunchEventLog {
         rankShown: Int = -1,
         dontLearn: Set<String> = emptySet(),
         nowMilliseconds: Long = System.currentTimeMillis(),
+        charging: Boolean? = null,
+        bluetoothBucket: String? = null,
     ) {
         if (packageName in dontLearn) return
         if (!DikcizFrecencyCodec.isValidPackage(packageName)) return
@@ -567,6 +594,8 @@ internal object DikcizLaunchEventLog {
                     rankShown = rankShown,
                     previousPackage =
                         previous?.takeIf { it != packageName },
+                    charging = charging,
+                    bluetoothBucket = bluetoothBucket,
                 )
                 writeLocked(context, prune(events, nowMilliseconds))
             }
@@ -607,6 +636,8 @@ internal object DikcizLaunchEventLog {
                 .put("r", event.rankShown)
                 .apply {
                     event.previousPackage?.let { put("v", it) }
+                    event.charging?.let { put("c", it) }
+                    event.bluetoothBucket?.let { put("b", it) }
                 })
         }
         return JSONObject().put("version", 1).put("events", array).toString()
@@ -631,6 +662,9 @@ internal object DikcizLaunchEventLog {
                 queryLength = row.optInt("q", 0).coerceIn(0, 64),
                 rankShown = row.optInt("r", -1),
                 previousPackage = row.optString("v")
+                    .takeIf { it.isNotEmpty() },
+                charging = if (row.has("c")) row.optBoolean("c") else null,
+                bluetoothBucket = row.optString("b")
                     .takeIf { it.isNotEmpty() },
             )
         }

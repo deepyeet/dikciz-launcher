@@ -66,6 +66,17 @@ internal object DikcizFuzzySearch {
     fun score(query: String, target: String): Int? {
         val terms = terms(query)
         if (terms.isEmpty()) return 0
+        // Tranche D: transliteration/pinyin/typo fallback only
+        // when the direct subsequence match fails, at a handicap
+        // so it never outranks a real match.
+        return scoreTerms(terms, target)
+            ?: DikcizTextMatcher.fallbackScore(query, target)
+    }
+
+    /** Direct subsequence score with no fallback (matcher use). */
+    fun directScore(query: String, target: String): Int? {
+        val terms = terms(query)
+        if (terms.isEmpty()) return 0
         return scoreTerms(terms, target)
     }
 
