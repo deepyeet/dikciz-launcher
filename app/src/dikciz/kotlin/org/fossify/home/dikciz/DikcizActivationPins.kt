@@ -5,7 +5,6 @@ import android.util.AtomicFile
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -233,9 +232,7 @@ internal object DikcizActivationPins {
     /** Canonical JSON: object keys sorted recursively, then SHA-256. */
     fun hash(unit: JSONObject): String {
         val canonical = canonical(unit).toString()
-        return MessageDigest.getInstance("SHA-256")
-            .digest(canonical.toByteArray(StandardCharsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        return DikcizCanonicalJson.sha256Hex(canonical.toByteArray(StandardCharsets.UTF_8))
     }
 
     private fun canonical(value: Any?): Any? = when (value) {

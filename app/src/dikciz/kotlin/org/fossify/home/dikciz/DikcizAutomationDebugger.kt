@@ -4,7 +4,6 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import java.security.MessageDigest
 import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
@@ -84,8 +83,8 @@ internal object DikcizAutomationDebugger {
         finally { finish(span) }
     }
 
-    fun revision(source: String): String = MessageDigest.getInstance("SHA-256")
-        .digest(source.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    fun revision(source: String): String =
+        DikcizCanonicalJson.sha256Hex(source.toByteArray(Charsets.UTF_8))
 
     fun execute(
         context: Context,

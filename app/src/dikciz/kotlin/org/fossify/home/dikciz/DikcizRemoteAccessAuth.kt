@@ -1012,10 +1012,10 @@ internal class DikcizRemoteAccessAuth(
         private const val TOKEN_ID_BYTES = 8
         private const val TOKEN_SECRET_BYTES = 32
 
-        private fun randomHex(bytes: Int) = ByteArray(bytes).also(RANDOM::nextBytes).joinToString("") { "%02x".format(it) }
+        private fun randomHex(bytes: Int) = DikcizCanonicalJson.hex(ByteArray(bytes).also(RANDOM::nextBytes))
         // Generated tokens carry 256 random bits; SHA-256 verifies keys, while human passwords retain bcrypt.
-        private fun digest(secret: String) = MessageDigest.getInstance("SHA-256")
-            .digest(secret.toByteArray(StandardCharsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        private fun digest(secret: String) =
+            DikcizCanonicalJson.sha256Hex(secret.toByteArray(StandardCharsets.UTF_8))
         private fun digestMatches(expected: String, secret: String) = MessageDigest.isEqual(
             expected.toByteArray(StandardCharsets.US_ASCII),
             digest(secret).toByteArray(StandardCharsets.US_ASCII),

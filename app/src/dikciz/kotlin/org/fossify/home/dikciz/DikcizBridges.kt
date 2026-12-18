@@ -478,16 +478,13 @@ internal object DikcizBridges {
         else -> JSONObject.quote(value.toString())
     }
 
-    fun sha256Hex(text: String): String = MessageDigest
-        .getInstance("SHA-256")
-        .digest(text.toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it) }
+    fun sha256Hex(text: String): String =
+        DikcizCanonicalJson.sha256Hex(text.toByteArray(Charsets.UTF_8))
 
     fun hmacHex(secret: String, canonicalPayload: String): String {
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(secret.toByteArray(Charsets.UTF_8), "HmacSHA256"))
-        return mac.doFinal(canonicalPayload.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        return DikcizCanonicalJson.hex(mac.doFinal(canonicalPayload.toByteArray(Charsets.UTF_8)))
     }
 
     fun constantTimeEquals(left: String, right: String): Boolean =
@@ -499,13 +496,13 @@ internal object DikcizBridges {
     fun newSecret(): String {
         val bytes = ByteArray(32)
         random.nextBytes(bytes)
-        return bytes.joinToString("") { "%02x".format(it) }
+        return DikcizCanonicalJson.hex(bytes)
     }
 
     fun newId(prefix: String): String {
         val bytes = ByteArray(8)
         random.nextBytes(bytes)
-        return prefix + bytes.joinToString("") { "%02x".format(it) }
+        return prefix + DikcizCanonicalJson.hex(bytes)
     }
 
     /**

@@ -3,7 +3,6 @@ package org.fossify.home.dikciz
 import android.content.Context
 import android.util.AtomicFile
 import java.io.File
-import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.FutureTask
@@ -134,8 +133,7 @@ internal object DikcizCommandJobs {
             executionId = DikcizActorPipeline.newExecutionId(),
         )
         if (readOnly) DikcizMcpControlPlane.requireReadOnlyCommand(command.getString("type"), command)
-        val digest = MessageDigest.getInstance("SHA-256").digest(canonical(command).toString().toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        val digest = DikcizCanonicalJson.sha256Hex(canonical(command).toString().toByteArray(Charsets.UTF_8))
         records.values.firstOrNull { it.getString(KEY_REQUEST) == key && it.optString("actorId", "owner") == actorId }?.let { existing ->
             if (existing.getString(KEY_FINGERPRINT) != digest) DikcizNativeCommands.failure("job_idempotency_conflict", "This idempotency key was used for a different command")
             return metadata(existing).put("deduplicated", true)

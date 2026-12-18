@@ -10,7 +10,6 @@ import java.io.FileNotFoundException
 import java.io.InputStream
 import java.net.URI
 import java.security.KeyStore
-import java.security.MessageDigest
 import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -1227,9 +1226,7 @@ internal object DikcizLifecycle {
     internal fun isSha256(value: String): Boolean =
         Regex("[a-f0-9]{64}").matches(value)
 
-    internal fun sha256Hex(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes)
-            .joinToString("") { "%02x".format(it) }
+    internal fun sha256Hex(bytes: ByteArray): String = DikcizCanonicalJson.sha256Hex(bytes)
 
     /**
      * Sync relationship between local, base (last published/applied)

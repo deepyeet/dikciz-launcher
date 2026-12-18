@@ -11,7 +11,6 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -291,11 +290,9 @@ internal class HomeConfigStore(
     }
 
     private fun bundledStarterDigest(): String {
-        val digest = MessageDigest.getInstance(STARTER_DIGEST_ALGORITHM)
-            .digest(readBundledConfiguration().toByteArray(StandardCharsets.UTF_8))
-        return digest.joinToString(EMPTY_DIGEST_SEPARATOR) { byte ->
-            String.format(Locale.ROOT, DIGEST_BYTE_FORMAT, byte)
-        }
+        return DikcizCanonicalJson.sha256Hex(
+            readBundledConfiguration().toByteArray(StandardCharsets.UTF_8),
+        )
     }
 
     private data class StarterIdentity(
@@ -3757,10 +3754,7 @@ internal class HomeConfigStore(
         private const val AUTOMATION_SENSOR_TYPES_KEY = "sensorTypes"
         private const val AUTOMATION_SUBSCRIPTIONS_KEY = "subscriptions"
         private const val BUNDLED_CONFIGURATION_FILE_NAME = "config.json"
-        private const val DIGEST_BYTE_FORMAT = "%02x"
-        private const val EMPTY_DIGEST_SEPARATOR = ""
         private const val MAXIMUM_STARTER_IDENTITY_BYTES = 4_096L
-        private const val STARTER_DIGEST_ALGORITHM = "SHA-256"
         private const val STARTER_DIGEST_KEY = "bundledStarterDigest"
         private const val STARTER_PRISTINE_KEY = "isPristine"
         private const val COMPONENT_KEY = "component"

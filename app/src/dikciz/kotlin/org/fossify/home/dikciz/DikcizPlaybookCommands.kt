@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.util.AtomicFile
 import java.io.File
-import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.locks.ReentrantLock
 import org.json.JSONArray
@@ -477,9 +476,7 @@ internal object DikcizPlaybookCommands {
         val active: Boolean,
     )
 
-    private fun sha256(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes)
-            .joinToString("") { "%02x".format(it) }
+    private fun sha256(bytes: ByteArray): String = DikcizCanonicalJson.sha256Hex(bytes)
 
     private fun readBytes(file: File): ByteArray {
         if (file.length() > DikcizPlaybooks.MAXIMUM_DEFINITION_BYTES) {

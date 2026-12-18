@@ -212,8 +212,7 @@ internal object DikcizAuditProjection {
     fun hmacHex(key: ByteArray, text: String): String {
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(key, "HmacSHA256"))
-        return mac.doFinal(text.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        return DikcizCanonicalJson.hex(mac.doFinal(text.toByteArray(Charsets.UTF_8)))
     }
 }
 

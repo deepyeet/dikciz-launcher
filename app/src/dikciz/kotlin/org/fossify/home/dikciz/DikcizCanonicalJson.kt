@@ -35,9 +35,12 @@ internal object DikcizCanonicalJson {
         return out.toString()
     }
 
+    /** Lowercase hex, two digits per byte; the one hex encoder for digests and random IDs. */
+    fun hex(bytes: ByteArray): String =
+        bytes.joinToString("") { "%02x".format(it) }
+
     fun sha256Hex(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes)
-            .joinToString("") { "%02x".format(it) }
+        hex(MessageDigest.getInstance("SHA-256").digest(bytes))
 
     fun revisionOf(value: Any?): String =
         REVISION_PREFIX + sha256Hex(canonicalize(value).toByteArray(Charsets.UTF_8))

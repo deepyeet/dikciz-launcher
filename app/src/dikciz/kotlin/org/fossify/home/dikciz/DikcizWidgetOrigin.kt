@@ -1,6 +1,5 @@
 package org.fossify.home.dikciz
 
-import java.security.MessageDigest
 
 internal enum class DikcizWidgetOriginKind(val persistedValue: String) {
     Widget("widget"),
@@ -29,9 +28,9 @@ internal object DikcizWidgetOrigin {
     private const val HASH_HEX_CHARACTERS = 32
 
     fun host(kind: DikcizWidgetOriginKind, id: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest("${kind.persistedValue}:$id".toByteArray(Charsets.UTF_8))
-        val hex = digest.joinToString("") { byte -> "%02x".format(byte) }
+        val hex = DikcizCanonicalJson.sha256Hex(
+            "${kind.persistedValue}:$id".toByteArray(Charsets.UTF_8),
+        )
         return HOST_PREFIX + hex.take(HASH_HEX_CHARACTERS) + HOST_SUFFIX
     }
 

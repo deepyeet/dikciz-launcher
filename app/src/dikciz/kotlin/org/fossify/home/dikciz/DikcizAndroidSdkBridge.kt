@@ -14,7 +14,6 @@ import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import java.lang.reflect.Proxy
-import java.security.MessageDigest
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
@@ -370,7 +369,7 @@ internal class DikcizAndroidSdkBridge private constructor(
     private fun digest(request: JSONObject): String {
         val cleaned = JSONObject(request.toString()).apply { remove("type"); remove("requestId"); remove("timeoutMilliseconds") }
         val bytes = canonicalJson(cleaned).toByteArray(Charsets.UTF_8)
-        return MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        return DikcizCanonicalJson.sha256Hex(bytes)
     }
     private fun canonicalJson(value: Any?): String = when (value) {
         is JSONObject -> value.keys().asSequence().toList().sorted().joinToString(",", "{", "}") { JSONObject.quote(it) + ":" + canonicalJson(value.get(it)) }

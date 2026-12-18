@@ -441,7 +441,7 @@ internal object DikcizBackups {
                 if (count != length) DikcizNativeCommands.failure("backup_changed", "A backup input changed while being read")
                 row.put(
                     "sha256",
-                    messageDigest.digest().joinToString("") { "%02x".format(it) },
+                    DikcizCanonicalJson.hex(messageDigest.digest()),
                 )
             }
             rows.put(row)
@@ -780,7 +780,7 @@ internal object DikcizBackups {
             .doFinal(bytes, offset, bytes.size - offset)
     }
 
-    private fun digest(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    private fun digest(bytes: ByteArray) = DikcizCanonicalJson.sha256Hex(bytes)
     private const val HEADER_ALLOWANCE = 64
     private fun text(size: Int) = JSONObject().put("type", "string").put("maxLength", size)
     private val PASSWORD = text(1024).put("minLength", 12).put("description", "Backup encryption passphrase. Never log or put it in prompts.")

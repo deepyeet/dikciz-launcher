@@ -24,6 +24,25 @@ class DikcizFoundationsTest {
     // ---- canonical JSON -------------------------------------------
 
     @Test
+    fun hexAndSha256HexMatchKnownVectors() {
+        // Negative bytes render as two unsigned hex digits, byte-exact
+        // with the "%02x" formatting this encoder replaced.
+        assertEquals(
+            "000f10ff80",
+            DikcizCanonicalJson.hex(byteArrayOf(0, 15, 16, -1, -128)),
+        )
+        assertEquals("", DikcizCanonicalJson.hex(ByteArray(0)))
+        assertEquals(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            DikcizCanonicalJson.sha256Hex(ByteArray(0)),
+        )
+        assertEquals(
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            DikcizCanonicalJson.sha256Hex("abc".toByteArray(Charsets.UTF_8)),
+        )
+    }
+
+    @Test
     fun canonicalKeyOrderAndNumberFormatsHashIdentically() {
         val a = DikcizCanonicalJson.parseStrictObject(
             """{"b":1.0,"a":[100,1e2,-0.0,1.50],"c":{"y":2,"x":1}}""",

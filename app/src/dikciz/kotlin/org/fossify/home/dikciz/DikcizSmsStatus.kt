@@ -12,7 +12,6 @@ import android.telephony.SmsManager
 import android.telephony.SmsMessage
 import android.telephony.SubscriptionManager
 import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
 import java.util.UUID
 import org.json.JSONObject
 
@@ -159,7 +158,7 @@ internal object DikcizSmsStatus {
             .put(SENT, JSONObject(sent.toString())).put(DELIVERY, JSONObject(delivery.toString()))
             .put(CREATED, record.getLong(CREATED)).put("deliveryConfirmed", summary.deliveryConfirmed)
     }
-    private fun digest(value: String): String = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(StandardCharsets.UTF_8)).joinToString("") { byte -> "%02x".format(byte) }
+    private fun digest(value: String): String = DikcizCanonicalJson.sha256Hex(value.toByteArray(StandardCharsets.UTF_8))
     private fun logger(context: Context) = DikcizLogger("DikcizSmsStatus", HomeConfigStore(context).logDirectory)
 }
 

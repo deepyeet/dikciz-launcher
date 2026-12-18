@@ -115,7 +115,7 @@ internal class DikcizApkInstaller(
     @Suppress("DEPRECATION")
     private fun signing(info: android.content.pm.PackageInfo): List<String> {
         val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.signingInfo?.apkContentsSigners else info.signatures
-        return signatures.orEmpty().map { MessageDigest.getInstance(SHA256_ALGORITHM).digest(it.toByteArray()).joinToString("") { byte -> "%02x".format(byte) } }.sorted()
+        return signatures.orEmpty().map { DikcizCanonicalJson.sha256Hex(it.toByteArray()) }.sorted()
     }
 
     fun cancel(request: JSONObject): JSONObject = synchronized(stagingGate) {
@@ -165,7 +165,7 @@ internal class DikcizApkInstaller(
                             session.fsync(output)
                         }
                     }
-                    val checksum=digest.digest().joinToString("") { "%02x".format(it) }
+                    val checksum=DikcizCanonicalJson.hex(digest.digest())
                     if (input.checksum!=null && !input.checksum.equals(checksum,true)) throw failure(ERROR_CHECKSUM_MISMATCH)
                     hashes.put(JSONObject().put("name",input.name).put("sha256",checksum).put("bytes",copied))
                     total+=copied

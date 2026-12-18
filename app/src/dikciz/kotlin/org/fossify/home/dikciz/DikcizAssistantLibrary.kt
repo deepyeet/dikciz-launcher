@@ -13,8 +13,7 @@ import org.json.JSONObject
 internal class DikcizAssistantLibrary(private val context: Context) {
     data class Entry(val kind: String, val path: String, val name: String, val description: String, val body: String, val metadata: Map<String, String>) {
         fun summary(): JSONObject = JSONObject().put("id", revision(path.removeSuffix(DISABLED_SUFFIX))).put("kind", kind).put("path", path).put("name", name).put("description", description)
-            .put("sha256", java.security.MessageDigest.getInstance("SHA-256")
-                .digest((metadata.toSortedMap().toString() + "\n" + body).toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) })
+            .put("sha256", DikcizCanonicalJson.sha256Hex((metadata.toSortedMap().toString() + "\n" + body).toByteArray(Charsets.UTF_8)))
     }
 
     private val root: File get() = File(HomeConfigStore(context).configurationFile.parentFile!!.canonicalFile, DIRECTORY)
@@ -153,7 +152,7 @@ internal class DikcizAssistantLibrary(private val context: Context) {
                 digest.update(buffer, 0, count)
             }
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
+        return DikcizCanonicalJson.hex(digest.digest())
     }
 
     private fun builtins(): List<Entry> = BUILTIN_NAMES.map { name ->
@@ -332,7 +331,7 @@ internal class DikcizAssistantLibrary(private val context: Context) {
             "dikciz-write-skill", "dikciz-write-agent", "dikciz-write-rule", "dikciz-debug-automation",
             "dikciz-write-widget", "dikciz-write-script", "dikciz-write-app",
         )
-        private fun revision(text: String): String = MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        private fun revision(text: String): String = DikcizCanonicalJson.sha256Hex(text.toByteArray(Charsets.UTF_8))
         const val DIRECTORY = "assistant"
         const val AGENT = "agent"
         private const val SKILL = "skill"

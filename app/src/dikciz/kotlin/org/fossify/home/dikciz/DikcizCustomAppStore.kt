@@ -27,9 +27,9 @@ internal data class DikcizCustomApp(
     val title: String get() = manifest.getString("title")
     val language: DikcizScriptLanguage get() = if (manifest.getString("language") == "lua") DikcizScriptLanguage.Lua else DikcizScriptLanguage.JavaScript
     val events: Set<String> get() = manifest.getJSONArray("events").strings().toSet()
-    fun sourceRevision(): String = MessageDigest.getInstance("SHA-256")
-        .digest(JSONArray(listOf(manifest, html, css, javascript, source)).toString().toByteArray(UTF_8))
-        .joinToString("") { "%02x".format(it) }
+    fun sourceRevision(): String = DikcizCanonicalJson.sha256Hex(
+        JSONArray(listOf(manifest, html, css, javascript, source)).toString().toByteArray(UTF_8),
+    )
 }
 
 internal fun JSONArray.strings(): List<String> = (0 until length()).map { getString(it) }
@@ -232,8 +232,8 @@ internal class DikcizCustomAppStore(private val context: Context, private val pu
         write(updated, expectedRevision = app.sourceRevision())
     }
 
-    private fun sha256(source: String): String = MessageDigest.getInstance("SHA-256")
-        .digest(source.toByteArray(UTF_8)).joinToString("") { "%02x".format(it) }
+    private fun sha256(source: String): String =
+        DikcizCanonicalJson.sha256Hex(source.toByteArray(UTF_8))
 
     private fun files(app: DikcizCustomApp) = linkedMapOf(MANIFEST to app.manifest.toString(2), HTML to app.html, CSS to app.css,
         UI_JAVASCRIPT to app.javascript, app.language.sourceFileName to app.source)

@@ -1,7 +1,6 @@
 package org.fossify.home.dikciz
 
 import android.content.Context
-import java.security.MessageDigest
 import org.fossify.home.dikciz.search.LocalSearchIndex
 import org.json.JSONArray
 import org.json.JSONObject
@@ -414,7 +413,6 @@ internal class DikcizSearch private constructor(context: Context, private val lo
                 doc.optString("aliases"), doc.optString("uri"),
             )
         }
-        private fun digest(value: String) = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
-            .joinToString("") { "%02x".format(it) }
+        private fun digest(value: String) = DikcizCanonicalJson.sha256Hex(value.toByteArray())
     }
 }
