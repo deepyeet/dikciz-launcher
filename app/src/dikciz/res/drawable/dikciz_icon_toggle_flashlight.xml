@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols-style glyph for a dock quick-toggle (0.65.0). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="@color/dikciz_foreground">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M7,2v2h10V2H7zM9,4.5h6V9l1.5,1.5V22h-9V10.5L9,9V4.5zM10.5,13h3v2h-3v-2z" />
+</vector>

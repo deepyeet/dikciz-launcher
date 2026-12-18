@@ -2704,6 +2704,11 @@ internal class DikcizAutomationControlPlane(
             TYPE_PROVIDER_CATALOGUE to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_CONFIG_VALIDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_CONFIG),
             TYPE_LISTENER_KEEPALIVE_SET to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_ENABLED),
+            // chromeSet is a partial update (0.65.0): only the
+            // envelope is required; validateChromeSet enforces
+            // at-least-one chrome field. Exact-keys here forced
+            // callers to resend the whole configuration.
+            TYPE_CHROME_SET to setOf(KEY_REQUEST_ID, KEY_TYPE),
             DikcizDeviceInspection.TYPE_RESTART to DikcizRestartCommandKeys.REQUIRED,
             DikcizShellStreams.TYPE_START to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_COMMAND),
             DikcizShellStreams.TYPE_STOP to setOf(KEY_REQUEST_ID, KEY_TYPE, DikcizShellStreams.KEY_STREAM_ID),
@@ -2814,6 +2819,7 @@ internal class DikcizAutomationControlPlane(
                 KEY_DOCK_MODE,
                 KEY_DOCK_COUNT,
                 KEY_DOCK_HEIGHT_DP,
+                KEY_DOCK_SHOW_LABELS,
                 KEY_PAGE_INDICATOR_MODE,
                 KEY_CHROME_SHORTCUTS,
             ),

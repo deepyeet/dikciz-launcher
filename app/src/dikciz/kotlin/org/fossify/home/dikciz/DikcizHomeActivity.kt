@@ -15455,6 +15455,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
+    /** Visible chrome label: dockShowLabels gates non-toggle slots. */
+    private fun chromeDisplayLabel(label: String): String? =
+        if (homeConfiguration?.chrome?.dockShowLabels == true) label else null
+
     private fun chromeShortcutEntry(
         index: Int,
         shortcut: DikcizChromeShortcut,
@@ -15502,6 +15506,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         tintResourceID,
                     ),
                     semanticID = semanticID,
+                    displayLabel = chromeDisplayLabel(
+                        shortcut.label ?: getString(labelResourceID),
+                    ),
                     onLongPressed = { showDockEditSheet(index) },
                 ) {
                     when (action) {
@@ -15520,24 +15527,30 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     icon = chromeGlyphDrawable(
                         this,
                         when (toggle) {
-                            DikcizDockToggle.Mcp -> R.drawable.dikciz_brand_mark
-                            DikcizDockToggle.Tsnet -> R.drawable.dikciz_icon_route_settings
+                            DikcizDockToggle.Mcp ->
+                                R.drawable.dikciz_icon_toggle_hub
+                            DikcizDockToggle.Tsnet ->
+                                R.drawable.dikciz_icon_toggle_lan
                             DikcizDockToggle.AccessibilityGate ->
-                                R.drawable.dikciz_icon_route_settings
+                                R.drawable.dikciz_icon_toggle_accessibility
                             DikcizDockToggle.NotificationGate ->
-                                R.drawable.dikciz_icon_route_settings
+                                R.drawable.dikciz_icon_toggle_notifications
                             DikcizDockToggle.DoNotDisturb ->
-                                R.drawable.dikciz_icon_route_settings
+                                R.drawable.dikciz_icon_toggle_dnd
                             DikcizDockToggle.Flashlight ->
-                                R.drawable.dikciz_icon_route_settings
+                                R.drawable.dikciz_icon_toggle_flashlight
                             DikcizDockToggle.SafeMode ->
-                                R.drawable.dikciz_icon_route_settings
+                                R.drawable.dikciz_icon_toggle_shield
                         },
                         densityPixels(CHROME_GLYPH_SIZE_DP),
                         R.color.dikciz_foreground,
                     ),
                     semanticID = "launcher:chrome:toggle:${toggle.persistedValue}",
                     toggleOn = state.on,
+                    // Toggle tiles always show a label (0.65.0):
+                    // glyphs alone were unreadable. A custom
+                    // shortcut label wins over the short label.
+                    displayLabel = shortcut.label ?: toggle.shortLabel,
                     onLongPressed = {
                         dockToggles().settingsIntent(toggle)?.let { intent ->
                             runCatching { startActivity(intent) }
@@ -15558,6 +15571,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         R.color.dikciz_foreground,
                     ),
                     semanticID = "launcher:chrome:page:$index",
+                    displayLabel = chromeDisplayLabel(shortcut.label ?: pageId),
                     onLongPressed = { showDockEditSheet(index) },
                 ) {
                     if (!selectPage(pageId)) {

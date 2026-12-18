@@ -109,6 +109,33 @@ class DikcizDockToggleTest {
         assertEquals(DikcizToggleAvailability.ReadOnly, safe.availability)
     }
 
+    @Test
+    fun everyToggleHasDistinctShortLabel() {
+        val labels = DikcizDockToggle.entries.map { it.shortLabel }
+        assertTrue(labels.all { it.isNotBlank() && it.length <= 8 })
+        assertEquals(labels.size, labels.toSet().size)
+    }
+
+    @Test
+    fun chromeSetAcceptsPartialUpdates() {
+        // 0.65.0: chromeSet is partial — envelope-only required
+        // keys, every chrome field allowed incl. dockShowLabels.
+        val allowed = DikcizAutomationControlPlane.COMMAND_KEYS
+            .getValue(DikcizAutomationControlPlane.TYPE_CHROME_SET)
+        val required = DikcizAutomationControlPlane.COMMAND_REQUIRED_KEYS
+            .getValue(DikcizAutomationControlPlane.TYPE_CHROME_SET)
+        assertEquals(setOf("requestId", "type"), required)
+        assertTrue(
+            allowed.containsAll(
+                setOf(
+                    "dockMode", "dockCount", "dockHeightDp",
+                    "dockShowLabels", "pageIndicatorMode",
+                    "chromeShortcuts",
+                ),
+            ),
+        )
+    }
+
     private fun assertRejected(json: String) {
         try {
             DikcizChromeCodec.parseOptional(JSONObject(json), "launcher")

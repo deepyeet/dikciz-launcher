@@ -11,6 +11,9 @@ import android.view.View
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.TextView
+import android.text.TextUtils
+import android.util.TypedValue
 import androidx.core.view.ViewCompat
 import org.fossify.home.R
 
@@ -91,6 +94,14 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
          * null = not a toggle or state unknown.
          */
         val toggleOn: Boolean? = null,
+        /**
+         * Visible text under the icon. Toggle tiles always carry
+         * one (0.65.0: abstract toggles are unreadable as glyphs
+         * alone); other entries follow chrome dockShowLabels.
+         * Null hides the label. [label] stays the full
+         * content description regardless.
+         */
+        val displayLabel: String? = null,
         val onLongPressed: (() -> Unit)? = null,
         val onSelected: () -> Unit,
     )
@@ -111,9 +122,9 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
         entries = newEntries
         removeAllViews()
         buttons = newEntries.map { entry ->
-            createPillButton(entry).also { button ->
-                addView(button, pillLayoutParameters())
-            }
+            val button = createPillButton(entry)
+            addView(createCell(entry, button), cellLayoutParameters())
+            button
         }
         updateVisibility()
     }
@@ -182,6 +193,14 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
                 minimumDp = MINIMUM_CONTROL_SIZE_DP,
             )
             val sizePx = densityPixels(sizeDp)
+            for (index in 0 until childCount) {
+                val cell = getChildAt(index)
+                val cellParams = cell.layoutParams as LayoutParams
+                if (cellParams.width != sizePx) {
+                    cellParams.width = sizePx
+                    cell.layoutParams = cellParams
+                }
+            }
             buttons.forEach { button ->
                 val params = button.layoutParams as LayoutParams
                 if (params.width != sizePx || params.height != sizePx) {
@@ -199,6 +218,40 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
         return LayoutParams(size, size)
     }
 
+    private fun cellLayoutParameters(): LayoutParams {
+        val size = densityPixels(CONTROL_SIZE_DP)
+        return LayoutParams(size, LayoutParams.WRAP_CONTENT)
+    }
+
+    /** Icon pill plus optional label underneath, one dock slot. */
+    private fun createCell(entry: Entry, button: ImageButton): LinearLayout {
+        return LinearLayout(context).apply {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            addView(button, pillLayoutParameters())
+            entry.displayLabel?.let { text ->
+                addView(
+                    TextView(context).apply {
+                        this.text = text
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, LABEL_TEXT_SP)
+                        setTextColor(context.getColor(R.color.dikciz_foreground))
+                        gravity = Gravity.CENTER
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                        alpha = if (entry.toggleOn == false) TOGGLE_OFF_ALPHA else 1f
+                        // The button carries the full description;
+                        // the visible label is not a second target.
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    },
+                    LayoutParams(
+                        LayoutParams.MATCH_PARENT,
+                        LayoutParams.WRAP_CONTENT,
+                    ),
+                )
+            }
+        }
+    }
+
     private fun densityPixels(valueDP: Int): Int {
         return (valueDP * resources.displayMetrics.density).toInt()
     }
@@ -210,6 +263,7 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
         private const val CONTROL_INSET_DP = 8
         private const val NO_SIZE = 0
         private const val TOGGLE_OFF_ALPHA = 0.45f
+        private const val LABEL_TEXT_SP = 10f
     }
 }
 

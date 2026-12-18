@@ -22,15 +22,17 @@ import org.json.JSONObject
 internal enum class DikcizDockToggle(
     val persistedValue: String,
     val label: String,
+    /** Short text shown under the dock tile icon (0.65.0). */
+    val shortLabel: String,
     val requiresConfirm: Boolean = false,
 ) {
-    Mcp("mcp", "MCP", requiresConfirm = true),
-    Tsnet("tsnet", "Tailscale", requiresConfirm = true),
-    AccessibilityGate("accessibilityGate", "Accessibility"),
-    NotificationGate("notificationGate", "Notifications"),
-    DoNotDisturb("doNotDisturb", "Do Not Disturb"),
-    Flashlight("flashlight", "Flashlight"),
-    SafeMode("safeMode", "Safe mode"),
+    Mcp("mcp", "MCP", "MCP", requiresConfirm = true),
+    Tsnet("tsnet", "Tailscale", "Tailnet", requiresConfirm = true),
+    AccessibilityGate("accessibilityGate", "Accessibility", "Access"),
+    NotificationGate("notificationGate", "Notifications", "Notif"),
+    DoNotDisturb("doNotDisturb", "Do Not Disturb", "DND"),
+    Flashlight("flashlight", "Flashlight", "Torch"),
+    SafeMode("safeMode", "Safe mode", "Safe"),
     ;
 
     companion object {
