@@ -10010,17 +10010,23 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      * it. Only packages with evidence appear.
      */
     private fun searchContextByPackage(): Map<String, Double> {
+        val dontLearn = homeConfiguration?.frecency?.dontLearnPackages
+            ?: emptySet()
         val events = DikcizLaunchEventLog.read(applicationContext)
+            .filter { it.packageName !in dontLearn }
         if (events.size < 4) return emptyMap()
         val calendar = java.util.Calendar.getInstance()
         val context = DikcizSearchContext(
             hourOfDay = calendar.get(java.util.Calendar.HOUR_OF_DAY),
             previousPackage = events.lastOrNull()?.packageName,
         )
+        val hourCache = mutableMapOf<Long, Int>()
         val hourOf: (Long) -> Int = { timestamp ->
-            java.util.Calendar.getInstance().apply {
-                timeInMillis = timestamp
-            }.get(java.util.Calendar.HOUR_OF_DAY)
+            hourCache.getOrPut(timestamp) {
+                java.util.Calendar.getInstance().apply {
+                    timeInMillis = timestamp
+                }.get(java.util.Calendar.HOUR_OF_DAY)
+            }
         }
         return events.map { it.packageName }.distinct()
             .mapNotNull { packageName ->
@@ -10102,7 +10108,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizShadowEval.replay(
                 DikcizLaunchEventLog.read(applicationContext)
                     .filter {
-                        it.packageName !in configuration.hiddenPackages
+                        it.packageName !in configuration.hiddenPackages &&
+                            it.packageName !in
+                            configuration.dontLearnPackages
                     },
             ).toJson()
         }.getOrElse { JSONObject().put("evaluated", 0) }
@@ -11355,12 +11363,25 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         return members
     }
 
+    @Volatile
+    private var searchCandidateCache:
+        Pair<Long, List<DikcizSearchProviders.AppCandidate>>? = null
+
     private fun searchAppCandidates(
         configuration: HomeConfiguration,
     ): List<DikcizSearchProviders.AppCandidate> {
+        // Drawer provider queries run per keystroke; the usage
+        // scan behind frecency scores is cached for 30s.
+        val cached = searchCandidateCache
+        val now = System.currentTimeMillis()
+        if (cached != null && now - cached.first < 30_000) {
+            return cached.second.filter {
+                it.packageName !in configuration.frecency.hiddenPackages
+            }
+        }
         val hidden = configuration.frecency.hiddenPackages
         val (scores, pins) = frecencyScoresByPackage()
-        return launchableApps()
+        val candidates = launchableApps()
             .filter { it.component.packageName !in hidden }
             .map { application ->
                 DikcizSearchProviders.AppCandidate(
@@ -11371,6 +11392,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     pinned = application.component.packageName in pins,
                 )
             }
+        searchCandidateCache = now to candidates
+        return candidates
     }
 
     private fun searchProvidersQueryAutomation(
@@ -11392,6 +11415,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             limit,
             includeKinds =
                 DikcizActorPipeline.searchProviderKinds(command.actor),
+            groupMembersByPackage = groupMembersByPackage(),
+            hiddenPackages = configuration.frecency.hiddenPackages,
         )
         return JSONObject()
             .put("query", query)
@@ -20930,7 +20955,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         rankShown: Int = -1,
     ) {
         val actor = DikcizActorContext.current()
-        if (actor != null && !actor.effective.isOwner) return
+        // Only physical owner-UI launches train the model;
+        // remote owner-token/script launches must not poison it.
+        if (actor != null &&
+            actor.effective.kind != DikcizActorKind.OwnerUi &&
+            actor.effective.kind != DikcizActorKind.Gesture
+        ) {
+            return
+        }
         val dontLearn = homeConfiguration?.frecency?.dontLearnPackages
             ?: emptySet()
         DikcizLaunchEventLog.record(

@@ -432,8 +432,14 @@ internal object DikcizShadowEval {
         var churnSamples = 0
         var previousTop8: List<String> = emptyList()
         val prior = mutableListOf<DikcizLaunchEvent>()
+        // Bound replay cost on a full 4000-event log: evaluate
+        // a stride sample (metrics are rates; sampling is
+        // uniform over time, prior history is never sampled).
+        val stride = maxOf(1, sorted.size / 300)
+        var index = 0
         for (event in sorted) {
-            if (prior.size >= minimumHistory) {
+            index += 1
+            if (prior.size >= minimumHistory && index % stride == 0) {
                 val predicted = rankAt(prior, event.timestampMilliseconds)
                 val rank = predicted.indexOf(event.packageName)
                 evaluated += 1

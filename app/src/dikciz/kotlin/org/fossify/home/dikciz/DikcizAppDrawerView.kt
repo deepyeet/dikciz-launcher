@@ -580,7 +580,19 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             // Grammar (item 4): scope prefixes/operators parse
             // here; the app list searches the remaining text,
             // provider rows get the scoped query in the activity.
-            val parsed = DikcizSearchGrammar.parse(query)
+            val rawParsed = DikcizSearchGrammar.parse(query)
+            // g: scope: text names a group, not an app label.
+            val parsed = if (
+                rawParsed.scope == DikcizSearchScope.Groups &&
+                rawParsed.groupFilter == null &&
+                rawParsed.text.isNotBlank()
+            ) {
+                rawParsed.copy(
+                    groupFilter = rawParsed.text, text = "",
+                )
+            } else {
+                rawParsed
+            }
             val aliasPackages = parsed.aliasPackages(searchAliases)
             if (parsed.scope != null &&
                 parsed.scope != DikcizSearchScope.Apps &&
@@ -595,6 +607,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                             application.component.packageName,
                             groupMembersByPackage,
                         ) && !parsed.isExcluded(
+                            application.label,
+                            application.component.packageName,
+                        ) && parsed.matchesExact(
                             application.label,
                             application.component.packageName,
                         )

@@ -493,7 +493,16 @@ internal object DikcizSearchProviders {
             includeKinds == null -> scopeKinds
             else -> includeKinds intersect scopeKinds
         }
-        val text = parsed.text
+        // g: scope: the text names a group, not an app label.
+        val effectiveParsed = if (
+            parsed.scope == DikcizSearchScope.Groups &&
+            parsed.groupFilter == null && parsed.text.isNotBlank()
+        ) {
+            parsed.copy(groupFilter = parsed.text, text = "")
+        } else {
+            parsed
+        }
+        val text = effectiveParsed.text
         val results = mutableListOf<DikcizSearchResult>()
         val status = JSONArray()
         if (parsed.scope == DikcizSearchScope.Help) {
@@ -535,9 +544,9 @@ internal object DikcizSearchProviders {
                 DikcizSearchProviderKind.Apps -> {
                     providerStatus.put("state", "available")
                     for (app in apps) {
-                        if (parsed.isExcluded(app.label, app.packageName) ||
-                            !parsed.matchesExact(app.label, app.packageName) ||
-                            !parsed.matchesGroup(
+                        if (effectiveParsed.isExcluded(app.label, app.packageName) ||
+                            !effectiveParsed.matchesExact(app.label, app.packageName) ||
+                            !effectiveParsed.matchesGroup(
                                 app.packageName, groupMembersByPackage,
                             )
                         ) {
@@ -569,7 +578,7 @@ internal object DikcizSearchProviders {
                 DikcizSearchProviderKind.Settings -> {
                     providerStatus.put("state", "available")
                     for (link in SETTINGS_DEEP_LINKS) {
-                        if (parsed.isExcluded(link.title, link.id)) {
+                        if (effectiveParsed.isExcluded(link.title, link.id)) {
                             continue
                         }
                         // Settings fuzzy index: substring tiers
@@ -623,7 +632,7 @@ internal object DikcizSearchProviders {
                         for (shortcut in appShortcuts(
                             context, hiddenPackages,
                         )) {
-                            if (parsed.isExcluded(
+                            if (effectiveParsed.isExcluded(
                                     shortcut.label, shortcut.packageName,
                                 )
                             ) {
@@ -986,9 +995,30 @@ internal object DikcizSearchProviders {
      * (no role, binder error) yields no rows, never a crash.
      * Bounded: at most 4 per package, 200 total.
      */
+    @Volatile
+    private var shortcutCache: Pair<Long, List<AppShortcutRow>>? = null
+
     internal fun appShortcuts(
         context: Context,
         hiddenPackages: Set<String>,
+    ): List<AppShortcutRow> {
+        // Binder enumeration per keystroke is waste; 60s cache.
+        // Hidden filtering applies after the cache so a hide
+        // takes effect immediately.
+        val cached = shortcutCache
+        val now = System.currentTimeMillis()
+        val rows = if (cached != null && now - cached.first < 60_000) {
+            cached.second
+        } else {
+            val fresh = enumerateShortcuts(context)
+            shortcutCache = now to fresh
+            fresh
+        }
+        return rows.filter { it.packageName !in hiddenPackages }
+    }
+
+    private fun enumerateShortcuts(
+        context: Context,
     ): List<AppShortcutRow> = runCatching {
         val launcherApps = context.getSystemService(
             android.content.pm.LauncherApps::class.java,
@@ -1010,7 +1040,7 @@ internal object DikcizSearchProviders {
         ).orEmpty()
         val packageManager = context.packageManager
         shortcuts
-            .filter { it.`package` !in hiddenPackages && it.isEnabled }
+            .filter { it.isEnabled }
             .groupBy { it.`package` }
             .values.flatMap { it.take(4) }
             .take(200)
@@ -1048,6 +1078,11 @@ internal object DikcizSearchProviders {
         val shortcutId = rest.substring(separator + 1)
         if (!DikcizFrecencyCodec.isValidPackage(packageName)) {
             return outcome("invalid_action", null)
+        }
+        // Hidden apps' shortcuts never execute through search,
+        // whoever asks (hide gates this launcher's surfaces).
+        if (packageName in DikcizHiddenApps.load(context)) {
+            return outcome("target_unavailable", null)
         }
         return runCatching {
             val launcherApps = context.getSystemService(
