@@ -1,8 +1,107 @@
-/* clock-alarm delta */
-.card{justify-content:center}
-.alarm{color:var(--muted);font-size:12.5px;margin-top:8px;display:flex;align-items:center;gap:6px}
-.alarm svg{width:15px;height:15px;color:var(--accent)}
+/* clock-alarm delta: compact clock + weather + alarm.
+   Base tier fits the default 8x2 span (~190px of content);
+   .roomy (>=255px) and .tall (>=300px) grow, .short (<195px)
+   drops the daily chips, .tiny (<150px) drops the hourly strip
+   too, .narrow (<330px) / .xnarrow (<250px) shed labels.
+   Classes are set from script.js size(). */
+.card{padding:11px 14px;gap:4px;justify-content:center}
+.head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0}
+.clock{display:flex;align-items:baseline;gap:9px;min-width:0}
+.time{font-size:27px;font-weight:700;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
+.date{color:var(--muted);font-size:11.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.head-side{display:flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:0;padding-top:2px}
+.alarm{display:flex;align-items:center;gap:5px;padding:3px 9px;border:1px solid rgba(143,208,255,.28);border-radius:999px;background:rgba(143,208,255,.12);color:var(--ink);font-size:11.5px;font-weight:600;line-height:1.35;font-variant-numeric:tabular-nums;white-space:nowrap}
+.alarm svg{width:13px;height:13px;color:var(--accent);flex:0 0 auto}
+.alarm.none{border-color:rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:var(--muted);font-weight:500}
 .alarm.none svg{color:var(--muted)}
-.wide .layout{display:flex;align-items:center;justify-content:space-between;gap:16px}
-.wide .side{text-align:right}
-.wide .alarm{justify-content:flex-end}
+.clock-status{color:var(--attention);font-size:11px;line-height:1.3;text-align:right}
+.clock-status:empty{display:none}
+.weather{min-width:0}
+.now{display:flex;align-items:center;gap:9px;min-width:0}
+.now .glyph{color:var(--accent);line-height:0;flex:0 0 auto}
+.now .glyph svg{width:25px;height:25px}
+.temp{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
+.now-text{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.condition{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.place{margin-left:auto;flex:0 1 auto;min-width:0;background:none;border:0;padding:2px 0;color:var(--muted);font:600 12px system-ui,sans-serif;cursor:pointer;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.place::after{content:" ›";color:var(--accent)}
+.rain-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:2px;min-width:0}
+.rain{font-size:11.5px;font-weight:550;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rain:empty{display:none}
+.attribution{flex:0 0 auto;color:var(--muted);font-size:10px;line-height:1.3;white-space:nowrap}
+.hourly{display:grid;gap:4px;margin-top:5px;text-align:center}
+.hourly[hidden]{display:none}
+.hourly .h{color:var(--muted);font-size:10.5px;font-weight:500;line-height:1.25;white-space:nowrap}
+.hourly .g{line-height:0}
+.hourly svg{width:15px;height:15px;color:var(--accent)}
+.hourly .t{font-size:12px;font-weight:650;line-height:1.25;font-variant-numeric:tabular-nums}
+.hourly .p{color:var(--accent);font-size:10.5px;font-weight:600;line-height:1.25;min-height:13px;font-variant-numeric:tabular-nums}
+.daily{display:flex;gap:6px;margin-top:6px}
+.daily[hidden]{display:none}
+.chip{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;padding:3px 6px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.04);font-size:11px;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+.d-day{font-weight:600}
+.d-range{color:var(--muted)}
+.d-range b{color:var(--ink);font-weight:650}
+.d-precip{color:var(--accent);font-weight:600}
+.config{display:flex;flex-direction:column;gap:8px}
+.config[hidden]{display:none}
+.config label{font-size:14px;font-weight:600}
+.config .row{display:flex;gap:8px}
+.config input{flex:1;min-width:0;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:var(--ink);font:14px system-ui,sans-serif}
+.config button{padding:9px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(143,208,255,.16);color:var(--ink);font:600 13px system-ui,sans-serif;cursor:pointer}
+.config-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.config .units{display:flex;gap:6px}
+.config .units button{background:transparent;color:var(--muted)}
+.config .units button[aria-pressed="true"]{background:rgba(143,208,255,.16);color:var(--ink)}
+.config .cancel{background:transparent;color:var(--muted)}
+.config .cancel[hidden]{display:none}
+.empty{flex:none;align-items:flex-start;text-align:left;padding:4px 0;gap:2px;cursor:pointer}
+.empty .headline{font-size:13.5px}
+.empty .hint{font-size:12px}
+/* Roomy/tall: resized up from the 8x2 default. */
+.roomy .time{font-size:32px}
+.roomy .date{font-size:12.5px}
+.roomy .now .glyph svg{width:30px;height:30px}
+.roomy .temp{font-size:28px}
+.roomy .condition{font-size:14px}
+.roomy .rain{font-size:12.5px}
+.roomy .hourly svg{width:19px;height:19px}
+.roomy .chip{padding:5px 6px;font-size:11.5px}
+.tall.card{padding:16px;gap:8px}
+.tall .time{font-size:42px}
+.tall .date{font-size:13px}
+.tall .alarm{font-size:12.5px;padding:4px 11px}
+.tall .now{gap:12px}
+.tall .now .glyph svg{width:40px;height:40px}
+.tall .temp{font-size:36px}
+.tall .condition{font-size:15px}
+.tall .meta{font-size:12.5px}
+.tall .rain{font-size:13px}
+.tall .hourly{margin-top:10px}
+.tall .hourly svg{width:22px;height:22px}
+.tall .hourly .h{font-size:11.5px}
+.tall .hourly .t{font-size:14px}
+.tall .daily{margin-top:10px}
+.tall .chip{padding:7px 8px;font-size:12.5px;border-radius:12px}
+.tall .config{gap:10px}
+/* Short: daily chips go first (script hides them). */
+.short.card{padding:10px 12px;gap:3px}
+.short .time{font-size:23px}
+.short .now .glyph svg{width:21px;height:21px}
+.short .temp{font-size:20px}
+.short .condition{font-size:12.5px}
+.short .hourly{margin-top:4px}
+.short .config label{display:none}
+/* Tiny: header + current + rain line only. */
+.tiny .date{display:none}
+.tiny .condition{display:none}
+.tiny .hourly .g{display:none}
+@media (max-height:105px){.rain-row{display:none}.meta{display:none}}
+/* Narrow: labels shed before numbers do. */
+.narrow .place{max-width:34%}
+.narrow .chip{gap:4px;padding:3px 4px;font-size:10.5px}
+.xnarrow .condition{display:none}
+.xnarrow .place{max-width:30%}
+.xnarrow .d-day{display:none}
+.xnarrow .alarm{padding:3px 7px}

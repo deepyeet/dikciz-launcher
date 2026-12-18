@@ -70,18 +70,38 @@
         hourly.replaceChildren();
         const hours = Array.isArray(result.hourly) ? result.hourly : [];
         hourly.hidden = card.clientHeight < 240 || !hours.length;
-        for (const hour of hours.slice(0, 6)) {
+        const shownHours = hours.slice(0, 6);
+        // Precip chance only where it is worth acting on (>=20%);
+        // reserve the line for every cell when any hour shows it
+        // so temperatures stay aligned.
+        const anyPrecip = shownHours.some(hour =>
+            hour.precipitationProbabilityPercent != null &&
+            hour.precipitationProbabilityPercent >= 20);
+        for (const hour of shownHours) {
             const cell = document.createElement("div");
             const label = document.createElement("div");
             label.className = "h";
             label.textContent = new Date(hour.atMilliseconds)
-                .toLocaleTimeString([], {hour: "numeric"});
+                .toLocaleTimeString([], {hour: "numeric",
+                    ...(place.timeZone
+                        ? {timeZone: place.timeZone} : {})});
             const glyph = document.createElement("div");
             glyph.innerHTML = GLYPHS[hour.condition] || GLYPHS.unknown;
             const temp = document.createElement("div");
             temp.className = "t";
             temp.textContent = degree(hour.temperature);
             cell.append(label, glyph, temp);
+            if (anyPrecip) {
+                const precip = document.createElement("div");
+                precip.className = "p";
+                precip.textContent =
+                    hour.precipitationProbabilityPercent != null &&
+                    hour.precipitationProbabilityPercent >= 20
+                        ? Math.round(
+                            hour.precipitationProbabilityPercent) + "%"
+                        : "";
+                cell.append(precip);
+            }
             hourly.append(cell);
         }
         const daily = byId("daily");
@@ -102,7 +122,15 @@
             const high = document.createElement("b");
             high.textContent = degree(day.high);
             range.append(high);
-            row.append(name, glyph, range);
+            row.append(name, glyph);
+            if (day.precipitationProbabilityPercent != null) {
+                const precip = document.createElement("span");
+                precip.className = "precip";
+                precip.textContent = Math.round(
+                    day.precipitationProbabilityPercent) + "% precip";
+                row.append(precip);
+            }
+            row.append(range);
             daily.append(row);
         }
         const fetched = result.fetchedAtMilliseconds

@@ -2613,6 +2613,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     ) {
         when (DikcizPermissionUx.grantState(this, domain)) {
             DikcizPermissionUx.GrantState.Granted -> {
+                // Already granted (e.g. enrolment was the only
+                // missing step): reload blocked widgets so
+                // they re-read the projection now, before the
+                // configuration reload retains/recreates them.
+                reloadWidgetsForGrantedDomain(domain)
                 reloadConfiguration(false)
                 homeConfiguration?.let(::syncAutomationService)
             }
@@ -2646,6 +2651,23 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 )
             }
         }
+    }
+
+    /**
+     * Reload every placed widget blocked on [domain] now that
+     * its Android permission is granted. The grant alone does
+     * not re-run a widget's projection read, and the focus-
+     * return card rebuild left the stale unavailable result
+     * in place; each view decides via its pending next step.
+     */
+    private fun reloadWidgetsForGrantedDomain(
+        domain: DikcizPermissionUx.Domain,
+    ) {
+        if (!::widgetContainer.isInitialized) return
+        widgetContainer.collectHtmlWidgetViews()
+            .forEach { widgetView ->
+                widgetView.reloadIfDataAccessGranted(domain.kind)
+            }
     }
 
     /** One tap: enrol read + grant the Android permission. */
@@ -3353,6 +3375,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     },
                     Toast.LENGTH_LONG,
                 ).show()
+                if (state ==
+                    DikcizPermissionUx.GrantState.Granted
+                ) {
+                    // Re-read the projection in blocked
+                    // widgets now; the configuration reload
+                    // below does not re-run their reads.
+                    reloadWidgetsForGrantedDomain(domain)
+                }
             }
             reloadConfiguration(false)
             homeConfiguration?.let(::syncAutomationService)

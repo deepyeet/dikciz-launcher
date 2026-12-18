@@ -208,6 +208,40 @@ internal object DikcizDataConsentPrompt {
         }
     }
 
+    /**
+     * Whether a pending next step is now unblocked by an
+     * Android permission grant, so the widget must reload and
+     * re-read its projection. Granting the permission (or
+     * enrolling while it was already granted) does not by
+     * itself re-run the widget's read: rebuilding the card on
+     * focus return alone left the stale unavailable result
+     * under a fresh asking card. Only calendar/contacts
+     * domain steps blocked on enrolment/permission reload,
+     * and only once the domain is enrolled for reads AND the
+     * grant state is actually Granted: Granted alone does not
+     * unblock an enrolment_required step (the re-read would
+     * still return unavailable, after the pending step had
+     * already been cleared). Askable/PermanentlyDenied and
+     * not-enrolled keep the card, and non-domain steps
+     * (notifications) are unaffected by this grant.
+     */
+    fun shouldReloadOnGrant(
+        step: NextStep?,
+        grantState: DikcizPermissionUx.GrantState?,
+        enrolled: Boolean,
+    ): Boolean {
+        if (step == null || !enrolled ||
+            grantState != DikcizPermissionUx.GrantState.Granted
+        ) {
+            return false
+        }
+        if (DikcizPermissionUx.forKind(step.kind) == null) {
+            return false
+        }
+        return step.reason == "permission_required" ||
+            step.reason == "enrolment_required"
+    }
+
     /** Plain-words next-step card message for one blocked read. */
     fun nextStepMessage(step: NextStep): String =
         nextStepMessage(step, null)
@@ -447,6 +481,10 @@ internal object DikcizDataConsentPrompt {
         /** The next step the overlay should show, if any. */
         fun currentNextStep(): NextStep? =
             pendingNextSteps.values.firstOrNull()
+
+        /** Snapshot of every pending next step, in queue order. */
+        fun pendingNextStepsSnapshot(): List<NextStep> =
+            pendingNextSteps.values.toList()
 
         /** Owner said "Not now" for this kind in this view. */
         fun onDismiss(kind: String): Boolean {

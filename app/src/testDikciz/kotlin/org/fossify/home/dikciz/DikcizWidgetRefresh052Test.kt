@@ -158,6 +158,35 @@ class DikcizWidgetRefresh052Test {
 
     @Test
     fun consentMigrationRequiresSameFieldsVersion() {
+        // Per-kind versions: weather is ahead at 2, the rest
+        // stay at the compatible base version.
+        assertEquals(2, DikcizDataSurface.fieldsVersion("weather"))
+        assertEquals(1, DikcizDataSurface.fieldsVersion("agenda"))
+        assertEquals(
+            1, DikcizDataSurface.PROJECTION_FIELDS_VERSION,
+        )
+        assertEquals(
+            2,
+            DikcizDataSurface.fieldsVersions().getValue("weather"),
+        )
+        assertEquals(
+            DikcizDataSurface.PROJECTION_KINDS.toSet(),
+            DikcizDataSurface.fieldsVersions().keys,
+        )
+        // A consent created without an explicit version stamps
+        // its own kind's current version.
+        assertEquals(
+            2,
+            DikcizDataSurface.WidgetConsent(
+                "1H1V-w1", "weather", "sha256:old",
+            ).fieldsVersion,
+        )
+        assertEquals(
+            1,
+            DikcizDataSurface.WidgetConsent(
+                "1H1V-w1", "agenda", "sha256:old",
+            ).fieldsVersion,
+        )
         val migration = DikcizBundledWidgetRefresh.ConsentMigration(
             widgetAddress = "1H1V-w1",
             packageId = "agenda",
@@ -166,17 +195,25 @@ class DikcizWidgetRefresh052Test {
         )
         val state = DikcizDataSurface.State(
             widgetConsents = listOf(
+                // agenda at its current version (1): carries over.
                 DikcizDataSurface.WidgetConsent(
-                    "1H1V-w1", "agenda", "sha256:old",
-                    DikcizDataSurface.PROJECTION_FIELDS_VERSION,
+                    "1H1V-w1", "agenda", "sha256:old", 1,
+                ),
+                // weather at its current version (2): carries over.
+                DikcizDataSurface.WidgetConsent(
+                    "1H1V-w1", "weather", "sha256:old", 2,
+                ),
+                // weather still at the pre-bump version (1): the
+                // owner re-approves the new field set, so the
+                // consent stays bound to the old source.
+                DikcizDataSurface.WidgetConsent(
+                    "1H1V-w1", "clock", "sha256:old", 2,
                 ),
                 DikcizDataSurface.WidgetConsent(
-                    "1H1V-w1", "contacts", "sha256:other",
-                    DikcizDataSurface.PROJECTION_FIELDS_VERSION,
+                    "1H1V-w1", "contacts", "sha256:other", 1,
                 ),
                 DikcizDataSurface.WidgetConsent(
-                    "1H1V-w2", "agenda", "sha256:old",
-                    DikcizDataSurface.PROJECTION_FIELDS_VERSION,
+                    "1H1V-w2", "agenda", "sha256:old", 1,
                 ),
             ),
         )
@@ -187,20 +224,65 @@ class DikcizWidgetRefresh052Test {
             "sha256:new", migrated.widgetConsents[0].sourceHash,
         )
         assertEquals(
-            "sha256:other", migrated.widgetConsents[1].sourceHash,
+            "sha256:new", migrated.widgetConsents[1].sourceHash,
         )
+        // clock's current version is 1, so a version-2 consent
+        // is not current for its kind and does not migrate.
         assertEquals(
             "sha256:old", migrated.widgetConsents[2].sourceHash,
         )
-        // A fields-version bump does not carry consent over: the
-        // owner re-approves the new field set.
-        val bumped = DikcizBundledWidgetRefresh.migrateConsents(
-            state, listOf(migration),
-            fieldsVersion =
-                DikcizDataSurface.PROJECTION_FIELDS_VERSION + 1,
+        assertEquals(
+            "sha256:other", migrated.widgetConsents[3].sourceHash,
         )
         assertEquals(
-            "sha256:old", bumped.widgetConsents[0].sourceHash,
+            "sha256:old", migrated.widgetConsents[4].sourceHash,
+        )
+        // A stale weather consent (version 1) alone at the
+        // refreshed address does not carry over either.
+        val staleWeather = DikcizBundledWidgetRefresh.migrateConsents(
+            DikcizDataSurface.State(
+                widgetConsents = listOf(
+                    DikcizDataSurface.WidgetConsent(
+                        "1H1V-w1", "weather", "sha256:old", 1,
+                    ),
+                ),
+            ),
+            listOf(migration),
+        )
+        assertEquals(
+            "sha256:old",
+            staleWeather.widgetConsents.single().sourceHash,
+        )
+    }
+
+    @Test
+    fun consentCreationStampsPerKindFieldsVersion() {
+        val patch = JSONObject().put(
+            "widgetConsents",
+            JSONArray()
+                .put(
+                    JSONObject()
+                        .put("widgetAddress", "1H1V-w1")
+                        .put("kind", "weather")
+                        .put("enabled", true),
+                )
+                .put(
+                    JSONObject()
+                        .put("widgetAddress", "1H1V-w1")
+                        .put("kind", "agenda")
+                        .put("enabled", true),
+                ),
+        )
+        val next = DikcizDataSurfaceCommands.applyPatch(
+            DikcizDataSurface.State(), patch,
+        ) { "sha256:current" }
+        assertEquals(
+            2,
+            next.consent("1H1V-w1", "weather")!!.fieldsVersion,
+        )
+        assertEquals(
+            1,
+            next.consent("1H1V-w1", "agenda")!!.fieldsVersion,
         )
     }
 
@@ -229,21 +311,83 @@ class DikcizWidgetRefresh052Test {
                         .put("admin1", "Washington")
                         .put("country", "United States")
                         .put("latitude", 47.616)
-                        .put("longitude", -122.035),
+                        .put("longitude", -122.035)
+                        .put("timezone", "America/Los_Angeles"),
                 ),
             ),
         )
         assertNotNull(place)
         assertEquals("Sammamish", place!!.name)
+        assertEquals("America/Los_Angeles", place.timeZone)
+        // The forecast request asks for the hourly precipitation
+        // amount behind precipitationMillimeters.
+        val url = DikcizWeatherProvider.forecastUrl(
+            place, DikcizWeatherProvider.UNITS_FAHRENHEIT,
+        )
+        assertTrue(
+            url.contains(
+                "precipitation_probability,precipitation",
+            ),
+        )
         assertNull(
             DikcizWeatherProvider.parseGeocode(JSONObject()),
         )
+        // A geocoded timezone ZoneId.of rejects is dropped to
+        // blank, never carried into place.timeZone.
+        val badZonePlace = DikcizWeatherProvider.parseGeocode(
+            JSONObject().put(
+                "results",
+                JSONArray().put(
+                    JSONObject()
+                        .put("name", "Sammamish")
+                        .put("latitude", 47.616)
+                        .put("longitude", -122.035)
+                        .put("timezone", "Not/AZone"),
+                ),
+            ),
+        )
+        assertNotNull(badZonePlace)
+        assertEquals("", badZonePlace!!.timeZone)
     }
 
     @Test
     fun weatherForecastShape() {
+        // 14 hourly and 5 daily entries in, capped at 12 and 4.
+        val hourlyTimes = JSONArray()
+        val hourlyTemperatures = JSONArray()
+        val hourlyCodes = JSONArray()
+        val hourlyProbabilities = JSONArray()
+        val hourlyPrecipitation = JSONArray()
+        for (hour in 0 until 14) {
+            hourlyTimes.put(
+                "2026-12-18T" +
+                    (10 + hour).toString().padStart(2, '0') + ":00",
+            )
+            hourlyTemperatures.put(52.0 + hour)
+            hourlyCodes.put(3)
+            hourlyProbabilities.put(10 + hour)
+            hourlyPrecipitation.put(hour * 0.5)
+        }
+        val dailyDates = JSONArray()
+        val dailyCodes = JSONArray()
+        val dailyHighs = JSONArray()
+        val dailyLows = JSONArray()
+        val dailyProbabilities = JSONArray()
+        val dailySunrises = JSONArray()
+        val dailySunsets = JSONArray()
+        for (day in 0 until 5) {
+            val date = "2026-12-" + (18 + day)
+            dailyDates.put(date)
+            dailyCodes.put(3)
+            dailyHighs.put(55.0 + day)
+            dailyLows.put(44.0 + day)
+            dailyProbabilities.put(20 + day * 10)
+            dailySunrises.put(date + "T07:55")
+            dailySunsets.put(date + "T16:20")
+        }
         val document = JSONObject()
             .put("utc_offset_seconds", -28_800)
+            .put("timezone", "America/Los_Angeles")
             .put(
                 "current",
                 JSONObject()
@@ -258,45 +402,28 @@ class DikcizWidgetRefresh052Test {
             .put(
                 "hourly",
                 JSONObject()
-                    .put(
-                        "time",
-                        JSONArray().put("2026-12-18T10:00"),
-                    )
-                    .put(
-                        "temperature_2m",
-                        JSONArray().put(52.0),
-                    )
-                    .put("weather_code", JSONArray().put(3))
+                    .put("time", hourlyTimes)
+                    .put("temperature_2m", hourlyTemperatures)
+                    .put("weather_code", hourlyCodes)
                     .put(
                         "precipitation_probability",
-                        JSONArray().put(10),
-                    ),
+                        hourlyProbabilities,
+                    )
+                    .put("precipitation", hourlyPrecipitation),
             )
             .put(
                 "daily",
                 JSONObject()
-                    .put("time", JSONArray().put("2026-12-18"))
-                    .put("weather_code", JSONArray().put(3))
-                    .put(
-                        "temperature_2m_max",
-                        JSONArray().put(55.0),
-                    )
-                    .put(
-                        "temperature_2m_min",
-                        JSONArray().put(44.0),
-                    )
+                    .put("time", dailyDates)
+                    .put("weather_code", dailyCodes)
+                    .put("temperature_2m_max", dailyHighs)
+                    .put("temperature_2m_min", dailyLows)
                     .put(
                         "precipitation_probability_max",
-                        JSONArray().put(20),
+                        dailyProbabilities,
                     )
-                    .put(
-                        "sunrise",
-                        JSONArray().put("2026-12-18T07:55"),
-                    )
-                    .put(
-                        "sunset",
-                        JSONArray().put("2026-12-18T16:20"),
-                    ),
+                    .put("sunrise", dailySunrises)
+                    .put("sunset", dailySunsets),
             )
         val result = DikcizWeatherProvider.parseForecast(
             document, "Sammamish", "Washington", "United States",
@@ -308,6 +435,10 @@ class DikcizWidgetRefresh052Test {
             result.getJSONObject("place").getString("name"),
         )
         assertEquals(
+            "America/Los_Angeles",
+            result.getJSONObject("place").getString("timeZone"),
+        )
+        assertEquals(
             "cloudy",
             result.getJSONObject("current").getString("condition"),
         )
@@ -316,11 +447,95 @@ class DikcizWidgetRefresh052Test {
             result.getJSONObject("today").getDouble("high"),
             0.001,
         )
-        assertTrue(result.has("hourly"))
-        assertTrue(result.has("daily"))
+        assertEquals(
+            20.0,
+            result.getJSONObject("today")
+                .getDouble("precipitationProbabilityPercent"),
+            0.001,
+        )
+        val hourly = result.getJSONArray("hourly")
+        assertEquals(12, hourly.length())
+        assertEquals(
+            0.0,
+            hourly.getJSONObject(0)
+                .getDouble("precipitationMillimeters"),
+            0.001,
+        )
+        assertEquals(
+            0.5,
+            hourly.getJSONObject(1)
+                .getDouble("precipitationMillimeters"),
+            0.001,
+        )
+        assertEquals(
+            10.0,
+            hourly.getJSONObject(0)
+                .getDouble("precipitationProbabilityPercent"),
+            0.001,
+        )
+        val daily = result.getJSONArray("daily")
+        assertEquals(4, daily.length())
+        assertEquals(
+            20.0,
+            daily.getJSONObject(0)
+                .getDouble("precipitationProbabilityPercent"),
+            0.001,
+        )
+        assertEquals(
+            50.0,
+            daily.getJSONObject(3)
+                .getDouble("precipitationProbabilityPercent"),
+            0.001,
+        )
         assertEquals(
             1_700_000_000_000L,
             result.getLong("fetchedAtMilliseconds"),
+        )
+        // A forecast document without its own timezone falls
+        // back to the geocoded place's zone.
+        val zoneless = JSONObject(document.toString())
+            .apply { remove("timezone") }
+        val fallback = DikcizWeatherProvider.parseForecast(
+            zoneless, "Sammamish", "Washington", "United States",
+            "fahrenheit", 1_700_000_000_000L,
+            placeTimeZone = "America/Los_Angeles",
+        )
+        assertEquals(
+            "America/Los_Angeles",
+            fallback.getJSONObject("place").getString("timeZone"),
+        )
+        // An invalid forecast timezone falls back to the
+        // geocoded place's valid zone...
+        val badZoneDocument = JSONObject(document.toString())
+            .put("timezone", "Not/AZone")
+        val badZoneFallback = DikcizWeatherProvider.parseForecast(
+            badZoneDocument, "Sammamish", "Washington",
+            "United States", "fahrenheit", 1_700_000_000_000L,
+            placeTimeZone = "America/Los_Angeles",
+        )
+        assertEquals(
+            "America/Los_Angeles",
+            badZoneFallback.getJSONObject("place")
+                .getString("timeZone"),
+        )
+        // ...and with no valid zone from either source,
+        // place.timeZone is null, not the invalid string.
+        val noValidZone = DikcizWeatherProvider.parseForecast(
+            badZoneDocument, "Sammamish", "Washington",
+            "United States", "fahrenheit", 1_700_000_000_000L,
+            placeTimeZone = "Also/NotAZone",
+        )
+        assertTrue(
+            noValidZone.getJSONObject("place").isNull("timeZone"),
+        )
+        val zonelessBadPlace = DikcizWeatherProvider.parseForecast(
+            zoneless, "Sammamish", "Washington", "United States",
+            "fahrenheit", 1_700_000_000_000L,
+            placeTimeZone = "Not/AZone",
+        )
+        assertTrue(
+            zonelessBadPlace.getJSONObject("place")
+                .isNull("timeZone"),
         )
     }
 

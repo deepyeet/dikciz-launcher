@@ -32,8 +32,10 @@ import java.nio.charset.StandardCharsets
  * hash equals the pre-refresh source are rewritten to the new
  * source hash. The owner consented to this bundled widget
  * reading these fields; the replacement is APK-shipped and the
- * fields are unchanged. A fields-version bump does not migrate:
- * the owner re-approves the new field set via the Allow card.
+ * fields are unchanged. A fields-version bump for that consent's
+ * kind does not migrate: the owner re-approves the new field
+ * set via the Allow card. Other kinds at their own current
+ * version still carry over.
  * Owner-edited source never migrates (it never refreshes).
  */
 internal object DikcizBundledWidgetRefresh {
@@ -158,13 +160,12 @@ internal object DikcizBundledWidgetRefresh {
     /**
      * Rewrite consents carried over by [migrations]. Only
      * consents at the refreshed widget's address, bound to the
-     * exact pre-refresh source, and at the current fields
-     * version move; everything else is untouched. Pure.
+     * exact pre-refresh source, and at their own kind's current
+     * fields version move; everything else is untouched. Pure.
      */
     fun migrateConsents(
         state: DikcizDataSurface.State,
         migrations: List<ConsentMigration>,
-        fieldsVersion: Int = DikcizDataSurface.PROJECTION_FIELDS_VERSION,
     ): DikcizDataSurface.State {
         if (migrations.isEmpty()) return state
         val byAddress = migrations.associateBy { it.widgetAddress }
@@ -173,7 +174,8 @@ internal object DikcizBundledWidgetRefresh {
             val migration = byAddress[consent.widgetAddress]
             if (migration != null &&
                 consent.sourceHash == migration.oldConsentHash &&
-                consent.fieldsVersion == fieldsVersion
+                consent.fieldsVersion ==
+                DikcizDataSurface.fieldsVersion(consent.kind)
             ) {
                 changed = true
                 consent.copy(sourceHash = migration.newConsentHash)

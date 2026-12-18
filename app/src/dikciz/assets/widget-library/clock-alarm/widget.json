@@ -1,1 +1,1 @@
-{"description":"The time, date and your next alarm. Asks before reading them.","id":"clock-alarm","span":{"columnSpan":8,"rowSpan":3},"title":"Clock and alarm","version":2}
+{"description":"Time, date, next alarm and compact weather for a city you choose. Asks before reading the time and alarm; no location permission; weather data from Open-Meteo.","id":"clock-alarm","span":{"columnSpan":8,"rowSpan":2},"title":"Clock, weather & alarm","version":2}

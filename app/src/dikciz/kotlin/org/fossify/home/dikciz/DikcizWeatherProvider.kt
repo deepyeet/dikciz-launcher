@@ -7,6 +7,7 @@ import java.net.URL
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import org.json.JSONArray
 import org.json.JSONObject
@@ -91,7 +92,10 @@ internal object DikcizWeatherProvider {
     ): JSONObject = synchronized(lock) {
         val normalized = normalizeCity(city)
         val cache = loadCache(context)
-        val forecastKey = "$normalized|$units"
+        // v2: forecasts cached before the fields-version-2
+        // shape (daily/hourly precipitation, place time zone)
+        // must not be served as if they carried it.
+        val forecastKey = "v2|$normalized|$units"
         val cachedForecast = cache.optJSONObject("forecasts")
             ?.optJSONObject(forecastKey)
         if (cachedForecast != null &&
@@ -143,6 +147,7 @@ internal object DikcizWeatherProvider {
         val country: String,
         val latitude: Double,
         val longitude: Double,
+        val timeZone: String = "",
     ) {
         fun toJson(): JSONObject = JSONObject()
             .put("name", name)
@@ -150,6 +155,7 @@ internal object DikcizWeatherProvider {
             .put("country", country)
             .put("latitude", latitude)
             .put("longitude", longitude)
+            .put("timeZone", timeZone)
 
         companion object {
             fun fromJson(document: JSONObject): Place? {
@@ -164,6 +170,14 @@ internal object DikcizWeatherProvider {
                     country = document.optString("country"),
                     latitude = latitude,
                     longitude = longitude,
+                    // Places cached before timeZone existed read
+                    // back blank; parseForecast then falls back
+                    // to the forecast document's own timezone.
+                    // An invalid cached zone reads back blank
+                    // too, never through to the widget.
+                    timeZone = DikcizWeatherProvider.validTimeZone(
+                        document.optString("timeZone"),
+                    ) ?: "",
                 )
             }
         }
@@ -211,10 +225,31 @@ internal object DikcizWeatherProvider {
             country = result.optString("country").take(80),
             latitude = latitude,
             longitude = longitude,
+            timeZone = validTimeZone(
+                result.optString("timezone").take(64),
+            ) ?: "",
         )
     }
 
-    private fun forecastUrl(place: Place, units: String): String {
+    /**
+     * A provider-supplied zone id the widget can actually
+     * use, or null: blank and anything [ZoneId.of] rejects
+     * (junk, a truncated name) is null, so `place.timeZone`
+     * falls back to JSON null instead of handing the widget
+     * a zone its date handling would throw on.
+     */
+    internal fun validTimeZone(value: String): String? {
+        val candidate = value.trim()
+        if (candidate.isEmpty()) return null
+        return try {
+            ZoneId.of(candidate)
+            candidate
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    internal fun forecastUrl(place: Place, units: String): String {
         val temperatureUnit =
             if (units == UNITS_CELSIUS) "celsius" else "fahrenheit"
         val windUnit = if (units == UNITS_CELSIUS) "kmh" else "mph"
@@ -224,7 +259,7 @@ internal object DikcizWeatherProvider {
             "relative_humidity_2m,weather_code,is_day,wind_speed_10m," +
             "precipitation" +
             "&hourly=temperature_2m,weather_code," +
-            "precipitation_probability" +
+            "precipitation_probability,precipitation" +
             "&daily=weather_code,temperature_2m_max," +
             "temperature_2m_min,precipitation_probability_max," +
             "sunrise,sunset" +
@@ -253,6 +288,7 @@ internal object DikcizWeatherProvider {
         placeCountry: String,
         units: String,
         fetchedAtMilliseconds: Long,
+        placeTimeZone: String = "",
     ): JSONObject {
         val offsetSeconds = document.optLong("utc_offset_seconds", 0)
         val current = document.getJSONObject("current")
@@ -265,7 +301,13 @@ internal object DikcizWeatherProvider {
                 JSONObject()
                     .put("name", placeName)
                     .put("region", placeRegion)
-                    .put("country", placeCountry),
+                    .put("country", placeCountry)
+                    .put(
+                        "timeZone",
+                        validTimeZone(document.optString("timezone"))
+                            ?: validTimeZone(placeTimeZone)
+                            ?: JSONObject.NULL,
+                    ),
             )
             .put("units", units)
             .put(
@@ -335,7 +377,7 @@ internal object DikcizWeatherProvider {
                         ),
                 )
                 val days = JSONArray()
-                for (index in 0 until minOf(3, dates.length())) {
+                for (index in 0 until minOf(4, dates.length())) {
                     days.put(
                         JSONObject()
                             .put("date", dates.optString(index))
@@ -357,6 +399,14 @@ internal object DikcizWeatherProvider {
                                 arrayNumberOrNull(
                                     daily, "temperature_2m_min", index,
                                 ),
+                            )
+                            .put(
+                                "precipitationProbabilityPercent",
+                                arrayNumberOrNull(
+                                    daily,
+                                    "precipitation_probability_max",
+                                    index,
+                                ),
                             ),
                     )
                 }
@@ -369,7 +419,7 @@ internal object DikcizWeatherProvider {
             if (times != null) {
                 var taken = 0
                 for (index in 0 until times.length()) {
-                    if (taken >= 6) break
+                    if (taken >= 12) break
                     val at = isoToMilliseconds(
                         times.optString(index),
                         offsetSeconds,
@@ -398,6 +448,12 @@ internal object DikcizWeatherProvider {
                                     "precipitation_probability",
                                     index,
                                 ),
+                            )
+                            .put(
+                                "precipitationMillimeters",
+                                arrayNumberOrNull(
+                                    hourly, "precipitation", index,
+                                ),
                             ),
                     )
                     taken++
@@ -420,6 +476,7 @@ internal object DikcizWeatherProvider {
         place.country,
         units,
         fetchedAtMilliseconds,
+        place.timeZone,
     )
 
     private fun numberOrNull(document: JSONObject, key: String): Any {

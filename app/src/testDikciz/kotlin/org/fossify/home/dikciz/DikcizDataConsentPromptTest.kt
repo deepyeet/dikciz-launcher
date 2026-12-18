@@ -304,6 +304,144 @@ class DikcizDataConsentPromptTest {
         assertEquals("agenda", fresh.current())
     }
 
+    // ---- reload on grant -----------------------------------------
+    //
+    // Granting calendar/contacts never re-ran the widget's
+    // projection read; focus return only rebuilt the asking
+    // card over the stale unavailable result. The reload
+    // decision is pure: domain step + enrolled + Granted
+    // reloads, every other combination keeps the card.
+
+    private fun nextStep(
+        kind: String,
+        reason: String,
+    ): DikcizDataConsentPrompt.NextStep =
+        DikcizDataConsentPrompt.NextStep(
+            kind,
+            reason,
+            DikcizDataConsentPrompt.NextStepTarget.DataSurface,
+        )
+
+    @Test
+    fun grantedPermissionReloadsAgendaAndContacts() {
+        for (kind in listOf("agenda", "contacts")) {
+            assertTrue(
+                kind,
+                DikcizDataConsentPrompt.shouldReloadOnGrant(
+                    nextStep(kind, "permission_required"),
+                    DikcizPermissionUx.GrantState.Granted,
+                    enrolled = true,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun enrolmentStepReloadsWhenAlreadyGranted() {
+        // Turn-on enrols first, then finds the permission
+        // already granted: that path must reload too, or the
+        // freshly enrolled domain is never read.
+        for (kind in listOf("agenda", "contacts")) {
+            assertTrue(
+                kind,
+                DikcizDataConsentPrompt.shouldReloadOnGrant(
+                    nextStep(kind, "enrolment_required"),
+                    DikcizPermissionUx.GrantState.Granted,
+                    enrolled = true,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun grantedButNotEnrolledKeepsTheCard() {
+        // Granted alone does not unblock enrolment: reloading
+        // would clear the pending step and re-read into the
+        // same enrolment_required unavailable. Both halves
+        // (enrolled AND Granted) are required, for either
+        // blocked reason.
+        for (kind in listOf("agenda", "contacts")) {
+            for (reason in listOf(
+                "enrolment_required", "permission_required",
+            )) {
+                assertFalse(
+                    "$kind/$reason",
+                    DikcizDataConsentPrompt.shouldReloadOnGrant(
+                        nextStep(kind, reason),
+                        DikcizPermissionUx.GrantState.Granted,
+                        enrolled = false,
+                    ),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun ungrantedStatesKeepTheCard() {
+        for (kind in listOf("agenda", "contacts")) {
+            for (reason in listOf(
+                "permission_required", "enrolment_required",
+            )) {
+                for (state in listOf(
+                    DikcizPermissionUx.GrantState.Askable,
+                    DikcizPermissionUx.GrantState
+                        .PermanentlyDenied,
+                )) {
+                    assertFalse(
+                        "$kind/$reason/$state",
+                        DikcizDataConsentPrompt
+                            .shouldReloadOnGrant(
+                                nextStep(kind, reason),
+                                state,
+                                enrolled = true,
+                            ),
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun nonDomainAndMissingStepsNeverReload() {
+        // A calendar/contacts grant does not unblock the
+        // notification gate, and a non-domain kind does not
+        // reload even with a domain-shaped reason.
+        assertFalse(
+            DikcizDataConsentPrompt.shouldReloadOnGrant(
+                DikcizDataConsentPrompt.NextStep(
+                    "notifications",
+                    "notification_gate_disabled",
+                    DikcizDataConsentPrompt.NextStepTarget
+                        .Privileged,
+                ),
+                DikcizPermissionUx.GrantState.Granted,
+                enrolled = true,
+            ),
+        )
+        assertFalse(
+            DikcizDataConsentPrompt.shouldReloadOnGrant(
+                nextStep("clock", "permission_required"),
+                DikcizPermissionUx.GrantState.Granted,
+                enrolled = true,
+            ),
+        )
+        // No pending step, or no known grant state: no reload.
+        assertFalse(
+            DikcizDataConsentPrompt.shouldReloadOnGrant(
+                null,
+                DikcizPermissionUx.GrantState.Granted,
+                enrolled = true,
+            ),
+        )
+        assertFalse(
+            DikcizDataConsentPrompt.shouldReloadOnGrant(
+                nextStep("agenda", "permission_required"),
+                null,
+                enrolled = true,
+            ),
+        )
+    }
+
     @Test
     fun resolvedKindPromptsAgainWhenConsentSuspends() {
         // Consent granted, then the source is edited: the next

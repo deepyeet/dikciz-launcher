@@ -95,7 +95,7 @@ Consent is resolved **on the widget**: when a placed widget's
 projection read is refused for lack of consent — including the
 first load right after the widget is added — the launcher shows
 a native card on the widget naming the data in plain words
-(for example, “Clock and alarm needs access to the time and
+(for example, “Clock, weather & alarm needs access to the time and
 your next alarm”) with **Allow** and **Not now** buttons.
 Allow opens an owner confirmation dialog with the kind
 prefilled and the widget address bound automatically; one tap

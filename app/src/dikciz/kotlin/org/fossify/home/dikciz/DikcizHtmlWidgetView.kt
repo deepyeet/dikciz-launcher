@@ -154,10 +154,16 @@ internal class DikcizHtmlWidgetView(
         super.onWindowFocusChanged(hasWindowFocus)
         // Returning from the Android permission prompt or app
         // settings: the grant state behind a next-step card
-        // may have changed (granted, or now permanently
-        // denied), so re-derive the card. The overlay-key
-        // check makes this a no-op when nothing changed.
-        if (hasWindowFocus && !isReleased) {
+        // may have changed. Granted means reload so the
+        // widget re-reads its projection (rebuilding the card
+        // alone left the stale unavailable result in place);
+        // otherwise re-derive the card, e.g. swapping in the
+        // Android-settings deep link on permanent denial. The
+        // overlay-key check makes the latter a no-op when
+        // nothing changed.
+        if (hasWindowFocus && !isReleased &&
+            !reloadIfDataAccessGranted()
+        ) {
             refreshConsentOverlay()
         }
     }
@@ -422,6 +428,55 @@ internal class DikcizHtmlWidgetView(
     }
 
     /**
+     * Reload when a pending calendar/contacts next step is
+     * now unblocked (domain enrolled for reads and Android
+     * permission granted): clear the resolved kind(s),
+     * refresh the overlay, and reload
+     * so the widget re-reads its projection instead of
+     * keeping the stale unavailable result under a rebuilt
+     * asking card. [domainKind] restricts the check to one
+     * projection kind ("agenda"/"contacts") when the caller
+     * knows which domain was just granted; null checks every
+     * pending step against its live grant state (focus
+     * return from Android settings, where no permission
+     * result is delivered). Clearing the pending step makes
+     * repeat calls no-ops, so the permission-result and
+     * focus-return paths cannot double-reload. True when a
+     * reload was started.
+     */
+    fun reloadIfDataAccessGranted(
+        domainKind: String? = null,
+    ): Boolean {
+        if (isReleased || consentAddress == null) return false
+        val activity = context as? Activity ?: return false
+        val grantedKinds = consentState
+            .pendingNextStepsSnapshot()
+            .filter { step ->
+                domainKind == null || step.kind == domainKind
+            }
+            .filter { step ->
+                val domain = DikcizPermissionUx.forKind(step.kind)
+                val grantState = domain?.let {
+                    DikcizPermissionUx.grantState(activity, it)
+                }
+                val enrolled = domain?.let {
+                    DikcizDataSurface.enrolled(it.domain, false)
+                } ?: false
+                DikcizDataConsentPrompt
+                    .shouldReloadOnGrant(step, grantState, enrolled)
+            }
+            .map { step -> step.kind }
+            .distinct()
+        if (grantedKinds.isEmpty()) return false
+        grantedKinds.forEach { kind ->
+            consentState.onResolved(kind)
+        }
+        refreshConsentOverlay()
+        if (!isReleased) loadWidget()
+        return true
+    }
+
+    /**
      * Render the prompt overlay: a pending consent Allow card
      * first, otherwise the next-step card for a consented but
      * blocked read (enrolment/permission/gate), whose button
@@ -518,10 +573,11 @@ internal class DikcizHtmlWidgetView(
                     SystemClock.uptimeMillis(),
                 onPrimary = {
                     // Grant / turn-on / Android-settings taps
-                    // keep the card pending: focus return
-                    // re-derives it (granted clears via the
-                    // next successful read, permanent denial
-                    // swaps in the settings deep link).
+                    // keep the card pending: the grant reloads
+                    // the widget (permission result, already-
+                    // granted enrolment, or focus return from
+                    // Android settings), and permanent denial
+                    // swaps in the settings deep link.
                     // Settings-surface deep links dismiss, as
                     // before, so the card is not left under
                     // the dialog.

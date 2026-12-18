@@ -61,8 +61,29 @@ internal object DikcizDataSurface {
         "device", "clock", "weather", "muse",
     )
 
-    /** Fields version per projection kind; bump on any field change. */
+    /**
+     * Base fields version, kept for compatibility with callers
+     * and stored documents that predate per-kind versions.
+     * New code asks [fieldsVersion] for the kind it means.
+     */
     const val PROJECTION_FIELDS_VERSION = 1
+
+    /**
+     * Current fields version for [kind]; bump only that kind on
+     * any field change, so a weather field addition re-prompts
+     * weather consents without suspending every other kind.
+     * Weather is 2 (daily precipitation probability, hourly
+     * precipitation amount, place time zone, wider caps);
+     * every other kind is still 1.
+     */
+    fun fieldsVersion(kind: String): Int = when (kind) {
+        "weather" -> 2
+        else -> PROJECTION_FIELDS_VERSION
+    }
+
+    /** Per-kind fields versions for every projection kind. */
+    fun fieldsVersions(): Map<String, Int> =
+        PROJECTION_KINDS.associateWith(::fieldsVersion)
 
     /** Enrolment domains (content-provider resource families). */
     val DOMAINS = listOf("calendar", "contacts")
@@ -116,7 +137,8 @@ internal object DikcizDataSurface {
         val widgetAddress: String,
         val kind: String,
         val sourceHash: String,
-        val fieldsVersion: Int = PROJECTION_FIELDS_VERSION,
+        val fieldsVersion: Int =
+            DikcizDataSurface.fieldsVersion(kind),
     ) {
         fun toJson(): JSONObject = JSONObject()
             .put("widgetAddress", widgetAddress)

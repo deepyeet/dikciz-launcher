@@ -1,10 +1,49 @@
 <main class="card">
-<div class="layout">
-<div id="big" class="display">—</div>
-<div class="side">
-<p id="date" class="sub"></p>
-<p id="alarm" class="alarm" role="status"></p>
+<header class="head">
+<div class="clock">
+<div id="time" class="time">—</div>
+<div id="date" class="date"></div>
+</div>
+<div class="head-side">
+<p id="alarm" class="alarm none" role="status"></p>
+<p id="clock-status" class="clock-status" role="status"></p>
+</div>
+</header>
+<section class="weather">
+<div id="config" class="config" hidden>
+<label for="city">Weather for which city?</label>
+<div class="row">
+<input id="city" type="text" autocomplete="off" placeholder="City name">
+<button id="save" type="button">Show</button>
+</div>
+<div class="config-row">
+<div class="units" role="group" aria-label="Units">
+<button id="units-f" type="button" aria-pressed="true">°F</button>
+<button id="units-c" type="button" aria-pressed="false">°C</button>
+</div>
+<button id="cancel" class="cancel" type="button" hidden>Cancel</button>
 </div>
 </div>
-<p id="status" class="status" role="status"></p>
+<div id="body" hidden>
+<div class="now">
+<span id="glyph" class="glyph" aria-hidden="true"></span>
+<span id="temp" class="temp">—</span>
+<span class="now-text">
+<span id="condition" class="condition"></span>
+<span id="meta" class="meta"></span>
+</span>
+<button id="place" class="place" type="button" aria-label="Change city"></button>
+</div>
+<div class="rain-row">
+<p id="rain" class="rain"></p>
+<p id="attribution" class="attribution"></p>
+</div>
+<div id="hourly" class="hourly" aria-label="Next hours"></div>
+<ul id="daily" class="daily" aria-label="Next days"></ul>
+</div>
+<div id="empty" class="empty" hidden>
+<p id="empty-title" class="headline"></p>
+<p id="empty-hint" class="hint"></p>
+</div>
+</section>
 </main>

@@ -7,6 +7,23 @@ nav_order: 10
 
 # Changelog
 
+## [0.67.0] - 2026-12-18
+
+### Changed
+
+- Clock widget repurposed as compact **Clock, weather & alarm**
+  (default 8x2): time/date, next alarm with relative time, current
+  weather, rain outlook, hourly strip with precipitation chance and
+  daily forecast for a typed city. Weather projection fields v2
+  (per-kind fields versions; only weather re-consents): 12 hourly /
+  4 daily entries, daily precipitation chance, hourly precipitation
+  amount, place time zone. Standalone Weather renders precipitation
+  chance too.
+- Granting calendar/contacts permission now reloads the asking
+  widget immediately (permission result, already-granted turn-on,
+  and return from Android settings), instead of leaving the
+  grant card up until the widget's own timer fired.
+
 ## [0.59.0] - 2026-12-18
 
 ### Added

@@ -290,9 +290,17 @@ internal object DikcizDataSurfaceCommands {
                 "projectionKinds",
                 JSONArray(DikcizDataSurface.PROJECTION_KINDS),
             )
+            // Scalar kept for compatibility; the map is the
+            // per-kind truth (weather ahead of the base).
             .put(
                 "projectionFieldsVersion",
                 DikcizDataSurface.PROJECTION_FIELDS_VERSION,
+            )
+            .put(
+                "projectionFieldsVersions",
+                JSONObject(
+                    DikcizDataSurface.fieldsVersions(),
+                ),
             )
     }
 
@@ -305,7 +313,7 @@ internal object DikcizDataSurfaceCommands {
             ?: return false
         return widgetSourceHash(widget) == consent.sourceHash &&
             consent.fieldsVersion ==
-            DikcizDataSurface.PROJECTION_FIELDS_VERSION
+            DikcizDataSurface.fieldsVersion(consent.kind)
     }
 
     internal fun resolveWidget(
@@ -501,6 +509,8 @@ internal object DikcizDataSurfaceCommands {
                         widgetAddress = address,
                         kind = kind,
                         sourceHash = sourceHash,
+                        fieldsVersion =
+                            DikcizDataSurface.fieldsVersion(kind),
                     )
                 }
             }
@@ -697,7 +707,7 @@ internal object DikcizDataSurfaceCommands {
             .put("kind", kind)
             .put(
                 "fieldsVersion",
-                DikcizDataSurface.PROJECTION_FIELDS_VERSION,
+                DikcizDataSurface.fieldsVersion(kind),
             )
     }
 

@@ -48,11 +48,13 @@ ul{list-style:none;margin:0;padding:0}
 .hourly{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:12px;text-align:center}
 .hourly .h{color:var(--muted);font-size:11.5px;font-weight:500}
 .hourly .t{font-weight:650;font-variant-numeric:tabular-nums}
+.hourly .p{color:var(--accent);font-size:11px;font-weight:600;line-height:1.35;min-height:15px;font-variant-numeric:tabular-nums}
 .hourly svg{width:20px;height:20px;color:var(--accent)}
 .daily{margin-top:10px}
 .daily li{display:flex;align-items:center;gap:10px;padding:5px 0;border-top:1px solid var(--hairline);font-variant-numeric:tabular-nums}
 .daily .day{flex:0 0 44px;font-weight:600}
 .daily svg{width:18px;height:18px;color:var(--accent)}
+.daily .precip{color:var(--accent);font-size:12px;font-weight:600}
 .daily .range{margin-left:auto;color:var(--muted)}
 .daily .range b{color:var(--ink);font-weight:650}
 .attribution{color:var(--muted);font-size:11.5px;margin-top:10px}

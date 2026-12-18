@@ -176,6 +176,7 @@ internal object DikcizActivationPins {
             "56197878b55545400e0339787dc0ac21d7795ffa1e91ce579eda4e0078df7f2c",
             "c2c867c3e3dad2b052258409d6783010bea82aff5a5b0e4b3f9ad92c97f5c48c",
             "e21339922bd97cfce2f0370eeb8fd6355d2732f9123f9420aef261cc99b6a6fb",
+            "e02d145ac6cc3202085c10f95f2890723049844f61197dea7fdb9db17e5ab39e",
         ),
         "muse-status" to setOf(
             "4d28d8fab8e68e034215c5ed0d95fd1b9c622212ed1017c03d4313fb8330d810",
@@ -183,6 +184,7 @@ internal object DikcizActivationPins {
         "weather" to setOf(
             "1590b52d46616bc2717b92623b3d412d7c6595ff1b157a3e96f5dd5caf5d75c3",
             "f608309afdabfc03d0c52136dcdef2244ce9b1cb5204d7f9c9e68e53281d4efb",
+            "b3d46284199018b1d7067695d5b4dfe5472c4c627263142c949a72aa60acd3f4",
         ),
     )
 
