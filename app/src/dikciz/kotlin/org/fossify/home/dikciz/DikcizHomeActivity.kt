@@ -15405,8 +15405,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             correctionButton(
                 getString(
                     if (isPinned) R.string.dikciz_unpin_app
-                    else R.string.dikciz_pin_app,
-                ),
+                    else R.string.dikciz_pin_app
+                )
             ) { config ->
                 config.copy(
                     pins = if (isPinned) {
@@ -15428,8 +15428,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         R.string.dikciz_project_tray_remove
                     } else {
                         R.string.dikciz_project_tray_add
-                    },
-                ),
+                    }
+                )
             ) { config ->
                 config.copy(
                     tempPins = if (activeTempPin) {
@@ -15455,8 +15455,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             correctionButton(
                 getString(
                     if (isDemoted) R.string.dikciz_undemote_app
-                    else R.string.dikciz_demote_app,
-                ),
+                    else R.string.dikciz_demote_app
+                )
             ) { config ->
                 config.copy(
                     demotions = if (isDemoted) {
@@ -15471,8 +15471,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             correctionButton(
                 getString(
                     if (isDontLearn) R.string.dikciz_learn_app
-                    else R.string.dikciz_dont_learn_app,
-                ),
+                    else R.string.dikciz_dont_learn_app
+                )
             ) { config ->
                 config.copy(
                     dontLearn = if (isDontLearn) {
