@@ -448,7 +448,6 @@ internal class DikcizMcpControlPlane(
         val params = message.requireObject(KEY_PARAMS)
         val stop = normalizeToolName(params.getString(KEY_NAME)) == TOOL_SHELL_STREAM_STOP
         val rawArguments = params.optJSONObject(KEY_ARGUMENTS) ?: JSONObject()
-        val slimAck = rawArguments.optBoolean(DikcizSlimAck.KEY_ACK)
         rawArguments.remove(DikcizSlimAck.KEY_ACK)
         val sessionID = request.headers[HEADER_MCP_SESSION_ID]
         val owner = if (sessionID != null) MCP_STREAM_OWNER_PREFIX + sessionID
@@ -620,6 +619,8 @@ internal class DikcizMcpControlPlane(
         val commandType = TOOL_COMMANDS[toolName]
             ?: throw McpHttpException(HTTP_STATUS_BAD_REQUEST, REASON_UNKNOWN_TOOL, MESSAGE_UNKNOWN_TOOL)
         val rawArguments = params.optJSONObject(KEY_ARGUMENTS) ?: JSONObject()
+        val slimAck = rawArguments.optBoolean(DikcizSlimAck.KEY_ACK)
+        rawArguments.remove(DikcizSlimAck.KEY_ACK)
         try {
             if (rawArguments.has(DikcizAutomationControlPlane.KEY_TYPE) ||
                 rawArguments.has(DikcizAutomationControlPlane.KEY_REQUEST_ID)
