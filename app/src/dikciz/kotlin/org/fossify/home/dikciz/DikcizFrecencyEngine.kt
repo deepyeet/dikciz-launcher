@@ -42,6 +42,9 @@ internal enum class DikcizLaunchSource(val persistedValue: String, val trainingW
     // Tapped the frecency dock: the model suggested it, so
     // training on it at full weight is a feedback loop.
     Dock("dock", 0.5),
+    // Tapped a next-app suggestion (0.55.0): same feedback-loop
+    // guard as the dock. Older builds skip these log rows.
+    Suggestion("suggestion", 0.5),
     // Deep link / shortcut / provider result.
     Shortcut("shortcut", 0.7),
     // Notification tap: the app summoned the user, not the
@@ -669,6 +672,8 @@ internal object DikcizDockStabilityState {
         val order: List<String> = emptyList(),
         val epochDay: Long = -1,
         val churnSpent: Int = 0,
+        /** Incumbent dock variable-slot package (0.55.0). */
+        val variablePackage: String? = null,
     )
 
     fun read(context: Context): State = synchronized(lock) {
@@ -682,6 +687,11 @@ internal object DikcizDockStabilityState {
                     .filter { DikcizFrecencyCodec.isValidPackage(it) },
                 epochDay = document.optLong("epochDay", -1),
                 churnSpent = document.optInt("churnSpent", 0),
+                variablePackage = document
+                    .optString("variablePackage")
+                    .takeIf {
+                        DikcizFrecencyCodec.isValidPackage(it)
+                    },
             )
         }.getOrElse { State() }
     }
@@ -695,6 +705,11 @@ internal object DikcizDockStabilityState {
                     .put("order", JSONArray(state.order))
                     .put("epochDay", state.epochDay)
                     .put("churnSpent", state.churnSpent)
+                    .apply {
+                        state.variablePackage?.let {
+                            put("variablePackage", it)
+                        }
+                    }
                     .toString()
                 temporary.writeText(text)
                 if (!temporary.renameTo(file)) {

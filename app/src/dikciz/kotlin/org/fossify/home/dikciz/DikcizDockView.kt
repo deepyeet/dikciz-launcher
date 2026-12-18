@@ -47,6 +47,12 @@ internal class DikcizDockView @JvmOverloads constructor(
         val semanticID: String,
         val onSelected: () -> Unit,
         val onLongPressed: () -> Unit,
+        /**
+         * The one variable prediction slot (0.55.0): marked
+         * "Suggested" so its identity is never mistaken for a
+         * stable anchor, whatever the label setting.
+         */
+        val isVariable: Boolean = false,
     )
 
     /** Cells parallel to the last [setEntries] call, for semantic registration. */
@@ -150,7 +156,14 @@ internal class DikcizDockView @JvmOverloads constructor(
                 background = context.getDrawable(
                     R.drawable.dikciz_drawer_row,
                 )
-                contentDescription = entry.label
+                contentDescription = if (entry.isVariable) {
+                    context.getString(
+                        R.string.dikciz_dock_variable_entry_description,
+                        entry.label,
+                    )
+                } else {
+                    entry.label
+                }
                 ViewCompat.setStateDescription(
                     this,
                     context.getString(R.string.dikciz_dock_entry_state),
@@ -179,6 +192,26 @@ internal class DikcizDockView @JvmOverloads constructor(
                 },
                 LinearLayout.LayoutParams(iconSize, iconSize),
             )
+            if (entry.isVariable && !dockShowLabels) {
+                cell.addView(
+                    TextView(context).apply {
+                        text = context.getString(
+                            R.string.dikciz_suggestion_entry_state,
+                        )
+                        textSize = VARIABLE_TEXT_SP
+                        setTextColor(Color.WHITE)
+                        gravity = Gravity.CENTER
+                        maxLines = 1
+                        setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                        importantForAccessibility =
+                            View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    },
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    ),
+                )
+            }
             if (dockShowLabels) {
                 cell.addView(
                     TextView(context).apply {
@@ -212,7 +245,8 @@ internal class DikcizDockView @JvmOverloads constructor(
     private fun renderIdentity(entry: Entry): DikcizDockRenderIdentity =
         DikcizDockRenderIdentity(
             key = entry.key,
-            label = entry.label,
+            label = entry.label +
+                if (entry.isVariable) "\u0000variable" else "",
             semanticID = entry.semanticID,
             // Icon drawables are fresh wrappers around the cached
             // bitmap; the bitmap instance is the render identity.
@@ -229,6 +263,7 @@ internal class DikcizDockView @JvmOverloads constructor(
         private const val NO_SIZE = 0
         private const val MINIMUM_BUTTON_WIDTH_DP = 52
         private const val LABEL_TEXT_SP = 11f
+        private const val VARIABLE_TEXT_SP = 9f
 
         /** Frequent-apps grid icon edge; the dock matches it. */
         const val GRID_ICON_DP = 48

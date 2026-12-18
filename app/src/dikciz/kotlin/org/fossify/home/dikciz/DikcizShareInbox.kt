@@ -72,6 +72,13 @@ internal object DikcizShareInbox {
         val text: String?,
         val streams: List<StreamItem>,
         val state: String = "pending",
+        /**
+         * Sender package when Android reported a referrer
+         * (0.55.0 share pair ranking). Internal only: never
+         * serialized to MCP/share JSON, where it would name
+         * the sending app to bridge actors.
+         */
+        val sourcePackage: String? = null,
     ) {
         val totalBytes: Long get() = streams.sumOf { it.bytes }
         fun expired(now: Long): Boolean = now - receivedAt > TTL_MILLISECONDS
@@ -248,6 +255,11 @@ internal object DikcizShareInbox {
                     text = entry.optString("text").ifEmpty { null },
                     streams = streams,
                     state = entry.optString("state", "pending"),
+                    sourcePackage = entry
+                        .optString("sourcePackage")
+                        .takeIf {
+                            DikcizFrecencyCodec.isValidPackage(it)
+                        },
                 ).takeIf { it.id.isNotEmpty() }
             }
         } catch (_: Exception) {
@@ -269,6 +281,11 @@ internal object DikcizShareInbox {
                     .put("subject", item.subject ?: "")
                     .put("text", item.text ?: "")
                     .put("state", item.state)
+                    .apply {
+                        item.sourcePackage?.let {
+                            put("sourcePackage", it)
+                        }
+                    }
                     .put(
                         "streams",
                         JSONArray(item.streams.map { stream ->
@@ -342,6 +359,7 @@ internal object DikcizShareInbox {
         text: String?,
         streams: List<Pair<Uri, String?>>,
         now: Long = System.currentTimeMillis(),
+        sourcePackage: String? = null,
     ): Item {
         if (streams.size > MAXIMUM_STREAMS) {
             throw DikcizAutomationRequestException(
@@ -441,6 +459,9 @@ internal object DikcizShareInbox {
                 subject = subject?.take(512),
                 text = text,
                 streams = stored,
+                sourcePackage = sourcePackage?.takeIf {
+                    DikcizFrecencyCodec.isValidPackage(it)
+                },
             )
             try {
                 saveLocked(context, existing + item)

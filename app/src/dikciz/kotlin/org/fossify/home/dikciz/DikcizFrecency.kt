@@ -112,6 +112,16 @@ internal data class DikcizFrecencyConfiguration(
     val hysteresisMargin: Double? = null,
     /** Explicit daily churn budget; null derives from [preset]. */
     val churnBudgetPerDay: Int? = null,
+    /**
+     * Next-app suggestion strip (home + drawer zero-query,
+     * 0.55.0). Additive and confidence-gated; never auto-launch.
+     */
+    val suggestionsEnabled: Boolean = true,
+    /**
+     * Dock pinned anchors + one variable prediction slot with
+     * mis-tap guard (0.55.0, frecency dock mode only).
+     */
+    val dockVariableSlotEnabled: Boolean = true,
 ) {
     val hiddenPackages: Set<String> get() = hidden.toSet()
     val excludedPackages: Set<String> get() = exclusions.toSet()
@@ -700,6 +710,8 @@ internal object DikcizFrecencyCodec {
     private const val ALIASES_KEY = "aliases"
     private const val HYSTERESIS_KEY = "hysteresisMargin"
     private const val CHURN_KEY = "churnBudgetPerDay"
+    private const val SUGGESTIONS_KEY = "suggestionsEnabled"
+    private const val DOCK_VARIABLE_SLOT_KEY = "dockVariableSlotEnabled"
     private const val VERSION = 1
     private const val MAXIMUM_PACKAGE_CHARACTERS = 256
     private const val MAXIMUM_COMPONENT_CHARACTERS = 512
@@ -708,6 +720,7 @@ internal object DikcizFrecencyCodec {
         PINS_KEY, BOOSTS_KEY, EXCLUSIONS_KEY, HIDDEN_KEY,
         PRESET_KEY, TEMP_PINS_KEY, DEMOTIONS_KEY, DONT_LEARN_KEY,
         ALIASES_KEY, HYSTERESIS_KEY, CHURN_KEY,
+        SUGGESTIONS_KEY, DOCK_VARIABLE_SLOT_KEY,
     )
     private val WEIGHT_KEYS = setOf(
         "frequency", "recency", "foreground", "search", "notification",
@@ -779,6 +792,14 @@ internal object DikcizFrecencyCodec {
             ),
             churnBudgetPerDay = optionalNullableInt(
                 document, CHURN_KEY, context,
+            ),
+            suggestionsEnabled = optionalBoolean(
+                document, SUGGESTIONS_KEY, context,
+                defaults.suggestionsEnabled,
+            ),
+            dockVariableSlotEnabled = optionalBoolean(
+                document, DOCK_VARIABLE_SLOT_KEY, context,
+                defaults.dockVariableSlotEnabled,
             ),
         )
         validate(configuration, context)
@@ -881,6 +902,14 @@ internal object DikcizFrecencyCodec {
             } else {
                 current.churnBudgetPerDay
             },
+            suggestionsEnabled = optionalBoolean(
+                patch, SUGGESTIONS_KEY, context,
+                current.suggestionsEnabled,
+            ),
+            dockVariableSlotEnabled = optionalBoolean(
+                patch, DOCK_VARIABLE_SLOT_KEY, context,
+                current.dockVariableSlotEnabled,
+            ),
         )
         validate(updated, context)
         return updated
@@ -1104,6 +1133,12 @@ internal object DikcizFrecencyCodec {
             }
             hysteresisMargin?.let { put(HYSTERESIS_KEY, it) }
             churnBudgetPerDay?.let { put(CHURN_KEY, it) }
+            if (!suggestionsEnabled) {
+                put(SUGGESTIONS_KEY, false)
+            }
+            if (!dockVariableSlotEnabled) {
+                put(DOCK_VARIABLE_SLOT_KEY, false)
+            }
         }
 
     private fun parseWeights(
@@ -1232,6 +1267,17 @@ internal object DikcizFrecencyCodec {
             aliases[alias] = value
         }
         return aliases
+    }
+
+    private fun optionalBoolean(
+        document: JSONObject,
+        key: String,
+        context: String,
+        defaultValue: Boolean,
+    ): Boolean {
+        if (!document.has(key)) return defaultValue
+        return document.opt(key) as? Boolean
+            ?: throw HomeConfigException("$context.$key must be a boolean")
     }
 
     private fun optionalNullableNumber(

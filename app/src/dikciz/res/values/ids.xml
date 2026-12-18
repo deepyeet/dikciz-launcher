@@ -4,4 +4,6 @@
     <item name="dikciz_button_role" type="id" />
     <!-- View tag: dialog tree styling keeps this button's own background. -->
     <item name="dikciz_preserve_background" type="id" />
+    <!-- Drawer zero-query suggestion row; usage-ordered like the dock. -->
+    <item name="dikciz_drawer_suggestions" type="id" />
 </resources>

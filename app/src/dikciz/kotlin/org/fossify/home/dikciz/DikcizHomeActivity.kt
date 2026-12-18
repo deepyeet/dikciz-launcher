@@ -152,6 +152,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private lateinit var appDrawer: DikcizAppDrawerView
     private lateinit var bottomChromeRow: LinearLayout
     private lateinit var dockView: DikcizDockView
+    private lateinit var suggestionStrip: DikcizSuggestionStripView
     private lateinit var horizontalPageIndicator: DikcizPageIndicatorView
     private lateinit var launcherContent: LinearLayout
     private lateinit var pageArea: FrameLayout
@@ -375,6 +376,21 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private var renderedChromeShortcuts: List<DikcizChromeShortcut>? = null
     private val registeredChromeSemanticIDs = mutableSetOf<String>()
     private val registeredDockSemanticIDs = mutableSetOf<String>()
+    private val registeredSuggestionSemanticIDs = mutableSetOf<String>()
+    private val registeredDrawerSuggestionSemanticIDs =
+        mutableSetOf<String>()
+    /** Incumbent dock variable-slot package + when it last changed. */
+    private var dockVariablePackage: String? = null
+    private var dockVariableChangedAtMilliseconds = 0L
+    /**
+     * Last computed frecency scores/pins (dock refresh, drawer
+     * open). Group-dialog ordering reads this cache instead of
+     * scanning usage on the main thread at tap time.
+     */
+    @Volatile
+    private var lastFrecencyScores: Map<String, Double> = emptyMap()
+    @Volatile
+    private var lastFrecencyPins: Map<String, Int> = emptyMap()
     private var horizontalIndicatorEligible = false
     private var verticalIndicatorEligible = false
     private val hidePageIndicatorsRunnable = Runnable { hidePageIndicators() }
@@ -2479,6 +2495,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizControlPlaneService.stop(this)
         }
         DikcizAccessibilityAutomation.publishDockBounds(null)
+        DikcizAccessibilityAutomation.publishSuggestionBounds(emptyList())
         super.onDestroy()
     }
 
@@ -2584,6 +2601,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         dockView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             publishDockBounds()
         }
+        suggestionStrip = findViewById(R.id.dikciz_suggestions)
+        suggestionStrip.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            publishSuggestionBounds()
+        }
         horizontalPageIndicator = findViewById(R.id.dikciz_horizontal_page_indicator)
         launcherContent = findViewById(R.id.dikciz_launcher_content)
         launcherWallpaper = findViewById(R.id.dikciz_launcher_wallpaper)
@@ -2612,6 +2633,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         launcherControl = findViewById(R.id.dikciz_launcher_control)
         appDrawer.iconProvider = { component, sizePixels ->
             appIconCache.icon(component, sizePixels)
+        }
+        appDrawer.suggestionStrip.addOnLayoutChangeListener {
+                _, _, _, _, _, _, _, _, _ ->
+            publishSuggestionBounds()
         }
         bindAppDrawer()
         pageScrollView.setOnTouchListener { view, event ->
@@ -6626,8 +6651,23 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // showing them here leaked them to snapshot/screenshot
         // actors and contradicted the preview count.
         val hidden = hiddenPackages()
-        val applications = tile.applications.filter {
+        val visibleMembers = tile.applications.filter {
             it.component.packageName !in hidden
+        }
+        // Group internal order (0.55.0): pins, then frecency,
+        // then label, from the cached scores. No cache yet
+        // keeps configured order. The tile preview keeps
+        // configured order (spatial face of the group).
+        val applications = if (lastFrecencyScores.isEmpty()) {
+            visibleMembers
+        } else {
+            DikcizGroupOrdering.orderMembers(
+                visibleMembers,
+                packageName = { it.component.packageName },
+                label = { it.label },
+                scores = lastFrecencyScores,
+                pinIndexByPackage = lastFrecencyPins,
+            )
         }
         val visibleArea = Rect().also(pageCanvasHost::getWindowVisibleDisplayFrame)
         val margin = densityPixels(APP_GROUP_PANEL_MARGIN_DP)
@@ -7663,7 +7703,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // unless the actor holds usage authority, so snapshot/find/tap
         // results never hand ordered recents to a snapshot-only holder.
         // The owner's accessibility label on the view itself is untouched.
-        val redactDockLabel = semanticID.startsWith("$SEMANTIC_DOCK:") &&
+        val redactDockLabel = (semanticID.startsWith("$SEMANTIC_DOCK:") ||
+            semanticID.startsWith(SEMANTIC_SUGGESTION_PREFIX) ||
+            semanticID.startsWith(SEMANTIC_DRAWER_SUGGESTION_PREFIX)) &&
             !actorMayReadUsage()
         val redactCard = DikcizAgentCards.isCardSemanticId(semanticID) &&
             !actorMayReadAgentCard(semanticID)
@@ -9873,6 +9915,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 org.json.JSONArray(configuration.dontLearn),
             )
             .put("aliases", JSONObject(configuration.aliases))
+            .put("suggestionsEnabled", configuration.suggestionsEnabled)
+            .put(
+                "dockVariableSlotEnabled",
+                configuration.dockVariableSlotEnabled,
+            )
             .put("usageAvailable", usageAccessGranted())
             .put("signals", JSONObject()
                 .put("launch", usageAccessGranted())
@@ -9926,9 +9973,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 "launcher.frecency is preserved but ignored by builds " +
                     "before 0.43.0; hidden apps reappear in their drawer. " +
                     "0.54 fields (preset/tempPins/demotions/dontLearn/" +
-                    "aliases/hysteresis/churn/burst weight) are omitted " +
-                    "when default/empty; once set, 0.43-0.53 builds " +
-                    "reject the frecency document.",
+                    "aliases/hysteresis/churn/burst weight) and 0.55 " +
+                    "fields (suggestionsEnabled/" +
+                    "dockVariableSlotEnabled) are omitted when " +
+                    "default/empty; once set, older builds reject " +
+                    "the frecency document.",
             )
     }
 
@@ -10114,8 +10163,109 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     },
             ).toJson()
         }.getOrElse { JSONObject().put("evaluated", 0) }
+        // Predictive aggregates (0.55.0): the suggestions the
+        // strip would show now, group order by aggregate
+        // frecency, and the dock variable-slot incumbent.
+        // Same authority/coarsening as the breakdown; hidden,
+        // excluded and dont-learn never appear as suggestions.
+        val explainScores = ranked.associate {
+            it.packageName to it.score
+        }
+        val explainBlocked = configuration.hiddenPackages +
+            configuration.excludedPackages +
+            configuration.dontLearnPackages + packageName
+        val explainEvents = runCatching {
+            DikcizLaunchEventLog.read(applicationContext)
+                .filter { it.packageName !in explainBlocked }
+        }.getOrElse { emptyList() }
+        val explainSuggestions = if (
+            configuration.suggestionsEnabled
+        ) {
+            DikcizSuggestions.rank(
+                events = explainEvents,
+                scores = explainScores,
+                labels = ranked.associate {
+                    it.packageName to it.label
+                },
+                previousPackage =
+                    explainEvents.lastOrNull()?.packageName,
+                blocked = explainBlocked,
+                nowMilliseconds = explainNow,
+                explorationCandidates = explainScores.entries
+                    .filter { (packageName, score) ->
+                        packageName !in explainBlocked &&
+                            score > 0.0 && score < 1.0
+                    }
+                    .map { it.key },
+            )
+        } else {
+            emptyList()
+        }
+        val suggestionsJson = JSONArray()
+        explainSuggestions.forEach { suggestion ->
+            suggestionsJson.put(JSONObject()
+                .put("packageName", suggestion.packageName)
+                .put(
+                    "kind",
+                    suggestion.kind.name.lowercase(),
+                )
+                .put("why", suggestion.why)
+                .put(
+                    "confidence",
+                    if (coarsen) {
+                        DikcizFrecencyScoring.coarsenScore(
+                            suggestion.confidence,
+                        )
+                    } else {
+                        suggestion.confidence
+                    },
+                ))
+        }
+        val groupRanks = DikcizGroupOrdering.rankGroups(
+            homeConfiguration?.pages.orEmpty().flatMap { page ->
+                page.widgets.filterIsInstance<AppGroupHomeWidget>()
+                    .map { widget ->
+                        widget.title to widget.components
+                            .map { it.substringBefore('/') }
+                            .filter {
+                                it !in configuration.hiddenPackages
+                            }
+                    }
+            },
+            explainScores,
+        )
+        val groupsJson = JSONArray()
+        groupRanks.forEach { group ->
+            groupsJson.put(JSONObject()
+                .put("title", group.title)
+                .put("memberCount", group.memberCount)
+                .put(
+                    "aggregateScore",
+                    if (coarsen) {
+                        DikcizFrecencyScoring.coarsenScore(
+                            group.aggregateScore,
+                        )
+                    } else {
+                        group.aggregateScore
+                    },
+                )
+                .put(
+                    "topPackage",
+                    group.topPackage ?: JSONObject.NULL,
+                ))
+        }
+        val dockVariable = runCatching {
+            DikcizDockStabilityState.read(applicationContext)
+                .variablePackage
+        }.getOrNull()?.takeIf { it !in explainBlocked }
         return JSONObject()
             .put(KEY_APPS, entries)
+            .put("suggestions", suggestionsJson)
+            .put("groups", groupsJson)
+            .put(
+                "dockVariableSlot",
+                dockVariable ?: JSONObject.NULL,
+            )
             .put(KEY_ENTRY_COUNT, ranked.size)
             .put(DikcizAutomationControlPlane.KEY_OFFSET, offset)
             .put(DikcizAutomationControlPlane.KEY_LIMIT, limit)
@@ -12006,7 +12156,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // usage authority required, matching snapshot redaction. Tap
         // stays allowed; launching reveals the foreground app as the
         // accepted consequence of tap authority.
-        if (semanticID.startsWith("$SEMANTIC_DOCK:") && !actorMayReadUsage()) {
+        if ((semanticID.startsWith("$SEMANTIC_DOCK:") ||
+                semanticID.startsWith(SEMANTIC_SUGGESTION_PREFIX) ||
+                semanticID.startsWith(
+                    SEMANTIC_DRAWER_SUGGESTION_PREFIX,
+                )) && !actorMayReadUsage()
+        ) {
             throw DikcizAutomationRequestException(
                 DikcizActorPipeline.ERROR_DENIED,
                 "Dock long-press requires usage authority",
@@ -14166,6 +14321,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             registerAutomationView(drawerAppActionsSemanticID(application), actionsButton)
         }
         appDrawer.onResultsRendered = { resultCount ->
+            registerDrawerSuggestionAutomationViews()
             // The list recycles, so only rows it has actually bound may claim a semantic
             // node. Drop the previous result's rows here and let the adapter re-register
             // whatever the new result binds.
@@ -14416,31 +14572,210 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     /**
+     * Suggestion strip bounds for screenshot masking + gesture
+     * gating, mirroring [publishDockBounds]. Both strips (home
+     * and drawer zero-query) publish; hidden/empty publish
+     * nothing. The drawer strip's layout listener is the drawer
+     * open/close + query path, which calls this directly.
+     */
+    private fun publishSuggestionBounds() {
+        val bounds = mutableListOf<Rect>()
+        fun collect(strip: DikcizSuggestionStripView) {
+            if (strip.entries.isEmpty() ||
+                strip.visibility != View.VISIBLE ||
+                strip.width <= 0 || strip.height <= 0
+            ) {
+                return
+            }
+            val location = IntArray(2)
+            strip.getLocationOnScreen(location)
+            bounds += Rect(
+                location[0], location[1],
+                location[0] + strip.width,
+                location[1] + strip.height,
+            )
+        }
+        if (::suggestionStrip.isInitialized) collect(suggestionStrip)
+        if (::appDrawer.isInitialized) {
+            collect(appDrawer.suggestionStrip)
+        }
+        DikcizAccessibilityAutomation.publishSuggestionBounds(bounds)
+    }
+
+    private fun registerSuggestionAutomationViews() {
+        registeredSuggestionSemanticIDs.forEach(automationViews::remove)
+        registeredSuggestionSemanticIDs.clear()
+        publishSuggestionBounds()
+        if (!::suggestionStrip.isInitialized ||
+            suggestionStrip.entries.isEmpty()
+        ) {
+            return
+        }
+        registerAutomationView(SEMANTIC_SUGGESTIONS, suggestionStrip)
+        registeredSuggestionSemanticIDs += SEMANTIC_SUGGESTIONS
+        suggestionStrip.entries.forEachIndexed { index, entry ->
+            val button = suggestionStrip.buttons.getOrNull(index)
+                ?: return@forEachIndexed
+            registerAutomationView(entry.semanticID, button)
+            registeredSuggestionSemanticIDs += entry.semanticID
+        }
+    }
+
+    private fun registerDrawerSuggestionAutomationViews() {
+        registeredDrawerSuggestionSemanticIDs
+            .forEach(automationViews::remove)
+        registeredDrawerSuggestionSemanticIDs.clear()
+        publishSuggestionBounds()
+        if (!::appDrawer.isInitialized || !appDrawer.isOpen ||
+            appDrawer.currentQuery.isNotBlank() ||
+            appDrawer.suggestionStrip.entries.isEmpty()
+        ) {
+            return
+        }
+        registerAutomationView(
+            SEMANTIC_DRAWER_SUGGESTIONS, appDrawer.suggestionStrip,
+        )
+        registeredDrawerSuggestionSemanticIDs +=
+            SEMANTIC_DRAWER_SUGGESTIONS
+        appDrawer.suggestionStrip.entries
+            .forEachIndexed { index, entry ->
+                val button = appDrawer.suggestionStrip.buttons
+                    .getOrNull(index) ?: return@forEachIndexed
+                registerAutomationView(entry.semanticID, button)
+                registeredDrawerSuggestionSemanticIDs += entry.semanticID
+            }
+    }
+
+    /**
+     * Build suggestion strip entries from frecency scores.
+     * Blocked (hidden/excluded/dont-learn/self) never appears;
+     * exploration candidates are low-but-nonzero scores, never
+     * pinned. Runs on the dock executor (event-log read).
+     */
+    private fun buildSuggestionEntries(
+        scores: Map<String, Double>,
+        applications: List<DikcizLaunchableApp>,
+        frecency: DikcizFrecencyConfiguration,
+        drawer: Boolean,
+    ): List<DikcizSuggestionStripView.Entry> {
+        if (!frecency.suggestionsEnabled) return emptyList()
+        val blocked = frecency.hiddenPackages +
+            frecency.excludedPackages + frecency.dontLearnPackages +
+            packageName
+        val events = DikcizLaunchEventLog.read(applicationContext)
+            .filter { it.packageName !in blocked }
+        val labels = applications.associate {
+            it.component.packageName to it.label
+        }
+        val pinnedPackages = frecency.pins
+            .map { it.substringBefore('/') }.toSet()
+        val explorationCandidates = scores.entries
+            .filter { (packageName, score) ->
+                packageName !in blocked &&
+                    packageName !in pinnedPackages &&
+                    score > 0.0 && score < 1.0
+            }
+            .map { it.key }
+        val suggestions = DikcizSuggestions.rank(
+            events = events,
+            scores = scores,
+            labels = labels,
+            previousPackage = events.lastOrNull()?.packageName,
+            blocked = blocked,
+            nowMilliseconds = System.currentTimeMillis(),
+            explorationCandidates = explorationCandidates,
+        )
+        return suggestions.mapIndexedNotNull { index, suggestion ->
+            suggestionEntry(suggestion, index, drawer)
+        }
+    }
+
+    private fun suggestionEntry(
+        suggestion: DikcizSuggestion,
+        index: Int,
+        drawer: Boolean,
+    ): DikcizSuggestionStripView.Entry? {
+        val launchIntent = packageManager
+            .getLaunchIntentForPackage(suggestion.packageName)
+            ?: return null
+        val component = launchIntent.component ?: return null
+        val label = activityLabel(component) ?: return null
+        val application = DikcizLaunchableApp(
+            label = label, component = component,
+        )
+        return DikcizSuggestionStripView.Entry(
+            key = component.flattenToString(),
+            label = label,
+            why = suggestion.why,
+            icon = appIconCache.icon(
+                component, densityPixels(SUGGESTION_ICON_SIZE_DP),
+            ) ?: appIconCache.packageIcon(
+                suggestion.packageName,
+                densityPixels(SUGGESTION_ICON_SIZE_DP),
+            ),
+            semanticID = if (drawer) {
+                dikcizDrawerSuggestionSemanticID(index)
+            } else {
+                dikcizSuggestionSemanticID(index)
+            },
+            onSelected = {
+                if (drawer) closeAppDrawer()
+                launchExplicitComponent(
+                    component, DikcizLaunchSource.Suggestion,
+                    rankShown = index,
+                )
+            },
+            onLongPressed = { showAppDrawerActions(application) },
+            isVariable = isVariable,
+        )
+    }
+
+    /**
      * Refreshes the native dock row from usage access on a worker thread.
      * Static mode and safe mode hide the row; missing usage access hides it
      * too rather than leaving an empty band. Usage samples stay in this
      * first-party path and are never exposed to placed widgets.
      */
+    private data class DockRefreshResult(
+        val entries: List<DikcizDockView.Entry>,
+        val usageAvailable: Boolean,
+        val suggestionEntries: List<DikcizSuggestionStripView.Entry>,
+        val variablePackage: String?,
+    )
+
     private fun refreshDock() {
         val configuration = homeConfiguration ?: return
         // Effective dock: profile over chrome.
         val chrome = DikcizProfiles.effectiveChrome(configuration)
         dockView.dockHeightDp = chrome.dockHeightDp
         dockView.dockShowLabels = chrome.dockShowLabels
-        if (isSafeMode || chrome.dockMode == DikcizDockMode.Static) {
+        val suggestionsEnabled =
+            configuration.frecency.suggestionsEnabled
+        if (isSafeMode ||
+            (chrome.dockMode == DikcizDockMode.Static &&
+                !suggestionsEnabled)
+        ) {
             dockRefreshGeneration += 1
             dockRefreshPending = false
             if (dockView.entries.isNotEmpty()) {
                 dockView.setEntries(emptyList())
                 registerDockAutomationViews()
             }
+            if (::suggestionStrip.isInitialized &&
+                suggestionStrip.entries.isNotEmpty()
+            ) {
+                suggestionStrip.setEntries(emptyList())
+                registerSuggestionAutomationViews()
+            }
+            dockVariablePackage = null
             return
         }
         // Coalesce: home return, package changes and configuration
         // reloads all request a refresh, and each one is a usage-event
         // scan. One scan in flight plus at most one queued re-run (with
         // the then-current configuration) replaces a queue of scans
-        // whose results are all discarded but the last.
+        // whose results are all discarded but the last. The
+        // suggestion strip rides the same scan.
         if (dockRefreshInFlight) {
             dockRefreshPending = true
             return
@@ -14470,13 +14805,30 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     generation == dockRefreshGeneration
                 ) {
                     runCatching {
-                        dockView.setEntries(result.first)
+                        // Mis-tap guard clock: identity change of
+                        // the variable slot starts the cooldown.
+                        if (result.variablePackage !=
+                            dockVariablePackage
+                        ) {
+                            dockVariablePackage =
+                                result.variablePackage
+                            dockVariableChangedAtMilliseconds =
+                                System.currentTimeMillis()
+                        }
+                        dockView.setEntries(result.entries)
                         registerDockAutomationViews()
+                        if (::suggestionStrip.isInitialized) {
+                            suggestionStrip.setEntries(
+                                result.suggestionEntries,
+                            )
+                            registerSuggestionAutomationViews()
+                        }
                         dikcizLogger.debug(
                             EVENT_DOCK_REFRESHED,
                             mapOf(
-                                FIELD_ENTRY_COUNT to result.first.size,
-                                FIELD_USAGE_AVAILABLE to result.second,
+                                FIELD_ENTRY_COUNT to result.entries.size,
+                                FIELD_USAGE_AVAILABLE to
+                                    result.usageAvailable,
                             ),
                         )
                         publishAutomationUIRendered()
@@ -14491,32 +14843,73 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun dockRefreshResult(
         chrome: DikcizChromeConfiguration,
-    ): Pair<List<DikcizDockView.Entry>, Boolean> {
-        val frecency = homeConfiguration?.frecency ?: DikcizFrecencyConfiguration()
-        // Hidden and excluded packages never reach the dock, in
-        // either dynamic mode. Frecency mode ranks with the T3 model
-        // (configured weights/half-life/window, pins first); recents
-        // keeps true last-foreground order over the same exclusions.
-        val blocked = frecency.hiddenPackages + frecency.excludedPackages +
-            packageName
-        val rankedPackages: List<String>
-        val usageAvailable: Boolean
-        if (chrome.dockMode == DikcizDockMode.Frecency) {
-            val applications = launchableApps().filter {
-                it.component.packageName !in blocked
-            }
-            val (breakdowns, detailed) = frecencyBreakdowns(frecency, applications)
+    ): DockRefreshResult {
+        val frecency = homeConfiguration?.frecency
+            ?: DikcizFrecencyConfiguration()
+        // Hidden and excluded packages never reach the dock or
+        // the suggestion strip, in either dynamic mode.
+        val blocked = frecency.hiddenPackages +
+            frecency.excludedPackages + packageName
+        val applications = launchableApps().filter {
+            it.component.packageName !in blocked
+        }
+        // One breakdown scan feeds dock ranking, suggestions
+        // and the group-order cache whenever either surface
+        // needs scores.
+        val needsScores = chrome.dockMode ==
+            DikcizDockMode.Frecency || frecency.suggestionsEnabled
+        val breakdowns: List<DikcizFrecencyBreakdown>
+        var usageAvailable = false
+        if (needsScores) {
+            val (ranked, detailed) = frecencyBreakdowns(
+                frecency, applications,
+            )
+            breakdowns = ranked
             usageAvailable = detailed.available
+            lastFrecencyScores = breakdowns.associate {
+                it.packageName to it.score
+            }
+            lastFrecencyPins = breakdowns.mapNotNull { breakdown ->
+                val index = breakdown.pinIndex
+                    ?: breakdown.tempPinIndex?.let {
+                        DikcizFrecencyConfiguration.MAXIMUM_PINS + it
+                    }
+                index?.let { breakdown.packageName to it }
+            }.toMap()
+        } else {
+            breakdowns = emptyList()
+        }
+        val suggestionEntries = if (frecency.suggestionsEnabled) {
+            runCatching {
+                buildSuggestionEntries(
+                    lastFrecencyScores, applications, frecency,
+                    drawer = false,
+                )
+            }.getOrElse { emptyList() }
+        } else {
+            emptyList()
+        }
+        if (chrome.dockMode == DikcizDockMode.Static) {
+            return DockRefreshResult(
+                emptyList(), usageAvailable, suggestionEntries, null,
+            )
+        }
+        val rankedPackages: List<String>
+        var variablePackage: String? = null
+        if (chrome.dockMode == DikcizDockMode.Frecency) {
             // Pins render without usage; non-pins need a positive
             // score (score floor). See dockPackages.
             val dockRanked = DikcizFrecencyScoring.dockPackages(
-                breakdowns, detailed.available,
+                breakdowns, usageAvailable,
             )
-            // Stability engine (item 2): hysteresis margin +
-            // per-day churn budget over the visible order.
-            // Pins/temp-pins exempt. State is private derived
-            // data; a failed read degrades to plain ranking.
-            rankedPackages = runCatching {
+            // Stability engine: hysteresis margin + per-day
+            // churn budget over the visible order. Pins and
+            // temp-pins exempt. Then pinned anchors hold fixed
+            // leading slots and exactly the last slot may vary
+            // with prediction (0.55.0). State is private
+            // derived data; a failed read degrades to plain
+            // ranking with no variable slot.
+            val planned = runCatching {
                 val state = DikcizDockStabilityState.read(
                     applicationContext,
                 )
@@ -14533,26 +14926,56 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 val pinnedPackages = breakdowns
                     .filter { it.pinned || it.tempPinned }
                     .map { it.packageName }.toSet()
+                val scores = breakdowns.associate {
+                    it.packageName to it.score
+                }
                 val stabilized = DikcizStability.stabilize(
                     previousOrder = state.order,
                     ranked = dockRanked,
-                    scores = breakdowns.associate {
-                        it.packageName to it.score
-                    },
+                    scores = scores,
                     pinned = pinnedPackages,
                     margin = frecency.effectiveHysteresisMargin(),
                     churnBudget = budget,
                 )
+                // Anchors: permanent pins in config order.
+                val anchors = breakdowns
+                    .filter { it.pinned }
+                    .sortedBy { it.pinIndex ?: Int.MAX_VALUE }
+                    .map { it.packageName }
+                    .distinct()
+                // Variable candidate: top confident suggestion
+                // (never the exploration pick).
+                val candidate = suggestionEntries.firstOrNull()
+                    ?.key?.substringBefore('/')
+                val plan = DikcizDockVariableSlot.plan(
+                    rankedStable = stabilized.order,
+                    anchors = anchors,
+                    dockCount = chrome.dockCount,
+                    variableCandidate = candidate,
+                    incumbentVariable = state.variablePackage,
+                    scores = scores,
+                    margin = frecency.effectiveHysteresisMargin(),
+                    variableEnabled =
+                        frecency.dockVariableSlotEnabled,
+                )
                 DikcizDockStabilityState.write(
                     applicationContext,
                     DikcizDockStabilityState.State(
-                        order = stabilized.order.take(16),
+                        order = plan.order.take(16),
                         epochDay = today,
                         churnSpent = spent + stabilized.churn,
+                        variablePackage = plan.variablePackage,
                     ),
                 )
-                stabilized.order
-            }.getOrElse { dockRanked }
+                plan
+            }.getOrElse {
+                DikcizDockVariableSlot.Plan(
+                    dockRanked.take(chrome.dockCount), null,
+                    emptyList(),
+                )
+            }
+            rankedPackages = planned.order
+            variablePackage = planned.variablePackage
         } else {
             val usage = DikcizAppUsage.dockSamples(applicationContext)
             usageAvailable = usage.available
@@ -14564,7 +14987,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     // filtered while building entries, and filtering
                     // after taking dockCount left slots empty even when
                     // more eligible apps existed.
-                    count = chrome.dockCount + MAXIMUM_DOCK_CANDIDATE_OVERSCAN,
+                    count = chrome.dockCount +
+                        MAXIMUM_DOCK_CANDIDATE_OVERSCAN,
                     nowMilliseconds = System.currentTimeMillis(),
                     excludedPackages = blocked,
                 ).map { it.packageName }
@@ -14578,21 +15002,60 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     dockEntry(
                         packageName, chrome.dockHeightDp,
                         chrome.dockShowLabels,
+                        isVariable = packageName == variablePackage,
                     )
                 }.getOrNull()
             }
             .take(chrome.dockCount)
             .mapIndexed { index, entry ->
-                entry.copy(semanticID = dikcizDockSemanticID(index))
+                entry.copy(
+                    semanticID = dikcizDockSemanticID(index),
+                    onSelected = {
+                        // Mis-tap guard: owner finger only;
+                        // deliberate automation taps are not
+                        // the finger this protects.
+                        val actor = DikcizActorContext.current()
+                        val ownerFinger = actor == null ||
+                            actor.effective.kind ==
+                            DikcizActorKind.OwnerUi ||
+                            actor.effective.kind ==
+                            DikcizActorKind.Gesture
+                        val component = ComponentName
+                            .unflattenFromString(entry.key)
+                        if (component != null &&
+                            (!entry.isVariable || !ownerFinger ||
+                                DikcizDockVariableSlot
+                                    .variableTapAccepted(
+                                        dockVariableChangedAtMilliseconds,
+                                        System.currentTimeMillis(),
+                                    ))
+                        ) {
+                            launchExplicitComponent(
+                                component,
+                                DikcizLaunchSource.Dock,
+                                rankShown = index,
+                            )
+                        }
+                    },
+                )
             }
             .toList()
-        return entries to usageAvailable
+        // If entry building dropped the variable package
+        // (unlaunchable), no slot varies.
+        val renderedVariable = entries
+            .firstOrNull { it.isVariable }
+            ?.key?.substringBefore('/')
+        return DockRefreshResult(
+            entries, usageAvailable, suggestionEntries,
+            renderedVariable,
+        )
     }
 
     private fun dockEntry(
         packageName: String,
         dockHeightDp: Int,
         dockShowLabels: Boolean,
+        isVariable: Boolean = false,
     ): DikcizDockView.Entry? {
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName) ?: return null
         val component = launchIntent.component ?: return null
@@ -14700,7 +15163,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 pendingWidgetMove?.isMoveReady == true ||
                 armedWidgetMoveID != null,
             keyguardLocked = keyguard?.isKeyguardLocked == true,
-            startOnDock = ::dockView.isInitialized && contains(dockView),
+            startOnDock = (::dockView.isInitialized &&
+                contains(dockView)) ||
+                (::suggestionStrip.isInitialized &&
+                    contains(suggestionStrip)),
             startOnCards = ::agentCardsContainer.isInitialized &&
                 contains(agentCardsContainer),
             startOnChrome = (::launcherControl.isInitialized &&
@@ -15311,12 +15777,25 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 .getOrElse { emptyMap<String, Double>() to emptyMap() }
             val context = runCatching { searchContextByPackage() }
                 .getOrElse { emptyMap() }
+            // Zero-query predictive row rides the same scan.
+            val drawerSuggestions = runCatching {
+                val configuration = homeConfiguration?.frecency
+                    ?: DikcizFrecencyConfiguration()
+                buildSuggestionEntries(
+                    scores, applications, configuration,
+                    drawer = true,
+                )
+            }.getOrElse { emptyList() }
+            lastFrecencyScores = scores
+            lastFrecencyPins = pins
             mainHandler.post {
                 if (appDrawer.isOpen) {
                     // Setting scores re-applies the current query.
                     appDrawer.frecencyPins = pins
                     appDrawer.contextByPackage = context
                     appDrawer.frecencyScores = scores
+                    appDrawer.suggestionEntries = drawerSuggestions
+                    registerDrawerSuggestionAutomationViews()
                 }
             }
         }
@@ -15343,6 +15822,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             return
         }
         appDrawer.close()
+        registerDrawerSuggestionAutomationViews()
         launcherContent.importantForAccessibility = homeAccessibilityBeforeDrawer
         launcherContent.descendantFocusability = homeFocusBeforeDrawer
         (drawerPreviousFocus ?: launcherControl.buttons.firstOrNull() ?: launcherControl)
@@ -20976,6 +21456,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun launchExplicitComponent(
         component: ComponentName,
         source: DikcizLaunchSource = DikcizLaunchSource.Home,
+        rankShown: Int = -1,
     ): Boolean {
         if (!resolvesActivity(component)) {
             dikcizLogger.warn(
@@ -20996,7 +21477,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 this, component.flattenToString(),
                 DikcizActorContext.current()?.effective?.label ?: "ownerUi:home",
             )
-            recordLaunchEvent(component.packageName, source)
+            recordLaunchEvent(
+                component.packageName, source,
+                rankShown = rankShown,
+            )
             dikcizLogger.info(
                 EVENT_EXPLICIT_APP_LAUNCH_STARTED,
                 mapOf(
@@ -21836,7 +22320,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val SEMANTIC_ASSISTANT = "launcher:assistant"
         const val SEMANTIC_CHROME_APP_PREFIX = "launcher:chrome:app:"
         const val SEMANTIC_DOCK = "launcher:dock"
+        const val SEMANTIC_SUGGESTIONS = "launcher:suggestions"
+        const val SEMANTIC_SUGGESTION_PREFIX = "launcher:suggestion:"
+        const val SEMANTIC_DRAWER_SUGGESTIONS =
+            "launcher:drawerSuggestions"
+        const val SEMANTIC_DRAWER_SUGGESTION_PREFIX =
+            "launcher:drawerSuggestion:"
         const val MAXIMUM_DOCK_CANDIDATE_OVERSCAN = 32
+        const val SUGGESTION_ICON_SIZE_DP = 40
         const val CHROME_GLYPH_SIZE_DP = 16
         const val CHROME_ASSISTANT_GLYPH_SIZE_DP = 20
         const val CHROME_APP_ICON_SIZE_DP = 28

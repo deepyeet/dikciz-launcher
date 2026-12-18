@@ -2300,15 +2300,139 @@ internal object DikcizBridgeCommands {
         }
     }
 
+    /**
+     * Packages whose share habits must not be learned or
+     * surfaced: hidden + dont-learn. Null when config is
+     * unreadable — callers fail closed (no training, no
+     * suggestion) rather than guessing.
+     */
+    internal fun sharePairBlockedPackages(
+        context: Context,
+    ): Set<String>? = runCatching {
+        val frecency = HomeConfigStore(context)
+            .loadOrCreate().frecency
+        frecency.hiddenPackages + frecency.dontLearnPackages
+    }.getOrNull()
+
+    internal fun shareRankingSource(
+        item: DikcizShareInbox.Item,
+    ): String = item.sourcePackage ?: item.source
+
+    internal fun shareContentClass(
+        item: DikcizShareInbox.Item,
+    ): String = DikcizShareRanking.contentClass(
+        mimeType = item.streams.firstOrNull()?.mimeType
+            ?: item.mimeType,
+        text = item.text,
+        hasStreams = item.streams.isNotEmpty(),
+    )
+
+    /**
+     * Rank eligible destinations for one item (0.55.0).
+     * Ordering/suggestion only — never auto-forwards. A
+     * blocked source or unreadable config yields configured
+     * order with no why-labels; blocked target packages keep
+     * their place but earn no pair score.
+     */
+    internal fun rankedShareDestinations(
+        context: Context,
+        item: DikcizShareInbox.Item,
+        destinations: List<DikcizBridges.Destination>,
+    ): List<Pair<DikcizBridges.Destination,
+        DikcizShareRanking.RankedDestination>> =
+        rankedShareDestinations(
+            item, destinations,
+            blocked = sharePairBlockedPackages(context),
+            storedPairs = DikcizSharePairStore.read(context),
+        )
+
+    internal fun rankedShareDestinations(
+        item: DikcizShareInbox.Item,
+        destinations: List<DikcizBridges.Destination>,
+        blocked: Set<String>?,
+        storedPairs: List<DikcizShareRanking.Pair>,
+    ): List<Pair<DikcizBridges.Destination,
+        DikcizShareRanking.RankedDestination>> {
+        val source = shareRankingSource(item)
+        val pairs = if (blocked == null || source in blocked) {
+            emptyList()
+        } else {
+            val blockedTargetIds = destinations
+                .filter {
+                    it.packageName != null &&
+                        it.packageName in blocked
+                }
+                .map { it.id }.toSet()
+            storedPairs.filter { it.targetId !in blockedTargetIds }
+        }
+        val ranked = DikcizShareRanking.rankDestinations(
+            destinationIds = destinations.map { it.id },
+            pairs = pairs,
+            source = source,
+            contentClass = shareContentClass(item),
+            nowMilliseconds = System.currentTimeMillis(),
+        )
+        val byId = destinations.associateBy { it.id }
+        return ranked.mapNotNull { entry ->
+            byId[entry.targetId]?.let { it to entry }
+        }
+    }
+
+    /**
+     * Train share pair ranking from the owner's own share
+     * sheet tap. Auto-forward and MCP/agent forwards never
+     * call this (not owner choice / feedback loop).
+     */
+    internal fun recordSharePairChoice(
+        context: Context,
+        item: DikcizShareInbox.Item,
+        destination: DikcizBridges.Destination,
+    ) {
+        val blocked = sharePairBlockedPackages(context) ?: return
+        val source = shareRankingSource(item)
+        if (source in blocked) return
+        if (destination.packageName != null &&
+            destination.packageName in blocked
+        ) {
+            return
+        }
+        DikcizSharePairStore.record(
+            context, source, shareContentClass(item),
+            destination.id,
+        )
+    }
+
     private fun shareInboxList(context: Context): JSONObject {
         val now = System.currentTimeMillis()
         val items = DikcizShareInbox.items(context)
             .filterNot { it.expired(now) }
+        val destinations = DikcizBridges.state().shareDestinations
+        val blocked = sharePairBlockedPackages(context)
+        val storedPairs = DikcizSharePairStore.read(context)
         return JSONObject()
             .put(
                 "items",
-                JSONArray(items.map {
-                    DikcizShareInbox.toJson(it, includeText = true)
+                JSONArray(items.map { item ->
+                    // Suggestion only: destination id + why,
+                    // never pair counts or the source package.
+                    val eligible = destinations.filter {
+                        !(it.kind == "muse" &&
+                            item.streams.isNotEmpty()) &&
+                            !(it.kind == "note" && item.text == null)
+                    }
+                    val top = rankedShareDestinations(
+                        item, eligible, blocked, storedPairs,
+                    ).firstOrNull()
+                    DikcizShareInbox.toJson(item, includeText = true)
+                        .put(
+                            "suggestedDestinationId",
+                            top?.takeIf { it.second.why != null }
+                                ?.first?.id ?: JSONObject.NULL,
+                        )
+                        .put(
+                            "suggestionWhy",
+                            top?.second?.why ?: JSONObject.NULL,
+                        )
                 }),
             )
             .put("count", items.size)

@@ -113,6 +113,38 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     /** Package -> group titles it belongs to (in:/g: search). */
     var groupMembersByPackage: Map<String, Set<String>> = emptyMap()
 
+    /**
+     * Zero-query predictive row (0.55.0): frecency/transition
+     * suggestions above the alphabetical list, visible only
+     * while the query is blank. The list itself never
+     * reorders — additive surface, spatial stability, and the
+     * list order must not leak a usage ranking. The strip is
+     * usage-ordered like the dock, so it carries its own view
+     * ID for snapshot/screenshot/a11y redaction.
+     */
+    val suggestionStrip = DikcizSuggestionStripView(context).apply {
+        id = R.id.dikciz_drawer_suggestions
+    }
+
+    var suggestionEntries: List<DikcizSuggestionStripView.Entry> =
+        emptyList()
+        set(value) {
+            field = value
+            suggestionStrip.setEntries(value)
+            updateSuggestionStripVisibility()
+        }
+
+    private fun updateSuggestionStripVisibility() {
+        suggestionStrip.visibility = if (
+            isOpen && currentQuery.isBlank() &&
+            suggestionEntries.isNotEmpty()
+        ) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
+    }
+
     /** Rank the app currently holds in the visible list, -1 if absent. */
     fun rankOf(application: DikcizLaunchableApp): Int =
         visibleApplications.indexOfFirst {
@@ -347,6 +379,13 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 ).apply { topMargin = densityPixels(SEARCH_FIELD_TOP_MARGIN_DP) },
             )
             addView(
+                suggestionStrip,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = densityPixels(LIST_TOP_MARGIN_DP) },
+            )
+            addView(
                 listArea,
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -462,6 +501,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         providerQuery = null
         frecencyScores = emptyMap()
         frecencyPins = emptyMap()
+        suggestionEntries = emptyList()
         adapter.notifyDataSetChanged()
     }
 
@@ -569,6 +609,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     fun visibleApplication(index: Int): DikcizLaunchableApp? = visibleApplications.getOrNull(index)
 
     private fun applyQuery(query: String) {
+        updateSuggestionStripVisibility()
         // Search ranking: fuzzy score first, pins then frecency
         // break ties, even before async frecency scores land (or
         // without usage access at all). Empty query keeps the

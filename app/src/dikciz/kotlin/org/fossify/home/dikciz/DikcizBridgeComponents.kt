@@ -702,6 +702,15 @@ internal class DikcizShareActivity : Activity() {
                 } else {
                     "share"
                 },
+                // Sender package for share pair ranking when
+                // Android reports a referrer; often absent,
+                // then the coarse source bucket ranks alone.
+                // Internal only, never exposed via MCP JSON.
+                sourcePackage = runCatching {
+                    referrer?.takeIf {
+                        it.scheme == "android-app"
+                    }?.host
+                }.getOrNull(),
             )
         }.getOrNull()
     }
@@ -735,16 +744,28 @@ internal class DikcizShareActivity : Activity() {
                 }
             }
         })
-        for (destination in state.shareDestinations) {
-            if (!state.share.enabled) break
-            if (destination.kind == "muse" &&
-                item.streams.isNotEmpty()
-            ) {
-                continue
+        // Share pair ranking (0.55.0): order buttons by
+        // source x content x target habit, why-label on the
+        // confident top pick. Ordering only; the owner tap
+        // still decides, nothing auto-forwards.
+        val eligibleDestinations = if (state.share.enabled) {
+            state.shareDestinations.filter { destination ->
+                !(destination.kind == "muse" &&
+                    item.streams.isNotEmpty()) &&
+                    !(destination.kind == "note" &&
+                        item.text == null)
             }
-            if (destination.kind == "note" && item.text == null) continue
+        } else {
+            emptyList()
+        }
+        val rankedDestinations =
+            DikcizBridgeCommands.rankedShareDestinations(
+                this, item, eligibleDestinations,
+            )
+        for ((destination, ranking) in rankedDestinations) {
             layout.addView(Button(this).apply {
-                text = "Send to " + destination.label
+                text = "Send to " + destination.label +
+                    (ranking.why?.let { " — $it" } ?: "")
                 setOnClickListener {
                     // Forwarding copies streams to the retained
                     // outbox (B4); keep that copy off the main
@@ -763,6 +784,14 @@ internal class DikcizShareActivity : Activity() {
                                 return@runOnUiThread
                             }
                             if (routed.isSuccess) {
+                                // Owner choice trains pair
+                                // ranking; auto-forward/MCP
+                                // forwards never do.
+                                DikcizBridgeCommands
+                                    .recordSharePairChoice(
+                                        this@DikcizShareActivity,
+                                        item, destination,
+                                    )
                                 DikcizShareInbox.remove(
                                     this@DikcizShareActivity, item.id,
                                 )

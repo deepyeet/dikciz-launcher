@@ -1,0 +1,693 @@
+package org.fossify.home.dikciz
+
+import android.content.Context
+import java.io.File
+import kotlin.math.ln
+import kotlin.math.max
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Predictive surfaces (0.55.0, backlog tranche A): next-app
+ * suggestion strip / zero-query surface, drawer + group
+ * ordering, dock pinned anchors with one variable slot, and
+ * share pair ranking.
+ *
+ * Principles carried from the frecency-everywhere brainstorm:
+ * prediction is additive, never substitutive (the alphabetical
+ * drawer, page grid and stable dock slots stay exactly where
+ * they were); nothing auto-launches and share ranking never
+ * auto-forwards; every suggestion carries a why-label and is
+ * confidence-gated (cold start shows nothing, not noise);
+ * hidden / excluded / dont-learn packages never appear and
+ * never train; learning stays on-device in private derived
+ * stores, only aggregates leave via MCP.
+ *
+ * Everything ranking-shaped here is pure and deterministic
+ * given its inputs, so gates, hysteresis and the mis-tap guard
+ * are unit tests, not hopes.
+ */
+
+internal enum class DikcizSuggestionKind {
+    /** Learned app-pair transition after the previous app. */
+    Transition,
+
+    /** Plain frecency fallback when transitions are thin. */
+    Frequent,
+
+    /** Anti-ossification slot: rarely opened, labelled as such. */
+    Exploration,
+}
+
+internal data class DikcizSuggestion(
+    val packageName: String,
+    val score: Double,
+    /** 0..1 evidence strength; the strip gate reads this. */
+    val confidence: Double,
+    val why: String,
+    val kind: DikcizSuggestionKind,
+)
+
+internal object DikcizSuggestions {
+    const val MAXIMUM_SUGGESTIONS = 4
+
+    /** Raw transition observations needed before one may speak. */
+    const val MINIMUM_TRANSITION_OBSERVATIONS = 3
+
+    /** Smoothed transition probability floor. */
+    const val MINIMUM_TRANSITION_PROBABILITY = 0.12
+
+    /** Transition evidence half-life: habits drift in weeks. */
+    const val TRANSITION_HALF_LIFE_DAYS = 21.0
+
+    /** Frecency score floor for a fallback suggestion. */
+    const val MINIMUM_FREQUENT_SCORE = 0.5
+
+    /** Total log events before frecency fallback may speak. */
+    const val MINIMUM_EVENTS_FOR_FALLBACK = 20
+
+    /**
+     * Rank next-app suggestions. [scores] is the shipped
+     * frecency score by package, [labels] display names for
+     * why-labels, [blocked] hidden+excluded+dont-learn+self.
+     * [explorationCandidates] are eligible rarely-opened
+     * packages (caller filters blocked/pinned/dock); exactly
+     * one deterministic-per-day pick may take the last slot.
+     *
+     * Gate: the strip renders only with at least two confident
+     * suggestions, or one transition at confidence >= 0.6.
+     * Otherwise this returns empty and the surface hides —
+     * confidence-gated, never padded with guesses. The
+     * exploration slot never opens the gate by itself.
+     */
+    fun rank(
+        events: List<DikcizLaunchEvent>,
+        scores: Map<String, Double>,
+        labels: Map<String, String>,
+        previousPackage: String?,
+        blocked: Set<String>,
+        nowMilliseconds: Long,
+        limit: Int = MAXIMUM_SUGGESTIONS,
+        explorationCandidates: List<String> = emptyList(),
+    ): List<DikcizSuggestion> {
+        if (limit <= 0) return emptyList()
+        val confident = mutableListOf<DikcizSuggestion>()
+        val seen = mutableSetOf<String>()
+        if (previousPackage != null) {
+            seen += previousPackage
+        }
+        // App-pair transitions: decayed counts out of the
+        // previous package, Laplace-smoothed probability.
+        if (previousPackage != null &&
+            previousPackage !in blocked
+        ) {
+            var totalWeight = 0.0
+            val weightByTarget = mutableMapOf<String, Double>()
+            val rawByTarget = mutableMapOf<String, Int>()
+            for (event in events) {
+                if (event.previousPackage != previousPackage) continue
+                if (event.packageName == previousPackage) continue
+                if (event.packageName in blocked) continue
+                val ageDays = max(
+                    0.0,
+                    (nowMilliseconds - event.timestampMilliseconds)
+                        .toDouble() /
+                        DikcizFrecencyScoring.DAY_MILLISECONDS,
+                )
+                val weight = DikcizFrecencyScoring.decay(
+                    ageDays, TRANSITION_HALF_LIFE_DAYS,
+                ) * event.source.trainingWeight
+                    .coerceAtLeast(0.3)
+                totalWeight += weight
+                weightByTarget[event.packageName] =
+                    (weightByTarget[event.packageName] ?: 0.0) + weight
+                rawByTarget[event.packageName] =
+                    (rawByTarget[event.packageName] ?: 0) + 1
+            }
+            val previousLabel = labels[previousPackage]
+                ?: previousPackage
+            val transitions = weightByTarget.entries
+                .mapNotNull { (packageName, weight) ->
+                    val raw = rawByTarget[packageName] ?: 0
+                    val probability =
+                        weight / (totalWeight + 2.0)
+                    if (raw < MINIMUM_TRANSITION_OBSERVATIONS ||
+                        probability <
+                        MINIMUM_TRANSITION_PROBABILITY
+                    ) {
+                        null
+                    } else {
+                        val confidence = weight / (weight + 2.0)
+                        DikcizSuggestion(
+                            packageName = packageName,
+                            score = 2.0 * probability * confidence +
+                                0.1 * ln(
+                                    1.0 + max(
+                                        0.0,
+                                        scores[packageName] ?: 0.0,
+                                    ),
+                                ),
+                            confidence = confidence,
+                            why = "Often after $previousLabel",
+                            kind = DikcizSuggestionKind.Transition,
+                        )
+                    }
+                }
+                .sortedWith(
+                    compareByDescending<DikcizSuggestion> { it.score }
+                        .thenBy { it.packageName },
+                )
+            for (suggestion in transitions) {
+                if (suggestion.packageName in seen) continue
+                seen += suggestion.packageName
+                confident += suggestion
+            }
+        }
+        // Frecency fallback fills remaining confident slots.
+        if (events.size >= MINIMUM_EVENTS_FOR_FALLBACK) {
+            val frequent = scores.entries
+                .filter { (packageName, score) ->
+                    packageName !in blocked &&
+                        packageName !in seen &&
+                        score >= MINIMUM_FREQUENT_SCORE
+                }
+                .sortedWith(
+                    compareByDescending<Map.Entry<String, Double>> {
+                        it.value
+                    }.thenBy { it.key },
+                )
+            for ((packageName, score) in frequent) {
+                if (confident.size >= limit) break
+                seen += packageName
+                confident += DikcizSuggestion(
+                    packageName = packageName,
+                    score = 0.1 * ln(1.0 + score),
+                    confidence = (score / (score + 2.0))
+                        .coerceAtMost(0.9),
+                    why = "Frequent",
+                    kind = DikcizSuggestionKind.Frequent,
+                )
+            }
+        }
+        val gateOpen = confident.size >= 2 ||
+            confident.any {
+                it.kind == DikcizSuggestionKind.Transition &&
+                    it.confidence >= 0.6
+            }
+        if (!gateOpen) return emptyList()
+        // Exploration takes the last slot only; confident
+        // suggestions keep the rest, in rank order.
+        val exploration = explorationPick(
+            explorationCandidates.filter {
+                it !in blocked && it !in seen
+            },
+            nowMilliseconds,
+        )
+        val confidentLimit = if (exploration != null) {
+            limit - 1
+        } else {
+            limit
+        }
+        val result = confident.take(confidentLimit).toMutableList()
+        if (exploration != null && result.isNotEmpty()) {
+            result += DikcizSuggestion(
+                packageName = exploration,
+                score = 0.0,
+                confidence = 0.0,
+                why = "Explore · rarely opened",
+                kind = DikcizSuggestionKind.Exploration,
+            )
+        }
+        return result
+    }
+
+    /**
+     * Deterministic daily rotation over sorted candidates:
+     * stable within a day (no reshuffle under the finger),
+     * different tomorrow. No randomness, no stored state.
+     */
+    fun explorationPick(
+        candidates: List<String>,
+        nowMilliseconds: Long,
+    ): String? {
+        if (candidates.isEmpty()) return null
+        val sorted = candidates.distinct().sorted()
+        val epochDay = nowMilliseconds /
+            DikcizFrecencyScoring.DAY_MILLISECONDS
+        val index = ((epochDay % sorted.size) + sorted.size) %
+            sorted.size
+        return sorted[index.toInt()]
+    }
+}
+
+/**
+ * Drawer zero-query + group ordering. The alphabetical drawer
+ * list itself never reorders (spatial stability, and its order
+ * must not leak a usage ranking to snapshot holders); the
+ * predictive row above it is the frecency surface. Inside an
+ * app group the owner already chose the member set, so members
+ * order by pin, then frecency, then label. Groups order by
+ * aggregate member frecency for explain/search surfaces; page
+ * placement of group tiles never moves.
+ */
+internal object DikcizGroupOrdering {
+    fun <T> orderMembers(
+        members: List<T>,
+        packageName: (T) -> String,
+        label: (T) -> String,
+        scores: Map<String, Double>,
+        pinIndexByPackage: Map<String, Int> = emptyMap(),
+    ): List<T> = members.sortedWith(
+        compareBy<T> {
+            pinIndexByPackage[packageName(it)] ?: Int.MAX_VALUE
+        }.thenByDescending { scores[packageName(it)] ?: 0.0 }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { label(it) }
+            .thenBy { packageName(it) },
+    )
+
+    data class GroupRank(
+        val title: String,
+        val memberCount: Int,
+        val aggregateScore: Double,
+        val topPackage: String?,
+    )
+
+    /** Aggregate: best member dominates, rest add a little. */
+    fun aggregateScore(memberScores: List<Double>): Double {
+        if (memberScores.isEmpty()) return 0.0
+        val sorted = memberScores.sortedDescending()
+        return sorted.first() +
+            0.1 * sorted.drop(1).sumOf { max(0.0, it) }
+    }
+
+    fun rankGroups(
+        groups: List<Pair<String, List<String>>>,
+        scores: Map<String, Double>,
+    ): List<GroupRank> = groups.map { (title, packages) ->
+        val distinct = packages.distinct()
+        GroupRank(
+            title = title,
+            memberCount = distinct.size,
+            aggregateScore = aggregateScore(
+                distinct.map { scores[it] ?: 0.0 },
+            ),
+            topPackage = distinct.maxWithOrNull(
+                compareBy<String> { scores[it] ?: 0.0 }
+                    .thenBy { it },
+            ),
+        )
+    }.sortedWith(
+        compareByDescending<GroupRank> { it.aggregateScore }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
+    )
+}
+
+/**
+ * Dock pinned anchors + one variable slot. Anchors (owner
+ * pins, config order) hold fixed leading positions and are
+ * never displaced. Stable frecency fills the middle under the
+ * existing stability engine. Exactly the last slot may vary
+ * with prediction; it changes only on a dock refresh (home
+ * return), only past a hysteresis margin, and taps on it are
+ * ignored for a short cooldown after its identity changes so
+ * a finger already moving toward the old icon cannot launch
+ * the new one (mis-tap guard). With no eligible variable
+ * candidate the slot is ordinary stable frecency — the dock
+ * never shows an empty or guessed slot.
+ */
+internal object DikcizDockVariableSlot {
+    const val MIS_TAP_COOLDOWN_MILLISECONDS = 700L
+
+    data class Plan(
+        val order: List<String>,
+        /** Package in the variable slot, null when none varies. */
+        val variablePackage: String?,
+        val anchors: List<String>,
+    )
+
+    fun plan(
+        rankedStable: List<String>,
+        anchors: List<String>,
+        dockCount: Int,
+        variableCandidate: String?,
+        incumbentVariable: String?,
+        scores: Map<String, Double>,
+        margin: Double,
+        variableEnabled: Boolean = true,
+    ): Plan {
+        if (dockCount <= 0 || rankedStable.isEmpty()) {
+            return Plan(emptyList(), null, emptyList())
+        }
+        val rankedSet = rankedStable.toSet()
+        val presentAnchors = anchors
+            .filter { it in rankedSet }
+            .distinct()
+        val stableOrder = (presentAnchors +
+            rankedStable.filter { it !in presentAnchors })
+            .distinct()
+        if (!variableEnabled || dockCount < 2 ||
+            presentAnchors.size >= dockCount
+        ) {
+            return Plan(
+                stableOrder.take(dockCount), null,
+                presentAnchors.take(dockCount),
+            )
+        }
+        val stableSlots = dockCount - 1
+        if (presentAnchors.size > stableSlots) {
+            // Anchors alone fill the dock; nothing may vary.
+            return Plan(
+                stableOrder.take(dockCount), null,
+                presentAnchors.take(dockCount),
+            )
+        }
+        val stable = stableOrder.take(stableSlots)
+        val eligible = rankedStable.filter { it !in stable }
+        if (eligible.isEmpty()) {
+            return Plan(stable, null, presentAnchors)
+        }
+        val challenger = variableCandidate
+            ?.takeIf { it in eligible }
+            ?: eligible.first()
+        val incumbent = incumbentVariable
+            ?.takeIf { it in eligible }
+        val variable = when {
+            incumbent == null -> challenger
+            challenger == incumbent -> incumbent
+            shouldReplaceVariable(
+                scores[incumbent] ?: 0.0,
+                scores[challenger] ?: 0.0,
+                margin,
+            ) -> challenger
+            else -> incumbent
+        }
+        return Plan(stable + variable, variable, presentAnchors)
+    }
+
+    fun shouldReplaceVariable(
+        incumbentScore: Double,
+        challengerScore: Double,
+        margin: Double,
+    ): Boolean =
+        challengerScore > incumbentScore + margin.coerceAtLeast(0.0)
+
+    /**
+     * Mis-tap guard: a tap landing within the cooldown after
+     * the variable slot changed identity is ignored. The owner
+     * aimed at the previous icon; launching the new one would
+     * be the launcher's error, not theirs.
+     */
+    fun variableTapAccepted(
+        changedAtMilliseconds: Long,
+        nowMilliseconds: Long,
+        cooldownMilliseconds: Long = MIS_TAP_COOLDOWN_MILLISECONDS,
+    ): Boolean = changedAtMilliseconds <= 0L ||
+        nowMilliseconds - changedAtMilliseconds >=
+        cooldownMilliseconds
+}
+
+/**
+ * Share pair ranking: source x content x target, learned only
+ * from the owner's own destination tap in the share sheet.
+ * Auto-forward and MCP/agent forwards never train (feedback
+ * loop / not owner choice). Ranking only orders the buttons
+ * and names a suggestion; it never forwards by itself.
+ * Content is a coarse class (url/text/image/...), never the
+ * shared text, subject, file name or recipient.
+ */
+internal object DikcizShareRanking {
+    val CONTENT_CLASSES = setOf(
+        "url", "text", "image", "video", "audio", "pdf", "file",
+    )
+
+    /** Pair evidence half-life: share habits drift slowly. */
+    const val PAIR_HALF_LIFE_DAYS = 60.0
+
+    /** Decayed pair count needed for a why-label. */
+    const val MINIMUM_WHY_EVIDENCE = 3.0
+
+    data class Pair(
+        /** Sender package, or "share"/"processText" bucket. */
+        val source: String,
+        val contentClass: String,
+        val targetId: String,
+        val count: Int,
+        val lastUsedMilliseconds: Long,
+    )
+
+    data class RankedDestination(
+        val targetId: String,
+        val score: Double,
+        /** Decayed source+content evidence for this target. */
+        val evidence: Double,
+        val why: String?,
+    )
+
+    /**
+     * Coarse content class from MIME + text shape. A single
+     * http(s) token is a link; anything else textual is text.
+     * The text itself is inspected in memory only, never stored.
+     */
+    fun contentClass(
+        mimeType: String,
+        text: String?,
+        hasStreams: Boolean,
+    ): String {
+        val mime = mimeType.lowercase().substringBefore(';').trim()
+        return when {
+            mime.startsWith("image/") -> "image"
+            mime.startsWith("video/") -> "video"
+            mime.startsWith("audio/") -> "audio"
+            mime == "application/pdf" -> "pdf"
+            hasStreams -> "file"
+            text != null && isSingleUrl(text) -> "url"
+            else -> "text"
+        }
+    }
+
+    private fun isSingleUrl(text: String): Boolean {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty() || trimmed.any { it.isWhitespace() }) {
+            return false
+        }
+        val lower = trimmed.lowercase()
+        return (lower.startsWith("https://") ||
+            lower.startsWith("http://")) && trimmed.length > 10
+    }
+
+    fun contentLabel(contentClass: String): String =
+        when (contentClass) {
+            "url" -> "links"
+            "image" -> "images"
+            "video" -> "videos"
+            "audio" -> "audio"
+            "pdf" -> "PDFs"
+            "file" -> "files"
+            else -> "text"
+        }
+
+    private fun decayedCount(
+        pair: Pair,
+        nowMilliseconds: Long,
+    ): Double {
+        val ageDays = max(
+            0.0,
+            (nowMilliseconds - pair.lastUsedMilliseconds)
+                .toDouble() / DikcizFrecencyScoring.DAY_MILLISECONDS,
+        )
+        return pair.count * DikcizFrecencyScoring.decay(
+            ageDays, PAIR_HALF_LIFE_DAYS,
+        )
+    }
+
+    /**
+     * Order [destinationIds] (already eligibility-filtered by
+     * the caller) for one share. Specific evidence outweighs
+     * general: source+content > content > source > target.
+     * Ties keep the caller's configured order (stable sort).
+     */
+    fun rankDestinations(
+        destinationIds: List<String>,
+        pairs: List<Pair>,
+        source: String,
+        contentClass: String,
+        nowMilliseconds: Long,
+    ): List<RankedDestination> {
+        val ranked = destinationIds.map { targetId ->
+            var specific = 0.0
+            var byContent = 0.0
+            var bySource = 0.0
+            var byTarget = 0.0
+            for (pair in pairs) {
+                if (pair.targetId != targetId) continue
+                val decayed = decayedCount(pair, nowMilliseconds)
+                byTarget += decayed
+                if (pair.contentClass == contentClass) {
+                    byContent += decayed
+                    if (pair.source == source) specific += decayed
+                }
+                if (pair.source == source) bySource += decayed
+            }
+            val score = 3.0 * ln(1.0 + specific) +
+                2.0 * ln(1.0 + byContent) +
+                1.5 * ln(1.0 + bySource) +
+                ln(1.0 + byTarget)
+            RankedDestination(
+                targetId = targetId,
+                score = score,
+                evidence = specific,
+                why = if (specific >= MINIMUM_WHY_EVIDENCE) {
+                    "Usually sent here for " +
+                        contentLabel(contentClass)
+                } else {
+                    null
+                },
+            )
+        }
+        // Stable: equal scores keep configured order.
+        return ranked.sortedByDescending { it.score }
+    }
+}
+
+/**
+ * Private share-pair store. Bounded, in `filesDir/control/`
+ * (outside the FileProvider root, like the inbox index),
+ * never backed up or synced. Dont-learn / hidden sources and
+ * targets are refused by the caller checking config; the
+ * store additionally validates shapes and bounds.
+ */
+internal object DikcizSharePairStore {
+    private const val FILE_NAME = "share-pair-ranking.json"
+    private const val MAXIMUM_FILE_BYTES = 512 * 1024
+    const val MAXIMUM_PAIRS = 512
+    const val MAXIMUM_COUNT = 10_000
+    private val lock = Any()
+
+    fun record(
+        context: Context,
+        source: String,
+        contentClass: String,
+        targetId: String,
+        nowMilliseconds: Long = System.currentTimeMillis(),
+    ) {
+        if (!isValidSource(source) ||
+            contentClass !in DikcizShareRanking.CONTENT_CLASSES ||
+            targetId.isEmpty() || targetId.length > 128
+        ) {
+            return
+        }
+        synchronized(lock) {
+            runCatching {
+                val pairs = readLocked(context).toMutableList()
+                val index = pairs.indexOfFirst {
+                    it.source == source &&
+                        it.contentClass == contentClass &&
+                        it.targetId == targetId
+                }
+                if (index >= 0) {
+                    val existing = pairs[index]
+                    pairs[index] = existing.copy(
+                        count = (existing.count + 1)
+                            .coerceAtMost(MAXIMUM_COUNT),
+                        lastUsedMilliseconds = nowMilliseconds,
+                    )
+                } else {
+                    pairs += DikcizShareRanking.Pair(
+                        source, contentClass, targetId, 1,
+                        nowMilliseconds,
+                    )
+                }
+                writeLocked(context, prune(pairs))
+            }
+        }
+    }
+
+    fun read(context: Context): List<DikcizShareRanking.Pair> =
+        synchronized(lock) {
+            runCatching { readLocked(context) }
+                .getOrElse { emptyList() }
+        }
+
+    internal fun isValidSource(source: String): Boolean =
+        source == "share" || source == "processText" ||
+            DikcizFrecencyCodec.isValidPackage(source)
+
+    internal fun prune(
+        pairs: List<DikcizShareRanking.Pair>,
+    ): List<DikcizShareRanking.Pair> = pairs
+        .filter {
+            isValidSource(it.source) &&
+                it.contentClass in
+                DikcizShareRanking.CONTENT_CLASSES &&
+                it.targetId.isNotEmpty() &&
+                it.targetId.length <= 128 && it.count > 0
+        }
+        .sortedByDescending { it.lastUsedMilliseconds }
+        .take(MAXIMUM_PAIRS)
+
+    internal fun encode(
+        pairs: List<DikcizShareRanking.Pair>,
+    ): String {
+        val array = JSONArray()
+        for (pair in pairs) {
+            array.put(JSONObject()
+                .put("s", pair.source)
+                .put("c", pair.contentClass)
+                .put("t", pair.targetId)
+                .put("n", pair.count)
+                .put("u", pair.lastUsedMilliseconds))
+        }
+        return JSONObject().put("version", 1)
+            .put("pairs", array).toString()
+    }
+
+    internal fun decode(
+        text: String,
+    ): List<DikcizShareRanking.Pair> {
+        val document = runCatching { JSONObject(text) }
+            .getOrNull() ?: return emptyList()
+        val array = document.optJSONArray("pairs")
+            ?: return emptyList()
+        val pairs = mutableListOf<DikcizShareRanking.Pair>()
+        for (index in 0 until array.length()) {
+            val row = array.optJSONObject(index) ?: continue
+            pairs += DikcizShareRanking.Pair(
+                source = row.optString("s"),
+                contentClass = row.optString("c"),
+                targetId = row.optString("t"),
+                count = row.optInt("n", 0)
+                    .coerceIn(0, MAXIMUM_COUNT),
+                lastUsedMilliseconds = row.optLong("u"),
+            )
+        }
+        return prune(pairs)
+    }
+
+    private fun file(context: Context): File =
+        File(context.filesDir, "control/$FILE_NAME").apply {
+            parentFile?.mkdirs()
+        }
+
+    private fun readLocked(
+        context: Context,
+    ): List<DikcizShareRanking.Pair> {
+        val file = file(context)
+        if (!file.isFile || file.length() > MAXIMUM_FILE_BYTES) {
+            return emptyList()
+        }
+        return decode(file.readText())
+    }
+
+    private fun writeLocked(
+        context: Context,
+        pairs: List<DikcizShareRanking.Pair>,
+    ) {
+        val file = file(context)
+        val temporary = File(file.parentFile, "$FILE_NAME.tmp")
+        temporary.writeText(encode(pairs))
+        if (!temporary.renameTo(file)) {
+            file.writeText(encode(pairs))
+            temporary.delete()
+        }
+    }
+}
