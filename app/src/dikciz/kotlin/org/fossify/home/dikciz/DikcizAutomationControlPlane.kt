@@ -825,11 +825,16 @@ internal class DikcizAutomationControlPlane(
         val continueOnError = command.request.optBoolean("continueOnError")
         val executionIds = steps.map { step ->
             val id = DikcizActorPipeline.newExecutionId()
-            DikcizActorPipeline.requireCommand(
-                actor, step.type, step.request,
-                recordAudit = false, policyMode = DikcizPolicy.Mode.PRECHECK,
-                executionId = id,
-            )
+            // Verify steps dispatch nothing; they only observe state
+            // the sequence grant already covers.
+            if (step.type != DikcizSequence.VERIFY_TYPE) {
+                DikcizActorPipeline.requireCommand(
+                    actor, step.type, step.request,
+                    recordAudit = false,
+                    policyMode = DikcizPolicy.Mode.PRECHECK,
+                    executionId = id,
+                )
+            }
             id
         }
         val startedAt = SystemClock.elapsedRealtime()
@@ -849,6 +854,32 @@ internal class DikcizAutomationControlPlane(
             }
             command.access?.requireCurrent()
             val stepStarted = SystemClock.elapsedRealtime()
+            if (step.type == DikcizSequence.VERIFY_TYPE) {
+                val outcome = sequenceVerify(step.request, actor)
+                val holds = outcome.getBoolean("holds")
+                val entry = JSONObject()
+                    .put("index", index)
+                    .put("type", step.type)
+                    .put("ok", holds)
+                    .put("elapsedMilliseconds",
+                        SystemClock.elapsedRealtime() - stepStarted)
+                    .put("expected", outcome.getJSONObject("expected"))
+                    .put("actual", outcome.getJSONObject("actual"))
+                    .put("checks", outcome.getInt("checks"))
+                if (!holds) {
+                    entry.put("error", "verify_mismatch")
+                    entry.put("capture", sequenceFailureCapture(
+                        actor,
+                        step.request.optBoolean("captureScreenshot"),
+                    ))
+                    if (failedIndex < 0) failedIndex = index
+                } else {
+                    completed++
+                }
+                results.put(entry)
+                if (!holds && !continueOnError) break
+                continue
+            }
             val innerRaw = JSONObject(step.request.toString())
                 .put(KEY_REQUEST_ID, UUID.randomUUID().toString())
                 .put(KEY_TYPE, step.type)
@@ -866,6 +897,12 @@ internal class DikcizAutomationControlPlane(
                     ),
                 )
                 val result = envelope.optJSONObject(KEY_RESULT) ?: JSONObject()
+                // Closed loop: dispatch ok is not visual effect.
+                // Every action ack carries the foreground package
+                // observed right after the step (local read, cheap).
+                val ack = DikcizSlimAck.slim(result)
+                    .put("foregroundPackage",
+                        sequenceForegroundPackage() ?: JSONObject.NULL)
                 results.put(
                     JSONObject()
                         .put("index", index)
@@ -873,7 +910,7 @@ internal class DikcizAutomationControlPlane(
                         .put("ok", true)
                         .put("elapsedMilliseconds",
                             SystemClock.elapsedRealtime() - stepStarted)
-                        .put("ack", DikcizSlimAck.slim(result)),
+                        .put("ack", ack),
                 )
                 completed++
             } catch (exception: DikcizAutomationRequestException) {
@@ -884,6 +921,10 @@ internal class DikcizAutomationControlPlane(
                         .put("ok", false)
                         .put("error", exception.code)
                         .put("message", exception.message.orEmpty())
+                        .put("foregroundPackage",
+                            sequenceForegroundPackage() ?: JSONObject.NULL)
+                        .put("capture",
+                            sequenceFailureCapture(actor, false))
                         .put("elapsedMilliseconds",
                             SystemClock.elapsedRealtime() - stepStarted),
                 )
@@ -898,6 +939,87 @@ internal class DikcizAutomationControlPlane(
             .put("failedIndex", failedIndex)
             .put("elapsedMilliseconds", SystemClock.elapsedRealtime() - startedAt)
             .put("results", results)
+    }
+
+    /** Foreground package, or null when accessibility is unavailable. */
+    private fun sequenceForegroundPackage(): String? =
+        runCatching { DikcizAccessibilityAutomation.foregroundPackage() }
+            .getOrNull()
+
+    private fun sequenceObservation(
+        actor: DikcizActor,
+    ): DikcizSequence.Observation {
+        val semantic = runCatching {
+            callOnMain {
+                DikcizActorContext.withActor(actor) { target.snapshot() }
+            }
+        }.getOrNull()
+        return DikcizSequence.Observation(
+            foregroundPackage = sequenceForegroundPackage(),
+            screen = semantic?.optString("screen")?.ifEmpty { null },
+            pageId = semantic?.optString("selectedPageId")
+                ?.ifEmpty { null },
+        )
+    }
+
+    /** Poll observation until verify expectations hold or timeout. */
+    private fun sequenceVerify(
+        request: JSONObject,
+        actor: DikcizActor,
+    ): JSONObject {
+        val timeout = if (request.has("timeoutMs")) {
+            request.optInt("timeoutMs")
+        } else {
+            DikcizSequence.DEFAULT_VERIFY_TIMEOUT_MILLISECONDS
+        }
+        val deadline = SystemClock.elapsedRealtime() + timeout
+        var checks = 0
+        while (true) {
+            checks++
+            val outcome = DikcizSequence.evaluateVerify(
+                request, sequenceObservation(actor),
+            )
+            val remaining = deadline - SystemClock.elapsedRealtime()
+            if (outcome.getBoolean("holds") || remaining <= 0) {
+                return outcome.put("checks", checks)
+            }
+            try {
+                Thread.sleep(minOf(100L, remaining))
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return outcome.put("checks", checks)
+            }
+        }
+    }
+
+    /**
+     * Failure-only capture: compact accessibility tree summary.
+     * Screenshot is launcher-activity-only in this build (the
+     * screenshot command captures Frecency's own window), so a
+     * captureScreenshot request is reported unavailable rather
+     * than silently returning the wrong window.
+     */
+    private fun sequenceFailureCapture(
+        actor: DikcizActor,
+        captureScreenshot: Boolean,
+    ): JSONObject {
+        val capture = runCatching {
+            DikcizActorContext.withActor(actor) {
+                DikcizSequence.captureSummary(
+                    DikcizAccessibilityAutomation.snapshot(actor = actor),
+                )
+            }
+        }.getOrElse {
+            JSONObject().put("unavailable", it.message.orEmpty())
+        }
+        if (captureScreenshot) {
+            capture.put(
+                "screenshotUnavailable",
+                "screenshot capture is launcher-window-only; " +
+                    "tree summary returned instead",
+            )
+        }
+        return capture
     }
 
     private fun verifiedAction(

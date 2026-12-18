@@ -177,4 +177,103 @@ class DikcizSpeedTest {
             .getJSONObject("properties")
         assertTrue(properties.has(DikcizSlimAck.KEY_ACK))
     }
+
+    @Test
+    fun verifyStepParsesAndValidates() {
+        val steps = DikcizSequence.parse(
+            JSONObject().put("steps", JSONArray()
+                .put(JSONObject().put("type", "accessibilityGlobalAction")
+                    .put("request", JSONObject().put("action", "home")))
+                .put(JSONObject().put("type", "verify")
+                    .put("request", JSONObject()
+                        .put("expectPackage", "eu.psyb0t.dikciz.launcher")
+                        .put("expectScreen", "home")
+                        .put("timeoutMs", 5000)))),
+        )
+        assertEquals(2, steps.size)
+        assertEquals("verify", steps[1].type)
+        // No expectation, unknown field, bad timeout all rejected.
+        for (bad in listOf(
+            JSONObject(),
+            JSONObject().put("expectPackage", "x").put("bogus", 1),
+            JSONObject().put("expectPackage", "x").put("timeoutMs", 99999),
+            JSONObject().put("expectPackage", "x").put("timeoutMs", "soon"),
+            JSONObject().put("expectPackage", "x")
+                .put("captureScreenshot", "yes"),
+        )) {
+            expectInvalid {
+                DikcizSequence.parse(JSONObject().put("steps", JSONArray()
+                    .put(JSONObject().put("type", "verify")
+                        .put("request", bad))))
+            }
+        }
+    }
+
+    @Test
+    fun verifyEvaluationReportsExpectedVsActual() {
+        val request = JSONObject()
+            .put("expectPackage", "eu.psyb0t.dikciz.launcher")
+            .put("expectPageId", "home")
+        val mismatch = DikcizSequence.evaluateVerify(
+            request,
+            DikcizSequence.Observation(
+                "com.android.systemui", "home", "home",
+            ),
+        )
+        assertFalse(mismatch.getBoolean("holds"))
+        assertEquals(
+            "eu.psyb0t.dikciz.launcher",
+            mismatch.getJSONObject("expected").getString("expectPackage"),
+        )
+        assertEquals(
+            "com.android.systemui",
+            mismatch.getJSONObject("actual").getString("foregroundPackage"),
+        )
+        val match = DikcizSequence.evaluateVerify(
+            request,
+            DikcizSequence.Observation(
+                "eu.psyb0t.dikciz.launcher", "home", "home",
+            ),
+        )
+        assertTrue(match.getBoolean("holds"))
+        // Unavailable foreground (null) never satisfies expectPackage.
+        val unknown = DikcizSequence.evaluateVerify(
+            request, DikcizSequence.Observation(null, null, null),
+        )
+        assertFalse(unknown.getBoolean("holds"))
+    }
+
+    @Test
+    fun captureSummaryCapsNodesAndBytes() {
+        val nodes = JSONArray()
+        repeat(200) { i ->
+            nodes.put(JSONObject()
+                .put("text", "label-$i-" + "x".repeat(200))
+                .put("className", "android.widget.TextView")
+                .put("clickable", i % 2 == 0)
+                .put("visibleToUser", true))
+        }
+        nodes.put(JSONObject().put("text", "hidden")
+            .put("visibleToUser", false))
+        val snapshot = JSONObject()
+            .put("packageName", "com.example.app")
+            .put("nodeCount", 201)
+            .put("nodes", nodes)
+        val capture = DikcizSequence.captureSummary(snapshot)
+        assertEquals("com.example.app", capture.getString("packageName"))
+        assertEquals(201, capture.getInt("nodeCount"))
+        val texts = capture.getJSONArray("visibleTexts")
+        assertTrue(texts.length() <= DikcizSequence.MAX_CAPTURE_NODES)
+        assertTrue(
+            capture.toString().toByteArray(Charsets.UTF_8).size <=
+                DikcizSequence.MAX_CAPTURE_BYTES + 512,
+        )
+        assertTrue(capture.getBoolean("truncated"))
+        for (i in 0 until texts.length()) {
+            assertTrue(
+                texts.getJSONObject(i).getString("text").length <=
+                    DikcizSequence.MAX_CAPTURE_TEXT_CHARS,
+            )
+        }
+    }
 }
