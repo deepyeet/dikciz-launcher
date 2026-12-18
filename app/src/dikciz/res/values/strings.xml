@@ -77,6 +77,7 @@
     <string name="dikciz_settings_title">Frecency settings</string>
     <string name="dikciz_settings_pages">Pages</string>
     <string name="dikciz_settings_page_name">Page name</string>
+    <string name="dikciz_page_title_blank">Page name cannot be blank.</string>
     <string name="dikciz_settings_move_left">Move %1$s left</string>
     <string name="dikciz_settings_move_right">Move %1$s right</string>
     <string name="dikciz_settings_move_left_symbol">←</string>

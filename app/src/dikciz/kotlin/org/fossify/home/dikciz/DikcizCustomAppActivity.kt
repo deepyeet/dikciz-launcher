@@ -171,7 +171,7 @@ internal open class DikcizCustomAppActivity : androidx.activity.ComponentActivit
                 handler.post {
                     if (!isDestroyed && expected == generation) {
                         status.visibility = View.VISIBLE
-                        status.text = exception.message ?: "App operation failed"
+                        status.text = DikcizUserErrors.message(exception, "App operation failed")
                         onError?.invoke(exception)
                     }
                 }
@@ -557,7 +557,7 @@ internal open class DikcizCustomAppActivity : androidx.activity.ComponentActivit
             } catch (exception: Exception) {
                 logger.warn("custom_app_import_review_failed", mapOf("error_class" to exception.javaClass.simpleName))
                 handler.post {
-                    if (!isDestroyed && expected == generation) onError(exception.message ?: "Could not read the app archive.")
+                    if (!isDestroyed && expected == generation) onError(DikcizUserErrors.message(exception, "Could not read the app archive"))
                 }
             }
         }

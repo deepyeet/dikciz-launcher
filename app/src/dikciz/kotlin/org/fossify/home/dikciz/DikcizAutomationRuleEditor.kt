@@ -166,7 +166,7 @@ internal class DikcizAutomationRuleEditor(
                     feedback.text = if (result.getBoolean("matched")) "Condition matched. " +
                         result.getJSONArray("commands").length() + " proposed action. Nothing ran on Android." else "Condition did not match. No actions proposed."
                 } catch (exception: Exception) {
-                    feedback.text = exception.message ?: "Could not test this rule"
+                    feedback.text = DikcizUserErrors.message(exception, "Could not test this rule")
                     feedback.post { feedback.requestRectangleOnScreen(android.graphics.Rect(0, 0, feedback.width, feedback.height), true) }
                 }
             }
@@ -211,7 +211,7 @@ internal class DikcizAutomationRuleEditor(
                     DikcizUiCommands.execute("settings:rules", DikcizAutomationRules.TYPE_SAVE, JSONObject().put("rule", rule()))
                     dialog.dismiss()
                 } catch (exception: Exception) {
-                    feedback.text = exception.message ?: "Could not save this rule"
+                    feedback.text = DikcizUserErrors.message(exception, "Could not save this rule")
                     feedback.post { feedback.requestRectangleOnScreen(android.graphics.Rect(0, 0, feedback.width, feedback.height), true) }
                 }
             }

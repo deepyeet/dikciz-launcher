@@ -125,7 +125,7 @@ internal class DikcizCompanionActivity : Activity() {
             } catch (exception: Exception) {
                 handler.post {
                     busy=false
-                    if (!isDestroyed) status.text=exception.message ?: "Operation failed. Check Activity and resources."
+                    if (!isDestroyed) status.text=DikcizUserErrors.message(exception, "Operation failed")
                 }
             }
         }
@@ -388,7 +388,7 @@ internal class DikcizCompanionActivity : Activity() {
                     handler.post { busy=false; if (!isDestroyed) { selectedImages=copied.map { it.absolutePath }.toMutableList(); mode=""; tab="Scan"; render() } }
                 } catch (exception: Exception) {
                     for (file in copied) if (file.exists() && !file.delete()) android.util.Log.w("DikcizCompanion","Partial image cleanup failed")
-                    handler.post { busy=false; if (!isDestroyed) status.text=exception.message ?: "Image copy failed" }
+                    handler.post { busy=false; if (!isDestroyed) status.text=DikcizUserErrors.message(exception, "Image copy failed") }
                 }
             }
         }
@@ -448,7 +448,7 @@ internal class DikcizCompanionActivity : Activity() {
         text=label; contentDescription=label; DikcizUiStyle.button(this,primary); views[id]=this
         setOnClickListener {
             try { action() } catch (exception: Exception) {
-                status.text=exception.message ?: "The action could not be completed"
+                status.text=DikcizUserErrors.message(exception, "The action could not be completed")
             }
         }
     }

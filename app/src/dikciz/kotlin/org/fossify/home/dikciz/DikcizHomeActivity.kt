@@ -1080,20 +1080,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-            val degraded = state.optBoolean("degraded")
             addView(TextView(this@DikcizHomeActivity).apply {
-                text = buildString {
-                    append("Rules: ").append(state.optInt("ruleCount"))
-                    append("\nRevision: ").append(state.optString("revision"))
-                    if (state.optBoolean("emergencyDisabled")) {
-                        append("\nEmergency disable is ON: policy is not enforced.")
-                    }
-                    if (degraded) {
-                        append("\nDEGRADED: ")
-                        append(state.optString("degradedReason"))
-                        append("\nMutating calls may be denied until repaired.")
-                    }
-                }
+                text = DikcizStatusSummary.policy(state)
                 contentDescription = text
             })
             val pending = state.optJSONArray("pendingConfirmations")
@@ -1177,7 +1165,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     }.onFailure { exception ->
                         Toast.makeText(
                             this@DikcizHomeActivity,
-                            exception.message ?: "Policy update failed",
+                            DikcizUserErrors.message(exception, "Policy update failed"),
                             Toast.LENGTH_SHORT,
                         ).show()
                     }
@@ -1213,7 +1201,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }.onFailure { exception ->
             Toast.makeText(
                 this,
-                exception.message ?: "Bridges update failed",
+                DikcizUserErrors.message(exception, "Bridges update failed"),
                 Toast.LENGTH_LONG,
             ).show()
         }.getOrNull()
@@ -1490,7 +1478,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }.onFailure { exception ->
             Toast.makeText(
                 this,
-                exception.message ?: "Privileged update failed",
+                DikcizUserErrors.message(exception, "Privileged update failed"),
                 Toast.LENGTH_LONG,
             ).show()
         }.getOrNull()
@@ -1672,7 +1660,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }.onFailure { exception ->
                     Toast.makeText(
                         this@DikcizHomeActivity,
-                        exception.message ?: "Shizuku not ready",
+                        DikcizUserErrors.message(exception, "Shizuku not ready"),
                         Toast.LENGTH_LONG,
                     ).show()
                 }
@@ -2043,7 +2031,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }.onFailure { exception ->
             Toast.makeText(
                 this,
-                exception.message ?: "Data surface update failed",
+                DikcizUserErrors.message(exception, "Data surface update failed"),
                 Toast.LENGTH_LONG,
             ).show()
         }.getOrNull()
@@ -2158,8 +2146,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             // lists placed HTML widgets so the owner never has
             // to type one from memory.
             label(
-                "Widget consents (address + kind + source hash):\n" +
-                    consents.toString(),
+                "Widget consents:\n" +
+                    DikcizStatusSummary.consentLines(consents)
+                        .joinToString("\n")
+                        .ifEmpty { "(none)" },
             )
             val consentAddress = field(
                 "Widget address (1H1V-widgetId)",
@@ -2265,7 +2255,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }.onFailure { exception ->
                     Toast.makeText(
                         this@DikcizHomeActivity,
-                        exception.message ?: "Rebuild failed",
+                        DikcizUserErrors.message(exception, "File index rebuild failed"),
                         Toast.LENGTH_LONG,
                     ).show()
                 }
@@ -2278,8 +2268,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 "Sensor triggers (hysteresis, coarsened bands; " +
                     "step never arms without activity " +
                     "recognition):\n" +
-                    DikcizDataSurfaceUiPatch
-                        .triggerDefinitions(triggers).toString(),
+                    DikcizStatusSummary.triggerLines(triggers)
+                        .joinToString("\n")
+                        .ifEmpty { "(none)" },
             )
             val triggerId = field(
                 "Trigger id", "policy:dataSurface:trigger:id",
@@ -2462,8 +2453,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         }.onFailure { exception ->
                             Toast.makeText(
                                 this@DikcizHomeActivity,
-                                exception.message
-                                    ?: "Activation failed",
+                                DikcizUserErrors.message(exception, "Activation failed"),
                                 Toast.LENGTH_LONG,
                             ).show()
                         }
@@ -2522,7 +2512,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 )
             }.onSuccess { toast("Lifecycle saved") }
                 .onFailure {
-                    toast(it.message ?: "Lifecycle update failed")
+                    toast(DikcizUserErrors.message(it, "Lifecycle update failed"))
                 }
             showLifecycleSettings(settingsBack = SettingsBack.Keep)
         }
@@ -2531,7 +2521,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 val message = runCatching {
                     label + ": " + action().toString().take(300)
                 }.getOrElse {
-                    label + " failed: " + (it.message ?: it.javaClass.simpleName)
+                    DikcizUserErrors.message(it, "$label failed")
                 }
                 mainHandler.post { toast(message) }
             }.start()
@@ -4254,7 +4244,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             showConfigurationError(exception as? HomeConfigException ?: HomeConfigException("Configuration reload failed"))
             return
         }
-        Toast.makeText(this, exception.message, Toast.LENGTH_LONG).show()
+        Toast.makeText(
+                this,
+                DikcizUserErrors.message(exception, "Configuration update failed"),
+                Toast.LENGTH_LONG,
+            ).show()
     }
 
     private fun refreshRenderingAssets() {
@@ -4648,7 +4642,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 )
             } catch (exception: DikcizAutomationRequestException) {
                 Toast.makeText(
-                    this, exception.message ?: "Blocked by policy",
+                    this, DikcizUserErrors.message(exception, "Blocked by policy"),
                     Toast.LENGTH_SHORT,
                 ).show()
                 return
@@ -13972,7 +13966,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             FIELD_ERROR_CLASS to exception::class.java.simpleName,
                             FIELD_ERROR_SUMMARY to exception.message.orEmpty(),
                         ))
-                        Toast.makeText(this, exception.message, Toast.LENGTH_LONG).show()
+                        Toast.makeText(
+                this,
+                DikcizUserErrors.message(exception, "Saving the selected page failed"),
+                Toast.LENGTH_LONG,
+            ).show()
                         scheduleConfigurationReload()
                     },
                 )
@@ -16251,7 +16249,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val title = titleInput.text.toString()
+                val title = titleInput.text.toString().trim()
+                if (title.isBlank()) {
+                    titleInput.error = getString(R.string.dikciz_page_title_blank)
+                    titleInput.requestFocus()
+                    return@setOnClickListener
+                }
                 if (updateConfiguration { configuration ->
                         configuration.replacePage(page.id) { currentPage ->
                             currentPage.copy(title = title)
@@ -17100,7 +17103,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun showTsnetSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
         val config = DikcizTsnetNode.config(this)
         val status = TextView(this).apply {
-            text = DikcizTsnetNode.statusJson(this@DikcizHomeActivity)
+            text = DikcizStatusSummary.tsnet(
+                JSONObject(DikcizTsnetNode.statusJson(this@DikcizHomeActivity)),
+            )
             contentDescription = text
         }
         val hostnameInput = EditText(this).apply {
@@ -17172,8 +17177,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 allowEnrollmentAttempt = true,
             ) { error ->
                 runOnUiThread {
-                    status.text = error
-                        ?: DikcizTsnetNode.statusJson(this@DikcizHomeActivity)
+                    status.text = error ?: DikcizStatusSummary.tsnet(
+                        JSONObject(
+                            DikcizTsnetNode.statusJson(this@DikcizHomeActivity),
+                        ),
+                    )
                     status.contentDescription = status.text
                 }
             }
@@ -17561,8 +17569,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val summary = TextView(this).apply {
             text = getString(R.string.dikciz_diagnostics_loading)
             contentDescription = text
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             setTextIsSelectable(true)
         }
+        lateinit var copyButton: Button
+        lateinit var shareButton: Button
         val form = createPanelColumn().apply {
             addView(summary)
         }
@@ -17574,6 +17585,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             // Clear first: copy/share during refresh (or after a
             // failure) must never emit the previous bundle.
             bundleJson = null
+            if (::copyButton.isInitialized) copyButton.isEnabled = false
+            if (::shareButton.isInitialized) shareButton.isEnabled = false
             summary.text = getString(R.string.dikciz_diagnostics_loading)
             summary.contentDescription = summary.text
             Thread {
@@ -17595,6 +17608,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         )
                     }
                     summary.contentDescription = summary.text
+                    copyButton.isEnabled = bundleJson != null
+                    shareButton.isEnabled = bundleJson != null
                     publishAutomationUIRendered()
                 }
             }.start()
@@ -17605,7 +17620,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             setOnClickListener { refresh() }
             registerAutomationView("diagnostics:refresh", this)
         })
-        form.addView(Button(this).apply {
+        copyButton = Button(this).apply {
+            isEnabled = false
             text = getString(R.string.dikciz_diagnostics_copy)
             contentDescription = text
             setOnClickListener {
@@ -17634,8 +17650,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 ).show()
             }
             registerAutomationView("diagnostics:copy", this)
-        })
-        form.addView(Button(this).apply {
+        }
+        form.addView(copyButton)
+        shareButton = Button(this).apply {
+            isEnabled = false
             text = getString(R.string.dikciz_diagnostics_share)
             contentDescription = text
             setOnClickListener {
@@ -17653,7 +17671,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 )
             }
             registerAutomationView("diagnostics:share", this)
-        })
+        }
+        form.addView(shareButton)
         registerAutomationView("diagnostics:summary", summary)
         dialog = panelDialogBuilder()
             .setTitle(R.string.dikciz_diagnostics_title)
@@ -17934,7 +17953,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         try {
             startTrackedActivity(Intent(action))
         } catch (exception: ActivityNotFoundException) {
-            Toast.makeText(this, exception.message, Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                DikcizUserErrors.message(exception, "Opening system settings failed"),
+                Toast.LENGTH_LONG,
+            ).show()
         }
     }
 
@@ -18595,7 +18618,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun saveSettingsPages(
         titleInputs: Map<String, EditText>,
     ): Boolean {
-        val titles = titleInputs.mapValues { (_, input) -> input.text.toString() }
+        val blank = titleInputs.values.firstOrNull { it.text.isBlank() }
+        if (blank != null) {
+            blank.error = getString(R.string.dikciz_page_title_blank)
+            blank.requestFocus()
+            Toast.makeText(
+                this,
+                R.string.dikciz_page_title_blank,
+                Toast.LENGTH_LONG,
+            ).show()
+            return false
+        }
+        val titles = titleInputs.mapValues { (_, input) -> input.text.toString().trim() }
         val didSave = updateConfiguration { currentConfiguration ->
             currentConfiguration.copy(
                 pages = currentConfiguration.pages.map { page ->
@@ -18625,18 +18659,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         FIELD_SETTING to setting.persistedValue,
                     ),
                 )
-                Toast.makeText(
-                    this,
-                    getString(
-                        R.string.dikciz_settings_grid_value_invalid,
-                        getString(setting.labelResourceID),
-                        setting.minimum,
-                        setting.maximum,
-                    ),
-                    Toast.LENGTH_LONG,
-                ).show()
+                val message = getString(
+                    R.string.dikciz_settings_grid_value_invalid,
+                    getString(setting.labelResourceID),
+                    setting.minimum,
+                    setting.maximum,
+                )
+                input.error = message
+                input.requestFocus()
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
                 return
             }
+            input.error = null
             candidate = setting.write(candidate, value)
         }
         applyNativeGrid(candidate)
@@ -18740,9 +18774,17 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 DikcizUndoContext.fromActor(DikcizActor.ownerUi("settings"), "reset"),
             )
         } catch (exception: DikcizUndoException) {
-            Toast.makeText(this, exception.message, Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                DikcizUserErrors.message(exception, "Reset failed"),
+                Toast.LENGTH_LONG,
+            ).show()
         } catch (exception: HomeConfigException) {
-            Toast.makeText(this, exception.message, Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                DikcizUserErrors.message(exception, "Reset failed"),
+                Toast.LENGTH_LONG,
+            ).show()
         }
     }
 
@@ -21076,7 +21118,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             .translationX(activeMove.initialTranslationX)
                             .translationY(activeMove.initialTranslationY)
                             .setDuration(WIDGET_FEEDBACK_DURATION_MILLISECONDS).start()
-                        Toast.makeText(this, exception.message, Toast.LENGTH_LONG).show()
+                        Toast.makeText(
+                this,
+                DikcizUserErrors.message(exception, "Moving the widget failed"),
+                Toast.LENGTH_LONG,
+            ).show()
                     },
                 )
             }
@@ -21181,7 +21227,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     FIELD_ERROR_SUMMARY to exception.message.orEmpty(),
                 ),
             )
-            Toast.makeText(this, exception.message, Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                DikcizUserErrors.message(exception, "Undo failed"),
+                Toast.LENGTH_LONG,
+            ).show()
             return false
         } catch (exception: HomeConfigException) {
             dikcizLogger.error(
@@ -21191,7 +21241,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     FIELD_ERROR_SUMMARY to exception.message.orEmpty(),
                 ),
             )
-            Toast.makeText(this, exception.message, Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                DikcizUserErrors.message(exception, "Undo failed"),
+                Toast.LENGTH_LONG,
+            ).show()
             return false
         }
         cleanupRemovedProviderWidgets(currentConfiguration, updatedConfiguration)
@@ -21429,7 +21483,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     FIELD_ERROR_SUMMARY to exception.message.orEmpty(),
                 ),
             )
-            Toast.makeText(this, exception.message, Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                DikcizUserErrors.message(exception, "Opening storage settings failed"),
+                Toast.LENGTH_LONG,
+            ).show()
         }
     }
 
