@@ -17308,7 +17308,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         }
                     ) return@setOnClickListener
                     homeConfiguration?.logging?.let(dikcizLogger::configure)
-                    if (!popSettingsBack()) dialog.dismiss()
+                    if (!popSettingsBack()) activeDialog?.dismiss()
                 }
                 publishAutomationUIRendered()
             },
