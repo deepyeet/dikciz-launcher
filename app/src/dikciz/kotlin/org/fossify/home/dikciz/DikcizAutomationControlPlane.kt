@@ -827,7 +827,8 @@ internal class DikcizAutomationControlPlane(
             val id = DikcizActorPipeline.newExecutionId()
             // Verify steps dispatch nothing; they only observe state
             // the sequence grant already covers.
-            if (step.type != DikcizSequence.VERIFY_TYPE) {
+            if (step.type != DikcizSequence.VERIFY_TYPE &&
+                step.type != DikcizSequence.WAIT_FOR_TYPE) {
                 DikcizActorPipeline.requireCommand(
                     actor, step.type, step.request,
                     recordAudit = false,
@@ -854,7 +855,8 @@ internal class DikcizAutomationControlPlane(
             }
             command.access?.requireCurrent()
             val stepStarted = SystemClock.elapsedRealtime()
-            if (step.type == DikcizSequence.VERIFY_TYPE) {
+            if (step.type == DikcizSequence.VERIFY_TYPE ||
+                step.type == DikcizSequence.WAIT_FOR_TYPE) {
                 val outcome = sequenceVerify(step.request, actor)
                 val holds = outcome.getBoolean("holds")
                 val entry = JSONObject()
@@ -954,11 +956,24 @@ internal class DikcizAutomationControlPlane(
                 DikcizActorContext.withActor(actor) { target.snapshot() }
             }
         }.getOrNull()
+        val snapshot = runCatching {
+            DikcizActorContext.withActor(actor) {
+                DikcizAccessibilityAutomation.snapshot(actor = actor)
+            }
+        }.getOrNull()
+        val windows = runCatching {
+            DikcizActorContext.withActor(actor) {
+                DikcizAccessibilityAutomation.windowsSummary(actor = actor)
+            }
+        }.getOrNull()
         return DikcizSequence.Observation(
-            foregroundPackage = sequenceForegroundPackage(),
+            foregroundPackage = sequenceForegroundPackage()
+                ?: snapshot?.optString("packageName")?.ifEmpty { null },
             screen = semantic?.optString("screen")?.ifEmpty { null },
             pageId = semantic?.optString("selectedPageId")
                 ?.ifEmpty { null },
+            snapshot = snapshot,
+            windows = windows,
         )
     }
 
@@ -1007,6 +1022,9 @@ internal class DikcizAutomationControlPlane(
             DikcizActorContext.withActor(actor) {
                 DikcizSequence.captureSummary(
                     DikcizAccessibilityAutomation.snapshot(actor = actor),
+                    DikcizAccessibilityAutomation.windowsSummary(
+                        actor = actor,
+                    ),
                 )
             }
         }.getOrElse {

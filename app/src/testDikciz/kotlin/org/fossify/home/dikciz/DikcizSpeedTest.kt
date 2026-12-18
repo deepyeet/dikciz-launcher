@@ -276,4 +276,158 @@ class DikcizSpeedTest {
             )
         }
     }
+
+    private fun snapshotOf(vararg nodes: JSONObject): JSONObject =
+        JSONObject().put("packageName", "com.example.app")
+            .put("nodeCount", nodes.size)
+            .put("nodes", JSONArray().apply { nodes.forEach { put(it) } })
+
+    private fun node(
+        text: String = "", desc: String = "", viewId: String = "",
+        className: String = "android.widget.TextView",
+        visible: Boolean = true,
+    ): JSONObject = JSONObject().put("text", text)
+        .put("contentDescription", desc)
+        .put("viewIdResourceName", viewId)
+        .put("className", className)
+        .put("visibleToUser", visible)
+
+    @Test
+    fun verifyPredicatesParseAndValidate() {
+        val steps = DikcizSequence.parse(JSONObject().put("steps", JSONArray()
+            .put(JSONObject().put("type", "waitFor").put("request", JSONObject()
+                .put("expectText", "Wi-Fi")
+                .put("expectShadeOpen", true)
+                .put("timeoutMs", 5000)))
+            .put(JSONObject().put("type", "verify").put("request", JSONObject()
+                .put("expectViewId", "com.example:id/title")
+                .put("expectNodeCountAtLeast", 3)))))
+        assertEquals(2, steps.size)
+        for (bad in listOf(
+            JSONObject().put("expectText", ""),
+            JSONObject().put("expectText", 42),
+            JSONObject().put("expectShadeOpen", "yes"),
+            JSONObject().put("expectNodeCountAtLeast", -1),
+            JSONObject().put("expectText", "x").put("bogus", true),
+            JSONObject().put("timeoutMs", 1000),
+        )) {
+            expectInvalid {
+                DikcizSequence.parse(JSONObject().put("steps", JSONArray()
+                    .put(JSONObject().put("type", "verify")
+                        .put("request", bad))))
+            }
+        }
+    }
+
+    @Test
+    fun verifyTextViewIdAndWindowClassPredicates() {
+        val snapshot = snapshotOf(
+            node(text = "Allow notifications?"),
+            node(desc = "Dismiss", viewId = "android:id/button2",
+                className = "android.widget.Button"),
+            node(text = "hidden secret", visible = false),
+        )
+        val obs = DikcizSequence.Observation(
+            "com.example.app", null, null, snapshot, JSONArray(),
+        )
+        assertTrue(DikcizSequence.evaluateVerify(
+            JSONObject().put("expectText", "allow NOTIF"), obs,
+        ).getBoolean("holds"))
+        assertTrue(DikcizSequence.evaluateVerify(
+            JSONObject().put("expectContentDescription", "dismiss"), obs,
+        ).getBoolean("holds"))
+        assertTrue(DikcizSequence.evaluateVerify(
+            JSONObject().put("expectViewId", "button2"), obs,
+        ).getBoolean("holds"))
+        assertTrue(DikcizSequence.evaluateVerify(
+            JSONObject().put("expectWindowClass", "Button"), obs,
+        ).getBoolean("holds"))
+        assertTrue(DikcizSequence.evaluateVerify(
+            JSONObject().put("expectNodeCountAtLeast", 3), obs,
+        ).getBoolean("holds"))
+        // Invisible text does not satisfy expectText, and its
+        // absence from visible nodes satisfies expectTextAbsent.
+        assertFalse(DikcizSequence.evaluateVerify(
+            JSONObject().put("expectText", "hidden secret"), obs,
+        ).getBoolean("holds"))
+        assertTrue(DikcizSequence.evaluateVerify(
+            JSONObject().put("expectTextAbsent", "hidden secret"), obs,
+        ).getBoolean("holds"))
+        val mismatch = DikcizSequence.evaluateVerify(
+            JSONObject().put("expectText", "Allow").put("expectTextAbsent", "Allow"),
+            obs,
+        )
+        assertFalse(mismatch.getBoolean("holds"))
+        assertEquals(3, mismatch.getJSONObject("actual").getInt("nodeCount"))
+    }
+
+    @Test
+    fun verifyAbsenceUnprovableWhenFilteredAndUnavailableNeverPasses() {
+        val filtered = snapshotOf(node(text = "hello"))
+            .put("filtered", true)
+        val obs = DikcizSequence.Observation(
+            "com.example.app", null, null, filtered, null,
+        )
+        assertFalse(DikcizSequence.evaluateVerify(
+            JSONObject().put("expectTextAbsent", "secret"), obs,
+        ).getBoolean("holds"))
+        val none = DikcizSequence.Observation(null, null, null, null, null)
+        for (req in listOf(
+            JSONObject().put("expectText", "x"),
+            JSONObject().put("expectShadeOpen", false),
+            JSONObject().put("expectKeyboardVisible", false),
+            JSONObject().put("expectNodeCountAtLeast", 0),
+        )) {
+            assertFalse(
+                DikcizSequence.evaluateVerify(req, none).getBoolean("holds"),
+            )
+        }
+    }
+
+    @Test
+    fun verifyShadeAndKeyboardFromWindows() {
+        val shade = JSONArray().put(JSONObject()
+            .put("packageName", "com.android.systemui")
+            .put("type", "system").put("title", "Notification shade")
+            .put("bounds", JSONObject().put("top", 0).put("bottom", 2400)))
+        val keyboard = JSONArray().put(JSONObject()
+            .put("packageName", "com.google.android.inputmethod.latin")
+            .put("type", "inputMethod").put("title", ""))
+        val plain = JSONArray().put(JSONObject()
+            .put("packageName", "com.example.app")
+            .put("type", "application").put("title", "Main"))
+        assertEquals(true, DikcizSequence.shadeOpen(shade))
+        assertEquals(false, DikcizSequence.shadeOpen(plain))
+        assertEquals(null, DikcizSequence.shadeOpen(null))
+        assertEquals(true, DikcizSequence.keyboardVisible(keyboard))
+        assertEquals(false, DikcizSequence.keyboardVisible(plain))
+        val obs = DikcizSequence.Observation(
+            "com.android.systemui", null, null,
+            snapshotOf(node(text = "Wi-Fi")), shade,
+        )
+        assertTrue(DikcizSequence.evaluateVerify(
+            JSONObject().put("expectShadeOpen", true)
+                .put("expectText", "Wi-Fi"), obs,
+        ).getBoolean("holds"))
+    }
+
+    @Test
+    fun captureSummaryIncludesCappedWindows() {
+        val windows = JSONArray()
+        repeat(30) { i ->
+            windows.put(JSONObject()
+                .put("packageName", "com.example.$i")
+                .put("type", "application").put("title", "t".repeat(200))
+                .put("rootClassName", "android.widget.FrameLayout")
+                .put("bounds", JSONObject().put("top", 0).put("bottom", 100))
+                .put("focused", i == 0).put("active", i == 0))
+        }
+        val capture = DikcizSequence.captureSummary(
+            snapshotOf(node(text = "hello")), windows,
+        )
+        assertEquals(12, capture.getJSONArray("windows").length())
+        assertTrue(capture.getJSONArray("windows").getJSONObject(0)
+            .getString("title").length <= 80)
+        assertEquals(false, capture.getBoolean("shadeOpen"))
+    }
 }

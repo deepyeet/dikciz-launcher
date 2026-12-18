@@ -21,6 +21,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import java.util.ArrayDeque
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -673,6 +674,51 @@ internal object DikcizAccessibilityAutomation {
             context.contentResolver,
             SECURE_SETTING_ENABLED_ACCESSIBILITY_SERVICES,
         ).orEmpty().split(ACCESSIBILITY_SERVICE_SEPARATOR).any(component::equals)
+    }
+
+    /**
+     * Window list for verify predicates: package, type, title,
+     * root class, bounds, focused/active per window. Null when
+     * the service is unavailable. Requires the same second gate
+     * as snapshot reads.
+     */
+    fun windowsSummary(actor: DikcizActor? = DikcizActorContext.current()):
+        org.json.JSONArray? {
+        DikcizPrivileged.requireAccessibility(actor)
+        val activeService = service ?: return null
+        val windows = runCatching { activeService.windows }.getOrNull()
+            ?: return null
+        val out = org.json.JSONArray()
+        for (window in windows.take(24)) {
+            val bounds = Rect()
+            window.getBoundsInScreen(bounds)
+            val rootNode = runCatching { window.root }.getOrNull()
+            val type = when (window.type) {
+                AccessibilityWindowInfo.TYPE_APPLICATION -> "application"
+                AccessibilityWindowInfo.TYPE_INPUT_METHOD -> "inputMethod"
+                AccessibilityWindowInfo.TYPE_SYSTEM -> "system"
+                AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY ->
+                    "accessibilityOverlay"
+                AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER ->
+                    "splitScreenDivider"
+                else -> "unknown"
+            }
+            out.put(org.json.JSONObject()
+                .put("packageName",
+                    rootNode?.packageName?.toString().orEmpty())
+                .put("type", type)
+                .put("title", window.title?.toString().orEmpty())
+                .put("rootClassName",
+                    rootNode?.className?.toString().orEmpty())
+                .put("bounds", org.json.JSONObject()
+                    .put("left", bounds.left).put("top", bounds.top)
+                    .put("right", bounds.right)
+                    .put("bottom", bounds.bottom))
+                .put("focused", window.isFocused)
+                .put("active", window.isActive))
+            rootNode?.recycle()
+        }
+        return out
     }
 
     fun foregroundPackage(): String? {

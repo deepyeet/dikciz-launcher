@@ -24,6 +24,7 @@ internal object DikcizSequence {
     const val MAX_DELAY_MILLISECONDS = 10_000
     const val MAX_TOTAL_DELAY_MILLISECONDS = 60_000
     const val VERIFY_TYPE = "verify"
+    const val WAIT_FOR_TYPE = "waitFor"
     const val MAX_VERIFY_TIMEOUT_MILLISECONDS = 30_000
     const val DEFAULT_VERIFY_TIMEOUT_MILLISECONDS = 3_000
     const val MAX_CAPTURE_NODES = 40
@@ -65,11 +66,11 @@ internal object DikcizSequence {
                 invalid("step $index has unknown fields: $unknown")
             }
             val type = step.optString("type")
-            if (type !in INNER_TYPES && type != VERIFY_TYPE) {
+            if (type !in INNER_TYPES && type != VERIFY_TYPE && type != WAIT_FOR_TYPE) {
                 invalid("step $index type is not allowlisted for sequence")
             }
             val inner = step.optJSONObject("request") ?: JSONObject()
-            if (type == VERIFY_TYPE) validateVerify(index, inner)
+            if (type == VERIFY_TYPE || type == WAIT_FOR_TYPE) validateVerify(index, inner)
             if (type == "appAction" &&
                 inner.optString("action") !in setOf("launch", "appInfo")
             ) {
@@ -102,29 +103,48 @@ internal object DikcizSequence {
      * screenshot capture is launcher-activity-only in this build, so
      * failure results report it unavailable with the tree summary.
      */
+    val VERIFY_STRING_KEYS = listOf(
+        "expectPackage", "expectScreen", "expectPageId",
+        "expectText", "expectTextAbsent", "expectContentDescription",
+        "expectViewId", "expectWindowClass",
+    )
+    val VERIFY_BOOL_KEYS = listOf("expectShadeOpen", "expectKeyboardVisible")
+
     fun validateVerify(index: Int, request: JSONObject) {
-        val allowed = setOf(
-            "expectPackage", "expectScreen", "expectPageId",
-            "timeoutMs", "captureScreenshot",
-        )
+        val allowed = (VERIFY_STRING_KEYS + VERIFY_BOOL_KEYS +
+            listOf("expectNodeCountAtLeast", "timeoutMs",
+                "captureScreenshot")).toSet()
         val unknown = request.keys().asSequence()
             .filter { it !in allowed }.toList()
         if (unknown.isNotEmpty()) {
             invalid("step $index verify has unknown fields: $unknown")
         }
-        val expectations = listOf(
-            "expectPackage", "expectScreen", "expectPageId",
-        ).filter { request.optString(it).isNotEmpty() }
-        if (expectations.isEmpty()) {
-            invalid(
-                "step $index verify needs expectPackage, " +
-                    "expectScreen or expectPageId",
-            )
-        }
-        for (key in expectations) {
-            if (request.optString(key).length > 256) {
-                invalid("step $index verify $key is too long")
+        var expectations = 0
+        for (key in VERIFY_STRING_KEYS) {
+            if (!request.has(key)) continue
+            val value = request.opt(key)
+            if (value !is String || value.isEmpty() || value.length > 256) {
+                invalid("step $index verify $key must be a nonempty string <=256 chars")
             }
+            expectations++
+        }
+        for (key in VERIFY_BOOL_KEYS) {
+            if (!request.has(key)) continue
+            if (request.opt(key) !is Boolean) {
+                invalid("step $index verify $key must be boolean")
+            }
+            expectations++
+        }
+        if (request.has("expectNodeCountAtLeast")) {
+            if (request.opt("expectNodeCountAtLeast") !is Number ||
+                request.optInt("expectNodeCountAtLeast") !in 0..100_000
+            ) {
+                invalid("step $index verify expectNodeCountAtLeast must be 0..100000")
+            }
+            expectations++
+        }
+        if (expectations == 0) {
+            invalid("step $index verify needs at least one expectation")
         }
         if (request.has("timeoutMs")) {
             if (request.opt("timeoutMs") !is Number) {
@@ -150,16 +170,45 @@ internal object DikcizSequence {
         val foregroundPackage: String?,
         val screen: String?,
         val pageId: String?,
+        /** Accessibility snapshot JSON, null when unavailable. */
+        val snapshot: JSONObject? = null,
+        /** Window list JSON, null when unavailable. */
+        val windows: JSONArray? = null,
     )
 
-    /** Expected-vs-actual JSON; holds only if all expectations match. */
+    /**
+     * Expected-vs-actual JSON; holds only if all expectations match.
+     * Tree predicates read visible nodes from the snapshot; window
+     * predicates read the window list. Unavailable evidence (null
+     * snapshot/windows, filtered/truncated tree for absence) never
+     * passes: actual reports "unavailable" and holds=false.
+     */
     fun evaluateVerify(request: JSONObject, observed: Observation): JSONObject {
         val expected = JSONObject()
+        val nodes = observed.snapshot?.optJSONArray("nodes")
+        val visible = mutableListOf<JSONObject>()
+        if (nodes != null) {
+            for (i in 0 until nodes.length()) {
+                val node = nodes.optJSONObject(i) ?: continue
+                if (node.optBoolean("visibleToUser", true)) visible.add(node)
+            }
+        }
+        fun nodeField(key: String): List<String> =
+            visible.mapNotNull { it.optString(key).ifEmpty { null } }
+        val shade = shadeOpen(observed.windows)
+        val keyboard = keyboardVisible(observed.windows)
         val actual = JSONObject()
             .put("foregroundPackage",
                 observed.foregroundPackage ?: JSONObject.NULL)
             .put("screen", observed.screen ?: JSONObject.NULL)
             .put("pageId", observed.pageId ?: JSONObject.NULL)
+            .put("nodeCount",
+                observed.snapshot?.optInt("nodeCount", visible.size)
+                    ?: JSONObject.NULL)
+            .put("shadeOpen", shade ?: JSONObject.NULL)
+            .put("keyboardVisible", keyboard ?: JSONObject.NULL)
+            .put("treeAvailable", nodes != null)
+            .put("windowsAvailable", observed.windows != null)
         var holds = true
         fun check(key: String, value: String?) {
             val want = request.optString(key)
@@ -170,10 +219,91 @@ internal object DikcizSequence {
         check("expectPackage", observed.foregroundPackage)
         check("expectScreen", observed.screen)
         check("expectPageId", observed.pageId)
+        fun substring(key: String, values: List<String>, present: Boolean) {
+            val want = request.optString(key)
+            if (want.isEmpty()) return
+            expected.put(key, want)
+            if (nodes == null) { holds = false; return }
+            val found = values.any { it.contains(want, ignoreCase = true) }
+            // Absence is unprovable from a filtered/truncated tree.
+            val incomplete = observed.snapshot?.optBoolean("filtered") == true ||
+                observed.snapshot?.optBoolean("truncated") == true
+            if (present && !found) holds = false
+            if (!present && (found || incomplete)) holds = false
+        }
+        substring("expectText", nodeField("text"), present = true)
+        substring("expectTextAbsent", nodeField("text"), present = false)
+        substring("expectContentDescription",
+            nodeField("contentDescription"), present = true)
+        substring("expectViewId", nodeField("viewIdResourceName"),
+            present = true)
+        // Window class: root node class or any window root class.
+        val wantClass = request.optString("expectWindowClass")
+        if (wantClass.isNotEmpty()) {
+            expected.put("expectWindowClass", wantClass)
+            val classes = nodeField("className") +
+                windowField(observed.windows, "rootClassName") +
+                windowField(observed.windows, "title")
+            if ((nodes == null && observed.windows == null) ||
+                classes.none { it.contains(wantClass, ignoreCase = true) }
+            ) holds = false
+        }
+        if (request.has("expectNodeCountAtLeast")) {
+            val want = request.optInt("expectNodeCountAtLeast")
+            expected.put("expectNodeCountAtLeast", want)
+            val count = observed.snapshot?.optInt("nodeCount", visible.size)
+            if (count == null || count < want) holds = false
+        }
+        fun boolCheck(key: String, value: Boolean?) {
+            if (!request.has(key)) return
+            val want = request.optBoolean(key)
+            expected.put(key, want)
+            if (value == null || value != want) holds = false
+        }
+        boolCheck("expectShadeOpen", shade)
+        boolCheck("expectKeyboardVisible", keyboard)
         return JSONObject()
             .put("holds", holds)
             .put("expected", expected)
             .put("actual", actual)
+    }
+
+    private fun windowField(windows: JSONArray?, key: String): List<String> {
+        if (windows == null) return emptyList()
+        return (0 until windows.length()).mapNotNull {
+            windows.optJSONObject(it)?.optString(key)?.ifEmpty { null }
+        }
+    }
+
+    /**
+     * Shade open iff a SystemUI window looks like the shade: title
+     * naming notification/quick settings, or a tall SystemUI system
+     * window. Null when windows unavailable (never a false pass).
+     */
+    fun shadeOpen(windows: JSONArray?): Boolean? {
+        if (windows == null) return null
+        for (i in 0 until windows.length()) {
+            val w = windows.optJSONObject(i) ?: continue
+            if (w.optString("packageName") != "com.android.systemui") continue
+            val title = w.optString("title").lowercase()
+            if ("notification" in title || "quick settings" in title ||
+                "shade" in title
+            ) return true
+            val bounds = w.optJSONObject("bounds")
+            val height = (bounds?.optInt("bottom", 0) ?: 0) -
+                (bounds?.optInt("top", 0) ?: 0)
+            if (w.optString("type") == "system" && height > 800) return true
+        }
+        return false
+    }
+
+    fun keyboardVisible(windows: JSONArray?): Boolean? {
+        if (windows == null) return null
+        for (i in 0 until windows.length()) {
+            val w = windows.optJSONObject(i) ?: continue
+            if (w.optString("type") == "inputMethod") return true
+        }
+        return false
     }
 
     /**
@@ -182,7 +312,7 @@ internal object DikcizSequence {
      * MAX_CAPTURE_NODES entries and MAX_CAPTURE_BYTES serialized.
      * Failure-only; never attached on success (privacy + bytes).
      */
-    fun captureSummary(snapshot: JSONObject): JSONObject {
+    fun captureSummary(snapshot: JSONObject, windows: JSONArray? = null): JSONObject {
         val nodes = snapshot.optJSONArray("nodes") ?: JSONArray()
         val texts = JSONArray()
         var index = 0
@@ -212,10 +342,28 @@ internal object DikcizSequence {
                 break
             }
         }
+        val windowList = JSONArray()
+        if (windows != null) {
+            for (i in 0 until minOf(windows.length(), 12)) {
+                val w = windows.optJSONObject(i) ?: continue
+                windowList.put(JSONObject()
+                    .put("packageName", w.optString("packageName"))
+                    .put("type", w.optString("type"))
+                    .put("title", w.optString("title").take(80))
+                    .put("rootClassName", w.optString("rootClassName"))
+                    .put("bounds", w.optJSONObject("bounds") ?: JSONObject())
+                    .put("focused", w.optBoolean("focused"))
+                    .put("active", w.optBoolean("active")))
+            }
+        }
         return JSONObject()
             .put("packageName", snapshot.optString("packageName"))
             .put("nodeCount", snapshot.optInt("nodeCount", nodes.length()))
             .put("visibleTexts", texts)
+            .put("windows", windowList)
+            .put("shadeOpen", shadeOpen(windows) ?: JSONObject.NULL)
+            .put("keyboardVisible",
+                keyboardVisible(windows) ?: JSONObject.NULL)
             .put("truncated", texts.length() < nodes.length())
     }
 
