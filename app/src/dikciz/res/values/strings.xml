@@ -90,6 +90,14 @@
     <string name="dikciz_settings_scripts_button">Manage scripts</string>
     <string name="dikciz_settings_script_logs_button">View logs</string>
     <string name="dikciz_settings_logging">Logging</string>
+    <string name="dikciz_diagnostics_title">Diagnostics</string>
+    <string name="dikciz_diagnostics_button">Diagnostics</string>
+    <string name="dikciz_diagnostics_loading">Collecting diagnostics…</string>
+    <string name="dikciz_diagnostics_failed">Diagnostics failed: %1$s</string>
+    <string name="dikciz_diagnostics_refresh">Refresh</string>
+    <string name="dikciz_diagnostics_copy">Copy diagnostics bundle</string>
+    <string name="dikciz_diagnostics_copied">Diagnostics bundle copied</string>
+    <string name="dikciz_diagnostics_share">Share diagnostics bundle</string>
     <string name="dikciz_settings_logging_button">Configure logging</string>
     <string name="dikciz_logging_retention_days">Retention in days (1 to 90)</string>
     <string name="dikciz_logging_retention_invalid">Enter a whole number of days from 1 to 90.</string>

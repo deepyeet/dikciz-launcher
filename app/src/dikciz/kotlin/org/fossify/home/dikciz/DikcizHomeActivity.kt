@@ -224,6 +224,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private var armedWidgetMoveID: String? = null
     private var activeDialog: AlertDialog? = null
 
+    /** Settings ancestor stack: Back pops to the parent page. */
+    private val settingsBackStack = DikcizSettingsBackStack()
+
+    /** Suppresses stack-clear while a dialog is replaced or popped. */
+    private var suppressSettingsBackClear = false
+
     /**
      * Package the active dialog acts on, tagged at the app-actions
      * / destructive / launchable-actions show sites. While that
@@ -703,7 +709,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
-    private fun showPolicySettings(focusConfirmationId: String? = null) {
+    private fun showPolicySettings(focusConfirmationId: String? = null, settingsBack: SettingsBack = SettingsBack.Clear) {
         DikcizPolicy.attach(applicationContext)
         // Re-render: stale confirmation buttons from the previous
         // dialog must not stay reachable through automationViews.
@@ -755,7 +761,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                     DikcizActor.ownerUi("policy"),
                                 )
                             }
-                            showPolicySettings()
+                            showPolicySettings(settingsBack = SettingsBack.Keep)
                         },
                     )
                     addView(
@@ -773,7 +779,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                     DikcizActor.ownerUi("policy"),
                                 )
                             }
-                            showPolicySettings()
+                            showPolicySettings(settingsBack = SettingsBack.Keep)
                         },
                     )
                 }
@@ -813,7 +819,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             Toast.LENGTH_SHORT,
                         ).show()
                     }
-                    showPolicySettings()
+                    showPolicySettings(settingsBack = SettingsBack.Keep)
                 },
             )
         }
@@ -822,7 +828,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .setView(form)
             .setNegativeButton(android.R.string.cancel, null)
             .create()
-        showActiveDialog(dialog, policyDialog = true)
+        showActiveDialog(dialog, policyDialog = true, settingsBack = settingsBack)
     }
 
     /**
@@ -850,7 +856,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             ).show()
         }.getOrNull()
 
-    private fun showBridgesSettings(secretOnce: String? = null) {
+    private fun showBridgesSettings(secretOnce: String? = null, settingsBack: SettingsBack = SettingsBack.Clear) {
         DikcizBridges.attach(applicationContext)
         deregisterPolicySemanticViews()
         val state = runCatching {
@@ -944,7 +950,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                 JSONObject().put("enabled", !enabled),
                             ),
                         )
-                        showBridgesSettings()
+                        showBridgesSettings(settingsBack = SettingsBack.Keep)
                     },
                 )
                 if (suspended != null && suspended.length() > 0) {
@@ -968,7 +974,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                             .put("$bridge:$holder"),
                                     ),
                                 )
-                                showBridgesSettings()
+                                showBridgesSettings(settingsBack = SettingsBack.Keep)
                             },
                         )
                     }
@@ -993,7 +999,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                     ),
                                 )
                             }
-                            showBridgesSettings()
+                            showBridgesSettings(settingsBack = SettingsBack.Keep)
                         },
                     )
                 }
@@ -1017,7 +1023,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             ),
                         ),
                     )
-                    showBridgesSettings()
+                    showBridgesSettings(settingsBack = SettingsBack.Keep)
                 },
             )
             addView(
@@ -1057,7 +1063,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                     ),
                                 ),
                             )
-                            showBridgesSettings()
+                            showBridgesSettings(settingsBack = SettingsBack.Keep)
                         },
                     )
                 }
@@ -1084,7 +1090,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         bridgesUpdateFromUi(
                             JSONObject().put("reset", true),
                         )
-                        showBridgesSettings()
+                        showBridgesSettings(settingsBack = SettingsBack.Keep)
                     },
                 )
             }
@@ -1097,7 +1103,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .setView(scroll)
             .setNegativeButton(android.R.string.cancel, null)
             .create()
-        showActiveDialog(dialog, policyDialog = true)
+        showActiveDialog(dialog, policyDialog = true, settingsBack = settingsBack)
     }
 
 
@@ -1127,7 +1133,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             ).show()
         }.getOrNull()
 
-    private fun showPrivilegedSettings() {
+    private fun showPrivilegedSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
         DikcizPrivileged.attach(applicationContext)
         deregisterPolicySemanticViews()
         val state = runCatching {
@@ -1248,7 +1254,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             JSONObject().put("enabled", !enabled),
                         ),
                     )
-                    showPrivilegedSettings()
+                    showPrivilegedSettings(settingsBack = SettingsBack.Keep)
                 })
                 val suspended = section.optJSONArray("suspendedHolders")
                 if (suspended != null && suspended.length() > 0) {
@@ -1268,7 +1274,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                     JSONArray().put("$feature:$holder"),
                                 ),
                             )
-                            showPrivilegedSettings()
+                            showPrivilegedSettings(settingsBack = SettingsBack.Keep)
                         })
                     }
                     addView(policyDialogButton(
@@ -1289,7 +1295,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                 ),
                             )
                         }
-                        showPrivilegedSettings()
+                        showPrivilegedSettings(settingsBack = SettingsBack.Keep)
                     })
                 }
             }
@@ -1308,7 +1314,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         Toast.LENGTH_LONG,
                     ).show()
                 }
-                showPrivilegedSettings()
+                showPrivilegedSettings(settingsBack = SettingsBack.Keep)
             })
             addView(policyDialogButton(
                 if (shizuku.optBoolean("rootServerAllowed")) {
@@ -1324,7 +1330,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         !shizuku.optBoolean("rootServerAllowed"),
                     ),
                 )
-                showPrivilegedSettings()
+                showPrivilegedSettings(settingsBack = SettingsBack.Keep)
             })
             addView(policyDialogButton(
                 "Open Android Accessibility settings",
@@ -1366,7 +1372,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                 ),
                             ),
                         )
-                        showPrivilegedSettings()
+                        showPrivilegedSettings(settingsBack = SettingsBack.Keep)
                     })
                 }
                 addView(policyDialogButton(
@@ -1381,7 +1387,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             ),
                         ),
                     )
-                    showPrivilegedSettings()
+                    showPrivilegedSettings(settingsBack = SettingsBack.Keep)
                 })
             }
             // Enrolment authoring.
@@ -1426,7 +1432,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 privilegedUpdateFromUi(
                     JSONObject().put("enrolments", next),
                 )
-                showPrivilegedSettings()
+                showPrivilegedSettings(settingsBack = SettingsBack.Keep)
             }
             addView(policyDialogButton(
                 "Add enrolment", "policy:privileged:enrol:add",
@@ -1496,7 +1502,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                 ),
                         ),
                     )
-                    showPrivilegedSettings()
+                    showPrivilegedSettings(settingsBack = SettingsBack.Keep)
                 })
             }
             val policyPackage = field(
@@ -1524,7 +1530,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         JSONObject().put("apps", apps),
                     ),
                 )
-                showPrivilegedSettings()
+                showPrivilegedSettings(settingsBack = SettingsBack.Keep)
             })
             for ((key, labelText) in listOf(
                 "replyAllowedApps" to "reply",
@@ -1555,7 +1561,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             JSONObject().put(key, JSONArray(values)),
                         ),
                     )
-                    showPrivilegedSettings()
+                    showPrivilegedSettings(settingsBack = SettingsBack.Keep)
                 })
             }
             val widgetAddress = field(
@@ -1589,7 +1595,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         ),
                     ),
                 )
-                showPrivilegedSettings()
+                showPrivilegedSettings(settingsBack = SettingsBack.Keep)
             })
             // Caps authoring.
             val capsField = field(
@@ -1619,7 +1625,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         Toast.LENGTH_LONG,
                     ).show()
                 }
-                showPrivilegedSettings()
+                showPrivilegedSettings(settingsBack = SettingsBack.Keep)
             })
             if (state.optBoolean("corrupt")) {
                 addView(policyDialogButton(
@@ -1629,7 +1635,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     privilegedUpdateFromUi(
                         JSONObject().put("reset", true),
                     )
-                    showPrivilegedSettings()
+                    showPrivilegedSettings(settingsBack = SettingsBack.Keep)
                 })
             }
         }
@@ -1641,7 +1647,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .setView(scroll)
             .setNegativeButton(android.R.string.cancel, null)
             .create()
-        showActiveDialog(dialog, policyDialog = true)
+        showActiveDialog(dialog, policyDialog = true, settingsBack = settingsBack)
     }
 
 
@@ -1680,7 +1686,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             ).show()
         }.getOrNull()
 
-    private fun showDataSurfaceSettings() {
+    private fun showDataSurfaceSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
         DikcizDataSurface.attach(applicationContext)
         deregisterPolicySemanticViews()
         val state = runCatching {
@@ -1781,7 +1787,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             ),
                             revision,
                         )
-                        showDataSurfaceSettings()
+                        showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
                     })
                 }
             }
@@ -1825,7 +1831,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     ),
                     revision,
                 )
-                showDataSurfaceSettings()
+                showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
             }
             addView(policyDialogButton(
                 "Consent widget", "policy:dataSurface:consent:add",
@@ -1858,7 +1864,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     ),
                     revision,
                 )
-                showDataSurfaceSettings()
+                showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
             }
             addView(policyDialogButton(
                 "Add file root", "policy:dataSurface:fileIndex:addRoot",
@@ -1881,7 +1887,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         .fileIndexEnabledPatch(!indexEnabled),
                     revision,
                 )
-                showDataSurfaceSettings()
+                showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
             })
             addView(policyDialogButton(
                 "Rebuild file index",
@@ -1901,7 +1907,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         Toast.LENGTH_LONG,
                     ).show()
                 }
-                showDataSurfaceSettings()
+                showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
             })
             // Sensor trigger authoring. Status triggers carry
             // sensorPresent/armed/state fields; the patch is
@@ -1968,7 +1974,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     ),
                     revision,
                 )
-                showDataSurfaceSettings()
+                showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
             }
             addView(policyDialogButton(
                 "Add/replace sensor trigger",
@@ -1986,7 +1992,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     dataSurfaceUpdateFromUi(
                         JSONObject().put("reset", true),
                     )
-                    showDataSurfaceSettings()
+                    showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
                 })
             }
         }
@@ -1998,7 +2004,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .setView(scroll)
             .setNegativeButton(android.R.string.cancel, null)
             .create()
-        showActiveDialog(dialog, policyDialog = true)
+        showActiveDialog(dialog, policyDialog = true, settingsBack = settingsBack)
     }
 
     /**
@@ -2009,7 +2015,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      * Buttons reuse the policy dialog's real-touch arming and
      * `policy:` semantic IDs.
      */
-    private fun showPlaybookSettings() {
+    private fun showPlaybookSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
         deregisterPolicySemanticViews()
         val actor = DikcizActor.ownerUi("playbooks")
         fun listing(type: String): JSONArray = runCatching {
@@ -2099,7 +2105,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                 Toast.LENGTH_LONG,
                             ).show()
                         }
-                        showPlaybookSettings()
+                        showPlaybookSettings(settingsBack = SettingsBack.Keep)
                     })
                 }
             }
@@ -2112,7 +2118,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .setView(scroll)
             .setNegativeButton(android.R.string.cancel, null)
             .create()
-        showActiveDialog(dialog, policyDialog = true)
+        showActiveDialog(dialog, policyDialog = true, settingsBack = settingsBack)
     }
 
 
@@ -2124,7 +2130,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      * Keystore-wrapped in private state and never shown again.
      * Buttons reuse the policy dialog real-touch arming.
      */
-    private fun showLifecycleSettings() {
+    private fun showLifecycleSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
         deregisterPolicySemanticViews()
         val actor = DikcizActor.ownerUi("lifecycle")
         fun execute(type: String, request: JSONObject): JSONObject =
@@ -2156,7 +2162,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 .onFailure {
                     toast(it.message ?: "Lifecycle update failed")
                 }
-            showLifecycleSettings()
+            showLifecycleSettings(settingsBack = SettingsBack.Keep)
         }
         fun background(label: String, action: () -> JSONObject) {
             Thread {
@@ -2560,7 +2566,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .setView(scroll)
             .setNegativeButton(android.R.string.cancel, null)
             .create()
-        showActiveDialog(dialog, policyDialog = true)
+        showActiveDialog(dialog, policyDialog = true, settingsBack = settingsBack)
     }
 
     private fun openRequestedDeviceAccessSetup() {
@@ -3976,6 +3982,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         activeDialog?.dismiss()
         activeDialog = null
+        settingsBackStack.clear()
         dismissWidgetEditActions()
         pendingHtmlContentFits.clear()
         clearWidgetResizeState()
@@ -4344,6 +4351,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     ) {
         activeDialog?.dismiss()
         activeDialog = null
+        settingsBackStack.clear()
         dismissWidgetEditActions()
         pendingHtmlContentFits.clear()
         clearWidgetResizeState()
@@ -9083,7 +9091,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }
                 var deletedTitle: String? = ""
                 var deletedType = ""
-                if (!updateConfiguration { current ->
+                if (!withSettingsBackPreserved { updateConfiguration { current ->
                         val page = current.pages.firstOrNull { it.id == target.pageID }
                             ?: throw launcherFailure("widget_not_found", "Widget address does not exist")
                         val widget = page.findWidget(target.widgetID)
@@ -13665,7 +13673,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
     }
 
-    private fun showDefaultAppearanceDialog(scope: AppearanceDefaultScope) {
+    private fun showDefaultAppearanceDialog(scope: AppearanceDefaultScope, settingsBack: SettingsBack = SettingsBack.Clear) {
         val configuration = homeConfiguration ?: return
         val target = AppearanceEditorTarget(
             semanticID = "defaults:${scope.semanticID}",
@@ -13690,6 +13698,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     current.copy(styleDefaults = current.styleDefaults.withStyle(scope, style))
                 }
             },
+            settingsBack = settingsBack,
         )
     }
 
@@ -13699,6 +13708,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         initialStyle: DikcizStyle,
         onReset: () -> Boolean,
         onSave: (DikcizStyle) -> Boolean,
+        settingsBack: SettingsBack = SettingsBack.Clear,
     ) {
         val editor = DikcizStyleEditor(
             context = this,
@@ -13727,11 +13737,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     this,
                 )
                 setOnClickListener {
-                    if (!onReset()) {
+                    val saved = withSettingsBackPreserved { onReset() }
+                    if (!saved) {
                         return@setOnClickListener
                     }
                     dikcizLogger.info(EVENT_APPEARANCE_RESET, target.logFields())
-                    dialog.dismiss()
+                    if (settingsBack is SettingsBack.To) {
+                        popSettingsBack()
+                    } else {
+                        dialog.dismiss()
+                    }
                 }
             }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).apply {
@@ -13749,17 +13764,22 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         )
                         return@setOnClickListener
                     }
-                    if (!onSave(style)) {
+                    val saved = withSettingsBackPreserved { onSave(style) }
+                    if (!saved) {
                         return@setOnClickListener
                     }
                     dikcizLogger.info(EVENT_APPEARANCE_SAVED, target.logFields())
-                    dialog.dismiss()
+                    if (settingsBack is SettingsBack.To) {
+                        popSettingsBack()
+                    } else {
+                        dialog.dismiss()
+                    }
                 }
             }
             publishAutomationUIRendered()
         }
         dikcizLogger.info(EVENT_APPEARANCE_EDITOR_OPENED, target.logFields())
-        showActiveDialog(dialog) {
+        showActiveDialog(dialog, settingsBack = settingsBack) {
             clearAppearanceAutomationViews()
             publishAutomationUIRendered()
         }
@@ -15413,7 +15433,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         ).show()
     }
 
-    private fun showHiddenAppsDialog() {
+    private fun showHiddenAppsDialog(settingsBack: SettingsBack = SettingsBack.Clear) {
         val configuration = homeConfiguration ?: return
         val hidden = configuration.frecency.hidden
         val launchable = launchableApps().associateBy { it.component.packageName }
@@ -15432,6 +15452,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         isDestructive = false,
                     ) {
                         val application = launchable[packageName]
+                        withSettingsBackPreserved {
                         if (application != null) {
                             setAppHidden(application, false)
                         } else {
@@ -15446,8 +15467,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             configureLauncherControl()
                             refreshDock()
                         }
-                        activeDialog?.dismiss()
-                        showHiddenAppsDialog()
+                        }
+                        showHiddenAppsDialog(settingsBack = SettingsBack.Keep)
                     }.also { button ->
                         // Index-based ID: the package name must not
                         // ride the semantic ID into a scoped snapshot.
@@ -15464,7 +15485,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .setView(ScrollView(this).apply { addView(column) })
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
             .create()
-        showActiveDialog(dialog) { publishAutomationUIRendered() }
+        showActiveDialog(dialog, settingsBack = settingsBack) { publishAutomationUIRendered() }
     }
 
     private fun beginAppAction(
@@ -15749,7 +15770,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
     }
 
-    private fun showGettingStarted() {
+    private fun showGettingStarted(settingsBack: SettingsBack = SettingsBack.Clear) {
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(standardPadding(), NO_PADDING, standardPadding(), standardPadding())
@@ -15776,10 +15797,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             openAssistantApp()
         }
         step(4, "Choose remote access", "Listeners start on this phone only. To connect over Wi-Fi or Tailscale, configure the listen address and protect remote access with named tokens.",
-            "Configure remote control", ::showAutomationSettings)
+            "Configure remote control") {
+            showAutomationSettings(SettingsBack.To(::showGettingStarted))
+        }
         val dialog = AlertDialog.Builder(this).setTitle("Getting started")
             .setView(ScrollView(this).apply { addView(form) }).setNegativeButton("Done", null).create()
-        showActiveDialog(dialog) {
+        showActiveDialog(dialog, settingsBack = settingsBack) {
             controls.forEach { (id, view) -> registerAutomationView(id, view) }
             registerDialogCloseAutomationView(dialog)
             publishAutomationUIRendered()
@@ -15799,7 +15822,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
             addView(Button(this@DikcizHomeActivity).apply {
                 text = "Getting started"; contentDescription = "Getting started with Frecency"
-                setOnClickListener { showGettingStarted() }
+                setOnClickListener { showGettingStarted(SettingsBack.To(::showSettingsDialog)) }
                 registerAutomationView("settings:getting-started", this)
             })
             addView(Button(this@DikcizHomeActivity).apply {
@@ -15817,7 +15840,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     Button(this@DikcizHomeActivity).apply {
                         text = getString(scope.titleResourceID)
                         contentDescription = text
-                        setOnClickListener { showDefaultAppearanceDialog(scope) }
+                        setOnClickListener { showDefaultAppearanceDialog(scope, SettingsBack.To(::showSettingsDialog)) }
                         registerAutomationView(settingsAppearanceSemanticID(scope), this)
                     },
                 )
@@ -15830,7 +15853,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         themeSelectionDescription(configuration),
                     )
                     contentDescription = text
-                    setOnClickListener { showThemePicker() }
+                    setOnClickListener { showThemePicker(SettingsBack.To(::showSettingsDialog)) }
                     registerAutomationView(SEMANTIC_SETTINGS_THEMES, this)
                 },
             )
@@ -15838,13 +15861,22 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 text = "Automation rules"
                 contentDescription = "Create and manage visual automation rules"
                 setOnClickListener {
+                    var firstRuleDialog = true
                     DikcizAutomationRuleEditor(this@DikcizHomeActivity) { ruleDialog, views ->
                         ruleDialog.setOnShowListener {
                             views().forEach { (id, view) -> registerAutomationView(id, view) }
                             registerDialogCloseAutomationView(ruleDialog)
                             publishAutomationUIRendered()
                         }
-                        showActiveDialog(ruleDialog) { publishAutomationUIRendered() }
+                        showActiveDialog(
+                            ruleDialog,
+                            settingsBack = if (firstRuleDialog) {
+                                SettingsBack.To(::showSettingsDialog)
+                            } else {
+                                SettingsBack.Keep
+                            },
+                        ) { publishAutomationUIRendered() }
+                        firstRuleDialog = false
                     }.manage()
                 }
                 registerAutomationView("settings:automation-rule", this)
@@ -15854,7 +15886,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 Button(this@DikcizHomeActivity).apply {
                     text = getString(R.string.dikciz_settings_scripts_button)
                     contentDescription = text
-                    setOnClickListener { showLuaScriptManager() }
+                    setOnClickListener { showLuaScriptManager(SettingsBack.To(::showSettingsDialog)) }
                     registerAutomationView(SEMANTIC_SETTINGS_SCRIPTS, this)
                 },
             )
@@ -15862,13 +15894,22 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 text = "Backup and restore"
                 contentDescription = "Encrypted backup and restore"
                 setOnClickListener {
+                    var firstBackupDialog = true
                     DikcizBackupSettings(this@DikcizHomeActivity) { backupDialog, views ->
                         backupDialog.setOnShowListener {
                             views().forEach { (id, view) -> registerAutomationView(id, view) }
                             registerDialogCloseAutomationView(backupDialog)
                             publishAutomationUIRendered()
                         }
-                        showActiveDialog(backupDialog) { publishAutomationUIRendered() }
+                        showActiveDialog(
+                            backupDialog,
+                            settingsBack = if (firstBackupDialog) {
+                                SettingsBack.To(::showSettingsDialog)
+                            } else {
+                                SettingsBack.Keep
+                            },
+                        ) { publishAutomationUIRendered() }
+                        firstBackupDialog = false
                     }.show()
                 }
                 registerAutomationView("settings:backups", this)
@@ -15884,7 +15925,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 Button(this@DikcizHomeActivity).apply {
                     text = getString(R.string.dikciz_settings_logging_button)
                     contentDescription = text
-                    setOnClickListener { showLoggingSettings() }
+                    setOnClickListener { showLoggingSettings(SettingsBack.To(::showSettingsDialog)) }
                     registerAutomationView(SEMANTIC_SETTINGS_LOGGING, this)
                 },
             )
@@ -15892,8 +15933,20 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 Button(this@DikcizHomeActivity).apply {
                     text = getString(R.string.dikciz_settings_script_logs_button)
                     contentDescription = text
-                    setOnClickListener { showScriptLogViewer() }
+                    setOnClickListener { showScriptLogViewer(settingsBack = SettingsBack.To(::showSettingsDialog)) }
                     registerAutomationView(SEMANTIC_SETTINGS_SCRIPT_LOGS, this)
+                },
+            )
+            addView(
+                Button(this@DikcizHomeActivity).apply {
+                    text = getString(R.string.dikciz_diagnostics_button)
+                    contentDescription = text
+                    setOnClickListener {
+                        showDiagnosticsSettings(
+                            SettingsBack.To(::showSettingsDialog),
+                        )
+                    }
+                    registerAutomationView("settings:diagnostics", this)
                 },
             )
             addView(createWidgetTitle(getString(R.string.dikciz_settings_automation)))
@@ -15901,7 +15954,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 Button(this@DikcizHomeActivity).apply {
                     text = getString(R.string.dikciz_settings_automation_button)
                     contentDescription = text
-                    setOnClickListener { showAutomationSettings() }
+                    setOnClickListener { showAutomationSettings(SettingsBack.To(::showSettingsDialog)) }
                     registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION, this)
                 },
             )
@@ -15913,7 +15966,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         configuration.frecency.hidden.size,
                     )
                     contentDescription = text
-                    setOnClickListener { showHiddenAppsDialog() }
+                    setOnClickListener { showHiddenAppsDialog(SettingsBack.To(::showSettingsDialog)) }
                     registerAutomationView(SEMANTIC_SETTINGS_HIDDEN_APPS, this)
                 },
             )
@@ -16001,7 +16054,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         })
         form.addView(Button(this).apply {
             text = getString(R.string.dikciz_settings_reset)
-            setOnClickListener { showResetConfirmation() }
+            setOnClickListener {
+                showResetConfirmation(SettingsBack.To(::showSettingsDialog))
+            }
             registerAutomationView(SEMANTIC_SETTINGS_RESET, this)
         })
         form.addView(Button(this).apply {
@@ -16027,7 +16082,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
-    private fun showAutomationSettings() {
+    private fun showAutomationSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
         val configuration = homeConfiguration ?: return
         val capabilities = configuration.automation.policies
             .filter(DikcizAutomationPolicy::enabled)
@@ -16053,43 +16108,43 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             addView(Button(this@DikcizHomeActivity).apply {
                 text = getString(R.string.dikciz_remote_auth_open)
                 contentDescription = text
-                setOnClickListener { showRemoteAccessAuthSettings() }
+                setOnClickListener { showRemoteAccessAuthSettings(settingsBack = SettingsBack.To(::showAutomationSettings)) }
                 registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_REMOTE_AUTH, this)
             })
             addView(Button(this@DikcizHomeActivity).apply {
                 text = getString(R.string.dikciz_control_ports_open)
                 contentDescription = text
-                setOnClickListener { showControlPortsSettings() }
+                setOnClickListener { showControlPortsSettings(settingsBack = SettingsBack.To(::showAutomationSettings)) }
                 registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_CONTROL_PORTS, this)
             })
             addView(Button(this@DikcizHomeActivity).apply {
                 text = getString(R.string.dikciz_tsnet_open)
                 contentDescription = text
-                setOnClickListener { showTsnetSettings() }
+                setOnClickListener { showTsnetSettings(settingsBack = SettingsBack.To(::showAutomationSettings)) }
                 registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_TSNET, this)
             })
             addView(Button(this@DikcizHomeActivity).apply {
                 text = "Policy"
                 contentDescription = text
-                setOnClickListener { showPolicySettings() }
+                setOnClickListener { showPolicySettings(settingsBack = SettingsBack.To(::showAutomationSettings)) }
                 registerAutomationView(SEMANTIC_SETTINGS_POLICY, this)
             })
             addView(Button(this@DikcizHomeActivity).apply {
                 text = "Bridges"
                 contentDescription = text
-                setOnClickListener { showBridgesSettings() }
+                setOnClickListener { showBridgesSettings(settingsBack = SettingsBack.To(::showAutomationSettings)) }
                 registerAutomationView(SEMANTIC_SETTINGS_BRIDGES, this)
             })
             addView(Button(this@DikcizHomeActivity).apply {
                 text = "Privileged"
                 contentDescription = text
-                setOnClickListener { showPrivilegedSettings() }
+                setOnClickListener { showPrivilegedSettings(settingsBack = SettingsBack.To(::showAutomationSettings)) }
                 registerAutomationView(SEMANTIC_SETTINGS_PRIVILEGED, this)
             })
             addView(Button(this@DikcizHomeActivity).apply {
                 text = "Playbooks"
                 contentDescription = text
-                setOnClickListener { showPlaybookSettings() }
+                setOnClickListener { showPlaybookSettings(settingsBack = SettingsBack.To(::showAutomationSettings)) }
                 registerAutomationView(
                     SEMANTIC_SETTINGS_PLAYBOOKS, this,
                 )
@@ -16097,7 +16152,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             addView(Button(this@DikcizHomeActivity).apply {
                 text = "Lifecycle"
                 contentDescription = text
-                setOnClickListener { showLifecycleSettings() }
+                setOnClickListener { showLifecycleSettings(settingsBack = SettingsBack.To(::showAutomationSettings)) }
                 registerAutomationView(
                     SEMANTIC_SETTINGS_LIFECYCLE, this,
                 )
@@ -16105,7 +16160,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             addView(Button(this@DikcizHomeActivity).apply {
                 text = "Data surface"
                 contentDescription = text
-                setOnClickListener { showDataSurfaceSettings() }
+                setOnClickListener { showDataSurfaceSettings(settingsBack = SettingsBack.To(::showAutomationSettings)) }
                 registerAutomationView(
                     SEMANTIC_SETTINGS_DATA_SURFACE, this,
                 )
@@ -16346,13 +16401,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             publishAutomationUIRendered()
         }
-        showActiveDialog(dialog) {
+        showActiveDialog(dialog, settingsBack = settingsBack) {
             clearAutomationSettingsAccessViews()
             publishAutomationUIRendered()
         }
     }
 
-    private fun showRemoteAccessAuthSettings() {
+    private fun showRemoteAccessAuthSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
         val initialStatus = remoteAccessAuth.status()
         val summary = TextView(this).apply {
             text = remoteAccessAuthSummary(initialStatus)
@@ -16454,8 +16509,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             text = "Manage access tokens"
             contentDescription = text
             setOnClickListener {
+                var firstTokenDialog = true
                 DikcizRemoteTokensSettings(this@DikcizHomeActivity, remoteAccessAuth) { tokenDialog, views ->
-                    showActiveDialog(tokenDialog, onShown = {
+                    showActiveDialog(tokenDialog, settingsBack = if (firstTokenDialog) {
+                        SettingsBack.To(::showRemoteAccessAuthSettings)
+                    } else {
+                        SettingsBack.Keep
+                    }, onShown = {
                         clearRemoteAuthAutomationViews()
                         automationViews.keys.filter { it.startsWith("remote-tokens:") }.toList().forEach(automationViews::remove)
                         views().forEach { (id, view) -> registerAutomationView(id, view) }
@@ -16464,6 +16524,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             automationViews.keys.filter { it.startsWith("remote-tokens:") }.toList().forEach(automationViews::remove)
                         }
                     })
+                    firstTokenDialog = false
                 }.show()
             }
         }
@@ -16493,6 +16554,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .create()
         showActiveDialog(
             dialog,
+            settingsBack = settingsBack,
             onShown = {
                 clearRemoteAuthAutomationViews()
                 registerAutomationView("remote-auth:tokens", tokensButton)
@@ -16525,7 +16587,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      * straight to the Go node without being persisted or logged. No
      * remote tool can enable this.
      */
-    private fun showTsnetSettings() {
+    private fun showTsnetSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
         val config = DikcizTsnetNode.config(this)
         val status = TextView(this).apply {
             text = DikcizTsnetNode.statusJson(this@DikcizHomeActivity)
@@ -16628,12 +16690,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .create()
         showActiveDialog(
             dialog,
+            settingsBack = settingsBack,
             policyDialog = true,
             onDismiss = { authKeyInput.text.clear() },
         )
     }
 
-    private fun showControlPortsSettings() {
+    private fun showControlPortsSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
         val initialStatus = controlPorts.status()
         val summary = TextView(this).apply {
             text = controlPortsSummary(initialStatus)
@@ -16758,6 +16821,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .create()
         showActiveDialog(
             dialog,
+            settingsBack = settingsBack,
             onShown = {
                 clearControlPortsAutomationViews()
                 registerAutomationView(SEMANTIC_CONTROL_PORTS_LISTEN_ADDRESS, listenAddressInput)
@@ -16973,7 +17037,211 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
-    private fun showLoggingSettings() {
+    /**
+     * Settings diagnostics page (Settings root -> Diagnostics).
+     * Reuses the diagnostics bundle assembly in-process, so the page
+     * shows exactly the redacted projection remote callers get: no
+     * auth URL, no tokens, no absolute paths. Copy/share use the
+     * redacted bundle JSON only. Back returns to Settings via the
+     * settings ancestor stack; Close exits settings.
+     */
+    private fun showDiagnosticsSettings(
+        settingsBack: SettingsBack = SettingsBack.Clear,
+    ) {
+        val summary = TextView(this).apply {
+            text = getString(R.string.dikciz_diagnostics_loading)
+            contentDescription = text
+            setTextIsSelectable(true)
+        }
+        val form = createPanelColumn().apply {
+            addView(summary)
+        }
+        lateinit var dialog: AlertDialog
+        var bundleJson: String? = null
+        var generation = 0
+        fun refresh() {
+            val currentGeneration = ++generation
+            summary.text = getString(R.string.dikciz_diagnostics_loading)
+            summary.contentDescription = summary.text
+            Thread {
+                val bundle = runCatching { diagnosticsBundleForUi() }
+                mainHandler.post {
+                    if (currentGeneration != generation ||
+                        activeDialog !== dialog || !dialog.isShowing
+                    ) {
+                        return@post
+                    }
+                    bundle.onSuccess { document ->
+                        bundleJson = document.toString(2)
+                        summary.text = diagnosticsSummaryText(document)
+                    }.onFailure { error ->
+                        summary.text = getString(
+                            R.string.dikciz_diagnostics_failed,
+                            error.javaClass.simpleName,
+                        )
+                    }
+                    summary.contentDescription = summary.text
+                    publishAutomationUIRendered()
+                }
+            }.start()
+        }
+        form.addView(Button(this).apply {
+            text = getString(R.string.dikciz_diagnostics_refresh)
+            contentDescription = text
+            setOnClickListener { refresh() }
+            registerAutomationView("diagnostics:refresh", this)
+        })
+        form.addView(Button(this).apply {
+            text = getString(R.string.dikciz_diagnostics_copy)
+            contentDescription = text
+            setOnClickListener {
+                val json = bundleJson ?: return@setOnClickListener
+                val clipboard = getSystemService(
+                    android.content.ClipboardManager::class.java,
+                )
+                clipboard?.setPrimaryClip(
+                    android.content.ClipData.newPlainText(
+                        "Frecency diagnostics", json,
+                    ),
+                )
+                Toast.makeText(
+                    this@DikcizHomeActivity,
+                    R.string.dikciz_diagnostics_copied,
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+            registerAutomationView("diagnostics:copy", this)
+        })
+        form.addView(Button(this).apply {
+            text = getString(R.string.dikciz_diagnostics_share)
+            contentDescription = text
+            setOnClickListener {
+                val json = bundleJson ?: return@setOnClickListener
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "Frecency diagnostics")
+                    putExtra(Intent.EXTRA_TEXT, json)
+                }
+                startActivity(
+                    Intent.createChooser(
+                        send,
+                        getString(R.string.dikciz_diagnostics_share),
+                    ),
+                )
+            }
+            registerAutomationView("diagnostics:share", this)
+        })
+        registerAutomationView("diagnostics:summary", summary)
+        dialog = panelDialogBuilder()
+            .setTitle(R.string.dikciz_diagnostics_title)
+            .setView(ScrollView(this).apply { addView(form) })
+            .setNegativeButton(R.string.dikciz_dialog_close, null)
+            .create()
+        showActiveDialog(dialog, settingsBack = settingsBack) {
+            generation++
+            automationViews.keys
+                .filter { it.startsWith("diagnostics:") }
+                .toList()
+                .forEach(automationViews::remove)
+            publishAutomationUIRendered()
+        }
+        refresh()
+    }
+
+    /** Human summary of the redacted bundle for the diagnostics page. */
+    private fun diagnosticsSummaryText(bundle: JSONObject): String {
+        val tsnet = bundle.optJSONObject("tsnet") ?: JSONObject()
+        val listener = bundle.optJSONObject("listener") ?: JSONObject()
+        val logs = bundle.optJSONObject("logs")
+        val crash = bundle.optJSONObject("crash")
+        fun boolText(value: Boolean) = if (value) "yes" else "no"
+        return buildString {
+            appendLine("Tsnet")
+            appendLine("  enabled: ${boolText(tsnet.optBoolean("enabled"))}" +
+                "  enrolled: ${boolText(tsnet.optBoolean("enrolled"))}" +
+                "  running: ${boolText(tsnet.optBoolean("running"))}")
+            appendLine("  healthy (running + cert): " +
+                boolText(tsnet.optBoolean("healthy")))
+            appendLine("  hostname: ${tsnet.optString("hostname")}")
+            appendLine("  fqdn: ${tsnet.optString("fqdn").ifBlank { "-" }}")
+            appendLine("  cert domains: " +
+                (tsnet.optJSONArray("certDomains")?.join(", ") ?: "-"))
+            appendLine("  cert ready: ${boolText(tsnet.optBoolean("certReady"))}" +
+                "  prewarm: ${tsnet.optString("prewarmState").ifBlank { "-" }}" +
+                "  attempts: ${tsnet.optLong("certAttempts")}")
+            tsnet.optString("certError").takeIf { it.isNotBlank() }?.let {
+                appendLine("  cert error: $it")
+            }
+            tsnet.optString("lastError").takeIf { it.isNotBlank() }?.let {
+                appendLine("  last error: $it")
+            }
+            if (!tsnet.isNull("lastStartError")) {
+                appendLine("  last start error: " +
+                    tsnet.optString("lastStartError"))
+            }
+            appendLine("  handshake errors: " +
+                "${tsnet.optLong("handshakeErrors")}")
+            tsnet.optString("lastHandshakeError")
+                .takeIf { it.isNotBlank() }?.let {
+                    appendLine("  last handshake error: $it")
+                }
+            appendLine()
+            appendLine("Listeners")
+            appendLine("  configured: ${listener.optString("configuredAddress")}" +
+                "  applied: ${listener.optString("appliedAddress").ifBlank { "-" }}")
+            appendLine("  bind refused non-loopback: " +
+                boolText(listener.optBoolean("bindRefusedNonLoopback")))
+            for (plane in listOf("websocket", "mcp", "http")) {
+                val document = listener.optJSONObject(plane) ?: continue
+                appendLine("  $plane: configured " +
+                    "${document.optInt("configuredPort")}, applied " +
+                    "${document.opt("appliedPort")}, listening " +
+                    boolText(document.optBoolean("listening")))
+            }
+            appendLine("  healthy: ${boolText(listener.optBoolean("healthy"))}")
+            val watchdog = listener.optJSONObject("watchdog")
+            if (watchdog != null) {
+                appendLine("  watchdog restarts: ${watchdog.optInt("restarts")}" +
+                    "  degraded: ${boolText(watchdog.optBoolean("degraded"))}")
+                watchdog.optString("lastError")
+                    .takeIf { it.isNotBlank() }?.let {
+                        appendLine("  watchdog error: $it")
+                    }
+            }
+            appendLine()
+            appendLine("Recent logs: " +
+                "${logs?.optJSONArray("records")?.length() ?: 0} records" +
+                if (logs?.optBoolean("truncated") == true) {
+                    " (truncated)"
+                } else {
+                    ""
+                })
+            logs?.optJSONArray("records")?.let { records ->
+                for (index in 0 until minOf(records.length(), 10)) {
+                    val record = records.optJSONObject(index) ?: continue
+                    appendLine("  ${record.optString("timestamp")} " +
+                        "${record.optString("level")} " +
+                        record.optString("event"))
+                }
+            }
+            appendLine()
+            appendLine("Crashes: " + when {
+                crash == null -> "omitted"
+                crash.has("name") -> "newest ${crash.optString("name")}"
+                else -> "${crash.optJSONArray("crashes")?.length() ?: 0} stored"
+            })
+            val tsnetLogs = tsnet.optJSONArray("logs")
+            if (tsnetLogs != null && tsnetLogs.length() > 0) {
+                appendLine()
+                appendLine("Tsnet log (redacted, newest last):")
+                for (index in 0 until tsnetLogs.length()) {
+                    appendLine("  " + tsnetLogs.optString(index))
+                }
+            }
+        }.trimEnd()
+    }
+
+    private fun showLoggingSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
         val configuration = homeConfiguration ?: return
         var selectedLevel = configuration.logging.level
         val levelButtons = linkedMapOf<DikcizLogLevel, RadioButton>()
@@ -17020,6 +17288,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .create()
         showActiveDialog(
             dialog,
+            settingsBack = settingsBack,
             onShown = {
                 levelButtons.forEach { (level, button) ->
                     registerAutomationView(SEMANTIC_LOGGING_LEVEL_PREFIX + level.persistedValue, button)
@@ -17039,8 +17308,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         }
                     ) return@setOnClickListener
                     homeConfiguration?.logging?.let(dikcizLogger::configure)
-                    dialog.dismiss()
-                    showSettingsDialog()
+                    if (!popSettingsBack()) dialog.dismiss()
                 }
                 publishAutomationUIRendered()
             },
@@ -17051,7 +17319,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
     }
 
-    private fun showScriptLogViewer(scriptID: String? = null) {
+    private fun showScriptLogViewer(scriptID: String? = null, settingsBack: SettingsBack = SettingsBack.Clear) {
         val allScriptsSnapshot = dikcizLogger.recentScriptLogSnapshot(DIKCIZ_MAXIMUM_SCRIPT_LOG_RECORDS)
         val snapshot = if (scriptID == null) {
             allScriptsSnapshot
@@ -17088,7 +17356,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .setTitle(R.string.dikciz_script_logs_title)
             .setView(ScrollView(this).apply { addView(form) })
             .setNegativeButton(R.string.dikciz_dialog_close, null)
-            .setPositiveButton(R.string.dikciz_script_logs_refresh) { _, _ -> showScriptLogViewer(scriptID) }
+            .setPositiveButton(R.string.dikciz_script_logs_refresh) { _, _ -> showScriptLogViewer(scriptID, SettingsBack.Keep) }
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.let { refreshButton ->
@@ -17106,7 +17374,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 scriptID?.let { value -> put(FIELD_SCRIPT_ID, value) }
             },
         )
-        showActiveDialog(dialog) {
+        showActiveDialog(dialog, settingsBack = settingsBack) {
             if (activeDialog !== dialog) {
                 return@showActiveDialog
             }
@@ -17149,7 +17417,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
     }
 
-    private fun showThemePicker() {
+    private fun showThemePicker(settingsBack: SettingsBack = SettingsBack.Clear) {
         val configuration = homeConfiguration ?: return
         val catalog = try {
             dikcizThemeStore.loadCatalog()
@@ -17198,7 +17466,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 text = theme.title
                 contentDescription = getString(R.string.dikciz_theme_apply_description, theme.title)
                 setOnClickListener {
-                    val didApply = updateConfiguration { current -> current.applyTheme(theme) }
+                    val didApply = withSettingsBackPreserved {
+                        updateConfiguration { current -> current.applyTheme(theme) }
+                    }
                     if (!didApply) {
                         dikcizLogger.warn(
                             EVENT_THEME_APPLY_REJECTED,
@@ -17214,7 +17484,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             FIELD_WIDGET_COUNT to configuration.themeWidgetCount(),
                         ),
                     )
-                    dialog.dismiss()
+                    if (!popSettingsBack()) dialog.dismiss()
                 }
                 registerAutomationView(themeSemanticID(theme.id), this)
             })
@@ -17224,13 +17494,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .setView(form)
             .setNegativeButton(R.string.dikciz_dialog_close, null)
             .create()
-        showActiveDialog(dialog) {
+        showActiveDialog(dialog, settingsBack = settingsBack) {
             clearThemeAutomationViews()
             publishAutomationUIRendered()
         }
     }
 
-    private fun showLuaScriptManager() {
+    private fun showLuaScriptManager(settingsBack: SettingsBack = SettingsBack.Clear) {
         val configuration = homeConfiguration ?: return
         val scriptButtons = mutableMapOf<String, Button>()
         lateinit var createButton: Button
@@ -17299,7 +17569,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             EVENT_LUA_SCRIPT_MANAGER_OPENED,
             mapOf(FIELD_SCRIPT_COUNT to configuration.scripts.size),
         )
-        showActiveDialog(dialog) {
+        showActiveDialog(dialog, settingsBack = settingsBack) {
             if (activeDialog !== dialog) {
                 return@showActiveDialog
             }
@@ -17350,7 +17620,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             publishAutomationUIRendered()
         }
-        showActiveDialog(dialog) {
+        showActiveDialog(dialog, settingsBack = SettingsBack.To(::showLuaScriptManager)) {
             if (activeDialog !== dialog) {
                 return@showActiveDialog
             }
@@ -17399,7 +17669,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             FIELD_SCRIPT_ID to importedScript.id,
                         ),
                     )
-                    showLuaScriptManager()
+                    if (!popSettingsBack()) dialog.dismiss()
                 }
             }
             .setPositiveButton(
@@ -17430,7 +17700,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             publishAutomationUIRendered()
         }
-        showActiveDialog(dialog) {
+        showActiveDialog(dialog, settingsBack = SettingsBack.To(::showLuaScriptManager)) {
             if (activeDialog !== dialog) {
                 return@showActiveDialog
             }
@@ -17445,7 +17715,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         shouldReplaceExisting: Boolean,
     ) {
         var didInstall = false
-        val didSave = updateConfiguration { configuration ->
+        val didSave = withSettingsBackPreserved { updateConfiguration { configuration ->
             val existingScript = configuration.scripts.firstOrNull { script ->
                 script.id.equals(importedScript.id, ignoreCase = true)
             }
@@ -17468,7 +17738,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     }
                 },
             )
-        }
+        } }
         if (!didSave || !didInstall) {
             if (didSave) {
                 dikcizLogger.warn(
@@ -17492,7 +17762,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             ),
         )
         Toast.makeText(this, R.string.dikciz_script_imported, Toast.LENGTH_LONG).show()
-        showLuaScriptManager()
+        if (!popSettingsBack()) showLuaScriptManager()
     }
 
     private fun showLuaScriptEditor(
@@ -17618,7 +17888,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     state = state,
                     language = language,
                 )
-                val didSave = updateConfiguration { current ->
+                val didSave = withSettingsBackPreserved { updateConfiguration { current ->
                     if (script == null) {
                         current.copy(scripts = current.scripts + updatedScript)
                     } else {
@@ -17628,7 +17898,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             },
                         )
                     }
-                }
+                } }
                 if (!didSave) {
                     return@setOnClickListener
                 }
@@ -17636,12 +17906,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     if (script == null) EVENT_LUA_SCRIPT_CREATED else EVENT_LUA_SCRIPT_EDITED,
                     mapOf(FIELD_SCRIPT_ID to updatedScript.id),
                 )
-                dialog.dismiss()
-                showLuaScriptManager()
+                if (!popSettingsBack()) dialog.dismiss()
             }
             registerLuaScriptEditorAutomationViews()
         }
-        showActiveDialog(dialog) {
+        showActiveDialog(dialog, settingsBack = SettingsBack.To(::showLuaScriptManager)) {
             if (activeDialog !== dialog) {
                 return@showActiveDialog
             }
@@ -17722,14 +17991,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             },
                         )
                     }
-                ) {
+                } }) {
                     return@setOnClickListener
                 }
                 didDelete = true
                 dikcizLogger.info(EVENT_LUA_SCRIPT_DELETED, mapOf(FIELD_SCRIPT_ID to script.id))
                 dialog.dismiss()
                 editorDialog.dismiss()
-                showLuaScriptManager()
+                if (!popSettingsBack()) showLuaScriptManager()
             }
             registerAutomationView(SEMANTIC_LUA_SCRIPT_DELETE_CONFIRM, confirmButton)
             registerDialogCloseAutomationView(dialog)
@@ -17903,7 +18172,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
-    private fun showResetConfirmation() {
+    private fun showResetConfirmation(settingsBack: SettingsBack = SettingsBack.Clear) {
         val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.dikciz_reset_title)
             .setMessage(R.string.dikciz_reset_message)
@@ -17916,7 +18185,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 publishAutomationUIRendered()
             }
         }
-        showActiveDialog(dialog) {
+        showActiveDialog(dialog, settingsBack = settingsBack) {
             automationViews.remove(SEMANTIC_SETTINGS_RESET_CONFIRM)
             publishAutomationUIRendered()
         }
@@ -18602,14 +18871,41 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
     }
 
+    /**
+     * Pop to the parent settings page. Reopen is posted so it never
+     * runs inside cancel/dismiss/render reentrancy. Returns false at
+     * the root (Back then exits settings as before).
+     */
+    private fun popSettingsBack(): Boolean {
+        val reopen = settingsBackStack.pop() ?: return false
+        suppressSettingsBackClear = true
+        activeDialog?.dismiss()
+        suppressSettingsBackClear = false
+        mainHandler.post { reopen() }
+        return true
+    }
+
+    /** Run a config mutation (which renders and clears the stack)
+     *  without losing the settings ancestor chain. */
+    private fun <T> withSettingsBackPreserved(block: () -> T): T {
+        val snapshot = settingsBackStack.snapshot()
+        val result = block()
+        settingsBackStack.restore(snapshot)
+        return result
+    }
+
     private fun showActiveDialog(
         dialog: AlertDialog,
         hiddenPackage: String? = null,
         policyDialog: Boolean = false,
         onShown: () -> Unit = {},
         onDismiss: () -> Unit = {},
+        settingsBack: SettingsBack = SettingsBack.Clear,
     ) {
+        suppressSettingsBackClear = true
         activeDialog?.dismiss()
+        suppressSettingsBackClear = false
+        settingsBackStack.apply(settingsBack)
         activeDialog = dialog
         activeDialogHiddenPackage = hiddenPackage
         activeDialogReferencesHidden = false
@@ -18622,7 +18918,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             // semantic views are stale from this moment.
             deregisterPolicySemanticViews()
         }
+        dialog.setOnCancelListener { popSettingsBack() }
         dialog.setOnDismissListener {
+            if (activeDialog === dialog && !suppressSettingsBackClear) {
+                // Close/Cancel button or programmatic dismiss exits
+                // settings entirely; replacement and Back-pop are
+                // suppressed above and keep the stack.
+                settingsBackStack.clear()
+            }
             if (activeDialog === dialog) {
                 automationViews.remove(SEMANTIC_DIALOG_CLOSE)
                 deregisterPolicySemanticViews()
