@@ -104,6 +104,12 @@ class DikcizMigration053Test {
                 .put("version", 1)
                 .put("deviceId", "device-1")
                 .put("epoch", 7)
+                .put(
+                    "tokenPolicy",
+                    JSONObject()
+                        .put("expiryWarningDays", 14)
+                        .put("rotationAgeDays", 90),
+                )
                 .put("updateSource", JSONObject().put("kind", "github"))
                 .put("backupTarget", JSONObject())
                 .put("backupSchedule", JSONObject())

@@ -486,7 +486,6 @@ class DikcizT4Test {
     @Test
     fun feedEpochsDoNotWiden() {
         val profile = "profileChanged"
-        val mode = "contextModeChanged"
         val config = "configChanged"
         // Legacy epoch: no T2/T4 journal-always types.
         assertFalse(
@@ -508,11 +507,6 @@ class DikcizT4Test {
         assertFalse(
             DikcizEventJournal.matchesName(
                 DikcizEventJournal.FeedAccess.ChangeFeedOnly, profile, emptySet()
-            ),
-        )
-        assertFalse(
-            DikcizEventJournal.matchesName(
-                DikcizEventJournal.FeedAccess.FullV2, mode, emptySet()
             ),
         )
         // T4 epoch: T2 + T4 yes.

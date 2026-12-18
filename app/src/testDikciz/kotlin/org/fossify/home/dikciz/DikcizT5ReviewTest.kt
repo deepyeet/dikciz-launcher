@@ -52,7 +52,7 @@ class DikcizT5ReviewTest {
     }
 
     private fun owner() = DikcizActor.ownerUi("test")
-    private fun script() = DikcizActor.script("s1", setOf("commandComms"))
+    private fun script() = DikcizActor.script("s1", setOf("commandDataWrite.notifications"))
 
     private fun call(
         actor: DikcizActor,
@@ -77,7 +77,7 @@ class DikcizT5ReviewTest {
     }
 
     private fun confirmationRule() = rule("confirm", "require") {
-        put("commands", JSONArray(listOf("smsSend")))
+        put("commands", JSONArray(listOf("notificationManage")))
         put("require", JSONObject().put("ownerConfirmation", true))
     }
 
@@ -99,11 +99,11 @@ class DikcizT5ReviewTest {
     @Test
     fun precheckCreatesConfirmationAndClaimRecognisedOnRecheck() {
         install(confirmationRule())
-        val request = JSONObject().put("type", "smsSend")
+        val request = JSONObject().put("type", "notificationManage")
             .put("requestId", "call-1")
             .put("recipient", "+1").put("body", "hi")
         val target = call(
-            script(), "smsSend", request,
+            script(), "notificationManage", request,
             executionId = DikcizActorPipeline.newExecutionId(),
         )
 
@@ -134,7 +134,7 @@ class DikcizT5ReviewTest {
 
         // Distinct dispatch, same arguments: approval is spent.
         val distinct = call(
-            script(), "smsSend",
+            script(), "notificationManage",
             JSONObject(request.toString()).put("requestId", "call-2"),
             executionId = DikcizActorPipeline.newExecutionId(),
         )
@@ -189,7 +189,7 @@ class DikcizT5ReviewTest {
         val message = denied {
             DikcizPolicy.enforce(
                 call(
-                    script(), "smsSend",
+                    script(), "notificationManage",
                     JSONObject(base.toString()).put("requestId", "seed"),
                 ),
                 DikcizPolicy.Mode.PRECHECK,
@@ -201,7 +201,7 @@ class DikcizT5ReviewTest {
         val results = runConcurrently(16) { index ->
             DikcizPolicy.evaluate(
                 call(
-                    script(), "smsSend",
+                    script(), "notificationManage",
                     JSONObject(base.toString())
                         .put("requestId", "call-$index"),
                     executionId = DikcizActorPipeline.newExecutionId(),
@@ -301,7 +301,7 @@ class DikcizT5ReviewTest {
             val message = denied {
                 DikcizPolicy.enforce(
                     call(
-                        DikcizActor.job("job-$index", origin), "smsSend",
+                        DikcizActor.job("job-$index", origin), "notificationManage",
                         JSONObject().put("recipient", "+$index")
                             .put("body", "hi")
                             .put("requestId", "call-$index"),
@@ -314,7 +314,7 @@ class DikcizT5ReviewTest {
         val ninth = denied {
             DikcizPolicy.enforce(
                 call(
-                    DikcizActor.job("job-9", origin), "smsSend",
+                    DikcizActor.job("job-9", origin), "notificationManage",
                     JSONObject().put("recipient", "+9").put("body", "hi")
                         .put("requestId", "call-9"),
                 ),
@@ -450,8 +450,8 @@ class DikcizT5ReviewTest {
     @Test
     fun safeModeRuntimeStatePipeline() {
         install(
-            rule("no-sms-safe", "deny") {
-                put("commands", JSONArray(listOf("smsSend")))
+            rule("no-notif-safe", "deny") {
+                put("commands", JSONArray(listOf("notificationManage")))
                 put("when", JSONObject().put("safeMode", true))
             },
             rule("no-torch-unsafe", "deny") {
@@ -462,13 +462,13 @@ class DikcizT5ReviewTest {
         DikcizRuntimeState.safeMode = true
         denied {
             DikcizActorPipeline.requireCommand(
-                owner(), "smsSend",
+                owner(), "notificationManage",
                 JSONObject().put("recipient", "+1").put("body", "hi"),
             )
         }
         DikcizRuntimeState.safeMode = false
         DikcizActorPipeline.requireCommand(
-            owner(), "smsSend",
+            owner(), "notificationManage",
             JSONObject().put("recipient", "+1").put("body", "hi"),
         )
         denied {
@@ -481,7 +481,7 @@ class DikcizT5ReviewTest {
         // Unknown: both predicates fail closed.
         assertFalse(
             DikcizPolicy.evaluate(
-                call(owner(), "smsSend", safeMode = null),
+                call(owner(), "notificationManage", safeMode = null),
                 DikcizPolicy.Mode.PROBE,
             ).allowed,
         )
@@ -616,11 +616,11 @@ class DikcizT5ReviewTest {
     @Test
     fun secondDispatchSameRequestIdCannotReuseApproval() {
         install(confirmationRule())
-        val request = JSONObject().put("type", "smsSend")
+        val request = JSONObject().put("type", "notificationManage")
             .put("requestId", "replayed")
             .put("recipient", "+1").put("body", "hi")
         val first = call(
-            script(), "smsSend", request,
+            script(), "notificationManage", request,
             executionId = DikcizActorPipeline.newExecutionId(),
         )
         val message = denied {
@@ -634,7 +634,7 @@ class DikcizT5ReviewTest {
         // Replay: identical requestId and arguments, fresh server
         // identity — the claimed approval does not carry over.
         val replay = call(
-            script(), "smsSend", JSONObject(request.toString()),
+            script(), "notificationManage", JSONObject(request.toString()),
             executionId = DikcizActorPipeline.newExecutionId(),
         )
         denied { DikcizPolicy.enforce(replay, DikcizPolicy.Mode.EXECUTE) }
@@ -656,7 +656,7 @@ class DikcizT5ReviewTest {
             )
             // Inner checks for other types never ride the frame.
             assertEquals(
-                null, DikcizAuditContext.executionIdFor("smsSend"),
+                null, DikcizAuditContext.executionIdFor("notificationManage"),
             )
             DikcizActorPipeline.requireCommand(
                 owner(), "dndSet", request,

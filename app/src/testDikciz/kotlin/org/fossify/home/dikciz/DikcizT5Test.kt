@@ -76,7 +76,7 @@ class DikcizT5Test {
         val unknownPredicate = DikcizPolicy.validateDocument(
             document(
                 rule("a", "deny") {
-                    put("commands", JSONArray(listOf("smsSend")))
+                    put("commands", JSONArray(listOf("notificationManage")))
                     put("when", JSONObject().put("moonPhase", "full"))
                 },
             ),
@@ -104,7 +104,7 @@ class DikcizT5Test {
         val duplicate = DikcizPolicy.validateDocument(
             document(
                 rule("a", "deny") {
-                    put("commands", JSONArray(listOf("smsSend")))
+                    put("commands", JSONArray(listOf("notificationManage")))
                 },
                 rule("a", "deny") {
                     put("commands", JSONArray(listOf("dndSet")))
@@ -116,7 +116,7 @@ class DikcizT5Test {
         val unconditionalAllow = DikcizPolicy.validateDocument(
             document(
                 rule("a", "allow") {
-                    put("commands", JSONArray(listOf("smsSend")))
+                    put("commands", JSONArray(listOf("notificationManage")))
                 },
             ),
         )
@@ -125,7 +125,7 @@ class DikcizT5Test {
         val wideningEffect = DikcizPolicy.validateDocument(
             document(
                 rule("a", "grant") {
-                    put("commands", JSONArray(listOf("smsSend")))
+                    put("commands", JSONArray(listOf("notificationManage")))
                 },
             ),
         )
@@ -137,13 +137,13 @@ class DikcizT5Test {
         val validation = DikcizPolicy.validateDocument(
             document(
                 rule("a", "deny") {
-                    put("commands", JSONArray(listOf("smsSend")))
+                    put("commands", JSONArray(listOf("notificationManage")))
                 },
             ),
         )
         assertTrue(validation.errors.isEmpty())
         assertTrue(
-            validation.warnings.any { "sendSms" in it },
+            validation.warnings.any { "notificationControl" in it },
         )
     }
 
@@ -221,16 +221,16 @@ class DikcizT5Test {
     @Test
     fun allowRuleNeverWidensGrant() {
         install(
-            rule("allow-sms", "allow") {
-                put("commands", JSONArray(listOf("smsSend")))
+            rule("allow-notif", "allow") {
+                put("commands", JSONArray(listOf("notificationManage")))
                 put("when", JSONObject().put("screenOn", true))
             },
         )
-        // Script without the sms grant is still grant-denied even
+        // Script without the notification grant is still grant-denied even
         // though policy would allow-with-conditions.
         val code = deniedCode {
             DikcizActorPipeline.requireCommand(
-                script(), "smsSend",
+                script(), "notificationManage",
                 JSONObject().put("recipient", "+1").put("body", "hi"),
             )
         }
@@ -240,8 +240,8 @@ class DikcizT5Test {
     @Test
     fun denyNarrowsOwnerTooAndProtectedStaysAvailable() {
         install(
-            rule("no-sms", "deny") {
-                put("families", JSONArray(listOf("smsSend")))
+            rule("no-notif", "deny") {
+                put("families", JSONArray(listOf("notificationAct")))
                 put("reason", "no texts")
             },
             rule("no-caps-scoped", "deny") {
@@ -258,7 +258,7 @@ class DikcizT5Test {
             DikcizPolicy.ERROR_DENIED,
             deniedCode {
                 DikcizActorPipeline.requireCommand(
-                    owner(), "smsSend",
+                    owner(), "notificationManage",
                     JSONObject().put("recipient", "+1").put("body", "hi"),
                 )
             },
@@ -276,9 +276,9 @@ class DikcizT5Test {
         // Family rule covers the automation action twin.
         val decision = DikcizPolicy.evaluate(
             DikcizPolicy.Call(
-                script("sendSms"), null, "sendSms",
+                script("notificationControl"), null, "notificationControl",
                 JSONObject().put("recipient", "+1"),
-                readOnly = false, family = "smsSend",
+                readOnly = false, family = "notificationAct",
                 selectors = emptyMap(), safeMode = false,
             ),
             DikcizPolicy.Mode.PROBE,
@@ -361,7 +361,7 @@ class DikcizT5Test {
         val (parsed, degraded) = requireNotNull(
             DikcizPolicy.parseStored(
                 """{"version":1,"rules":[{"id":"x","effect":"deny",""" +
-                    """"commands":["smsSend"],"when":{"moonPhase":"full"}}]}""",
+                    """"commands":["notificationManage"],"when":{"moonPhase":"full"}}]}""",
             ),
         )
         assertTrue(degraded != null)
@@ -415,8 +415,8 @@ class DikcizT5Test {
     @Test
     fun confirmationBindingSingleUseAndActorBound() {
         install(
-            rule("confirm-sms", "require") {
-                put("commands", JSONArray(listOf("smsSend")))
+            rule("confirm-notif", "require") {
+                put("commands", JSONArray(listOf("notificationManage")))
                 put(
                     "require",
                     JSONObject().put("ownerConfirmation", true),
@@ -424,7 +424,7 @@ class DikcizT5Test {
             },
         )
         val request = JSONObject().put("recipient", "+1").put("body", "hi")
-        val target = call(script("commandComms"), "smsSend", request)
+        val target = call(script("commandDataWrite.notifications"), "notificationManage", request)
         val message = try {
             DikcizPolicy.enforce(target, DikcizPolicy.Mode.EXECUTE)
             fail("expected requirement denial")
@@ -440,7 +440,7 @@ class DikcizT5Test {
         // Different arguments are not covered by this confirmation.
         DikcizPolicy.confirm(confirmationId!!, "approve", owner())
         val other = call(
-            script("commandComms"), "smsSend",
+            script("commandDataWrite.notifications"), "notificationManage",
             JSONObject().put("recipient", "+2").put("body", "hi"),
         )
         assertEquals(
@@ -528,7 +528,7 @@ class DikcizT5Test {
         DikcizPolicy.installForTest(empty)
         val next = document(
             rule("a", "deny") {
-                put("commands", JSONArray(listOf("smsSend")))
+                put("commands", JSONArray(listOf("notificationManage")))
             },
         )
         // Stale revision conflicts.
@@ -572,7 +572,7 @@ class DikcizT5Test {
         // Emergency disabled: evaluation is skipped entirely.
         assertTrue(
             DikcizPolicy.evaluate(
-                call(owner(), "smsSend"), DikcizPolicy.Mode.PROBE,
+                call(owner(), "notificationManage"), DikcizPolicy.Mode.PROBE,
             ).allowed,
         )
     }
@@ -582,7 +582,7 @@ class DikcizT5Test {
         val (parsed, _) = requireNotNull(
             DikcizPolicy.parseStored(
                 """{"version":1,"rules":[{"id":"x","effect":"deny",""" +
-                    """"commands":["smsSend"],"when":{"moonPhase":"full"}}]}""",
+                    """"commands":["notificationManage"],"when":{"moonPhase":"full"}}]}""",
             ),
         )
         DikcizPolicy.installForTest(parsed)
