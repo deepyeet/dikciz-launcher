@@ -934,13 +934,22 @@ internal class DikcizAutomationControlPlane(
                 if (!continueOnError) break
             }
         }
-        return JSONObject()
+        val result = JSONObject()
             .put("ok", failedIndex < 0)
             .put("steps", steps.size)
             .put("completed", completed)
             .put("failedIndex", failedIndex)
             .put("elapsedMilliseconds", SystemClock.elapsedRealtime() - startedAt)
             .put("results", results)
+        // Failure capture also at top level: callers read
+        // result.capture, not only results[failedIndex].capture.
+        if (failedIndex >= 0) {
+            val failed = results.optJSONObject(failedIndex)
+            failed?.optJSONObject("capture")?.let {
+                result.put("capture", it)
+            }
+        }
+        return result
     }
 
     /** Foreground package, or null when accessibility is unavailable. */
@@ -950,22 +959,42 @@ internal class DikcizAutomationControlPlane(
 
     private fun sequenceObservation(
         actor: DikcizActor,
+        request: JSONObject? = null,
     ): DikcizSequence.Observation {
-        val semantic = runCatching {
-            callOnMain {
-                DikcizActorContext.withActor(actor) { target.snapshot() }
-            }
-        }.getOrNull()
-        val snapshot = runCatching {
-            DikcizActorContext.withActor(actor) {
-                DikcizAccessibilityAutomation.snapshot(actor = actor)
-            }
-        }.getOrNull()
-        val windows = runCatching {
-            DikcizActorContext.withActor(actor) {
-                DikcizAccessibilityAutomation.windowsSummary(actor = actor)
-            }
-        }.getOrNull()
+        // Perf (0.64): full tree snapshot is the expensive read.
+        // Only fetch semantic/tree/windows when a predicate needs
+        // them; package-only verify is a cheap root read per poll.
+        fun needs(vararg keys: String) =
+            request == null || keys.any { request.has(it) }
+        val semantic = if (needs("expectScreen", "expectPageId")) {
+            runCatching {
+                callOnMain {
+                    DikcizActorContext.withActor(actor) { target.snapshot() }
+                }
+            }.getOrNull()
+        } else null
+        val snapshot = if (needs(
+                "expectText", "expectTextAbsent",
+                "expectContentDescription", "expectViewId",
+                "expectWindowClass", "expectNodeCountAtLeast",
+                "expectShadeOpen",
+            )) {
+            runCatching {
+                DikcizActorContext.withActor(actor) {
+                    DikcizAccessibilityAutomation.snapshot(actor = actor)
+                }
+            }.getOrNull()
+        } else null
+        val windows = if (needs(
+                "expectShadeOpen", "expectKeyboardVisible",
+                "expectWindowClass",
+            )) {
+            runCatching {
+                DikcizActorContext.withActor(actor) {
+                    DikcizAccessibilityAutomation.windowsSummary(actor = actor)
+                }
+            }.getOrNull()
+        } else null
         return DikcizSequence.Observation(
             foregroundPackage = sequenceForegroundPackage()
                 ?: snapshot?.optString("packageName")?.ifEmpty { null },
@@ -992,7 +1021,7 @@ internal class DikcizAutomationControlPlane(
         while (true) {
             checks++
             val outcome = DikcizSequence.evaluateVerify(
-                request, sequenceObservation(actor),
+                request, sequenceObservation(actor, request),
             )
             val remaining = deadline - SystemClock.elapsedRealtime()
             if (outcome.getBoolean("holds") || remaining <= 0) {

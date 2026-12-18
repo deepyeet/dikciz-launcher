@@ -195,7 +195,7 @@ internal object DikcizSequence {
         }
         fun nodeField(key: String): List<String> =
             visible.mapNotNull { it.optString(key).ifEmpty { null } }
-        val shade = shadeOpen(observed.windows)
+        val shade = shadeOpen(observed.windows, observed.snapshot)
         val keyboard = keyboardVisible(observed.windows)
         val actual = JSONObject()
             .put("foregroundPackage",
@@ -280,8 +280,31 @@ internal object DikcizSequence {
      * naming notification/quick settings, or a tall SystemUI system
      * window. Null when windows unavailable (never a false pass).
      */
-    fun shadeOpen(windows: JSONArray?): Boolean? {
-        if (windows == null) return null
+    fun shadeOpen(
+        windows: JSONArray?,
+        snapshot: JSONObject? = null,
+    ): Boolean? {
+        // Live Pixel capture (0.63 acceptance): shade root is
+        // SystemUI scene_window_root containing
+        // notification_stack_scroller, full-screen bounds, window
+        // title empty and type not reliably "system". Tree shape is
+        // the strongest signal; window shape is fallback.
+        if (snapshot != null &&
+            snapshot.optString("packageName") == "com.android.systemui"
+        ) {
+            val nodes = snapshot.optJSONArray("nodes")
+            if (nodes != null) {
+                for (i in 0 until nodes.length()) {
+                    val id = nodes.optJSONObject(i)
+                        ?.optString("viewIdResourceName").orEmpty()
+                    if ("notification_stack_scroller" in id ||
+                        "scene_window_root" in id ||
+                        "qs_panel" in id || "quick_settings" in id
+                    ) return true
+                }
+            }
+        }
+        if (windows == null) return if (snapshot == null) null else false
         for (i in 0 until windows.length()) {
             val w = windows.optJSONObject(i) ?: continue
             if (w.optString("packageName") != "com.android.systemui") continue
@@ -292,7 +315,14 @@ internal object DikcizSequence {
             val bounds = w.optJSONObject("bounds")
             val height = (bounds?.optInt("bottom", 0) ?: 0) -
                 (bounds?.optInt("top", 0) ?: 0)
-            if (w.optString("type") == "system" && height > 800) return true
+            val width = (bounds?.optInt("right", 0) ?: 0) -
+                (bounds?.optInt("left", 0) ?: 0)
+            // Full-screen SystemUI window that is active/focused is
+            // the shade on Pixel; status bar is short, nav bar narrow.
+            if (height > 800 && width > 400 &&
+                (w.optBoolean("active") || w.optBoolean("focused") ||
+                    w.optString("type") == "system")
+            ) return true
         }
         return false
     }
@@ -361,7 +391,7 @@ internal object DikcizSequence {
             .put("nodeCount", snapshot.optInt("nodeCount", nodes.length()))
             .put("visibleTexts", texts)
             .put("windows", windowList)
-            .put("shadeOpen", shadeOpen(windows) ?: JSONObject.NULL)
+            .put("shadeOpen", shadeOpen(windows, snapshot) ?: JSONObject.NULL)
             .put("keyboardVisible",
                 keyboardVisible(windows) ?: JSONObject.NULL)
             .put("truncated", texts.length() < nodes.length())

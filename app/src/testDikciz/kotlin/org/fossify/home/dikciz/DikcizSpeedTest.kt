@@ -430,4 +430,47 @@ class DikcizSpeedTest {
             .getString("title").length <= 80)
         assertEquals(false, capture.getBoolean("shadeOpen"))
     }
+
+    @Test
+    fun shadeDetectionFromLivePixelShape() {
+        // Captured live 0.63 acceptance: SystemUI shade root
+        // scene_window_root + notification_stack_scroller, empty
+        // window title, type not "system".
+        val snapshot = JSONObject()
+            .put("packageName", "com.android.systemui")
+            .put("nodeCount", 126)
+            .put("nodes", JSONArray()
+                .put(JSONObject()
+                    .put("className", "android.widget.FrameLayout")
+                    .put("viewIdResourceName",
+                        "com.android.systemui:id/scene_window_root")
+                    .put("visibleToUser", true))
+                .put(JSONObject()
+                    .put("className", "android.widget.ScrollView")
+                    .put("viewIdResourceName",
+                        "com.android.systemui:id/notification_stack_scroller")
+                    .put("visibleToUser", true)))
+        val windows = JSONArray().put(JSONObject()
+            .put("packageName", "com.android.systemui")
+            .put("type", "application").put("title", "")
+            .put("active", true).put("focused", true)
+            .put("bounds", JSONObject().put("left", 0).put("top", 0)
+                .put("right", 1080).put("bottom", 2400)))
+        assertEquals(true, DikcizSequence.shadeOpen(windows, snapshot))
+        assertEquals(true, DikcizSequence.shadeOpen(null, snapshot))
+        assertEquals(true, DikcizSequence.shadeOpen(windows, null))
+        val obs = DikcizSequence.Observation(
+            "com.android.systemui", "home", "home", snapshot, windows)
+        assertTrue(DikcizSequence.evaluateVerify(
+            JSONObject().put("expectShadeOpen", true), obs,
+        ).getBoolean("holds"))
+        // Status bar alone is not shade.
+        val statusBar = JSONArray().put(JSONObject()
+            .put("packageName", "com.android.systemui")
+            .put("type", "system").put("title", "")
+            .put("active", false).put("focused", false)
+            .put("bounds", JSONObject().put("left", 0).put("top", 0)
+                .put("right", 1080).put("bottom", 120)))
+        assertEquals(false, DikcizSequence.shadeOpen(statusBar, null))
+    }
 }

@@ -722,12 +722,35 @@ internal object DikcizAccessibilityAutomation {
     }
 
     fun foregroundPackage(): String? {
-        val root = requireService().rootInActiveWindow ?: return null
-        return try {
-            if (root.refresh() && root.isVisibleToUser) root.packageName?.toString() else null
-        } finally {
-            root.recycle()
+        val service = service ?: return null
+        val root = runCatching { service.rootInActiveWindow }.getOrNull()
+        if (root != null) {
+            try {
+                // 0.63 acceptance: refresh()/isVisibleToUser returned
+                // false right after global actions, yielding null
+                // foreground in step acks. Package name alone is the
+                // signal; visibility is checked by verify predicates.
+                root.packageName?.toString()?.ifEmpty { null }
+                    ?.let { return it }
+            } finally {
+                root.recycle()
+            }
         }
+        // Fallback: active/focused window root package.
+        val windows = runCatching { service.windows }.getOrNull()
+            ?: return null
+        for (window in windows) {
+            if (!window.isActive && !window.isFocused) continue
+            val windowRoot = runCatching { window.root }.getOrNull()
+                ?: continue
+            try {
+                windowRoot.packageName?.toString()?.ifEmpty { null }
+                    ?.let { return it }
+            } finally {
+                windowRoot.recycle()
+            }
+        }
+        return null
     }
 
     /**
