@@ -8,9 +8,9 @@ parent: "Remote control"
 
 # Command reference
 
-<!-- Regenerate with make frecency-command-docs from captured tools/list discovery. -->
+<!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. -->
 
-This reference contains 190 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 191 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -172,6 +172,7 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`searchQuery`](#frecency_search_query) | [`frecency_search_query`](#frecency_search_query) |
 | [`searchRead`](#frecency_search_read) | [`frecency_search_read`](#frecency_search_read) |
 | [`selectPage`](#frecency_select_page) | [`frecency_select_page`](#frecency_select_page) |
+| [`sequence`](#frecency_sequence) | [`frecency_sequence`](#frecency_sequence) |
 | [`setText`](#frecency_set_text) | [`frecency_set_text`](#frecency_set_text) |
 | [`shareInboxList`](#frecency_share_inbox_list) | [`frecency_share_inbox_list`](#frecency_share_inbox_list) |
 | [`shareInboxManage`](#frecency_share_inbox_manage) | [`frecency_share_inbox_manage`](#frecency_share_inbox_manage) |
@@ -219,6 +220,7 @@ WebView invocation: `await frecency.command("accessibilityAction", fields)`. Hea
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `action` | Yes | `string` | `Not declared` | Node action from the snapshot. Copy and paste use the Android clipboard and require a focused node. {"enum": ["click", "longClick", "focus", "clearFocus", "scrollForward", "scrollBackward", "setText", "select", "copy", "paste"], "maxLength": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `nodeId` | Yes | `string` | `Not declared` | Node ID from the same accessibility snapshot. {"maxLength": 128} |
@@ -231,6 +233,11 @@ WebView invocation: `await frecency.command("accessibilityAction", fields)`. Hea
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "action": {
       "description": "Node action from the snapshot. Copy and paste use the Android clipboard and require a focused node.",
       "enum": [
@@ -464,6 +471,7 @@ WebView invocation: `await frecency.command("accessibilitySnapshot", fields)`. H
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -472,6 +480,11 @@ WebView invocation: `await frecency.command("accessibilitySnapshot", fields)`. H
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -650,12 +663,13 @@ WebView invocation: `await frecency.command("addWidget", fields)`. Headless Java
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `components` | No | `array` | `Not declared` | Required for appGroup. Unique Android component strings from frecency_app_catalogue, in display order. {"maxItems": 32, "minItems": 1} |
 | `packageId` | No | `string` | `Not declared` | Widget-library template package ID from frecency_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package. {"maxLength": 80} |
 | `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from frecency_snapshot. {"maxLength": 256} |
 | `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
-| `widgetType` | Yes | `string` | `Not declared` | Item type to create: html, appGroup, or scriptDashboard. {"enum": ["html", "appGroup", "scriptDashboard"], "maxLength": 256} |
+| `widgetType` | Yes | `string` | `Not declared` | Item type to create: html, appGroup, scriptDashboard, or suggestions (next-app suggestions widget, span-aware). {"enum": ["html", "appGroup", "scriptDashboard", "suggestions"], "maxLength": 256} |
 
 
 
@@ -663,6 +677,11 @@ WebView invocation: `await frecency.command("addWidget", fields)`. Headless Java
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -694,11 +713,12 @@ WebView invocation: `await frecency.command("addWidget", fields)`. Headless Java
       "type": "string"
     },
     "widgetType": {
-      "description": "Item type to create: html, appGroup, or scriptDashboard.",
+      "description": "Item type to create: html, appGroup, scriptDashboard, or suggestions (next-app suggestions widget, span-aware).",
       "enum": [
         "html",
         "appGroup",
-        "scriptDashboard"
+        "scriptDashboard",
+        "suggestions"
       ],
       "maxLength": 256,
       "type": "string"
@@ -1011,6 +1031,7 @@ WebView invocation: `await frecency.command("appAction", fields)`. Headless Java
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `action` | Yes | `string` | `Not declared` | One of launch, addShortcut, appInfo, uninstall, forceStop. {"enum": ["launch", "addShortcut", "appInfo", "uninstall", "forceStop"], "maxLength": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `component` | Yes | `string` | `Not declared` | Flattened Android component from frecency_app_catalogue, such as com.example/com.example.MainActivity. {"maxLength": 512} |
@@ -1021,6 +1042,11 @@ WebView invocation: `await frecency.command("appAction", fields)`. Headless Java
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "action": {
       "description": "One of launch, addShortcut, appInfo, uninstall, forceStop.",
       "enum": [
@@ -1135,6 +1161,7 @@ WebView invocation: `await frecency.command("appCatalogue", fields)`. Headless J
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `includeHidden` | No | `boolean` | `Not declared` | Include hidden apps (flagged hidden). Defaults to false. Requires frecency/hidden authority; plain apps.read/launcher.read holders are denied. |
 | `limit` | No | `integer` | `512` | Maximum entries to return. Defaults to 512. {"maximum": 512, "minimum": 1} |
@@ -1149,6 +1176,11 @@ WebView invocation: `await frecency.command("appCatalogue", fields)`. Headless J
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -1562,6 +1594,7 @@ WebView invocation: `await frecency.command("automationDispatch", fields)`. Head
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `actions` | Yes | `array` | `Not declared` | Non-empty typed action array shared by Lua and HTML widgets. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `sourceWidgetAddress` | Yes | `string` | `Not declared` | Stable source HTML widget address in 1H2V-widget-id form. {"maxLength": 256} |
@@ -1572,6 +1605,11 @@ WebView invocation: `await frecency.command("automationDispatch", fields)`. Head
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "actions": {
       "description": "Non-empty typed action array shared by Lua and HTML widgets.",
       "type": "array"
@@ -1707,6 +1745,7 @@ WebView invocation: `await frecency.command("automationServiceSync", fields)`. H
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -1715,6 +1754,11 @@ WebView invocation: `await frecency.command("automationServiceSync", fields)`. H
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -1844,6 +1888,7 @@ WebView invocation: `await frecency.command("automationStatus", fields)`. Headle
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -1852,6 +1897,11 @@ WebView invocation: `await frecency.command("automationStatus", fields)`. Headle
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -1872,6 +1922,7 @@ WebView invocation: `await frecency.command("automationTrigger", fields)`. Headl
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `scriptId` | Yes | `string` | `Not declared` | Stable configured Frecency script ID with a manual subscription. {"maxLength": 256} |
 
@@ -1881,6 +1932,11 @@ WebView invocation: `await frecency.command("automationTrigger", fields)`. Headl
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -2111,7 +2167,7 @@ WebView invocation: `await frecency.command("bridgesGet", fields)`. Headless Jav
 
 ## frecency_bridges_update
 
-Update bridge allowlists/destinations (owner only, sensitive admin). Enabling or disabling a bridge, Tasker secret rotation, dormant-holder reaffirmation and corrupt-state reset are phone-only enrolment acts and are refused for owner tokens and jobs. patch fields: termux{enabled,allowedRoots}, tasker{enabled,inboundEnabled,allowedTasks,rotateSecret,revokePluginMappings}, muse{enabled}, share{enabled,destinations,autoForwardTextDestinationId}, reaffirmHolders (bridge:holder ids), reset. Optional expectedRevision CAS from bridgesGet. Enabling bumps the dormant-grant epoch: pre-existing scoped/script holders are suspended until reaffirmed on the phone.
+Update bridge allowlists/destinations (owner only, sensitive admin). Enabling or disabling a bridge, Tasker secret rotation, dormant-holder reaffirmation and corrupt-state reset are phone-only enrolment acts and are refused for owner tokens and jobs. patch fields: termux{enabled,allowedRoots}, tasker{enabled,inboundEnabled,allowedTasks,rotateSecret,revokePluginMappings}, muse{enabled,deepLinkTemplate}, share{enabled,destinations,autoForwardTextDestinationId}, reaffirmHolders (bridge:holder ids), reset. Optional expectedRevision CAS from bridgesGet. Enabling bumps the dormant-grant epoch: pre-existing scoped/script holders are suspended until reaffirmed on the phone.
 
 Ordinary command: `bridgesUpdate`. [Token scope definitions](token-permissions.md#bridgesupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -2187,7 +2243,7 @@ WebView invocation: `await frecency.command("capabilities", fields)`. Headless J
 
 ## frecency_chrome_get
 
-Read the native chrome configuration: dockMode (static, recents or frecency), dockCount, pageIndicatorMode (auto, compact, overlay, autoHide or hidden), the ordered chromeShortcuts mini-shortcut row, and usageAccessAvailable for the recents/frecency dock. Returns configuration only, never the dock app list or usage data.
+Read the native chrome configuration: dockMode (static, recents or frecency), dockCount, dockHeightDp, dockShowLabels, pageIndicatorMode (auto, compact, overlay, autoHide or hidden), the ordered chromeShortcuts mini-shortcut row, and usageAccessAvailable for the recents/frecency dock. Returns configuration only, never the dock app list or usage data.
 
 Ordinary command: `chromeGet`. [Token scope definitions](token-permissions.md#chromeget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -2195,6 +2251,7 @@ WebView invocation: `await frecency.command("chromeGet", fields)`. Headless Java
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -2203,6 +2260,11 @@ WebView invocation: `await frecency.command("chromeGet", fields)`. Headless Java
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -2215,7 +2277,7 @@ WebView invocation: `await frecency.command("chromeGet", fields)`. Headless Java
 
 ## frecency_chrome_set
 
-Partially update the native chrome configuration; at least one field is required and omitted fields keep their values. dockMode static hides the native dock row (page dock widgets only), recents shows most recently foregrounded apps, frecency ranks by frequency plus recency; both need Android usage access and exclude Frecency itself. dockCount is 1 to 8. pageIndicatorMode auto is the full rail, compact shrinks it in layout, overlay floats it over the page, autoHide (default) floats it over the page taking no layout space and fades it after page changes, hidden removes it. Both axes use the same mode; a rail appears only when its axis has at least two pages. chromeShortcuts replaces the whole bottom mini-shortcut row (0 to 8 entries; empty hides the row unless page indicators are also hidden, in which case one launcher-control pill stays as a touch path to settings): each entry is {kind:app, component, label?} with a component from frecency_app_catalogue, or {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}. Saved under launcher.chrome; builds before 0.40.0 preserve but ignore it. Blocked in safe mode.
+Partially update the native chrome configuration; at least one field is required and omitted fields keep their values. dockMode static hides the native dock row (page dock widgets only), recents shows most recently foregrounded apps, frecency ranks by frequency plus recency; both need Android usage access and exclude Frecency itself. dockCount is 1 to 16 (the row scrolls horizontally past the screen width). dockHeightDp is the dock row height, 48 to 96, default 64; icons match the frequent-apps grid (48dp at the default height) with no pill background. dockShowLabels shows text labels under bottom chrome shortcut icons only (default false; toggle tiles always label; the frequent/recents dock row never labels). pageIndicatorMode auto is the full rail, compact shrinks it in layout, overlay floats it over the page, autoHide (default) floats it over the page taking no layout space and fades it after page changes, hidden removes it. Both axes use the same mode; a rail appears only when its axis has at least two pages. chromeShortcuts replaces the whole bottom mini-shortcut row (0 to 8 entries; empty hides the row unless page indicators are also hidden, in which case one launcher-control pill stays as a touch path to settings): each entry is {kind:app, component, label?} with a component from frecency_app_catalogue, {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}, {kind:toggle, toggle:mcp|tsnet|accessibilityGate|notificationGate|doNotDisturb|flashlight|safeMode, label?} quick-toggle tile with live state, or {kind:page, pageId, label?}. Saved under launcher.chrome; builds before 0.40.0 preserve but ignore it. Blocked in safe mode.
 
 Ordinary command: `chromeSet`. [Token scope definitions](token-permissions.md#chromeset). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -2223,10 +2285,13 @@ WebView invocation: `await frecency.command("chromeSet", fields)`. Headless Java
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `chromeShortcuts` | No | `array` | `Not declared` | Ordered mini-shortcuts replacing the bottom chrome row. Each item is an object: {kind:app, component, label?} or {kind:action, action:appDrawer\|pageSearch\|assistant\|launcherControl, label?}. {"maxItems": 8, "minItems": 0} |
-| `dockCount` | No | `integer` | `Not declared` | Dock entries to show, 1 to 8. {"maximum": 8, "minimum": 1} |
+| `chromeShortcuts` | No | `array` | `Not declared` | Ordered mini-shortcuts replacing the bottom chrome row. Each item is an object: {kind:app, component, label?}, {kind:action, action, label?}, {kind:toggle, toggle, label?} or {kind:page, pageId, label?}. {"maxItems": 8, "minItems": 0} |
+| `dockCount` | No | `integer` | `Not declared` | Dock entries to show, 1 to 16. {"maximum": 16, "minimum": 1} |
+| `dockHeightDp` | No | `integer` | `Not declared` | Dock row height in dp, 48 to 96, default 64. {"maximum": 96, "minimum": 48} |
 | `dockMode` | No | `string` | `Not declared` | Dock row mode: static, recents or frecency. {"maxLength": 32} |
+| `dockShowLabels` | No | `boolean` | `Not declared` | Show text labels under dock icons. |
 | `pageIndicatorMode` | No | `string` | `Not declared` | Page indicator mode: auto, compact, overlay, autoHide or hidden. {"maxLength": 32} |
 
 
@@ -2235,13 +2300,18 @@ WebView invocation: `await frecency.command("chromeSet", fields)`. Headless Java
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
       "type": "boolean"
     },
     "chromeShortcuts": {
-      "description": "Ordered mini-shortcuts replacing the bottom chrome row. Each item is an object: {kind:app, component, label?} or {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}.",
+      "description": "Ordered mini-shortcuts replacing the bottom chrome row. Each item is an object: {kind:app, component, label?}, {kind:action, action, label?}, {kind:toggle, toggle, label?} or {kind:page, pageId, label?}.",
       "items": {
         "additionalProperties": false,
         "properties": {
@@ -2254,11 +2324,19 @@ WebView invocation: `await frecency.command("chromeSet", fields)`. Headless Java
             "type": "string"
           },
           "kind": {
-            "description": "app or action.",
+            "description": "app, action, toggle or page.",
             "type": "string"
           },
           "label": {
             "description": "Optional accessible label override.",
+            "type": "string"
+          },
+          "pageId": {
+            "description": "Launcher page ID for kind page.",
+            "type": "string"
+          },
+          "toggle": {
+            "description": "Quick toggle for kind toggle: mcp, tsnet, accessibilityGate, notificationGate, doNotDisturb, flashlight or safeMode.",
             "type": "string"
           }
         },
@@ -2272,15 +2350,25 @@ WebView invocation: `await frecency.command("chromeSet", fields)`. Headless Java
       "type": "array"
     },
     "dockCount": {
-      "description": "Dock entries to show, 1 to 8.",
-      "maximum": 8,
+      "description": "Dock entries to show, 1 to 16.",
+      "maximum": 16,
       "minimum": 1,
+      "type": "integer"
+    },
+    "dockHeightDp": {
+      "description": "Dock row height in dp, 48 to 96, default 64.",
+      "maximum": 96,
+      "minimum": 48,
       "type": "integer"
     },
     "dockMode": {
       "description": "Dock row mode: static, recents or frecency.",
       "maxLength": 32,
       "type": "string"
+    },
+    "dockShowLabels": {
+      "description": "Show text labels under dock icons.",
+      "type": "boolean"
     },
     "pageIndicatorMode": {
       "description": "Page indicator mode: auto, compact, overlay, autoHide or hidden.",
@@ -2349,6 +2437,7 @@ WebView invocation: `await frecency.command("configGet", fields)`. Headless Java
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -2357,6 +2446,11 @@ WebView invocation: `await frecency.command("configGet", fields)`. Headless Java
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -2377,6 +2471,7 @@ WebView invocation: `await frecency.command("configReplace", fields)`. Headless 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `allowWithoutUndo` | No | `boolean` | `Not declared` | Owner only: proceed even when the undo pre-image exceeds the journal cap. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `config` | Yes | `object` | `Not declared` | Complete Frecency configuration document. |
@@ -2388,6 +2483,11 @@ WebView invocation: `await frecency.command("configReplace", fields)`. Headless 
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "allowWithoutUndo": {
       "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap.",
       "type": "boolean"
@@ -2424,6 +2524,7 @@ WebView invocation: `await frecency.command("reset", fields)`. Headless JavaScri
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `allowWithoutUndo` | No | `boolean` | `Not declared` | Owner only: proceed even when the undo pre-image exceeds the journal cap. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `expectedCurrentRevision` | No | `string` | `Not declared` | Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict. {"maxLength": 80} |
@@ -2434,6 +2535,11 @@ WebView invocation: `await frecency.command("reset", fields)`. Headless JavaScri
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "allowWithoutUndo": {
       "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap.",
       "type": "boolean"
@@ -2463,6 +2569,7 @@ WebView invocation: `await frecency.command("configSeed", fields)`. Headless Jav
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `allowWithoutUndo` | No | `boolean` | `Not declared` | Owner only: proceed even when the undo pre-image exceeds the journal cap. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `config` | Yes | `object` | `Not declared` | Complete Frecency configuration document. |
@@ -2474,6 +2581,11 @@ WebView invocation: `await frecency.command("configSeed", fields)`. Headless Jav
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "allowWithoutUndo": {
       "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap.",
       "type": "boolean"
@@ -2510,6 +2622,7 @@ WebView invocation: `await frecency.command("configValidate", fields)`. Headless
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `config` | Yes | `object` | `Not declared` | Complete Frecency configuration document. |
 
@@ -2519,6 +2632,11 @@ WebView invocation: `await frecency.command("configValidate", fields)`. Headless
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -2688,8 +2806,7 @@ WebView invocation: `await frecency.command("contentQuery", fields)`. Headless J
         "calendars",
         "calendarEvents",
         "calendarInstances",
-        "calendarReminders",
-        "videos"
+        "calendarReminders"
       ],
       "maxLength": 64,
       "type": "string"
@@ -2704,7 +2821,7 @@ WebView invocation: `await frecency.command("contentQuery", fields)`. Headless J
 
 ## frecency_content_write
 
-Create, update or delete a single Android provider row. Native data status lists writable resources and columns. SMS history stays read-only. Android permissions and provider rules apply.
+Create, update or delete a single Android provider row. Native data status lists writable resources and columns. Android permissions and provider rules apply.
 
 Ordinary command: `contentWrite`. [Token scope definitions](token-permissions.md#contentwrite). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -2767,7 +2884,6 @@ WebView invocation: `await frecency.command("contentWrite", fields)`. Headless J
   "type": "object"
 }
 ```
-
 
 ## frecency_control_ports_get
 
@@ -2852,6 +2968,7 @@ WebView invocation: `await frecency.command("controlStatus", fields)`. Headless 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -2860,6 +2977,11 @@ WebView invocation: `await frecency.command("controlStatus", fields)`. Headless 
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -2913,7 +3035,7 @@ WebView invocation: `await frecency.command("crashLogs", fields)`. Headless Java
 
 ## frecency_data_projection
 
-Read one narrow data projection: agenda (calendar instances in the next hours, title/begin/end/allDay/location only), contacts (display name, starred, hasPhone only; never numbers or emails), frecency (ranked labels and components, hidden apps excluded, no counts or scores), notifications (the policy-filtered important projection, no action tokens), device (battery/charging/storage/network), clock (time, timezone, next alarm) or weather (current/today/hourly/daily for a manually chosen city via Open-Meteo; no location permission, city and units are request parameters). Agenda/contacts need the Android read permission plus phone enrolment and degrade to state=unavailable with a reason. Placed widgets need a per-widget consent for this exact kind and source; other actors need the explicit command.dataProjection.kind.<kind> grant. No bundle includes projections.
+Read one narrow data projection: agenda (calendar instances in the next hours, title/begin/end/allDay/location only), contacts (display name, starred, hasPhone only; never numbers or emails), frecency (ranked labels and components, hidden apps excluded, no counts or scores), notifications (the policy-filtered important projection, no action tokens), device (battery/charging/storage/network), clock (time, timezone, next alarm), muse (bridge/app state, pending Muse notification count or null when unknown, Frecency approvals pending; counts and booleans only, never notification content) or weather (current/today/hourly/daily for a manually chosen city via Open-Meteo; no location permission, city and units are request parameters). Agenda/contacts need the Android read permission plus phone enrolment and degrade to state=unavailable with a reason. Placed widgets need a per-widget consent for this exact kind and source; other actors need the explicit command.dataProjection.kind.<kind> grant. No bundle includes projections.
 
 Ordinary command: `dataProjection`. [Token scope definitions](token-permissions.md#dataprojection). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -2922,9 +3044,9 @@ WebView invocation: `await frecency.command("dataProjection", fields)`. Headless
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
-| `hours` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 168, "minimum": 1} |
-| `kind` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["agenda", "contacts", "frecency", "notifications", "device", "clock", "weather"], "maxLength": 64} |
 | `city` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
+| `hours` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 168, "minimum": 1} |
+| `kind` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["agenda", "contacts", "frecency", "notifications", "device", "clock", "weather", "muse"], "maxLength": 64} |
 | `limit` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 50, "minimum": 1} |
 | `units` | No | `string` | `Not declared` | See the complete schema below. {"enum": ["fahrenheit", "celsius"], "maxLength": 64} |
 
@@ -2956,7 +3078,8 @@ WebView invocation: `await frecency.command("dataProjection", fields)`. Headless
         "notifications",
         "device",
         "clock",
-        "weather"
+        "weather",
+        "muse"
       ],
       "maxLength": 64,
       "type": "string"
@@ -2984,7 +3107,7 @@ WebView invocation: `await frecency.command("dataProjection", fields)`. Headless
 
 ## frecency_data_surface_get
 
-Read data-surface state: per-domain content enrolments (calendar/contacts, read and write, with Android permission declared/granted state), per-widget projection consents, file-index configuration and index summary, and sensor-trigger definitions. Owner-only and non-delegable: explicit command.dataSurfaceGet grants are inert. Works in safe mode.
+Read data-surface state: per-domain content enrolments (calendar/contacts, read and write, with Android permission declared/granted state), per-widget projection consents, file-index configuration and index summary. Owner-only and non-delegable: explicit command.dataSurfaceGet grants are inert. Works in safe mode.
 
 Ordinary command: `dataSurfaceGet`. [Token scope definitions](token-permissions.md#datasurfaceget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -3013,7 +3136,7 @@ WebView invocation: `await frecency.command("dataSurfaceGet", fields)`. Headless
 
 ## frecency_data_surface_update
 
-Update data-surface state. Owner-only. Enrolments, widget consents, file-index enablement/roots and reset are phone-only (owner UI) and refused for owner tokens; sensor-trigger definitions and file-index maximumFiles/extensions may be owner-token authored. patch fields: reset, enrolments[{domain,read,write}], widgetConsents[{widgetAddress,kind,enabled}] (the source hash is captured on the phone from the current widget, never supplied), fileIndex{enabled,roots,maximumFiles,extensions}, sensorTriggers[{id,kind,enabled,mode,enterThreshold,exitThreshold,minimumIntervalMilliseconds}] (full replacement list). Optional expectedRevision CAS from dataSurfaceGet. Disabling the file index destroys the stored index.
+Update data-surface state. Owner-only. Enrolments, widget consents, file-index enablement/roots and reset are phone-only (owner UI) and refused for owner tokens; file-index maximumFiles/extensions may be owner-token authored. patch fields: reset, enrolments[{domain,read,write}], widgetConsents[{widgetAddress,kind,enabled}] (the source hash is captured on the phone from the current widget, never supplied), fileIndex{enabled,roots,maximumFiles,extensions}. Optional expectedRevision CAS from dataSurfaceGet. Disabling the file index destroys the stored index.
 
 Ordinary command: `dataSurfaceUpdate`. [Token scope definitions](token-permissions.md#datasurfaceupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -3067,6 +3190,7 @@ WebView invocation: `await frecency.command("deviceInfo", fields)`. Headless Jav
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -3075,6 +3199,11 @@ WebView invocation: `await frecency.command("deviceInfo", fields)`. Headless Jav
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -3087,7 +3216,7 @@ WebView invocation: `await frecency.command("deviceInfo", fields)`. Headless Jav
 
 ## frecency_device_state
 
-Read screen, battery, charging, audio, network, RAM, storage, CPU samples and bounded sensor inventory. System CPU may be unavailable under Android restrictions; sensor inventory does not claim live readings.
+Read screen, battery, charging, audio, network, RAM, storage and CPU samples. System CPU may be unavailable under Android restrictions.
 
 Ordinary command: `deviceState`. [Token scope definitions](token-permissions.md#devicestate). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -3124,6 +3253,7 @@ WebView invocation: `await frecency.command("diagnostics", fields)`. Headless Ja
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -3132,6 +3262,11 @@ WebView invocation: `await frecency.command("diagnostics", fields)`. Headless Ja
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -3201,6 +3336,7 @@ WebView invocation: `await frecency.command("displayScreenshot", fields)`. Headl
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -3209,6 +3345,11 @@ WebView invocation: `await frecency.command("displayScreenshot", fields)`. Headl
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -3229,6 +3370,7 @@ WebView invocation: `await frecency.command("dndGet", fields)`. Headless JavaScr
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -3237,6 +3379,11 @@ WebView invocation: `await frecency.command("dndGet", fields)`. Headless JavaScr
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -3257,6 +3404,7 @@ WebView invocation: `await frecency.command("dndSet", fields)`. Headless JavaScr
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `filter` | Yes | `string` | `Not declared` | Interruption filter: all, priority, none or alarms. {"maxLength": 32} |
 
@@ -3266,6 +3414,11 @@ WebView invocation: `await frecency.command("dndSet", fields)`. Headless JavaScr
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -3675,9 +3828,10 @@ WebView invocation: `await frecency.command("fileList", fields)`. Headless JavaS
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `limit` | No | `integer` | `Not declared` | Maximum directory entries (1 to 500) or file bytes (1 to 262144). |
-| `offset` | No | `integer` | `Not declared` | Nonnegative byte offset, or directory entry offset. Defaults to zero. |
+| `limit` | No | `boolean` | `Not declared` | Maximum directory entries (1 to 500) or file bytes (1 to 262144). |
+| `offset` | No | `boolean` | `Not declared` | Nonnegative byte offset, or directory entry offset. Defaults to zero. |
 | `path` | Yes | `string` | `Not declared` | Absolute filesystem path, using Android permissions granted to Frecency. |
 
 
@@ -3686,6 +3840,11 @@ WebView invocation: `await frecency.command("fileList", fields)`. Headless JavaS
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -3693,11 +3852,11 @@ WebView invocation: `await frecency.command("fileList", fields)`. Headless JavaS
     },
     "limit": {
       "description": "Maximum directory entries (1 to 500) or file bytes (1 to 262144).",
-      "type": "integer"
+      "type": "boolean"
     },
     "offset": {
       "description": "Nonnegative byte offset, or directory entry offset. Defaults to zero.",
-      "type": "integer"
+      "type": "boolean"
     },
     "path": {
       "description": "Absolute filesystem path, using Android permissions granted to Frecency.",
@@ -3810,6 +3969,7 @@ WebView invocation: `await frecency.command("fileMkdir", fields)`. Headless Java
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `parents` | No | `boolean` | `Not declared` | Create missing parent directories. Defaults to false. |
 | `path` | Yes | `string` | `Not declared` | Absolute filesystem path, using Android permissions granted to Frecency. |
@@ -3820,6 +3980,11 @@ WebView invocation: `await frecency.command("fileMkdir", fields)`. Headless Java
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -3851,9 +4016,10 @@ WebView invocation: `await frecency.command("fileRead", fields)`. Headless JavaS
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `limit` | No | `integer` | `Not declared` | Maximum directory entries (1 to 500) or file bytes (1 to 262144). |
-| `offset` | No | `integer` | `Not declared` | Nonnegative byte offset, or directory entry offset. Defaults to zero. |
+| `limit` | No | `boolean` | `Not declared` | Maximum directory entries (1 to 500) or file bytes (1 to 262144). |
+| `offset` | No | `boolean` | `Not declared` | Nonnegative byte offset, or directory entry offset. Defaults to zero. |
 | `path` | Yes | `string` | `Not declared` | Absolute filesystem path, using Android permissions granted to Frecency. |
 
 
@@ -3862,6 +4028,11 @@ WebView invocation: `await frecency.command("fileRead", fields)`. Headless JavaS
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -3869,11 +4040,11 @@ WebView invocation: `await frecency.command("fileRead", fields)`. Headless JavaS
     },
     "limit": {
       "description": "Maximum directory entries (1 to 500) or file bytes (1 to 262144).",
-      "type": "integer"
+      "type": "boolean"
     },
     "offset": {
       "description": "Nonnegative byte offset, or directory entry offset. Defaults to zero.",
-      "type": "integer"
+      "type": "boolean"
     },
     "path": {
       "description": "Absolute filesystem path, using Android permissions granted to Frecency.",
@@ -3897,9 +4068,10 @@ WebView invocation: `await frecency.command("fileWrite", fields)`. Headless Java
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `dataBase64` | Yes | `string` | `Not declared` | Strict base64 file bytes, at most 262144 decoded bytes per chunk. |
-| `offset` | No | `integer` | `Not declared` | Nonnegative byte offset, or directory entry offset. Defaults to zero. |
+| `offset` | No | `boolean` | `Not declared` | Nonnegative byte offset, or directory entry offset. Defaults to zero. |
 | `overwrite` | No | `boolean` | `Not declared` | Allow replacing an existing file at offset zero. Defaults to false. |
 | `path` | Yes | `string` | `Not declared` | Absolute filesystem path, using Android permissions granted to Frecency. |
 
@@ -3909,6 +4081,11 @@ WebView invocation: `await frecency.command("fileWrite", fields)`. Headless Java
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -3920,7 +4097,7 @@ WebView invocation: `await frecency.command("fileWrite", fields)`. Headless Java
     },
     "offset": {
       "description": "Nonnegative byte offset, or directory entry offset. Defaults to zero.",
-      "type": "integer"
+      "type": "boolean"
     },
     "overwrite": {
       "description": "Allow replacing an existing file at offset zero. Defaults to false.",
@@ -3949,6 +4126,7 @@ WebView invocation: `await frecency.command("find", fields)`. Headless JavaScrip
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 
@@ -3958,6 +4136,11 @@ WebView invocation: `await frecency.command("find", fields)`. Headless JavaScrip
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -3978,7 +4161,7 @@ WebView invocation: `await frecency.command("find", fields)`. Headless JavaScrip
 
 ## frecency_frecency_explain
 
-Ranked launchable apps with the per-app score breakdown: score, rank, and components (launches, decayedLaunches, daysSinceLastUsed, foregroundMinutes, searchSelections, notifications, freqScore, recencyScore, fgScore, searchScore, notificationScore, boost, pinned, excluded, hidden). Launch counts derive from activity-resumed usage events over the configured window; without usage access scores fall back to pins/boosts/label with usageAvailable false. Eligible apps rank first (pins, then score); excluded apps follow, flagged. Optional query filters label/package. Non-owner daysSinceLastUsed/foregroundMinutes are whole units and scores are rounded to two decimals. Hidden apps are excluded unless includeHidden is true with frecency/hidden authority. Needs explicit command.frecencyExplain or apps.read.v3.
+Ranked launchable apps with the per-app score breakdown: score, rank, and components (launches, decayedLaunches, daysSinceLastUsed, foregroundMinutes, searchSelections, notifications, freqScore, recencyScore, fgScore, searchScore, notificationScore, burstScore, burstCapped, activeDays, boost, demotion, adjustment (negative-signal/cold-start/seasonal multiplier), pinned, tempPinned, dontLearn, excluded, hidden, archived) plus why-labels per app, suggestions (next-app strip prediction: package/kind/why/confidence), groups (aggregate frecency order), dockVariableSlot, and a shadowEval aggregate (walk-forward replay of the on-device launch log: Hit@4/8/16, MRR, regret, search-fallback, churn; aggregates only). Scoring is day-saturated with a capped two-timescale burst term. Launch counts derive from activity-resumed usage events over the configured window; without usage access scores fall back to pins/boosts/label with usageAvailable false. Eligible apps rank first (pins, then score); excluded apps follow, flagged. Optional query filters label/package. Non-owner daysSinceLastUsed/foregroundMinutes are whole units and scores are rounded to two decimals. Hidden apps are excluded unless includeHidden is true with frecency/hidden authority. Needs explicit command.frecencyExplain or apps.read.v3.
 
 Ordinary command: `frecencyExplain`. [Token scope definitions](token-permissions.md#frecencyexplain). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -3986,6 +4169,7 @@ WebView invocation: `await frecency.command("frecencyExplain", fields)`. Headles
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `includeHidden` | No | `boolean` | `Not declared` | Include hidden apps (flagged hidden). Defaults to false. Requires frecency/hidden authority; plain apps.read/launcher.read holders are denied. |
 | `limit` | No | `integer` | `512` | Maximum entries to return. Defaults to 512. {"maximum": 512, "minimum": 1} |
@@ -3998,6 +4182,11 @@ WebView invocation: `await frecency.command("frecencyExplain", fields)`. Headles
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -4033,7 +4222,7 @@ WebView invocation: `await frecency.command("frecencyExplain", fields)`. Headles
 
 ## frecency_frecency_get
 
-Read the effective frecency configuration with defaults merged: weights (frequency, recency, foreground, search, notification), halfLifeDays, windowDays, pins (components, always first), boosts (package multipliers), exclusions (never on the frequent surface) and hidden (packages hidden from drawer, search, dock, group previews and catalogue), plus usageAvailable and signal availability. Pins/hidden are sensitive: needs explicit command.frecencyGet, launcher.read.v3 or launcher.edit.v4; launcher.read/v2 do not include it.
+Read the effective frecency configuration with defaults merged: weights (frequency, recency, foreground, search, notification, burst), halfLifeDays, windowDays, pins (components, always first), tempPins (project tray with expiry), boosts, demotions, dontLearn, aliases, preset (stable/balanced/reactive/project) with effective burstCap/hysteresisMargin/churnBudgetPerDay, suggestionsEnabled, dockVariableSlotEnabled, chargingContext/bluetoothContext/calendarChip/unlockPageAutoSelect (opt-in, default off), negativeSignals/coldStartGrace/seasonalReactivation/providerConditionalRanking (default on), freeze window + frozen flag, tags, notes, smartGroups, savedSearches, exclusions (never on the frequent surface), archived (launcher-archived apps; see frecency_app_archive) and hidden (packages hidden from drawer, search, dock, group previews and catalogue), plus usageAvailable and signal availability. Pins/hidden are sensitive: needs explicit command.frecencyGet, launcher.read.v3 or launcher.edit.v4; launcher.read/v2 do not include it.
 
 Ordinary command: `frecencyGet`. [Token scope definitions](token-permissions.md#frecencyget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -4041,6 +4230,7 @@ WebView invocation: `await frecency.command("frecencyGet", fields)`. Headless Ja
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -4049,6 +4239,11 @@ WebView invocation: `await frecency.command("frecencyGet", fields)`. Headless Ja
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -4061,7 +4256,7 @@ WebView invocation: `await frecency.command("frecencyGet", fields)`. Headless Ja
 
 ## frecency_frecency_update
 
-Validated partial update of the frecency configuration; patch fields replace, absent fields keep, weights merge per-key. Bounds: weights 0..10, halfLifeDays 0.25..90, windowDays 1..90, pins at most 64 components/packages, boosts at most 256 packages at 0..10, exclusions/hidden at most 512 packages. Unknown packages are allowed and flagged in unknownPackages (apps get installed later). Journaled for undo. Hide is presentation, not access control: hidden apps stay launchable by explicit component. Needs explicit command.frecencyUpdate or launcher.edit.v4. Blocked in safe mode.
+Validated partial update of the frecency configuration; patch fields replace, absent fields keep, weights merge per-key. Bounds: weights 0..10, halfLifeDays 0.25..90, windowDays 1..90, pins at most 64, tempPins at most 32 {pin,expiresAtEpochMilliseconds,tray?}, boosts at most 256 at 0..10, demotions at most 256 at 0..1, dontLearn at most 512, aliases at most 256 lowercase-token->package, hysteresisMargin 0..2, churnBudgetPerDay 0..32, suggestionsEnabled/dockVariableSlotEnabled booleans, exclusions/hidden/archived at most 512 (archived entries {packageName,archivedAtEpochMilliseconds,androidArchiveRequested?}). 0.54/0.58 fields omitted when default/empty for downgrade compatibility. Tranche D fields: chargingContext, bluetoothContext, calendarChip, unlockPageAutoSelect, unlockPageRules[{pageId,hourStart,hourEnd,charging?,priority?}], negativeSignals, coldStartGrace, seasonalReactivation, freezeStartedAtEpochMilliseconds+freezeUntilEpochMilliseconds+freezeLabel (travel/project freeze: no learning, no decay), tags{package:[tag]}, notes{package:note}, smartGroups[{name,query}], savedSearches[{name,query}], providerConditionalRanking. Simulate/propose: include simulate:true in the patch to get the diff, proposalId and rank movement without saving; apply by resending without simulate. Unknown packages are allowed and flagged in unknownPackages (apps get installed later). Journaled for undo. Hide is presentation, not access control: hidden apps stay launchable by explicit component. Needs explicit command.frecencyUpdate or launcher.edit.v4. Blocked in safe mode.
 
 Ordinary command: `frecencyUpdate`. [Token scope definitions](token-permissions.md#frecencyupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -4069,8 +4264,9 @@ WebView invocation: `await frecency.command("frecencyUpdate", fields)`. Headless
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `patch` | Yes | `object` | `Not declared` | Patch object: {weights?{frequency,recency,foreground,search,notification}, halfLifeDays?, windowDays?, pins?, boosts?, exclusions?, hidden?}. At least one field. |
+| `patch` | Yes | `object` | `Not declared` | Patch object: {simulate?, weights?, halfLifeDays?, windowDays?, pins?, tempPins?, boosts?, demotions?, dontLearn?, aliases?, preset?, hysteresisMargin?, churnBudgetPerDay?, suggestionsEnabled?, dockVariableSlotEnabled?, chargingContext?, bluetoothContext?, calendarChip?, unlockPageAutoSelect?, unlockPageRules?, negativeSignals?, coldStartGrace?, seasonalReactivation?, freezeStartedAtEpochMilliseconds?, freezeUntilEpochMilliseconds?, freezeLabel?, tags?, notes?, smartGroups?, savedSearches?, providerConditionalRanking?, exclusions?, hidden?, archived?}. At least one field. |
 
 
 
@@ -4078,13 +4274,18 @@ WebView invocation: `await frecency.command("frecencyUpdate", fields)`. Headless
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
       "type": "boolean"
     },
     "patch": {
-      "description": "Patch object: {weights?{frequency,recency,foreground,search,notification}, halfLifeDays?, windowDays?, pins?, boosts?, exclusions?, hidden?}. At least one field.",
+      "description": "Patch object: {simulate?, weights?, halfLifeDays?, windowDays?, pins?, tempPins?, boosts?, demotions?, dontLearn?, aliases?, preset?, hysteresisMargin?, churnBudgetPerDay?, suggestionsEnabled?, dockVariableSlotEnabled?, chargingContext?, bluetoothContext?, calendarChip?, unlockPageAutoSelect?, unlockPageRules?, negativeSignals?, coldStartGrace?, seasonalReactivation?, freezeStartedAtEpochMilliseconds?, freezeUntilEpochMilliseconds?, freezeLabel?, tags?, notes?, smartGroups?, savedSearches?, providerConditionalRanking?, exclusions?, hidden?, archived?}. At least one field.",
       "type": "object"
     }
   },
@@ -4097,7 +4298,7 @@ WebView invocation: `await frecency.command("frecencyUpdate", fields)`. Headless
 
 ## frecency_gestures_get
 
-Read effective home gesture mappings (base, active profile override, active context-mode override) for swipeUp, swipeDown, swipeLeft, swipeRight, doubleTapEmpty, longPressEmpty, twoFingerSwipeUp and twoFingerSwipeDown. Actions: none, openDrawer, openSearch, selectPage, switchProfile, launchApp, toggleDnd (fires only when the mapping was pinned by a DND-authorized save; config-file/backup mappings are inert), runScript (activation-pinned scripts only, revalidated at fire time), activateContextMode. Horizontal swipes yield to paging unless at the edge page or edgeOnly is false. Gestures never fire over the dock, agent cards, chrome, widgets (except legacy bottom-zone swipeUp), dialogs, the drawer, keyguard, editing or safe mode. Needs explicit command.gesturesGet, launcher.read.v4 or launcher.edit.v5.
+Read effective home gesture mappings (base, active profile override) for swipeUp, swipeDown, swipeLeft, swipeRight, doubleTapEmpty, longPressEmpty, twoFingerSwipeUp and twoFingerSwipeDown. Actions: none, openDrawer, openSearch, selectPage, switchProfile, launchApp, toggleDnd (fires only when the mapping was pinned by a DND-authorized save; config-file/backup mappings are inert), runScript (activation-pinned scripts only, revalidated at fire time). Canvas swipes page (horizontal changes column, vertical changes row) whenever a neighbour page exists, yielding only to an explicit edgeOnly=false mapping; the drawer opens by swipe-up only from the dock/recents row, the bottom-edge zone, or the drawer button, never mid-canvas. Other gestures never fire over the dock, agent cards, chrome, or widgets (except bottom-zone swipeUp), nor over dialogs, the drawer, keyguard, editing or safe mode. Needs explicit command.gesturesGet, launcher.read.v4 or launcher.edit.v5.
 
 Ordinary command: `gesturesGet`. [Token scope definitions](token-permissions.md#gesturesget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -4105,6 +4306,7 @@ WebView invocation: `await frecency.command("gesturesGet", fields)`. Headless Ja
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -4113,6 +4315,11 @@ WebView invocation: `await frecency.command("gesturesGet", fields)`. Headless Ja
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -4133,6 +4340,7 @@ WebView invocation: `await frecency.command("gesturesUpdate", fields)`. Headless
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS; mismatch fails with config_revision_conflict. {"maxLength": 80} |
 | `patch` | Yes | `object` | `Not declared` | Patch object with a mappings object keyed by gesture name. |
@@ -4143,6 +4351,11 @@ WebView invocation: `await frecency.command("gesturesUpdate", fields)`. Headless
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -4175,6 +4388,7 @@ WebView invocation: `await frecency.command("gridSet", fields)`. Headless JavaSc
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `columns` | Yes | `integer` | `Not declared` | Grid columns for every page. {"maximum": 12, "minimum": 1} |
 | `gapDp` | Yes | `integer` | `Not declared` | Gap between cells in density pixels. {"maximum": 64, "minimum": 0} |
@@ -4187,6 +4401,11 @@ WebView invocation: `await frecency.command("gridSet", fields)`. Headless JavaSc
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -4237,6 +4456,7 @@ WebView invocation: `await frecency.command("homeGet", fields)`. Headless JavaSc
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -4245,6 +4465,11 @@ WebView invocation: `await frecency.command("homeGet", fields)`. Headless JavaSc
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -4265,6 +4490,7 @@ WebView invocation: `await frecency.command("htmlWidgetRendererCrash", fields)`.
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
@@ -4274,6 +4500,11 @@ WebView invocation: `await frecency.command("htmlWidgetRendererCrash", fields)`.
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -4302,6 +4533,7 @@ WebView invocation: `await frecency.command("intent", fields)`. Headless JavaScr
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `action` | Yes | `string` | `Not declared` | Android intent action. {"maxLength": 2048} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `data` | No | `string` | `Not declared` | Optional absolute Android intent data URI, such as an HTTPS browser destination. {"maxLength": 2048} |
@@ -4313,6 +4545,11 @@ WebView invocation: `await frecency.command("intent", fields)`. Headless JavaScr
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "action": {
       "description": "Android intent action.",
       "maxLength": 2048,
@@ -4654,6 +4891,7 @@ WebView invocation: `await frecency.command("launchApp", fields)`. Headless Java
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 
@@ -4663,6 +4901,11 @@ WebView invocation: `await frecency.command("launchApp", fields)`. Headless Java
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -4691,6 +4934,7 @@ WebView invocation: `await frecency.command("launcherCatalogue", fields)`. Headl
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -4699,6 +4943,11 @@ WebView invocation: `await frecency.command("launcherCatalogue", fields)`. Headl
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -4719,6 +4968,7 @@ WebView invocation: `await frecency.command("launcherHandoff", fields)`. Headles
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `packageName` | Yes | `string` | `Not declared` | Installed Android package name. {"maxLength": 255} |
 
@@ -4728,6 +4978,11 @@ WebView invocation: `await frecency.command("launcherHandoff", fields)`. Headles
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -4811,7 +5066,7 @@ WebView invocation: `await frecency.command("launcherLogsTail", fields)`. Headle
 
 ## frecency_layout_apply
 
-Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/scriptDashboard, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.
+Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/scriptDashboard/suggestions, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.
 
 Ordinary command: `layoutApply`. [Token scope definitions](token-permissions.md#layoutapply). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -4819,6 +5074,7 @@ WebView invocation: `await frecency.command("layoutApply", fields)`. Headless Ja
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `dryRun` | No | `boolean` | `Not declared` | Preview only: return diff, write nothing. Defaults to false. |
 | `expectedConfigRevision` | Yes | `string` | `Not declared` | Mandatory CAS: structural configRevision the batch was planned against. {"maxLength": 128} |
@@ -4830,6 +5086,11 @@ WebView invocation: `await frecency.command("layoutApply", fields)`. Headless Ja
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -4864,7 +5125,7 @@ WebView invocation: `await frecency.command("layoutApply", fields)`. Headless Ja
 
 ## frecency_lifecycle_status
 
-Lifecycle health: listener state, watchdog last check/restarts/degraded, config/journal state, update-check record, backup schedule last/next run, sync relationship summary and token expiry counts. Scoped callers see configured booleans and states, never target paths, URLs or credentials. Needs lifecycle.read or explicit grant.
+Lifecycle health: listener state, watchdog last check/restarts/degraded, config/journal state and token expiry counts. Needs lifecycle.read or explicit grant.
 
 Ordinary command: `lifecycleStatus`. [Token scope definitions](token-permissions.md#lifecyclestatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -5000,6 +5261,7 @@ WebView invocation: `await frecency.command("listenerKeepaliveGet", fields)`. He
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -5008,6 +5270,11 @@ WebView invocation: `await frecency.command("listenerKeepaliveGet", fields)`. He
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -5028,6 +5295,7 @@ WebView invocation: `await frecency.command("listenerKeepaliveSet", fields)`. He
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `enabled` | Yes | `boolean` | `Not declared` | True to keep the listeners reachable in the background, false to opt out. |
 
@@ -5037,6 +5305,11 @@ WebView invocation: `await frecency.command("listenerKeepaliveSet", fields)`. He
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -5163,6 +5436,7 @@ WebView invocation: `await frecency.command("longPress", fields)`. Headless Java
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 
@@ -5172,6 +5446,11 @@ WebView invocation: `await frecency.command("longPress", fields)`. Headless Java
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -5202,6 +5481,7 @@ WebView invocation: `await frecency.command("museOpen", fields)`. Headless JavaS
 | --- | --- | --- | --- | --- |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["launch", "shareText", "processText", "deepLink", "dictate", "askNotification"], "maxLength": 64} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `chatId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
 | `text` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 8192} |
 
 
@@ -5226,6 +5506,10 @@ WebView invocation: `await frecency.command("museOpen", fields)`. Headless JavaS
       "default": false,
       "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
       "type": "boolean"
+    },
+    "chatId": {
+      "maxLength": 128,
+      "type": "string"
     },
     "text": {
       "maxLength": 8192,
@@ -5451,6 +5735,7 @@ WebView invocation: `await frecency.command("openAutomationSetup", fields)`. Hea
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -5459,6 +5744,11 @@ WebView invocation: `await frecency.command("openAutomationSetup", fields)`. Hea
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -5471,7 +5761,7 @@ WebView invocation: `await frecency.command("openAutomationSetup", fields)`. Hea
 
 ## frecency_own_shortcuts_publish
 
-Publish Frecency's own dynamic shortcuts (closed kinds: home, drawer, askMuse, shareInbox, bridges) or clear them with an empty list. Owner-only and non-delegable. Shortcut intents carry only the closed kind; no caller text or arbitrary component can ride a published shortcut.
+Publish Frecency's own dynamic shortcuts (closed kinds: home, drawer, askMuse, askMuseVoice, askMuseType, shareInbox, bridges) or clear them with an empty list. Owner-only and non-delegable. Shortcut intents carry only the closed kind; no caller text or arbitrary component can ride a published shortcut.
 
 Ordinary command: `ownShortcutsPublish`. [Token scope definitions](token-permissions.md#ownshortcutspublish). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -5506,6 +5796,8 @@ WebView invocation: `await frecency.command("ownShortcutsPublish", fields)`. Hea
               "home",
               "drawer",
               "askMuse",
+              "askMuseVoice",
+              "askMuseType",
               "shareInbox",
               "bridges"
             ],
@@ -5545,6 +5837,7 @@ WebView invocation: `await frecency.command("packageInfo", fields)`. Headless Ja
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `packageName` | Yes | `string` | `Not declared` | Installed Android package name. {"maxLength": 255} |
 
@@ -5554,6 +5847,11 @@ WebView invocation: `await frecency.command("packageInfo", fields)`. Headless Ja
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -5582,6 +5880,7 @@ WebView invocation: `await frecency.command("pageManage", fields)`. Headless Jav
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `action` | Yes | `string` | `Not declared` | One of create, delete, rename, move, lock, or setHome. {"enum": ["create", "delete", "rename", "move", "lock", "setHome"], "maxLength": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `axis` | No | `string` | `Not declared` | pageManage create axis: horizontal or vertical. Defaults to horizontal. {"maxLength": 32} |
@@ -5598,6 +5897,11 @@ WebView invocation: `await frecency.command("pageManage", fields)`. Headless Jav
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "action": {
       "description": "One of create, delete, rename, move, lock, or setHome.",
       "enum": [
@@ -5895,7 +6199,7 @@ WebView invocation: `await frecency.command("policyValidate", fields)`. Headless
 
 ## frecency_privileged_get
 
-Read privileged bridge state: Shizuku/accessibility/notification gates and epochs, dormant-holder suspension, target enrolments, destructive caps and usage, pending phone confirmations, and the per-app notification policy with migration proposals. Owner-only and non-delegable: explicit command.privilegedGet grants are inert. Works in safe mode.
+Read privileged surface state: accessibility/notification gates and epochs, dormant-holder suspension, and the per-app notification policy with migration proposals. Owner-only and non-delegable: explicit command.privilegedGet grants are inert. Works in safe mode.
 
 Ordinary command: `privilegedGet`. [Token scope definitions](token-permissions.md#privilegedget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -5924,7 +6228,7 @@ WebView invocation: `await frecency.command("privilegedGet", fields)`. Headless 
 
 ## frecency_privileged_update
 
-Update privileged bridge state. Owner-only. Gate enablement, target enrolment, root-server opt-in, confirmation approval, dormant-holder reaffirmation and reset are phone-only enrolment acts refused for owner tokens and jobs; caps and notification policy are sensitive admin (owner token allowed). patch fields: reset, shizuku{enabled}, rootServerAllowed, enrolments[{packageName,operationClass,subTarget}], caps{clearDataPerDay,disablePerDay,permissionGrantPerDay,writesPerHour}, accessibility{enabled}, notification{enabled}, notificationPolicy{defaultMode,apps,replyAllowedApps,actionAllowedApps,mediaAllowedApps,importantWidgetAddresses}, reaffirmHolders (feature:holder ids), confirmations{approve,deny}. Optional expectedRevision CAS from privilegedGet. Enabling a gate bumps its dormant-grant epoch: pre-existing scoped/script holders are suspended until reaffirmed on the phone.
+Update privileged surface state. Owner-only. Gate enablement, dormant-holder reaffirmation and reset are phone-only enrolment acts refused for owner tokens and jobs; notification policy is sensitive admin (owner token allowed). patch fields: reset, accessibility{enabled}, notification{enabled}, notificationPolicy{defaultMode,apps,replyAllowedApps,actionAllowedApps,mediaAllowedApps,importantWidgetAddresses}, reaffirmHolders (feature:holder ids). Optional expectedRevision CAS from privilegedGet. Enabling a gate bumps its dormant-grant epoch: pre-existing scoped/script holders are suspended until reaffirmed on the phone.
 
 Ordinary command: `privilegedUpdate`. [Token scope definitions](token-permissions.md#privilegedupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -5978,6 +6282,7 @@ WebView invocation: `await frecency.command("profileSwitch", fields)`. Headless 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `dryRun` | No | `boolean` | `Not declared` | Preview only: return diff, write nothing. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. {"maxLength": 80} |
@@ -5989,6 +6294,11 @@ WebView invocation: `await frecency.command("profileSwitch", fields)`. Headless 
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -6026,6 +6336,7 @@ WebView invocation: `await frecency.command("profilesList", fields)`. Headless J
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -6034,6 +6345,11 @@ WebView invocation: `await frecency.command("profilesList", fields)`. Headless J
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -6054,6 +6370,7 @@ WebView invocation: `await frecency.command("profilesUpdate", fields)`. Headless
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. {"maxLength": 80} |
 | `patch` | Yes | `object` | `Not declared` | Patch object: upsert, delete, activeProfileId, saveCurrentAs. |
@@ -6064,6 +6381,11 @@ WebView invocation: `await frecency.command("profilesUpdate", fields)`. Headless
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -6096,6 +6418,7 @@ WebView invocation: `await frecency.command("providerCatalogue", fields)`. Headl
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `limit` | No | `integer` | `512` | Maximum entries to return. Defaults to 512. {"maximum": 512, "minimum": 1} |
 | `offset` | No | `integer` | `0` | Entries to skip. Defaults to 0; follow nextOffset while hasMore. {"maximum": 100000, "minimum": 0} |
@@ -6107,6 +6430,11 @@ WebView invocation: `await frecency.command("providerCatalogue", fields)`. Headl
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -6146,6 +6474,7 @@ WebView invocation: `await frecency.command("providerManage", fields)`. Headless
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `action` | Yes | `string` | `Not declared` | One of add or reconfigure. {"enum": ["add", "reconfigure"], "maxLength": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from frecency_snapshot. {"maxLength": 256} |
@@ -6159,6 +6488,11 @@ WebView invocation: `await frecency.command("providerManage", fields)`. Headless
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "action": {
       "description": "One of add or reconfigure.",
       "enum": [
@@ -6240,6 +6574,7 @@ WebView invocation: `await frecency.command("remoteAuthDisable", fields)`. Headl
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -6248,6 +6583,11 @@ WebView invocation: `await frecency.command("remoteAuthDisable", fields)`. Headl
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -6268,6 +6608,7 @@ WebView invocation: `await frecency.command("remoteAuthEnable", fields)`. Headle
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -6276,6 +6617,11 @@ WebView invocation: `await frecency.command("remoteAuthEnable", fields)`. Headle
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -6296,6 +6642,7 @@ WebView invocation: `await frecency.command("remoteAuthStatus", fields)`. Headle
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -6304,6 +6651,11 @@ WebView invocation: `await frecency.command("remoteAuthStatus", fields)`. Headle
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -6410,6 +6762,7 @@ WebView invocation: `await frecency.command("requestDeviceAccess", fields)`. Hea
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `requirementId` | Yes | `string` | `Not declared` | Exact requirement ID from automationStatus.deviceAccess.requirements. {"maxLength": 64} |
 
@@ -6419,6 +6772,11 @@ WebView invocation: `await frecency.command("requestDeviceAccess", fields)`. Hea
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -6439,7 +6797,7 @@ WebView invocation: `await frecency.command("requestDeviceAccess", fields)`. Hea
 
 ## frecency_resource_control
 
-Stop one resource: target script/widget disables future configuration work; imageStream/speechStream stops capture. Supply target and id, plus pageId for widgets. Legacy scriptId is accepted alone. target activation is the explicit owner-only activation action: units lists exact inactive unit keys (script:<id>, widget:<id>, customApp:<id> from automationStatus.inactiveUnitDetails) to pin; scoped tokens and placed content can never activate, and saving configuration never pins. Requires the matching explicit operation grant for scoped remote clients.
+Stop one resource: target script/widget disables future configuration work. Supply target and id, plus pageId for widgets. Legacy scriptId is accepted alone. target activation is the explicit owner-only activation action: units lists exact inactive unit keys (script:<id>, widget:<id> from automationStatus.inactiveUnitDetails) to pin; expectedHashes maps each unit key to the currentHash reviewed and refuses the whole request if a unit changed since review; scoped tokens and placed content can never activate, and saving configuration never pins. Requires the matching explicit operation grant for scoped remote clients.
 
 Ordinary command: `resourceControl`. [Token scope definitions](token-permissions.md#resourcecontrol). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -6448,6 +6806,7 @@ WebView invocation: `await frecency.command("resourceControl", fields)`. Headles
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `expectedHashes` | No | `object` | `Not declared` | See the complete schema below. |
 | `id` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 160} |
 | `pageId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
 | `scriptId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
@@ -6464,6 +6823,13 @@ WebView invocation: `await frecency.command("resourceControl", fields)`. Headles
       "default": false,
       "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
       "type": "boolean"
+    },
+    "expectedHashes": {
+      "additionalProperties": {
+        "maxLength": 64,
+        "type": "string"
+      },
+      "type": "object"
     },
     "id": {
       "maxLength": 160,
@@ -6540,6 +6906,7 @@ WebView invocation: `await frecency.command("restart", fields)`. Headless JavaSc
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `safeMode` | No | `boolean` | `Not declared` | Restart into safe mode. Defaults to false. Entering safe mode needs the launcher.safeMode grant; leaving it needs command.restart. |
 
@@ -6549,6 +6916,11 @@ WebView invocation: `await frecency.command("restart", fields)`. Headless JavaSc
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -6590,6 +6962,7 @@ WebView invocation: `await frecency.command("roleRequest", fields)`. Headless Ja
     "role": {
       "enum": [
         "home",
+        "sms",
         "browser",
         "dialer",
         "assistant"
@@ -6644,6 +7017,7 @@ WebView invocation: `await frecency.command("screenshot", fields)`. Headless Jav
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -6652,6 +7026,11 @@ WebView invocation: `await frecency.command("screenshot", fields)`. Headless Jav
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -6664,7 +7043,7 @@ WebView invocation: `await frecency.command("screenshot", fields)`. Headless Jav
 
 ## frecency_script_authority
 
-Manage automation policy and subscription authority: policyUpsert, policyDelete, subscriptionUpsert, subscriptionDelete. Owner-only and non-delegable: explicit grants are inert for scoped tokens. policy: {id,title,enabled,capabilities,actions,mediaSessionPackages,notificationActionPackages}. subscription: {scriptId,policyId,enabled,subscriptions:[{event,minimumIntervalMilliseconds,...}]}. Optional expectedConfigRevision CAS; undo-journalled.
+Manage automation policy and subscription authority: policyUpsert, policyDelete, subscriptionUpsert, subscriptionDelete. Owner-only and non-delegable: explicit grants are inert for scoped tokens. policy: {id,title,enabled,capabilities,actions,notificationActionPackages}. subscription: {scriptId,policyId,enabled,subscriptions:[{event,minimumIntervalMilliseconds,...}]}. Optional expectedConfigRevision CAS; undo-journalled.
 
 Ordinary command: `scriptAuthorityManage`. [Token scope definitions](token-permissions.md#scriptauthoritymanage). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -6735,6 +7114,7 @@ WebView invocation: `await frecency.command("scriptLogs", fields)`. Headless Jav
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -6743,6 +7123,11 @@ WebView invocation: `await frecency.command("scriptLogs", fields)`. Headless Jav
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -6831,6 +7216,7 @@ WebView invocation: `await frecency.command("scrollBy", fields)`. Headless JavaS
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `deltaY` | Yes | `integer` | `Not declared` | Vertical pixel delta. Positive moves down. {"maximum": 10000, "minimum": -10000} |
 
@@ -6840,6 +7226,11 @@ WebView invocation: `await frecency.command("scrollBy", fields)`. Headless JavaS
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -6869,6 +7260,7 @@ WebView invocation: `await frecency.command("scrollTo", fields)`. Headless JavaS
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 
@@ -6878,6 +7270,11 @@ WebView invocation: `await frecency.command("scrollTo", fields)`. Headless JavaS
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -7055,6 +7452,7 @@ WebView invocation: `await frecency.command("searchProviderExecute", fields)`. H
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `actionId` | Yes | `string` | `Not declared` | Action id from the query result. {"maxLength": 512} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `providerId` | Yes | `string` | `Not declared` | Provider id from the query result. {"maxLength": 80} |
@@ -7066,6 +7464,11 @@ WebView invocation: `await frecency.command("searchProviderExecute", fields)`. H
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "actionId": {
       "description": "Action id from the query result.",
       "maxLength": 512,
@@ -7105,6 +7508,7 @@ WebView invocation: `await frecency.command("searchProvidersGet", fields)`. Head
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -7113,6 +7517,11 @@ WebView invocation: `await frecency.command("searchProvidersGet", fields)`. Head
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -7125,7 +7534,7 @@ WebView invocation: `await frecency.command("searchProvidersGet", fields)`. Head
 
 ## frecency_search_providers_query
 
-Run one query across enabled providers and return ranked results (exact title, prefix, alias, substring, subtitle, web last; frecency score and provider order break ties within a tier). Results carry providerId, providerKind, actionId, title, subtitle, tier and score only; custom intent payloads are never returned and custom-action subtitles name the destination scheme class only (the owner drawer names the exact destination, so a spoofed title cannot present as an app or Settings result). Contacts/files providers are skipped with grant_required unless the caller also holds contacts/files authority. The web provider matches locally; the query leaves the device only on execute. Explicit command.searchProvidersQuery grant only; no bundle includes it.
+Run one query across enabled providers and return ranked results (exact title, prefix, alias, substring, subtitle, web last; frecency score and provider order break ties within a tier). Search grammar: scope prefixes a:/g:/s:/>/c:/f:/e:/? narrow kinds (e: calendar events; calendar provider is opt-in via searchProvidersUpdate and needs calendar enrolment + READ_CALENDAR + calendar.read authority; contacts rows include call/message actions resolved at execute; files include MediaStore rows only under explicit file roots; matching is transliteration/pinyin/typo tolerant; provider order is query-class conditional when enabled, tier still dominates; saved searches and smart groups appear as Actions rows) (n: notifications parses but reports unavailable, deferred for privacy), -exclude, exact-phrase quotes, in:group and tag:name filter; app shortcuts appear as Actions results (shortcut:<package>/<id>) and settings match by fuzzy index plus synonyms. Results carry providerId, providerKind, actionId, title, subtitle, tier and score only; custom intent payloads are never returned and custom-action subtitles name the destination scheme class only (the owner drawer names the exact destination, so a spoofed title cannot present as an app or Settings result). Contacts/files providers are skipped with grant_required unless the caller also holds contacts/files authority. The web provider matches locally; the query leaves the device only on execute. Explicit command.searchProvidersQuery grant only; no bundle includes it.
 
 Ordinary command: `searchProvidersQuery`. [Token scope definitions](token-permissions.md#searchprovidersquery). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -7133,6 +7542,7 @@ WebView invocation: `await frecency.command("searchProvidersQuery", fields)`. He
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `limit` | No | `integer` | `Not declared` | Maximum results, 1 to 100. Defaults to 30. {"maximum": 100, "minimum": 1} |
 | `query` | Yes | `string` | `Not declared` | Search query, at most 128 characters. {"maxLength": 128} |
@@ -7143,6 +7553,11 @@ WebView invocation: `await frecency.command("searchProvidersQuery", fields)`. He
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -7177,6 +7592,7 @@ WebView invocation: `await frecency.command("searchProvidersUpdate", fields)`. H
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. {"maxLength": 80} |
 | `patch` | Yes | `object` | `Not declared` | Patch object: providers, customActions, fileRoots, webSearchUrlTemplate. |
@@ -7187,6 +7603,11 @@ WebView invocation: `await frecency.command("searchProvidersUpdate", fields)`. H
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -7330,6 +7751,7 @@ WebView invocation: `await frecency.command("selectPage", fields)`. Headless Jav
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `pageId` | Yes | `string` | `Not declared` | Stable Frecency page ID from frecency_snapshot. {"maxLength": 256} |
 
@@ -7339,6 +7761,11 @@ WebView invocation: `await frecency.command("selectPage", fields)`. Headless Jav
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -7357,6 +7784,58 @@ WebView invocation: `await frecency.command("selectPage", fields)`. Headless Jav
 }
 ```
 
+## frecency_sequence
+
+Execute 1 to 64 allowlisted steps locally on the phone in one round trip, each step {type, request, delayMs?} with delayMs 0..10000 before that step (total delay capped at 60000). Inner types: selectPage, tap, longPress, setText, scrollBy, scrollTo, launchApp, appAction launch/appInfo, pageManage, widgetManage, addWidget, gridSet, widgetMove, widgetResize, themeApply, layoutApply, accessibilityAction, accessibilityGlobalAction, accessibilityGesture, notificationManage. Every step is grant/policy pre-checked under your actor before the first executes, then dispatched through the full pipeline with its own execution identity. Stops at the first failure unless continueOnError is true. Closed loop (0.60): each action ack includes foregroundPackage observed after the step; verify/waitFor steps {type:verify|waitFor, request:{expectPackage?, expectScreen?, expectPageId?, expectText?, expectTextAbsent?, expectContentDescription?, expectViewId?, expectWindowClass?, expectNodeCountAtLeast?, expectShadeOpen?, expectKeyboardVisible?, timeoutMs? 0..30000 default 3000, captureScreenshot?}} poll actual state (tree predicates on visible nodes, shade/keyboard from window list; unavailable evidence never passes) and fail the sequence at that index with expected vs actual plus a capped accessibility-tree capture (failure only, never on success; screenshot is launcher-window-only so captureScreenshot reports unavailable with the tree summary). Returns one compact result with a slim ack per step. Needs explicit command.sequence plus each inner command grant; no bundle includes it.
+
+Ordinary command: `sequence`. [Token scope definitions](token-permissions.md#sequence). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await frecency.command("sequence", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "sequence"}))`. Lua: set `request.type = "sequence"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `continueOnError` | No | `boolean` | `Not declared` | Continue past a failed step. Defaults to false. |
+| `steps` | Yes | `array` | `Not declared` | Step objects: {type, request, delayMs?}. {"maxItems": 64, "minItems": 1} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    },
+    "continueOnError": {
+      "description": "Continue past a failed step. Defaults to false.",
+      "type": "boolean"
+    },
+    "steps": {
+      "description": "Step objects: {type, request, delayMs?}.",
+      "items": {
+        "type": "object"
+      },
+      "maxItems": 64,
+      "minItems": 1,
+      "type": "array"
+    }
+  },
+  "required": [
+    "steps"
+  ],
+  "type": "object"
+}
+```
+
 ## frecency_set_text
 
 Set an editable text input or text widget by semantic ID.
@@ -7367,6 +7846,7 @@ WebView invocation: `await frecency.command("setText", fields)`. Headless JavaSc
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 | `text` | Yes | `string` | `Not declared` | New editable input or text widget value. {"maxLength": 8192} |
@@ -7377,6 +7857,11 @@ WebView invocation: `await frecency.command("setText", fields)`. Headless JavaSc
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -7565,6 +8050,7 @@ WebView invocation: `await frecency.command("shell", fields)`. Headless JavaScri
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `command` | Yes | `string` | `Not declared` | Command run by Frecency. Root is requested by default. {"maxLength": 8192} |
 | `maxOutputBytes` | No | `integer` | `65536` | Maximum combined stdout and stderr bytes. Defaults to 65536; maximum 1048576. {"maximum": 1048576, "minimum": 1} |
@@ -7577,6 +8063,11 @@ WebView invocation: `await frecency.command("shell", fields)`. Headless JavaScri
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -7871,6 +8362,7 @@ WebView invocation: `await frecency.command("shellStream", fields)`. Headless Ja
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `chunkBytes` | No | `integer` | `4096` | Maximum bytes per output chunk. Output is base64 encoded without a total output limit. {"maximum": 65536, "minimum": 1} |
 | `command` | Yes | `string` | `Not declared` | Command run by Frecency. Root is requested by default. {"maxLength": 8192} |
@@ -7883,6 +8375,11 @@ WebView invocation: `await frecency.command("shellStream", fields)`. Headless Ja
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -7929,6 +8426,7 @@ WebView invocation: `await frecency.command("shellStreamStop", fields)`. Headles
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `streamId` | Yes | `string` | `Not declared` | Stream UUID from the started notification. {"maxLength": 36} |
 
@@ -7938,6 +8436,11 @@ WebView invocation: `await frecency.command("shellStreamStop", fields)`. Headles
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -8000,7 +8503,7 @@ WebView invocation: `await frecency.command("shortcutLaunch", fields)`. Headless
 
 ## frecency_shortcut_pin
 
-Pin or unpin one app shortcut for this launcher via LauncherApps.pinShortcuts (shortcut-host permission required). Pinned state is Android state; the catalogue reports it. Explicit command.shortcutPin grant only.
+Pin or unpin one app shortcut for this launcher via LauncherApps.pinShortcuts (shortcut-host permission required). Pinned state is Android state; the catalogue reports it. placeTile=true (with pinned=true) also places a pinned-shortcut home tile on the selected page (deduped; first free cell) that launches the shortcut, falling back to the app with a toast if it disappears. Explicit command.shortcutPin grant only.
 
 Ordinary command: `shortcutPin`. [Token scope definitions](token-permissions.md#shortcutpin). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -8011,6 +8514,7 @@ WebView invocation: `await frecency.command("shortcutPin", fields)`. Headless Ja
 | `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
 | `packageName` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
 | `pinned` | No | `boolean` | `true` | See the complete schema below. |
+| `placeTile` | No | `boolean` | `false` | See the complete schema below. |
 | `shortcutId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 256} |
 
 
@@ -8030,6 +8534,10 @@ WebView invocation: `await frecency.command("shortcutPin", fields)`. Headless Ja
     },
     "pinned": {
       "default": true,
+      "type": "boolean"
+    },
+    "placeTile": {
+      "default": false,
       "type": "boolean"
     },
     "shortcutId": {
@@ -8055,6 +8563,7 @@ WebView invocation: `await frecency.command("snapshot", fields)`. Headless JavaS
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -8063,6 +8572,11 @@ WebView invocation: `await frecency.command("snapshot", fields)`. Headless JavaS
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -8176,6 +8690,7 @@ WebView invocation: `await frecency.command("tap", fields)`. Headless JavaScript
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 
@@ -8185,6 +8700,11 @@ WebView invocation: `await frecency.command("tap", fields)`. Headless JavaScript
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -8377,6 +8897,7 @@ WebView invocation: `await frecency.command("themeApply", fields)`. Headless Jav
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `themeId` | Yes | `string` | `Not declared` | Theme ID from frecency_launcher_catalogue. {"maxLength": 256} |
 
@@ -8386,6 +8907,11 @@ WebView invocation: `await frecency.command("themeApply", fields)`. Headless Jav
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -8538,6 +9064,7 @@ WebView invocation: `await frecency.command("uiDump", fields)`. Headless JavaScr
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 
 
@@ -8546,6 +9073,11 @@ WebView invocation: `await frecency.command("uiDump", fields)`. Headless JavaScr
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -8558,7 +9090,7 @@ WebView invocation: `await frecency.command("uiDump", fields)`. Headless JavaScr
 
 ## frecency_undo_apply
 
-Apply one undo entry. Requires confirm=true and expectedCurrentRevision (mandatory CAS: the structural revision you previewed against). The undo is itself journaled, so it can be undone. Restoring scripts/automation/unknown namespaces requires owner or config authority. Restored units stay inactive unless already pinned. Privileged-domain entries restore through the forward operation's gate, enrolment, selector, policy, confirmation and cap checks and are refused in safe mode. Explicit command.undoApply grant only.
+Apply one undo entry. Requires confirm=true and expectedCurrentRevision (mandatory CAS: the structural revision you previewed against). The undo is itself journaled, so it can be undone. Restoring scripts/automation/unknown namespaces requires owner or config authority. Restored units stay inactive unless already pinned. Explicit command.undoApply grant only.
 
 Ordinary command: `undoApply`. [Token scope definitions](token-permissions.md#undoapply). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -8611,7 +9143,7 @@ WebView invocation: `await frecency.command("undoApply", fields)`. Headless Java
 
 ## frecency_undo_list
 
-List undo journal entries (metadata only, never documents), including privileged-domain (Shizuku facade) entries. Non-owners see only their own entries; the owner sees all. Includes per-partition evicted counts so lost history is visible. Explicit command.undoList grant only.
+List undo journal entries (metadata only, never documents). Non-owners see only their own entries; the owner sees all. Includes per-partition evicted counts so lost history is visible. Explicit command.undoList grant only.
 
 Ordinary command: `undoList`. [Token scope definitions](token-permissions.md#undolist). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -8657,7 +9189,7 @@ WebView invocation: `await frecency.command("undoList", fields)`. Headless JavaS
 
 ## frecency_undo_preview
 
-Preview restoring one undo entry: structural config diff from current to the pre-image, appliesCleanly/diverged, and the partial-scope notes (runtime state, provider bindings, assets and activations are not restored). Privileged-domain entries preview through the Shizuku gate and enrolment checks and report mayApply. Explicit command.undoPreview grant only.
+Preview restoring one undo entry: structural config diff from current to the pre-image, appliesCleanly/diverged, and the partial-scope notes (runtime state, provider bindings, assets and activations are not restored). Explicit command.undoPreview grant only.
 
 Ordinary command: `undoPreview`. [Token scope definitions](token-permissions.md#undopreview). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -8706,6 +9238,7 @@ WebView invocation: `await frecency.command("usageAnalytics", fields)`. Headless
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `compareWindowDays` | No | `integer` | `Not declared` | Previous comparison window in days, 1 to 90. Defaults to windowDays. {"maximum": 90, "minimum": 1} |
 | `includeHidden` | No | `boolean` | `Not declared` | Include hidden apps (flagged hidden). Defaults to false. Requires frecency/hidden authority; plain apps.read/launcher.read holders are denied. |
@@ -8720,6 +9253,11 @@ WebView invocation: `await frecency.command("usageAnalytics", fields)`. Headless
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -8776,6 +9314,7 @@ WebView invocation: `await frecency.command("verifiedAction", fields)`. Headless
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `action` | Yes | `object` | `Not declared` | Inner action object: {type, request} with the inner command type and its fields. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `pollIntervalMilliseconds` | No | `integer` | `250` | Postcondition poll interval, 50 to 5000 ms. Defaults to 250. {"maximum": 5000, "minimum": 50} |
@@ -8788,6 +9327,11 @@ WebView invocation: `await frecency.command("verifiedAction", fields)`. Headless
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "action": {
       "description": "Inner action object: {type, request} with the inner command type and its fields.",
       "type": "object"
@@ -8834,6 +9378,7 @@ WebView invocation: `await frecency.command("waitFor", fields)`. Headless JavaSc
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 | `timeoutMilliseconds` | Yes | `integer` | `Not declared` | Maximum time to wait for the semantic ID, in milliseconds. {"maximum": 5000, "minimum": 1} |
@@ -8844,6 +9389,11 @@ WebView invocation: `await frecency.command("waitFor", fields)`. Headless JavaSc
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -8879,6 +9429,7 @@ WebView invocation: `await frecency.command("widgetGet", fields)`. Headless Java
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
@@ -8888,6 +9439,11 @@ WebView invocation: `await frecency.command("widgetGet", fields)`. Headless Java
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -8908,7 +9464,7 @@ WebView invocation: `await frecency.command("widgetGet", fields)`. Headless Java
 
 ## frecency_widget_manage
 
-Widget structure management by widgetAddress from frecency_home_get or frecency_widget_get. action delete: confirm true; provider widgets release their appWidgetId; the echoed title is null for a hidden placed app/provider widget without hidden authority. action patch: at least one of title, enabled, locked, style (object, or null to clear the override), component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), components (appGroup only: 1 to 32 unique components in display order). Title patch also renames provider widgets. Fields invalid for the widget type are rejected. action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. A locked page or widget refuses delete and patch, except a patch whose only field is locked false. Blocked in safe mode.
+Widget structure management by widgetAddress from frecency_home_get or frecency_widget_get. action delete: confirm true; provider widgets release their appWidgetId; the echoed title is null for a hidden placed app/provider widget without hidden authority. action patch: at least one of title, enabled, locked, style (object, or null to clear the override), component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), components (appGroup only: 1 to 32 unique components in display order), showTitle (HTML widgets only: native title label above the widget, default false; reported by frecency_widget_get). Title patch also renames provider widgets. Fields invalid for the widget type are rejected. action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. A locked page or widget refuses delete and patch, except a patch whose only field is locked false. Blocked in safe mode.
 
 Ordinary command: `widgetManage`. [Token scope definitions](token-permissions.md#widgetmanage). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -8916,6 +9472,7 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. Headless J
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `action` | Yes | `string` | `Not declared` | One of delete, patch, or saveToLibrary. {"enum": ["delete", "patch", "saveToLibrary"], "maxLength": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `component` | No | `string` | `Not declared` | Flattened Android component from frecency_app_catalogue, such as com.example/com.example.MainActivity. {"maxLength": 512} |
@@ -8925,6 +9482,7 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. Headless J
 | `enabled` | No | `boolean` | `Not declared` | New enabled state for widgetManage patch. |
 | `locked` | No | `boolean` | `Not declared` | New lock state. Required for pageManage lock; optional patch field for widgetManage. |
 | `packageId` | No | `string` | `Not declared` | Widget-library template package ID from frecency_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package. {"maxLength": 80} |
+| `showTitle` | No | `boolean` | `Not declared` | HTML widget native title label visibility for widgetManage patch (default false). |
 | `style` | No | `object` | `Not declared` | Widget style override object in configuration style shape, or null to clear it. See frecency_widget_get style output. |
 | `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
 | `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
@@ -8935,6 +9493,11 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. Headless J
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "action": {
       "description": "One of delete, patch, or saveToLibrary.",
       "enum": [
@@ -8987,6 +9550,10 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. Headless J
       "maxLength": 80,
       "type": "string"
     },
+    "showTitle": {
+      "description": "HTML widget native title label visibility for widgetManage patch (default false).",
+      "type": "boolean"
+    },
     "style": {
       "description": "Widget style override object in configuration style shape, or null to clear it. See frecency_widget_get style output.",
       "type": "object"
@@ -9020,6 +9587,7 @@ WebView invocation: `await frecency.command("widgetMove", fields)`. Headless Jav
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `cell` | Yes | `object` | `Not declared` | Grid rectangle with column, row, columnSpan, and rowSpan. |
 | `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
@@ -9030,6 +9598,11 @@ WebView invocation: `await frecency.command("widgetMove", fields)`. Headless Jav
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9063,6 +9636,7 @@ WebView invocation: `await frecency.command("widgetResize", fields)`. Headless J
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `cell` | Yes | `object` | `Not declared` | Grid rectangle with column, row, columnSpan, and rowSpan. |
 | `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
@@ -9073,6 +9647,11 @@ WebView invocation: `await frecency.command("widgetResize", fields)`. Headless J
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9095,4 +9674,3 @@ WebView invocation: `await frecency.command("widgetResize", fields)`. Headless J
   "type": "object"
 }
 ```
-
