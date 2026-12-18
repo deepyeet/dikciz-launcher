@@ -15,6 +15,7 @@ import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration as AndroidConfiguration
 import android.content.res.Resources
 import android.graphics.Bitmap
@@ -21606,15 +21607,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // orientation and keyboard changes keep the retained
         // surface and are deliberately absent here.
         const val VISUAL_CONFIGURATION_CHANGE_MASK =
-            AndroidConfiguration.CONFIG_UI_MODE or
-                AndroidConfiguration.CONFIG_DENSITY or
-                AndroidConfiguration.CONFIG_FONT_SCALE or
-                AndroidConfiguration.CONFIG_LOCALE or
-                AndroidConfiguration.CONFIG_LAYOUT_DIRECTION or
-                AndroidConfiguration.CONFIG_COLOR_MODE or
-                AndroidConfiguration.CONFIG_SCREEN_SIZE or
-                AndroidConfiguration.CONFIG_SMALLEST_SCREEN_SIZE or
-                AndroidConfiguration.CONFIG_SCREEN_LAYOUT
+            ActivityInfo.CONFIG_UI_MODE or
+                ActivityInfo.CONFIG_DENSITY or
+                ActivityInfo.CONFIG_FONT_SCALE or
+                ActivityInfo.CONFIG_LOCALE or
+                ActivityInfo.CONFIG_LAYOUT_DIRECTION or
+                ActivityInfo.CONFIG_COLOR_MODE or
+                ActivityInfo.CONFIG_SCREEN_SIZE or
+                ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE or
+                ActivityInfo.CONFIG_SCREEN_LAYOUT
         // FileObservers carry the instant reload path; this poll only backs
         // them up for writes the FUSE view misses, so 5s keeps the stat
         // scan off the home-return path without losing edits.
