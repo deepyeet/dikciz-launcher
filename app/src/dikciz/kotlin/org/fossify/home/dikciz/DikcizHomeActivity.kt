@@ -14085,7 +14085,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 if (sectionActions.isEmpty()) {
                     return@forEach
                 }
-                addView(createWidgetTitle(getString(section.labelResourceID)))
+                addView(createSettingsSectionHeading(getString(section.labelResourceID)))
                 var moveRow: LinearLayout? = null
                 sectionActions.forEachIndexed { index, action ->
                     val button = Button(this@DikcizHomeActivity).apply {
@@ -16446,7 +16446,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         val controls = linkedMapOf<String, View>()
         fun step(number: Int, title: String, detail: String, actionTitle: String, action: () -> Unit) {
-            form.addView(createWidgetTitle("$number. $title"))
+            form.addView(createSettingsSectionHeading("$number. $title"))
             form.addView(TextView(this).apply { text = detail; textSize = 14f; setPadding(0, 0, 0, standardPadding() / 2) })
             form.addView(Button(this).apply {
                 text = actionTitle; contentDescription = actionTitle
@@ -16870,8 +16870,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         hasUnsavedInput()
                     ) {
                         confirmDiscard {
-                            dialog.dismiss()
-                            popSettingsBack()
+                            if (!popSettingsBack()) dialog.dismiss()
                         }
                         true
                     } else {
@@ -19153,7 +19152,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             orientation = LinearLayout.VERTICAL
             setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
             addView(titleInput)
-            addView(createWidgetTitle(getString(R.string.dikciz_dialog_app_widget_display_style)))
+            addView(createSettingsSectionHeading(getString(R.string.dikciz_dialog_app_widget_display_style)))
             addView(RadioGroup(this@DikcizHomeActivity).apply {
                 orientation = RadioGroup.VERTICAL
                 contentDescription = getString(R.string.dikciz_dialog_app_widget_display_style)
