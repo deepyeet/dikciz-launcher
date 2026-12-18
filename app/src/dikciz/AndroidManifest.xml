@@ -12,8 +12,6 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -60,8 +58,6 @@
          layer. See HARDENING.md. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
-    <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" tools:node="remove" />
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
@@ -69,15 +65,8 @@
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
-    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
     <queries>
-        <intent>
-            <action android:name="android.speech.RecognitionService" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.TTS_SERVICE" />
-        </intent>
         <!-- T6 bridge targets (design R7). QUERY_ALL_PACKAGES is
              already declared for the launcher inventory; these
              entries document the bridge dependencies explicitly. -->
@@ -109,172 +98,9 @@
         android:label="@string/dikciz_app_name"
         android:roundIcon="@mipmap/dikciz_launcher_icon"
         tools:replace="android:name,android:icon,android:label,android:roundIcon,android:allowBackup,android:usesCleartextTraffic">
-        <activity android:name=".dikciz.DikcizCustomAppActivity" android:enableOnBackInvokedCallback="true" android:exported="false" android:launchMode="singleTop" android:theme="@style/LauncherTheme" android:windowSoftInputMode="adjustResize" />
-        <activity
-            android:name=".dikciz.DikcizCustomAppHostActivity"
-            android:enableOnBackInvokedCallback="true"
-            android:exported="false"
-            android:documentLaunchMode="intoExisting"
-            android:taskAffinity="${applicationId}.customApps"
-            android:excludeFromRecents="false"
-            android:theme="@style/LauncherTheme"
-            android:windowSoftInputMode="adjustResize" />
-        <receiver android:name=".dikciz.DikcizCustomAppAlarmReceiver" android:exported="false" />
-        <service android:name=".dikciz.DikcizCustomAppService" android:exported="false" android:foregroundServiceType="specialUse">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Owner-enabled programmable applications with durable event timers, urgent cancellation windows and a visible Pause action" />
-        </service>
-        <receiver android:name=".dikciz.DikcizUsbPermissionReceiver" android:exported="false" />
-        <receiver android:name=".dikciz.DikcizJourneyAlarmReceiver" android:exported="false" />
-        <activity android:name=".dikciz.DikcizCompanionActivity" android:exported="false" android:theme="@style/LauncherTheme" android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".dikciz.DikcizWifiApprovalActivity" android:exported="false" android:theme="@style/LauncherTheme" />
-        <activity android:name=".dikciz.DikcizHealthAccessActivity" android:exported="false" android:theme="@style/LauncherTheme" />
-        <service android:name=".dikciz.DikcizJourneyService" android:exported="false" android:foregroundServiceType="specialUse" />
-        <service android:name=".dikciz.DikcizConnectionsService" android:exported="false" android:foregroundServiceType="specialUse" />
-        <!--
-            Dikciz ships none of Fossify's screens. They run Fossify's own home,
-            settings and "fake version" check, so every entry point is removed and
-            the app icon opens the Dikciz home instead.
-        -->
-        <activity android:name=".activities.SplashActivity" tools:node="remove" />
-        <activity android:name=".activities.SettingsActivity" tools:node="remove" />
-        <activity android:name=".activities.HiddenIconsActivity" tools:node="remove" />
-        <activity android:name="org.fossify.commons.activities.AboutActivity" tools:node="remove" />
-        <activity android:name="org.fossify.commons.activities.CustomizationActivity" tools:node="remove" />
-        <activity android:name="org.fossify.commons.activities.ContributorsActivity" tools:node="remove" />
-        <activity android:name="org.fossify.commons.activities.FAQActivity" tools:node="remove" />
-        <activity android:name="org.fossify.commons.activities.LicenseActivity" tools:node="remove" />
-        <activity android:name="org.fossify.commons.activities.ManageBlockedNumbersActivity" tools:node="remove" />
-        <activity android:name="org.fossify.commons.activities.DonationActivity" tools:node="remove" />
-        <activity android:name="org.fossify.commons.activities.AppLockActivity" tools:node="remove" />
-        <!-- Syncs Fossify's shared theme between Fossify apps. Dikciz has its own themes. -->
-        <receiver android:name="org.fossify.commons.receivers.FossifyBroadcastReceiver" tools:node="remove" />
-        <activity-alias android:name=".activities.SplashActivity.Red" tools:node="remove" />
-        <activity-alias android:name=".activities.SplashActivity.Pink" tools:node="remove" />
-        <activity-alias android:name=".activities.SplashActivity.Purple" tools:node="remove" />
-        <activity-alias android:name=".activities.SplashActivity.Deep_purple" tools:node="remove" />
-        <activity-alias android:name=".activities.SplashActivity.Indigo" tools:node="remove" />
-        <activity-alias android:name=".activities.SplashActivity.Blue" tools:node="remove" />
-        <activity-alias android:name=".activities.SplashActivity.Light_blue" tools:node="remove" />
-        <activity-alias android:name=".activities.SplashActivity.Cyan" tools:node="remove" />
-        <activity-alias android:name=".activities.SplashActivity.Teal" tools:node="remove" />
-        <activity-alias android:name=".activities.SplashActivity.Green" tools:node="remove" />
-        <activity-alias android:name=".activities.SplashActivity.Light_green" tools:node="remove" />
-        <activity-alias android:name=".activities.SplashActivity.Lime" tools:node="remove" />
-        <activity-alias android:name=".activities.SplashActivity.Yellow" tools:node="remove" />
-        <activity-alias android:name=".activities.SplashActivity.Amber" tools:node="remove" />
-        <activity-alias android:name=".activities.SplashActivity.Orange" tools:node="remove" />
-        <activity-alias android:name=".activities.SplashActivity.Deep_orange" tools:node="remove" />
-        <activity-alias android:name=".activities.SplashActivity.Brown" tools:node="remove" />
-        <activity-alias android:name=".activities.SplashActivity.Blue_grey" tools:node="remove" />
-        <activity-alias android:name=".activities.SplashActivity.Grey_black" tools:node="remove" />
 
-        <activity
-            android:name=".dikciz.DikcizOperationsActivity"
-            android:exported="false"
-            android:label="Activity and resources"
-            android:theme="@style/LauncherTheme" />
 
-        <activity
-            android:name=".dikciz.DikcizDeviceAccessActivity"
-            android:alwaysRetainTaskState="true"
-            android:excludeFromRecents="false"
-            android:exported="false"
-            android:label="@string/dikciz_device_access_title"
-            android:launchMode="singleTop"
-            android:taskAffinity="${applicationId}.deviceAccess"
-            android:theme="@style/LauncherTheme" />
-
-        <activity
-            android:name=".dikciz.DikcizHealthPermissionRationaleActivity"
-            android:exported="true"
-            android:theme="@style/LauncherTheme">
-            <intent-filter>
-                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
-            </intent-filter>
-        </activity>
-
-        <activity-alias
-            android:name=".dikciz.DikcizHealthPermissionUsageActivity"
-            android:exported="true"
-            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
-            android:targetActivity=".dikciz.DikcizHealthPermissionRationaleActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
-                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
-            </intent-filter>
-        </activity-alias>
-
-        <receiver
-            android:name=".dikciz.DikcizPackageUpdateReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
-
-        <receiver
-            android:name=".dikciz.DikcizApkInstallReceiver"
-            android:exported="false" />
-
-        <receiver
-            android:name=".dikciz.DikcizAutomationAlarmReceiver"
-            android:exported="false" />
-
-        <receiver android:name=".dikciz.DikcizSmsStatusReceiver" android:exported="false" />
-
-        <service
-            android:name=".dikciz.DikcizImageCaptureService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Owner-started bounded camera and display frame streaming with an explicit Stop action" />
-        </service>
-        <service
-            android:name=".dikciz.DikcizMicrophoneCaptureService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse" />
-
-        <!-- Keepalive for the MCP/WebSocket control listeners, which live in
-             the home activity: without a foreground service the cached
-             launcher process is killed while other apps are foreground and
-             both listeners die with it. specialUse reuses the existing
-             FOREGROUND_SERVICE_SPECIAL_USE permission; no new permission. -->
-        <service
-            android:name=".dikciz.DikcizControlPlaneService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Owner-enabled local MCP and WebSocket control listeners for the launcher, kept reachable while other apps are foreground" />
-        </service>
-
-        <service
-            android:name=".dikciz.DikcizAutomationService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync|specialUse">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Owner-enabled programmable event subscriptions and native automation delivery with visible monitoring" />
-        </service>
-
-        <activity android:name=".activities.MainActivity" tools:node="remove" />
-
-        <activity
-            android:name=".dikciz.DikcizHomeActivity"
-            android:enableOnBackInvokedCallback="true"
-            android:clearTaskOnLaunch="true"
-            android:configChanges="orientation|keyboardHidden|screenSize|uiMode|density|fontScale|locale|layoutDirection|smallestScreenSize|screenLayout|colorMode|keyboard"
-            android:excludeFromRecents="true"
-            android:exported="true"
-            android:launchMode="singleTask"
-            android:theme="@style/DikcizHomeTheme">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.intent.category.HOME" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </activity>
-
-        <!-- The app-drawer icon. It opens the Dikciz home, never a Fossify screen. -->
+        <!-- The app-drawer icon. It opens the Frecency home, never a Fossify screen. -->
         <activity-alias
             android:name=".dikciz.DikcizLauncherEntry"
             android:exported="true"
@@ -370,8 +196,8 @@
              notification-listener services are disabled in Android
              Settings until the owner enables them there (Frecency
              cannot self-enable either), and remote use additionally
-             requires the phone-only second gate in Privileged
-             settings, which defaults off on upgrade even if the
+             requires the phone-only second gate in Accessibility &
+             notifications settings, which defaults off on upgrade even if the
              component was enabled under an older build.
              Snapshot-asserted; see HARDENING.md. -->
         <service

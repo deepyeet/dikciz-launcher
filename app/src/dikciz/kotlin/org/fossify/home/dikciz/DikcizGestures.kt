@@ -1,12 +1,17 @@
 package org.fossify.home.dikciz
 
+import android.content.Context
+import android.util.AtomicFile
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.charset.StandardCharsets
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
  * Shared strict-JSON helpers for the T4 config namespaces
  * (`launcher.gestures`, `launcher.searchProviders`,
- * `launcher.profiles`, `launcher.contextModes`). Unknown keys,
+ * `launcher.profiles`). Unknown keys,
  * wrong types and out-of-range values reject the whole document or
  * patch, mirroring [DikcizFrecencyCodec] / [DikcizChromeCodec]:
  * public config is untrusted input and a silently dropped field is
@@ -369,6 +374,103 @@ internal object DikcizToggleDndPins {
         mapping.action.kind == DikcizGestureActionKind.ToggleDnd &&
             before?.get(gesture) != mapping
     }
+}
+
+/**
+ * Private toggleDnd gesture pins. Stored in the legacy
+ * `filesDir/control/context-modes.json` document (only its
+ * `dndPins` section is read or written now; other legacy keys
+ * are preserved verbatim), excluded from backup/undo. A
+ * corrupt store fails closed: no pins.
+ */
+internal object DikcizDndPinStore {
+    private const val FILE_NAME = "context-modes.json"
+    private const val VERSION = 1
+
+    private fun storeFile(context: Context) =
+        File(context.filesDir, "control/$FILE_NAME")
+
+    @Synchronized
+    private fun readDocument(context: Context): JSONObject {
+        val file = storeFile(context)
+        if (!file.exists() && !File(file.path + ".bak").exists()) {
+            return JSONObject().put("version", VERSION)
+        }
+        return try {
+            val document = JSONObject(
+                AtomicFile(file).openRead().use {
+                    it.readBytes().toString(StandardCharsets.UTF_8)
+                },
+            )
+            if (document.optInt("version") != VERSION) {
+                JSONObject().put("version", VERSION)
+            } else {
+                document
+            }
+        } catch (_: Exception) {
+            JSONObject().put("version", VERSION)
+        }
+    }
+
+    private fun pins(document: JSONObject): Map<String, String> {
+        val pins = document.optJSONObject("dndPins") ?: return emptyMap()
+        return pins.keys().asSequence()
+            .associateWith { pins.optString(it) }
+            .filterValues { it.isNotEmpty() }
+    }
+
+    @Synchronized
+    private fun writePins(context: Context, pins: Map<String, String>) {
+        val document = readDocument(context)
+            .put("dndPins", JSONObject(pins as Map<*, *>))
+        val file = storeFile(context)
+        val parent = file.parentFile ?: return
+        if (!parent.exists() && !parent.mkdirs()) return
+        val atomicFile = AtomicFile(file)
+        var output: FileOutputStream? = null
+        try {
+            output = atomicFile.startWrite()
+            output.write(document.toString(2).toByteArray(StandardCharsets.UTF_8))
+            output.fd.sync()
+            atomicFile.finishWrite(output)
+        } catch (_: Exception) {
+            output?.let(atomicFile::failWrite)
+        }
+    }
+
+    /** Revoke pins by key (deleted profile / removed mapping). */
+    fun revokePins(context: Context, keys: Collection<String>) {
+        if (keys.isEmpty()) return
+        val current = pins(readDocument(context))
+        val updated = current - keys.toSet()
+        if (updated != current) writePins(context, updated)
+    }
+
+    /**
+     * Replace one source's toggleDnd pins with exactly [mappings].
+     * Callers gate on DND authoring authority.
+     */
+    fun syncToggleDndPins(
+        context: Context,
+        source: String,
+        mappings: Map<DikcizGesture, DikcizGestureMapping>?,
+    ) {
+        val kept = pins(readDocument(context)) -
+            DikcizToggleDndPins.pinKeysFor(source)
+        writePins(
+            context,
+            kept + DikcizToggleDndPins.pinsFor(source, mappings),
+        )
+    }
+
+    fun toggleDndPinned(
+        context: Context,
+        source: String,
+        gesture: DikcizGesture,
+        mapping: DikcizGestureMapping,
+    ): Boolean = DikcizToggleDndPins.isPinned(
+        pins(readDocument(context)), source, gesture, mapping,
+    )
 }
 
 internal sealed interface DikcizGestureDecision {

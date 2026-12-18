@@ -210,10 +210,6 @@ internal class DikcizDeviceAccessActivity : Activity() {
                 requestRuntimeAccess(requirement, arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE))
                 return
             }
-            if (requirement == DikcizDeviceAccessRequirement.LocationBackground && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                openApplicationSettings(requirement)
-                return
-            }
             when (requirement.kind) {
                 DikcizDeviceAccessKind.RuntimePermission -> requestRuntimeAccess(
                     requirement,
@@ -227,10 +223,6 @@ internal class DikcizDeviceAccessActivity : Activity() {
                     }
                     externalRequest = requirement.persistedValue
                     startActivity(settings)
-                }
-                DikcizDeviceAccessKind.DeviceAdministration -> {
-                    externalRequest = requirement.persistedValue
-                    startActivityForResult(DikcizDeviceAdministration.activationIntent(this), ACCESS_REQUEST_CODE)
                 }
                 DikcizDeviceAccessKind.OnDemand -> unavailable(requirement)
             }

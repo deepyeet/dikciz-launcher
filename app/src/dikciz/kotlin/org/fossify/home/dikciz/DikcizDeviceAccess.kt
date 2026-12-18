@@ -29,7 +29,6 @@ internal enum class DikcizDeviceAccessState(
 internal enum class DikcizDeviceAccessKind {
     RuntimePermission,
     SystemSettings,
-    DeviceAdministration,
     OnDemand,
 }
 
@@ -48,21 +47,6 @@ internal enum class DikcizDeviceAccessRequirement(
         DikcizDeviceAccessKind.SystemSettings,
         R.string.dikciz_device_access_shared_storage,
     ),
-    LocationForeground(
-        "locationForeground",
-        DikcizDeviceAccessKind.RuntimePermission,
-        R.string.dikciz_device_access_location_foreground,
-    ),
-    LocationBackground(
-        "locationBackground",
-        DikcizDeviceAccessKind.RuntimePermission,
-        R.string.dikciz_device_access_location_background,
-    ),
-    CameraAndMicrophone(
-        "cameraAndMicrophone",
-        DikcizDeviceAccessKind.RuntimePermission,
-        R.string.dikciz_device_access_camera_and_microphone,
-    ),
     Contacts(
         "contacts",
         DikcizDeviceAccessKind.RuntimePermission,
@@ -73,45 +57,10 @@ internal enum class DikcizDeviceAccessRequirement(
         DikcizDeviceAccessKind.RuntimePermission,
         R.string.dikciz_device_access_calendar,
     ),
-    Telephony(
-        "telephony",
-        DikcizDeviceAccessKind.RuntimePermission,
-        R.string.dikciz_device_access_telephony,
-    ),
-    CallHistory(
-        "callHistory",
-        DikcizDeviceAccessKind.RuntimePermission,
-        R.string.dikciz_device_access_call_history,
-    ),
-    Sms(
-        "sms",
-        DikcizDeviceAccessKind.RuntimePermission,
-        R.string.dikciz_device_access_sms,
-    ),
-    Bluetooth(
-        "bluetooth",
-        DikcizDeviceAccessKind.RuntimePermission,
-        R.string.dikciz_device_access_bluetooth,
-    ),
-    NearbyWifi(
-        "nearbyWifi",
-        DikcizDeviceAccessKind.RuntimePermission,
-        R.string.dikciz_device_access_nearby_wifi,
-    ),
-    MediaLibrary(
-        "mediaLibrary",
-        DikcizDeviceAccessKind.RuntimePermission,
-        R.string.dikciz_device_access_media_library,
-    ),
     Notifications(
         "notifications",
         DikcizDeviceAccessKind.RuntimePermission,
         R.string.dikciz_device_access_notifications,
-    ),
-    ActivityRecognition(
-        "activityRecognition",
-        DikcizDeviceAccessKind.RuntimePermission,
-        R.string.dikciz_device_access_activity_recognition,
     ),
     ExactAlarms(
         "exactAlarms",
@@ -122,11 +71,6 @@ internal enum class DikcizDeviceAccessRequirement(
         "overlay",
         DikcizDeviceAccessKind.SystemSettings,
         R.string.dikciz_device_access_overlay,
-    ),
-    SystemSettings(
-        "systemSettings",
-        DikcizDeviceAccessKind.SystemSettings,
-        R.string.dikciz_device_access_system_settings,
     ),
     UsageAccess(
         "usageAccess",
@@ -153,30 +97,10 @@ internal enum class DikcizDeviceAccessRequirement(
         DikcizDeviceAccessKind.SystemSettings,
         R.string.dikciz_device_access_accessibility,
     ),
-    DeviceAdministration(
-        "deviceAdministration",
-        DikcizDeviceAccessKind.DeviceAdministration,
-        R.string.dikciz_device_access_device_administration,
-    ),
-    InstallPackages(
-        "installPackages",
-        DikcizDeviceAccessKind.SystemSettings,
-        R.string.dikciz_device_access_install_packages,
-    ),
     RootShell(
         "rootShell",
         DikcizDeviceAccessKind.OnDemand,
         R.string.dikciz_device_access_root_shell,
-    ),
-    BodySensors(
-        "bodySensors",
-        DikcizDeviceAccessKind.RuntimePermission,
-        R.string.dikciz_automation_grant_heart_rate_sensor,
-    ),
-    PhoneNumbers(
-        "phoneNumbers",
-        DikcizDeviceAccessKind.RuntimePermission,
-        R.string.dikciz_device_access_phone_numbers,
     ),
 }
 
@@ -228,7 +152,6 @@ internal object DikcizDeviceAccess {
             }
 
             DikcizDeviceAccessRequirement.HomeApp -> Intent(Settings.ACTION_HOME_SETTINGS)
-            DikcizDeviceAccessRequirement.InstallPackages -> Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, packageUri)
             DikcizDeviceAccessRequirement.ExactAlarms -> {
                 Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri)
             }
@@ -237,9 +160,6 @@ internal object DikcizDeviceAccess {
                 Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri)
             }
 
-            DikcizDeviceAccessRequirement.SystemSettings -> {
-                Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, packageUri)
-            }
 
             DikcizDeviceAccessRequirement.UsageAccess -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
             DikcizDeviceAccessRequirement.IgnoreBatteryOptimizations -> {
@@ -402,9 +322,6 @@ internal object DikcizDeviceAccess {
                 listOf(Manifest.permission.SYSTEM_ALERT_WINDOW)
             }
 
-            DikcizDeviceAccessRequirement.SystemSettings -> {
-                listOf(Manifest.permission.WRITE_SETTINGS)
-            }
 
             DikcizDeviceAccessRequirement.UsageAccess -> {
                 listOf(Manifest.permission.PACKAGE_USAGE_STATS)
@@ -418,9 +335,6 @@ internal object DikcizDeviceAccess {
                 listOf(Manifest.permission.ACCESS_NOTIFICATION_POLICY)
             }
 
-            DikcizDeviceAccessRequirement.InstallPackages -> {
-                listOf(Manifest.permission.REQUEST_INSTALL_PACKAGES)
-            }
 
             else -> emptyList()
         }
@@ -439,9 +353,6 @@ internal object DikcizDeviceAccess {
                 listOf(DikcizAccessibilityAutomationService::class.java.name)
             }
 
-            DikcizDeviceAccessRequirement.DeviceAdministration -> {
-                listOf(DikcizDeviceAdminReceiver::class.java.name)
-            }
 
             else -> emptyList()
         }
@@ -449,14 +360,8 @@ internal object DikcizDeviceAccess {
 
     private fun isSupported(requirement: DikcizDeviceAccessRequirement): Boolean {
         return when (requirement) {
-            DikcizDeviceAccessRequirement.LocationBackground,
-            DikcizDeviceAccessRequirement.ActivityRecognition,
-            -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-
-            DikcizDeviceAccessRequirement.Bluetooth -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-            DikcizDeviceAccessRequirement.NearbyWifi,
-            DikcizDeviceAccessRequirement.Notifications,
-            -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            DikcizDeviceAccessRequirement.Notifications ->
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
             DikcizDeviceAccessRequirement.ExactAlarms -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
             else -> true
@@ -465,18 +370,9 @@ internal object DikcizDeviceAccess {
 
     private fun permissions(requirement: DikcizDeviceAccessRequirement): List<String> {
         return when (requirement) {
-            DikcizDeviceAccessRequirement.LocationForeground -> listOf(
-                Manifest.permission.ACCESS_COARSE_LOCATION,
-                Manifest.permission.ACCESS_FINE_LOCATION,
             )
 
-            DikcizDeviceAccessRequirement.LocationBackground -> {
-                listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-            }
 
-            DikcizDeviceAccessRequirement.CameraAndMicrophone -> listOf(
-                Manifest.permission.CAMERA,
-                Manifest.permission.RECORD_AUDIO,
             )
 
             // T8: read-only restoration. The contacts/calendar
@@ -491,64 +387,24 @@ internal object DikcizDeviceAccess {
                 Manifest.permission.READ_CALENDAR,
             )
 
-            DikcizDeviceAccessRequirement.PhoneNumbers -> listOf(
-                Manifest.permission.READ_PHONE_STATE,
-                Manifest.permission.READ_PHONE_NUMBERS,
             )
 
-            DikcizDeviceAccessRequirement.Telephony -> listOf(
-                Manifest.permission.READ_PHONE_STATE,
-                Manifest.permission.READ_PHONE_NUMBERS,
-                Manifest.permission.CALL_PHONE,
-                Manifest.permission.ANSWER_PHONE_CALLS,
             )
 
-            DikcizDeviceAccessRequirement.CallHistory -> listOf(
-                Manifest.permission.READ_CALL_LOG,
-                Manifest.permission.WRITE_CALL_LOG,
             )
 
-            DikcizDeviceAccessRequirement.Sms -> listOf(
-                Manifest.permission.READ_SMS,
-                Manifest.permission.RECEIVE_SMS,
-                Manifest.permission.SEND_SMS,
             )
 
-            DikcizDeviceAccessRequirement.Bluetooth -> listOf(
-                Manifest.permission.BLUETOOTH_ADVERTISE,
-                Manifest.permission.BLUETOOTH_CONNECT,
-                Manifest.permission.BLUETOOTH_SCAN,
             )
 
-            DikcizDeviceAccessRequirement.NearbyWifi -> {
-                listOf(Manifest.permission.NEARBY_WIFI_DEVICES)
-            }
 
-            DikcizDeviceAccessRequirement.MediaLibrary -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    listOf(
-                        Manifest.permission.READ_MEDIA_AUDIO,
-                        Manifest.permission.READ_MEDIA_IMAGES,
-                        Manifest.permission.READ_MEDIA_VIDEO,
-                    )
-                } else {
-                    listOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-                }
-            }
 
             DikcizDeviceAccessRequirement.Notifications -> {
                 listOf(Manifest.permission.POST_NOTIFICATIONS)
             }
 
-            DikcizDeviceAccessRequirement.BodySensors -> listOf(
-                if (DikcizAutomationSensorPermission.usesGranularHealthPermissions())
-                    DikcizAutomationSensorPermission.HEALTH_READ_HEART_RATE_PERMISSION
-                else Manifest.permission.BODY_SENSORS,
             )
 
-            DikcizDeviceAccessRequirement.ActivityRecognition -> {
-                listOf(Manifest.permission.ACTIVITY_RECOGNITION)
-            }
 
             else -> emptyList()
         }
@@ -586,7 +442,6 @@ internal object DikcizDeviceAccess {
                     )?.activityInfo?.packageName == context.packageName
                 }
             }
-            DikcizDeviceAccessRequirement.InstallPackages -> canRequestPackageInstalls(context)
             DikcizDeviceAccessRequirement.SharedStorage -> hasSharedStorageAccess(context)
             DikcizDeviceAccessRequirement.ExactAlarms -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -598,7 +453,6 @@ internal object DikcizDeviceAccess {
             }
 
             DikcizDeviceAccessRequirement.Overlay -> Settings.canDrawOverlays(context)
-            DikcizDeviceAccessRequirement.SystemSettings -> Settings.System.canWrite(context)
             DikcizDeviceAccessRequirement.UsageAccess -> hasUsageAccess(context)
             DikcizDeviceAccessRequirement.IgnoreBatteryOptimizations -> {
                 val powerManager = context.getSystemService(PowerManager::class.java)
@@ -613,24 +467,11 @@ internal object DikcizDeviceAccess {
             DikcizDeviceAccessRequirement.Accessibility -> {
                 DikcizAccessibilityAutomation.isEnabled(context)
             }
-            DikcizDeviceAccessRequirement.DeviceAdministration -> {
-                DikcizDeviceAdministration.isActive(context)
-            }
 
             else -> false
         }
     }
 
-    /**
-     * Guarded install-source probe, shared with the APK installer:
-     * false (unavailable) instead of SecurityException when
-     * REQUEST_INSTALL_PACKAGES is not declared in this build.
-     */
-    fun canRequestPackageInstalls(context: Context): Boolean = try {
-        context.packageManager.canRequestPackageInstalls()
-    } catch (_: SecurityException) {
-        false
-    }
 
     private fun hasSharedStorageAccess(context: Context): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -653,7 +494,6 @@ internal object DikcizDeviceAccess {
         get() = when (this) {
             DikcizDeviceAccessKind.RuntimePermission -> "runtimePermission"
             DikcizDeviceAccessKind.SystemSettings -> "systemSettings"
-            DikcizDeviceAccessKind.DeviceAdministration -> "deviceAdministration"
             DikcizDeviceAccessKind.OnDemand -> "onDemand"
         }
 

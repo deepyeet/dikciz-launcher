@@ -131,8 +131,6 @@ internal object DikcizVerifiedAction {
             )
             "deviceState" -> DikcizActorPipeline.allowsCommand(
                 actor, "stateSnapshot", JSONObject(),
-            ) || DikcizActorPipeline.allowsCommand(
-                actor, "presenceGet", JSONObject(),
             )
             "packageInstalled", "packageAbsent" ->
                 DikcizActorPipeline.allowsCommand(actor, "packageInfo", JSONObject()) ||

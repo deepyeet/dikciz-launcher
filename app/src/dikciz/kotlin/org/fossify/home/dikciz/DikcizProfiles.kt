@@ -92,6 +92,26 @@ internal object DikcizProfiles {
         )
     }
 
+    /** Effective dock: profile override over chrome. */
+    fun effectiveChrome(configuration: HomeConfiguration): DikcizChromeConfiguration {
+        val profile = activeProfile(configuration)
+        return configuration.chrome.copy(
+            dockMode = profile.dockMode ?: configuration.chrome.dockMode,
+            dockCount = profile.dockCount ?: configuration.chrome.dockCount,
+        )
+    }
+
+    /** Effective gestures: profile override over base. */
+    fun effectiveGestures(
+        configuration: HomeConfiguration,
+    ): DikcizGesturesConfiguration {
+        val profileOverride = activeProfile(configuration).gestureMappings
+            ?: return configuration.gestures
+        return DikcizGesturesConfiguration(
+            configuration.gestures.mappings + profileOverride,
+        )
+    }
+
     fun effectiveProfiles(
         configuration: HomeConfiguration,
     ): List<DikcizLayoutProfile> =

@@ -20,14 +20,7 @@ internal class DikcizPermissionRequests(
 
     @Synchronized
     fun request(requested: DikcizDeviceAccessRequirement, autoShow: Boolean = true): JSONObject {
-        val requirement = if (
-            requested == DikcizDeviceAccessRequirement.LocationBackground &&
-            DikcizDeviceAccess.state(context, DikcizDeviceAccessRequirement.LocationForeground) != DikcizDeviceAccessState.Granted
-        ) {
-            DikcizDeviceAccessRequirement.LocationForeground
-        } else {
-            requested
-        }
+        val requirement = requested
         val accessEntry = DikcizDeviceAccess.entry(context, requirement)
         val state = accessEntry.state
         val result = JSONObject()
@@ -98,25 +91,12 @@ internal class DikcizPermissionRequests(
 
     fun forFailure(code: String, autoShow: Boolean): JSONObject? {
         val requirement = when (code) {
-            "native_permission_cameraAndMicrophone" -> DikcizDeviceAccessRequirement.CameraAndMicrophone
-            "native_permission_systemSettings" -> DikcizDeviceAccessRequirement.SystemSettings
-            "native_permission_bluetooth" -> DikcizDeviceAccessRequirement.Bluetooth
-            "native_permission_nearbyWifi" -> DikcizDeviceAccessRequirement.NearbyWifi
-            "native_permission_bodySensors" -> DikcizDeviceAccessRequirement.BodySensors
-            "native_permission_activityRecognition" -> DikcizDeviceAccessRequirement.ActivityRecognition
             "native_permission_contacts" -> DikcizDeviceAccessRequirement.Contacts
-            "native_permission_sms" -> DikcizDeviceAccessRequirement.Sms
             "native_permission_calendar" -> DikcizDeviceAccessRequirement.Calendar
-            "native_permission_telephony" -> DikcizDeviceAccessRequirement.Telephony
-            "native_permission_callHistory" -> DikcizDeviceAccessRequirement.CallHistory
-            "native_permission_mediaLibrary" -> DikcizDeviceAccessRequirement.MediaLibrary
-            "native_permission_locationForeground" -> DikcizDeviceAccessRequirement.LocationForeground
-            "native_permission_locationBackground" -> DikcizDeviceAccessRequirement.LocationBackground
             "native_permission_notificationListener" -> DikcizDeviceAccessRequirement.NotificationListener
             "native_permission_notificationPolicy" -> DikcizDeviceAccessRequirement.NotificationPolicy
             "accessibility_not_enabled" -> DikcizDeviceAccessRequirement.Accessibility
             DikcizFileCommands.ERROR_ACCESS_DENIED -> DikcizDeviceAccessRequirement.SharedStorage
-            "device_admin_inactive" -> DikcizDeviceAccessRequirement.DeviceAdministration
             "root_unavailable" -> return request(DikcizDeviceAccessRequirement.RootShell, autoShow)
             else -> DikcizDeviceAccessRequirement.entries.firstOrNull { code == "native_permission_" + it.persistedValue } ?: return null
         }
@@ -128,9 +108,8 @@ internal class DikcizPermissionRequests(
         forFailure(outcome, autoShow)?.let { return it }
         if (outcome != "android_permission_denied") return null
         val requirement = when (type) {
-            "sendSms" -> DikcizDeviceAccessRequirement.Sms
             "postNotification" -> DikcizDeviceAccessRequirement.Notifications
-            "notificationControl", "mediaControl" -> DikcizDeviceAccessRequirement.NotificationListener
+            "notificationControl" -> DikcizDeviceAccessRequirement.NotificationListener
             else -> return null
         }
         if (DikcizDeviceAccess.state(context, requirement) != DikcizDeviceAccessState.NeedsSetup) return null

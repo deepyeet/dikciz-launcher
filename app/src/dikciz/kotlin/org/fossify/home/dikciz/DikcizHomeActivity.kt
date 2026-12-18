@@ -383,7 +383,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         isControlPlaneStartRetryScheduled = false
         startControlPlanesIfNeeded()
     }
-    private val healthConnectPermissionContract = PermissionController.createRequestPermissionResultContract()
 
     private val isSafeMode: Boolean
         get() = intent.getBooleanExtra(EXTRA_SAFE_MODE, false)
@@ -448,9 +447,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         homeGestureDetector = DikcizHomeGestureDetector(
             context = this,
             configuration = {
-                homeConfiguration?.let {
-                    DikcizContextModes.effectiveGestures(it)
-                } ?: DikcizGesturesConfiguration()
+                homeConfiguration?.gestures
+                    ?: DikcizGesturesConfiguration()
             },
             gestureContext = ::homeGestureContext,
             onGesture = ::performGestureAction,
@@ -481,32 +479,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
             override fun execute(command: DikcizAutomationCommand): JSONObject {
                 return try {
-                    DikcizActivityLaunches.capture { executeAutomationCommand(command) }.also { result ->
-                        if (command.type == DikcizNativeCommands.TYPE_SIM_LIST &&
-                            command.access?.let { DikcizRemotePolicy.mayReadSimNumbers(it) } != false &&
-                            !result.optBoolean(DikcizSimSubscriptions.KEY_NUMBER_PERMISSION_GRANTED)
-                        ) {
-                            result.put(DikcizPermissionRequests.KEY_RECOVERY,
-                                permissionRequests.request(DikcizDeviceAccessRequirement.PhoneNumbers, command.autoRequestPermissions))
-                        }
-                        if (result.optString("state") == "permission_required" && command.type in setOf(DikcizFileCommands.TYPE_APK_INSTALL, DikcizPackageCommands.INSTALL_SET)) {
-                            result.put(DikcizPermissionRequests.KEY_RECOVERY, permissionRequests.request(DikcizDeviceAccessRequirement.InstallPackages, command.autoRequestPermissions))
-                        }
+                    DikcizActivityLaunches.capture {
+                        executeAutomationCommand(command)
                     }
                 } catch (exception: DikcizAutomationRequestException) {
-                    val recovery = if (command.type == DikcizNativeCommands.TYPE_SIM_LIST &&
-                        command.access?.let { DikcizRemotePolicy.mayReadSimNumbers(it) } == false
-                    ) {
-                        null
-                    } else if (command.type == DikcizNativeCommands.TYPE_SIM_LIST &&
-                        exception.code == DikcizSimSubscriptions.ERROR_PHONE_STATE_PERMISSION
-                    ) {
-                        permissionRequests.request(DikcizDeviceAccessRequirement.PhoneNumbers, command.autoRequestPermissions)
-                    } else {
-                        permissionRequests.forFailure(exception.code, command.autoRequestPermissions)
-                    }
-                    if (recovery == null) throw exception
-                    throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty(), recovery)
+                    val recovery = permissionRequests.forFailure(
+                        exception.code, command.autoRequestPermissions,
+                    ) ?: throw exception
+                    throw DikcizAutomationRequestException(
+                        exception.code, exception.message.orEmpty(), recovery,
+                    )
                 }
             }
 
@@ -601,7 +583,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     override fun onStart() {
         super.onStart()
-        DikcizPackageUpdateReceiver.clearRecoveryNotification(this)
         isActivityStarted = true
         if (controlPlanesStarted) {
             mainHandler.removeCallbacks(pollControlConfigurationRunnable)
@@ -829,17 +810,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 return@postOnAnimation
             }
             startLauncherServicesIfReady()
-            if (resumePrograms && !isSafeMode) {
-                try {
-                    DikcizCustomApps.resumeAsync(applicationContext)
-                    DikcizJourneys.resume(applicationContext)
-                } catch (exception: DikcizAutomationRequestException) {
-                    dikcizLogger.warn(
-                        "journey_resume_rejected",
-                        mapOf("code" to exception.code),
-                    )
-                }
-            }
         }
     }
 
@@ -924,14 +894,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         super.onResume()
         isActivityResumed = true
         mainHandler.post { showPendingPermissionRequest() }
-        // Context-mode trigger fallback evaluation on return home,
-        // after the first frame: its snapshot reads compete with
-        // that frame on the main thread.
-        window.decorView.postOnAnimation {
-            if (isActivityResumed && !isFinishing && !isDestroyed) {
-                runCatching { evaluateContextModes("resume") }
-            }
-        }
     }
 
     override fun onPause() {
@@ -1505,7 +1467,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }.onFailure { exception ->
             Toast.makeText(
                 this,
-                DikcizUserErrors.message(exception, "Privileged update failed"),
+                DikcizUserErrors.message(exception, "Gate update failed"),
                 Toast.LENGTH_LONG,
             ).show()
         }.getOrNull()
@@ -1547,10 +1509,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             label(buildString {
                 if (state.optBoolean("corrupt")) {
-                    append("Privileged state is CORRUPT and fails ")
+                    append("Gate state is CORRUPT and fails ")
                     append("closed. Reset below to recover.\n")
                 }
-                append("All privileged surfaces are off until enabled ")
+                append("All gated surfaces are off until enabled ")
                 append("here. Enabling suspends pre-existing scoped/")
                 append("script holders until reaffirmed.\n\n")
                 append("Accessibility: Android ")
@@ -1585,8 +1547,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 append(policy.optJSONArray("replyAllowedApps")?.length() ?: 0)
                 append(", action ")
                 append(policy.optJSONArray("actionAllowedApps")?.length() ?: 0)
-                append(", media ")
-                append(policy.optJSONArray("mediaAllowedApps")?.length() ?: 0)
             })
             // Gate toggles.
             for ((feature, section) in listOf(
@@ -1677,23 +1637,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     policy.optJSONArray("replyAllowedApps").toString() +
                     "\nAction: " +
                     policy.optJSONArray("actionAllowedApps").toString() +
-                    "\nMedia: " +
-                    policy.optJSONArray("mediaAllowedApps").toString() +
                     "\nImportant widgets: " +
                     policy.optJSONArray("importantWidgetAddresses")
                         .toString(),
             )
             val proposedAction =
                 notification.optJSONArray("proposedActionAllowedApps")
-            val proposedMedia =
-                notification.optJSONArray("proposedMediaAllowedApps")
-            if ((proposedAction?.length() ?: 0) > 0 ||
-                (proposedMedia?.length() ?: 0) > 0
-            ) {
+            if ((proposedAction?.length() ?: 0) > 0) {
                 label(
                     "Migration proposals (not applied): action " +
-                        proposedAction.toString() + ", media " +
-                        proposedMedia.toString(),
+                        proposedAction.toString(),
                 )
                 addView(policyDialogButton(
                     "Accept migration proposals",
@@ -1722,13 +1675,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                         proposedAction,
                                     ),
                                 )
-                                .put(
-                                    "mediaAllowedApps",
-                                    merged(
-                                        "mediaAllowedApps",
-                                        proposedMedia,
-                                    ),
-                                ),
                         ),
                     )
                     showPrivilegedSettings(settingsBack = SettingsBack.Keep)
@@ -1811,7 +1757,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             for ((key, labelText) in listOf(
                 "replyAllowedApps" to "reply",
                 "actionAllowedApps" to "action",
-                "mediaAllowedApps" to "media",
             )) {
                 addView(policyDialogButton(
                     "Toggle $labelText-allowed for package above",
@@ -1875,7 +1820,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             })
             if (state.optBoolean("corrupt")) {
                 addView(policyDialogButton(
-                    "Reset privileged state",
+                    "Reset gate state",
                     "policy:privileged:reset",
                 ) {
                     privilegedUpdateFromUi(
@@ -1889,7 +1834,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             addView(form)
         }
         val dialog = DikcizDialogs.builder(this)
-            .setTitle("Privileged")
+            .setTitle("Accessibility & notifications")
             .setView(scroll)
             .setNegativeButton(R.string.dikciz_dialog_close, null)
             .create()
@@ -1899,8 +1844,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     /**
      * Data surface settings (T8): phone-only enrolment for
-     * content domains, per-widget projection consent, file-index
-     * roots and sensor triggers. Buttons reuse the policy
+     * content domains, per-widget projection consent and
+     * file-index roots. Buttons reuse the policy
      * dialog's real-touch arming and `policy:` semantic IDs.
      * Every mutation goes through dataSurfaceUpdate as the
      * owner-UI actor; the handler refuses enrolment, consent and
@@ -1948,7 +1893,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val enrolments = state.optJSONArray("enrolments") ?: JSONArray()
         val consents = state.optJSONArray("widgetConsents") ?: JSONArray()
         val fileIndex = state.optJSONObject("fileIndex") ?: JSONObject()
-        val triggers = state.optJSONArray("sensorTriggers") ?: JSONArray()
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
@@ -2006,7 +1950,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 append(fileIndex.optInt("indexedEntries"))
                 append(", stale ")
                 append(fileIndex.optBoolean("stale"))
-                append("\nSensor triggers: ").append(triggers.length())
             })
             // Enrolment toggles.
             for (index in 0 until enrolments.length()) {
@@ -2247,94 +2190,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }
                 showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
             })
-            // Sensor trigger authoring. Status triggers carry
-            // sensorPresent/armed/state fields; the patch is
-            // definition-only (helper whitelists the keys).
-            label(
-                "Sensor triggers (hysteresis, coarsened bands; " +
-                    "step never arms without activity " +
-                    "recognition):\n" +
-                    DikcizStatusSummary.triggerLines(triggers)
-                        .joinToString("\n")
-                        .ifEmpty { "(none)" },
-            )
-            val triggerId = field(
-                "Trigger id", "policy:dataSurface:trigger:id",
-            )
-            val triggerKind = field(
-                "Kind: light, proximity, motion, step",
-                "policy:dataSurface:trigger:kind",
-            )
-            val triggerMode = field(
-                "Mode: above or below",
-                "policy:dataSurface:trigger:mode",
-            )
-            val triggerEnter = field(
-                "Enter threshold",
-                "policy:dataSurface:trigger:enter",
-            )
-            val triggerExit = field(
-                "Exit threshold (hysteresis)",
-                "policy:dataSurface:trigger:exit",
-            )
-            for (kind in listOf("light", "proximity", "motion", "step")) {
-                addView(policyDialogButton(
-                    "Trigger kind: $kind",
-                    "policy:dataSurface:trigger:kind:$kind",
-                ) { triggerKind.setText(kind) })
-            }
-            for (mode in listOf("above", "below")) {
-                addView(policyDialogButton(
-                    "Trigger mode: $mode",
-                    "policy:dataSurface:trigger:mode:$mode",
-                ) { triggerMode.setText(mode) })
-            }
-            fun triggersPatch(add: Boolean) {
-                val id = triggerId.text.toString().trim()
-                val replacement = if (add) {
-                    val enter = triggerEnter.text.toString()
-                        .trim().toDoubleOrNull()
-                    val exit = triggerExit.text.toString()
-                        .trim().toDoubleOrNull()
-                    if (enter == null || exit == null) {
-                        Toast.makeText(
-                            this@DikcizHomeActivity,
-                            "Thresholds must be numbers",
-                            Toast.LENGTH_LONG,
-                        ).show()
-                        return
-                    }
-                    JSONObject()
-                        .put("id", id)
-                        .put(
-                            "kind",
-                            triggerKind.text.toString().trim(),
-                        )
-                        .put(
-                            "mode",
-                            triggerMode.text.toString().trim(),
-                        )
-                        .put("enterThreshold", enter)
-                        .put("exitThreshold", exit)
-                } else {
-                    null
-                }
-                dataSurfaceUpdateFromUi(
-                    DikcizDataSurfaceUiPatch.triggersPatch(
-                        triggers, id, replacement,
-                    ),
-                    revision,
-                )
-                showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
-            }
-            addView(policyDialogButton(
-                "Add/replace sensor trigger",
-                "policy:dataSurface:trigger:add",
-            ) { triggersPatch(true) })
-            addView(policyDialogButton(
-                "Remove sensor trigger",
-                "policy:dataSurface:trigger:remove",
-            ) { triggersPatch(false) })
             if (state.optBoolean("corrupt")) {
                 addView(policyDialogButton(
                     "Reset data surface state",
@@ -2359,126 +2214,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     /**
-     * Playbooks + app state machines (T9): owner activation of
-     * exact definition revisions. Definitions live on shared
-     * storage and are inert until activated here (or by an owner
-     * token); a changed revision deactivates automatically.
-     * Buttons reuse the policy dialog's real-touch arming and
-     * `policy:` semantic IDs.
-     */
-    private fun showPlaybookSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
-        deregisterPolicySemanticViews()
-        val actor = DikcizActor.ownerUi("playbooks")
-        fun listing(type: String): JSONArray = runCatching {
-            DikcizPlaybookCommands.execute(
-                applicationContext, type, JSONObject(), actor,
-            ).optJSONArray("definitions") ?: JSONArray()
-        }.getOrElse { JSONArray() }
-        val form = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(
-                standardPadding(), NO_PADDING, standardPadding(),
-                NO_PADDING,
-            )
-            fun label(textValue: String) {
-                addView(TextView(this@DikcizHomeActivity).apply {
-                    text = textValue
-                    contentDescription = textValue
-                })
-            }
-            label(
-                "Playbooks and app state machines are executable " +
-                    "definitions on shared storage " +
-                    "(Dikciz/playbooks, Dikciz/app-state-machines). " +
-                    "Nothing runs until you activate the exact " +
-                    "revision here; editing a definition " +
-                    "deactivates it. Inner actions still need the " +
-                    "caller's own grants, policy and presence gates.",
-            )
-            for ((kindLabel, listType, activateType) in listOf(
-                Triple(
-                    "Playbook", DikcizPlaybooks.TYPE_LIST,
-                    DikcizPlaybooks.TYPE_ACTIVATE,
-                ),
-                Triple(
-                    "App state machine",
-                    DikcizPlaybooks.TYPE_MACHINE_LIST,
-                    DikcizPlaybooks.TYPE_MACHINE_ACTIVATE,
-                ),
-            )) {
-                val rows = listing(listType)
-                label("\n$kindLabel definitions: ${rows.length()}")
-                for (index in 0 until rows.length()) {
-                    val row = rows.optJSONObject(index) ?: continue
-                    val id = row.optString("id")
-                    if (!row.optBoolean("valid")) {
-                        label(
-                            "$id: INVALID " +
-                                row.optString("message"),
-                        )
-                        continue
-                    }
-                    val active = row.optBoolean("active")
-                    label(
-                        "$id — ${row.optString("title")} " +
-                            "(${if (active) "active" else "inactive"}, " +
-                            "revision " +
-                            row.optString("revision").take(12) + ")",
-                    )
-                    addView(policyDialogButton(
-                        (if (active) "Deactivate " else "Activate ") +
-                            "$kindLabel $id",
-                        "policy:playbooks:$activateType:$id",
-                    ) {
-                        runCatching {
-                            DikcizPlaybookCommands.execute(
-                                applicationContext, activateType,
-                                JSONObject().put("id", id)
-                                    .put(
-                                        "action",
-                                        if (active) {
-                                            "deactivate"
-                                        } else {
-                                            "activate"
-                                        },
-                                    )
-                                    .put(
-                                        "expectedRevision",
-                                        row.optString("revision"),
-                                    ),
-                                actor,
-                            )
-                        }.onFailure { exception ->
-                            Toast.makeText(
-                                this@DikcizHomeActivity,
-                                DikcizUserErrors.message(exception, "Activation failed"),
-                                Toast.LENGTH_LONG,
-                            ).show()
-                        }
-                        showPlaybookSettings(settingsBack = SettingsBack.Keep)
-                    })
-                }
-            }
-        }
-        val scroll = android.widget.ScrollView(this).apply {
-            addView(form)
-        }
-        val dialog = DikcizDialogs.builder(this)
-            .setTitle("Playbooks")
-            .setView(scroll)
-            .setNegativeButton(R.string.dikciz_dialog_close, null)
-            .create()
-        showActiveDialog(dialog, policyDialog = true, settingsBack = settingsBack)
-    }
-
-
-    /**
-     * Lifecycle (T10): phone-only configuration of update source,
-     * NAS backup target/schedule/passphrase, heartbeat, watch
-     * packages and dormant reaffirmation, plus manual run/check/
-     * sync/heal/prune actions. Secrets entered here are
-     * Keystore-wrapped in private state and never shown again.
-     * Buttons reuse the policy dialog real-touch arming.
+     * Token lifecycle: expiry/rotation policy, dormant-holder
+     * reaffirmation, listener heal and expired-token prune.
+     * Phone-only; buttons reuse the policy dialog real-touch
+     * arming.
      */
     private fun showLifecycleSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
         deregisterPolicySemanticViews()
@@ -2488,29 +2227,25 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 applicationContext, type, request, actor,
             )
         val state = runCatching {
-            execute(DikcizLifecycle.TYPE_GET, JSONObject())
+            DikcizLifecycleCommands.adminGet(applicationContext)
         }.getOrElse { JSONObject() }
-        val source = state.optJSONObject("updateSource") ?: JSONObject()
-        val target = state.optJSONObject("backupTarget") ?: JSONObject()
-        val schedule =
-            state.optJSONObject("backupSchedule") ?: JSONObject()
-        val heartbeat = state.optJSONObject("heartbeat") ?: JSONObject()
+        val policy = state.optJSONObject("tokenPolicy") ?: JSONObject()
         val health = state.optJSONObject("health") ?: JSONObject()
         fun toast(message: String) {
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         }
         fun update(patch: JSONObject) {
             runCatching {
-                execute(
-                    DikcizLifecycle.TYPE_UPDATE,
+                DikcizLifecycleCommands.adminUpdate(
+                    applicationContext,
                     patch.put(
                         "expectedRevision",
                         state.optString("revision"),
                     ),
                 )
-            }.onSuccess { toast("Lifecycle saved") }
+            }.onSuccess { toast("Token lifecycle saved") }
                 .onFailure {
-                    toast(DikcizUserErrors.message(it, "Lifecycle update failed"))
+                    toast(DikcizUserErrors.message(it, "Token lifecycle update failed"))
                 }
             showLifecycleSettings(settingsBack = SettingsBack.Keep)
         }
@@ -2540,38 +2275,24 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 hint: String,
                 semanticID: String,
                 initial: String = "",
-                password: Boolean = false,
             ): EditText {
                 val edit = EditText(this@DikcizHomeActivity).apply {
                     this.hint = hint
                     contentDescription = hint
                     setSingleLine(true)
                     setText(initial)
-                    if (password) {
-                        inputType = InputType.TYPE_CLASS_TEXT or
-                            InputType.TYPE_TEXT_VARIATION_PASSWORD
-                    }
                 }
                 registerAutomationView(semanticID, edit)
                 addView(edit)
                 return edit
             }
             label(
-                "Self-healing, update awareness (check only), " +
-                    "scheduled encrypted NAS backup, config sync " +
-                    "and token lifecycle. Targets, sources and " +
-                    "secrets are configured only here; secrets are " +
-                    "Keystore-wrapped and never shown again.\n" +
+                "Token expiry/rotation policy, dormant-holder " +
+                    "reaffirmation and listener health.\n" +
                     "Health: degraded=" +
                     health.optBoolean("degraded") +
                     " restarts=" + health.optInt("restarts") +
                     " lastError=" + health.optString("lastError") +
-                    "\nBackup: target=" +
-                    target.optString("kind", "none") +
-                    " passphrase=" +
-                    state.optBoolean("passphraseConfigured") +
-                    " schedule=" + schedule.optBoolean("enabled") +
-                    " last=" + schedule.optString("lastState") +
                     "\nSuspended holders: " +
                     (state.optJSONArray("suspendedHolders")
                         ?: JSONArray()),
@@ -2596,284 +2317,35 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     })
                 }
             }
-            label("\nUpdate source (github releases API or manifest)")
-            val sourceKind = field(
-                "kind: github or manifest",
-                "policy:lifecycle:source-kind",
-                source.optString("kind"),
+            label("\nToken policy")
+            val expiryWarning = field(
+                "Expiry warning days",
+                "policy:lifecycle:expiry-warning-days",
+                policy.optInt("expiryWarningDays", 14).toString(),
             )
-            val sourceUrl = field(
-                "https source URL",
-                "policy:lifecycle:source-url",
-                source.optString("url"),
-            )
-            val sourceInterval = field(
-                "auto-check interval hours (0 = manual only)",
-                "policy:lifecycle:source-interval",
-                source.optInt("checkIntervalHours").toString(),
+            val rotationAge = field(
+                "Rotation age days",
+                "policy:lifecycle:rotation-age-days",
+                policy.optInt("rotationAgeDays", 90).toString(),
             )
             addView(policyDialogButton(
-                "Save update source",
-                "policy:lifecycle:source-save",
+                "Save token policy",
+                "policy:lifecycle:token-policy-save",
             ) {
                 update(
                     JSONObject().put(
-                        "updateSource",
+                        "tokenPolicy",
                         JSONObject()
-                            .put("kind", sourceKind.text.toString().trim())
-                            .put("url", sourceUrl.text.toString().trim())
                             .put(
-                                "checkIntervalHours",
-                                sourceInterval.text.toString()
-                                    .trim().toIntOrNull() ?: 0,
+                                "expiryWarningDays",
+                                expiryWarning.text.toString()
+                                    .trim().toIntOrNull() ?: 14,
+                            )
+                            .put(
+                                "rotationAgeDays",
+                                rotationAge.text.toString()
+                                    .trim().toIntOrNull() ?: 90,
                             ),
-                    ),
-                )
-            })
-            addView(policyDialogButton(
-                "Check for update now",
-                "policy:lifecycle:update-check",
-            ) {
-                background("Update check") {
-                    execute(
-                        DikcizLifecycle.TYPE_UPDATE_CHECK,
-                        JSONObject(),
-                    )
-                }
-            })
-            label("\nNAS backup target (folder or https WebDAV)")
-            val targetKind = field(
-                "kind: folder or https",
-                "policy:lifecycle:target-kind",
-                target.optString("kind"),
-            )
-            val targetFolder = field(
-                "folder path under shared storage",
-                "policy:lifecycle:target-folder",
-                target.optString("folderPath"),
-            )
-            val targetUrl = field(
-                "https base URL",
-                "policy:lifecycle:target-url",
-                target.optString("baseUrl"),
-            )
-            val targetUser = field(
-                "username (https only)",
-                "policy:lifecycle:target-user",
-                target.optString("username"),
-            )
-            val targetPassword = field(
-                "password (blank keeps current)",
-                "policy:lifecycle:target-password",
-                password = true,
-            )
-            addView(policyDialogButton(
-                "Save backup target",
-                "policy:lifecycle:target-save",
-            ) {
-                val patch = JSONObject()
-                    .put("kind", targetKind.text.toString().trim())
-                    .put(
-                        "folderPath",
-                        targetFolder.text.toString().trim(),
-                    )
-                    .put("baseUrl", targetUrl.text.toString().trim())
-                    .put(
-                        "username",
-                        targetUser.text.toString().trim(),
-                    )
-                val password = targetPassword.text.toString()
-                if (password.isNotEmpty()) {
-                    patch.put("password", password)
-                }
-                update(JSONObject().put("backupTarget", patch))
-            })
-            val passphrase = field(
-                "backup passphrase opt-in (blank keeps, " +
-                    "CLEAR removes)",
-                "policy:lifecycle:passphrase",
-                password = true,
-            )
-            addView(policyDialogButton(
-                "Save backup passphrase",
-                "policy:lifecycle:passphrase-save",
-            ) {
-                val value = passphrase.text.toString()
-                update(
-                    JSONObject().put(
-                        "backupPassphrase",
-                        if (value == "CLEAR") "" else value,
-                    ),
-                )
-            })
-            val scheduleEnabled = field(
-                "schedule enabled: true or false",
-                "policy:lifecycle:schedule-enabled",
-                schedule.optBoolean("enabled").toString(),
-            )
-            val scheduleInterval = field(
-                "schedule interval hours",
-                "policy:lifecycle:schedule-interval",
-                schedule.optInt("intervalHours", 24).toString(),
-            )
-            val scheduleRetention = field(
-                "retention (newest backups kept)",
-                "policy:lifecycle:schedule-retention",
-                schedule.optInt("retention", 7).toString(),
-            )
-            addView(policyDialogButton(
-                "Save backup schedule",
-                "policy:lifecycle:schedule-save",
-            ) {
-                update(
-                    JSONObject().put(
-                        "backupSchedule",
-                        JSONObject()
-                            .put(
-                                "enabled",
-                                scheduleEnabled.text.toString()
-                                    .trim() == "true",
-                            )
-                            .put(
-                                "intervalHours",
-                                scheduleInterval.text.toString()
-                                    .trim().toIntOrNull() ?: 24,
-                            )
-                            .put(
-                                "retention",
-                                scheduleRetention.text.toString()
-                                    .trim().toIntOrNull() ?: 7,
-                            ),
-                    ),
-                )
-            })
-            addView(policyDialogButton(
-                "Run NAS backup now",
-                "policy:lifecycle:backup-run",
-            ) {
-                background("NAS backup") {
-                    execute(
-                        DikcizLifecycle.TYPE_NAS_BACKUP_RUN,
-                        JSONObject(),
-                    )
-                }
-            })
-            label("\nConfig sync (same target, CAS + conflict refusal)")
-            addView(policyDialogButton(
-                "Publish config sync",
-                "policy:lifecycle:sync-publish",
-            ) {
-                background("Sync publish") {
-                    val status = execute(
-                        DikcizLifecycle.TYPE_SYNC_STATUS,
-                        JSONObject(),
-                    )
-                    val remote = status.optJSONObject("remote")
-                    execute(
-                        DikcizLifecycle.TYPE_SYNC_PUBLISH,
-                        JSONObject()
-                            .put(
-                                "expectedLocalRevision",
-                                status.optString("localRevision"),
-                            )
-                            .put(
-                                "expectedRemoteRevision",
-                                remote?.optString("revision")
-                                    ?: "none",
-                            ),
-                    )
-                }
-            })
-            addView(policyDialogButton(
-                "Apply config sync",
-                "policy:lifecycle:sync-apply",
-            ) {
-                background("Sync apply") {
-                    val status = execute(
-                        DikcizLifecycle.TYPE_SYNC_STATUS,
-                        JSONObject(),
-                    )
-                    val remote = status.optJSONObject("remote")
-                        ?: throw IllegalStateException(
-                            "No remote sync manifest",
-                        )
-                    execute(
-                        DikcizLifecycle.TYPE_SYNC_APPLY,
-                        JSONObject()
-                            .put(
-                                "expectedLocalRevision",
-                                status.optString("localRevision"),
-                            )
-                            .put(
-                                "expectedRemoteRevision",
-                                remote.optString("revision"),
-                            )
-                            .put("confirm", true),
-                    )
-                }
-            })
-            label("\nHeartbeat (optional health POST, no content)")
-            val heartbeatEnabled = field(
-                "heartbeat enabled: true or false",
-                "policy:lifecycle:heartbeat-enabled",
-                heartbeat.optBoolean("enabled").toString(),
-            )
-            val heartbeatUrl = field(
-                "https heartbeat URL",
-                "policy:lifecycle:heartbeat-url",
-                heartbeat.optString("url"),
-            )
-            val heartbeatToken = field(
-                "heartbeat token (blank keeps current)",
-                "policy:lifecycle:heartbeat-token",
-                password = true,
-            )
-            val heartbeatInterval = field(
-                "heartbeat interval minutes",
-                "policy:lifecycle:heartbeat-interval",
-                heartbeat.optInt("intervalMinutes", 60).toString(),
-            )
-            addView(policyDialogButton(
-                "Save heartbeat",
-                "policy:lifecycle:heartbeat-save",
-            ) {
-                val patch = JSONObject()
-                    .put(
-                        "enabled",
-                        heartbeatEnabled.text.toString()
-                            .trim() == "true",
-                    )
-                    .put("url", heartbeatUrl.text.toString().trim())
-                    .put(
-                        "intervalMinutes",
-                        heartbeatInterval.text.toString()
-                            .trim().toIntOrNull() ?: 60,
-                    )
-                val token = heartbeatToken.text.toString()
-                if (token.isNotEmpty()) patch.put("token", token)
-                update(JSONObject().put("heartbeat", patch))
-            })
-            label("\nWatched packages (comma separated)")
-            val watch = field(
-                "package names",
-                "policy:lifecycle:watch-packages",
-                (state.optJSONArray("watchPackages") ?: JSONArray())
-                    .let { array ->
-                        (0 until array.length())
-                            .joinToString(",") { array.optString(it) }
-                    },
-            )
-            addView(policyDialogButton(
-                "Save watched packages",
-                "policy:lifecycle:watch-save",
-            ) {
-                val packages = watch.text.toString()
-                    .split(',').map { it.trim() }
-                    .filter { it.isNotEmpty() }
-                update(
-                    JSONObject().put(
-                        "watchPackages",
-                        JSONArray(packages),
                     ),
                 )
             })
@@ -2901,7 +2373,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             })
             if (state.optBoolean("corrupt")) {
                 addView(policyDialogButton(
-                    "Reset corrupt lifecycle state",
+                    "Reset corrupt token lifecycle state",
                     "policy:lifecycle:reset",
                 ) {
                     update(JSONObject().put("reset", true))
@@ -2912,7 +2384,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             addView(form)
         }
         val dialog = DikcizDialogs.builder(this)
-            .setTitle("Lifecycle")
+            .setTitle("Token lifecycle")
             .setView(scroll)
             .setNegativeButton(R.string.dikciz_dialog_close, null)
             .create()
@@ -2937,7 +2409,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         DikcizHomeProcessCache.process
             .recordStopped(SystemClock.elapsedRealtime())
         mainHandler.removeCallbacks(cacheNeighborPageRunnable)
-        DikcizClipboardMonitor.stop()
         appWidgetHost.stopListening()
         DikcizAutomationEventBus.setConfigurationChangeListener(applicationContext, null)
         DikcizAutomationEventBus.setEventListener(applicationContext, null)
@@ -2979,7 +2450,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         mainHandler.removeCallbacks(retryControlPlaneStartRunnable)
         mainHandler.removeCallbacks(agentCardTimerRunnable)
         DikcizAccessibilityAutomation.publishAgentCardBounds(null)
-        DikcizClipboardMonitor.stop()
         DikcizAutomationEventBus.setHtmlDomPatchListener(applicationContext, null)
         DikcizAutomationEventBus.setRemoteEventListener(applicationContext, null)
         mcpControlPlane.stop()
@@ -3041,16 +2511,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             APP_WIDGET_BIND_REQUEST_CODE -> handleAppWidgetBindResult(resultCode)
             APP_WIDGET_CONFIGURATION_REQUEST_CODE -> handleAppWidgetConfigurationResult(resultCode)
             APP_WIDGET_RECONFIGURATION_REQUEST_CODE -> handleAppWidgetReconfigurationResult(resultCode)
-            AUTOMATION_DEVICE_ADMINISTRATION_REQUEST_CODE -> reloadConfiguration(false)
-            AUTOMATION_HEALTH_CONNECT_PERMISSION_REQUEST_CODE -> {
-                healthConnectPermissionContract.parseResult(resultCode, data)
-                reloadConfiguration(false)
-            }
         }
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        DikcizPresence.noteInteraction()
         if (routeArmedWidgetMoveTouch(event)) {
             return true
         }
@@ -3796,13 +3260,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun pollControlConfigurationOnMain(fingerprint: String?) {
                 publishLifecycleHealth()
-                lifecycleExecutor.execute {
-                    runCatching {
-                        DikcizLifecycleCommands.schedulerTick(
-                            applicationContext,
-                        )
-                    }
-                }
                 // Watchdog: this poll keeps running while Home is
                 // backgrounded, so a dead listener or a stopped keepalive
                 // service heals without the owner reopening Home.
@@ -4367,9 +3824,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun renderConfiguration(refreshAssets: Boolean = false) {
         val configuration = homeConfiguration ?: return
-        DikcizRuntimeState.publishProfileMode(
+        DikcizRuntimeState.publishProfile(
             DikcizProfiles.activeProfile(configuration).id,
-            configuration.contextModes.activeModeId,
         )
         val selectedPage = configuration.selectedPage() ?: return
         val previous = renderedHomeConfiguration
@@ -4495,12 +3951,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // listener (and renderAgentCards for the GONE case)
         // republishes before the new frame draws.
         agentCardsContainer.removeAllViews()
-        // Context-mode cards quiet: cards stay stored and listable
-        // over MCP; only home rendering is suppressed.
-        if (isSafeMode || homeConfiguration?.let {
-                DikcizContextModes.cardsQuiet(it)
-            } == true
-        ) {
+        if (isSafeMode) {
             agentCardsContainer.visibility = View.GONE
             return
         }
@@ -7755,26 +7206,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun automationSnapshot(): JSONObject {
-        DikcizSosWarning.current()?.takeIf { it.visibleRoot() != null }?.let { warning ->
-            return JSONObject().put(KEY_SCREEN, if (DikcizSosWarning.status().optString("appId") == "sos") "sosWarning" else "customAppAlert")
-                .put(KEY_SELECTED_PAGE_ID, homeConfiguration?.selectedPageID ?: JSONObject.NULL)
-                .put(KEY_PAGES, JSONArray()).put(KEY_WIDGET_REFERENCES, JSONArray()).put(KEY_SCROLL, warning.scrollState())
-                .put(KEY_NODES, JSONArray(warning.semanticViews().toSortedMap().map { (id, view) -> describeAutomationView(id, view) }))
-        }
-        DikcizCustomAppActivity.current()?.let { screen ->
-            return JSONObject().put(KEY_SCREEN, "customApp").put("appId", screen.appId() ?: JSONObject.NULL)
-                .put(KEY_SELECTED_PAGE_ID, homeConfiguration?.selectedPageID ?: JSONObject.NULL)
-                .put(KEY_PAGES, JSONArray()).put(KEY_WIDGET_REFERENCES, JSONArray()).put(KEY_SCROLL, screen.scrollState())
-                .put(KEY_NODES, JSONArray(screen.semanticViews().toSortedMap().map { (id, view) -> describeAutomationView(id, view) }))
-        }
-        DikcizCompanionActivity.current()?.let { screen ->
-            return JSONObject().put(KEY_SCREEN, "companion")
-                .put(KEY_SELECTED_PAGE_ID, homeConfiguration?.selectedPageID ?: JSONObject.NULL)
-                .put(KEY_PAGES, homeConfiguration?.let(::automationPages) ?: JSONArray())
-                .put(KEY_WIDGET_REFERENCES, JSONArray())
-                .put(KEY_SCROLL, screen.scrollState())
-                .put(KEY_NODES, JSONArray(screen.semanticViews().toSortedMap().map { (id, view) -> describeAutomationView(id, view) }))
-        }
         DikcizOperationsActivity.current()?.let { screen ->
             return JSONObject().put(KEY_SCREEN, "operations")
                 .put(KEY_SELECTED_PAGE_ID, homeConfiguration?.selectedPageID ?: JSONObject.NULL)
@@ -7912,9 +7343,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun automationScrollState(): JSONObject {
-        DikcizSosWarning.current()?.takeIf { it.visibleRoot() != null }?.let { return it.scrollState() }
-        DikcizCustomAppActivity.current()?.let { return it.scrollState() }
-        DikcizCompanionActivity.current()?.let { return it.scrollState() }
         DikcizOperationsActivity.current()?.let { return it.scrollState() }
         DikcizDeviceAccessActivity.current()?.let { return it.scrollState() }
         return JSONObject()
@@ -8330,7 +7758,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun executeAutomationCommand(command: DikcizAutomationCommand): JSONObject {
-        DikcizPresence.requireInputAllowed(this, command.actor, command.type)
         if (isSafeMode && command.type != DikcizAutomationControlPlane.TYPE_TAP &&
             DikcizCommandRegistry.cellFor(
                 command.type,
@@ -8459,12 +7886,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 profileSwitchAutomation(command)
             DikcizAutomationControlPlane.TYPE_PROFILES_UPDATE ->
                 profilesUpdateAutomation(command)
-            DikcizAutomationControlPlane.TYPE_CONTEXT_MODES_GET ->
-                contextModesGetAutomation(command)
-            DikcizAutomationControlPlane.TYPE_CONTEXT_MODES_UPDATE ->
-                contextModesUpdateAutomation(command)
-            DikcizAutomationControlPlane.TYPE_CONTEXT_MODE_ACTIVATE ->
-                contextModeActivateAutomation(command)
             DikcizAutomationControlPlane.TYPE_DND_GET -> dndGetAutomation()
             DikcizAutomationControlPlane.TYPE_DND_SET -> dndSetAutomation(command)
             DikcizAutomationControlPlane.TYPE_LISTENER_KEEPALIVE_GET -> listenerKeepaliveDocument()
@@ -11652,9 +11073,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizRuntimeState.publishSelection(
                 updated.selectedPageID, updated.homePageID,
             )
-            DikcizRuntimeState.publishProfileMode(
+            DikcizRuntimeState.publishProfile(
                 DikcizProfiles.activeProfile(updated).id,
-                updated.contextModes.activeModeId,
             )
             syncAutomationService(updated)
             renderConfiguration()
@@ -11670,7 +11090,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun gesturesGetAutomation(): JSONObject {
         val configuration = t4Configuration()
-        val effective = DikcizContextModes.effectiveGestures(configuration)
+        val effective = DikcizProfiles.effectiveGestures(configuration)
         return with(DikcizGesturesCodec) { effective.toResultJson() }
             .put(
                 "base",
@@ -11680,12 +11100,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             )
             .put(
                 "overrideSource",
-                when {
-                    DikcizContextModes.activeMode(configuration)
-                        ?.gestureMappings != null -> "contextMode"
-                    DikcizProfiles.activeProfile(configuration)
-                        .gestureMappings != null -> "profile"
-                    else -> "base"
+                if (DikcizProfiles.activeProfile(configuration)
+                        .gestureMappings != null
+                ) {
+                    "profile"
+                } else {
+                    "base"
                 },
             )
             .put("configRevision", t4Revision(configuration))
@@ -11693,7 +11113,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     /**
      * toggleDnd authoring gate (B1): introducing/changing a
-     * toggleDnd mapping in any source (base/profile/mode) needs
+     * toggleDnd mapping in any source (base/profile) needs
      * DND authoring authority; preserving an identical mapping
      * does not. Authorized saves pin the mapping (see
      * DikcizToggleDndPins); unauthorized saves never pin.
@@ -11714,7 +11134,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         mappings: Map<DikcizGesture, DikcizGestureMapping>?,
     ) {
         if (DikcizActorPipeline.mayAuthorDnd(command.actor)) {
-            DikcizContextModeStateStore.syncToggleDndPins(
+            DikcizDndPinStore.syncToggleDndPins(
                 applicationContext, source, mappings,
             )
         }
@@ -11967,20 +11387,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 configuration, patch,
                 DikcizAutomationControlPlane.KEY_PATCH,
             )
-            // A mode pointing at a deleted profile would strand
-            // activation; reject with the mode named.
-            val profileIds = profiles.profiles.map { it.id }.toSet()
-            val dangling = configuration.contextModes.modes
-                .firstOrNull {
-                    it.profileId != null && it.profileId !in profileIds
-                }
-            if (dangling != null) {
-                throw automationFailure(
-                    "context mode ${dangling.id} references profile " +
-                        "${dangling.profileId}; update or delete that " +
-                        "mode first",
-                )
-            }
             val beforeById = configuration.profiles.profiles
                 .associateBy { it.id }
             for (profile in profiles.profiles) {
@@ -12026,7 +11432,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .map { it.id }.toSet() -
             updated.profiles.profiles.map { it.id }.toSet()
         if (deletedProfileIds.isNotEmpty()) {
-            DikcizContextModeStateStore.revokePins(
+            DikcizDndPinStore.revokePins(
                 applicationContext,
                 deletedProfileIds.flatMap { id ->
                     DikcizToggleDndPins.pinKeysFor("profile:$id")
@@ -12049,268 +11455,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .put("configRevision", t4Revision(updated))
     }
 
-    private fun contextModesGetAutomation(
-        command: DikcizAutomationCommand,
-    ): JSONObject {
-        val configuration = t4Configuration()
-        return DikcizContextModesCodec.resultJson(
-            applicationContext,
-            configuration,
-            includeTriggerDetails =
-                DikcizActorPipeline.maySeeTriggerValues(command.actor),
-        ).put("configRevision", t4Revision(configuration))
-    }
 
-    private fun contextModesUpdateAutomation(
-        command: DikcizAutomationCommand,
-    ): JSONObject {
-        val patch = command.request.getJSONObject(
-            DikcizAutomationControlPlane.KEY_PATCH,
-        )
-        val dndAuthorized = DikcizActorPipeline.mayAuthorDnd(command.actor)
-        var upserts: List<DikcizContextMode> = emptyList()
-        var deletions: List<String> = emptyList()
-        var plan: DikcizModeActivationPlan? = null
-        var planManual = false
-        var planPreserve = false
-        val (_, updated) = t4Mutate(
-            command, "contextModesUpdate",
-        ) { configuration ->
-            val deleteArray = patch.optJSONArray("delete")
-            val activeId = configuration.contextModes.activeModeId
-            if (activeId != null && deleteArray != null &&
-                (0 until deleteArray.length()).any {
-                    deleteArray.optString(it) == activeId
-                }
-            ) {
-                throw automationFailure(
-                    "cannot delete the active context mode $activeId; " +
-                        "deactivate it first",
-                )
-            }
-            val (modes, saved) = DikcizContextModesCodec.applyPatch(
-                configuration.contextModes, patch,
-                DikcizAutomationControlPlane.KEY_PATCH,
-            )
-            DikcizContextModesCodec.validateAgainstProfiles(
-                modes,
-                DikcizProfiles.effectiveProfiles(configuration)
-                    .map { it.id }.toSet(),
-                DikcizAutomationControlPlane.KEY_PATCH,
-            )
-            val beforeById = configuration.contextModes.modes
-                .associateBy { it.id }
-            for (mode in saved) {
-                requireToggleDndAuthoring(
-                    command,
-                    beforeById[mode.id]?.gestureMappings,
-                    mode.gestureMappings,
-                )
-            }
-            upserts = saved
-            deletions = configuration.contextModes.modes
-                .map { it.id }.filter { id ->
-                    modes.modes.none { it.id == id }
-                }
-            var next = configuration.copy(contextModes = modes)
-            // Active-mode upsert reapply / disable (non-blocking
-            // review item): composition changes take effect in
-            // this same revision, removals revert, and disabling
-            // the active mode deactivates it as a manual
-            // deactivation (240-minute override protection).
-            val activeUpsert = saved.firstOrNull { it.id == activeId }
-            if (activeId != null && activeUpsert != null) {
-                // Policy check on the applied mode target (reapply
-                // of the active mode, or deactivation when the
-                // upsert disables it), not only on the update.
-                val appliedModeId = if (activeUpsert.enabled) {
-                    activeId
-                } else {
-                    null
-                }
-                DikcizPolicy.requireCommandTarget(
-                    command.actor ?: DikcizActor.ownerUi("home"),
-                    "contextModeActivate",
-                    JSONObject().apply {
-                        appliedModeId?.let { put("modeId", it) }
-                    },
-                    safeMode = isSafeMode,
-                    executionId = "${command.executionId}" +
-                        ":contextModeActivate:" +
-                        (appliedModeId ?: "none"),
-                )
-                val computed = if (!activeUpsert.enabled) {
-                    planManual = true
-                    DikcizContextModeActivation.plan(
-                        applicationContext, next, null,
-                        dndAuthorized =
-                            DikcizActorPipeline.mayApplyModeDnd(command.actor),
-                    )
-                } else {
-                    planPreserve = true
-                    DikcizContextModeActivation.plan(
-                        applicationContext, next, activeId,
-                        dndAuthorized =
-                            DikcizActorPipeline.mayApplyModeDnd(command.actor),
-                        reapply = true,
-                        dndPinnedOverride =
-                            if (dndAuthorized &&
-                                activeUpsert.dndFilter != null
-                            ) {
-                                true
-                            } else {
-                                null
-                            },
-                    )
-                }
-                if (computed != null) {
-                    plan = computed
-                    next = computed.updatedConfiguration
-                }
-            }
-            next
-        }
-        // DND pinning requires DND authoring authority (B1): an
-        // edit.v5 / commandContextModes save updates composition
-        // but never pins, so its DND portion stays inert until an
-        // owner / explicit command.dndSet / commandDnd save pins
-        // the exact document. Config-file edits never pin.
-        if (dndAuthorized && upserts.isNotEmpty()) {
-            DikcizContextModeStateStore.pinModes(
-                applicationContext, upserts,
-            )
-            for (mode in upserts) {
-                DikcizContextModeStateStore.syncToggleDndPins(
-                    applicationContext, "mode:${mode.id}",
-                    mode.gestureMappings,
-                )
-                if (mode.dndFilter == null) {
-                    DikcizContextModeStateStore.revokePins(
-                        applicationContext, setOf(mode.id),
-                    )
-                }
-            }
-        }
-        // Pin revoke on delete (after pinning, so an upsert+delete
-        // of the same ID in one patch ends revoked).
-        if (deletions.isNotEmpty()) {
-            DikcizContextModeStateStore.revokePins(
-                applicationContext,
-                deletions.flatMap { id ->
-                    listOf(id) +
-                        DikcizToggleDndPins.pinKeysFor("mode:$id")
-                }.toSet(),
-            )
-        }
-        val sideEffects = plan?.let {
-            DikcizContextModeActivation.applySideEffects(
-                applicationContext, it,
-                manual = planManual,
-                preserveManualState = planPreserve,
-            )
-        }
-        if (plan != null) {
-            DikcizChangeFeed.contextModeChanged(
-                applicationContext, t4ActorLabel(command),
-                plan?.modeId, "manual",
-            )
-        }
-        return contextModesGetAutomation(command)
-            .put("state", "applied")
-            .put(
-                "dndPinning",
-                if (dndAuthorized) "pinned" else "not_authorized",
-            )
-            .apply {
-                sideEffects?.let { put("activation", it) }
-            }
-            .put(
-                KEY_DOWNGRADE_WARNING,
-                "launcher.contextModes is preserved but ignored by " +
-                    "builds before 0.44.0.",
-            )
-            .put("configRevision", t4Revision(updated))
-    }
 
-    private fun contextModeActivateAutomation(
-        command: DikcizAutomationCommand,
-    ): JSONObject {
-        val modeId = command.request.optString(
-            DikcizAutomationControlPlane.KEY_MODE_ID,
-        ).takeIf { it.isNotBlank() }
-        val dryRun = command.request.optBoolean(
-            DikcizAutomationControlPlane.KEY_DRY_RUN, false,
-        )
-        if (dryRun) {
-            val configuration = t4Configuration()
-            val plan = DikcizContextModeActivation.plan(
-                applicationContext, configuration, modeId,
-                dndAuthorized =
-                    DikcizActorPipeline.mayApplyModeDnd(command.actor),
-            ) ?: throw launcherFailure(
-                "context_mode_not_found", "Context mode does not exist",
-            )
-            return JSONObject()
-                .put("state", "dry_run")
-                .put("dryRun", true)
-                .put("modeId", modeId ?: JSONObject.NULL)
-                .put(
-                    "activeProfileId",
-                    DikcizProfiles.activeProfile(
-                        plan.updatedConfiguration,
-                    ).id,
-                )
-                .put(
-                    "dndFilterToSet",
-                    plan.dndFilterToSet?.persistedValue ?: JSONObject.NULL,
-                )
-                .put(
-                    "dndSkippedReason",
-                    plan.dndSkippedReason ?: JSONObject.NULL,
-                )
-                .put(
-                    "restoreDndFilter",
-                    plan.restoreDndFilter?.persistedValue ?: JSONObject.NULL,
-                )
-                .put("configRevision", t4Revision(configuration))
-        }
-        var plan: DikcizModeActivationPlan? = null
-        val (_, updated) = t4Mutate(
-            command, "contextModeActivate ${modeId ?: "none"}",
-        ) { configuration ->
-            val computed = DikcizContextModeActivation.plan(
-                applicationContext, configuration, modeId,
-                dndAuthorized =
-                    DikcizActorPipeline.mayApplyModeDnd(command.actor),
-            ) ?: throw launcherFailure(
-                "context_mode_not_found", "Context mode does not exist",
-            )
-            plan = computed
-            computed.updatedConfiguration
-        }
-        val overrideMinutes = if (command.request.has(
-                DikcizAutomationControlPlane.KEY_OVERRIDE_MINUTES,
-            )
-        ) {
-            command.request.getInt(
-                DikcizAutomationControlPlane.KEY_OVERRIDE_MINUTES,
-            )
-        } else {
-            DikcizContextModeActivation.DEFAULT_MANUAL_OVERRIDE_MINUTES
-        }
-        val sideEffects = DikcizContextModeActivation.applySideEffects(
-            applicationContext, checkNotNull(plan),
-            manual = true, manualOverrideMinutes = overrideMinutes,
-        )
-        DikcizChangeFeed.contextModeChanged(
-            applicationContext, t4ActorLabel(command), modeId, "manual",
-        )
-        return contextModesGetAutomation(command)
-            .put("state", "applied")
-            .put("dryRun", false)
-            .put("activation", sideEffects)
-            .put("configRevision", t4Revision(updated))
-    }
 
     private fun dndGetAutomation(): JSONObject =
         DikcizDnd.document(applicationContext)
@@ -12755,9 +11901,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun scrollAutomationPage(command: DikcizAutomationCommand): JSONObject {
         val deltaY = command.request.getInt(DikcizAutomationControlPlane.KEY_DELTA_Y)
-        DikcizSosWarning.current()?.takeIf { it.visibleRoot() != null }?.let { it.scrollBy(deltaY); return it.scrollState() }
-        DikcizCustomAppActivity.current()?.let { it.scrollBy(deltaY); return it.scrollState() }
-        DikcizCompanionActivity.current()?.let { it.scrollBy(deltaY); return it.scrollState() }
         DikcizOperationsActivity.current()?.let { it.scrollBy(deltaY); return it.scrollState() }
         val setup = DikcizDeviceAccessActivity.current()
         if (setup == null) pageScrollView.scrollBy(SCROLL_X_ORIGIN, deltaY) else setup.scrollBy(deltaY)
@@ -12769,9 +11912,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val semanticID = command.request.getString(DikcizAutomationControlPlane.KEY_SEMANTIC_ID)
         requireRealOwnerTouchSemantic(semanticID)
         val view = requireAutomationView(semanticID)
-        DikcizSosWarning.current()?.takeIf { it.visibleRoot() != null }?.let { it.scrollTo(view); return it.scrollState() }
-        DikcizCustomAppActivity.current()?.let { it.scrollTo(view); return it.scrollState() }
-        DikcizCompanionActivity.current()?.let { it.scrollTo(view); return it.scrollState() }
         DikcizOperationsActivity.current()?.let { it.scrollTo(view); return it.scrollState() }
         val setup = DikcizDeviceAccessActivity.current()
         val nestedScrollState = if (setup == null) scrollToNestedAutomationView(view) else null
@@ -12865,11 +12005,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun replaceAutomationConfiguration(command: DikcizAutomationCommand): JSONObject {
         val document = command.request.getJSONObject(DikcizAutomationControlPlane.KEY_CONFIG)
         // toggleDnd authoring gate (B1): a whole-document replace
-        // introducing/changing a toggleDnd mapping (base, profile
-        // or mode) needs DND authoring authority. Even an
+        // introducing/changing a toggleDnd mapping (base or
+        // profile) needs DND authoring authority. Even an
         // authorized replace never pins: the mapping stays inert
-        // until re-saved through gestures/profiles/contextModes
-        // update, like mode DND portions and scripts.
+        // until re-saved through gestures/profiles update.
         val incoming = try {
             homeConfigStore.validateConfigurationDocument(document)
         } catch (exception: HomeConfigException) {
@@ -12887,15 +12026,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 command,
                 currentProfiles[profile.id]?.gestureMappings,
                 profile.gestureMappings,
-            )
-        }
-        val currentModes = current?.contextModes?.modes
-            ?.associateBy { it.id }.orEmpty()
-        for (mode in incoming.contextModes.modes) {
-            requireToggleDndAuthoring(
-                command,
-                currentModes[mode.id]?.gestureMappings,
-                mode.gestureMappings,
             )
         }
         val configuration = try {
@@ -12965,12 +12095,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun inactiveUnitDetails(configuration: HomeConfiguration): JSONArray {
-        val appStore = DikcizCustomAppStore(this)
         val details = runCatching {
-            DikcizActivationPins.inactiveUnitDetails(
-                this, configuration,
-                appStore.ids().mapNotNull { runCatching { appStore.read(it) }.getOrNull() },
-            )
+            DikcizActivationPins.inactiveUnitDetails(this, configuration)
         }.getOrDefault(emptyList())
         return JSONArray(details.map { it.toJson() })
     }
@@ -13334,13 +12460,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun captureAutomationScreenshot(): JSONObject {
-        val app = DikcizCustomAppActivity.current()
-        val companion = DikcizCompanionActivity.current()
         val operations = DikcizOperationsActivity.current()
         val setup = DikcizDeviceAccessActivity.current()
-        val warningRoot = DikcizSosWarning.current()?.visibleRoot()
-        val root = warningRoot ?: app?.window?.decorView ?: companion?.window?.decorView ?: operations?.window?.decorView ?: setup?.window?.decorView ?: window.decorView
-        val dialog = app?.foregroundDialog() ?: companion?.foregroundDialog() ?: operations?.foregroundDialog() ?: if (app == null && companion == null && operations == null && setup == null) activeDialog else null
+        val root = operations?.window?.decorView ?: setup?.window?.decorView ?: window.decorView
+        val dialog = operations?.foregroundDialog() ?: if (operations == null && setup == null) activeDialog else null
         if (root.width <= SCROLL_X_ORIGIN || root.height <= SCROLL_Y_ORIGIN) {
             throw automationFailure(MESSAGE_SCREEN_UNAVAILABLE)
         }
@@ -13351,7 +12474,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // a screenshot holder without usage authority, before any
         // dialog overlay draws (an owner-opened dialog stays visible
         // screen content). Only the home window contains the dock.
-        if (root === window.decorView && warningRoot == null) {
+        if (root === window.decorView) {
             val rootLocation = IntArray(2)
             root.getLocationOnScreen(rootLocation)
             val maskViews = listOfNotNull(
@@ -13400,7 +12523,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }
             }
         }
-        dialog?.takeIf { warningRoot == null && it.isShowing }?.window?.let { dialogWindow ->
+        dialog?.takeIf { it.isShowing }?.window?.let { dialogWindow ->
             val overlay = dialogWindow.decorView
             val rootLocation = IntArray(2)
             val overlayLocation = IntArray(2)
@@ -13567,9 +12690,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         semanticID: String,
         refreshProviderViews: Boolean = false,
     ): View? {
-        DikcizSosWarning.current()?.takeIf { it.visibleRoot() != null }?.let { return it.semanticViews()[semanticID] }
-        DikcizCustomAppActivity.current()?.let { return it.semanticViews()[semanticID] }
-        DikcizCompanionActivity.current()?.let { return it.semanticViews()[semanticID] }
         DikcizOperationsActivity.current()?.let { return it.semanticViews()[semanticID] }
         DikcizDeviceAccessActivity.current()?.let { return it.semanticViews()[semanticID] }
         if (refreshProviderViews) {
@@ -15087,8 +14207,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      */
     private fun refreshDock() {
         val configuration = homeConfiguration ?: return
-        // Effective dock: context mode over profile over chrome.
-        val chrome = DikcizContextModes.effectiveChrome(configuration)
+        // Effective dock: profile over chrome.
+        val chrome = DikcizProfiles.effectiveChrome(configuration)
         dockView.dockHeightDp = chrome.dockHeightDp
         dockView.dockShowLabels = chrome.dockShowLabels
         if (isSafeMode || chrome.dockMode == DikcizDockMode.Static) {
@@ -15473,22 +14593,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 // mapping pinned by a DND-authorized save toggles.
                 // A mapping planted via config file, backup or an
                 // edit.v5 save that preserved it unpinned is inert.
-                val activeMode = DikcizContextModes
-                    .activeMode(configuration)
                 val activeProfile = DikcizProfiles
                     .activeProfile(configuration)
-                val source = when {
-                    activeMode?.gestureMappings
-                        ?.containsKey(gesture) == true ->
-                        "mode:${activeMode.id}"
-                    activeProfile.gestureMappings
-                        ?.containsKey(gesture) == true ->
-                        "profile:${activeProfile.id}"
-                    else -> "base"
+                val source = if (activeProfile.gestureMappings
+                        ?.containsKey(gesture) == true
+                ) {
+                    "profile:${activeProfile.id}"
+                } else {
+                    "base"
                 }
-                val mapping = DikcizContextModes
+                val mapping = DikcizProfiles
                     .effectiveGestures(configuration).mapping(gesture)
-                if (!DikcizContextModeStateStore.toggleDndPinned(
+                if (!DikcizDndPinStore.toggleDndPinned(
                         applicationContext, source, gesture, mapping,
                     )
                 ) {
@@ -15544,137 +14660,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }
             }
             DikcizGestureActionKind.ActivateContextMode -> {
-                val command = DikcizAutomationCommand(
-                    DikcizAutomationControlPlane.TYPE_CONTEXT_MODE_ACTIVATE,
-                    JSONObject().apply {
-                        action.modeId?.let {
-                            put(
-                                DikcizAutomationControlPlane.KEY_MODE_ID,
-                                it,
-                            )
-                        }
-                    },
-                    actor = DikcizActor(
-                        DikcizActorKind.Gesture, gesture.persistedValue,
-                    ),
-                    executionId = gestureExecutionId,
-                )
-                runCatching { contextModeActivateAutomation(command) }
-                    .onFailure {
-                        Toast.makeText(
-                            this, "Context mode unavailable",
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    }
+                // Context modes were removed in 0.53; a legacy
+                // mapping parses but is inert.
+                Toast.makeText(
+                    this, "Context modes were removed",
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
         }
     }
 
-    /**
-     * Trigger evaluation fallback (resume / config load): the
-     * automation service evaluates periodically while running; this
-     * covers service-not-running and just-resumed cases. Quiet: no
-     * toast; journal metadata event only. No-change decisions write
-     * nothing except dwell bookkeeping.
-     */
-    private fun evaluateContextModes(reason: String) {
-        if (isSafeMode) return
-        val configuration = homeConfiguration ?: return
-        if (configuration.contextModes.modes.none {
-                it.enabled && it.triggers.isNotEmpty()
-            } && configuration.contextModes.activeModeId == null
-        ) {
-            return
-        }
-        val snapshot = DikcizContextModes.snapshot(applicationContext)
-        val state = DikcizContextModeStateStore.read(applicationContext)
-        val decision = DikcizContextEvaluator.evaluate(
-            configuration.contextModes, snapshot, state,
-        )
-        if (decision.triggerFalseSinceMilliseconds != null &&
-            decision.triggerFalseSinceMilliseconds !=
-            state.triggerFalseSinceMilliseconds &&
-            decision.activateModeId == null && !decision.deactivate
-        ) {
-            DikcizContextModeStateStore.write(
-                applicationContext,
-                state.copy(
-                    triggerFalseSinceMilliseconds =
-                        decision.triggerFalseSinceMilliseconds,
-                ),
-            )
-        }
-        val targetModeId = when {
-            decision.activateModeId != null -> decision.activateModeId
-            decision.deactivate -> null
-            else -> return
-        }
-        if (targetModeId == configuration.contextModes.activeModeId) return
-        // T5: policy is checked inside the lock on the fresh target
-        // actually applied (below), not on this pre-lock decision:
-        // a concurrent switch can change the applied mode.
-        var plan: DikcizModeActivationPlan? = null
-        val command = DikcizAutomationCommand(
-            DikcizAutomationControlPlane.TYPE_CONTEXT_MODE_ACTIVATE,
-            JSONObject(),
-            actor = DikcizActor.system("contextModes:$reason"),
-        )
-        val applied = runCatching {
-            t4Mutate(command, "contextModeAuto ${targetModeId ?: "none"}") {
-                current ->
-                // Re-evaluate against stored config inside the lock:
-                // a concurrent manual switch wins.
-                val freshState = DikcizContextModeStateStore.read(
-                    applicationContext,
-                )
-                val fresh = DikcizContextEvaluator.evaluate(
-                    current.contextModes,
-                    DikcizContextModes.snapshot(applicationContext),
-                    freshState,
-                )
-                val freshTarget = when {
-                    fresh.activateModeId != null -> fresh.activateModeId
-                    fresh.deactivate -> null
-                    else -> current.contextModes.activeModeId
-                }
-                if (freshTarget == current.contextModes.activeModeId) {
-                    // No change under the lock: abort without saving
-                    // a no-op revision or undo entry.
-                    throw DikcizAutomationRequestException(
-                        "context_no_change", "No context change",
-                    )
-                } else {
-                    // Policy check on the applied target, as the
-                    // system actor; denial aborts without saving.
-                    DikcizPolicy.requireCommandTarget(
-                        DikcizActor.system("contextModes:$reason"),
-                        "contextModeActivate",
-                        JSONObject().apply {
-                            freshTarget?.let { put("modeId", it) }
-                        },
-                        safeMode = isSafeMode,
-                        executionId = command.executionId,
-                    )
-                    val computed = DikcizContextModeActivation.plan(
-                        applicationContext, current, freshTarget,
-                        dndAuthorized = true,
-                    )
-                    plan = computed
-                    computed?.updatedConfiguration ?: current
-                }
-            }
-        }.isSuccess
-        val computedPlan = plan
-        if (applied && computedPlan != null) {
-            DikcizContextModeActivation.applySideEffects(
-                applicationContext, computedPlan, manual = false,
-            )
-            DikcizChangeFeed.contextModeChanged(
-                applicationContext, "system:contextModes",
-                computedPlan.modeId, decision.reason,
-            )
-        }
-    }
 
     private fun homeGestureActivationBounds(): Rect? {
         // Bounds come from the launcher content area, never from the
@@ -16023,7 +15018,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
         when (action) {
             DikcizLauncherControlAction.AppDrawer -> openAppDrawer(DRAWER_SOURCE_CONTROL)
-            DikcizLauncherControlAction.DikcizApps -> startActivity(Intent(this, DikcizCustomAppActivity::class.java))
             DikcizLauncherControlAction.AutomationDebugger -> startActivity(Intent(this, DikcizOperationsActivity::class.java).putExtra("section", "history"))
             DikcizLauncherControlAction.AssistantLibrary -> startActivity(Intent(this, DikcizOperationsActivity::class.java).putExtra("section", "library"))
             DikcizLauncherControlAction.AddToPage -> showWidgetPicker(page, page.widgets.size)
@@ -16618,24 +15612,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }.also { registerAutomationView("settings:diagnostics", it) },
                 panelRouteLayoutParameters(),
             )
-            addView(
-                createSettingsNavRow(
-                    title = getString(R.string.dikciz_settings_companion),
-                    subtitle = getString(
-                        R.string.dikciz_settings_companion_subtitle,
-                    ),
-                    contentDescription = "Open phone companion",
-                ) {
-                    activeDialog?.dismiss()
-                    startActivity(
-                        Intent(
-                            this@DikcizHomeActivity,
-                            DikcizCompanionActivity::class.java,
-                        ),
-                    )
-                }.also { registerAutomationView("settings:companion", it) },
-                panelRouteLayoutParameters(),
-            )
             addView(createSettingsSectionHeading(getString(R.string.dikciz_settings_appearance)))
             AppearanceDefaultScope.entries.forEach { scope ->
                 addView(
@@ -16669,34 +15645,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         SettingsBack.To(settingsReopen(::showSettingsDialog)),
                     )
                 }.also { registerAutomationView(SEMANTIC_SETTINGS_THEMES, it) },
-                panelRouteLayoutParameters(),
-            )
-            addView(
-                createSettingsNavRow(
-                    title = getString(R.string.dikciz_settings_visual_rules),
-                    subtitle = getString(
-                        R.string.dikciz_settings_visual_rules_subtitle,
-                    ),
-                    contentDescription = "Create and manage visual automation rules",
-                ) {
-                    var firstRuleDialog = true
-                    DikcizAutomationRuleEditor(this@DikcizHomeActivity) { ruleDialog, views ->
-                        ruleDialog.setOnShowListener {
-                            views().forEach { (id, view) -> registerAutomationView(id, view) }
-                            registerDialogCloseAutomationView(ruleDialog)
-                            publishAutomationUIRendered()
-                        }
-                        showActiveDialog(
-                            ruleDialog,
-                            settingsBack = if (firstRuleDialog) {
-                                SettingsBack.To(settingsReopen(::showSettingsDialog))
-                            } else {
-                                SettingsBack.Keep
-                            },
-                        ) { publishAutomationUIRendered() }
-                        firstRuleDialog = false
-                    }.manage()
-                }.also { registerAutomationView("settings:automation-rule", it) },
                 panelRouteLayoutParameters(),
             )
             addView(createSettingsSectionHeading(getString(R.string.dikciz_settings_scripts)))
@@ -17038,21 +15986,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 registerAutomationView(SEMANTIC_SETTINGS_BRIDGES, this)
             })
             addView(Button(this@DikcizHomeActivity).apply {
-                text = "Privileged"
+                text = "Accessibility & notifications"
                 contentDescription = text
                 setOnClickListener { showPrivilegedSettings(settingsBack = SettingsBack.To(settingsReopen(::showAutomationSettings))) }
                 registerAutomationView(SEMANTIC_SETTINGS_PRIVILEGED, this)
             })
             addView(Button(this@DikcizHomeActivity).apply {
-                text = "Playbooks"
-                contentDescription = text
-                setOnClickListener { showPlaybookSettings(settingsBack = SettingsBack.To(settingsReopen(::showAutomationSettings))) }
-                registerAutomationView(
-                    SEMANTIC_SETTINGS_PLAYBOOKS, this,
-                )
-            })
-            addView(Button(this@DikcizHomeActivity).apply {
-                text = "Lifecycle"
+                text = "Token lifecycle"
                 contentDescription = text
                 setOnClickListener { showLifecycleSettings(settingsBack = SettingsBack.To(settingsReopen(::showAutomationSettings))) }
                 registerAutomationView(
@@ -17067,48 +16007,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     SEMANTIC_SETTINGS_DATA_SURFACE, this,
                 )
             })
-            if (
-                DikcizAutomationCapability.ClipboardMetadata in capabilities ||
-                DikcizAutomationCapability.ClipboardContent in capabilities
-            ) {
-                addView(TextView(this@DikcizHomeActivity).apply {
-                    text = getString(R.string.dikciz_automation_clipboard_message)
-                    contentDescription = text
-                })
-            }
-            if (
-                DikcizAutomationCapability.LocationApproximate in capabilities ||
-                DikcizAutomationCapability.LocationPrecise in capabilities
-            ) {
-                addView(Button(this@DikcizHomeActivity).apply {
-                    text = getString(R.string.dikciz_automation_grant_location)
-                    setOnClickListener {
-                        requestPermissions(
-                            arrayOf(
-                                Manifest.permission.ACCESS_COARSE_LOCATION,
-                                Manifest.permission.ACCESS_FINE_LOCATION,
-                            ),
-                            AUTOMATION_LOCATION_PERMISSION_REQUEST_CODE,
-                        )
-                    }
-                    registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_GRANT_LOCATION, this)
-                })
-            }
-            if (
-                DikcizAutomationCapability.BluetoothState in capabilities &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-            ) {
-                addView(Button(this@DikcizHomeActivity).apply {
-                    text = getString(R.string.dikciz_automation_grant_bluetooth)
-                    setOnClickListener {
-                        requestPermissions(
-                            arrayOf(Manifest.permission.BLUETOOTH_CONNECT),
-                            AUTOMATION_BLUETOOTH_PERMISSION_REQUEST_CODE,
-                        )
-                    }
-                    registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_GRANT_BLUETOOTH, this)
-                })
-            }
             if (
                 DikcizAutomationCapability.CalendarEventsMetadata in capabilities ||
                 DikcizAutomationCapability.CalendarEventsContent in capabilities
@@ -17136,116 +16034,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_GRANT_CONTACTS, this)
                 })
             }
-            if (DikcizAutomationCapability.PhoneState in capabilities) {
-                addView(Button(this@DikcizHomeActivity).apply {
-                    text = getString(R.string.dikciz_automation_grant_phone_state)
-                    setOnClickListener {
-                        requestPermissions(
-                            arrayOf(Manifest.permission.READ_PHONE_STATE),
-                            AUTOMATION_PHONE_STATE_PERMISSION_REQUEST_CODE,
-                        )
-                    }
-                    registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_GRANT_PHONE_STATE, this)
-                })
-            }
-            if (
-                DikcizAutomationCapability.SmsMetadata in capabilities ||
-                DikcizAutomationCapability.SmsContent in capabilities
-            ) {
-                addView(TextView(this@DikcizHomeActivity).apply {
-                    text = getString(R.string.dikciz_automation_sms_restricted_permission_message)
-                    contentDescription = text
-                })
-                addView(Button(this@DikcizHomeActivity).apply {
-                    text = getString(R.string.dikciz_automation_grant_sms)
-                    setOnClickListener {
-                        requestPermissions(
-                            arrayOf(Manifest.permission.RECEIVE_SMS),
-                            AUTOMATION_SMS_PERMISSION_REQUEST_CODE,
-                        )
-                    }
-                    registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_GRANT_SMS, this)
-                })
-            }
-            if (configuration.automation.requiresActivityRecognitionSensorAccess() &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-            ) {
-                addView(Button(this@DikcizHomeActivity).apply {
-                    text = getString(R.string.dikciz_automation_grant_step_sensor)
-                    setOnClickListener {
-                        requestPermissions(
-                            arrayOf(Manifest.permission.ACTIVITY_RECOGNITION),
-                            AUTOMATION_SENSOR_PERMISSION_REQUEST_CODE,
-                        )
-                    }
-                    registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_GRANT_STEP_SENSOR, this)
-                })
-            }
-            if (configuration.automation.requiresHeartRateSensorAccess()) {
-                if (DikcizAutomationSensorPermission.usesGranularHealthPermissions()) {
-                    addView(Button(this@DikcizHomeActivity).apply {
-                        text = getString(R.string.dikciz_automation_grant_heart_rate_sensor)
-                        setOnClickListener { requestHealthConnectHeartRatePermission() }
-                        registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_GRANT_HEART_RATE_SENSOR, this)
-                    })
-                    addView(Button(this@DikcizHomeActivity).apply {
-                        text = getString(R.string.dikciz_automation_grant_heart_rate_background)
-                        setOnClickListener { requestHealthConnectBackgroundPermission() }
-                        registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_GRANT_HEART_RATE_BACKGROUND, this)
-                    })
-                } else {
-                    addView(Button(this@DikcizHomeActivity).apply {
-                        text = getString(R.string.dikciz_automation_grant_heart_rate_sensor)
-                        setOnClickListener {
-                            requestPermissions(
-                                arrayOf(Manifest.permission.BODY_SENSORS),
-                                AUTOMATION_SENSOR_PERMISSION_REQUEST_CODE,
-                            )
-                        }
-                        registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_GRANT_HEART_RATE_SENSOR, this)
-                    })
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        addView(TextView(this@DikcizHomeActivity).apply {
-                            text = getString(
-                                R.string.dikciz_automation_body_sensors_background_restricted_permission_message,
-                            )
-                            contentDescription = text
-                        })
-                        addView(Button(this@DikcizHomeActivity).apply {
-                            text = getString(R.string.dikciz_automation_grant_heart_rate_background)
-                            setOnClickListener {
-                                requestPermissions(
-                                    arrayOf(Manifest.permission.BODY_SENSORS_BACKGROUND),
-                                    AUTOMATION_SENSOR_PERMISSION_REQUEST_CODE,
-                                )
-                            }
-                            registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_GRANT_HEART_RATE_BACKGROUND, this)
-                        })
-                    }
-                }
-            }
-            if (DikcizAutomationCapability.HealthSteps in capabilities) {
-                addView(Button(this@DikcizHomeActivity).apply {
-                    text = getString(R.string.dikciz_automation_grant_health_steps)
-                    setOnClickListener { requestHealthConnectStepsPermission() }
-                    registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_GRANT_HEALTH_STEPS, this)
-                })
-                addView(Button(this@DikcizHomeActivity).apply {
-                    text = getString(R.string.dikciz_automation_grant_health_background)
-                    setOnClickListener { requestHealthConnectBackgroundPermission() }
-                    registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_GRANT_HEALTH_BACKGROUND, this)
-                })
-            }
-            if (
-                DikcizAutomationCapability.DeviceAdministration in capabilities ||
-                DikcizAutomationActionCapability.LockDevice in actions
-            ) {
-                addView(Button(this@DikcizHomeActivity).apply {
-                    text = getString(R.string.dikciz_automation_grant_device_administration)
-                    setOnClickListener { requestDeviceAdministration() }
-                    registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_OPEN_DEVICE_ADMINISTRATION, this)
-                })
-            }
             if (
                 (
                     configuration.logging.notifyOnScriptError ||
@@ -17266,10 +16054,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             if (
                 DikcizAutomationCapability.NotificationsMetadata in capabilities ||
-                DikcizAutomationCapability.NotificationsContent in capabilities ||
-                DikcizAutomationCapability.MediaSessionsMetadata in capabilities ||
-                DikcizAutomationCapability.MediaSessionsContent in capabilities ||
-                DikcizAutomationActionCapability.MediaControl in actions
+                DikcizAutomationCapability.NotificationsContent in capabilities
             ) {
                 addView(Button(this@DikcizHomeActivity).apply {
                     text = getString(R.string.dikciz_automation_open_listener)
@@ -17845,10 +16630,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), FULL_DEVICE_ACCESS_PERMISSION_REQUEST_CODE)
             return
         }
-        if (requirement == DikcizDeviceAccessRequirement.LocationBackground && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            startTrackedActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-            return
-        }
         when (requirement.kind) {
             DikcizDeviceAccessKind.RuntimePermission -> {
                 requestPermissions(
@@ -17870,7 +16651,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }
             }
 
-            DikcizDeviceAccessKind.DeviceAdministration -> requestDeviceAdministration()
             DikcizDeviceAccessKind.OnDemand -> showFullDeviceAccessRequestUnavailable(requirement)
         }
     }
@@ -17890,59 +16670,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         showFullDeviceAccessSetup()
     }
 
-    private fun requestHealthConnectStepsPermission() {
-        requestHealthConnectPermissions(DikcizHealthConnectAutomation.requestedStepsPermissions())
-    }
 
-    private fun requestHealthConnectHeartRatePermission() {
-        requestHealthConnectPermissions(DikcizHealthConnectAutomation.requestedHeartRatePermissions())
-    }
 
-    private fun requestHealthConnectBackgroundPermission() {
-        requestHealthConnectPermissions(DikcizHealthConnectAutomation.requestedBackgroundPermissions())
-    }
 
-    private fun requestHealthConnectPermissions(permissions: Set<String>) {
-        if (!DikcizHealthConnectAutomation.isAvailable(this)) {
-            Toast.makeText(this, R.string.dikciz_automation_health_connect_unavailable, Toast.LENGTH_SHORT).show()
-            return
-        }
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                requestPermissions(permissions.toTypedArray(), AUTOMATION_HEALTH_CONNECT_PERMISSION_REQUEST_CODE)
-            } else {
-                startActivityForResult(
-                    healthConnectPermissionContract.createIntent(this, permissions),
-                    AUTOMATION_HEALTH_CONNECT_PERMISSION_REQUEST_CODE,
-                )
-            }
-        } catch (exception: ActivityNotFoundException) {
-            dikcizLogger.warn(
-                EVENT_AUTOMATION_HEALTH_CONNECT_PERMISSION_REJECTED,
-                mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
-            )
-            Toast.makeText(this, R.string.dikciz_automation_health_connect_unavailable, Toast.LENGTH_SHORT).show()
-        }
-    }
 
-    private fun requestDeviceAdministration() {
-        try {
-            startActivityForResult(
-                DikcizDeviceAdministration.activationIntent(this),
-                AUTOMATION_DEVICE_ADMINISTRATION_REQUEST_CODE,
-            )
-        } catch (exception: ActivityNotFoundException) {
-            dikcizLogger.warn(
-                EVENT_AUTOMATION_DEVICE_ADMINISTRATION_REQUEST_REJECTED,
-                mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
-            )
-            Toast.makeText(
-                this,
-                R.string.dikciz_automation_device_administration_unavailable,
-                Toast.LENGTH_SHORT,
-            ).show()
-        }
-    }
 
     /**
      * Settings diagnostics page (Settings root -> Diagnostics).
@@ -21709,15 +20440,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // automation, never the reload or Home.
         try {
             if (isSafeMode) {
-                DikcizClipboardMonitor.stop()
-                requestAutomationServiceStop()
+                        requestAutomationServiceStop()
                 return
             }
-            DikcizClipboardMonitor.sync(this, configuration)
-            val customAppsRequire = runCatching {
-                DikcizCustomApps.requiresAutomationService()
-            }.getOrDefault(false)
-            if (!configuration.requiresBackgroundAutomationService() && !customAppsRequire) {
+            if (!configuration.requiresBackgroundAutomationService()) {
                 requestAutomationServiceStop()
                 return
             }

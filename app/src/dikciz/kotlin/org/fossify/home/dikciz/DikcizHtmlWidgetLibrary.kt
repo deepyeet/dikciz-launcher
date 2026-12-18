@@ -533,7 +533,6 @@ internal class DikcizHtmlWidgetLibrary(
             "quick-apps",
             "quick-note",
             "brightness",
-            "lock-screen",
             "notifications-important",
             // T8 consented data widgets: each renders nothing but
             // an enrolment hint until the owner consents its exact

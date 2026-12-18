@@ -700,26 +700,6 @@ internal object DikcizActorPipeline {
         }
     }
 
-    /**
-     * T4 trigger-value visibility (SSID/location): owner, explicit
-     * command.contextModesGet token, or commandContextModes script.
-     * Bundle holders see trigger kinds only.
-     */
-    fun maySeeTriggerValues(actor: DikcizActor?): Boolean {
-        val effective = actor?.effective ?: return false
-        if (effective.isOwner) return true
-        return when (effective.kind) {
-            DikcizActorKind.OwnerToken, DikcizActorKind.ScopedToken ->
-                effective.access?.let {
-                    DikcizRemoteCapabilities.permits(
-                        it, "contextModesGet", null,
-                    )
-                } == true
-            DikcizActorKind.Script, DikcizActorKind.Rule ->
-                "commandContextModes" in effective.scriptGrants
-            else -> false
-        }
-    }
 
     /**
      * Search-provider kind authority for a query caller: contacts

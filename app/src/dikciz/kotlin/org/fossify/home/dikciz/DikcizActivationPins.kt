@@ -58,7 +58,7 @@ internal object DikcizActivationPins {
     // snapshot tests pin this list against the assets tree.
     private val BUNDLED_PACKAGE_IDS = listOf(
         "app-launcher", "home-dashboard", "most-used-apps", "command-deck",
-        "quick-apps", "quick-note", "brightness", "lock-screen",
+        "quick-apps", "quick-note", "brightness",
         "notifications-important",
         // T8 consented data widgets (grandfathered as bundled;
         // data access still needs per-widget consent).
