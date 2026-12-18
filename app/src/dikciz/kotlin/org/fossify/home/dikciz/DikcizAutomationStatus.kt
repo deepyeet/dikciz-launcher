@@ -84,10 +84,7 @@ internal object DikcizAutomationStatus {
             .put(KEY_SHARED_STORAGE, HomeConfigStore(context).hasSharedStorageAccess())
             .put(KEY_CALENDAR_READ, context.hasPermission(Manifest.permission.READ_CALENDAR))
             .put(KEY_CONTACTS_READ, context.hasPermission(Manifest.permission.READ_CONTACTS))
-            .put(
-                KEY_HIGH_SAMPLING_RATE_SENSORS,
-                context.hasPermission(Manifest.permission.HIGH_SAMPLING_RATE_SENSORS),
-            )
+            .put(KEY_STORAGE_DIRECTORY_CONFLICT, HomeConfigStore.storageDirectoryConflict)
             .put(KEY_NOTIFICATION_POSTING, context.hasNotificationPostingPermission())
             .put(KEY_NOTIFICATION_LISTENER, hasNotificationListenerAccess(context))
             .put(KEY_NOTIFICATION_POLICY_ACCESS, context.hasNotificationPolicyAccess())
@@ -178,30 +175,17 @@ internal object DikcizAutomationStatus {
     private const val KEY_CLIPBOARD_MONITOR_ACTIVE = "clipboardMonitorActive"
     private const val KEY_DEVICE_ADMIN_ACTIVE = "deviceAdminActive"
     private const val KEY_EVENTS = "events"
-    private const val KEY_HIGH_SAMPLING_RATE_SENSORS = "highSamplingRateSensors"
-    private const val KEY_HEALTH_CONNECT_AVAILABLE = "healthConnectAvailable"
-    private const val KEY_HEALTH_DATA_BACKGROUND = "healthDataBackground"
-    private const val KEY_HEART_RATE_READ = "heartRateRead"
     private const val KEY_HOME_ROLE = "homeRole"
     private const val KEY_INTENT_TYPES = "intentTypes"
-    private const val KEY_LOCATION_APPROXIMATE = "locationApproximate"
-    private const val KEY_LOCATION_PRECISE = "locationPrecise"
-    private const val KEY_MEDIA_VOLUME_MUTABLE = "mediaVolumeMutable"
-    private const val KEY_MAXIMUM_DELAY_MICROSECONDS = "maximumDelayMicroseconds"
-    private const val KEY_MINIMUM_DELAY_MICROSECONDS = "minimumDelayMicroseconds"
     private const val KEY_NAME = "name"
     private const val KEY_NOTIFICATION_LISTENER = "notificationListener"
     private const val KEY_NOTIFICATION_POLICY_ACCESS = "notificationPolicyAccess"
     private const val KEY_NOTIFICATION_POSTING = "notificationPosting"
     private const val KEY_SHARED_STORAGE = "sharedStorage"
+    private const val KEY_STORAGE_DIRECTORY_CONFLICT = "storageDirectoryConflict"
     private const val KEY_OPTIONAL_SUBSCRIPTION_FIELDS = "optionalSubscriptionFields"
     private const val KEY_REQUIRED_CAPABILITY = "requiredCapability"
     private const val KEY_REQUIRED_SUBSCRIPTION_FIELDS = "requiredSubscriptionFields"
     private const val KEY_TYPE = "type"
-    private const val KEY_VENDOR = "vendor"
-    private const val KEY_WAKE_UP = "wakeUp"
-    private const val MAXIMUM_ACTIVE_MEDIA_SESSION_COUNT = 64
-    private const val MAXIMUM_AVAILABLE_SENSOR_COUNT = 64
-    private const val MAXIMUM_SENSOR_METADATA_CHARACTERS = 256
     private const val SECURE_SETTING_ENABLED_NOTIFICATION_LISTENERS = "enabled_notification_listeners"
 }

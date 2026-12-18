@@ -100,7 +100,7 @@
     <string name="dikciz_settings_logging_button">Configure logging</string>
     <string name="dikciz_logging_retention_days">Retention in days (1 to 90)</string>
     <string name="dikciz_logging_retention_invalid">Enter a whole number of days from 1 to 90.</string>
-    <string name="dikciz_logging_description">Choose the minimum log level and retention period. DEBUG includes every level; INFO includes INFO, WARN and ERROR. Defaults are INFO and seven days. Files use UTC dates under /sdcard/Dikciz/logs/.</string>
+    <string name="dikciz_logging_description">Choose the minimum log level and retention period. DEBUG includes every level; INFO includes INFO, WARN and ERROR. Defaults are INFO and seven days. Files use UTC dates under /sdcard/Frecency/logs/.</string>
     <string name="dikciz_theme_picker_title">Themes</string>
     <string name="dikciz_theme_current_title">Current theme</string>
     <string name="dikciz_theme_available_title">Available themes</string>
@@ -184,7 +184,7 @@
     <string name="dikciz_script_exported">Script archive exported to %1$s.</string>
     <string name="dikciz_script_export_failed">Could not export this script archive.</string>
     <string name="dikciz_script_delete">Delete script</string>
-    <string name="dikciz_script_delete_message">Remove %1$s from the active script list? Its public files stay in /sdcard/Dikciz/scripts until you remove them yourself.</string>
+    <string name="dikciz_script_delete_message">Remove %1$s from the active script list? Its public files stay in /sdcard/Frecency/scripts until you remove them yourself.</string>
     <string name="dikciz_script_enabled">Enabled</string>
     <string name="dikciz_script_title_input">Script title</string>
     <string name="dikciz_script_source_input">Script source</string>
@@ -199,7 +199,7 @@
     <string name="dikciz_script_error_notification_text">%1$s failed: %2$s</string>
     <string name="dikciz_script_error_notification_channel">Frecency script errors</string>
     <string name="dikciz_storage_access_title">Frecency needs shared storage access</string>
-    <string name="dikciz_storage_access_body">Frecency keeps its editable files under /sdcard/Dikciz, starting with config.json. Grant file access, then pull, edit, and push any referenced config file with ADB whenever you want.</string>
+    <string name="dikciz_storage_access_body">Frecency keeps its editable files under /sdcard/Frecency, starting with config.json. Grant file access, then pull, edit, and push any referenced config file with ADB whenever you want.</string>
     <string name="dikciz_storage_access_grant">Grant file access</string>
     <string name="dikciz_delete_empty_page">Delete empty page</string>
     <string name="dikciz_new_page">New page</string>
@@ -286,7 +286,7 @@
     <string name="dikciz_settings_automation">Automation</string>
     <string name="dikciz_settings_automation_button">Manage Android automation access</string>
     <string name="dikciz_automation_title">Android automation</string>
-    <string name="dikciz_automation_message">Edit policies and subscriptions under /sdcard/Dikciz/automation. Android still requires these system permissions to be granted here.</string>
+    <string name="dikciz_automation_message">Edit policies and subscriptions under /sdcard/Frecency/automation. Android still requires these system permissions to be granted here.</string>
     <string name="dikciz_automation_full_access_setup">Set up full device access</string>
     <string name="dikciz_remote_auth_open">Configure remote bearer authentication</string>
     <string name="dikciz_remote_auth_title">Remote bearer authentication</string>

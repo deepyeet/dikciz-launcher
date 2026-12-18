@@ -164,7 +164,7 @@ internal class DikcizHtmlWidgetView(
         if (publishedVisibility == visible) return
         publishedVisibility = visible
         webView.evaluateJavascript(
-            "window.dikcizWidgetVisible=$visible;window.dispatchEvent(new CustomEvent('dikciz-visibility',{detail:{visible:$visible}}));",
+            "window.dikcizWidgetVisible=$visible;window.dispatchEvent(new CustomEvent('frecency-visibility',{detail:{visible:$visible}}));window.dispatchEvent(new CustomEvent('dikciz-visibility',{detail:{visible:$visible}}));",
             null,
         )
     }

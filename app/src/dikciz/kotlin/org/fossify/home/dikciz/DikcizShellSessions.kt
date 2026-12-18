@@ -228,7 +228,7 @@ internal object DikcizShellSessions {
     }
 
     val DEFINITIONS = listOf(
-        DikcizNativeCommands.Definition(TYPE_START, "dikciz_shell_session_start",
+        DikcizNativeCommands.Definition(TYPE_START, "frecency_shell_session_start",
             "Start a process-owned shell session using the existing shell-stream runner. Read incremental events from any ordinary binding, including HTML/Lua, after transport disconnects. root defaults false (app sandbox); set true only for explicit root. Output history is bounded and gaps are explicit. Sessions end with the app process.",
             mapOf(
                 DikcizShellStreams.KEY_COMMAND to text(DikcizAutomationControlPlane.MAXIMUM_SHELL_COMMAND_CHARACTERS),
@@ -239,18 +239,18 @@ internal object DikcizShellSessions {
                 KEY_EVENTS to integer(1, MAXIMUM_EVENTS.toLong(), DEFAULT_EVENTS.toLong()),
                 KEY_RETENTION to integer(1, MAXIMUM_RETENTION.toLong(), DEFAULT_RETENTION.toLong()),
             ), setOf(DikcizShellStreams.KEY_COMMAND), readOnly = false),
-        DikcizNativeCommands.Definition(TYPE_READ, "dikciz_shell_session_read",
+        DikcizNativeCommands.Definition(TYPE_READ, "frecency_shell_session_read",
             "Read retained shell events from an integer cursor. Follow nextCursor/hasMore; historyGap/lostEvents exposes overwritten history. Optional waitMilliseconds long-polls for an event or completion. Pages also respect the shared response-byte budget.",
             mapOf(KEY_ID to text(36), KEY_CURSOR to integer(0, Long.MAX_VALUE, 0), KEY_WAIT to integer(0, 30000, 0),
                 "limit" to integer(1, DikcizNativeCommands.MAXIMUM_LIMIT.toLong(), DikcizNativeCommands.DEFAULT_LIMIT.toLong())), setOf(KEY_ID)),
-        DikcizNativeCommands.Definition(TYPE_LIST, "dikciz_shell_sessions_list",
+        DikcizNativeCommands.Definition(TYPE_LIST, "frecency_shell_sessions_list",
             "List process-owned active and retained terminal shell sessions, newest first, without output contents.",
             mapOf("offset" to integer(0, DikcizNativeCommands.MAXIMUM_OFFSET.toLong(), 0),
                 "limit" to integer(1, DikcizNativeCommands.MAXIMUM_LIMIT.toLong(), DikcizNativeCommands.DEFAULT_LIMIT.toLong()))),
-        DikcizNativeCommands.Definition(TYPE_STOP, "dikciz_shell_session_stop",
+        DikcizNativeCommands.Definition(TYPE_STOP, "frecency_shell_session_stop",
             "Request cancellation of one process-owned shell session. Read until active=false and inspect the terminal event. Cancellation does not roll back side effects.",
             mapOf(KEY_ID to text(36)), setOf(KEY_ID), readOnly = false),
-        DikcizNativeCommands.Definition(TYPE_FORGET, "dikciz_shell_session_forget",
+        DikcizNativeCommands.Definition(TYPE_FORGET, "frecency_shell_session_forget",
             "Remove one terminal shell session and its retained output. Refuses active sessions; stop and observe completion first.",
             mapOf(KEY_ID to text(36)), setOf(KEY_ID), readOnly = false),
     )

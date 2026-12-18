@@ -40,7 +40,7 @@ internal object DikcizUndoCommands {
 
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(
-            TYPE_CONFIG_DIFF, "dikciz_config_diff",
+            TYPE_CONFIG_DIFF, "frecency_config_diff",
             "Diff configuration documents by stable ID (pages/widgets/scripts/automation matched by ID, so moves " +
                 "read as moves). from defaults to current; fromRevision resolves a retained undo pre-image; to " +
                 "defaults to current. fromRevision resolves only pre-images visible to the caller (own entries, " +
@@ -56,7 +56,7 @@ internal object DikcizUndoCommands {
             ),
         ),
         DikcizNativeCommands.Definition(
-            TYPE_UNDO_LIST, "dikciz_undo_list",
+            TYPE_UNDO_LIST, "frecency_undo_list",
             "List undo journal entries (metadata only, never documents). Non-owners see only their own entries; " +
                 "the owner sees all. Includes per-partition evicted counts so lost history is visible. " +
                 "Explicit command.undoList grant only.",
@@ -67,7 +67,7 @@ internal object DikcizUndoCommands {
             ),
         ),
         DikcizNativeCommands.Definition(
-            TYPE_UNDO_PREVIEW, "dikciz_undo_preview",
+            TYPE_UNDO_PREVIEW, "frecency_undo_preview",
             "Preview restoring one undo entry: structural config diff from current to the pre-image, " +
                 "appliesCleanly/diverged, and the partial-scope notes (runtime state, provider bindings, assets " +
                 "and activations are not restored). Explicit command.undoPreview grant only.",
@@ -75,7 +75,7 @@ internal object DikcizUndoCommands {
             setOf("undoId"),
         ),
         DikcizNativeCommands.Definition(
-            TYPE_UNDO_APPLY, "dikciz_undo_apply",
+            TYPE_UNDO_APPLY, "frecency_undo_apply",
             "Apply one undo entry. Requires confirm=true and expectedCurrentRevision (mandatory CAS: the " +
                 "structural revision you previewed against). The undo is itself journaled, so it can be undone. " +
                 "Restoring scripts/automation/unknown namespaces requires owner or config authority. Restored " +
@@ -90,7 +90,7 @@ internal object DikcizUndoCommands {
             readOnly = false,
         ),
         DikcizNativeCommands.Definition(
-            DikcizAudit.TYPE_CONFIGURE, "dikciz_activity_configure",
+            DikcizAudit.TYPE_CONFIGURE, "frecency_activity_configure",
             "Configure audit retention (retentionDays 1..90, maximumRecords 100..100000) and optionally rotate " +
                 "audit keys (new digest epoch; old chain keys retained for verification). Owner-only even for " +
                 "explicit-grant holders. Explicit command.activityConfigure grant only.",

@@ -11,7 +11,7 @@
         if (!latest) return "No launcher log records yet.";
         const level = typeof latest.level === "string" ? latest.level : "info";
         const event = typeof latest.event === "string" ? latest.event : "unknown event";
-        const source = typeof latest.scriptId === "string" ? latest.scriptId : "dikciz";
+        const source = typeof latest.scriptId === "string" ? latest.scriptId : "frecency";
         return `Latest ${level}: ${event} (${source})`;
     };
 
@@ -19,10 +19,10 @@
         try {
             // Placed widgets may not fire arbitrary activity intents;
             // launch the Settings app through the catalogue instead.
-            const catalogue = await window.dikciz.command("appCatalogue", {query: SETTINGS_PACKAGE});
+            const catalogue = await window.frecency.command("appCatalogue", {query: SETTINGS_PACKAGE});
             const settings = (catalogue.apps || []).find(app => app.packageName === SETTINGS_PACKAGE);
             if (!settings) throw new Error("Settings app not found");
-            await window.dikciz.command("appAction", {action: "launch", component: settings.component});
+            await window.frecency.command("appAction", {action: "launch", component: settings.component});
             status.textContent = STATUS_OPENED;
         } catch (error) {
             status.textContent = `Settings failed: ${error.message}`;
@@ -31,7 +31,7 @@
 
     document.getElementById("logs").addEventListener("click", async () => {
         try {
-            const result = await window.dikciz.command(COMMAND_SCRIPT_LOGS);
+            const result = await window.frecency.command(COMMAND_SCRIPT_LOGS);
             log.textContent = latestLogMessage(result.records);
         } catch (error) {
             log.textContent = `Log query failed: ${error.message}`;

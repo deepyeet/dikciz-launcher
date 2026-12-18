@@ -18,7 +18,7 @@ internal object DikcizLifecycleCommands {
 
     val DEFINITIONS: List<DikcizNativeCommands.Definition> = listOf(
         DikcizNativeCommands.Definition(
-            DikcizLifecycle.TYPE_STATUS, "dikciz_lifecycle_status",
+            DikcizLifecycle.TYPE_STATUS, "frecency_lifecycle_status",
             "Lifecycle health: listener state, watchdog last check/" +
                 "restarts/degraded, config/journal state and token " +
                 "expiry counts. Needs lifecycle.read or explicit grant.",
@@ -26,7 +26,7 @@ internal object DikcizLifecycleCommands {
         ),
         DikcizNativeCommands.Definition(
             DikcizLifecycle.TYPE_TOKEN_LIFECYCLE,
-            "dikciz_token_lifecycle",
+            "frecency_token_lifecycle",
             "Token lifecycle completion. action=status lists visible " +
                 "tokens (owner: all; scoped: self and descendants) with " +
                 "expiry state, days to expiry, credential age, rotation " +
@@ -53,7 +53,7 @@ internal object DikcizLifecycleCommands {
             readOnly = false,
         ),
         DikcizNativeCommands.Definition(
-            DikcizLifecycle.TYPE_LISTENER_HEAL, "dikciz_listener_heal",
+            DikcizLifecycle.TYPE_LISTENER_HEAL, "frecency_listener_heal",
             "Manually rebind both control listeners to the configured " +
                 "address/ports (never widening the bind, auth interlock " +
                 "unchanged) and return listener health. The watchdog " +

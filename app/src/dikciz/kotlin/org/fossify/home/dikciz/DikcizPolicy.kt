@@ -2013,7 +2013,7 @@ internal object DikcizPolicy {
 
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(
-            TYPE_GET, "dikciz_policy_get",
+            TYPE_GET, "frecency_policy_get",
             "Read the owner policy document (restrict-only rules), its " +
                 "revision, degraded state and pending confirmations. " +
                 "Owner only; policy state is private and excluded from " +
@@ -2021,10 +2021,10 @@ internal object DikcizPolicy {
             emptyMap(),
         ),
         DikcizNativeCommands.Definition(
-            TYPE_UPDATE, "dikciz_policy_update",
+            TYPE_UPDATE, "frecency_policy_update",
             "Replace the owner policy document under compare-and-swap: " +
                 "expectedRevision must match the current revision from " +
-                "dikciz_policy_get. Rules only ever restrict existing " +
+                "frecency_policy_get. Rules only ever restrict existing " +
                 "grants; they cannot grant or widen access. Owner only; " +
                 "emergencyDisabled is sensitive admin (owner token allowed).",
             mapOf(
@@ -2042,7 +2042,7 @@ internal object DikcizPolicy {
             readOnly = false,
         ),
         DikcizNativeCommands.Definition(
-            TYPE_VALIDATE, "dikciz_policy_validate",
+            TYPE_VALIDATE, "frecency_policy_validate",
             "Validate a candidate policy document without storing it: " +
                 "errors, warnings (including automation-action twins a " +
                 "command rule does not cover) and the revision it would " +
@@ -2053,7 +2053,7 @@ internal object DikcizPolicy {
             required = setOf("document"),
         ),
         DikcizNativeCommands.Definition(
-            TYPE_SIMULATE, "dikciz_policy_simulate",
+            TYPE_SIMULATE, "frecency_policy_simulate",
             "Dry-run/explain a policy decision for a command type or " +
                 "automation action, optionally as another actor kind with " +
                 "hypothetical context overrides or a hypothetical " +
@@ -2089,7 +2089,7 @@ internal object DikcizPolicy {
             ),
         ),
         DikcizNativeCommands.Definition(
-            TYPE_CONFIRM, "dikciz_policy_confirm",
+            TYPE_CONFIRM, "frecency_policy_confirm",
             "Approve or deny a pending policy owner-confirmation. " +
                 "Phone UI only; approvals are single-use, bound to the " +
                 "exact actor and canonical arguments, and expire in " +

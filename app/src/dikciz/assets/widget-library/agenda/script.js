@@ -10,7 +10,7 @@
         const key = canUp + "/" + canDown;
         if (key === declared) return;
         declared = key;
-        dikciz.command("scrollRegion", {
+        frecency.command("scrollRegion", {
             axis: "vertical", canScrollUp: canUp, canScrollDown: canDown,
         }).catch(() => { declared = ""; });
     }
@@ -41,7 +41,7 @@
     }
     async function refresh() {
         try {
-            const result = await dikciz.command("dataProjection",
+            const result = await frecency.command("dataProjection",
                 {kind: "agenda", limit: 20, hours: 72});
             if (result.state === "unavailable") {
                 if (result.reason === "permission_required") {

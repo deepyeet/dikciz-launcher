@@ -9,7 +9,7 @@
     }
     async function refresh() {
         try {
-            const item = await dikciz.command("dataProjection", {kind: "device"});
+            const item = await frecency.command("dataProjection", {kind: "device"});
             const percent = item.batteryPercent;
             byId("big").textContent = percent == null ? "—" : percent + "%";
             byId("bolt").hidden = !item.charging;

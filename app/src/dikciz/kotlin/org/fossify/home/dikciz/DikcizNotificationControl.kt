@@ -62,7 +62,7 @@ internal class DikcizNotificationControl(private val context: Context) {
         const val ACTION_DISMISS = "dismiss"
         private const val MAXIMUM_SNOOZE = 604_800_000
         val DEFINITIONS = listOf(DikcizNativeCommands.Definition(
-            TYPE, "dikciz_notification_manage",
+            TYPE, "frecency_notification_manage",
             "Dismiss or snooze an active notification, or submit a free-form inline reply (messaging: the reply is sent as the owner) through a short-lived bound action token from notificationsList.actions. Dismiss/snooze require the app to be action-allowed and reply requires it to be reply-allowed in the private per-app notification policy, plus the phone-only second gate; Android listener access alone is not sufficient. Submission does not confirm remote delivery.",
             mapOf(
                 KEY_ACTION to text("dismiss, snooze or reply.", 16).put("enum", org.json.JSONArray(listOf(ACTION_DISMISS, ACTION_SNOOZE, ACTION_REPLY))),

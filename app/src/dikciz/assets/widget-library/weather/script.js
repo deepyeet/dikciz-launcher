@@ -121,7 +121,7 @@
             return;
         }
         try {
-            const result = await dikciz.command("dataProjection",
+            const result = await frecency.command("dataProjection",
                 {kind: "weather", city, units});
             if (result.state === "unavailable") {
                 if (result.reason === "city_not_found") {
@@ -168,7 +168,7 @@
     document.addEventListener("visibilitychange", () => {
         if (!document.hidden) refresh();
     });
-    window.addEventListener("dikciz-ready", refresh);
+    window.addEventListener("frecency-ready", refresh);
     refresh();
     setInterval(refresh, 30 * 60000);
 })();

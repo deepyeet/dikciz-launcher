@@ -577,7 +577,7 @@ internal object DikcizOperations {
     private fun text(maximum: Int) = JSONObject().put("type", "string").put("maxLength", maximum)
     private fun integer(minimum: Int, maximum: Int) = JSONObject().put("type", "integer").put("minimum", minimum).put("maximum", maximum)
     val DEFINITIONS = listOf(
-        DikcizNativeCommands.Definition(TYPE_READ, "dikciz_activity_read",
+        DikcizNativeCommands.Definition(TYPE_READ, "frecency_activity_read",
             "Read persistent command metadata without arguments or payloads, joined with audit fields " +
                 "(argumentsDigest, digestEpoch, authorizedBy, parentActivityId, seq/prevHash/rowHash, auditKind) " +
                 "when available. Filters: actor, outcome, command, since/until epoch milliseconds, mutatingOnly. " +
@@ -595,9 +595,9 @@ internal object DikcizOperations {
                 "mutatingOnly" to JSONObject().put("type", "boolean").put("default", false),
                 "verifyChain" to JSONObject().put("type", "boolean").put("default", false),
             )),
-        DikcizNativeCommands.Definition(TYPE_RESOURCES, "dikciz_resource_usage",
+        DikcizNativeCommands.Definition(TYPE_RESOURCES, "frecency_resource_usage",
             "Read measured process CPU/RAM/storage, UID network counters and command executor CPU grouped by actor. Explicitly excludes unmeasurable per-widget battery and WebView CPU attribution. Requires the matching explicit operation grant for scoped remote clients.", emptyMap()),
-        DikcizNativeCommands.Definition(TYPE_CONTROL, "dikciz_resource_control",
+        DikcizNativeCommands.Definition(TYPE_CONTROL, "frecency_resource_control",
             "Stop one resource: target script/widget disables future configuration work. Supply target and id, plus pageId for widgets. Legacy scriptId is accepted alone. target activation is the explicit owner-only activation action: units lists exact inactive unit keys (script:<id>, widget:<id> from automationStatus.inactiveUnitDetails) to pin; expectedHashes maps each unit key to the currentHash reviewed and refuses the whole request if a unit changed since review; scoped tokens and placed content can never activate, and saving configuration never pins. Requires the matching explicit operation grant for scoped remote clients.",
             mapOf("scriptId" to text(MAXIMUM_ACTOR), "id" to text(MAXIMUM_UNIT_KEY), "pageId" to text(MAXIMUM_ACTOR),
                 "units" to JSONObject().put("type", "array").put("minItems", 1).put("maxItems", MAXIMUM_ACTIVATION_UNITS)
@@ -606,7 +606,7 @@ internal object DikcizOperations {
                     .put("additionalProperties", text(MAXIMUM_UNIT_HASH)),
                 "target" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("script", "widget", "imageStream", "speechStream", "activation")))),
             readOnly = false),
-        DikcizNativeCommands.Definition(TYPE_CANCEL, "dikciz_activity_cancel",
+        DikcizNativeCommands.Definition(TYPE_CANCEL, "frecency_activity_cancel",
             "Request best-effort thread interruption of one running activity. Does not roll back completed effects or prove Android stopped work. Poll activityRead. Requires the matching explicit operation grant for scoped remote clients.",
             mapOf("activityId" to text(36)), setOf("activityId"), readOnly = false),
     )

@@ -531,7 +531,7 @@ internal object DikcizDataSurface {
     }
 
     /**
-     * True for `/sdcard/Dikciz` and descendants (and the
+     * True for `/sdcard/Frecency` (and legacy `/sdcard/Dikciz`) and descendants (and the
      * `/storage/emulated/0/Dikciz` spelling), case-insensitively:
      * the config tree holds scripts, policies and the assistant
      * library and is refused by construction (design §9.3 B11).
@@ -541,7 +541,11 @@ internal object DikcizDataSurface {
         return lower == "/sdcard/dikciz" ||
             lower.startsWith("/sdcard/dikciz/") ||
             lower == "/storage/emulated/0/dikciz" ||
-            lower.startsWith("/storage/emulated/0/dikciz/")
+            lower.startsWith("/storage/emulated/0/dikciz/") ||
+            lower == "/sdcard/frecency" ||
+            lower.startsWith("/sdcard/frecency/") ||
+            lower == "/storage/emulated/0/frecency" ||
+            lower.startsWith("/storage/emulated/0/frecency/")
     }
 
 

@@ -43,7 +43,7 @@
                 button.addEventListener("click", async () => {
                     button.disabled = true;
                     try {
-                        await dikciz.command("appAction",
+                        await frecency.command("appAction",
                             {action: "launch", component: item.component});
                         byId("status").textContent = "";
                     } catch (error) {
@@ -52,7 +52,7 @@
                         button.disabled = false;
                     }
                 });
-                dikciz.command("appIcon", {component: item.component, sizePixels: 96})
+                frecency.command("appIcon", {component: item.component, sizePixels: 96})
                     .then(iconResult => {
                         const image = document.createElement("img");
                         image.alt = "";
@@ -76,7 +76,7 @@
     new ResizeObserver(() => { if (items.length) render(); }).observe(card);
     async function refresh() {
         try {
-            const result = await dikciz.command("dataProjection",
+            const result = await frecency.command("dataProjection",
                 {kind: "frecency", limit: 24});
             items = Array.isArray(result.items) ? result.items : [];
             if (result.state === "unavailable" || !items.length) {

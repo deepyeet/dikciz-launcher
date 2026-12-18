@@ -146,117 +146,117 @@ internal object DikcizRemotePolicy {
         grant(PERMISSION_CONTACTS_WRITE, "Edit contacts", "Create, change or delete contact records. Does not grant contact reads."),
         grant(PERMISSION_CALENDAR_READ, "Read calendars", "Read calendars, agenda entries and reminders."),
         grant(PERMISSION_CALENDAR_WRITE, "Edit calendars", "Create, change or delete calendar records."),
-        grant(PERMISSION_SCREEN_CAPTURE, "Capture screenshots", "Read screenshots of the launcher and other visible apps.", "dikciz_screenshot", "dikciz_display_screenshot"),
-        grant(PERMISSION_UI_READ, "Read UI components", "Read visible launcher and Accessibility structures, text and semantic IDs.", "dikciz_snapshot", "dikciz_ui_dump", "dikciz_accessibility_snapshot", "dikciz_find", "dikciz_wait_for"),
-        grant(UI_CONTROL, "Read and control other apps", "Broad UI authority, including actions such as messaging inside other apps. Does not permit changing Frecency itself.", "dikciz_snapshot", "dikciz_ui_dump", "dikciz_accessibility_snapshot", "dikciz_find", "dikciz_wait_for", "dikciz_accessibility_action"),
-        grant(PERMISSION_APPS_READ, "Read installed apps", "Read launchable apps, icons and package metadata.", "dikciz_app_catalogue", "dikciz_app_icon", "dikciz_package_info"),
-        grant(PERMISSION_APPS_LAUNCH, "Open apps", "Read app metadata, open apps and show their Android app-info screen.", "dikciz_app_catalogue", "dikciz_app_icon", "dikciz_package_info", "dikciz_launch_app"),
-        grant(PERMISSION_DEVICE_READ, "Read device measurements", "Read battery, memory/storage and device state.", "dikciz_device_state"),
-        grant(PERMISSION_NOTIFICATIONS_READ, "Read notifications", "Read notification contents and action metadata.", "dikciz_notifications_list"),
-        grant(PERMISSION_NOTIFICATIONS_CONTROL, "Act on notifications", "Read notifications, dismiss, snooze and send inline replies, which can send messages.", "dikciz_notifications_list", "dikciz_notification_manage"),
-        grant(PERMISSION_FILES_READ, "Read files", "Read and search all files Frecency can access, excluding protected credentials.", "dikciz_file_list", "dikciz_file_read"),
-        grant(PERMISSION_LOGS_READ, "Read script logs", "Read the sanitized script-log snapshot, which may contain script data.", "dikciz_script_logs"),
-        grant(PERMISSION_EVENTS_READ, "Read legacy automation events", "Read dispatched event history and live launcher broadcasts from the legacy grant epoch, including payloads from every permitted Android source. Does not include T2 change-feed types (configChanged, appLaunched, agentCardPosted, agentCardAction) live or in the journal; those need events.read.v2. Holding both epochs reads the full journal.", "dikciz_event_journal_status", "dikciz_event_journal_read"),
+        grant(PERMISSION_SCREEN_CAPTURE, "Capture screenshots", "Read screenshots of the launcher and other visible apps.", "frecency_screenshot", "frecency_display_screenshot"),
+        grant(PERMISSION_UI_READ, "Read UI components", "Read visible launcher and Accessibility structures, text and semantic IDs.", "frecency_snapshot", "frecency_ui_dump", "frecency_accessibility_snapshot", "frecency_find", "frecency_wait_for"),
+        grant(UI_CONTROL, "Read and control other apps", "Broad UI authority, including actions such as messaging inside other apps. Does not permit changing Frecency itself.", "frecency_snapshot", "frecency_ui_dump", "frecency_accessibility_snapshot", "frecency_find", "frecency_wait_for", "frecency_accessibility_action"),
+        grant(PERMISSION_APPS_READ, "Read installed apps", "Read launchable apps, icons and package metadata.", "frecency_app_catalogue", "frecency_app_icon", "frecency_package_info"),
+        grant(PERMISSION_APPS_LAUNCH, "Open apps", "Read app metadata, open apps and show their Android app-info screen.", "frecency_app_catalogue", "frecency_app_icon", "frecency_package_info", "frecency_launch_app"),
+        grant(PERMISSION_DEVICE_READ, "Read device measurements", "Read battery, memory/storage and device state.", "frecency_device_state"),
+        grant(PERMISSION_NOTIFICATIONS_READ, "Read notifications", "Read notification contents and action metadata.", "frecency_notifications_list"),
+        grant(PERMISSION_NOTIFICATIONS_CONTROL, "Act on notifications", "Read notifications, dismiss, snooze and send inline replies, which can send messages.", "frecency_notifications_list", "frecency_notification_manage"),
+        grant(PERMISSION_FILES_READ, "Read files", "Read and search all files Frecency can access, excluding protected credentials.", "frecency_file_list", "frecency_file_read"),
+        grant(PERMISSION_LOGS_READ, "Read script logs", "Read the sanitized script-log snapshot, which may contain script data.", "frecency_script_logs"),
+        grant(PERMISSION_EVENTS_READ, "Read legacy automation events", "Read dispatched event history and live launcher broadcasts from the legacy grant epoch, including payloads from every permitted Android source. Does not include T2 change-feed types (configChanged, appLaunched, agentCardPosted, agentCardAction) live or in the journal; those need events.read.v2. Holding both epochs reads the full journal.", "frecency_event_journal_status", "frecency_event_journal_read"),
         grant(SEARCH_READ, "Read owner search collections", "Read explicitly indexed owner text in every custom search collection."),
-        grant(PERMISSION_SEARCH_WRITE, "Edit owner search collections", "Upsert, remove or clear custom indexes. Built-in documentation and tools remain protected.", "dikciz_search_index"),
+        grant(PERMISSION_SEARCH_WRITE, "Edit owner search collections", "Upsert, remove or clear custom indexes. Built-in documentation and tools remain protected.", "frecency_search_index"),
         grant(PERMISSION_LAUNCHER_READ, "Read launcher structure", "Read the page map, individual widgets, the launcher catalogue (widget packages, themes, fonts, wallpapers), the Android provider-widget catalogue and the app catalogue, and dry-run validate a configuration document. Does not read the full configuration document, screenshots or the semantic UI tree.",
-            "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue", "dikciz_app_catalogue", "dikciz_config_validate"),
+            "frecency_home_get", "frecency_widget_get", "frecency_launcher_catalogue", "frecency_provider_catalogue", "frecency_app_catalogue", "frecency_config_validate"),
         grant(PERMISSION_LAUNCHER_EDIT, "Edit launcher structure", "Everything launcher.read permits, plus page management (create, delete, rename, move, lock, set home), widget management (delete, patch, save HTML widgets to the library), adding/moving/resizing widgets, grid changes, page selection, theme application and provider-widget add/reconfigure. Provider add may ask the phone owner to approve binding or configuration. Does not permit configuration replace/seed/reset, tap or other UI injection, shell, app uninstall or other app actions, restart or safe-mode entry; those need their own explicit grants.",
-            "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue", "dikciz_app_catalogue", "dikciz_config_validate",
-            "dikciz_page_manage", "dikciz_widget_manage", "dikciz_theme_apply", "dikciz_provider_manage",
-            "dikciz_add_widget", "dikciz_grid_set", "dikciz_widget_move", "dikciz_widget_resize", "dikciz_select_page"),
-        grant(PERMISSION_LAUNCHER_READ_V2, "Read launcher structure and chrome", "Everything launcher.read permits, plus reading the native chrome configuration (dock mode and count, page-indicator mode, chrome shortcuts) with dikciz_chrome_get. The chrome read returns configuration only, never the dock app list or usage data. launcher.read itself is unchanged and does not include the chrome read.",
-            "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue", "dikciz_app_catalogue", "dikciz_config_validate", "dikciz_chrome_get"),
-        grant(PERMISSION_LAUNCHER_EDIT_V2, "Edit launcher structure and chrome", "Everything launcher.edit permits, plus reading and setting the native chrome configuration (dock mode and count, page-indicator mode, chrome shortcuts) with dikciz_chrome_get and dikciz_chrome_set. launcher.edit itself is unchanged and does not include chrome access; those need this bundle or the explicit command.chromeGet and command.chromeSet grants.",
-            "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue", "dikciz_app_catalogue", "dikciz_config_validate",
-            "dikciz_page_manage", "dikciz_widget_manage", "dikciz_theme_apply", "dikciz_provider_manage",
-            "dikciz_add_widget", "dikciz_grid_set", "dikciz_widget_move", "dikciz_widget_resize", "dikciz_select_page",
-            "dikciz_chrome_get", "dikciz_chrome_set"),
-        grant(PERMISSION_LAUNCHER_EDIT_V3, "Edit launcher structure with atomic layout batches", "Everything launcher.edit.v2 permits, plus atomic layout batches with dikciz_layout_apply (mandatory revision CAS, dry-run diff, undo journal). Each batch operation is re-checked against its own command grant at execution, so this bundle is the documented superset that makes batches usable. launcher.edit and launcher.edit.v2 are unchanged and do not include layout batches.",
-            "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue", "dikciz_app_catalogue", "dikciz_config_validate",
-            "dikciz_page_manage", "dikciz_widget_manage", "dikciz_theme_apply", "dikciz_provider_manage",
-            "dikciz_add_widget", "dikciz_grid_set", "dikciz_widget_move", "dikciz_widget_resize", "dikciz_select_page",
-            "dikciz_chrome_get", "dikciz_chrome_set", "dikciz_layout_apply"),
-        grant(PERMISSION_APPS_READ_V2, "Read installed apps and intent catalogue", "Everything apps.read permits, plus the read-only intent catalogue of exported activities, deep links and shortcuts with dikciz_intent_catalogue. The catalogue is discovery data only; launching arbitrary exported activities is not granted. apps.read itself is unchanged.",
-            "dikciz_app_catalogue", "dikciz_app_icon", "dikciz_package_info", "dikciz_intent_catalogue"),
+            "frecency_home_get", "frecency_widget_get", "frecency_launcher_catalogue", "frecency_provider_catalogue", "frecency_app_catalogue", "frecency_config_validate",
+            "frecency_page_manage", "frecency_widget_manage", "frecency_theme_apply", "frecency_provider_manage",
+            "frecency_add_widget", "frecency_grid_set", "frecency_widget_move", "frecency_widget_resize", "frecency_select_page"),
+        grant(PERMISSION_LAUNCHER_READ_V2, "Read launcher structure and chrome", "Everything launcher.read permits, plus reading the native chrome configuration (dock mode and count, page-indicator mode, chrome shortcuts) with frecency_chrome_get. The chrome read returns configuration only, never the dock app list or usage data. launcher.read itself is unchanged and does not include the chrome read.",
+            "frecency_home_get", "frecency_widget_get", "frecency_launcher_catalogue", "frecency_provider_catalogue", "frecency_app_catalogue", "frecency_config_validate", "frecency_chrome_get"),
+        grant(PERMISSION_LAUNCHER_EDIT_V2, "Edit launcher structure and chrome", "Everything launcher.edit permits, plus reading and setting the native chrome configuration (dock mode and count, page-indicator mode, chrome shortcuts) with frecency_chrome_get and frecency_chrome_set. launcher.edit itself is unchanged and does not include chrome access; those need this bundle or the explicit command.chromeGet and command.chromeSet grants.",
+            "frecency_home_get", "frecency_widget_get", "frecency_launcher_catalogue", "frecency_provider_catalogue", "frecency_app_catalogue", "frecency_config_validate",
+            "frecency_page_manage", "frecency_widget_manage", "frecency_theme_apply", "frecency_provider_manage",
+            "frecency_add_widget", "frecency_grid_set", "frecency_widget_move", "frecency_widget_resize", "frecency_select_page",
+            "frecency_chrome_get", "frecency_chrome_set"),
+        grant(PERMISSION_LAUNCHER_EDIT_V3, "Edit launcher structure with atomic layout batches", "Everything launcher.edit.v2 permits, plus atomic layout batches with frecency_layout_apply (mandatory revision CAS, dry-run diff, undo journal). Each batch operation is re-checked against its own command grant at execution, so this bundle is the documented superset that makes batches usable. launcher.edit and launcher.edit.v2 are unchanged and do not include layout batches.",
+            "frecency_home_get", "frecency_widget_get", "frecency_launcher_catalogue", "frecency_provider_catalogue", "frecency_app_catalogue", "frecency_config_validate",
+            "frecency_page_manage", "frecency_widget_manage", "frecency_theme_apply", "frecency_provider_manage",
+            "frecency_add_widget", "frecency_grid_set", "frecency_widget_move", "frecency_widget_resize", "frecency_select_page",
+            "frecency_chrome_get", "frecency_chrome_set", "frecency_layout_apply"),
+        grant(PERMISSION_APPS_READ_V2, "Read installed apps and intent catalogue", "Everything apps.read permits, plus the read-only intent catalogue of exported activities, deep links and shortcuts with frecency_intent_catalogue. The catalogue is discovery data only; launching arbitrary exported activities is not granted. apps.read itself is unchanged.",
+            "frecency_app_catalogue", "frecency_app_icon", "frecency_package_info", "frecency_intent_catalogue"),
         grant(PERMISSION_EVENTS_READ_V2, "Read the change feed", "Read the durable change feed through named consumers: journal status, journal read, consumer read, ack, list and forget, restricted to journal-always metadata event types (configChanged, packageChanged, appLaunched, agentCardPosted, agentCardAction). Payloads carry revisions, counts, package names and card ids only, never config or card content. events.read is the legacy epoch and never receives the new feed types; holding both epochs reads the full journal. Consumers are actor-namespaced.",
-            "dikciz_event_journal_status", "dikciz_event_journal_read", "dikciz_event_consumer_read",
-            "dikciz_event_consumer_ack", "dikciz_event_consumers_list", "dikciz_event_consumer_forget"),
-        grant(PERMISSION_AGENT_CARDS_POST, "Post proactive agent cards", "Post, list and manage your own structured home cards with dikciz_agent_card_post, dikciz_agent_cards_list and dikciz_agent_card_manage. Cards are bounded plain-text data with allowlisted actions, subject to owner quiet-hours, priority, expiry and anti-spam policy. Other actors cards and the card policy are not included.",
-            "dikciz_agent_card_post", "dikciz_agent_cards_list", "dikciz_agent_card_manage"),
-        grant(PERMISSION_LAUNCHER_READ_V3, "Read launcher structure, chrome and frecency config", "Everything launcher.read.v2 permits, plus reading the frecency configuration (weights, half-life, window, pins, boosts, exclusions and the hidden-app list) with dikciz_frecency_get. Hidden-app existence is sensitive: launcher.read and launcher.read.v2 do not include it.",
-            "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue", "dikciz_app_catalogue", "dikciz_config_validate", "dikciz_chrome_get", "dikciz_frecency_get"),
-        grant(PERMISSION_LAUNCHER_EDIT_V4, "Edit launcher structure, chrome, layout batches and frecency", "Everything launcher.edit.v3 permits, plus reading and updating the frecency configuration (weights, half-life, window, pins, boosts, exclusions and the hidden-app list) with dikciz_frecency_get and dikciz_frecency_update. launcher.edit, launcher.edit.v2 and launcher.edit.v3 are unchanged and do not include frecency access.",
-            "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue", "dikciz_app_catalogue", "dikciz_config_validate",
-            "dikciz_page_manage", "dikciz_widget_manage", "dikciz_theme_apply", "dikciz_provider_manage",
-            "dikciz_add_widget", "dikciz_grid_set", "dikciz_widget_move", "dikciz_widget_resize", "dikciz_select_page",
-            "dikciz_chrome_get", "dikciz_chrome_set", "dikciz_layout_apply",
-            "dikciz_frecency_get", "dikciz_frecency_update"),
-        grant(PERMISSION_APPS_READ_V3, "Read installed apps, intent catalogue, frecency explain and usage analytics", "Everything apps.read.v2 permits, plus per-app frecency score breakdowns with dikciz_frecency_explain, aggregate usage analytics with dikciz_usage_analytics, app catalogue sort=frecency, and catalogue/explain/analytics includeHidden. Usage-derived behaviour data and hidden-app existence are sensitive: apps.read and apps.read.v2 do not include them. Analytics are aggregates only; no raw usage events are returned.",
-            "dikciz_app_catalogue", "dikciz_app_icon", "dikciz_package_info", "dikciz_intent_catalogue",
-            "dikciz_frecency_explain", "dikciz_usage_analytics"),
+            "frecency_event_journal_status", "frecency_event_journal_read", "frecency_event_consumer_read",
+            "frecency_event_consumer_ack", "frecency_event_consumers_list", "frecency_event_consumer_forget"),
+        grant(PERMISSION_AGENT_CARDS_POST, "Post proactive agent cards", "Post, list and manage your own structured home cards with frecency_agent_card_post, frecency_agent_cards_list and frecency_agent_card_manage. Cards are bounded plain-text data with allowlisted actions, subject to owner quiet-hours, priority, expiry and anti-spam policy. Other actors cards and the card policy are not included.",
+            "frecency_agent_card_post", "frecency_agent_cards_list", "frecency_agent_card_manage"),
+        grant(PERMISSION_LAUNCHER_READ_V3, "Read launcher structure, chrome and frecency config", "Everything launcher.read.v2 permits, plus reading the frecency configuration (weights, half-life, window, pins, boosts, exclusions and the hidden-app list) with frecency_frecency_get. Hidden-app existence is sensitive: launcher.read and launcher.read.v2 do not include it.",
+            "frecency_home_get", "frecency_widget_get", "frecency_launcher_catalogue", "frecency_provider_catalogue", "frecency_app_catalogue", "frecency_config_validate", "frecency_chrome_get", "frecency_frecency_get"),
+        grant(PERMISSION_LAUNCHER_EDIT_V4, "Edit launcher structure, chrome, layout batches and frecency", "Everything launcher.edit.v3 permits, plus reading and updating the frecency configuration (weights, half-life, window, pins, boosts, exclusions and the hidden-app list) with frecency_frecency_get and frecency_frecency_update. launcher.edit, launcher.edit.v2 and launcher.edit.v3 are unchanged and do not include frecency access.",
+            "frecency_home_get", "frecency_widget_get", "frecency_launcher_catalogue", "frecency_provider_catalogue", "frecency_app_catalogue", "frecency_config_validate",
+            "frecency_page_manage", "frecency_widget_manage", "frecency_theme_apply", "frecency_provider_manage",
+            "frecency_add_widget", "frecency_grid_set", "frecency_widget_move", "frecency_widget_resize", "frecency_select_page",
+            "frecency_chrome_get", "frecency_chrome_set", "frecency_layout_apply",
+            "frecency_frecency_get", "frecency_frecency_update"),
+        grant(PERMISSION_APPS_READ_V3, "Read installed apps, intent catalogue, frecency explain and usage analytics", "Everything apps.read.v2 permits, plus per-app frecency score breakdowns with frecency_frecency_explain, aggregate usage analytics with frecency_usage_analytics, app catalogue sort=frecency, and catalogue/explain/analytics includeHidden. Usage-derived behaviour data and hidden-app existence are sensitive: apps.read and apps.read.v2 do not include them. Analytics are aggregates only; no raw usage events are returned.",
+            "frecency_app_catalogue", "frecency_app_icon", "frecency_package_info", "frecency_intent_catalogue",
+            "frecency_frecency_explain", "frecency_usage_analytics"),
         grant(PERMISSION_LAUNCHER_READ_V4, "Read launcher structure, chrome, frecency, gestures, search providers, profiles", "Everything launcher.read.v3 permits, plus reading gesture mappings, the search provider registry (provider kinds, order, privacy classes and custom action titles; file roots and the web template are redacted for bundle holders) and layout profiles. Search query/execute are not included.",
-            "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue", "dikciz_app_catalogue", "dikciz_config_validate", "dikciz_chrome_get", "dikciz_frecency_get",
-            "dikciz_gestures_get", "dikciz_search_providers_get", "dikciz_profiles_list"),
+            "frecency_home_get", "frecency_widget_get", "frecency_launcher_catalogue", "frecency_provider_catalogue", "frecency_app_catalogue", "frecency_config_validate", "frecency_chrome_get", "frecency_frecency_get",
+            "frecency_gestures_get", "frecency_search_providers_get", "frecency_profiles_list"),
         grant(PERMISSION_LAUNCHER_EDIT_V5, "Edit launcher structure, gestures, search providers, profiles", "Everything launcher.edit.v4 permits, plus reading and updating gesture mappings, the search provider registry and layout profiles (including switching). This bundle does not reach DND or search execution: authoring a toggleDnd gesture additionally needs explicit command.dndSet, and writing custom search actions, file roots or the web template additionally needs explicit command.searchProvidersUpdate plus command.searchProviderExecute. DND set and search query/execute are not included. launcher.edit through launcher.edit.v4 are unchanged.",
-            "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue", "dikciz_app_catalogue", "dikciz_config_validate",
-            "dikciz_page_manage", "dikciz_widget_manage", "dikciz_theme_apply", "dikciz_provider_manage",
-            "dikciz_add_widget", "dikciz_grid_set", "dikciz_widget_move", "dikciz_widget_resize", "dikciz_select_page",
-            "dikciz_chrome_get", "dikciz_chrome_set", "dikciz_layout_apply",
-            "dikciz_frecency_get", "dikciz_frecency_update",
-            "dikciz_gestures_get", "dikciz_gestures_update",
-            "dikciz_search_providers_get", "dikciz_search_providers_update",
-            "dikciz_profiles_list", "dikciz_profile_switch", "dikciz_profiles_update"),
-        grant(PERMISSION_DEVICE_READ_V2, "Read device measurements and Do Not Disturb state", "Everything device.read permits, plus reading the Do Not Disturb interruption filter and whether notification-policy access is granted, with dikciz_dnd_get. Setting DND is not included; it needs the explicit command.dndSet grant and owner-granted notification-policy access.",
-            "dikciz_device_state", "dikciz_dnd_get"),
+            "frecency_home_get", "frecency_widget_get", "frecency_launcher_catalogue", "frecency_provider_catalogue", "frecency_app_catalogue", "frecency_config_validate",
+            "frecency_page_manage", "frecency_widget_manage", "frecency_theme_apply", "frecency_provider_manage",
+            "frecency_add_widget", "frecency_grid_set", "frecency_widget_move", "frecency_widget_resize", "frecency_select_page",
+            "frecency_chrome_get", "frecency_chrome_set", "frecency_layout_apply",
+            "frecency_frecency_get", "frecency_frecency_update",
+            "frecency_gestures_get", "frecency_gestures_update",
+            "frecency_search_providers_get", "frecency_search_providers_update",
+            "frecency_profiles_list", "frecency_profile_switch", "frecency_profiles_update"),
+        grant(PERMISSION_DEVICE_READ_V2, "Read device measurements and Do Not Disturb state", "Everything device.read permits, plus reading the Do Not Disturb interruption filter and whether notification-policy access is granted, with frecency_dnd_get. Setting DND is not included; it needs the explicit command.dndSet grant and owner-granted notification-policy access.",
+            "frecency_device_state", "frecency_dnd_get"),
         grant(PERMISSION_EVENTS_READ_V3, "Read the change feed including profile changes", "Everything events.read.v2 permits, plus profileChanged journal-always metadata (profile id, actor and reason only). events.read and events.read.v2 never receive the T4 types; holding legacy plus v2 plus v3 reads the full journal.",
-            "dikciz_event_journal_status", "dikciz_event_journal_read", "dikciz_event_consumer_read",
-            "dikciz_event_consumer_ack", "dikciz_event_consumers_list", "dikciz_event_consumer_forget"),
-        grant(PERMISSION_APPS_READ_V4, "Read installed apps, intent catalogue, frecency, roles and app shortcuts", "Everything apps.read.v3 permits, plus role holder state with dikciz_roles_list and the launcher shortcut catalogue with dikciz_app_shortcuts (shortcut-host permission required; hidden apps excluded without hidden authority). Shortcut labels are app-supplied text. Launching or pinning shortcuts is not included. apps.read through apps.read.v3 are unchanged.",
-            "dikciz_app_catalogue", "dikciz_app_icon", "dikciz_package_info", "dikciz_intent_catalogue",
-            "dikciz_frecency_explain", "dikciz_usage_analytics",
-            "dikciz_roles_list", "dikciz_app_shortcuts"),
-        grant(PERMISSION_APPS_LAUNCH_V2, "Open apps and launch app shortcuts", "Everything apps.launch permits, plus launching one app shortcut with dikciz_shortcut_launch (shortcut-host permission required, hidden authority re-checked). Pinning shortcuts and requesting roles are not included. apps.launch itself is unchanged.",
-            "dikciz_app_catalogue", "dikciz_app_icon", "dikciz_package_info", "dikciz_launch_app",
-            "dikciz_shortcut_launch"),
-        grant(PERMISSION_FILES_READ_V2, "Read indexed file metadata", "Read file-index status and search the metadata-only file index with dikciz_search_query/dikciz_search_read collection=files (name, path, size, modified time; never contents). Roots are owner-enrolled on the phone. Owner search collections, raw file reads and index rebuild are not included; files.read and search.read are unchanged and do not include the index.", "dikciz_file_index_status", "dikciz_search_query", "dikciz_search_read"),
-        grant(PERMISSION_LIFECYCLE_READ, "Read lifecycle health", "Read listener/watchdog health with dikciz_lifecycle_status. Listener heal and token lifecycle need explicit command grants. No existing bundle gains lifecycle access.",
-            "dikciz_lifecycle_status"),
+            "frecency_event_journal_status", "frecency_event_journal_read", "frecency_event_consumer_read",
+            "frecency_event_consumer_ack", "frecency_event_consumers_list", "frecency_event_consumer_forget"),
+        grant(PERMISSION_APPS_READ_V4, "Read installed apps, intent catalogue, frecency, roles and app shortcuts", "Everything apps.read.v3 permits, plus role holder state with frecency_roles_list and the launcher shortcut catalogue with frecency_app_shortcuts (shortcut-host permission required; hidden apps excluded without hidden authority). Shortcut labels are app-supplied text. Launching or pinning shortcuts is not included. apps.read through apps.read.v3 are unchanged.",
+            "frecency_app_catalogue", "frecency_app_icon", "frecency_package_info", "frecency_intent_catalogue",
+            "frecency_frecency_explain", "frecency_usage_analytics",
+            "frecency_roles_list", "frecency_app_shortcuts"),
+        grant(PERMISSION_APPS_LAUNCH_V2, "Open apps and launch app shortcuts", "Everything apps.launch permits, plus launching one app shortcut with frecency_shortcut_launch (shortcut-host permission required, hidden authority re-checked). Pinning shortcuts and requesting roles are not included. apps.launch itself is unchanged.",
+            "frecency_app_catalogue", "frecency_app_icon", "frecency_package_info", "frecency_launch_app",
+            "frecency_shortcut_launch"),
+        grant(PERMISSION_FILES_READ_V2, "Read indexed file metadata", "Read file-index status and search the metadata-only file index with frecency_search_query/frecency_search_read collection=files (name, path, size, modified time; never contents). Roots are owner-enrolled on the phone. Owner search collections, raw file reads and index rebuild are not included; files.read and search.read are unchanged and do not include the index.", "frecency_file_index_status", "frecency_search_query", "frecency_search_read"),
+        grant(PERMISSION_LIFECYCLE_READ, "Read lifecycle health", "Read listener/watchdog health with frecency_lifecycle_status. Listener heal and token lifecycle need explicit command grants. No existing bundle gains lifecycle access.",
+            "frecency_lifecycle_status"),
         grant(PERMISSION_LAUNCHER_READ_V5, "Read launcher structure and settings", "Everything launcher.read.v4 permits, plus logging, limits, appearance (widgetDefault/background scopes) and control-ports reads. Appearance scope=themeFile is explicit-grant only and never bundle authority. launcher.read.v4 and earlier are unchanged.",
-            "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue",
-            "dikciz_app_catalogue", "dikciz_config_validate", "dikciz_chrome_get", "dikciz_frecency_get",
-            "dikciz_gestures_get", "dikciz_search_providers_get", "dikciz_profiles_list", "dikciz_context_modes_get",
-            "dikciz_logging_get", "dikciz_limits_get", "dikciz_appearance_get", "dikciz_control_ports_get"),
+            "frecency_home_get", "frecency_widget_get", "frecency_launcher_catalogue", "frecency_provider_catalogue",
+            "frecency_app_catalogue", "frecency_config_validate", "frecency_chrome_get", "frecency_frecency_get",
+            "frecency_gestures_get", "frecency_search_providers_get", "frecency_profiles_list", "frecency_context_modes_get",
+            "frecency_logging_get", "frecency_limits_get", "frecency_appearance_get", "frecency_control_ports_get"),
         grant(PERMISSION_LAUNCHER_EDIT_V6, "Edit launcher structure and settings", "Everything launcher.edit.v5 permits, plus the launcher.read.v5 settings reads and logging/appearance (widgetDefault/background) writes with hard caps. Limits set, script management, control-ports set, tsnet set and theme-file write are not included. launcher.edit.v5 and earlier are unchanged.",
-            "dikciz_home_get", "dikciz_widget_get", "dikciz_launcher_catalogue", "dikciz_provider_catalogue",
-            "dikciz_app_catalogue", "dikciz_config_validate", "dikciz_page_manage", "dikciz_widget_manage",
-            "dikciz_theme_apply", "dikciz_provider_manage", "dikciz_add_widget", "dikciz_grid_set",
-            "dikciz_widget_move", "dikciz_widget_resize", "dikciz_select_page", "dikciz_chrome_get",
-            "dikciz_chrome_set", "dikciz_layout_apply", "dikciz_frecency_get", "dikciz_frecency_update",
-            "dikciz_gestures_get", "dikciz_gestures_update", "dikciz_search_providers_get", "dikciz_search_providers_update",
-            "dikciz_profiles_list", "dikciz_profile_switch", "dikciz_profiles_update", "dikciz_logging_get", "dikciz_limits_get",
-            "dikciz_appearance_get", "dikciz_control_ports_get", "dikciz_logging_set", "dikciz_appearance_set"),
+            "frecency_home_get", "frecency_widget_get", "frecency_launcher_catalogue", "frecency_provider_catalogue",
+            "frecency_app_catalogue", "frecency_config_validate", "frecency_page_manage", "frecency_widget_manage",
+            "frecency_theme_apply", "frecency_provider_manage", "frecency_add_widget", "frecency_grid_set",
+            "frecency_widget_move", "frecency_widget_resize", "frecency_select_page", "frecency_chrome_get",
+            "frecency_chrome_set", "frecency_layout_apply", "frecency_frecency_get", "frecency_frecency_update",
+            "frecency_gestures_get", "frecency_gestures_update", "frecency_search_providers_get", "frecency_search_providers_update",
+            "frecency_profiles_list", "frecency_profile_switch", "frecency_profiles_update", "frecency_logging_get", "frecency_limits_get",
+            "frecency_appearance_get", "frecency_control_ports_get", "frecency_logging_set", "frecency_appearance_set"),
         grant(PERMISSION_DIAGNOSTICS_READ, "Read diagnostics", "Redacted launcher log tail, crash logs, tsnet status (never the auth URL), listener status and the diagnostics bundle. Existing logs.read/lifecycle.read holders gain nothing.",
-            "dikciz_launcher_logs_tail", "dikciz_crash_logs", "dikciz_tsnet_status",
-            "dikciz_listener_status", "dikciz_diagnostics_bundle"),
+            "frecency_launcher_logs_tail", "frecency_crash_logs", "frecency_tsnet_status",
+            "frecency_listener_status", "frecency_diagnostics_bundle"),
         grant(PERMISSION_LAUNCHER_SAFE_MODE, "Restart into safe mode", "Restart Frecency into safe mode only (restart with safeMode true). Does not permit a plain restart, leaving safe mode, or any other operation; a plain restart needs the explicit command.restart grant.",
-            "dikciz_restart"),
+            "frecency_restart"),
     )
     val GRANTS: List<Grant> by lazy { BASE_GRANTS + DikcizRemoteCapabilities.entries.map { it.grant() } }
     val PERMISSION_IDS: Set<String> by lazy { GRANTS.map { it.id }.toSet() }
     private const val MAXIMUM_PERMISSION_COUNT = 4096
     private val BASE_TOOLS = setOf(
-        "dikciz_device_info", "dikciz_control_status", "dikciz_native_data_status", "dikciz_remote_auth_status",
-        "dikciz_remote_access_info", "dikciz_search_query", "dikciz_search_read", "dikciz_search_collections",
+        "frecency_device_info", "frecency_control_status", "frecency_native_data_status", "frecency_remote_auth_status",
+        "frecency_remote_access_info", "frecency_search_query", "frecency_search_read", "frecency_search_collections",
     )
     private val CONTACT_RESOURCES = setOf("contacts", "phones", "emails", "rawContacts", "contactData")
     private val CALENDAR_RESOURCES = setOf("calendars", "calendarEvents", "calendarInstances", "calendarReminders")
     private val PROVIDER_WRITE_OPERATIONS = listOf("create", "update", "delete")
 
     val DEFINITIONS = listOf(
-        DikcizNativeCommands.Definition(TYPE_INFO, "dikciz_remote_access_info",
+        DikcizNativeCommands.Definition(TYPE_INFO, "frecency_remote_access_info",
             "Read the verified caller identity, effective grants, expiresAt and requestsPerMinute. Local owner bindings need no bearer token. Does not return credentials or verifiers.", emptyMap()),
-        DikcizNativeCommands.Definition(TYPE_TOKENS, "dikciz_remote_tokens",
+        DikcizNativeCommands.Definition(TYPE_TOKENS, "frecency_remote_tokens",
             "Remote access-token administration. Explicit command/action grants can delegate these operations. Creating/updating/rotating credentials can confer full owner authority. catalog lists finite permission grants. list returns metadata; create requires name and permissions and returns its generated token once. update requires id and optional name/permissions/enabled/expiry/rate rules; rotate requires id and returns a replacement token once, invalidating the previous secret immediately; revoke requires id. Optional expiresAt is epoch milliseconds (0 means none), requestsPerMinute is 0..10000 (0 means unlimited). Authentication must be enabled before creating tokens. Existing tokens, including disabled tokens, prevent disabling or clearing authentication. Local owner bindings, full-owner credentials and explicit remoteTokens operation grants can administer tokens.",
             mapOf(
                 KEY_ACTION to text(16).put("enum", JSONArray(listOf(ACTION_CATALOG, ACTION_LIST, ACTION_CREATE, ACTION_UPDATE, ACTION_REVOKE, ACTION_ROTATE))),
@@ -274,7 +274,7 @@ internal object DikcizRemotePolicy {
         val access = DikcizRemoteAccess("catalogue", "Grant definition", setOf(grant.id)) { true }
         val tools = if (grant.id.startsWith("command.")) grant.tools else
             DikcizMcpControlPlane.TOOL_COMMANDS.filter { (_, type) -> permits(access, type, null) }.keys
-        val expandedBaseline = if (grant.id == SEARCH_READ) setOf("dikciz_search_read", "dikciz_search_query") else emptySet()
+        val expandedBaseline = if (grant.id == SEARCH_READ) setOf("frecency_search_read", "frecency_search_query") else emptySet()
         JSONObject().put(KEY_ID, grant.id).put("title", grant.title).put("description", grant.description)
             .put("tools", JSONArray((tools - BASE_TOOLS + expandedBaseline).sorted()))
     }) }
@@ -377,7 +377,7 @@ internal object DikcizRemotePolicy {
             return PERMISSION_FILES_READ_V2 in access.permissions
         }
         val tool = DikcizMcpControlPlane.toolNameForCommand(type) ?: return false
-        if (tool == "dikciz_restart") {
+        if (tool == "frecency_restart") {
             // Safe-mode entry is its own explicit grant, separate from a
             // plain restart and never part of launcher.edit. A null request
             // is catalogue visibility: either grant may see the tool.
@@ -394,7 +394,7 @@ internal object DikcizRemotePolicy {
         // (apps.read/v2, launcher.read/v2/edit/v3) and sort-specific
         // explicit holders gain neither; only the new bundles, the
         // all-operations explicit grant, or frecency authority pass.
-        if (tool == "dikciz_app_catalogue" && request != null) {
+        if (tool == "frecency_app_catalogue" && request != null) {
             val sort = request.optString("sort", "label")
             val includeHidden = request.optBoolean("includeHidden")
             if (sort == "frecency" || includeHidden) {
@@ -410,27 +410,27 @@ internal object DikcizRemotePolicy {
                 return true
             }
         }
-        if (tool in setOf("dikciz_frecency_explain", "dikciz_usage_analytics") &&
+        if (tool in setOf("frecency_frecency_explain", "frecency_usage_analytics") &&
             request?.optBoolean("includeHidden") == true &&
             !maySeeHiddenRemote(access)
         ) return false
         if (DikcizRemoteCapabilities.permits(access, type, request)) return true
         val general = tool in BASE_TOOLS || BASE_GRANTS.any { it.id in access.permissions && tool in it.tools }
         return when (tool) {
-            "dikciz_content_query" -> resources(access, false).let { it.isNotEmpty() && (request == null || request.optString("resource") in it) }
-            "dikciz_content_write" -> resources(access, true).let { it.isNotEmpty() && (request == null || request.optString("resource") in it) }
-            "dikciz_content_batch" -> resources(access, true).let { allowed ->
+            "frecency_content_query" -> resources(access, false).let { it.isNotEmpty() && (request == null || request.optString("resource") in it) }
+            "frecency_content_write" -> resources(access, true).let { it.isNotEmpty() && (request == null || request.optString("resource") in it) }
+            "frecency_content_batch" -> resources(access, true).let { allowed ->
                 allowed.isNotEmpty() && (request == null || request.optJSONArray("operations")?.let { operations ->
                     (0 until operations.length()).all { operations.optJSONObject(it)?.optString("resource") in allowed }
                 } == true)
             }
-            "dikciz_accessibility_action" -> general && (request == null ||
+            "frecency_accessibility_action" -> general && (request == null ||
                 DikcizAccessibilityNodeAction.fromPersistedValue(request.optString(KEY_ACTION))?.usesClipboard != true)
-            "dikciz_app_action" -> (PERMISSION_APPS_LAUNCH in access.permissions ||
+            "frecency_app_action" -> (PERMISSION_APPS_LAUNCH in access.permissions ||
                 PERMISSION_APPS_LAUNCH_V2 in access.permissions) &&
                 (request == null || request.optString(KEY_ACTION) in APP_ACTIONS)
-            "dikciz_file_manage" -> PERMISSION_FILES_READ in access.permissions && (request == null || request.optString(KEY_ACTION) in FILE_ACTIONS)
-            "dikciz_search_query", "dikciz_search_read" -> request == null || request.optString("collection", DOCS_COLLECTION) in setOf(DOCS_COLLECTION, TOOLS_COLLECTION) || SEARCH_READ in access.permissions
+            "frecency_file_manage" -> PERMISSION_FILES_READ in access.permissions && (request == null || request.optString(KEY_ACTION) in FILE_ACTIONS)
+            "frecency_search_query", "frecency_search_read" -> request == null || request.optString("collection", DOCS_COLLECTION) in setOf(DOCS_COLLECTION, TOOLS_COLLECTION) || SEARCH_READ in access.permissions
             else -> general
         }
     }
@@ -449,13 +449,13 @@ internal object DikcizRemotePolicy {
         val tool = DikcizMcpControlPlane.toolNameForCommand(type)
         // Bundle special cases permitsSingle cannot see from tool lists.
         val special = when (tool) {
-            "dikciz_restart" ->
+            "frecency_restart" ->
                 if (request?.optBoolean("safeMode") == true &&
                     PERMISSION_LAUNCHER_SAFE_MODE in access.permissions
                 ) PERMISSION_LAUNCHER_SAFE_MODE else null
-            "dikciz_content_query" -> resourceBundle(access, request?.optString("resource"), false)
-            "dikciz_content_write" -> resourceBundle(access, request?.optString("resource"), true)
-            "dikciz_content_batch" -> {
+            "frecency_content_query" -> resourceBundle(access, request?.optString("resource"), false)
+            "frecency_content_write" -> resourceBundle(access, request?.optString("resource"), true)
+            "frecency_content_batch" -> {
                 val operations = request?.optJSONArray("operations")
                 val bundles = sortedSetOf<String>()
                 var complete = operations != null && operations.length() > 0
@@ -469,7 +469,7 @@ internal object DikcizRemotePolicy {
                 }
                 if (complete) bundles.joinToString("+") else null
             }
-            "dikciz_app_catalogue" -> when {
+            "frecency_app_catalogue" -> when {
                 (request?.optString("sort") == "frecency" ||
                     request?.optBoolean("includeHidden") == true) &&
                     PERMISSION_APPS_READ_V4 in access.permissions ->
@@ -486,16 +486,16 @@ internal object DikcizRemotePolicy {
                     PERMISSION_LAUNCHER_EDIT_V4
                 else -> null
             }
-            "dikciz_app_action" -> when {
+            "frecency_app_action" -> when {
                 PERMISSION_APPS_LAUNCH_V2 in access.permissions ->
                     PERMISSION_APPS_LAUNCH_V2
                 PERMISSION_APPS_LAUNCH in access.permissions ->
                     PERMISSION_APPS_LAUNCH
                 else -> null
             }
-            "dikciz_file_manage" ->
+            "frecency_file_manage" ->
                 if (PERMISSION_FILES_READ in access.permissions) PERMISSION_FILES_READ else null
-            "dikciz_search_query", "dikciz_search_read" ->
+            "frecency_search_query", "frecency_search_read" ->
                 when {
                     request?.optString("collection") == "files" &&
                         PERMISSION_FILES_READ_V2 in access.permissions ->
@@ -558,17 +558,17 @@ internal object DikcizRemotePolicy {
             val explicit = DikcizRemoteCapabilities.permits(access, type, null)
             if (explicit) DikcizRemoteCapabilities.filterSchema(type, tool.getJSONObject("inputSchema"), access)
             if (!explicit) when (tool.getString(KEY_NAME)) {
-                "dikciz_content_query" -> properties.getJSONObject("resource").put("enum", JSONArray(resources(access, false).sorted()))
-                "dikciz_content_write" -> properties.getJSONObject("resource").put("enum", JSONArray(resources(access, true).sorted()))
-                "dikciz_content_batch" -> properties.getJSONObject("operations").getJSONObject("items")
+                "frecency_content_query" -> properties.getJSONObject("resource").put("enum", JSONArray(resources(access, false).sorted()))
+                "frecency_content_write" -> properties.getJSONObject("resource").put("enum", JSONArray(resources(access, true).sorted()))
+                "frecency_content_batch" -> properties.getJSONObject("operations").getJSONObject("items")
                     .getJSONObject("properties").getJSONObject("resource").put("enum", JSONArray(resources(access, true).sorted()))
-                "dikciz_accessibility_action" -> properties.getJSONObject(KEY_ACTION).put("enum", JSONArray(
+                "frecency_accessibility_action" -> properties.getJSONObject(KEY_ACTION).put("enum", JSONArray(
                     DikcizAccessibilityNodeAction.entries.filterNot { it.usesClipboard }.map { it.persistedValue },
                 ))
-                "dikciz_app_action" -> properties.getJSONObject(KEY_ACTION).put("enum", JSONArray(APP_ACTIONS.sorted()))
-                "dikciz_file_manage" -> properties.getJSONObject(KEY_ACTION).put("enum", JSONArray(FILE_ACTIONS.sorted()))
+                "frecency_app_action" -> properties.getJSONObject(KEY_ACTION).put("enum", JSONArray(APP_ACTIONS.sorted()))
+                "frecency_file_manage" -> properties.getJSONObject(KEY_ACTION).put("enum", JSONArray(FILE_ACTIONS.sorted()))
             }
-            if (tool.getString(KEY_NAME) == "dikciz_app_catalogue") {
+            if (tool.getString(KEY_NAME) == "frecency_app_catalogue") {
                 // Scoped schema must not advertise variants the token
                 // cannot use: frecency sort and includeHidden are T3
                 // widenings existing holders do not gain (G1).
@@ -590,14 +590,14 @@ internal object DikcizRemotePolicy {
                 if (!maySeeHiddenRemote(access)) properties.remove("includeHidden")
             }
             val name = tool.getString(KEY_NAME)
-            if (!explicit && name == "dikciz_file_manage") {
+            if (!explicit && name == "frecency_file_manage") {
                 tool.getJSONObject("annotations").put("readOnlyHint", true).put("destructiveHint", false)
                 tool.put("description", "Read file metadata or search accessible files. Only stat and search are permitted by this token. Protected credential paths remain inaccessible.")
             }
-            if (name == "dikciz_restart" && PERMISSION_LAUNCHER_SAFE_MODE in access.permissions &&
+            if (name == "frecency_restart" && PERMISSION_LAUNCHER_SAFE_MODE in access.permissions &&
                 !DikcizRemoteCapabilities.permits(access, type, JSONObject())
             ) {
-                tool.put("description", "Restart Frecency into safe mode. This token permits safeMode true only; a plain restart is denied. Reconnect and verify safeMode through dikciz_control_status.")
+                tool.put("description", "Restart Frecency into safe mode. This token permits safeMode true only; a plain restart is denied. Reconnect and verify safeMode through frecency_control_status.")
             }
             visible.put(tool)
         }

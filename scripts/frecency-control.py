@@ -23,76 +23,21 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
-MAXIMUM_HARDWARE_TIMEOUT_MILLISECONDS = 300_000
-HARDWARE_COMMAND_TIMEOUTS = {
-    "imageStreamStart": ("startupTimeoutMilliseconds", 10000),
-    "imageStreamRead": ("waitMilliseconds", 0),
-    "speechStreamRead": ("waitMilliseconds", 0),
+MAXIMUM_LONG_RUNNING_TIMEOUT_MILLISECONDS = 300_000
+LONG_RUNNING_COMMAND_TIMEOUTS = {
     "eventConsumerRead": ("waitMilliseconds", 0),
-    "androidApiRead": ("timeoutMilliseconds", 30000),
-    "androidApiInvoke": ("timeoutMilliseconds", 30000),
-    "microphoneStreamStart": ("startupTimeoutMilliseconds", 30000),
-    "microphoneStreamRead": ("waitMilliseconds", 0),
-    "ussdRequest": ("timeoutMilliseconds", 30000),
-    "cameraVideoRecord": ("timeoutMilliseconds", 30000),
     "eventJournalRead": ("waitMilliseconds", 0),
     "shellSessionRead": ("waitMilliseconds", 0),
-    "speechLanguages": ("timeoutMilliseconds", 30000),
-    "speechModelDownload": ("timeoutMilliseconds", 30000),
-    "wifiScan": ("timeoutMilliseconds", 30000),
-    "bluetoothGatt": ("timeoutMilliseconds", 30000),
-    "bluetoothScan": ("durationMilliseconds", 5000),
-    "bluetoothExchange": ("timeoutMilliseconds", 30000),
-    "nfcRead": ("timeoutMilliseconds", 30000),
-    "nfcWrite": ("timeoutMilliseconds", 30000),
-    "nfcTransceive": ("timeoutMilliseconds", 30000),
-    "geocode": ("timeoutMilliseconds", 30000),
-    "gnssStatus": ("timeoutMilliseconds", 1000),
-    "speechSynthesize": ("timeoutMilliseconds", 30000),
-    "usbTransfer": ("timeoutMilliseconds", 30000),
-    "speechRecognize": ("timeoutMilliseconds", 30000),
-    "sensorReadings": ("timeoutMilliseconds", 1000),
-    "locationGet": ("timeoutMilliseconds", 10000),
-    "cameraCapture": ("timeoutMilliseconds", 30000),
-    "microphoneRecord": ("durationMilliseconds", 3000),
-    "speechSpeak": ("timeoutMilliseconds", 30000),
 }
-HARDWARE_MCP_COMMANDS = {
-    "dikciz_image_stream_start": "imageStreamStart",
-    "dikciz_image_stream_read": "imageStreamRead",
-    "dikciz_speech_stream_read": "speechStreamRead",
-    "dikciz_event_consumer_read": "eventConsumerRead",
-    "dikciz_android_api_read": "androidApiRead",
-    "dikciz_android_api_invoke": "androidApiInvoke",
-    "dikciz_microphone_stream_start": "microphoneStreamStart",
-    "dikciz_microphone_stream_read": "microphoneStreamRead",
-    "dikciz_ussd_request": "ussdRequest",
-    "dikciz_camera_video_record": "cameraVideoRecord",
-    "dikciz_event_journal_read": "eventJournalRead",
-    "dikciz_shell_session_read": "shellSessionRead",
-    "dikciz_speech_languages": "speechLanguages",
-    "dikciz_speech_model_download": "speechModelDownload",
-    "dikciz_wifi_scan": "wifiScan",
-    "dikciz_bluetooth_gatt": "bluetoothGatt",
-    "dikciz_bluetooth_scan": "bluetoothScan",
-    "dikciz_bluetooth_exchange": "bluetoothExchange",
-    "dikciz_nfc_read": "nfcRead",
-    "dikciz_nfc_write": "nfcWrite",
-    "dikciz_nfc_transceive": "nfcTransceive",
-    "dikciz_geocode": "geocode",
-    "dikciz_gnss_status": "gnssStatus",
-    "dikciz_speech_synthesize": "speechSynthesize",
-    "dikciz_usb_transfer": "usbTransfer",
-    "dikciz_speech_recognize": "speechRecognize",
-    "dikciz_sensor_readings": "sensorReadings",
-    "dikciz_location_get": "locationGet",
-    "dikciz_camera_capture": "cameraCapture",
-    "dikciz_microphone_record": "microphoneRecord",
-    "dikciz_speech_speak": "speechSpeak",
+LONG_RUNNING_MCP_COMMANDS = {
+    "frecency_event_consumer_read": "eventConsumerRead",
+    "frecency_event_journal_read": "eventJournalRead",
+    "frecency_shell_session_read": "shellSessionRead",
 }
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_EVENT_IDLE_TIMEOUT_SECONDS = 0.0
-DEFAULT_BEARER_TOKEN_ENV = "DIKCIZ_REMOTE_BEARER_TOKEN"
+DEFAULT_BEARER_TOKEN_ENV = "FRECENCY_REMOTE_BEARER_TOKEN"
+LEGACY_BEARER_TOKEN_ENV = "DIKCIZ_REMOTE_BEARER_TOKEN"
 DEFAULT_MCP_PORT = 19_002
 DEFAULT_TIMEOUT_SECONDS = 10.0
 DEFAULT_WEBSOCKET_PORT = 19_001
@@ -146,12 +91,12 @@ MILLISECONDS_PER_SECOND = 1000
 TYPE_SHELL = "shell"
 TYPE_SHELL_STREAM = "shellStream"
 TYPE_SHELL_STREAM_EVENT = "shellStreamEvent"
-TOOL_SHELL_STREAM = "dikciz_shell_stream"
+TOOL_SHELL_STREAM = "frecency_shell_stream"
 KEY_STREAM_EVENT = "event"
 KEY_STREAM_OUTPUT = "outputBase64"
 KEY_STREAM_COMPLETE = "complete"
 MAXIMUM_STREAM_EVENT_BYTES = 131_072
-TOOL_SHELL = "dikciz_shell"
+TOOL_SHELL = "frecency_shell"
 KEY_TIMEOUT_MILLISECONDS = "timeoutMilliseconds"
 HTTP_COMMAND_PATH = "/v1/automation"
 FILE_CHUNK_BYTES = 65_536
@@ -197,11 +142,11 @@ LOGGER = logging.getLogger(__name__)
 DEFAULT_LOG_PATH = Path(__file__).resolve().parents[1] / ".android-lab" / "dikciz-control.log"
 
 
-class DikcizControlError(RuntimeError):
+class FrecencyControlError(RuntimeError):
     """The local Dikciz control plane could not complete a client request."""
 
 
-class RemoteControlError(DikcizControlError):
+class RemoteControlError(FrecencyControlError):
     """Dikciz returned a structured rejected or failed command response."""
 
     def __init__(self, response: dict[str, Any]) -> None:
@@ -292,25 +237,25 @@ def parse_json_object(value: str) -> dict[str, Any]:
         try:
             raw = path.read_bytes()
         except OSError as exception:
-            raise DikcizControlError("could not read JSON arguments file") from exception
+            raise FrecencyControlError("could not read JSON arguments file") from exception
     else:
         raw = value.encode("utf-8")
     if not raw or len(raw) > MAXIMUM_FRAME_BYTES:
-        raise DikcizControlError("JSON arguments exceed the supported size")
+        raise FrecencyControlError("JSON arguments exceed the supported size")
     try:
         decoded = raw.decode("utf-8")
         parsed = json.loads(decoded)
     except (UnicodeDecodeError, json.JSONDecodeError) as exception:
-        raise DikcizControlError("JSON arguments must be a UTF-8 object") from exception
+        raise FrecencyControlError("JSON arguments must be a UTF-8 object") from exception
     if not isinstance(parsed, dict):
-        raise DikcizControlError("JSON arguments must be an object")
+        raise FrecencyControlError("JSON arguments must be an object")
     return parsed
 
 
 def reject_websocket_envelope_arguments(command_arguments: dict[str, Any]) -> None:
     if RESERVED_WEBSOCKET_ARGUMENT_KEYS.isdisjoint(command_arguments):
         return
-    raise DikcizControlError("JSON arguments cannot override WebSocket envelope fields")
+    raise FrecencyControlError("JSON arguments cannot override WebSocket envelope fields")
 
 
 def emit_json(value: Any, pretty: bool) -> None:
@@ -327,7 +272,7 @@ def receive_exact(connection: socket.socket, size: int) -> bytes:
     while remaining:
         chunk = connection.recv(remaining)
         if not chunk:
-            raise DikcizControlError("Dikciz closed the WebSocket early")
+            raise FrecencyControlError("Frecency closed the WebSocket early")
         chunks.append(chunk)
         remaining -= len(chunk)
     return b"".join(chunks)
@@ -335,10 +280,12 @@ def receive_exact(connection: socket.socket, size: int) -> bytes:
 
 def remote_authorization(arguments: argparse.Namespace) -> str | None:
     token = os.environ.get(arguments.bearer_token_env)
+    if token is None and arguments.bearer_token_env == DEFAULT_BEARER_TOKEN_ENV:
+        token = os.environ.get(LEGACY_BEARER_TOKEN_ENV)
     if token is None:
         return None
     if not token or "\r" in token or "\n" in token:
-        raise DikcizControlError("remote bearer token environment value is invalid")
+        raise FrecencyControlError("remote bearer token environment value is invalid")
     return f"Bearer {token}"
 
 
@@ -364,14 +311,14 @@ def perform_websocket_handshake(
     response = bytearray()
     while not response.endswith(HANDSHAKE_TERMINATOR):
         if len(response) >= HANDSHAKE_MAXIMUM_BYTES:
-            raise DikcizControlError("Dikciz WebSocket handshake is oversized")
+            raise FrecencyControlError("Dikciz WebSocket handshake is oversized")
         response.extend(receive_exact(connection, 1))
     try:
         lines = response.decode("ascii").split("\r\n")
     except UnicodeDecodeError as exception:
-        raise DikcizControlError("Dikciz WebSocket handshake is not ASCII") from exception
+        raise FrecencyControlError("Dikciz WebSocket handshake is not ASCII") from exception
     if lines[0] != "HTTP/1.1 101 Switching Protocols":
-        raise DikcizControlError("Dikciz did not accept the WebSocket upgrade")
+        raise FrecencyControlError("Dikciz did not accept the WebSocket upgrade")
     headers = {
         name.strip().lower(): header_value.strip()
         for line in lines[1:]
@@ -382,13 +329,13 @@ def perform_websocket_handshake(
         hashlib.sha1(f"{key}{WEBSOCKET_ACCEPT_GUID}".encode("ascii")).digest(),
     ).decode("ascii")
     if headers.get("sec-websocket-accept") != expected_accept:
-        raise DikcizControlError("Dikciz WebSocket returned an invalid accept key")
+        raise FrecencyControlError("Dikciz WebSocket returned an invalid accept key")
 
 
 def send_websocket_frame(connection: socket.socket, opcode: int, payload: bytes) -> None:
     payload_size = len(payload)
     if payload_size > MAXIMUM_FRAME_BYTES:
-        raise DikcizControlError("WebSocket request exceeds the supported size")
+        raise FrecencyControlError("WebSocket request exceeds the supported size")
     mask = secrets.token_bytes(4)
     header = bytearray((FRAME_FIN_BIT | opcode,))
     if payload_size <= 125:
@@ -408,14 +355,14 @@ def send_websocket_frame(connection: socket.socket, opcode: int, payload: bytes)
 def receive_websocket_frame(connection: socket.socket) -> tuple[int, bytes]:
     first_byte, second_byte = receive_exact(connection, 2)
     if first_byte & FRAME_FIN_BIT == 0 or second_byte & FRAME_MASK_BIT:
-        raise DikcizControlError("Dikciz sent an invalid WebSocket frame")
+        raise FrecencyControlError("Dikciz sent an invalid WebSocket frame")
     payload_size = second_byte & 0x7F
     if payload_size == 126:
         payload_size = struct.unpack("!H", receive_exact(connection, 2))[0]
     elif payload_size == 127:
         payload_size = struct.unpack("!Q", receive_exact(connection, 8))[0]
     if payload_size > MAXIMUM_FRAME_BYTES:
-        raise DikcizControlError("Dikciz sent an oversized WebSocket frame")
+        raise FrecencyControlError("Dikciz sent an oversized WebSocket frame")
     return first_byte & FRAME_OPCODE_MASK, receive_exact(connection, payload_size)
 
 
@@ -426,15 +373,15 @@ def receive_websocket_json(connection: socket.socket) -> dict[str, Any]:
             send_websocket_frame(connection, FRAME_OPCODE_PONG, payload)
             continue
         if opcode == FRAME_OPCODE_CLOSE:
-            raise DikcizControlError("Dikciz closed the WebSocket")
+            raise FrecencyControlError("Dikciz closed the WebSocket")
         if opcode != FRAME_OPCODE_TEXT:
-            raise DikcizControlError("Dikciz sent an unexpected WebSocket frame")
+            raise FrecencyControlError("Dikciz sent an unexpected WebSocket frame")
         try:
             response = json.loads(payload.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exception:
-            raise DikcizControlError("Dikciz WebSocket response is not JSON") from exception
+            raise FrecencyControlError("Dikciz WebSocket response is not JSON") from exception
         if not isinstance(response, dict):
-            raise DikcizControlError("Dikciz WebSocket response is not an object")
+            raise FrecencyControlError("Dikciz WebSocket response is not an object")
         return response
 
 
@@ -449,11 +396,11 @@ def command_response_timeout(
     fields: dict[str, Any],
 ) -> float:
     timeout = arguments.timeout_seconds
-    hardware = HARDWARE_COMMAND_TIMEOUTS.get(command_type)
+    hardware = LONG_RUNNING_COMMAND_TIMEOUTS.get(command_type)
     if hardware is not None:
         field, default = hardware
         milliseconds = fields.get(field, default)
-        if type(milliseconds) is int and 0 <= milliseconds <= MAXIMUM_HARDWARE_TIMEOUT_MILLISECONDS:
+        if type(milliseconds) is int and 0 <= milliseconds <= MAXIMUM_LONG_RUNNING_TIMEOUT_MILLISECONDS:
             return max(timeout, milliseconds / MILLISECONDS_PER_SECOND + SHELL_RESPONSE_MARGIN_SECONDS)
         return timeout
     if command_type != TYPE_SHELL:
@@ -476,9 +423,9 @@ def receive_websocket_response(
         if response.get(KEY_TYPE) == TYPE_EVENT:
             continue
         if response.get(KEY_REQUEST_ID) != request_id:
-            raise DikcizControlError("Dikciz WebSocket response has an unexpected request ID")
+            raise FrecencyControlError("Dikciz WebSocket response has an unexpected request ID")
         return response
-    raise DikcizControlError("Dikciz did not return a response in time")
+    raise FrecencyControlError("Dikciz did not return a response in time")
 
 
 def start_websocket_session(arguments: argparse.Namespace) -> socket.socket:
@@ -489,7 +436,7 @@ def start_websocket_session(arguments: argparse.Namespace) -> socket.socket:
         )
         connection.settimeout(arguments.timeout_seconds)
     except OSError as exception:
-        raise DikcizControlError("could not connect to the Dikciz WebSocket") from exception
+        raise FrecencyControlError("could not connect to the Dikciz WebSocket") from exception
     try:
         perform_websocket_handshake(
             connection,
@@ -510,7 +457,7 @@ def start_websocket_session(arguments: argparse.Namespace) -> socket.socket:
         if response.get(KEY_TYPE) != TYPE_HELLO:
             raise RemoteControlError(response)
         return connection
-    except (DikcizControlError, OSError):
+    except (FrecencyControlError, OSError):
         connection.close()
         raise
 
@@ -526,7 +473,7 @@ def emit_stream_event(arguments: argparse.Namespace, envelope: dict[str, Any]) -
     try:
         data = base64.b64decode(encoded, validate=True)
     except (TypeError, ValueError, binascii.Error) as exception:
-        raise DikcizControlError("invalid shell stream output encoding") from exception
+        raise FrecencyControlError("invalid shell stream output encoding") from exception
     sys.stdout.buffer.write(data)
     sys.stdout.buffer.flush()
 
@@ -537,13 +484,13 @@ def sse_messages(response: http.client.HTTPResponse) -> Iterator[dict[str, Any]]
     while True:
         line = response.readline(MAXIMUM_STREAM_EVENT_BYTES + 1)
         if len(line) > MAXIMUM_STREAM_EVENT_BYTES:
-            raise DikcizControlError("oversized shell stream event")
+            raise FrecencyControlError("oversized shell stream event")
         if not line:
-            raise DikcizControlError("shell stream closed without a completion event")
+            raise FrecencyControlError("shell stream closed without a completion event")
         try:
             text = line.decode("utf-8").rstrip("\r\n")
         except UnicodeDecodeError as exception:
-            raise DikcizControlError("invalid shell stream UTF-8") from exception
+            raise FrecencyControlError("invalid shell stream UTF-8") from exception
         if text.startswith("data:"):
             value = text[5:]
             if value.startswith(" "):
@@ -551,16 +498,16 @@ def sse_messages(response: http.client.HTTPResponse) -> Iterator[dict[str, Any]]
             data_lines.append(value)
             data_size += len(line)
             if data_size > MAXIMUM_STREAM_EVENT_BYTES:
-                raise DikcizControlError("oversized shell stream event")
+                raise FrecencyControlError("oversized shell stream event")
             continue
         if text or not data_lines:
             continue
         try:
             message = json.loads("\n".join(data_lines))
         except json.JSONDecodeError as exception:
-            raise DikcizControlError("invalid shell stream JSON") from exception
+            raise FrecencyControlError("invalid shell stream JSON") from exception
         if not isinstance(message, dict):
-            raise DikcizControlError("shell stream event is not an object")
+            raise FrecencyControlError("shell stream event is not an object")
         data_lines = []
         data_size = 0
         yield message
@@ -586,7 +533,7 @@ def call_websocket(arguments: argparse.Namespace) -> dict[str, Any]:
                 if event.get(KEY_TYPE) == TYPE_EVENT:
                     continue
                 if event.get(KEY_REQUEST_ID) != request_id or event.get(KEY_TYPE) != TYPE_SHELL_STREAM_EVENT:
-                    raise DikcizControlError("unexpected shell stream response")
+                    raise FrecencyControlError("unexpected shell stream response")
                 if event.get(KEY_RESULT, {}).get(KEY_STREAM_EVENT) == KEY_STREAM_COMPLETE:
                     response = {**event, KEY_TYPE: TYPE_RESULT}
                     break
@@ -594,7 +541,7 @@ def call_websocket(arguments: argparse.Namespace) -> dict[str, Any]:
     if response.get(KEY_TYPE) == TYPE_ERROR:
         raise RemoteControlError(response)
     if response.get(KEY_TYPE) != TYPE_RESULT:
-        raise DikcizControlError("Dikciz returned an invalid WebSocket command response")
+        raise FrecencyControlError("Dikciz returned an invalid WebSocket command response")
     return response
 
 
@@ -621,23 +568,23 @@ def http_command(
         if response.status == HTTP_STATUS_OK and response.getheader(HEADER_CONTENT_TYPE, "").split(";", 1)[0] == MIME_TYPE_EVENT_STREAM:
             for event in sse_messages(response):
                 if event.get(KEY_REQUEST_ID) != request_id:
-                    raise DikcizControlError("unexpected HTTP shell stream request ID")
+                    raise FrecencyControlError("unexpected HTTP shell stream request ID")
                 if event.get(KEY_RESULT, {}).get(KEY_STREAM_EVENT) == KEY_STREAM_COMPLETE:
                     return {**event, KEY_TYPE: TYPE_RESULT}
                 emit_stream_event(arguments, event)
         raw_body = response.read(MAXIMUM_HTTP_RESPONSE_BYTES + 1)
     except (OSError, http.client.HTTPException) as exception:
-        raise DikcizControlError("could not complete the Dikciz HTTP command") from exception
+        raise FrecencyControlError("could not complete the Dikciz HTTP command") from exception
     finally:
         connection.close()
     if len(raw_body) > MAXIMUM_HTTP_RESPONSE_BYTES:
-        raise DikcizControlError("Dikciz HTTP response exceeds the supported size")
+        raise FrecencyControlError("Dikciz HTTP response exceeds the supported size")
     try:
         body = json.loads(raw_body.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exception:
-        raise DikcizControlError("Dikciz HTTP response is not JSON") from exception
+        raise FrecencyControlError("Dikciz HTTP response is not JSON") from exception
     if not isinstance(body, dict):
-        raise DikcizControlError("Dikciz HTTP response is not an object")
+        raise FrecencyControlError("Dikciz HTTP response is not an object")
     if response.status != HTTP_STATUS_OK or body.get(KEY_TYPE) == TYPE_ERROR:
         raise RemoteControlError(body)
     if (
@@ -645,7 +592,7 @@ def http_command(
         or body.get(KEY_TYPE) != TYPE_RESULT
         or not isinstance(body.get(KEY_RESULT), dict)
     ):
-        raise DikcizControlError("Dikciz returned an invalid HTTP command response")
+        raise FrecencyControlError("Dikciz returned an invalid HTTP command response")
     return body
 
 
@@ -672,7 +619,7 @@ def upload_file(arguments: argparse.Namespace) -> dict[str, Any]:
                 },
             )[KEY_RESULT]
             if response.get(KEY_BYTES_WRITTEN) != len(data) or response.get(KEY_NEXT_OFFSET) != offset + len(data):
-                raise DikcizControlError("Dikciz did not acknowledge the complete upload chunk")
+                raise FrecencyControlError("Dikciz did not acknowledge the complete upload chunk")
             checksum.update(data)
             offset += len(data)
             if not data:
@@ -695,20 +642,20 @@ def download_file(arguments: argparse.Namespace) -> dict[str, Any]:
             try:
                 data = base64.b64decode(response[KEY_DATA_BASE64], validate=True)
             except (KeyError, TypeError, ValueError, binascii.Error) as exception:
-                raise DikcizControlError("Dikciz returned an invalid download chunk") from exception
+                raise FrecencyControlError("Dikciz returned an invalid download chunk") from exception
             if (
                 len(data) > FILE_CHUNK_BYTES
                 or response.get(KEY_BYTES_READ) != len(data)
                 or response.get(KEY_NEXT_OFFSET) != offset + len(data)
             ):
-                raise DikcizControlError("Dikciz returned inconsistent download metadata")
+                raise FrecencyControlError("Dikciz returned inconsistent download metadata")
             destination.write(data)
             checksum.update(data)
             offset += len(data)
             if response.get(KEY_EOF) is True:
                 break
             if not data or response.get(KEY_EOF) is not False:
-                raise DikcizControlError("Dikciz returned an invalid download continuation")
+                raise FrecencyControlError("Dikciz returned an invalid download continuation")
     LOGGER.info("Dikciz file download completed", extra={"operation": arguments.operation})
     return {KEY_PATH: str(arguments.local_path), "bytes": offset, KEY_SHA256: checksum.hexdigest()}
 
@@ -729,7 +676,7 @@ def watch_websocket_events(arguments: argparse.Namespace) -> int:
 def encode_json(value: dict[str, Any]) -> bytes:
     encoded = json.dumps(value, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     if len(encoded) > MAXIMUM_FRAME_BYTES:
-        raise DikcizControlError("MCP request exceeds the supported size")
+        raise FrecencyControlError("MCP request exceeds the supported size")
     return encoded
 
 
@@ -758,7 +705,7 @@ def mcp_request(
 ) -> tuple[dict[str, str], dict[str, Any] | None]:
     parameters = message.get(KEY_PARAMS, {})
     tool = parameters.get(KEY_NAME)
-    command_type = TYPE_SHELL if tool == TOOL_SHELL else HARDWARE_MCP_COMMANDS.get(tool, "")
+    command_type = TYPE_SHELL if tool == TOOL_SHELL else LONG_RUNNING_MCP_COMMANDS.get(tool, "")
     fields = parameters.get(KEY_ARGUMENTS, {})
     connection = http.client.HTTPConnection(
         arguments.host,
@@ -778,37 +725,37 @@ def mcp_request(
             for event in sse_messages(response):
                 if KEY_ID in event:
                     if event.get(KEY_ID) != message.get(KEY_ID):
-                        raise DikcizControlError("unexpected MCP shell stream request ID")
+                        raise FrecencyControlError("unexpected MCP shell stream request ID")
                     return response_headers, event
                 emit_stream_event(arguments, event)
         raw_body = response.read(MAXIMUM_HTTP_RESPONSE_BYTES + 1)
     except (OSError, http.client.HTTPException) as exception:
-        raise DikcizControlError("could not complete the Dikciz MCP request") from exception
+        raise FrecencyControlError("could not complete the Dikciz MCP request") from exception
     finally:
         connection.close()
     if len(raw_body) > MAXIMUM_HTTP_RESPONSE_BYTES:
-        raise DikcizControlError("Dikciz MCP response exceeds the supported size")
+        raise FrecencyControlError("Dikciz MCP response exceeds the supported size")
     if response.status != expected_status:
-        raise DikcizControlError("Dikciz MCP returned an unexpected HTTP status")
+        raise FrecencyControlError("Dikciz MCP returned an unexpected HTTP status")
     if not raw_body:
         return response_headers, None
     try:
         body = json.loads(raw_body.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exception:
-        raise DikcizControlError("Dikciz MCP response is not JSON") from exception
+        raise FrecencyControlError("Dikciz MCP response is not JSON") from exception
     if not isinstance(body, dict):
-        raise DikcizControlError("Dikciz MCP response is not an object")
+        raise FrecencyControlError("Dikciz MCP response is not an object")
     return response_headers, body
 
 
 def require_mcp_result(response: dict[str, Any], request_id: int) -> dict[str, Any]:
     if response.get(KEY_ID) != request_id:
-        raise DikcizControlError("Dikciz MCP response has an unexpected request ID")
+        raise FrecencyControlError("Dikciz MCP response has an unexpected request ID")
     if "error" in response:
         raise RemoteControlError(response)
     result = response.get(KEY_RESULT)
     if not isinstance(result, dict):
-        raise DikcizControlError("Dikciz MCP response has no result object")
+        raise FrecencyControlError("Dikciz MCP response has no result object")
     if result.get(KEY_IS_ERROR) is True:
         raise RemoteControlError(result)
     return result
@@ -857,13 +804,13 @@ def start_mcp_session(arguments: argparse.Namespace) -> str:
         HTTP_STATUS_OK,
     )
     if response is None:
-        raise DikcizControlError("Dikciz MCP initialization returned no response")
+        raise FrecencyControlError("Dikciz MCP initialization returned no response")
     result = require_mcp_result(response, request_id)
     if result.get(KEY_PROTOCOL_VERSION) != MCP_PROTOCOL_VERSION:
-        raise DikcizControlError("Dikciz MCP did not negotiate the requested protocol")
+        raise FrecencyControlError("Dikciz MCP did not negotiate the requested protocol")
     session_id = response_headers.get(HEADER_MCP_SESSION_ID.lower())
     if not session_id:
-        raise DikcizControlError("Dikciz MCP did not return a session ID")
+        raise FrecencyControlError("Dikciz MCP did not return a session ID")
     initialized = {
         KEY_METHOD: METHOD_INITIALIZED,
         KEY_PARAMS: {},
@@ -877,8 +824,8 @@ def start_mcp_session(arguments: argparse.Namespace) -> str:
             HTTP_STATUS_ACCEPTED,
         )
         if initialized_response is not None:
-            raise DikcizControlError("Dikciz MCP initialization returned an unexpected body")
-    except DikcizControlError:
+            raise FrecencyControlError("Dikciz MCP initialization returned an unexpected body")
+    except FrecencyControlError:
         close_mcp_session(arguments, session_id, authorization)
         raise
     return session_id
@@ -909,10 +856,10 @@ def call_mcp(arguments: argparse.Namespace, method: str, params: dict[str, Any])
             HTTP_STATUS_OK,
         )
         if response is None:
-            raise DikcizControlError("Dikciz MCP request returned no response")
+            raise FrecencyControlError("Dikciz MCP request returned no response")
         return require_mcp_result(response, request_id)
     finally:
-        close_mcp_session(arguments, session_id, authorization, params.get(KEY_NAME) in {"dikciz_restart", "dikciz_launcher_handoff"})
+        close_mcp_session(arguments, session_id, authorization, params.get(KEY_NAME) in {"frecency_restart", "frecency_launcher_handoff"})
 
 
 def call_mcp_tool(arguments: argparse.Namespace) -> dict[str, Any]:
@@ -931,17 +878,17 @@ def list_mcp_tools(arguments: argparse.Namespace) -> dict[str, Any]:
 def png_base64_from_result(response: dict[str, Any]) -> str:
     result = response.get(KEY_RESULT)
     if not isinstance(result, dict):
-        raise DikcizControlError("Screenshot response has no result")
+        raise FrecencyControlError("Screenshot response has no result")
     png_base64 = result.get(KEY_PNG_BASE64)
     if not isinstance(png_base64, str):
-        raise DikcizControlError("Response has no PNG image")
+        raise FrecencyControlError("Response has no PNG image")
     return png_base64
 
 
 def png_base64_from_mcp(response: dict[str, Any]) -> str:
     content = response.get(KEY_CONTENT)
     if not isinstance(content, list):
-        raise DikcizControlError("MCP screenshot response has no image content")
+        raise FrecencyControlError("MCP screenshot response has no image content")
     for item in content:
         if not isinstance(item, dict):
             continue
@@ -950,25 +897,25 @@ def png_base64_from_mcp(response: dict[str, Any]) -> str:
         png_base64 = item.get(KEY_DATA)
         if isinstance(png_base64, str):
             return png_base64
-    raise DikcizControlError("MCP response has no PNG image")
+    raise FrecencyControlError("MCP response has no PNG image")
 
 
 def write_png(png_base64: str, path: Path, overwrite: bool) -> None:
     try:
         image = base64.b64decode(png_base64, validate=True)
     except binascii.Error as exception:
-        raise DikcizControlError("Dikciz returned an invalid PNG encoding") from exception
+        raise FrecencyControlError("Dikciz returned an invalid PNG encoding") from exception
     if not image.startswith(PNG_SIGNATURE):
-        raise DikcizControlError("Dikciz response is not a PNG image")
+        raise FrecencyControlError("Dikciz response is not a PNG image")
     path.parent.mkdir(parents=True, exist_ok=True)
     mode = "wb" if overwrite else "xb"
     try:
         with path.open(mode) as output:
             output.write(image)
     except FileExistsError as exception:
-        raise DikcizControlError("PNG output already exists. Pass --overwrite to replace it") from exception
+        raise FrecencyControlError("PNG output already exists. Pass --overwrite to replace it") from exception
     except OSError as exception:
-        raise DikcizControlError("could not write PNG output") from exception
+        raise FrecencyControlError("could not write PNG output") from exception
 
 
 def maybe_write_png(arguments: argparse.Namespace, response: dict[str, Any]) -> None:
@@ -1075,7 +1022,7 @@ def parse_arguments() -> argparse.Namespace:
             arguments.operation in ("websocket", "http") and arguments.command_type == TYPE_SHELL_STREAM
         ) or (arguments.operation == "mcp" and arguments.tool == TOOL_SHELL_STREAM)
         if not is_stream:
-            parser.error("--stream-raw requires shellStream or dikciz_shell_stream")
+            parser.error("--stream-raw requires shellStream or frecency_shell_stream")
     return arguments
 
 
@@ -1137,7 +1084,7 @@ def main() -> int:
         if arguments.operation == "mcp-read":
             emit_json(call_mcp(arguments, METHOD_RESOURCES_READ, {"uri": arguments.uri}), arguments.pretty)
             return EXIT_SUCCESS
-        raise DikcizControlError("unknown Dikciz control operation")
+        raise FrecencyControlError("unknown Dikciz control operation")
     except KeyboardInterrupt:
         LOGGER.info("Dikciz stream cancelled by client", extra={"operation": arguments.operation})
         return 130
@@ -1149,7 +1096,7 @@ def main() -> int:
         if not getattr(arguments, "stream_raw", False):
             emit_json({"error": str(exception), "response": exception.response}, pretty=False)
         return EXIT_REMOTE_REJECTION
-    except (DikcizControlError, OSError) as exception:
+    except (FrecencyControlError, OSError) as exception:
         LOGGER.error(
             "Dikciz control client failed",
             extra={"operation": arguments.operation, "error_type": type(exception).__name__},

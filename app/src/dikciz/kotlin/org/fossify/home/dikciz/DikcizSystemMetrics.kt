@@ -54,7 +54,7 @@ internal class DikcizSystemMetrics(context: Context) {
                 .put("logicalProcessors", logicalProcessors)
                 .put("appPercentOfCapacity", appPercent?.let { (it / logicalProcessors).coerceIn(0.0, PERCENT) } ?: JSONObject.NULL)
                 .put("appSampleWindowMilliseconds", if (appPercent == null) JSONObject.NULL else sampleWindow)
-                .put("appScope", "dikciz_process")
+                .put("appScope", "frecency_process")
                 .put("permissionRequestAvailable", false)
                 .put("appPercentOfOneCore", appPercent ?: JSONObject.NULL)
                 .put("appSampleAvailable", appPercent != null))

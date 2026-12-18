@@ -346,7 +346,7 @@ internal class DikcizAssistantLibrary(private val context: Context) {
         private const val MAXIMUM_ENTRIES = 128
         private val NAME = Regex("[a-z0-9]+(?:-[a-z0-9]+)*")
         private val FIELD = Regex("[A-Za-z][A-Za-z0-9_-]*")
-        private val TOOL = Regex("dikciz_[a-z0-9_]+")
+        private val TOOL = Regex("(?:frecency|dikciz)_[a-z0-9_]+")
         private val ROOT_RULES = setOf("AGENTS.md", "CLAUDE.md", "SOUL.md")
         private val RULE_ROOTS = listOf("rules", ".agents/rules", ".claude/rules")
         private val SKILL_ROOTS = listOf("skills", ".agents/skills", ".claude/skills", ".hermes/skills")
@@ -356,16 +356,16 @@ internal class DikcizAssistantLibrary(private val context: Context) {
         fun list(value: String): Set<String> = value.removePrefix("[").removeSuffix("]").split(',', '\n')
             .map { it.trim().removePrefix("- ").trim('"', '\'') }.filter(String::isNotBlank).toSet()
 
-        val DEFINITION = DikcizNativeCommands.Definition(TYPE, "dikciz_assistant_library",
+        val DEFINITION = DikcizNativeCommands.Definition(TYPE, "frecency_assistant_library",
             "Discover owner and bundled skills, agents and rules. list returns metadata. loadSkill uses an exact enabled skill name and returns its Markdown, directory and revision. read uses a relative path for exact UTF-8 files. Instructions are read fresh by external agent sessions and cannot raise tool permissions.",
             mapOf("action" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("list", "inspect", "read", ACTION_LOAD_SKILL))),
                 "name" to JSONObject().put("type", "string").put("maxLength", MAXIMUM_NAME).put("description", "Exact skill name. Required for loadSkill."),
                 "path" to JSONObject().put("type", "string").put("maxLength", MAXIMUM_PATH)), setOf("action"))
         val DEFINITIONS = listOf(DEFINITION,
-            DikcizNativeCommands.Definition(TYPE_VALIDATE, "dikciz_assistant_library_validate",
+            DikcizNativeCommands.Definition(TYPE_VALIDATE, "frecency_assistant_library_validate",
                 "Validate a candidate UTF-8 skill, agent or rule without saving it. Supply a relative assistant path and full text. Validation does not grant permission or run instructions.",
                 mapOf("path" to JSONObject().put("type", "string").put("maxLength", MAXIMUM_PATH), "text" to JSONObject().put("type", "string").put("maxLength", MAXIMUM_FILE_BYTES)), setOf("path", "text")),
-            DikcizNativeCommands.Definition(TYPE_MANAGE, "dikciz_assistant_library_manage",
+            DikcizNativeCommands.Definition(TYPE_MANAGE, "frecency_assistant_library_manage",
                 "Atomically save, enable, disable or delete one assistant instruction. Requires expectedRevision from assistantLibrary read; empty string means create only. save requires text; setEnabled requires enabled. Disabling renames to .disabled. Delete preserves support files. Bundled instructions are immutable; copy to an owner path to customize. Rule and skill catalogs are read fresh by external agent sessions. Instructions cannot elevate permissions.",
                 mapOf("action" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("save", "setEnabled", "delete"))),
                     "path" to JSONObject().put("type", "string").put("maxLength", MAXIMUM_PATH),

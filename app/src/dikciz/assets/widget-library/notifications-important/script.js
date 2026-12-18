@@ -57,7 +57,7 @@
     new ResizeObserver(() => { if (items.length) render(); }).observe(card);
     async function refresh() {
         try {
-            const result = await dikciz.command("dataProjection",
+            const result = await frecency.command("dataProjection",
                 {kind: "notifications", limit: 12});
             if (result.state === "unavailable") {
                 if (result.reason === "notification_gate_disabled") {

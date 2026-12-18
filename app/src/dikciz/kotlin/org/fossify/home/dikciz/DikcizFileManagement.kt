@@ -118,7 +118,7 @@ internal class DikcizFileManagement {
         const val ACTION_SEARCH = "search"
         private const val DEFAULT_MAXIMUM_ENTRIES = 10_000
         val DEFINITIONS = listOf(DikcizNativeCommands.Definition(
-            TYPE, "dikciz_file_manage",
+            TYPE, "frecency_file_manage",
             "Stat, copy one regular file, move without overwrite, explicitly delete, or search accessible files by literal name substring. Recursive deletion is preflighted, bounded and refuses symlinks and credential ancestors. Search does not follow symlinks. Android filesystem access applies.",
             mapOf(
                 KEY_ACTION to text("stat, copy, move, delete or search.", 16),

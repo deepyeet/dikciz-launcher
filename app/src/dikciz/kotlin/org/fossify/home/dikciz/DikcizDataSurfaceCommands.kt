@@ -42,7 +42,7 @@ internal object DikcizDataSurfaceCommands {
 
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(
-            DikcizDataSurface.TYPE_GET, "dikciz_data_surface_get",
+            DikcizDataSurface.TYPE_GET, "frecency_data_surface_get",
             "Read data-surface state: per-domain content enrolments " +
                 "(calendar/contacts, read and write, " +
                 "with Android permission declared/granted state), " +
@@ -53,7 +53,7 @@ internal object DikcizDataSurfaceCommands {
             emptyMap(), readOnly = true,
         ),
         DikcizNativeCommands.Definition(
-            DikcizDataSurface.TYPE_UPDATE, "dikciz_data_surface_update",
+            DikcizDataSurface.TYPE_UPDATE, "frecency_data_surface_update",
             "Update data-surface state. Owner-only. Enrolments, widget " +
                 "consents, file-index enablement/roots and reset are " +
                 "phone-only (owner UI) and refused for owner tokens; " +
@@ -74,7 +74,7 @@ internal object DikcizDataSurfaceCommands {
             setOf("patch"), readOnly = false,
         ),
         DikcizNativeCommands.Definition(
-            DikcizDataSurface.TYPE_PROJECTION, "dikciz_data_projection",
+            DikcizDataSurface.TYPE_PROJECTION, "frecency_data_projection",
             "Read one narrow data projection: agenda (calendar " +
                 "instances in the next hours, title/begin/end/allDay/" +
                 "location only), contacts (display name, starred, " +
@@ -108,7 +108,7 @@ internal object DikcizDataSurfaceCommands {
         ),
         DikcizNativeCommands.Definition(
             DikcizDataSurface.TYPE_FILE_INDEX_STATUS,
-            "dikciz_file_index_status",
+            "frecency_file_index_status",
             "Read file-index status: enabled, enrolled roots with " +
                 "per-root state/counts, indexed entry count, build " +
                 "time, staleness and truncation. Metadata only; the " +
@@ -119,7 +119,7 @@ internal object DikcizDataSurfaceCommands {
         ),
         DikcizNativeCommands.Definition(
             DikcizDataSurface.TYPE_FILE_INDEX_REBUILD,
-            "dikciz_file_index_rebuild",
+            "frecency_file_index_rebuild",
             "Rebuild the metadata-only file index from the enrolled " +
                 "roots: bounded walk (maximumFiles, depth 12, visited " +
                 "and time caps, truncation reported), symlinks never " +
@@ -127,7 +127,7 @@ internal object DikcizDataSurfaceCommands {
                 "tree and protected private roots pruned on canonical " +
                 "paths. Explicit command.fileIndexRebuild grant only; " +
                 "no bundle includes rebuild. Search the result with " +
-                "dikciz_search_query collection=files (files.read.v2).",
+                "frecency_search_query collection=files (files.read.v2).",
             emptyMap(), readOnly = false,
         ),
     )

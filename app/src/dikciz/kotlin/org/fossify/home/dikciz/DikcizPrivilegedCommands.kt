@@ -29,7 +29,7 @@ internal object DikcizPrivilegedCommands {
 
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(
-            DikcizPrivileged.TYPE_GET, "dikciz_privileged_get",
+            DikcizPrivileged.TYPE_GET, "frecency_privileged_get",
             "Read privileged surface state: accessibility/notification gates and epochs, " +
                 "dormant-holder suspension, and the per-app notification policy with migration proposals. " +
                 "Owner-only and non-delegable: explicit command.privilegedGet grants are inert. " +
@@ -37,7 +37,7 @@ internal object DikcizPrivilegedCommands {
             emptyMap(), readOnly = true,
         ),
         DikcizNativeCommands.Definition(
-            DikcizPrivileged.TYPE_UPDATE, "dikciz_privileged_update",
+            DikcizPrivileged.TYPE_UPDATE, "frecency_privileged_update",
             "Update privileged surface state. Owner-only. Gate enablement, " +
                 "dormant-holder reaffirmation and reset are phone-only enrolment acts " +
                 "refused for owner tokens and jobs; notification policy is sensitive admin " +
@@ -57,7 +57,7 @@ internal object DikcizPrivilegedCommands {
         ),
         DikcizNativeCommands.Definition(
             DikcizPrivileged.TYPE_ACCESSIBILITY_GESTURE,
-            "dikciz_accessibility_gesture",
+            "frecency_accessibility_gesture",
             "Perform one accessibility gesture (tap, hold, doubleTap, swipe, twoFingerSwipe) " +
                 "against an unexpired accessibility snapshot. Explicit per-gesture selector " +
                 "grant only; ui.control does not include gestures. Requires the owner to have " +
@@ -87,7 +87,7 @@ internal object DikcizPrivilegedCommands {
         ),
         DikcizNativeCommands.Definition(
             DikcizPrivileged.TYPE_ACCESSIBILITY_GLOBAL,
-            "dikciz_accessibility_global_action",
+            "frecency_accessibility_global_action",
             "Perform one accessibility global action (back, home, recents, notifications, " +
                 "quickSettings, lockScreen, takeScreenshot). Explicit per-action selector grant " +
                 "only; lockScreen and takeScreenshot are never in any bundle, and ui.control " +
@@ -104,7 +104,7 @@ internal object DikcizPrivilegedCommands {
         ),
         DikcizNativeCommands.Definition(
             DikcizPrivileged.TYPE_NOTIFICATIONS_IMPORTANT,
-            "dikciz_notifications_important",
+            "frecency_notifications_important",
             "Narrow important-notifications projection: policy-filtered (metadata-only by " +
                 "default, full only for owner-opted apps, hidden apps excluded), no action " +
                 "tokens. Placed widgets may call it only when their widget address is " +

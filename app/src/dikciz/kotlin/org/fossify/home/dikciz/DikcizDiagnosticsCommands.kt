@@ -37,7 +37,7 @@ internal object DikcizDiagnosticsCommands {
 
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(
-            TYPE_LOGS_TAIL, "dikciz_launcher_logs_tail",
+            TYPE_LOGS_TAIL, "frecency_launcher_logs_tail",
             "Tail launcher logs, newest first, parsed and redacted " +
                 "at read time (auth URLs, signed-URL parameters, " +
                 "emails, phone numbers, tskey/JWT/bearer values and " +
@@ -55,7 +55,7 @@ internal object DikcizDiagnosticsCommands {
             readOnly = true, mainThread = false,
         ),
         DikcizNativeCommands.Definition(
-            TYPE_CRASH_LOGS, "dikciz_crash_logs",
+            TYPE_CRASH_LOGS, "frecency_crash_logs",
             "List crash logs, or read one by name " +
                 "(crash-<epochMillis>-<pid>.log) with head-kept " +
                 "redacted text. No path argument is accepted. " +
@@ -67,7 +67,7 @@ internal object DikcizDiagnosticsCommands {
             readOnly = true, mainThread = false,
         ),
         DikcizNativeCommands.Definition(
-            TYPE_TSNET_STATUS, "dikciz_tsnet_status",
+            TYPE_TSNET_STATUS, "frecency_tsnet_status",
             "Embedded tsnet node status: enabled/compiledIn/" +
                 "supportedAbi/enrolled/running, hostname, tags, fqdn, " +
                 "IPs, certDomains, certReady/certError/prewarmState, " +
@@ -78,7 +78,7 @@ internal object DikcizDiagnosticsCommands {
             emptyMap(), readOnly = true, mainThread = true,
         ),
         DikcizNativeCommands.Definition(
-            TYPE_LISTENER_STATUS, "dikciz_listener_status",
+            TYPE_LISTENER_STATUS, "frecency_listener_status",
             "Control listener status: configured vs applied vs live " +
                 "accepting per plane (websocket/mcp/http), bind " +
                 "refusal for non-loopback, keepalive, watchdog and " +
@@ -87,7 +87,7 @@ internal object DikcizDiagnosticsCommands {
             emptyMap(), readOnly = true, mainThread = true,
         ),
         DikcizNativeCommands.Definition(
-            TYPE_BUNDLE, "dikciz_diagnostics_bundle",
+            TYPE_BUNDLE, "frecency_diagnostics_bundle",
             "One redacted diagnostics bundle (256 KiB hard cap): " +
                 "status, listener and tsnet projections, launcher " +
                 "log tail, newest crash log, script logs. Components " +

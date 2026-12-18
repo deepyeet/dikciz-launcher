@@ -42,7 +42,7 @@ internal object DikcizStateSnapshot {
 
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(
-            TYPE_SNAPSHOT, "dikciz_state_snapshot",
+            TYPE_SNAPSHOT, "frecency_state_snapshot",
             "Capture a bounded, actor-bound state snapshot (device, launcher, foreground, notifications " +
                 "counts, apps) filtered by the caller's authority at capture time and re-filtered on read. " +
                 "Returns snapshotId and the captured sections; pass baselineId to also diff against an earlier " +
@@ -56,7 +56,7 @@ internal object DikcizStateSnapshot {
             readOnly = false,
         ),
         DikcizNativeCommands.Definition(
-            TYPE_DIFF, "dikciz_state_diff",
+            TYPE_DIFF, "frecency_state_diff",
             "Diff two of your state snapshots (fromId/toId) or two client-supplied documents (from/to, each " +
                 "capped at 256 KiB). Stored snapshots are re-filtered under your current authority before " +
                 "diffing; without hidden authority, aggregate apps/notifications counts in stored snapshots " +

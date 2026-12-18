@@ -1,15 +1,15 @@
 (() => {
 
-    window.dikcizPresetRoots ||= new WeakSet();
-    window.dikcizPresetWrite ||= (key, value) => selfWidget.item(key).patchState(value);
+    window.frecencyPresetRoots ||= new WeakSet();
+    window.frecencyPresetWrite ||= (key, value) => selfWidget.item(key).patchState(value);
 
     const initialize = () => document.querySelectorAll('[data-dikciz-preset="quick-note"]').forEach(root => {
-        if (window.dikcizPresetRoots.has(root)) return;
-        window.dikcizPresetRoots.add(root);
+        if (window.frecencyPresetRoots.has(root)) return;
+        window.frecencyPresetRoots.add(root);
         const stateKey = root.getAttribute("data-dikciz-item-id");
         const onReady = listener => {
-            if (window.selfWidget && window.dikciz) listener();
-            else window.addEventListener("dikciz-ready", listener, {once:true});
+            if (window.selfWidget && window.frecency) listener();
+            else window.addEventListener("frecency-ready", listener, {once:true});
         };
 
     const MAX_NOTE_LENGTH = 2000;
@@ -27,7 +27,7 @@
         const text = note.value.slice(0, MAX_NOTE_LENGTH);
         button.disabled = true;
         try {
-            await window.dikcizPresetWrite(stateKey, {text});
+            await window.frecencyPresetWrite(stateKey, {text});
             dirty = note.value !== text;
             status.textContent = dirty ? "New changes are not saved yet." : "Note saved on this phone.";
         } catch (error) { status.textContent = "Note not saved: " + error.message; }

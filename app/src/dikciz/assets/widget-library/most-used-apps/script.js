@@ -48,7 +48,7 @@
             button.addEventListener("click", async () => {
                 button.disabled = true;
                 try {
-                    await dikciz.command("appAction",
+                    await frecency.command("appAction",
                         {action: "launch", component: app.component});
                     byId("status").textContent = "";
                 } catch (error) {
@@ -58,7 +58,7 @@
                 }
             });
             grid.append(button);
-            dikciz.command("appIcon", {component: app.component, sizePixels: 96})
+            frecency.command("appIcon", {component: app.component, sizePixels: 96})
                 .then(iconResult => {
                     const image = document.createElement("img");
                     image.alt = "";
@@ -81,7 +81,7 @@
         busy = true;
         const revision = packageRevision;
         try {
-            const result = await dikciz.command("appCatalogue");
+            const result = await frecency.command("appCatalogue");
             const seen = new Set();
             apps = (Array.isArray(result.apps) ? result.apps : []).filter(app => {
                 if (seen.has(app.packageName) || removedPackages.has(app.packageName)) return false;
@@ -130,7 +130,7 @@
     }
     byId("access").addEventListener("click", async () => {
         try {
-            await dikciz.command("requestDeviceAccess", {requirementId: "usageAccess"});
+            await frecency.command("requestDeviceAccess", {requirementId: "usageAccess"});
             lastLoaded = 0;
             byId("status").textContent = "Allow Usage access in Android, then return here.";
         } catch (error) {
@@ -144,7 +144,7 @@
             else refresh();
         }
     }
-    window.addEventListener("dikciz-ready", async () => {
+    window.addEventListener("frecency-ready", async () => {
         dikciz.onEvent(onPackageChanged);
         try {
             const widget = await selfWidget.get();

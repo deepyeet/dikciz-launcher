@@ -63,14 +63,14 @@ internal object DikcizBridgeCommands {
 
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(
-            DikcizBridges.TYPE_GET, "dikciz_bridges_get",
+            DikcizBridges.TYPE_GET, "frecency_bridges_get",
             "Read bridge enablement, allowlists, destinations, dormant-holder suspension and inbound counters. " +
                 "Owner-only and non-delegable: explicit command.bridgesGet grants are inert. Secrets are never returned " +
                 "(presence and rotation time only). Works in safe mode.",
             emptyMap(), readOnly = true,
         ),
         DikcizNativeCommands.Definition(
-            DikcizBridges.TYPE_UPDATE, "dikciz_bridges_update",
+            DikcizBridges.TYPE_UPDATE, "frecency_bridges_update",
             "Update bridge allowlists/destinations (owner only, sensitive admin). Enabling or disabling a bridge, Tasker secret rotation, " +
                 "dormant-holder reaffirmation and corrupt-state reset are phone-only enrolment acts " +
                 "and are refused for owner tokens and jobs. patch fields: termux{enabled,allowedRoots}, " +
@@ -86,14 +86,14 @@ internal object DikcizBridgeCommands {
             setOf("patch"), readOnly = false,
         ),
         DikcizNativeCommands.Definition(
-            DikcizBridges.TYPE_TERMUX_STATUS, "dikciz_termux_status",
+            DikcizBridges.TYPE_TERMUX_STATUS, "frecency_termux_status",
             "Termux bridge posture: installed, version, RUN_COMMAND permission granted, bridge enabled, allowed roots, " +
                 "recent run registry (metadata only). allow-external-apps is unverifiable before a run and is reported as such. " +
                 "Explicit command.termuxStatus grant only; no bundle.",
             emptyMap(), readOnly = true,
         ),
         DikcizNativeCommands.Definition(
-            DikcizBridges.TYPE_TERMUX_RUN, "dikciz_termux_run",
+            DikcizBridges.TYPE_TERMUX_RUN, "frecency_termux_run",
             "Run an argv-only command in Termux via the RUN_COMMAND intent. This is arbitrary code execution as the Termux " +
                 "user: explicit command.termuxRun grant only, no bundle, denied to widgets/custom apps; scripts need " +
                 "commandTermux. path must be absolute under an allowlisted root (default Termux home/prefix); no shell form, " +
@@ -117,7 +117,7 @@ internal object DikcizBridgeCommands {
             setOf("path"), readOnly = false,
         ),
         DikcizNativeCommands.Definition(
-            DikcizBridges.TYPE_TASKER_RUN, "dikciz_tasker_run",
+            DikcizBridges.TYPE_TASKER_RUN, "frecency_tasker_run",
             "Run an allowlisted Tasker task by exact name via Tasker's external-access broadcast. Tasker tasks are arbitrary " +
                 "automation: explicit command.taskerRun grant only, no bundle; scripts need commandTasker. Only tasks on the " +
                 "private allowlist run, for every actor including the owner. Variables are bounded lowercase local variables. " +
@@ -131,14 +131,14 @@ internal object DikcizBridgeCommands {
             setOf("taskName"), readOnly = false,
         ),
         DikcizNativeCommands.Definition(
-            DikcizBridges.TYPE_MUSE_STATUS, "dikciz_muse_status",
+            DikcizBridges.TYPE_MUSE_STATUS, "frecency_muse_status",
             "Muse app presence as verified at runtime: installed, version, launchable, exported SEND/PROCESS_TEXT handlers " +
                 "in the Muse package, bridge enabled. No Muse API is assumed; deep links are not invented. " +
                 "Explicit command.museStatus grant only.",
             emptyMap(), readOnly = true,
         ),
         DikcizNativeCommands.Definition(
-            DikcizBridges.TYPE_MUSE_OPEN, "dikciz_muse_open",
+            DikcizBridges.TYPE_MUSE_OPEN, "frecency_muse_open",
             "Open Muse (launch), or share text to Muse's exported SEND handler / PROCESS_TEXT handler when one exists, " +
                 "falling back to a plain launch with the fallback reported. Requires the Muse bridge enabled on the phone. " +
                 "Explicit command.museOpen grant only; scripts need commandMuse.",
@@ -149,14 +149,14 @@ internal object DikcizBridgeCommands {
             setOf("action"), readOnly = false, mainThread = true,
         ),
         DikcizNativeCommands.Definition(
-            DikcizBridges.TYPE_ROLES_LIST, "dikciz_roles_list",
+            DikcizBridges.TYPE_ROLES_LIST, "frecency_roles_list",
             "RoleManager roles relevant to a launcher (home, sms, browser, dialer, assistant) with current holder package, " +
                 "whether Frecency holds/is eligible, and honest unknown where Android restricts holder reads. " +
                 "Explicit command.rolesList grant or apps.read.v4.",
             emptyMap(), readOnly = true,
         ),
         DikcizNativeCommands.Definition(
-            DikcizBridges.TYPE_ROLE_REQUEST, "dikciz_role_request",
+            DikcizBridges.TYPE_ROLE_REQUEST, "frecency_role_request",
             "Request the HOME role through the system dialog (owner confirms on the phone; result is requested, then " +
                 "verified by re-reading the holder). Only HOME is requestable by Frecency; assistant/sms/browser/dialer " +
                 "require component sets Frecency does not declare and must not declare merely to request roles, so those " +
@@ -167,7 +167,7 @@ internal object DikcizBridgeCommands {
             setOf("role"), readOnly = false, mainThread = true,
         ),
         DikcizNativeCommands.Definition(
-            DikcizBridges.TYPE_APP_SHORTCUTS, "dikciz_app_shortcuts",
+            DikcizBridges.TYPE_APP_SHORTCUTS, "frecency_app_shortcuts",
             "Launcher shortcut catalogue via LauncherApps. Requires Frecency to be the default launcher " +
                 "(shortcut-host permission); when not held the blocker is reported and no partial data returns. " +
                 "Hidden apps are excluded without hidden authority. Labels are app-supplied text, bounded, never markup. " +
@@ -181,7 +181,7 @@ internal object DikcizBridgeCommands {
             readOnly = true,
         ),
         DikcizNativeCommands.Definition(
-            DikcizBridges.TYPE_SHORTCUT_LAUNCH, "dikciz_shortcut_launch",
+            DikcizBridges.TYPE_SHORTCUT_LAUNCH, "frecency_shortcut_launch",
             "Launch one app shortcut via LauncherApps.startShortcut, re-checking shortcut-host permission and hidden " +
                 "authority at launch time. Explicit command.shortcutLaunch grant or apps.launch.v2; scripts need " +
                 "commandShortcuts.",
@@ -192,7 +192,7 @@ internal object DikcizBridgeCommands {
             setOf("packageName", "shortcutId"), readOnly = false, mainThread = true,
         ),
         DikcizNativeCommands.Definition(
-            DikcizBridges.TYPE_SHORTCUT_PIN, "dikciz_shortcut_pin",
+            DikcizBridges.TYPE_SHORTCUT_PIN, "frecency_shortcut_pin",
             "Pin or unpin one app shortcut for this launcher via LauncherApps.pinShortcuts (shortcut-host permission " +
                 "required). Pinned state is Android state; the catalogue reports it. Explicit command.shortcutPin grant only.",
             mapOf(
@@ -203,7 +203,7 @@ internal object DikcizBridgeCommands {
             setOf("packageName", "shortcutId"), readOnly = false,
         ),
         DikcizNativeCommands.Definition(
-            DikcizBridges.TYPE_OWN_SHORTCUTS_PUBLISH, "dikciz_own_shortcuts_publish",
+            DikcizBridges.TYPE_OWN_SHORTCUTS_PUBLISH, "frecency_own_shortcuts_publish",
             "Publish Frecency's own dynamic shortcuts (closed kinds: home, drawer, askMuse, shareInbox, bridges) or clear " +
                 "them with an empty list. Owner-only and non-delegable. Shortcut intents carry only the closed kind; no " +
                 "caller text or arbitrary component can ride a published shortcut.",
@@ -235,7 +235,7 @@ internal object DikcizBridgeCommands {
             setOf("shortcuts"), readOnly = false,
         ),
         DikcizNativeCommands.Definition(
-            DikcizBridges.TYPE_SHARE_SEND, "dikciz_share_send",
+            DikcizBridges.TYPE_SHARE_SEND, "frecency_share_send",
             "Send text and/or files through ACTION_SEND/SEND_MULTIPLE to an allowlisted destination, the system chooser, " +
                 "or (owner only) an explicit package/component. Scoped callers must use a destinationId from the private " +
                 "allowlist or the chooser; explicit targets are owner-only, so a scoped grant cannot exfiltrate to an " +
@@ -257,13 +257,13 @@ internal object DikcizBridgeCommands {
             readOnly = false, mainThread = false,
         ),
         DikcizNativeCommands.Definition(
-            DikcizBridges.TYPE_SHARE_INBOX_LIST, "dikciz_share_inbox_list",
+            DikcizBridges.TYPE_SHARE_INBOX_LIST, "frecency_share_inbox_list",
             "List pending received shares (owner-only): metadata, text digest and, for the owner, bounded text. " +
                 "Streams stay in private storage until forwarded or discarded; expiry is 24 h.",
             emptyMap(), readOnly = true,
         ),
         DikcizNativeCommands.Definition(
-            DikcizBridges.TYPE_SHARE_INBOX_MANAGE, "dikciz_share_inbox_manage",
+            DikcizBridges.TYPE_SHARE_INBOX_MANAGE, "frecency_share_inbox_manage",
             "Forward a received share to an allowlisted destination, save it as a searchable note, or discard it " +
                 "(owner-only). Forwarding re-shares Frecency's own copy; the sender's URI grant is never forwarded. " +
                 "Streams are never auto-forwarded.",
@@ -275,7 +275,7 @@ internal object DikcizBridgeCommands {
             setOf("id", "action"), readOnly = false, mainThread = false,
         ),
         DikcizNativeCommands.Definition(
-            DikcizBridges.TYPE_INTENT_TYPED, "dikciz_intent_typed",
+            DikcizBridges.TYPE_INTENT_TYPED, "frecency_intent_typed",
             "Send one explicit-component intent with typed extras (string/number/boolean/string-array, bounded). " +
                 "Owner-equivalent power: explicit command.intentTyped grant only, no bundle, denied to placed content; " +
                 "existing command.intent holders gain nothing. Flags are a closed allowlist (newTask, clearTop, singleTop); " +

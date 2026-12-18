@@ -186,7 +186,7 @@ internal class DikcizPermissionRequests(
 
     companion object {
         const val TYPE_REQUEST = "requestDeviceAccess"
-        const val TOOL_REQUEST = "dikciz_request_device_access"
+        const val TOOL_REQUEST = "frecency_request_device_access"
         const val KEY_INSTRUCTIONS = "instructions"
         private const val KEY_STATE = "state"
         private const val KEY_AUTO_REQUESTED = "autoRequested"
@@ -202,10 +202,10 @@ internal class DikcizPermissionRequests(
         private const val KEY_NOTIFICATION_POSTED = "notificationPosted"
         private const val KEY_PRIORITY = "priority"
         private const val KEY_PENDING = "pending"
-        private const val PREFERENCES = "dikciz_permission_requests"
-        private const val CHANNEL_ID = "dikciz_permission_requests"
+        private const val PREFERENCES = "frecency_permission_requests"
+        private const val CHANNEL_ID = "frecency_permission_requests"
         private const val ACTION_REVIEW = "org.fossify.home.dikciz.REVIEW_PERMISSION"
-        private const val EXTRA_REQUIREMENT = "dikciz_permission_requirement"
+        private const val EXTRA_REQUIREMENT = "frecency_permission_requirement"
         private const val NOTIFICATION_BASE = DikcizNotificationIds.PERMISSION_REQUEST_BASE
         private const val COOLDOWN_MILLISECONDS = 30_000L
 

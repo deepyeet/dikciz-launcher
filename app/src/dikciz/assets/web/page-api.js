@@ -1,8 +1,13 @@
 (() => {
     const PORT_MESSAGE = "dikciz-slots";
-    const READY_EVENT = "dikciz-ready";
-    const AUTOMATION_EVENT = "dikciz-event";
-    const STATE_EVENT = "dikciz-state";
+    // Events dual-dispatch: frecency-* is the current name, dikciz-*
+    // remains for widgets written before 0.53.
+    const READY_EVENTS = ["frecency-ready", "dikciz-ready"];
+    const AUTOMATION_EVENTS = ["frecency-event", "dikciz-event"];
+    const STATE_EVENTS = ["frecency-state", "dikciz-state"];
+    const dispatchAll = (names, event) => {
+        for (const name of names) window.dispatchEvent(new event.constructor(name, event));
+    };
     const MAX_PENDING = 32;
     const MAX_MESSAGE_BYTES = 1048576;
     const TIMEOUT_MS = 60000;
@@ -20,7 +25,7 @@
     const pages = Object.freeze(selfWidgetDocument.pages ?? {});
     let currentItemStates = selfWidgetDocument.itemStates ?? {};
     let itemWriteQueue = Promise.resolve();
-    const ITEM_STATE_EVENT = "dikciz-item-state";
+    const ITEM_STATE_EVENTS = ["frecency-item-state", "dikciz-item-state"];
     const ITEM_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$/;
     const ITEM_FILE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}$/;
     let currentState = selfWidgetDocument.state ??
@@ -68,7 +73,7 @@
             return;
         }
         if (!port) {
-            reject(failure("not_ready", "Wait for dikciz-ready before sending commands"));
+            reject(failure("not_ready", "Wait for frecency-ready before sending commands"));
             return;
         }
         if (pending.size >= MAX_PENDING) {
@@ -135,7 +140,7 @@
     const home = () => command("homeGet");
     const onEvent = listener => {
         if (typeof listener !== "function") {
-            throw new TypeError("dikciz.onEvent requires a function");
+            throw new TypeError("frecency.onEvent requires a function");
         }
         eventListeners.add(listener);
         return () => eventListeners.delete(listener);
@@ -143,7 +148,7 @@
     const receiveEvent = serializedEvent => {
         const event = JSON.parse(serializedEvent);
         for (const listener of eventListeners) listener(event);
-        window.dispatchEvent(new CustomEvent(AUTOMATION_EVENT, { detail: event }));
+        dispatchAll(AUTOMATION_EVENTS, new CustomEvent(AUTOMATION_EVENTS[0], { detail: event }));
     };
     const receiveState = serializedState => {
         currentState = JSON.parse(serializedState);
@@ -151,11 +156,11 @@
             ...(window.dikcizWidgetState ?? {}),
             [selfWidgetDocument.id]: currentState,
         };
-        window.dispatchEvent(new CustomEvent(STATE_EVENT, { detail: currentState }));
+        dispatchAll(STATE_EVENTS, new CustomEvent(STATE_EVENTS[0], { detail: currentState }));
     };
     const receiveItemStates = serializedStates => {
         currentItemStates = JSON.parse(serializedStates);
-        window.dispatchEvent(new CustomEvent(ITEM_STATE_EVENT, {detail:currentItemStates}));
+        dispatchAll(ITEM_STATE_EVENTS, new CustomEvent(ITEM_STATE_EVENTS[0], {detail:currentItemStates}));
     };
     const item = id => {
         if (typeof id !== "string" || !ITEM_ID_PATTERN.test(id)) throw failure("validation_failed", "Invalid HTML item instance ID");
@@ -206,7 +211,7 @@
     }));
 
     window.selfWidget = selfWidgetApi;
-    window.dikciz = Object.freeze({
+    window.frecency = window.dikciz = Object.freeze({
         version: 4,
         command,
         request,
@@ -244,13 +249,13 @@
                 try {
                     port.postMessage(JSON.stringify({ type: RESPONSE_RECEIVED_TYPE, requestId: response.requestId }));
                 } catch (error) {
-                    console.warn("Dikciz response acknowledgement failed", error.name);
+                    console.warn("Frecency response acknowledgement failed", error.name);
                 }
             }, 0);
         });
         port.start();
         observeContentHeight();
-        window.dispatchEvent(new Event(READY_EVENT));
+        dispatchAll(READY_EVENTS, new Event(READY_EVENTS[0]));
     });
     window.addEventListener("pagehide", () => {
         port = undefined;

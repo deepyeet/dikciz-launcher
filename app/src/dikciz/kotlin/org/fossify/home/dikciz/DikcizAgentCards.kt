@@ -1158,7 +1158,7 @@ internal object DikcizAgentCards {
 
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(
-            TYPE_POST, "dikciz_agent_card_post",
+            TYPE_POST, "frecency_agent_card_post",
             "Post a structured proactive agent card to the home surface: " +
                 "kind briefing/alert/approval/status, priority " +
                 "low/normal/high/urgent, plain-text title/body, mandatory " +
@@ -1212,7 +1212,7 @@ internal object DikcizAgentCards {
             readOnly = false,
         ),
         DikcizNativeCommands.Definition(
-            TYPE_LIST, "dikciz_agent_cards_list",
+            TYPE_LIST, "frecency_agent_cards_list",
             "List agent cards visible to this actor (scoped actors see only " +
                 "their own; owner sees all), priority-ordered, with state, " +
                 "expiry, visibility under quiet hours and resolution. " +
@@ -1225,7 +1225,7 @@ internal object DikcizAgentCards {
             readOnly = false,
         ),
         DikcizNativeCommands.Definition(
-            TYPE_MANAGE, "dikciz_agent_card_manage",
+            TYPE_MANAGE, "frecency_agent_card_manage",
             "Dismiss or snooze one of your own agent cards. Acting on a card " +
                 "(approve/decline) is the owner tap only and cannot be done " +
                 "through this tool.",
@@ -1239,7 +1239,7 @@ internal object DikcizAgentCards {
             readOnly = false,
         ),
         DikcizNativeCommands.Definition(
-            TYPE_POLICY, "dikciz_agent_cards_policy",
+            TYPE_POLICY, "frecency_agent_cards_policy",
             "Get or set the owner agent-card posting policy: quiet hours " +
                 "(device-local minutes), urgent during quiet hours, maximum " +
                 "active cards, per-actor hourly/daily post caps and the " +

@@ -40,7 +40,7 @@ internal class DikcizMcpResources(
         val documents = assets.open(DikcizSearch.CORPUS_ASSET).bufferedReader(StandardCharsets.UTF_8).use {
             JSONArray(it.readText())
         }
-        (0 until documents.length()).map(documents::getJSONObject).associateBy { it.getString(KEY_URI) }
+        (0 until documents.length()).map(documents::getJSONObject).associateBy { normalizeUri(it.getString(KEY_URI)) }
     }
 
     fun list(params: JSONObject): JSONObject {
@@ -63,12 +63,13 @@ internal class DikcizMcpResources(
         if (uri !is String || uri.isBlank() || uri.length > MAXIMUM_URI_CHARACTERS) {
             throw DikcizMcpResourceException(MESSAGE_INVALID_URI)
         }
-        val section = sections.firstOrNull { it.uri == uri }
+        val normalizedUri = normalizeUri(uri)
+        val section = sections.firstOrNull { it.uri == normalizedUri }
         val text = section?.text ?: run {
-            if (DEFINITIONS.any { (slug, _) -> URI_PREFIX + slug == uri }) {
+            if (DEFINITIONS.any { (slug, _) -> URI_PREFIX + slug == normalizedUri }) {
                 throw DikcizMcpResourceException(MESSAGE_INVALID_ASSET, uri)
             }
-            library[uri]?.getString(KEY_TEXT) ?: throw DikcizMcpResourceException(MESSAGE_NOT_FOUND, uri)
+            library[normalizedUri]?.getString(KEY_TEXT) ?: throw DikcizMcpResourceException(MESSAGE_NOT_FOUND, uri)
         }
         return complete().put(KEY_CONTENTS, JSONArray().put(JSONObject()
             .put(KEY_URI, uri)
@@ -119,8 +120,14 @@ internal class DikcizMcpResources(
         const val KEY_RESOURCES = "resources"
         const val KEY_URI = "uri"
         const val JSON_RPC_INVALID_PARAMS = -32602
-        const val INSTRUCTIONS = "Read dikciz://docs/index for short task guides and recipes. Search tasks with dikciz_search_query, collection docs or tools. Read exact returned resource URIs or use dikciz_search_read for full sections. Search returns installed tool schemas. resources/list remains a browsable guide catalog."
-        private const val URI_PREFIX = "dikciz://docs/"
+        const val INSTRUCTIONS = "Read frecency://docs/index for short task guides and recipes. Search tasks with frecency_search_query, collection docs or tools. Read exact returned resource URIs or use frecency_search_read for full sections. Search returns installed tool schemas. resources/list remains a browsable guide catalog."
+        private const val URI_PREFIX = "frecency://docs/"
+
+        // Resources are listed as frecency://; dikciz:// URIs from
+        // pre-0.53 clients and saved search results remain readable.
+        internal fun normalizeUri(uri: String): String =
+            if (uri.startsWith(LEGACY_URI_PREFIX)) URI_PREFIX + uri.removePrefix(LEGACY_URI_PREFIX) else uri
+        private const val LEGACY_URI_PREFIX = "dikciz://docs/"
         private const val ASSET_PREFIX = "mcp/"
         private const val MARKDOWN_EXTENSION = ".md"
         private const val MIME_TYPE_MARKDOWN = "text/markdown"

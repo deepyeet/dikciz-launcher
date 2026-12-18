@@ -46,14 +46,14 @@ internal object DikcizCommandJobs {
     private var directory: File? = null
 
     val DEFINITIONS = listOf(
-        DikcizNativeCommands.Definition(TYPE_START, "dikciz_job_start",
+        DikcizNativeCommands.Definition(TYPE_START, "frecency_job_start",
             "Persist and run one ordinary Frecency command asynchronously. Required idempotencyKey prevents duplicate submissions. Results survive disconnect and process death; interrupted work is never replayed automatically. Poll jobStatus for the original complete response including permission recovery. Jobs cannot start other jobs or change remote authentication.",
             mapOf(KEY_COMMAND to JSONObject().put("type", "object").put("description", "Full ordinary command with type and its fields, optionally autoRequestPermissions."),
                 KEY_REQUEST to text("Unique caller key; changed content with the same key conflicts.", 80),
                 KEY_RETENTION to integer(1, 720, 168)), setOf(KEY_COMMAND, KEY_REQUEST), readOnly = false),
-        DikcizNativeCommands.Definition(TYPE_STATUS, "dikciz_job_status", "Read persisted job state and its full original command response. interrupted means outcome unknown after process loss. No automatic retry.", mapOf(KEY_JOB to text("Job ID from jobStart.", 36)), setOf(KEY_JOB)),
-        DikcizNativeCommands.Definition(TYPE_LIST, "dikciz_jobs_list", "List retained job metadata newest first. Includes queued/running/completed/failed/cancelled/interrupted state and cancellation requests; results are read separately with jobStatus.", mapOf("offset" to integer(0, DikcizNativeCommands.MAXIMUM_OFFSET, 0), "limit" to integer(1, DikcizNativeCommands.MAXIMUM_LIMIT, DikcizNativeCommands.DEFAULT_LIMIT))),
-        DikcizNativeCommands.Definition(TYPE_CANCEL, "dikciz_job_cancel", "Cancel queued work or request interruption of running work. Cancellation never rolls back side effects or guarantees that Android stopped an operation. Read jobStatus for the final outcome.", mapOf(KEY_JOB to text("Job ID from jobStart.", 36)), setOf(KEY_JOB), readOnly = false),
+        DikcizNativeCommands.Definition(TYPE_STATUS, "frecency_job_status", "Read persisted job state and its full original command response. interrupted means outcome unknown after process loss. No automatic retry.", mapOf(KEY_JOB to text("Job ID from jobStart.", 36)), setOf(KEY_JOB)),
+        DikcizNativeCommands.Definition(TYPE_LIST, "frecency_jobs_list", "List retained job metadata newest first. Includes queued/running/completed/failed/cancelled/interrupted state and cancellation requests; results are read separately with jobStatus.", mapOf("offset" to integer(0, DikcizNativeCommands.MAXIMUM_OFFSET, 0), "limit" to integer(1, DikcizNativeCommands.MAXIMUM_LIMIT, DikcizNativeCommands.DEFAULT_LIMIT))),
+        DikcizNativeCommands.Definition(TYPE_CANCEL, "frecency_job_cancel", "Cancel queued work or request interruption of running work. Cancellation never rolls back side effects or guarantees that Android stopped an operation. Read jobStatus for the final outcome.", mapOf(KEY_JOB to text("Job ID from jobStart.", 36)), setOf(KEY_JOB), readOnly = false),
     )
     val TYPES = setOf(TYPE_START, TYPE_STATUS, TYPE_LIST, TYPE_CANCEL)
 

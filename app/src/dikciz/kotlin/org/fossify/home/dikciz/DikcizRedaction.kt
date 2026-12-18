@@ -194,9 +194,9 @@ internal object DikcizRedaction {
     }
 
     internal fun relativisePath(path: String): String {
-        val dikcizIndex = path.indexOf("/Dikciz/")
-        if (dikcizIndex >= 0) {
-            return path.substring(dikcizIndex + 1)
+        val treeIndex = maxOf(path.indexOf("/Frecency/"), path.indexOf("/Dikciz/"))
+        if (treeIndex >= 0) {
+            return path.substring(treeIndex + 1)
         }
         val trimmed = path.trimEnd('/')
         return trimmed.substringAfterLast('/').ifEmpty { REDACTED }

@@ -74,7 +74,7 @@ internal object DikcizLegacyChatCleanup {
     private const val MARKER_PREFERENCES = "frecency_migrations"
     private const val MARKER_KEY = "legacy_chat_cleanup_v1"
     private const val DATABASE_NAME = "dikciz-chat.sqlite"
-    private const val DRAFT_PREFERENCES = "dikciz_chat_drafts"
+    private const val DRAFT_PREFERENCES = "frecency_chat_drafts"
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
     private const val KEY_ALIAS = "dikciz-chat-credentials"
     private val CHANNEL_IDS = listOf(

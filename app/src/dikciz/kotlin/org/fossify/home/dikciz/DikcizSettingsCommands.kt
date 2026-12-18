@@ -70,14 +70,14 @@ internal object DikcizSettingsCommands {
 
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(
-            TYPE_LOGGING_GET, "dikciz_logging_get",
+            TYPE_LOGGING_GET, "frecency_logging_get",
             "Read launcher logging configuration (level, retention, " +
                 "size cap, script-error notification policy) with the " +
                 "config revision. launcher.read.v5. Works in safe mode.",
             emptyMap(), readOnly = true, mainThread = true,
         ),
         DikcizNativeCommands.Definition(
-            TYPE_LOGGING_SET, "dikciz_logging_set",
+            TYPE_LOGGING_SET, "frecency_logging_set",
             "Update launcher logging configuration. launcher.edit.v6. " +
                 "fields: level debug|info|warn|error, retentionDays " +
                 "1..90, maxTotalBytes 65536..134217728, " +
@@ -92,13 +92,13 @@ internal object DikcizSettingsCommands {
             setOf("fields"), readOnly = false, mainThread = true,
         ),
         DikcizNativeCommands.Definition(
-            TYPE_LIMITS_GET, "dikciz_limits_get",
+            TYPE_LIMITS_GET, "frecency_limits_get",
             "Read launcher resource limits with the config revision. " +
                 "launcher.read.v5. Works in safe mode.",
             emptyMap(), readOnly = true, mainThread = true,
         ),
         DikcizNativeCommands.Definition(
-            TYPE_LIMITS_SET, "dikciz_limits_set",
+            TYPE_LIMITS_SET, "frecency_limits_set",
             "Update launcher resource limits. Sensitive and owner-only: " +
                 "explicit grants are inert for scoped tokens. fields: " +
                 "maxConfigBytes, maxComponentCharacters, " +
@@ -114,7 +114,7 @@ internal object DikcizSettingsCommands {
             setOf("fields"), readOnly = false, mainThread = true,
         ),
         DikcizNativeCommands.Definition(
-            TYPE_APPEARANCE_GET, "dikciz_appearance_get",
+            TYPE_APPEARANCE_GET, "frecency_appearance_get",
             "Read appearance by scope: widgetDefault (default widget " +
                 "style), background (launcher background), themeFile " +
                 "(one theme document by themeId; explicit " +
@@ -127,7 +127,7 @@ internal object DikcizSettingsCommands {
             setOf("scope"), readOnly = true, mainThread = true,
         ),
         DikcizNativeCommands.Definition(
-            TYPE_APPEARANCE_SET, "dikciz_appearance_set",
+            TYPE_APPEARANCE_SET, "frecency_appearance_set",
             "Write appearance by scope: widgetDefault or background " +
                 "(launcher.edit.v6). document is the style/background " +
                 "object; clear=true resets background to none or the " +
@@ -144,12 +144,12 @@ internal object DikcizSettingsCommands {
             setOf("scope"), readOnly = false, mainThread = true,
         ),
         DikcizNativeCommands.Definition(
-            TYPE_SCRIPT_MANAGE, "dikciz_script_manage",
+            TYPE_SCRIPT_MANAGE, "frecency_script_manage",
             "Manage script records: create, update, delete, enable, " +
                 "setSource. Sensitive explicit command.scriptManage " +
                 "grant only; no bundle. Source is syntax-checked " +
                 "before save. Automation policy/subscription authority " +
-                "is separate and owner-only (dikciz_script_authority). " +
+                "is separate and owner-only (frecency_script_authority). " +
                 "record: {title, enabled, language lua|javascript, " +
                 "apiVersion}. Optional expectedConfigRevision CAS; " +
                 "undo-journalled.",
@@ -164,7 +164,7 @@ internal object DikcizSettingsCommands {
             setOf("action", "id"), readOnly = false, mainThread = true,
         ),
         DikcizNativeCommands.Definition(
-            TYPE_SCRIPT_AUTHORITY, "dikciz_script_authority",
+            TYPE_SCRIPT_AUTHORITY, "frecency_script_authority",
             "Manage automation policy and subscription authority: " +
                 "policyUpsert, policyDelete, subscriptionUpsert, " +
                 "subscriptionDelete. Owner-only and non-delegable: " +
@@ -184,7 +184,7 @@ internal object DikcizSettingsCommands {
             setOf("action", "id"), readOnly = false, mainThread = true,
         ),
         DikcizNativeCommands.Definition(
-            TYPE_PORTS_GET, "dikciz_control_ports_get",
+            TYPE_PORTS_GET, "frecency_control_ports_get",
             "Read configured control listener ports, listen address, " +
                 "keepalive and record validity. Non-sensitive: " +
                 "launcher.read.v5. Never returns a file path. Works " +
@@ -192,7 +192,7 @@ internal object DikcizSettingsCommands {
             emptyMap(), readOnly = true, mainThread = true,
         ),
         DikcizNativeCommands.Definition(
-            TYPE_PORTS_SET, "dikciz_control_ports_set",
+            TYPE_PORTS_SET, "frecency_control_ports_set",
             "Set control listener ports (1024..65535, distinct). " +
                 "Sensitive and owner-only. There is deliberately no " +
                 "listen-address field: the address is phone-only and " +
@@ -206,12 +206,12 @@ internal object DikcizSettingsCommands {
             readOnly = false, mainThread = true,
         ),
         DikcizNativeCommands.Definition(
-            TYPE_TSNET_SET, "dikciz_tsnet_set",
+            TYPE_TSNET_SET, "frecency_tsnet_set",
             "Set embedded tsnet node enabled/hostname/tags. Sensitive " +
                 "and owner-only when enrolled; enabling an unenrolled " +
                 "node is phone-only. There is deliberately no auth-key " +
                 "field: enrolment happens on the phone. Status is " +
-                "dikciz_tsnet_status (diagnostics.read).",
+                "frecency_tsnet_status (diagnostics.read).",
             mapOf(
                 "enabled" to bool(),
                 "hostname" to text(63),

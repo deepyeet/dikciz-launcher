@@ -23,17 +23,25 @@ internal class HomeConfigStore(
     private val context: Context,
     private val storageRootOverride: File? = null,
 ) {
+    // /sdcard/Frecency is the current tree. A pre-0.53 /sdcard/Dikciz
+    // tree is renamed in place when Frecency is absent; when both
+    // exist Frecency wins and the conflict is surfaced via
+    // storageDirectoryConflict (nothing is deleted); when the rename
+    // fails (e.g. storage access not yet granted) the legacy tree
+    // keeps being read and the rename retries next process.
+    val configurationDirectoryName: String by lazy { resolveConfigurationDirectoryName() }
+
     val configurationFile: File = File(
         sharedStorageRoot(),
-        "$CONFIGURATION_DIRECTORY_NAME/$CONFIGURATION_FILE_NAME",
+        "$configurationDirectoryName/$CONFIGURATION_FILE_NAME",
     )
     val fontDirectory: File = File(
         sharedStorageRoot(),
-        "$CONFIGURATION_DIRECTORY_NAME/${DikcizStyleCodec.FONT_DIRECTORY_NAME}",
+        "$configurationDirectoryName/${DikcizStyleCodec.FONT_DIRECTORY_NAME}",
     )
     val logDirectory: File = File(
         sharedStorageRoot(),
-        "$CONFIGURATION_DIRECTORY_NAME/$LOGS_DIRECTORY_NAME",
+        "$configurationDirectoryName/$LOGS_DIRECTORY_NAME",
     )
 
     init {
@@ -46,39 +54,39 @@ internal class HomeConfigStore(
     }
     val scriptDirectory: File = File(
         sharedStorageRoot(),
-        "$CONFIGURATION_DIRECTORY_NAME/$SCRIPTS_DIRECTORY_NAME",
+        "$configurationDirectoryName/$SCRIPTS_DIRECTORY_NAME",
     )
     val scriptImportDirectory: File = File(scriptDirectory, SCRIPT_IMPORT_DIRECTORY_NAME)
     val scriptExportDirectory: File = File(scriptDirectory, SCRIPT_EXPORT_DIRECTORY_NAME)
     val automationDirectory: File = File(
         sharedStorageRoot(),
-        "$CONFIGURATION_DIRECTORY_NAME/$AUTOMATION_DIRECTORY_NAME",
+        "$configurationDirectoryName/$AUTOMATION_DIRECTORY_NAME",
     )
     val automationPolicyDirectory: File = File(automationDirectory, AUTOMATION_POLICIES_DIRECTORY_NAME)
     val automationScriptDirectory: File = File(automationDirectory, AUTOMATION_SCRIPTS_DIRECTORY_NAME)
     val themeDirectory: File = File(
         sharedStorageRoot(),
-        "$CONFIGURATION_DIRECTORY_NAME/$THEMES_DIRECTORY_NAME",
+        "$configurationDirectoryName/$THEMES_DIRECTORY_NAME",
     )
     val wallpaperDirectory: File = File(
         sharedStorageRoot(),
-        "$CONFIGURATION_DIRECTORY_NAME/${DikcizLauncherBackgroundCodec.WALLPAPERS_DIRECTORY_NAME}",
+        "$configurationDirectoryName/${DikcizLauncherBackgroundCodec.WALLPAPERS_DIRECTORY_NAME}",
     )
     val widgetLibraryDirectory: File = File(
         sharedStorageRoot(),
-        "$CONFIGURATION_DIRECTORY_NAME/$WIDGET_LIBRARY_DIRECTORY_NAME",
+        "$configurationDirectoryName/$WIDGET_LIBRARY_DIRECTORY_NAME",
     )
     private val htmlWidgetLibrary by lazy {
         DikcizHtmlWidgetLibrary(context, widgetLibraryDirectory)
     }
     private val pagesDirectory = File(
         sharedStorageRoot(),
-        "$CONFIGURATION_DIRECTORY_NAME/$PAGES_DIRECTORY_NAME",
+        "$configurationDirectoryName/$PAGES_DIRECTORY_NAME",
     )
     private val htmlWidgetStates by lazy { DikcizHtmlWidgetStateStore(pagesDirectory) }
     private val starterIdentityFile = File(
         sharedStorageRoot(),
-        "$CONFIGURATION_DIRECTORY_NAME/$STARTER_IDENTITY_FILE_NAME",
+        "$configurationDirectoryName/$STARTER_IDENTITY_FILE_NAME",
     )
 
     fun hasSharedStorageAccess(): Boolean {
@@ -3572,12 +3580,34 @@ internal class HomeConfigStore(
         return storageRootOverride ?: Environment.getExternalStorageDirectory()
     }
 
+    private fun resolveConfigurationDirectoryName(): String {
+        val root = sharedStorageRoot()
+        val current = File(root, CONFIGURATION_DIRECTORY_NAME)
+        val legacy = File(root, LEGACY_CONFIGURATION_DIRECTORY_NAME)
+        if (current.exists()) {
+            if (legacy.exists()) storageDirectoryConflict = true
+            return CONFIGURATION_DIRECTORY_NAME
+        }
+        if (!legacy.exists()) return CONFIGURATION_DIRECTORY_NAME
+        return if (runCatching { legacy.renameTo(current) }.getOrDefault(false)) {
+            CONFIGURATION_DIRECTORY_NAME
+        } else {
+            LEGACY_CONFIGURATION_DIRECTORY_NAME
+        }
+    }
+
     companion object {
         private val CONFIGURATION_LOCK = Any()
-        // Display name is Frecency, but on-disk state stays under /sdcard/Dikciz:
-        // renaming this directory would orphan the existing home, backups,
-        // custom apps, assistant library and legacy control migration.
-        const val CONFIGURATION_DIRECTORY_NAME = "Dikciz"
+
+        // True when both /sdcard/Frecency and /sdcard/Dikciz exist:
+        // Frecency is used, the legacy tree is left untouched for the
+        // owner to reconcile. Surfaced in automation status.
+        @Volatile
+        var storageDirectoryConflict: Boolean = false
+            private set
+
+        const val CONFIGURATION_DIRECTORY_NAME = "Frecency"
+        const val LEGACY_CONFIGURATION_DIRECTORY_NAME = "Dikciz"
         const val STARTER_IDENTITY_FILE_NAME = ".bundled-starter"
         const val CONFIGURATION_FILE_NAME = "config.json"
         const val LOGS_DIRECTORY_NAME = "logs"

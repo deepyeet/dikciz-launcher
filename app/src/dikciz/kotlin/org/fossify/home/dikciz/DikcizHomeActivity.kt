@@ -974,7 +974,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     /**
      * Owner policy surface (T5): state, degraded warning, pending
      * confirmations with approve/deny, and the phone-only emergency
-     * disable toggle. Rule authoring itself is via dikciz_policy_*
+     * disable toggle. Rule authoring itself is via frecency_policy_*
      * owner tools; this dialog is the recovery/confirmation path
      * and works in safe mode.
      */
@@ -10595,7 +10595,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     ) {
                         throw automationFailure(
                             "script has automation subscriptions; " +
-                                "delete them with dikciz_script_authority first",
+                                "delete them with frecency_script_authority first",
                         )
                     }
                     configuration.copy(
@@ -21493,12 +21493,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val WIDGET_RESIZE_ELEVATION_DP = 12
         const val WIDGET_RESIZE_FILL_CONTROL_MARGIN_DP = 8
         const val WIDGET_RESIZE_FILL_CONTROL_SIZE_DP = 48
-        const val WIDGET_RESIZE_HEIGHT_FILL_TAG = "dikciz_resize_height_fill"
+        const val WIDGET_RESIZE_HEIGHT_FILL_TAG = "frecency_resize_height_fill"
         const val WIDGET_RESIZE_POINT_RADIUS_DP = 6
         const val WIDGET_RESIZE_TOUCH_RADIUS_DP = 24
         const val WIDGET_RESIZE_HEIGHT_FILL_CONTROL_MARGIN_DP =
             WIDGET_RESIZE_FILL_CONTROL_MARGIN_DP + WIDGET_RESIZE_TOUCH_RADIUS_DP
-        const val WIDGET_RESIZE_WIDTH_FILL_TAG = "dikciz_resize_width_fill"
+        const val WIDGET_RESIZE_WIDTH_FILL_TAG = "frecency_resize_width_fill"
         const val WIDGET_TITLE_TEXT_SIZE_SP = 20F
         const val WALLPAPER_SAMPLE_SIZE_MULTIPLIER = 2
         const val COMMAND_MANAGE_PAGE_KEYWORD = "manage"

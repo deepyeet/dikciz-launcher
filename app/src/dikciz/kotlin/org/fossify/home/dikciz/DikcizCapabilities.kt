@@ -229,7 +229,7 @@ internal object DikcizCapabilities {
     )
 
     val DEFINITION = DikcizNativeCommands.Definition(
-        TYPE, "dikciz_capabilities",
+        TYPE, "frecency_capabilities",
         "Discover what this build can do, what is blocked and by what, and what the caller may use: " +
             "build identity, caller grants, feature registry with state/blockedBy/tools, and (owner only) " +
             "transports, device access, bridges, limits and audit chain head. Scoped callers receive a " +

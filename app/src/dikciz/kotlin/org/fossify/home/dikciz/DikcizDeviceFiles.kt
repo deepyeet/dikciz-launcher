@@ -258,10 +258,10 @@ internal object DikcizFileCommands {
     }
     val READ_ONLY_TYPES = setOf(TYPE_FILE_LIST, TYPE_FILE_READ)
     val TOOLS = linkedMapOf(
-        "dikciz_file_list" to TYPE_FILE_LIST,
-        "dikciz_file_read" to TYPE_FILE_READ,
-        "dikciz_file_write" to TYPE_FILE_WRITE,
-        "dikciz_file_mkdir" to TYPE_FILE_MKDIR,
+        "frecency_file_list" to TYPE_FILE_LIST,
+        "frecency_file_read" to TYPE_FILE_READ,
+        "frecency_file_write" to TYPE_FILE_WRITE,
+        "frecency_file_mkdir" to TYPE_FILE_MKDIR,
     )
     private const val MESSAGE_INVALID = "invalid file command arguments"
     private const val MESSAGE_OPERATION_FAILED = "file operation failed"
@@ -307,8 +307,15 @@ internal object DikcizFileCommands {
         val external = runCatching {
             android.os.Environment.getExternalStorageDirectory()
         }.getOrNull() ?: File("/sdcard")
-        val record = File(external, HomeConfigStore.CONFIGURATION_DIRECTORY_NAME + "/" + DikcizRemoteAccessAuth.CONTROL_DIRECTORY_NAME + "/" + DikcizRemoteAccessAuth.RECORD_FILE_NAME).canonicalFile
-        return listOf(record, File(record.path + ".bak"), File(record.path + ".new"), File(record.path + ".lock"))
+        // Both the current Frecency tree and a not-yet-migrated
+        // legacy Dikciz tree keep their credential record protected.
+        return listOf(
+            HomeConfigStore.CONFIGURATION_DIRECTORY_NAME,
+            HomeConfigStore.LEGACY_CONFIGURATION_DIRECTORY_NAME,
+        ).flatMap { directory ->
+            val record = File(external, directory + "/" + DikcizRemoteAccessAuth.CONTROL_DIRECTORY_NAME + "/" + DikcizRemoteAccessAuth.RECORD_FILE_NAME).canonicalFile
+            listOf(record, File(record.path + ".bak"), File(record.path + ".new"), File(record.path + ".lock"))
+        }
     }
 
     /**

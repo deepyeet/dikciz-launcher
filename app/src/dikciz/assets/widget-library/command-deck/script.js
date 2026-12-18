@@ -1,15 +1,15 @@
 (() => {
 
-    window.dikcizPresetRoots ||= new WeakSet();
-    window.dikcizPresetWrite ||= (key, value) => selfWidget.item(key).patchState(value);
+    window.frecencyPresetRoots ||= new WeakSet();
+    window.frecencyPresetWrite ||= (key, value) => selfWidget.item(key).patchState(value);
 
     const initialize = () => document.querySelectorAll('[data-dikciz-preset="command-deck"]').forEach(root => {
-        if (window.dikcizPresetRoots.has(root)) return;
-        window.dikcizPresetRoots.add(root);
+        if (window.frecencyPresetRoots.has(root)) return;
+        window.frecencyPresetRoots.add(root);
         const stateKey = root.getAttribute("data-dikciz-item-id");
         const onReady = listener => {
-            if (window.selfWidget && window.dikciz) listener();
-            else window.addEventListener("dikciz-ready", listener, {once:true});
+            if (window.selfWidget && window.frecency) listener();
+            else window.addEventListener("frecency-ready", listener, {once:true});
         };
 
     const MINUTE_MS = 60000;
@@ -31,7 +31,7 @@
         const query = root.querySelector('[data-role="query"]').value.trim();
         if (!query || !ready) return;
         try {
-            const result = await dikciz.command("intent", {
+            const result = await frecency.command("intent", {
                 intentType:"activity", action:"android.intent.action.VIEW",
                 data:"https://www.google.com/search?q=" + encodeURIComponent(query)
             });

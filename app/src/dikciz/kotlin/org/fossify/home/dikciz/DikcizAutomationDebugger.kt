@@ -303,12 +303,12 @@ internal object DikcizAutomationDebugger {
         .put("properties", JSONObject().put("type", text()).put("result", JSONObject().put("type", "object")))
 
     val DEFINITIONS = listOf(
-        DikcizNativeCommands.Definition(TYPE_HISTORY, "dikciz_automation_history",
+        DikcizNativeCommands.Definition(TYPE_HISTORY, "frecency_automation_history",
             "Browse persistent causal automation metadata with seven-day/20000-record retention. Exact optional kind/name/outcome/traceId/recordId filters; newest first, limit/offset pagination. Links event to handler and command via traceId and parentId. No request arguments or payloads. Payload retention is separate. History starts at installation; it is not an audit of every Android action.",
             mapOf("limit" to integer(1, 200), "offset" to integer(0, 1000000), "kind" to text(), "name" to text(), "outcome" to text(), "traceId" to text(36), "recordId" to text(36))),
-        DikcizNativeCommands.Definition(TYPE_EVENT, "dikciz_automation_history_event",
+        DikcizNativeCommands.Definition(TYPE_EVENT, "frecency_automation_history_event",
             "Read a retained event payload by automationHistory event recordId. This grant discloses all event sources; current Android source permissions are rechecked. Expired, omitted or restarted journal payloads fail explicitly.", mapOf("recordId" to text(36)), setOf("recordId")),
-        DikcizNativeCommands.Definition(TYPE_SIMULATE, "dikciz_automation_simulate",
+        DikcizNativeCommands.Definition(TYPE_SIMULATE, "frecency_automation_simulate",
             "Simulate current Lua/JavaScript source, scriptId or appId against event {type,payload,source?,timestampMilliseconds?,coalescingKey?} or recorded event recordId. Exactly one source target required. Never executes intercepted commands or returned actions and never saves state. Optional ordered replies [{type,result}] supply fake command results. Returns captured commands, action kinds, sourceRevision and outcome. A sample is untrusted data; replay uses current source, not historical source. This grant can read recorded event payloads from all sources subject to current Android permissions.",
             mapOf("source" to text(65536), "language" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("lua", "javascript"))),
                 "scriptId" to text(), "appId" to text(), "recordId" to text(36), "event" to eventSchema(),

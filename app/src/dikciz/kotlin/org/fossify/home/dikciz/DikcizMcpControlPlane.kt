@@ -369,7 +369,7 @@ internal class DikcizMcpControlPlane(
 
             METHOD_TOOLS_CALL -> {
                 requireInitialized(session)
-                val toolName = message.requireObject(KEY_PARAMS).requireMcpString(KEY_NAME)
+                val toolName = normalizeToolName(message.requireObject(KEY_PARAMS).requireMcpString(KEY_NAME))
                 if (toolName in setOf(TOOL_SHELL_STREAM, TOOL_SHELL_STREAM_STOP)) {
                     handleStreamingTool(message, request, session, output, connection)
                     return
@@ -377,7 +377,7 @@ internal class DikcizMcpControlPlane(
                 val result = callTool(message, request.headers[HEADER_AUTHORIZATION])
                 writeJson(output, jsonRpcSuccess(message.requireID(), result))
                 if (!result.optBoolean(KEY_IS_ERROR)) {
-                    val toolName = message.getJSONObject(KEY_PARAMS).getString(KEY_NAME)
+                    val toolName = normalizeToolName(message.getJSONObject(KEY_PARAMS).getString(KEY_NAME))
                     target.responseSent(TOOL_COMMANDS.getValue(toolName), result.getJSONObject(KEY_STRUCTURED_CONTENT))
                 }
             }
@@ -446,7 +446,7 @@ internal class DikcizMcpControlPlane(
     private fun handleStreamingTool(message: JSONObject, request: HttpRequest, session: McpSession, output: BufferedOutputStream, connection: Socket) {
         val requestID = message.requireID()
         val params = message.requireObject(KEY_PARAMS)
-        val stop = params.getString(KEY_NAME) == TOOL_SHELL_STREAM_STOP
+        val stop = normalizeToolName(params.getString(KEY_NAME)) == TOOL_SHELL_STREAM_STOP
         val rawArguments = params.optJSONObject(KEY_ARGUMENTS) ?: JSONObject()
         val sessionID = request.headers[HEADER_MCP_SESSION_ID]
         val owner = if (sessionID != null) MCP_STREAM_OWNER_PREFIX + sessionID
@@ -614,7 +614,7 @@ internal class DikcizMcpControlPlane(
 
     private fun callTool(message: JSONObject, authorization: String?, readOnly: Boolean = false, remote: Boolean = true): JSONObject {
         val params = message.requireObject(KEY_PARAMS)
-        val toolName = params.requireMcpString(KEY_NAME)
+        val toolName = normalizeToolName(params.requireMcpString(KEY_NAME))
         val commandType = TOOL_COMMANDS[toolName]
             ?: throw McpHttpException(HTTP_STATUS_BAD_REQUEST, REASON_UNKNOWN_TOOL, MESSAGE_UNKNOWN_TOOL)
         val rawArguments = params.optJSONObject(KEY_ARGUMENTS) ?: JSONObject()
@@ -1249,8 +1249,10 @@ internal class DikcizMcpControlPlane(
                 for (index in 0 until tools.length()) {
                     val tool = tools.getJSONObject(index)
                     val command = requireNotNull(TOOL_COMMANDS[tool.getString(KEY_NAME)])
-                    tool.put("_meta", JSONObject().put("dikciz", JSONObject().put("command", command)
-                        .put("operationGrants", DikcizRemoteCapabilities.forCommand(command))))
+                    val meta = JSONObject().put("command", command)
+                        .put("operationGrants", DikcizRemoteCapabilities.forCommand(command))
+                    // dikciz key kept as a read alias for pre-0.53 clients.
+                    tool.put("_meta", JSONObject().put("frecency", meta).put("dikciz", meta))
                 }
             }
             if (readOnly) {
@@ -1443,8 +1445,8 @@ internal class DikcizMcpControlPlane(
         const val METHOD_TOOLS_CALL = "tools/call"
         const val METHOD_TOOLS_LIST = "tools/list"
         const val ONE_BYTE = 1
-        const val TOOL_SHELL_STREAM = "dikciz_shell_stream"
-        const val TOOL_SHELL_STREAM_STOP = "dikciz_shell_stream_stop"
+        const val TOOL_SHELL_STREAM = "frecency_shell_stream"
+        const val TOOL_SHELL_STREAM_STOP = "frecency_shell_stream_stop"
         private const val KEY_META_LOG_LEVEL = "io.modelcontextprotocol/logLevel"
         private const val KEY_LEVEL = "level"
         private const val KEY_LOGGER = "logger"
@@ -1493,7 +1495,7 @@ internal class DikcizMcpControlPlane(
         const val SCHEMA_TYPE_BOOLEAN = "boolean"
         const val SCHEMA_TYPE_OBJECT = "object"
         const val SCHEMA_TYPE_STRING = "string"
-        const val SERVER_NAME = "dikciz"
+        const val SERVER_NAME = "frecency"
         const val SERVER_VERSION = "1.0.0"
         const val SESSION_TIMEOUT_MILLISECONDS = 10 * 60 * 1_000L
         const val SOCKET_TIMEOUT_MILLISECONDS = 10_000
@@ -1680,81 +1682,81 @@ internal class DikcizMcpControlPlane(
         ) + DikcizFileCommands.FIELDS + DikcizNativeCommands.FIELDS
         val TOOL_COMMANDS = mapOf(
             DikcizPermissionRequests.TOOL_REQUEST to DikcizPermissionRequests.TYPE_REQUEST,
-            "dikciz_device_info" to DikcizDeviceInspection.TYPE_DEVICE_INFO,
-            "dikciz_display_screenshot" to DikcizDeviceInspection.TYPE_DISPLAY_SCREENSHOT,
-            "dikciz_package_info" to DikcizDeviceInspection.TYPE_PACKAGE_INFO,
-            "dikciz_restart" to DikcizDeviceInspection.TYPE_RESTART,
-            "dikciz_launcher_handoff" to DikcizDeviceInspection.TYPE_LAUNCHER_HANDOFF,
-            "dikciz_accessibility_snapshot" to DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_SNAPSHOT,
-            "dikciz_accessibility_action" to DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_ACTION,
-            "dikciz_snapshot" to DikcizAutomationControlPlane.TYPE_SNAPSHOT,
-            "dikciz_config_get" to DikcizAutomationControlPlane.TYPE_CONFIG_GET,
-            "dikciz_config_replace" to DikcizAutomationControlPlane.TYPE_CONFIG_REPLACE,
-            "dikciz_config_seed" to DikcizAutomationControlPlane.TYPE_CONFIG_SEED,
-            "dikciz_automation_service_sync" to DikcizAutomationControlPlane.TYPE_AUTOMATION_SERVICE_SYNC,
-            "dikciz_automation_status" to DikcizAutomationControlPlane.TYPE_AUTOMATION_STATUS,
-            "dikciz_automation_trigger" to DikcizAutomationControlPlane.TYPE_AUTOMATION_TRIGGER,
-            "dikciz_automation_dispatch" to DikcizAutomationControlPlane.TYPE_AUTOMATION_DISPATCH,
+            "frecency_device_info" to DikcizDeviceInspection.TYPE_DEVICE_INFO,
+            "frecency_display_screenshot" to DikcizDeviceInspection.TYPE_DISPLAY_SCREENSHOT,
+            "frecency_package_info" to DikcizDeviceInspection.TYPE_PACKAGE_INFO,
+            "frecency_restart" to DikcizDeviceInspection.TYPE_RESTART,
+            "frecency_launcher_handoff" to DikcizDeviceInspection.TYPE_LAUNCHER_HANDOFF,
+            "frecency_accessibility_snapshot" to DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_SNAPSHOT,
+            "frecency_accessibility_action" to DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_ACTION,
+            "frecency_snapshot" to DikcizAutomationControlPlane.TYPE_SNAPSHOT,
+            "frecency_config_get" to DikcizAutomationControlPlane.TYPE_CONFIG_GET,
+            "frecency_config_replace" to DikcizAutomationControlPlane.TYPE_CONFIG_REPLACE,
+            "frecency_config_seed" to DikcizAutomationControlPlane.TYPE_CONFIG_SEED,
+            "frecency_automation_service_sync" to DikcizAutomationControlPlane.TYPE_AUTOMATION_SERVICE_SYNC,
+            "frecency_automation_status" to DikcizAutomationControlPlane.TYPE_AUTOMATION_STATUS,
+            "frecency_automation_trigger" to DikcizAutomationControlPlane.TYPE_AUTOMATION_TRIGGER,
+            "frecency_automation_dispatch" to DikcizAutomationControlPlane.TYPE_AUTOMATION_DISPATCH,
             TOOL_CONTROL_STATUS to DikcizAutomationControlPlane.TYPE_CONTROL_STATUS,
             TOOL_REMOTE_AUTH_STATUS to DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_STATUS,
             TOOL_REMOTE_AUTH_ENABLE to DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_ENABLE,
             TOOL_REMOTE_AUTH_DISABLE to DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_DISABLE,
             TOOL_SCRIPT_LOGS to DikcizAutomationControlPlane.TYPE_SCRIPT_LOGS,
-            "dikciz_config_reset" to DikcizAutomationControlPlane.TYPE_RESET,
-            "dikciz_wait_for" to DikcizAutomationControlPlane.TYPE_WAIT_FOR,
-            "dikciz_find" to DikcizAutomationControlPlane.TYPE_FIND,
-            "dikciz_home_get" to DikcizAutomationControlPlane.TYPE_HOME_GET,
-            "dikciz_tap" to DikcizAutomationControlPlane.TYPE_TAP,
-            "dikciz_long_press" to DikcizAutomationControlPlane.TYPE_LONG_PRESS,
-            "dikciz_select_page" to DikcizAutomationControlPlane.TYPE_SELECT_PAGE,
-            "dikciz_scroll_by" to DikcizAutomationControlPlane.TYPE_SCROLL_BY,
-            "dikciz_scroll_to" to DikcizAutomationControlPlane.TYPE_SCROLL_TO,
-            "dikciz_set_text" to DikcizAutomationControlPlane.TYPE_SET_TEXT,
-            "dikciz_launch_app" to DikcizAutomationControlPlane.TYPE_LAUNCH_APP,
+            "frecency_config_reset" to DikcizAutomationControlPlane.TYPE_RESET,
+            "frecency_wait_for" to DikcizAutomationControlPlane.TYPE_WAIT_FOR,
+            "frecency_find" to DikcizAutomationControlPlane.TYPE_FIND,
+            "frecency_home_get" to DikcizAutomationControlPlane.TYPE_HOME_GET,
+            "frecency_tap" to DikcizAutomationControlPlane.TYPE_TAP,
+            "frecency_long_press" to DikcizAutomationControlPlane.TYPE_LONG_PRESS,
+            "frecency_select_page" to DikcizAutomationControlPlane.TYPE_SELECT_PAGE,
+            "frecency_scroll_by" to DikcizAutomationControlPlane.TYPE_SCROLL_BY,
+            "frecency_scroll_to" to DikcizAutomationControlPlane.TYPE_SCROLL_TO,
+            "frecency_set_text" to DikcizAutomationControlPlane.TYPE_SET_TEXT,
+            "frecency_launch_app" to DikcizAutomationControlPlane.TYPE_LAUNCH_APP,
             TOOL_APP_CATALOGUE to DikcizAutomationControlPlane.TYPE_APP_CATALOGUE,
             TOOL_APP_ACTION to DikcizAutomationControlPlane.TYPE_APP_ACTION,
             TOOL_OPEN_AUTOMATION_SETUP to DikcizAutomationControlPlane.TYPE_OPEN_AUTOMATION_SETUP,
             TOOL_SHELL_STREAM to DikcizShellStreams.TYPE_START,
             TOOL_SHELL_STREAM_STOP to DikcizShellStreams.TYPE_STOP,
-            "dikciz_shell" to DikcizAutomationControlPlane.TYPE_SHELL,
-            "dikciz_intent" to DikcizAutomationControlPlane.TYPE_INTENT,
-            "dikciz_screenshot" to DikcizAutomationControlPlane.TYPE_SCREENSHOT,
-            "dikciz_ui_dump" to DikcizAutomationControlPlane.TYPE_UI_DUMP,
-            "dikciz_diagnostics" to DikcizAutomationControlPlane.TYPE_DIAGNOSTICS,
-            "dikciz_widget_get" to DikcizAutomationControlPlane.TYPE_WIDGET_GET,
+            "frecency_shell" to DikcizAutomationControlPlane.TYPE_SHELL,
+            "frecency_intent" to DikcizAutomationControlPlane.TYPE_INTENT,
+            "frecency_screenshot" to DikcizAutomationControlPlane.TYPE_SCREENSHOT,
+            "frecency_ui_dump" to DikcizAutomationControlPlane.TYPE_UI_DUMP,
+            "frecency_diagnostics" to DikcizAutomationControlPlane.TYPE_DIAGNOSTICS,
+            "frecency_widget_get" to DikcizAutomationControlPlane.TYPE_WIDGET_GET,
             TOOL_ADD_WIDGET to DikcizAutomationControlPlane.TYPE_ADD_WIDGET,
             TOOL_GRID_SET to DikcizAutomationControlPlane.TYPE_GRID_SET,
-            "dikciz_chrome_get" to DikcizAutomationControlPlane.TYPE_CHROME_GET,
-            "dikciz_chrome_set" to DikcizAutomationControlPlane.TYPE_CHROME_SET,
-            "dikciz_frecency_get" to DikcizAutomationControlPlane.TYPE_FRECENCY_GET,
-            "dikciz_frecency_update" to DikcizAutomationControlPlane.TYPE_FRECENCY_UPDATE,
-            "dikciz_frecency_explain" to DikcizAutomationControlPlane.TYPE_FRECENCY_EXPLAIN,
-            "dikciz_usage_analytics" to DikcizAutomationControlPlane.TYPE_USAGE_ANALYTICS,
-            "dikciz_gestures_get" to DikcizAutomationControlPlane.TYPE_GESTURES_GET,
-            "dikciz_gestures_update" to DikcizAutomationControlPlane.TYPE_GESTURES_UPDATE,
-            "dikciz_search_providers_get" to DikcizAutomationControlPlane.TYPE_SEARCH_PROVIDERS_GET,
-            "dikciz_search_providers_update" to DikcizAutomationControlPlane.TYPE_SEARCH_PROVIDERS_UPDATE,
-            "dikciz_search_providers_query" to DikcizAutomationControlPlane.TYPE_SEARCH_PROVIDERS_QUERY,
-            "dikciz_search_provider_execute" to DikcizAutomationControlPlane.TYPE_SEARCH_PROVIDER_EXECUTE,
-            "dikciz_profiles_list" to DikcizAutomationControlPlane.TYPE_PROFILES_LIST,
-            "dikciz_profile_switch" to DikcizAutomationControlPlane.TYPE_PROFILE_SWITCH,
-            "dikciz_profiles_update" to DikcizAutomationControlPlane.TYPE_PROFILES_UPDATE,
-            "dikciz_dnd_get" to DikcizAutomationControlPlane.TYPE_DND_GET,
-            "dikciz_dnd_set" to DikcizAutomationControlPlane.TYPE_DND_SET,
-            "dikciz_listener_keepalive_get" to DikcizAutomationControlPlane.TYPE_LISTENER_KEEPALIVE_GET,
-            "dikciz_listener_keepalive_set" to DikcizAutomationControlPlane.TYPE_LISTENER_KEEPALIVE_SET,
+            "frecency_chrome_get" to DikcizAutomationControlPlane.TYPE_CHROME_GET,
+            "frecency_chrome_set" to DikcizAutomationControlPlane.TYPE_CHROME_SET,
+            "frecency_frecency_get" to DikcizAutomationControlPlane.TYPE_FRECENCY_GET,
+            "frecency_frecency_update" to DikcizAutomationControlPlane.TYPE_FRECENCY_UPDATE,
+            "frecency_frecency_explain" to DikcizAutomationControlPlane.TYPE_FRECENCY_EXPLAIN,
+            "frecency_usage_analytics" to DikcizAutomationControlPlane.TYPE_USAGE_ANALYTICS,
+            "frecency_gestures_get" to DikcizAutomationControlPlane.TYPE_GESTURES_GET,
+            "frecency_gestures_update" to DikcizAutomationControlPlane.TYPE_GESTURES_UPDATE,
+            "frecency_search_providers_get" to DikcizAutomationControlPlane.TYPE_SEARCH_PROVIDERS_GET,
+            "frecency_search_providers_update" to DikcizAutomationControlPlane.TYPE_SEARCH_PROVIDERS_UPDATE,
+            "frecency_search_providers_query" to DikcizAutomationControlPlane.TYPE_SEARCH_PROVIDERS_QUERY,
+            "frecency_search_provider_execute" to DikcizAutomationControlPlane.TYPE_SEARCH_PROVIDER_EXECUTE,
+            "frecency_profiles_list" to DikcizAutomationControlPlane.TYPE_PROFILES_LIST,
+            "frecency_profile_switch" to DikcizAutomationControlPlane.TYPE_PROFILE_SWITCH,
+            "frecency_profiles_update" to DikcizAutomationControlPlane.TYPE_PROFILES_UPDATE,
+            "frecency_dnd_get" to DikcizAutomationControlPlane.TYPE_DND_GET,
+            "frecency_dnd_set" to DikcizAutomationControlPlane.TYPE_DND_SET,
+            "frecency_listener_keepalive_get" to DikcizAutomationControlPlane.TYPE_LISTENER_KEEPALIVE_GET,
+            "frecency_listener_keepalive_set" to DikcizAutomationControlPlane.TYPE_LISTENER_KEEPALIVE_SET,
             TOOL_WIDGET_MOVE to DikcizAutomationControlPlane.TYPE_WIDGET_MOVE,
             TOOL_WIDGET_RESIZE to DikcizAutomationControlPlane.TYPE_WIDGET_RESIZE,
             TOOL_HTML_WIDGET_RENDERER_CRASH to DikcizAutomationControlPlane.TYPE_HTML_WIDGET_RENDERER_CRASH,
-            "dikciz_page_manage" to DikcizAutomationControlPlane.TYPE_PAGE_MANAGE,
-            "dikciz_widget_manage" to DikcizAutomationControlPlane.TYPE_WIDGET_MANAGE,
-            "dikciz_theme_apply" to DikcizAutomationControlPlane.TYPE_THEME_APPLY,
-            "dikciz_launcher_catalogue" to DikcizAutomationControlPlane.TYPE_LAUNCHER_CATALOGUE,
-            "dikciz_provider_catalogue" to DikcizAutomationControlPlane.TYPE_PROVIDER_CATALOGUE,
-            "dikciz_provider_manage" to DikcizAutomationControlPlane.TYPE_PROVIDER_MANAGE,
-            "dikciz_config_validate" to DikcizAutomationControlPlane.TYPE_CONFIG_VALIDATE,
-            "dikciz_verified_action" to DikcizVerifiedAction.TYPE,
-            "dikciz_layout_apply" to DikcizLayoutApply.TYPE,
+            "frecency_page_manage" to DikcizAutomationControlPlane.TYPE_PAGE_MANAGE,
+            "frecency_widget_manage" to DikcizAutomationControlPlane.TYPE_WIDGET_MANAGE,
+            "frecency_theme_apply" to DikcizAutomationControlPlane.TYPE_THEME_APPLY,
+            "frecency_launcher_catalogue" to DikcizAutomationControlPlane.TYPE_LAUNCHER_CATALOGUE,
+            "frecency_provider_catalogue" to DikcizAutomationControlPlane.TYPE_PROVIDER_CATALOGUE,
+            "frecency_provider_manage" to DikcizAutomationControlPlane.TYPE_PROVIDER_MANAGE,
+            "frecency_config_validate" to DikcizAutomationControlPlane.TYPE_CONFIG_VALIDATE,
+            "frecency_verified_action" to DikcizVerifiedAction.TYPE,
+            "frecency_layout_apply" to DikcizLayoutApply.TYPE,
         ) + DikcizFileCommands.TOOLS + DikcizNativeCommands.TOOLS
         private val FILE_FIELD_DESCRIPTIONS = mapOf(
             DikcizFileCommands.KEY_PATH to "Absolute filesystem path, using Android permissions granted to Frecency.",
@@ -1773,30 +1775,30 @@ internal class DikcizMcpControlPlane(
 
         private val TOOL_DEFINITIONS = listOf(
             ToolDefinition(DikcizPermissionRequests.TOOL_REQUEST, "Request Android access", "Ask the phone owner to grant one deviceAccess requirement from automationStatus. Posts a targeted notification and consent prompt. Never grants automatically or retries the blocked operation. Read state and notificationPosted before telling the user to check the phone.", listOf(ToolArgument(DikcizPermissionRequests.KEY_REQUIREMENT, "Exact requirement ID from automationStatus.deviceAccess.requirements.", SCHEMA_TYPE_STRING, true, maximumLength = 64)), false),
-            ToolDefinition("dikciz_launcher_handoff", "Switch Frecency builds", "Acknowledge, release listener ownership and launch an installed Frecency release/debug package. Same-package requests do nothing. Verify the target after reconnecting; failed startup retries the original listener configuration.", listOf(packageNameArgument()), false),
-            ToolDefinition("dikciz_display_screenshot", "Capture the Android display", "Capture the visible Android display, including other apps, through owner-enabled Accessibility on Android 11+. Secure windows and system rate limits still apply.", emptyList(), true),
-            ToolDefinition("dikciz_device_info", "Inspect Android and Frecency", "Read the running package, version, process and launcher instance, plus Android device information.", emptyList(), true),
-            ToolDefinition("dikciz_package_info", "Inspect an installed package", "Read installed version and launch component through Android PackageManager without shell privileges.", listOf(packageNameArgument()), true),
-            ToolDefinition("dikciz_restart", "Restart Frecency", "Acknowledge, then recreate the launcher and listeners without killing the process or changing saved configuration. Reconnect and verify a new instanceId through dikciz_device_info. safeMode true restarts into safe mode (bundled home page only, mutations blocked except recovery) and needs the explicit launcher.safeMode grant; a plain restart, including leaving safe mode with safeMode false, needs the explicit command.restart grant. Neither is part of launcher.edit.", listOf(safeModeArgument()), false),
-            ToolDefinition("dikciz_accessibility_snapshot", "Read current Android app", "Read a bounded snapshot of the active Android accessibility tree. The owner must first enable Frecency cross-app automation in Android Accessibility settings.", emptyList(), true),
-            ToolDefinition("dikciz_accessibility_action", "Act on current Android app", "Run one supported action on a node from an unexpired accessibility snapshot.", listOf(accessibilitySnapshotIDArgument(), accessibilityNodeIDArgument(), accessibilityActionArgument(), optionalAccessibilityTextArgument()), false),
-            ToolDefinition("dikciz_snapshot", "Frecency UI snapshot", "Read the current semantic launcher UI tree.", emptyList(), true),
-            ToolDefinition("dikciz_config_get", "Read Frecency configuration", "Read the complete validated Frecency configuration document with its structural configRevision and configFullRevision.", emptyList(), true),
-            ToolDefinition("dikciz_config_replace", "Replace Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision is a CAS guard against concurrent edits; allowWithoutUndo (owner only) proceeds when the undo pre-image exceeds the journal cap.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument()), false),
-            ToolDefinition("dikciz_config_seed", "Seed Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document before scripted launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument()), false),
-            ToolDefinition("dikciz_config_validate", "Validate Frecency configuration", "Dry-run the strict configuration parse and validation used by configReplace, without saving, rendering or activating anything. Returns valid with page/widget/script counts, or a configuration_invalid error. Works in safe mode and while storage access blocks the saved configuration.", listOf(configArgument()), true),
-            ToolDefinition("dikciz_automation_service_sync", "Sync Frecency automation service", "Re-evaluate the current automation policy and ask the private Android service to reload its public configuration.", emptyList(), false),
-            ToolDefinition("dikciz_automation_status", "Read Frecency automation status", "Read typed automation capabilities, event requirements, available sensors, and relevant Android access state.", emptyList(), true),
-            ToolDefinition("dikciz_automation_trigger", "Trigger Frecency automation script", "Queue one fixed manual event for an enabled configured script with a matching policy and subscription.", listOf(scriptIDArgument()), false),
-            ToolDefinition("dikciz_automation_dispatch", "Dispatch Frecency actions", "Run the same typed action array used by an HTML widget or Lua script. Action fields: dikciz://docs/guides/actions-state; Accessibility actions and humanized gestures: dikciz://docs/guides/actions-ui.", listOf(sourceWidgetAddressArgument(), actionsArgument()), false),
+            ToolDefinition("frecency_launcher_handoff", "Switch Frecency builds", "Acknowledge, release listener ownership and launch an installed Frecency release/debug package. Same-package requests do nothing. Verify the target after reconnecting; failed startup retries the original listener configuration.", listOf(packageNameArgument()), false),
+            ToolDefinition("frecency_display_screenshot", "Capture the Android display", "Capture the visible Android display, including other apps, through owner-enabled Accessibility on Android 11+. Secure windows and system rate limits still apply.", emptyList(), true),
+            ToolDefinition("frecency_device_info", "Inspect Android and Frecency", "Read the running package, version, process and launcher instance, plus Android device information.", emptyList(), true),
+            ToolDefinition("frecency_package_info", "Inspect an installed package", "Read installed version and launch component through Android PackageManager without shell privileges.", listOf(packageNameArgument()), true),
+            ToolDefinition("frecency_restart", "Restart Frecency", "Acknowledge, then recreate the launcher and listeners without killing the process or changing saved configuration. Reconnect and verify a new instanceId through frecency_device_info. safeMode true restarts into safe mode (bundled home page only, mutations blocked except recovery) and needs the explicit launcher.safeMode grant; a plain restart, including leaving safe mode with safeMode false, needs the explicit command.restart grant. Neither is part of launcher.edit.", listOf(safeModeArgument()), false),
+            ToolDefinition("frecency_accessibility_snapshot", "Read current Android app", "Read a bounded snapshot of the active Android accessibility tree. The owner must first enable Frecency cross-app automation in Android Accessibility settings.", emptyList(), true),
+            ToolDefinition("frecency_accessibility_action", "Act on current Android app", "Run one supported action on a node from an unexpired accessibility snapshot.", listOf(accessibilitySnapshotIDArgument(), accessibilityNodeIDArgument(), accessibilityActionArgument(), optionalAccessibilityTextArgument()), false),
+            ToolDefinition("frecency_snapshot", "Frecency UI snapshot", "Read the current semantic launcher UI tree.", emptyList(), true),
+            ToolDefinition("frecency_config_get", "Read Frecency configuration", "Read the complete validated Frecency configuration document with its structural configRevision and configFullRevision.", emptyList(), true),
+            ToolDefinition("frecency_config_replace", "Replace Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision is a CAS guard against concurrent edits; allowWithoutUndo (owner only) proceeds when the undo pre-image exceeds the journal cap.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument()), false),
+            ToolDefinition("frecency_config_seed", "Seed Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document before scripted launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument()), false),
+            ToolDefinition("frecency_config_validate", "Validate Frecency configuration", "Dry-run the strict configuration parse and validation used by configReplace, without saving, rendering or activating anything. Returns valid with page/widget/script counts, or a configuration_invalid error. Works in safe mode and while storage access blocks the saved configuration.", listOf(configArgument()), true),
+            ToolDefinition("frecency_automation_service_sync", "Sync Frecency automation service", "Re-evaluate the current automation policy and ask the private Android service to reload its public configuration.", emptyList(), false),
+            ToolDefinition("frecency_automation_status", "Read Frecency automation status", "Read typed automation capabilities, event requirements, available sensors, and relevant Android access state.", emptyList(), true),
+            ToolDefinition("frecency_automation_trigger", "Trigger Frecency automation script", "Queue one fixed manual event for an enabled configured script with a matching policy and subscription.", listOf(scriptIDArgument()), false),
+            ToolDefinition("frecency_automation_dispatch", "Dispatch Frecency actions", "Run the same typed action array used by an HTML widget or Lua script. Action fields: frecency://docs/guides/actions-state; Accessibility actions and humanized gestures: frecency://docs/guides/actions-ui.", listOf(sourceWidgetAddressArgument(), actionsArgument()), false),
             ToolDefinition(TOOL_CONTROL_STATUS, "Read Frecency control status", "Read the complete local command contract, limits, transports, and safe-mode state.", emptyList(), true),
             ToolDefinition(TOOL_REMOTE_AUTH_STATUS, "Read remote auth status", "Read remote WebSocket and MCP bearer-auth state without exposing its verifier.", emptyList(), true),
             ToolDefinition(TOOL_REMOTE_AUTH_ENABLE, "Enable remote bearer auth", "Require the existing phone-configured remote bearer credential on both remote control planes.", emptyList(), false),
             ToolDefinition(TOOL_REMOTE_AUTH_DISABLE, "Disable remote bearer auth", "Allow headerless local-tunnel control while retaining the existing phone-configured verifier.", emptyList(), false),
             ToolDefinition(TOOL_SCRIPT_LOGS, "Read Frecency script logs", "Read the bounded, sanitized script-log snapshot.", emptyList(), true),
-            ToolDefinition("dikciz_config_reset", "Reset Frecency configuration", "Restore the bundled Frecency configuration while retaining permitted unknown root namespaces. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace.", listOf(expectedRevisionArgument(), allowWithoutUndoArgument()), false),
+            ToolDefinition("frecency_config_reset", "Reset Frecency configuration", "Restore the bundled Frecency configuration while retaining permitted unknown root namespaces. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace.", listOf(expectedRevisionArgument(), allowWithoutUndoArgument()), false),
             ToolDefinition(
-                "dikciz_verified_action", "Run a verified Frecency action",
+                "frecency_verified_action", "Run a verified Frecency action",
                 "Execute one allowlisted inner command (launcher mutations, appAction launch/appInfo, selectPage, tap/longPress/setText/scroll, accessibilityAction, notificationManage; intent owner-only) through the full grant pipeline under your actor, then poll a postcondition (foregroundPackage, launcherPage, semanticNodePresent/Absent, accessibilityNodePresent, notificationAbsent, configRevision, deviceState, packageInstalled/Absent) until it holds or timeoutMilliseconds expires. Result state is verified, unverified (observed only through a coarse/unavailable source, never claimed as proof), timeout with last observed state, or action_failed. Input injection is presence-gated: denied while keyguard-locked or phone-in-hand high confidence. Needs explicit command.verifiedAction plus the inner command and postcondition read grants; no bundle includes it.",
                 listOf(
                     ToolArgument("action", "Inner action object: {type, request} with the inner command type and its fields.", SCHEMA_TYPE_OBJECT, true),
@@ -1807,7 +1809,7 @@ internal class DikcizMcpControlPlane(
                 false,
             ),
             ToolDefinition(
-                "dikciz_layout_apply", "Apply an atomic Frecency layout batch",
+                "frecency_layout_apply", "Apply an atomic Frecency layout batch",
                 "Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/scriptDashboard, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.",
                 listOf(
                     ToolArgument("operations", "Layout operation objects, each {op, ...fields of the equivalent single command}.", SCHEMA_TYPE_ARRAY, true, items = JSONObject().put(KEY_TYPE, SCHEMA_TYPE_OBJECT), itemCount = 1..64),
@@ -1816,41 +1818,41 @@ internal class DikcizMcpControlPlane(
                 ),
                 false,
             ),
-            ToolDefinition("dikciz_wait_for", "Wait for Frecency node", "Wait up to a bounded interval for one semantic ID to appear in the launcher snapshot.", listOf(semanticIDArgument(), timeoutArgument()), true),
-            ToolDefinition("dikciz_find", "Find Frecency node", "Find one node by its stable semantic ID.", listOf(semanticIDArgument()), true),
-            ToolDefinition("dikciz_home_get", "Read Frecency page map", "Read pages keyed by home alias, stable page ID, and H/V address, with each page's widget map.", emptyList(), true),
-            ToolDefinition("dikciz_tap", "Tap Frecency node", "Tap one actionable semantic ID.", listOf(semanticIDArgument()), false),
-            ToolDefinition("dikciz_long_press", "Long press Frecency node", "Long press one semantic ID.", listOf(semanticIDArgument()), false),
-            ToolDefinition("dikciz_select_page", "Select Frecency page", "Select one page by its stable ID.", listOf(pageIDArgument()), false),
-            ToolDefinition("dikciz_scroll_by", "Scroll Frecency page", "Scroll the selected page by an exact pixel delta.", listOf(scrollDeltaArgument()), false),
-            ToolDefinition("dikciz_scroll_to", "Scroll Frecency node into view", "Scroll the selected page to a semantic ID.", listOf(semanticIDArgument()), false),
-            ToolDefinition("dikciz_set_text", "Set Frecency text input", "Set an editable text input or text widget by semantic ID.", listOf(semanticIDArgument(), textArgument()), false),
-            ToolDefinition("dikciz_launch_app", "Launch Frecency app widget", "Launch an explicit app widget by semantic ID.", listOf(semanticIDArgument()), false),
+            ToolDefinition("frecency_wait_for", "Wait for Frecency node", "Wait up to a bounded interval for one semantic ID to appear in the launcher snapshot.", listOf(semanticIDArgument(), timeoutArgument()), true),
+            ToolDefinition("frecency_find", "Find Frecency node", "Find one node by its stable semantic ID.", listOf(semanticIDArgument()), true),
+            ToolDefinition("frecency_home_get", "Read Frecency page map", "Read pages keyed by home alias, stable page ID, and H/V address, with each page's widget map.", emptyList(), true),
+            ToolDefinition("frecency_tap", "Tap Frecency node", "Tap one actionable semantic ID.", listOf(semanticIDArgument()), false),
+            ToolDefinition("frecency_long_press", "Long press Frecency node", "Long press one semantic ID.", listOf(semanticIDArgument()), false),
+            ToolDefinition("frecency_select_page", "Select Frecency page", "Select one page by its stable ID.", listOf(pageIDArgument()), false),
+            ToolDefinition("frecency_scroll_by", "Scroll Frecency page", "Scroll the selected page by an exact pixel delta.", listOf(scrollDeltaArgument()), false),
+            ToolDefinition("frecency_scroll_to", "Scroll Frecency node into view", "Scroll the selected page to a semantic ID.", listOf(semanticIDArgument()), false),
+            ToolDefinition("frecency_set_text", "Set Frecency text input", "Set an editable text input or text widget by semantic ID.", listOf(semanticIDArgument(), textArgument()), false),
+            ToolDefinition("frecency_launch_app", "Launch Frecency app widget", "Launch an explicit app widget by semantic ID.", listOf(semanticIDArgument()), false),
             ToolDefinition(TOOL_OPEN_AUTOMATION_SETUP, "Open Frecency automation setup", "Open the native Frecency Automation access sheet so the phone owner can grant the Android access a denied action needs.", emptyList(), false),
             ToolDefinition(TOOL_APP_CATALOGUE, "List launchable Android apps", "List the launcher app catalogue with stable semantic IDs, human labels, package names, and components, plus the supported app actions. Optional query filters on label and package name; with usage authority, query matches rank by text-match quality then frecency. offset/limit page the result (follow nextOffset while hasMore); entryCount is the full match count. sort is label (default), foreground (descending foregroundMilliseconds over windowDays, default 7; falls back to label order with null values when usage access is missing) or frecency (pins first in config order, then model score with frecencyScore per entry, excluded packages removed; needs explicit command.appCatalogue.sort.frecency, command.appCatalogue, or apps.read.v3; non-owner scores are rounded to two decimals). Hidden apps are excluded unless includeHidden is true, which needs frecency/hidden authority (apps.read.v3, launcher.read.v3, launcher.edit.v4, command.frecencyGet, command.appCatalogue or command.configGet); entries then carry hidden flags. Hide is presentation, not access control.", listOf(optionalAppQueryArgument(), catalogueOffsetArgument(), catalogueLimitArgument(), appCatalogueSortArgument(), usageWindowDaysArgument(), includeHiddenArgument()), true),
             ToolDefinition(TOOL_APP_ACTION, "Run a Frecency app action", "Run one app action on a launchable component: launch, addShortcut, appInfo, uninstall, or forceStop. Force stop needs root and reports root_unavailable otherwise. Uninstall hands off to Android, which asks for its own confirmation.", listOf(appActionArgument(), appComponentArgument()), false, isDestructive = true),
             ToolDefinition(TOOL_SHELL_STREAM, "Stream shell output", "Stream command output through SSE log notifications. Opt in with params._meta io.modelcontextprotocol/logLevel=info. timeoutMilliseconds=0 runs until cancellation. Root defaults to true; set false for app permissions.", listOf(shellCommandArgument(), rootArgument(), streamTimeoutArgument(), streamChunkArgument()), false),
             ToolDefinition(TOOL_SHELL_STREAM_STOP, "Stop shell stream", "Stop a stream owned by the same MCP session.", listOf(ToolArgument(DikcizShellStreams.KEY_STREAM_ID, "Stream UUID from the started notification.", SCHEMA_TYPE_STRING, true, maximumLength = 36)), false),
-            ToolDefinition("dikciz_shell", "Run Frecency shell command", "Run a command through su by default, or as the launcher app user when root is false.", listOf(shellCommandArgument(), rootArgument(), shellTimeoutArgument(), shellOutputArgument()), false),
-            ToolDefinition("dikciz_intent", "Dispatch Frecency device intent", "Dispatch an Android activity or broadcast intent using the launcher app's permissions.", listOf(intentTypeArgument(), actionArgument(), intentDataArgument()), false),
-            ToolDefinition("dikciz_screenshot", "Capture Frecency screenshot", "Capture a bounded PNG of the launcher.", emptyList(), true),
-            ToolDefinition("dikciz_ui_dump", "Dump Frecency UI", "Read the current semantic launcher UI tree.", emptyList(), true),
-            ToolDefinition("dikciz_diagnostics", "Read Frecency diagnostics", "Read local control-plane diagnostics.", emptyList(), true),
-            ToolDefinition("dikciz_widget_get", "Read Frecency widget", "Read one widget by its stable H/V widget address.", listOf(widgetAddressArgument()), true),
+            ToolDefinition("frecency_shell", "Run Frecency shell command", "Run a command through su by default, or as the launcher app user when root is false.", listOf(shellCommandArgument(), rootArgument(), shellTimeoutArgument(), shellOutputArgument()), false),
+            ToolDefinition("frecency_intent", "Dispatch Frecency device intent", "Dispatch an Android activity or broadcast intent using the launcher app's permissions.", listOf(intentTypeArgument(), actionArgument(), intentDataArgument()), false),
+            ToolDefinition("frecency_screenshot", "Capture Frecency screenshot", "Capture a bounded PNG of the launcher.", emptyList(), true),
+            ToolDefinition("frecency_ui_dump", "Dump Frecency UI", "Read the current semantic launcher UI tree.", emptyList(), true),
+            ToolDefinition("frecency_diagnostics", "Read Frecency diagnostics", "Read local control-plane diagnostics.", emptyList(), true),
+            ToolDefinition("frecency_widget_get", "Read Frecency widget", "Read one widget by its stable H/V widget address.", listOf(widgetAddressArgument()), true),
             ToolDefinition(TOOL_GRID_SET, "Set Frecency page grid", "Replace the page grid used by every page. Reflow widget rectangles to fit, relocate collisions and remove overflow items in saved order. Return the saved grid and evictedWidgets with pageId/id records. Evicting app shortcuts leaves their apps installed.", listOf(gridColumnsArgument(), gridRowsArgument(), gridGapArgument(), gridOuterPaddingArgument()), false),
             ToolDefinition(
                 TOOL_ADD_WIDGET,
                 "Add Frecency widget",
                 "Place one new item in the first fitting free cells of pageId, or the selected page when omitted. " +
-                    "For appGroup, pass components from dikciz_app_catalogue and an optional title. " +
-                    "For html, packageId optionally instantiates a widget-library template from dikciz_launcher_catalogue " +
+                    "For appGroup, pass components from frecency_app_catalogue and an optional title. " +
+                    "For html, packageId optionally instantiates a widget-library template from frecency_launcher_catalogue " +
                     "(source, height mode and default span come from the template; title overrides its title). " +
                     "Returns the saved address and cell. Rejects locked or full pages without writing.",
                 listOf(widgetTypeArgument(), pageIDArgument().copy(isRequired = false), groupTitleArgument(), groupComponentsArgument(), packageIDArgument()),
                 false,
             ),
             ToolDefinition(
-                "dikciz_chrome_get", "Read Frecency chrome settings",
+                "frecency_chrome_get", "Read Frecency chrome settings",
                 "Read the native chrome configuration: dockMode (static, recents or frecency), dockCount, dockHeightDp, dockShowLabels, " +
                     "pageIndicatorMode (auto, compact, overlay, autoHide or hidden), the ordered chromeShortcuts " +
                     "mini-shortcut row, and usageAccessAvailable for the recents/frecency dock. " +
@@ -1858,14 +1860,14 @@ internal class DikcizMcpControlPlane(
                 emptyList(), true,
             ),
             ToolDefinition(
-                "dikciz_chrome_set", "Set Frecency chrome settings",
+                "frecency_chrome_set", "Set Frecency chrome settings",
                 "Partially update the native chrome configuration; at least one field is required and omitted fields keep their values. " +
                     "dockMode static hides the native dock row (page dock widgets only), recents shows most recently foregrounded apps, " +
                     "frecency ranks by frequency plus recency; both need Android usage access and exclude Frecency itself. " +
                     "dockCount is 1 to 16 (the row scrolls horizontally past the screen width). dockHeightDp is the dock row height, 48 to 96, default 64; icons match the frequent-apps grid (48dp at the default height) with no pill background. dockShowLabels shows text labels under dock icons (default false). pageIndicatorMode auto is the full rail, compact shrinks it in layout, overlay floats it over the page, " +
                     "autoHide (default) floats it over the page taking no layout space and fades it after page changes, hidden removes it. Both axes use the same mode; a rail appears only when its axis has at least two pages. chromeShortcuts replaces the whole bottom mini-shortcut row " +
                     "(0 to 8 entries; empty hides the row unless page indicators are also hidden, in which case one launcher-control pill stays as a touch path to settings): each entry is {kind:app, component, label?} with a component from " +
-                    "dikciz_app_catalogue, or {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}. " +
+                    "frecency_app_catalogue, or {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}. " +
                     "Saved under launcher.chrome; builds before 0.40.0 preserve but ignore it. Blocked in safe mode.",
                 listOf(
                     ToolArgument(DikcizAutomationControlPlane.KEY_DOCK_MODE, "Dock row mode: static, recents or frecency.", SCHEMA_TYPE_STRING, false, maximumLength = 32),
@@ -1885,7 +1887,7 @@ internal class DikcizMcpControlPlane(
                                 KEY_PROPERTIES,
                                 JSONObject()
                                     .put("kind", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "app or action."))
-                                    .put("component", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Launchable component for kind app, from dikciz_app_catalogue."))
+                                    .put("component", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Launchable component for kind app, from frecency_app_catalogue."))
                                     .put("action", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Built-in action for kind action: appDrawer, pageSearch, assistant or launcherControl."))
                                     .put("label", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Optional accessible label override.")),
                             )
@@ -1896,12 +1898,12 @@ internal class DikcizMcpControlPlane(
                 false,
             ),
             ToolDefinition(
-                "dikciz_frecency_get", "Read Frecency frecency configuration",
+                "frecency_frecency_get", "Read Frecency frecency configuration",
                 "Read the effective frecency configuration with defaults merged: weights (frequency, recency, foreground, search, notification), halfLifeDays, windowDays, pins (components, always first), boosts (package multipliers), exclusions (never on the frequent surface) and hidden (packages hidden from drawer, search, dock, group previews and catalogue), plus usageAvailable and signal availability. Pins/hidden are sensitive: needs explicit command.frecencyGet, launcher.read.v3 or launcher.edit.v4; launcher.read/v2 do not include it.",
                 emptyList(), true,
             ),
             ToolDefinition(
-                "dikciz_frecency_update", "Update Frecency frecency configuration",
+                "frecency_frecency_update", "Update Frecency frecency configuration",
                 "Validated partial update of the frecency configuration; patch fields replace, absent fields keep, weights merge per-key. Bounds: weights 0..10, halfLifeDays 0.25..90, windowDays 1..90, pins at most 64 components/packages, boosts at most 256 packages at 0..10, exclusions/hidden at most 512 packages. Unknown packages are allowed and flagged in unknownPackages (apps get installed later). Journaled for undo. Hide is presentation, not access control: hidden apps stay launchable by explicit component. Needs explicit command.frecencyUpdate or launcher.edit.v4. Blocked in safe mode.",
                 listOf(
                     ToolArgument(
@@ -1913,13 +1915,13 @@ internal class DikcizMcpControlPlane(
                 false,
             ),
             ToolDefinition(
-                "dikciz_frecency_explain", "Explain Frecency frecency ranking",
+                "frecency_frecency_explain", "Explain Frecency frecency ranking",
                 "Ranked launchable apps with the per-app score breakdown: score, rank, and components (launches, decayedLaunches, daysSinceLastUsed, foregroundMinutes, searchSelections, notifications, freqScore, recencyScore, fgScore, searchScore, notificationScore, boost, pinned, excluded, hidden). Launch counts derive from activity-resumed usage events over the configured window; without usage access scores fall back to pins/boosts/label with usageAvailable false. Eligible apps rank first (pins, then score); excluded apps follow, flagged. Optional query filters label/package. Non-owner daysSinceLastUsed/foregroundMinutes are whole units and scores are rounded to two decimals. Hidden apps are excluded unless includeHidden is true with frecency/hidden authority. Needs explicit command.frecencyExplain or apps.read.v3.",
                 listOf(optionalAppQueryArgument(), catalogueOffsetArgument(), catalogueLimitArgument(), includeHiddenArgument()),
                 true,
             ),
             ToolDefinition(
-                "dikciz_usage_analytics", "Read aggregate app usage analytics",
+                "frecency_usage_analytics", "Read aggregate app usage analytics",
                 "Aggregate per-package usage over windowDays (default: configured frecency window): launches (derived from activity-resumed events), foregroundMinutes, lastUsedAt, activeDays, firstInstallTime, and trend versus the previous equal window (compareWindowDays defaults to windowDays). One row per package. Totals cover caller-visible packages before the unusedSinceDays filter (entryCount is the filtered count). Aggregates only: no raw usage events, and non-owner callers get day-coarsened lastUsedAt and firstInstallTime. unusedSinceDays keeps only apps not used for at least that many days (never-used included), with last-used known over max(windowDays, unusedSinceDays). Hidden apps are excluded unless includeHidden is true with frecency/hidden authority. Needs explicit command.usageAnalytics or apps.read.v3.",
                 listOf(
                     catalogueOffsetArgument(), catalogueLimitArgument(),
@@ -1931,12 +1933,12 @@ internal class DikcizMcpControlPlane(
                 true,
             ),
             ToolDefinition(
-                "dikciz_gestures_get", "Read home gesture mappings",
+                "frecency_gestures_get", "Read home gesture mappings",
                 "Read effective home gesture mappings (base, active profile override) for swipeUp, swipeDown, swipeLeft, swipeRight, doubleTapEmpty, longPressEmpty, twoFingerSwipeUp and twoFingerSwipeDown. Actions: none, openDrawer, openSearch, selectPage, switchProfile, launchApp, toggleDnd (fires only when the mapping was pinned by a DND-authorized save; config-file/backup mappings are inert), runScript (activation-pinned scripts only, revalidated at fire time). Canvas swipes page (horizontal changes column, vertical changes row) whenever a neighbour page exists, yielding only to an explicit edgeOnly=false mapping; the drawer opens by swipe-up only from the dock/recents row, the bottom-edge zone, or the drawer button, never mid-canvas. Other gestures never fire over the dock, agent cards, chrome, or widgets (except bottom-zone swipeUp), nor over dialogs, the drawer, keyguard, editing or safe mode. Needs explicit command.gesturesGet, launcher.read.v4 or launcher.edit.v5.",
                 emptyList(), true,
             ),
             ToolDefinition(
-                "dikciz_gestures_update", "Update home gesture mappings",
+                "frecency_gestures_update", "Update home gesture mappings",
                 "Validated partial update: patch {mappings?{<gesture>:{kind,pageId?,profileId?,component?,scriptId?,modeId?,edgeOnly?} or null to clear}}. Optional expectedConfigRevision CAS. Journaled for undo. Blocked in safe mode. Needs explicit command.gesturesUpdate or launcher.edit.v5; introducing or changing a toggleDnd mapping additionally needs the owner or explicit command.dndSet (launcher.edit.v5 alone is denied).",
                 listOf(
                     ToolArgument(DikcizAutomationControlPlane.KEY_PATCH, "Patch object with a mappings object keyed by gesture name.", SCHEMA_TYPE_OBJECT, true),
@@ -1945,12 +1947,12 @@ internal class DikcizMcpControlPlane(
                 false,
             ),
             ToolDefinition(
-                "dikciz_search_providers_get", "Read search provider registry",
+                "frecency_search_providers_get", "Read search provider registry",
                 "Read the ordered search provider registry (apps, contacts, files, web, settings, actions) with enabled state, privacy class (localOnly, localOnlySensitive, queryLeavesDeviceOnExecute), availability and reason, plus custom action titles/aliases. File roots and the web template are private state: bundle holders see counts/redaction only; owner and explicit command.searchProvidersGet holders see values. Custom action intent payloads are never returned. Contacts/files are disabled by default; contacts is unavailable in the hardened build (no contacts permission declared). Needs explicit command.searchProvidersGet, launcher.read.v4 or launcher.edit.v5.",
                 emptyList(), true,
             ),
             ToolDefinition(
-                "dikciz_search_providers_update", "Update search provider registry",
+                "frecency_search_providers_update", "Update search provider registry",
                 "Validated partial update: patch {providers?[{id,kind,enabled,title}], customActions?[{id,title,aliases,intentAction,data}] or null, fileRoots?[absolute paths], webSearchUrlTemplate? (https URL containing {query}, plain host, no userinfo)}. Custom actions, file roots and the web template are private security-policy state, never written to the public config document; writing them needs the owner or explicit command.searchProvidersUpdate plus command.searchProviderExecute (launcher.edit.v5 edits provider enable/order only). Custom actions are a closed allowlist: VIEW with https/http/geo/market data, DIAL with tel data, SENDTO with mailto/sms/smsto data; data is required and shape-checked, no component or extras, no direct-call/settings/share actions. File roots are canonicalized and app-private/system roots are rejected. Optional expectedConfigRevision CAS. Journaled for undo (config part). Blocked in safe mode. Needs explicit command.searchProvidersUpdate or launcher.edit.v5.",
                 listOf(
                     ToolArgument(DikcizAutomationControlPlane.KEY_PATCH, "Patch object: providers, customActions, fileRoots, webSearchUrlTemplate.", SCHEMA_TYPE_OBJECT, true),
@@ -1959,7 +1961,7 @@ internal class DikcizMcpControlPlane(
                 false,
             ),
             ToolDefinition(
-                "dikciz_search_providers_query", "Query search providers",
+                "frecency_search_providers_query", "Query search providers",
                 "Run one query across enabled providers and return ranked results (exact title, prefix, alias, substring, subtitle, web last; frecency score and provider order break ties within a tier). Results carry providerId, providerKind, actionId, title, subtitle, tier and score only; custom intent payloads are never returned and custom-action subtitles name the destination scheme class only (the owner drawer names the exact destination, so a spoofed title cannot present as an app or Settings result). Contacts/files providers are skipped with grant_required unless the caller also holds contacts/files authority. The web provider matches locally; the query leaves the device only on execute. Explicit command.searchProvidersQuery grant only; no bundle includes it.",
                 listOf(
                     ToolArgument(DikcizAutomationControlPlane.KEY_QUERY, "Search query, at most 128 characters.", SCHEMA_TYPE_STRING, true, maximumLength = 128),
@@ -1968,8 +1970,8 @@ internal class DikcizMcpControlPlane(
                 true,
             ),
             ToolDefinition(
-                "dikciz_search_provider_execute", "Execute a search provider result",
-                "Execute one result by providerId and actionId from dikciz_search_providers_query; pass the same query for the web provider. Revalidated at fire time (provider still enabled, custom action still defined, app still installed and not hidden). File results are informational and return unsupported. Outcomes are honest: launched, requested, unsupported, unavailable or permission_required, never a claimed success that did not happen. Explicit command.searchProviderExecute grant only.",
+                "frecency_search_provider_execute", "Execute a search provider result",
+                "Execute one result by providerId and actionId from frecency_search_providers_query; pass the same query for the web provider. Revalidated at fire time (provider still enabled, custom action still defined, app still installed and not hidden). File results are informational and return unsupported. Outcomes are honest: launched, requested, unsupported, unavailable or permission_required, never a claimed success that did not happen. Explicit command.searchProviderExecute grant only.",
                 listOf(
                     ToolArgument(DikcizAutomationControlPlane.KEY_PROVIDER_ID, "Provider id from the query result.", SCHEMA_TYPE_STRING, true, maximumLength = 80),
                     ToolArgument(DikcizAutomationControlPlane.KEY_ACTION_ID, "Action id from the query result.", SCHEMA_TYPE_STRING, true, maximumLength = 512),
@@ -1978,12 +1980,12 @@ internal class DikcizMcpControlPlane(
                 false,
             ),
             ToolDefinition(
-                "dikciz_profiles_list", "List layout profiles",
+                "frecency_profiles_list", "List layout profiles",
                 "List layout profiles (named views over the shared page set): id, title, pageIds, homePageId, selectedPageId, optional themeId/dock/gesture overrides, active profile, unassigned pages, and whether profiles are materialized (absent namespace means one implicit all-pages default profile). Pages outside the active profile are hidden from paging but remain editable; explicit selectPage to a hidden page still renders it. Needs explicit command.profilesList, launcher.read.v4 or launcher.edit.v5.",
                 emptyList(), true,
             ),
             ToolDefinition(
-                "dikciz_profile_switch", "Switch layout profile",
+                "frecency_profile_switch", "Switch layout profile",
                 "Switch the active profile in one journaled config revision: active profile, its selected/home page and its theme apply together. dryRun returns the diff and writes nothing. Optional expectedConfigRevision CAS. Emits profileChanged. Blocked in safe mode unless dryRun. Needs explicit command.profileSwitch or launcher.edit.v5.",
                 listOf(
                     ToolArgument(DikcizAutomationControlPlane.KEY_PROFILE_ID, "Profile id to activate.", SCHEMA_TYPE_STRING, true, maximumLength = 80),
@@ -1993,7 +1995,7 @@ internal class DikcizMcpControlPlane(
                 false,
             ),
             ToolDefinition(
-                "dikciz_profiles_update", "Update layout profiles",
+                "frecency_profiles_update", "Update layout profiles",
                 "Validated partial update: patch {upsert?[profile], delete?[profileId], activeProfileId?, saveCurrentAs?{id,title}}. First update materializes the implicit default profile. Deleting the active profile requires setting another active profile in the same patch; deleting every profile is rejected. Profile pageIds must exist; unassigned pages stay listed, never silently dropped. An upsert removing the selected/home page repairs the top-level selection into the active profile. Introducing a toggleDnd gesture override additionally needs the owner or explicit command.dndSet. Optional expectedConfigRevision CAS. Journaled for undo. Blocked in safe mode. Needs explicit command.profilesUpdate or launcher.edit.v5.",
                 listOf(
                     ToolArgument(DikcizAutomationControlPlane.KEY_PATCH, "Patch object: upsert, delete, activeProfileId, saveCurrentAs.", SCHEMA_TYPE_OBJECT, true),
@@ -2002,12 +2004,12 @@ internal class DikcizMcpControlPlane(
                 false,
             ),
             ToolDefinition(
-                "dikciz_dnd_get", "Read Do Not Disturb state",
+                "frecency_dnd_get", "Read Do Not Disturb state",
                 "Read the Do Not Disturb interruption filter (all, priority, none, alarms), whether notification-policy access is granted, whether DND can be set, and the Settings recovery action when access is ungranted. ACCESS_NOTIFICATION_POLICY is special access: owner-granted and revocable in Android Settings, default ungranted, and it grants no notification content access. Needs explicit command.dndGet or device.read.v2.",
                 emptyList(), true,
             ),
             ToolDefinition(
-                "dikciz_dnd_set", "Set Do Not Disturb filter",
+                "frecency_dnd_set", "Set Do Not Disturb filter",
                 "Set the Do Not Disturb interruption filter (all, priority, none, alarms). Requires owner-granted notification-policy access; without it the result is permission_required with the Settings recovery action and nothing changes. Outcomes: applied (verified by re-read), requested, permission_required, unavailable. Explicit command.dndSet grant only; no bundle includes it. Blocked in safe mode.",
                 listOf(
                     ToolArgument(DikcizAutomationControlPlane.KEY_FILTER, "Interruption filter: all, priority, none or alarms.", SCHEMA_TYPE_STRING, true, maximumLength = 32),
@@ -2015,7 +2017,7 @@ internal class DikcizMcpControlPlane(
                 false,
             ),
             ToolDefinition(
-                "dikciz_listener_keepalive_get", "Read listener keepalive state",
+                "frecency_listener_keepalive_get", "Read listener keepalive state",
                 "Read whether the foreground-service keepalive that holds Frecency at foreground " +
                     "importance for the MCP and WebSocket listeners is enabled, whether it is " +
                     "running, and whether the listeners themselves are up. The keepalive only " +
@@ -2023,7 +2025,7 @@ internal class DikcizMcpControlPlane(
                 emptyList(), true,
             ),
             ToolDefinition(
-                "dikciz_listener_keepalive_set", "Set listener keepalive",
+                "frecency_listener_keepalive_set", "Set listener keepalive",
                 "Enable or disable the foreground-service keepalive (ongoing notification) that " +
                     "keeps the MCP and WebSocket listeners reachable while other apps are " +
                     "foreground. Disabling stops the service immediately and persists; Android " +
@@ -2039,12 +2041,12 @@ internal class DikcizMcpControlPlane(
             ToolDefinition(TOOL_WIDGET_RESIZE, "Resize Frecency widget", "Resize one widget to an explicit grid rectangle. Rejects with grid_collision or grid_bounds and writes nothing.", listOf(widgetAddressArgument(), cellArgument()), false),
             ToolDefinition(TOOL_HTML_WIDGET_RENDERER_CRASH, "Test HTML renderer recovery", "Crash one rendered HTML widget through Android's documented WebView test URL, then report the normal renderer-loss recovery through local logs.", listOf(widgetAddressArgument()), false),
             ToolDefinition(
-                "dikciz_page_manage", "Manage Frecency pages",
+                "frecency_page_manage", "Manage Frecency pages",
                 "Page structure management. action create: optional pageId reference page (default selected), title, axis horizontal|vertical (default horizontal) and side before|after (default after); the new empty page is selected. " +
                     "delete: pageId and confirm true; refuses the last page, a locked page, or a page containing a locked widget; widgets on the page are deleted with it. " +
                     "rename: pageId and title. move: pageId and direction left|right|up|down, swapping with the neighbouring page. " +
                     "lock: pageId and locked. setHome: pageId. Locked pages refuse rename, move and delete. Blocked in safe mode. " +
-                    "Returns the page record with address, position, lock, home/selected state and counts. Page moves change widget addresses; rediscover them with dikciz_home_get.",
+                    "Returns the page record with address, position, lock, home/selected state and counts. Page moves change widget addresses; rediscover them with frecency_home_get.",
                 listOf(
                     manageActionArgument("create, delete, rename, move, lock, or setHome"),
                     pageIDArgument().copy(isRequired = false),
@@ -2055,13 +2057,13 @@ internal class DikcizMcpControlPlane(
                 false, isDestructive = true,
             ),
             ToolDefinition(
-                "dikciz_widget_manage", "Manage Frecency widget",
-                "Widget structure management by widgetAddress from dikciz_home_get or dikciz_widget_get. " +
+                "frecency_widget_manage", "Manage Frecency widget",
+                "Widget structure management by widgetAddress from frecency_home_get or frecency_widget_get. " +
                     "action delete: confirm true; provider widgets release their appWidgetId; the echoed title is null for a hidden placed app/provider widget without hidden authority. " +
                     "action patch: at least one of title, enabled, locked, style (object, or null to clear the override), " +
                     "component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), " +
                     "components (appGroup only: 1 to 32 unique components in display order), " +
-                    "showTitle (HTML widgets only: native title label above the widget, default false; reported by dikciz_widget_get). " +
+                    "showTitle (HTML widgets only: native title label above the widget, default false; reported by frecency_widget_get). " +
                     "Title patch also renames provider widgets. " +
                     "Fields invalid for the widget type are rejected. " +
                     "action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. " +
@@ -2077,24 +2079,24 @@ internal class DikcizMcpControlPlane(
                 false, isDestructive = true,
             ),
             ToolDefinition(
-                "dikciz_theme_apply", "Apply Frecency theme",
-                "Apply a themeId from dikciz_launcher_catalogue. Like the native theme picker this clears the launcher background, widget style defaults and per-widget style overrides, except overrides on locked pages and locked widgets are preserved and counted in preservedStyleOverrides. Blocked in safe mode.",
+                "frecency_theme_apply", "Apply Frecency theme",
+                "Apply a themeId from frecency_launcher_catalogue. Like the native theme picker this clears the launcher background, widget style defaults and per-widget style overrides, except overrides on locked pages and locked widgets are preserved and counted in preservedStyleOverrides. Blocked in safe mode.",
                 listOf(themeIDArgument()), false,
             ),
             ToolDefinition(
-                "dikciz_launcher_catalogue", "Read Frecency launcher catalogue",
-                "Read widget-library template packages (packageId, title, description, defaultSpan, heightMode), addable widget types, themes with the selected theme and its clean/modified/missing state, bundled/system/local font IDs and files, wallpaper files, and page/widget/title limits. Template source is not included; instantiate with dikciz_add_widget packageId.",
+                "frecency_launcher_catalogue", "Read Frecency launcher catalogue",
+                "Read widget-library template packages (packageId, title, description, defaultSpan, heightMode), addable widget types, themes with the selected theme and its clean/modified/missing state, bundled/system/local font IDs and files, wallpaper files, and page/widget/title limits. Template source is not included; instantiate with frecency_add_widget packageId.",
                 emptyList(), true,
             ),
             ToolDefinition(
-                "dikciz_provider_catalogue", "List Android provider widgets",
+                "frecency_provider_catalogue", "List Android provider widgets",
                 "List installed Android app-widget providers with provider component, package, label, description, minimum and target-cell sizes, and configurable/reconfigurable flags. Optional query filters on label and package; offset/limit page the result (follow nextOffset while hasMore).",
                 listOf(optionalAppQueryArgument(), catalogueOffsetArgument(), catalogueLimitArgument()), true,
             ),
             ToolDefinition(
-                "dikciz_provider_manage", "Manage Android provider widget",
-                "action add: provider component from dikciz_provider_catalogue, optional pageId (default selected) and title. " +
-                    "Binding or provider configuration may need the phone owner's approval, so the result state is added, bind_approval_pending or configuration_pending; verify with dikciz_home_get before claiming the widget exists. Only one provider add may be pending. " +
+                "frecency_provider_manage", "Manage Android provider widget",
+                "action add: provider component from frecency_provider_catalogue, optional pageId (default selected) and title. " +
+                    "Binding or provider configuration may need the phone owner's approval, so the result state is added, bind_approval_pending or configuration_pending; verify with frecency_home_get before claiming the widget exists. Only one provider add may be pending. " +
                     "action reconfigure: widgetAddress of a provider widget with a configuration activity; opens it on the phone and reports configuration_pending. Locked pages/widgets refuse. The echoed provider component (and default title on add) is null for a hidden provider without hidden authority. Blocked in safe mode.",
                 listOf(
                     manageActionArgument("add or reconfigure"),
@@ -2130,19 +2132,19 @@ internal class DikcizMcpControlPlane(
             }
         }
 
-        const val TOOL_ADD_WIDGET = "dikciz_add_widget"
-        const val TOOL_GRID_SET = "dikciz_grid_set"
-        const val TOOL_APP_ACTION = "dikciz_app_action"
-        const val TOOL_OPEN_AUTOMATION_SETUP = "dikciz_open_automation_setup"
-        const val TOOL_APP_CATALOGUE = "dikciz_app_catalogue"
-        const val TOOL_CONTROL_STATUS = "dikciz_control_status"
-        const val TOOL_HTML_WIDGET_RENDERER_CRASH = "dikciz_html_widget_renderer_crash"
-        const val TOOL_REMOTE_AUTH_DISABLE = "dikciz_remote_auth_disable"
-        const val TOOL_WIDGET_MOVE = "dikciz_widget_move"
-        const val TOOL_WIDGET_RESIZE = "dikciz_widget_resize"
-        const val TOOL_REMOTE_AUTH_ENABLE = "dikciz_remote_auth_enable"
-        const val TOOL_REMOTE_AUTH_STATUS = "dikciz_remote_auth_status"
-        const val TOOL_SCRIPT_LOGS = "dikciz_script_logs"
+        const val TOOL_ADD_WIDGET = "frecency_add_widget"
+        const val TOOL_GRID_SET = "frecency_grid_set"
+        const val TOOL_APP_ACTION = "frecency_app_action"
+        const val TOOL_OPEN_AUTOMATION_SETUP = "frecency_open_automation_setup"
+        const val TOOL_APP_CATALOGUE = "frecency_app_catalogue"
+        const val TOOL_CONTROL_STATUS = "frecency_control_status"
+        const val TOOL_HTML_WIDGET_RENDERER_CRASH = "frecency_html_widget_renderer_crash"
+        const val TOOL_REMOTE_AUTH_DISABLE = "frecency_remote_auth_disable"
+        const val TOOL_WIDGET_MOVE = "frecency_widget_move"
+        const val TOOL_WIDGET_RESIZE = "frecency_widget_resize"
+        const val TOOL_REMOTE_AUTH_ENABLE = "frecency_remote_auth_enable"
+        const val TOOL_REMOTE_AUTH_STATUS = "frecency_remote_auth_status"
+        const val TOOL_SCRIPT_LOGS = "frecency_script_logs"
 
         val REMOTE_AUTH_CHALLENGE_HEADER = mapOf(
             HEADER_WWW_AUTHENTICATE to "Bearer realm=\"Frecency\"",
@@ -2160,6 +2162,11 @@ internal class DikcizMcpControlPlane(
                 )
             }
         }
+
+        // Tools are listed as frecency_*; the pre-0.53 dikciz_* names
+        // remain accepted in calls so existing clients keep working.
+        fun normalizeToolName(name: String): String =
+            if (name.startsWith("dikciz_")) "frecency_" + name.removePrefix("dikciz_") else name
 
         fun toolNameForCommand(commandType: String): String? {
             return TOOL_COMMANDS.entries.firstOrNull { it.value == commandType }?.key
@@ -2227,7 +2234,7 @@ internal class DikcizMcpControlPlane(
 
         private fun styleArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_STYLE,
-            "Widget style override object in configuration style shape, or null to clear it. See dikciz_widget_get style output.",
+            "Widget style override object in configuration style shape, or null to clear it. See frecency_widget_get style output.",
             SCHEMA_TYPE_OBJECT,
             false,
         )
@@ -2249,7 +2256,7 @@ internal class DikcizMcpControlPlane(
 
         private fun packageIDArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_PACKAGE_ID,
-            "Widget-library template package ID from dikciz_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package.",
+            "Widget-library template package ID from frecency_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package.",
             SCHEMA_TYPE_STRING,
             false,
             maximumLength = DikcizAutomationControlPlane.MAXIMUM_PACKAGE_ID_CHARACTERS,
@@ -2257,7 +2264,7 @@ internal class DikcizMcpControlPlane(
 
         private fun themeIDArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_THEME_ID,
-            "Theme ID from dikciz_launcher_catalogue.",
+            "Theme ID from frecency_launcher_catalogue.",
             SCHEMA_TYPE_STRING,
             true,
             maximumLength = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
@@ -2265,7 +2272,7 @@ internal class DikcizMcpControlPlane(
 
         private fun providerArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_PROVIDER,
-            "Provider component from dikciz_provider_catalogue, such as com.example/com.example.WidgetProvider.",
+            "Provider component from frecency_provider_catalogue, such as com.example/com.example.WidgetProvider.",
             SCHEMA_TYPE_STRING,
             false,
             maximumLength = DikcizAutomationControlPlane.MAXIMUM_COMPONENT_CHARACTERS,
@@ -2334,7 +2341,7 @@ internal class DikcizMcpControlPlane(
 
         private fun appComponentArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_COMPONENT,
-            "Flattened Android component from dikciz_app_catalogue, such as com.example/com.example.MainActivity.",
+            "Flattened Android component from frecency_app_catalogue, such as com.example/com.example.MainActivity.",
             SCHEMA_TYPE_STRING,
             true,
             maximumLength = DikcizAutomationControlPlane.MAXIMUM_COMPONENT_CHARACTERS,
@@ -2362,7 +2369,7 @@ internal class DikcizMcpControlPlane(
 
         private fun semanticIDArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_SEMANTIC_ID,
-            "Stable Frecency semantic ID from dikciz_snapshot.",
+            "Stable Frecency semantic ID from frecency_snapshot.",
             SCHEMA_TYPE_STRING,
             true,
             maximumLength = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
@@ -2370,7 +2377,7 @@ internal class DikcizMcpControlPlane(
 
         private fun accessibilitySnapshotIDArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_SNAPSHOT_ID,
-            "Opaque snapshot ID returned by dikciz_accessibility_snapshot.",
+            "Opaque snapshot ID returned by frecency_accessibility_snapshot.",
             SCHEMA_TYPE_STRING,
             true,
             maximumLength = DikcizAutomationControlPlane.MAXIMUM_ACCESSIBILITY_SNAPSHOT_ID_CHARACTERS,
@@ -2402,7 +2409,7 @@ internal class DikcizMcpControlPlane(
 
         private fun pageIDArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_PAGE_ID,
-            "Stable Frecency page ID from dikciz_snapshot.",
+            "Stable Frecency page ID from frecency_snapshot.",
             SCHEMA_TYPE_STRING,
             true,
             maximumLength = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
@@ -2493,7 +2500,7 @@ internal class DikcizMcpControlPlane(
 
         private fun groupComponentsArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_COMPONENTS,
-            "Required for appGroup. Unique Android component strings from dikciz_app_catalogue, in display order.",
+            "Required for appGroup. Unique Android component strings from frecency_app_catalogue, in display order.",
             SCHEMA_TYPE_ARRAY,
             false,
             items = JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING)

@@ -10,7 +10,7 @@
     async function refresh() {
         clearTimeout(timer);
         try {
-            const item = await dikciz.command("dataProjection", {kind: "clock"});
+            const item = await frecency.command("dataProjection", {kind: "clock"});
             const now = item.nowMilliseconds ? new Date(item.nowMilliseconds) : null;
             const zone = item.timeZone ? {timeZone: item.timeZone} : {};
             byId("big").textContent = now

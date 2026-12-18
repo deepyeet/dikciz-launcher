@@ -1,15 +1,15 @@
 (() => {
 
-    window.dikcizPresetRoots ||= new WeakSet();
-    window.dikcizPresetWrite ||= (key, value) => selfWidget.item(key).patchState(value);
+    window.frecencyPresetRoots ||= new WeakSet();
+    window.frecencyPresetWrite ||= (key, value) => selfWidget.item(key).patchState(value);
 
     const initialize = () => document.querySelectorAll('[data-dikciz-preset="command-deck"]').forEach(root => {
-        if (window.dikcizPresetRoots.has(root)) return;
-        window.dikcizPresetRoots.add(root);
+        if (window.frecencyPresetRoots.has(root)) return;
+        window.frecencyPresetRoots.add(root);
         const stateKey = root.getAttribute("data-dikciz-item-id");
         const onReady = listener => {
-            if (window.selfWidget && window.dikciz) listener();
-            else window.addEventListener("dikciz-ready", listener, {once:true});
+            if (window.selfWidget && window.frecency) listener();
+            else window.addEventListener("frecency-ready", listener, {once:true});
         };
 
     const MINUTE_MS = 60000;
@@ -31,7 +31,7 @@
         const query = root.querySelector('[data-role="query"]').value.trim();
         if (!query || !ready) return;
         try {
-            const result = await dikciz.command("intent", {
+            const result = await frecency.command("intent", {
                 intentType:"activity", action:"android.intent.action.VIEW",
                 data:"https://www.google.com/search?q=" + encodeURIComponent(query)
             });
@@ -46,16 +46,16 @@
 })();
 (() => {
 
-    window.dikcizPresetRoots ||= new WeakSet();
-    window.dikcizPresetWrite ||= (key, value) => selfWidget.item(key).patchState(value);
+    window.frecencyPresetRoots ||= new WeakSet();
+    window.frecencyPresetWrite ||= (key, value) => selfWidget.item(key).patchState(value);
 
     const initialize = () => document.querySelectorAll('[data-dikciz-preset="quick-apps"]').forEach(root => {
-        if (window.dikcizPresetRoots.has(root)) return;
-        window.dikcizPresetRoots.add(root);
+        if (window.frecencyPresetRoots.has(root)) return;
+        window.frecencyPresetRoots.add(root);
         const stateKey = root.getAttribute("data-dikciz-item-id");
         const onReady = listener => {
-            if (window.selfWidget && window.dikciz) listener();
-            else window.addEventListener("dikciz-ready", listener, {once:true});
+            if (window.selfWidget && window.frecency) listener();
+            else window.addEventListener("frecency-ready", listener, {once:true});
         };
 
     const MAX_VISIBLE = 6;
@@ -82,7 +82,7 @@
             icon.hidden = true;
             button.append(icon, label);
             if (!iconCache.has(app.component)) {
-                iconCache.set(app.component, dikciz.command("appIcon", {component:app.component, sizePixels:64}));
+                iconCache.set(app.component, frecency.command("appIcon", {component:app.component, sizePixels:64}));
             }
             iconCache.get(app.component).then(result => {
                 if (!button.isConnected) return;
@@ -98,7 +98,7 @@
                 button.disabled = true;
                 status.textContent = "Opening " + app.label + "...";
                 try {
-                    const result = await dikciz.command("appAction", {action:"launch", component:app.component});
+                    const result = await frecency.command("appAction", {action:"launch", component:app.component});
                     const launch = result.activityLaunches?.[0];
                     status.textContent = launch?.verified ? app.label + " opened." : "Launch unverified: " + (launch?.reason || result.outcome || "Check Android.");
                 } catch (error) { status.textContent = "Could not open app: " + error.message; }
@@ -111,7 +111,7 @@
     root.querySelector('[data-role="app-query"]')?.addEventListener("input", render);
     onReady( async () => {
         try {
-            const result = await dikciz.command("appCatalogue");
+            const result = await frecency.command("appCatalogue");
             apps = Array.isArray(result.apps) ? result.apps : [];
             render();
         } catch (error) { status.textContent = "Apps unavailable: " + error.message; }
@@ -123,16 +123,16 @@
 })();
 (() => {
 
-    window.dikcizPresetRoots ||= new WeakSet();
-    window.dikcizPresetWrite ||= (key, value) => selfWidget.item(key).patchState(value);
+    window.frecencyPresetRoots ||= new WeakSet();
+    window.frecencyPresetWrite ||= (key, value) => selfWidget.item(key).patchState(value);
 
     const initialize = () => document.querySelectorAll('[data-dikciz-preset="quick-note"]').forEach(root => {
-        if (window.dikcizPresetRoots.has(root)) return;
-        window.dikcizPresetRoots.add(root);
+        if (window.frecencyPresetRoots.has(root)) return;
+        window.frecencyPresetRoots.add(root);
         const stateKey = root.getAttribute("data-dikciz-item-id");
         const onReady = listener => {
-            if (window.selfWidget && window.dikciz) listener();
-            else window.addEventListener("dikciz-ready", listener, {once:true});
+            if (window.selfWidget && window.frecency) listener();
+            else window.addEventListener("frecency-ready", listener, {once:true});
         };
 
     const MAX_NOTE_LENGTH = 2000;
@@ -150,7 +150,7 @@
         const text = note.value.slice(0, MAX_NOTE_LENGTH);
         button.disabled = true;
         try {
-            await window.dikcizPresetWrite(stateKey, {text});
+            await window.frecencyPresetWrite(stateKey, {text});
             dirty = note.value !== text;
             status.textContent = dirty ? "New changes are not saved yet." : "Note saved on this phone.";
         } catch (error) { status.textContent = "Note not saved: " + error.message; }

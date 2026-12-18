@@ -284,7 +284,7 @@ internal object DikcizIntentCatalogue {
             .put("maximum", maximum).apply { default?.let { put("default", it) } }
 
     val DEFINITION = DikcizNativeCommands.Definition(
-        TYPE, "dikciz_intent_catalogue",
+        TYPE, "frecency_intent_catalogue",
         "Read-only intent catalogue as data: exported activities, deep-link " +
             "intent filters (bounded resolution probes) or launcher shortcuts, " +
             "optionally for one packageName, with query filter and paging. " +

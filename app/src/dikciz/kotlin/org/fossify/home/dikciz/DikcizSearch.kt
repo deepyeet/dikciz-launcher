@@ -169,7 +169,9 @@ internal class DikcizSearch private constructor(context: Context, private val lo
         val query = request.getString(KEY_QUERY)
         val limit = request.optInt(KEY_LIMIT, DEFAULT_LIMIT)
         val offset = request.optInt(KEY_OFFSET, 0)
-        val exactID = query.trim().takeIf { it.startsWith("dikciz_") && ID.matches(it) }
+        val exactID = query.trim()
+            .let { if (it.startsWith("dikciz_")) "frecency_" + it.removePrefix("dikciz_") else it }
+            .takeIf { it.startsWith("frecency_") && ID.matches(it) }
         val exact = exactID?.let { index.read(COLLECTION_TOOLS, it, false) }
         val allowed = if (exact == null) tools.keys else tools.keys.intersect(setOf(exact.id))
         val page = index.search(
@@ -193,7 +195,7 @@ internal class DikcizSearch private constructor(context: Context, private val lo
         entry: DikcizDataSurface.IndexEntry,
     ): JSONObject = entry.toJson()
         .put("title", entry.name)
-        .put("uri", "dikciz://files/" + entry.id)
+        .put("uri", "frecency://files/" + entry.id)
         .put("score", 0)
         .put("excerpt", entry.relativePath)
 
@@ -206,7 +208,7 @@ internal class DikcizSearch private constructor(context: Context, private val lo
             LocalSearchIndex.Document(
                 name, tool.optString("title", name),
                 tool.getString("description") + "\n" + tool.getJSONObject("inputSchema").toString(),
-                original?.aliases.orEmpty(), "dikciz://tools/" + name, tool.toString(),
+                original?.aliases.orEmpty(), "frecency://tools/" + name, tool.toString(),
                 tool.optJSONObject("annotations")?.optBoolean("readOnlyHint") == true,
             )
         }
@@ -228,7 +230,7 @@ internal class DikcizSearch private constructor(context: Context, private val lo
             LocalSearchIndex.Document(
                 name, tool.optString("title", name),
                 tool.getString("description") + "\n" + schema.toString(),
-                aliases.take(MAXIMUM_ALIASES), "dikciz://tools/" + name, tool.toString(),
+                aliases.take(MAXIMUM_ALIASES), "frecency://tools/" + name, tool.toString(),
                 tool.optJSONObject("annotations")?.optBoolean("readOnlyHint") == true,
             )
         }
@@ -291,7 +293,7 @@ internal class DikcizSearch private constructor(context: Context, private val lo
         )
         val DEFINITIONS = listOf(
             DikcizNativeCommands.Definition(
-                TYPE_QUERY, "dikciz_search_query",
+                TYPE_QUERY, "frecency_search_query",
                 "Search offline collections with weighted BM25, exact identifier boosts, prefixes, authored aliases and bounded typo correction. No model or network. collection defaults to docs; tools returns current input schemas permitted by trusted turn access; files searches the metadata-only file index (files.read.v2, name/path/size/mtime, never contents). Results include excerpts and IDs for searchRead. Plain text only, no SQL or FTS operators. Follow total/hasMore with limit and offset.",
                 PAGE_FIELDS + mapOf(
                     KEY_COLLECTION to collection().put("default", COLLECTION_DOCS),
@@ -301,18 +303,18 @@ internal class DikcizSearch private constructor(context: Context, private val lo
                 setOf(KEY_QUERY),
             ),
             DikcizNativeCommands.Definition(
-                TYPE_READ, "dikciz_search_read",
+                TYPE_READ, "frecency_search_read",
                 "Read the full text of one exact search result ID in a collection. docs is the default. tools returns a live contract only when permitted by trusted turn access. Never reads paths or external URLs.",
                 mapOf(KEY_COLLECTION to collection().put("default", COLLECTION_DOCS), KEY_ID to identifier()),
                 setOf(KEY_ID),
             ),
             DikcizNativeCommands.Definition(
-                TYPE_COLLECTIONS, "dikciz_search_collections",
+                TYPE_COLLECTIONS, "frecency_search_collections",
                 "List local search collections and document counts. docs and tools are protected, rebuilt from the installed APK. Other collections contain only explicitly indexed owner content.",
                 PAGE_FIELDS,
             ),
             DikcizNativeCommands.Definition(
-                TYPE_INDEX, "dikciz_search_index",
+                TYPE_INDEX, "frecency_search_index",
                 "Atomically upsert, remove or clear owner search documents. Reserved docs/tools collections cannot be changed. Upsert replaces IDs and accepts at most 32 documents with id, title, text and optional aliases/uri. Remove requires ids; clear removes one collection. Search indexes do not crawl files or private data. Maximum 2000 documents per custom collection, 10000 overall. Mutations are unavailable in read-only mode.",
                 mapOf(
                     KEY_COLLECTION to collection(),
