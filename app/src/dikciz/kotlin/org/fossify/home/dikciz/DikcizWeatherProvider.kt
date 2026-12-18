@@ -137,7 +137,7 @@ internal object DikcizWeatherProvider {
         .put("reason", reason)
         .put("items", JSONArray())
 
-    private data class Place(
+    internal data class Place(
         val name: String,
         val region: String,
         val country: String,

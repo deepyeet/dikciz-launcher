@@ -660,15 +660,15 @@ Token delegation is attenuated against the parent token (semantic probe over the
 
 Owner scripts, rules, HTML widgets and custom apps are pinned by whole-unit hash in private storage and stay inactive after any component change (including the 0.39.0 upgrade) until explicitly activated by the owner. Saving configuration never pins, and scoped tokens/scripts/restores without `activateAutomation` never pin. Activate exact units with `resourceControl` `target:"activation"`, `units:["script:<id>", ...]` (owner credential or phone UI only; Operations > Resources lists inactive units with diff summaries and per-unit Activate). `expectedHashes` maps each unit key to the `currentHash` from `inactiveUnitDetails` that the owner reviewed; when present it must cover exactly the requested units, and any unit changed since review refuses the whole request with `activation_changed_since_review` and pins nothing. The phone surfaces (on-widget card, Operations > Resources) always send it. `automationStatus` lists `inactiveUnits` and `inactiveUnitDetails`. Bundled widgets are grandfathered, including unedited copies of older bundled source versions after an APK update changes the shipped source. An inactive HTML widget shows a native Activate / Not now card on the widget itself; Activate confirms the exact unit and what changed, pins it through the same owner-UI activation path, and a data widget then raises its consent card. See HARDENING.md for the full contract and breakage list.
 
-## Privileged bridges (0.47.0)
+## Privileged bridges (0.47.0; Shizuku removed 0.52.0)
 
-Thirteen commands cover the Shizuku allowlisted facade,
-accessibility gesture/global actions, important-notification
-projection and media control, administered by owner-only
-`privilegedGet`/`privilegedUpdate` with phone-only mutation.
-All surfaces are off by default behind phone-only gates with
-dormant-holder suspension on enable; enrolment, caps,
-confirmations, notification policy and grants are specified in
+Six commands cover accessibility gesture/global actions,
+important-notification projection and media control,
+administered by owner-only `privilegedGet`/`privilegedUpdate`
+with phone-only mutation. The Shizuku facade and its seven
+tools were removed in 0.52.0. All surfaces are off by default
+behind phone-only gates with dormant-holder suspension on
+enable; notification policy and grants are specified in
 [Privileged bridges](privileged-bridges.md). Notification
 events are metadata-only; the command reference lists the
 schemas.
@@ -677,7 +677,7 @@ schemas.
 
 Six commands cover read-only content projections
 (`dataProjection` kinds agenda/contacts/frecency/notifications/
-device/clock, each its own cell, script bucket and explicit
+device/clock/weather, each its own cell, script bucket and explicit
 grant; placed widgets only under per-widget consent bound to
 address + source hash), a metadata-only file index over
 owner-enrolled bounded roots (`fileIndexStatus`,
@@ -746,7 +746,7 @@ the exact schemas.
 
 ## Settings and diagnostics commands (0.50.5)
 
-Sixteen command types (352 MCP tools) add typed settings and
+Sixteen command types (345 MCP tools after the 0.52.0 Shizuku removal) add typed settings and
 diagnostics. Settings: `loggingGet`/`loggingSet`,
 `limitsGet`/`limitsSet`, `appearanceGet`/`appearanceSet`
 (`scope`: `widgetDefault`, `background`, `themeFile`),

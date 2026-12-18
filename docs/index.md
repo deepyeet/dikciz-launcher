@@ -70,7 +70,7 @@ Use the [tutorial](tutorial.md) for installation and first steps, or choose a ta
 | Restart, hand off release/debug control, inspect packages and capture screens | [Remote device control](remote-device-control.md) |
 | Connect Claude Code, Codex and other agents | [Agent integrations](agent-integrations.md) |
 | Run Termux/Tasker bridges, open Muse, manage roles/shortcuts and share routing | [Bridges](bridges.md) |
-| Shizuku facade, accessibility second gate, notification triage | [Privileged bridges](privileged-bridges.md) |
+| Accessibility second gate, notification triage | [Privileged bridges](privileged-bridges.md) |
 | Consented data projections, metadata file index, sensor triggers | [Data surface](data-surface.md) |
 | Verified multi-step workflows and per-app state machines | [Playbooks](playbooks.md) |
 | Self-healing, update awareness, NAS backup, config sync, token lifecycle | [Lifecycle](lifecycle.md) |

@@ -35,7 +35,7 @@ permission. `nativeDataStatus` reports `readEnrolled`/
 
 ## Data projections and per-widget consent
 
-`dataProjection` serves six narrow, field-allowlisted kinds;
+`dataProjection` serves seven narrow, field-allowlisted kinds;
 each kind is its own registry cell, script bucket
 (`commandDataRead.projection<Kind>`) and explicit remote grant
 (`command.dataProjection.kind.<kind>`). There is no projection
@@ -49,6 +49,15 @@ bundle.
 | `notifications` | policy-filtered important notifications, no action tokens | notification gate/policy |
 | `device` | battery, charging, storage, network, power-save | — |
 | `clock` | now, time zone, next alarm | — |
+| `weather` | Open-Meteo current/hourly/daily for a manually chosen city (`city`, `units` request fields) | — (no location permission) |
+
+Weather (0.52.0) is fetched natively — widget JavaScript still
+has no network. The city is typed into the widget and stored in
+widget state; Frecency geocodes it and caches the forecast for
+30 minutes, serving the stale copy offline (`stale:true`) with
+"Weather data: Open-Meteo" attribution (CC BY 4.0). Unavailable
+reasons: `city_not_found`, `network_unavailable`,
+`provider_error`. No GPS or location permission is involved.
 
 Agenda/contacts degrade honestly: `state:"unavailable"` with
 reason `enrolment_required` or `permission_required` instead of
@@ -61,9 +70,13 @@ source hash (HTML/CSS/JS) and the projection fields version.
 Editing the source suspends consent until re-consented; copying
 or moving the widget creates a new address with no consent.
 Bundled widgets (`agenda`, `contacts-quick`, `frecency-apps`,
-`device-status`, `clock-alarm`, plus the existing
-`notifications-important`) render only an enrolment hint until
-consented, and render through `textContent` only. Custom apps
+`device-status`, `clock-alarm`, `notifications-important`,
+`weather`) render only a plain-language hint until consented,
+and render through `textContent` only. Blocked reads
+(enrolment/permission/notification gate/listener) also surface
+a native next-step card on the widget that opens the exact
+settings screen; the Data surface dialog has one-tap
+enrol-plus-permission buttons for calendar/contacts. Custom apps
 hold no consent and are denied every projection. Device/clock
 projection fields are top-level (`batteryPercent`,
 `storageFreeBytes`, `powerSaveMode`, `nextAlarmAtMilliseconds`,
@@ -83,7 +96,11 @@ The card and the dialog's Allow button arm only on a real
 owner touch, so automation, injected gestures and widget
 JavaScript cannot consent; there is no MCP consent path.
 “Not now” hides the card until the widget reloads or is
-re-added. The Settings > Automation > Data surface form
+re-added. When an upgrade refreshes a placed bundled widget
+bundled-to-bundled and the fields version is unchanged, its
+consent carries over to the new source hash (0.52.0); a fields
+change re-asks. Owner-edited source never refreshes and never
+migrates. The Settings > Automation > Data surface form
 remains for revoking consent (and as a manual fallback); it
 lists placed HTML widgets as a picker with their real H/V
 addresses (for example `1H1V-agenda`). Agenda/contacts consent

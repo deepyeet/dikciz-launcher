@@ -15,7 +15,7 @@ Read automationStatus.deviceAccess.requirements for this package's actual setup,
 - Bluetooth needs the applicable scan/connect/location access and enabled radio. Wi-Fi scans need location/services and remain throttled.
 - NFC needs enabled hardware, foreground unlocked Frecency and a compatible presented tag. USB host needs owner approval for the attached peripheral.
 - Settings writes need Modify system settings and the allowlist. APK install needs source approval and Android confirmation where required.
-- root:false shell runs as the app, not adb shell. Root defaults true and needs approved su. There is no silent fallback or Shizuku backend.
+- root:false shell runs as the app, not adb shell. Root defaults true and needs approved su. There is no silent fallback and no Shizuku backend (removed in 0.52.0).
 
 Use requirementId from discovery with requestDeviceAccess or autoRequestPermissions:true on an ordinary command. Inspect permissionRequest; tell the owner to review the phone, check grants again and explicitly retry. Full device access setup opens its own resumable task.
 

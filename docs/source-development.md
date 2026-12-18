@@ -75,7 +75,7 @@ Detekt is configured (`detekt.yml`, `app/detekt-baseline.xml`, the Gradle plugin
 
 Capture `tools/list` and remote permission discovery from the intended installed build before generating the command and token tables. `make dikciz-command-docs` and `make dikciz-permission-docs` use those captures. `make dikciz-search-docs` packages current guides and manuals for offline phone search. The generator targets list their inputs in `make help`.
 
-Without a device, the JVM unit test `toolCatalogueHas352ToolsAndDumpsDiscoveryOnRequest` writes the same captures when the build passes `-Ddikciz.docsDiscoveryDir=.testing`: run `:app:testDikcizDebugUnitTest` with that property, then the two generator targets. The command generator renders schemas with sorted keys, so regeneration is byte-stable regardless of discovery key order.
+Without a device, the JVM unit test `toolCatalogueHas345ToolsAndDumpsDiscoveryOnRequest` writes the same captures when the build passes `-Ddikciz.docsDiscoveryDir=.testing`: run `:app:testDikcizDebugUnitTest` with that property, then the two generator targets. The command generator renders schemas with sorted keys, so regeneration is byte-stable regardless of discovery key order.
 
 The [command reference](command-reference.md), [token reference](token-permissions.md) and packaged search corpus are generated. Edit their source or generator, then regenerate; do not patch generated output.
 

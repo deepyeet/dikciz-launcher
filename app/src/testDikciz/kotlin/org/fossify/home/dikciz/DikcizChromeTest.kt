@@ -49,7 +49,7 @@ class DikcizChromeTest {
         assertChromeRejected("""{"chrome":{"dockMode":"sometimes"}}""")
         assertChromeRejected("""{"chrome":{"pageIndicatorMode":"tiny"}}""")
         assertChromeRejected("""{"chrome":{"dockCount":0}}""")
-        assertChromeRejected("""{"chrome":{"dockCount":9}}""")
+        assertChromeRejected("""{"chrome":{"dockCount":17}}""")
         assertChromeRejected("""{"chrome":{"dockCount":2.5}}""")
         assertChromeRejected("""{"chrome":{"surprise":true}}""")
         assertChromeRejected("""{"chrome":{"chromeShortcuts":[{"kind":"app"}]}}""")

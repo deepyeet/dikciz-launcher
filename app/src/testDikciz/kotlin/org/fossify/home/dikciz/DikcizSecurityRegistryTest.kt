@@ -21,7 +21,7 @@ class DikcizSecurityRegistryTest {
     @Test
     fun registryCovers336CommandTypesPlusLocalCells() {
         val types = DikcizCommandRegistry.CELLS.map { it.type }.toSet()
-        assertEquals(354, types.size) // 352 documented + 2 local
+        assertEquals(347, types.size) // 345 documented + 2 local
         assertEquals(
             setOf("customAppMotion", "customAppLog"),
             types.intersect(DikcizCommandRegistry.LOCAL_TYPES),
@@ -603,6 +603,9 @@ class DikcizSecurityRegistryTest {
             "DATA_READ.projectionNotifications",
             "DATA_READ.projectionDevice",
             "DATA_READ.projectionClock",
+            // 0.52.0: weather projection; manual city only, no
+            // location data, same per-widget consent.
+            "DATA_READ.projectionWeather",
         )
         const val INTENT_VIEW_CELL =
             "intent[action=android.intent.action.VIEW,intentType=activity]"

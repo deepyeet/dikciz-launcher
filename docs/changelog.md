@@ -7,6 +7,48 @@ nav_order: 10
 
 # Changelog
 
+## [0.52.0] - 2026-12-18
+
+### Changed
+
+- Bundled widgets now refresh on upgrade. Seeded library copies
+  and placed widgets whose source is an unedited shipped bundled
+  version are overwritten from the APK assets, preserving
+  placement, title, visibility, state and subscriptions;
+  owner-edited source is never touched. Data-widget consent
+  carries over bundled-to-bundled while the projection fields
+  version is unchanged, so an upgrade no longer re-prompts every
+  widget; a fields change still re-asks. To customise a bundled
+  widget, duplicate it first — the original updates with the app.
+- Data widgets redesigned on one card system with no in-card
+  titles: agenda (scrollable list; vertical drags scroll it,
+  horizontal and edge drags still page), clock, frequent apps
+  and most-used apps (fit-to-cell icon grids that never scroll),
+  device status, contacts and notifications in plain language.
+  Notifications moved onto the consented `dataProjection`
+  surface. Blocked widgets show a plain explanation plus a
+  native card that opens the exact settings screen; the Data
+  surface dialog gained one-tap enrol-plus-permission buttons.
+- Dock: no pill/circle background behind icons, grid-consistent
+  48dp icons, up to 16 entries with horizontal scrolling, and
+  optional labels (`dockShowLabels`, default off).
+
+### Added
+
+- Weather widget: native Open-Meteo provider, manual city only
+  (no location permission), cached with stale serving offline,
+  attribution shown with the data.
+
+### Removed
+
+- Shizuku is gone entirely: the typed facade, per-target
+  enrolment, caps/confirmations, the Shizuku permission and
+  dependency, and the `dikciz_shizuku_status` /
+  `dikciz_privileged_*` facade tools. Existing enrolments in
+  the private state file are ignored and cleaned on next save.
+  Accessibility (second gate) and notification triage remain
+  the powerful surfaces.
+
 ## [0.50.13] - 2026-12-18
 
 ### Added

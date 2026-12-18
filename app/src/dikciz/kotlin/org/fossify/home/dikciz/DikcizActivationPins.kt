@@ -169,6 +169,199 @@ internal object DikcizActivationPins {
         ),
     )
 
+
+    /** Flat union of every shipped bundled source hash. */
+    internal val BUNDLED_SOURCE_HASHES: Set<String> =
+        BUNDLED_SOURCE_HASHES_BY_PACKAGE.values.flatten().toSet()
+
+    /** Seeded bundled package ids, in seeding order. */
+    internal val BUNDLED_PACKAGE_ID_LIST: List<String> = BUNDLED_PACKAGE_IDS
+
+    /** True when [hash] is a shipped source of [packageId]. */
+    internal fun isBundledSourceHash(packageId: String, hash: String): Boolean =
+        hash in (BUNDLED_SOURCE_HASHES_BY_PACKAGE[packageId] ?: emptySet())
+
+    /** The package whose shipped set contains [hash], if any. */
+    internal fun bundledPackageIdForHash(hash: String): String? =
+        BUNDLED_SOURCE_HASHES_BY_PACKAGE.entries
+            .firstOrNull { hash in it.value }?.key
+
+    private const val VERSION = 2
+    private const val LEGACY_VERSION = 1
+
+    fun scriptKey(scriptId: String) = "script:$scriptId"
+    fun playbookKey(playbookId: String) = "playbook:$playbookId"
+    fun appStateMachineKey(machineId: String) =
+        "appStateMachine:$machineId"
+    fun widgetKey(widgetId: String) = "widget:$widgetId"
+    fun customAppKey(appId: String) = "customApp:$appId"
+
+    /** One pinnable unit: whole-unit hash plus per-component hashes. */
+    internal data class Unit(
+        val key: String,
+        val hash: String,
+        val components: Map<String, String>,
+    )
+
+    /** A present-but-inactive unit, for owner review before activation. */
+    internal data class InactiveUnit(
+        val key: String,
+        val kind: String,
+        val id: String,
+        /** "new" (never pinned) or "changed" (pin exists, hash differs). */
+        val change: String,
+        /** Component names whose hash differs from the pin; empty for new. */
+        val changedComponents: List<String>,
+        val currentHash: String,
+        val pinnedHash: String?,
+    ) {
+        fun toJson(): JSONObject = JSONObject()
+            .put("unit", key)
+            .put("kind", kind)
+            .put("id", id)
+            .put("change", change)
+            .put("changedComponents", JSONArray(changedComponents))
+            .put("currentHash", currentHash)
+            .put("pinnedHash", pinnedHash ?: JSONObject.NULL)
+    }
+
+    private fun unit(key: String, components: Map<String, Any?>): Unit {
+        val componentHashes = components.mapValues { (_, value) ->
+            hash(JSONObject().put("value", value ?: JSONObject.NULL))
+        }
+        val whole = JSONObject()
+        components.forEach { (name, value) -> whole.put(name, value ?: JSONObject.NULL) }
+        return Unit(key, hash(whole), componentHashes)
+    }
+
+    /**
+     * T9: a playbook / app-state-machine definition document as one
+     * pinnable unit. The whole canonical document is the unit, so
+     * any field change (states, transitions, actions, gates,
+     * inputs) deactivates it until owner re-activation.
+     */
+    fun documentUnit(key: String, document: JSONObject): Unit =
+        unit(key, linkedMapOf("document" to document))
+
+    fun isUnitActive(context: Context, unit: Unit): Boolean =
+        pins(context)[unit.key]?.hash == unit.hash
+
+    /**
+     * TOCTOU guard for reviewed activation: keys in [units]
+     * whose current hash differs from the hash the owner
+     * reviewed in [expectedHashes] (a missing entry counts as
+     * changed). Activation refuses the whole request when this
+     * is non-empty, so content swapped between review and
+     * activation is never pinned unreviewed.
+     */
+    fun changedSinceReview(
+        units: Collection<Unit>,
+        expectedHashes: Map<String, String>,
+    ): List<String> = units
+        .filter { expectedHashes[it.key] != it.hash }
+        .map(Unit::key)
+        .sorted()
+
+    /** Explicit owner deactivation: remove pins for exactly [keys]. */
+    @Synchronized
+    fun deactivate(
+        context: Context,
+        actor: DikcizActor?,
+        keys: Collection<String>,
+    ): List<String> {
+        if (!DikcizActorContext.mayActivate(actor) || keys.isEmpty()) {
+            return emptyList()
+        }
+        val merged = pins(context).toMutableMap()
+        val removed = keys.filter { merged.remove(it) != null }
+        if (removed.isEmpty()) return keys.sorted()
+        val file = storeFile(context)
+        val parent = file.parentFile ?: return emptyList()
+        if (!parent.exists() && !parent.mkdirs()) return emptyList()
+        val pinsJson = JSONObject()
+        merged.forEach { (key, pin) ->
+            pinsJson.put(
+                key,
+                JSONObject().put("hash", pin.hash)
+                    .put("components", JSONObject(pin.components as Map<*, *>)),
+            )
+        }
+        val document = JSONObject().put("version", VERSION)
+            .put("pins", pinsJson)
+        val atomicFile = AtomicFile(file)
+        var output: FileOutputStream? = null
+        return try {
+            output = atomicFile.startWrite()
+            output.write(document.toString(2).toByteArray(StandardCharsets.UTF_8))
+            output.fd.sync()
+            atomicFile.finishWrite(output)
+            // A pin change can arm or disarm accessibility demand
+            // (script/widget/machine deliverability); re-resolve.
+            DikcizAccessibilityDemandCoordinator.syncAsync(context)
+            keys.sorted()
+        } catch (_: Exception) {
+            output?.let(atomicFile::failWrite)
+            emptyList()
+        }
+    }
+
+    fun scriptUnit(configuration: HomeConfiguration, scriptId: String): Unit? {
+        val script = configuration.scripts.firstOrNull { it.id == scriptId } ?: return null
+        val automation = configuration.automation.scripts.firstOrNull { it.scriptID == scriptId }
+        val policy = automation?.let { configuration.automation.policy(it.policyID) }
+        val rule = configuration.rootNamespaces.optJSONObject("automationRules")?.optJSONObject(scriptId)
+        return unit(
+            scriptKey(scriptId),
+            linkedMapOf(
+                "source" to script.source,
+                "language" to script.language.persistedValue,
+                "apiVersion" to script.apiVersion,
+                "scriptEnabled" to script.enabled,
+                "automationEnabled" to (automation?.enabled ?: false),
+                "policy" to policy?.let {
+                    JSONObject()
+                        .put("id", it.id)
+                        .put("enabled", it.enabled)
+                        .put("capabilities", JSONArray(it.capabilities.map { cap -> cap.persistedValue }.sorted()))
+                        .put("actions", JSONArray(it.actions.map { cap -> cap.persistedValue }.sorted()))
+                        .put("mediaSessionPackages", JSONArray(it.mediaSessionPackages.sorted()))
+                        .put("notificationActionPackages", JSONArray(it.notificationActionPackages.sorted()))
+                },
+                "subscriptions" to JSONArray(automation?.subscriptions.orEmpty().map(::subscriptionJson)),
+                "rule" to rule,
+            ),
+        )
+    }
+
+    fun widgetUnit(widget: HomeWidget): Unit? = when (widget) {
+        is HtmlHomeWidget -> unit(
+            widgetKey(widget.id),
+            linkedMapOf(
+                "html" to widget.html,
+                "css" to widget.css,
+                "javascript" to widget.javascript,
+                "enabled" to widget.enabled,
+                "subscriptions" to JSONArray(widget.eventSubscriptions.map(::subscriptionJson)),
+            ),
+        )
+        is ScriptDashboardHomeWidget -> unit(
+            widgetKey(widget.id),
+            linkedMapOf("dashboard" to widget.id, "enabled" to widget.enabled),
+        )
+        else -> null
+    }
+
+    fun customAppUnit(app: DikcizCustomApp): Unit = unit(
+        customAppKey(app.id),
+        linkedMapOf(
+            "manifest" to app.manifest,
+            "html" to app.html,
+            "css" to app.css,
+            "javascript" to app.javascript,
+            "source" to app.source,
+        ),
+    )
+
     fun scriptHash(configuration: HomeConfiguration, scriptId: String): String? =
         scriptUnit(configuration, scriptId)?.hash
 

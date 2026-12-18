@@ -128,6 +128,7 @@ class DikcizActivationPromptTest {
             .orEmpty()
             .filter { it.isDirectory }
             .map { it.name }
+            .filter { !it.startsWith("_") }
             .sorted()
         assertTrue(packages.isNotEmpty())
         for (packageId in packages) {
@@ -140,6 +141,17 @@ class DikcizActivationPromptTest {
             assertTrue(
                 "$packageId current source hash must be listed",
                 hash in DikcizActivationPins.BUNDLED_SOURCE_HASHES,
+            )
+            // Per-package identity: the refresh only overwrites a
+            // placed copy when its hash is listed under the same
+            // package it claims to be.
+            assertTrue(
+                "$packageId hash must be listed under its own id",
+                DikcizActivationPins.isBundledSourceHash(packageId, hash),
+            )
+            assertEquals(
+                packageId,
+                DikcizActivationPins.bundledPackageIdForHash(hash),
             )
         }
     }

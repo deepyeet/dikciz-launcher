@@ -27,6 +27,7 @@ class DikcizBundledWidgetChromeTest {
             .filter { it.isDirectory }
             .map { it.name }
             .filter { it !in setOf("command-deck", "home-dashboard") }
+            .filter { !it.startsWith("_") }
         assertTrue(packages.isNotEmpty())
         for (packageId in packages) {
             val html = source(packageId, "index.html")
@@ -47,8 +48,12 @@ class DikcizBundledWidgetChromeTest {
         val script = source("frecency-apps", "script.js")
         val css = source("frecency-apps", "style.css")
         assertTrue(html.contains("app-grid"))
-        assertTrue(css.contains("repeat(4"))
-        assertTrue(css.contains("width:48px;height:48px"))
+        // Fit-to-cell: the column count is computed in script
+        // from the measured cell, icons are the 48dp grid size,
+        // and the grid never scrolls.
+        assertTrue(script.contains("repeat("))
+        assertTrue(css.contains("--icon:48px"))
+        assertTrue(css.contains("overflow:hidden"))
         assertTrue(script.contains("\"appIcon\""))
         assertTrue(script.contains("\"appAction\""))
         assertTrue(script.contains("action: \"launch\""))

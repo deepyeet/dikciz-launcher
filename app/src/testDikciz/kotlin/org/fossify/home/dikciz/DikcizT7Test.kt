@@ -14,11 +14,12 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * T7 privileged bridges: private-state parsing, dormant-holder
- * suspension, dimensional enrolment, allowlists, caps,
- * confirmations, notification policy/token binding, registry
- * verdicts and G1 grant non-widening. Pure-logic only; live
- * Shizuku/accessibility/listener behaviour needs a device.
+ * T7 privileged bridges after the 0.52.0 Shizuku removal:
+ * private-state parsing (including legacy enrolment/caps
+ * migration), dormant-holder suspension for the accessibility
+ * and notification gates, notification policy/token binding,
+ * registry verdicts and G1 grant non-widening. Pure-logic only;
+ * live accessibility/listener behaviour needs a device.
  */
 class DikcizT7Test {
     @Before
@@ -62,15 +63,9 @@ class DikcizT7Test {
     @Test
     fun stateRoundTripsAndDefaultsFailClosed() {
         val state = DikcizPrivileged.State(
-            shizuku = DikcizPrivileged.GateState(
+            accessibility = DikcizPrivileged.GateState(
                 enabled = true, epoch = 42,
                 reaffirmedHolders = setOf("script:abc"),
-            ),
-            enrolments = listOf(
-                DikcizPrivileged.Enrolment(
-                    "com.example.app", "permission",
-                    "android.permission.CAMERA",
-                ),
             ),
             notificationPolicy = DikcizPrivileged.NotificationPolicy(
                 apps = mapOf("com.example.app" to "full"),
@@ -81,17 +76,13 @@ class DikcizT7Test {
         val parsed = DikcizPrivileged.parse(
             DikcizPrivileged.toDocument(state),
         )
-        assertEquals(state.shizuku, parsed.shizuku)
-        assertEquals(state.enrolments, parsed.enrolments)
+        assertEquals(state.accessibility, parsed.accessibility)
         assertEquals(state.notificationPolicy, parsed.notificationPolicy)
         val empty = DikcizPrivileged.parse(
             JSONObject().put("version", 1),
         )
-        assertFalse(empty.shizuku.enabled)
         assertFalse(empty.accessibility.enabled)
         assertFalse(empty.notification.enabled)
-        assertFalse(empty.rootServerAllowed)
-        assertTrue(empty.enrolments.isEmpty())
         assertEquals(
             DikcizPrivileged.MODE_METADATA,
             empty.notificationPolicy.defaultMode,
@@ -99,21 +90,53 @@ class DikcizT7Test {
     }
 
     @Test
-    fun stateParseRejectsUnknownKeysAndBadValues() {
-        for (document in listOf(
-            JSONObject().put("version", 1).put("surprise", true),
-            JSONObject().put("version", 2),
-            JSONObject().put("version", 1).put(
-                "caps", JSONObject().put("clearDataPerDay", 9999),
-            ),
-            JSONObject().put("version", 1).put(
+    fun legacyShizukuStateIsIgnoredAndCleanedOnSave() {
+        // Pre-0.52.0 documents carry the removed facade's keys;
+        // they parse (enrolments ignored) and the next save
+        // writes a document without them.
+        val legacy = JSONObject()
+            .put("version", 1)
+            .put(
+                "shizuku",
+                JSONObject().put("enabled", true).put("epoch", 9),
+            )
+            .put("rootServerAllowed", true)
+            .put(
                 "enrolments",
                 JSONArray().put(
                     JSONObject()
                         .put("packageName", "com.example.app")
-                        .put("operationClass", "shell"),
+                        .put("operationClass", "permission")
+                        .put(
+                            "subKey",
+                            "android.permission.CAMERA",
+                        ),
                 ),
-            ),
+            )
+            .put("caps", JSONObject().put("clearDataPerDay", 3))
+            .put("usage", JSONObject())
+            .put("confirmations", JSONArray())
+            .put("undoEntries", JSONArray())
+            .put(
+                "accessibility",
+                JSONObject().put("enabled", true).put("epoch", 11),
+            )
+        val parsed = DikcizPrivileged.parse(legacy)
+        assertTrue(parsed.accessibility.enabled)
+        val saved = DikcizPrivileged.toDocument(parsed)
+        for (key in listOf(
+            "shizuku", "rootServerAllowed", "enrolments", "caps",
+            "usage", "confirmations", "undoEntries",
+        )) {
+            assertFalse(key, saved.has(key))
+        }
+    }
+
+    @Test
+    fun stateParseRejectsUnknownKeysAndBadValues() {
+        for (document in listOf(
+            JSONObject().put("version", 1).put("surprise", true),
+            JSONObject().put("version", 2),
             JSONObject().put("version", 1).put(
                 "notificationPolicy",
                 JSONObject().put("defaultMode", "everything"),
@@ -143,40 +166,35 @@ class DikcizT7Test {
         )
         assertTrue(
             DikcizPrivileged.memberSuspended(
-                scoped(setOf("privileged.read"), createdAt = 999), gate,
+                scoped(setOf("command.accessibilityGesture"), createdAt = 999), gate,
             ),
         )
         assertFalse(
             DikcizPrivileged.memberSuspended(
-                scoped(setOf("privileged.read"), createdAt = 1_000), gate,
+                scoped(setOf("command.accessibilityGesture"), createdAt = 1_000), gate,
             ),
         )
         assertTrue(
             DikcizPrivileged.memberSuspended(
-                DikcizActor.script("old", setOf("commandPrivileged")),
+                DikcizActor.script("old", setOf("commandAccessibilityGesture")),
                 gate,
             ),
         )
         assertFalse(
             DikcizPrivileged.memberSuspended(
-                DikcizActor.script("kept", setOf("commandPrivileged")),
+                DikcizActor.script("kept", setOf("commandAccessibilityGesture")),
                 gate,
             ),
         )
         assertTrue(
             DikcizPrivileged.memberSuspended(
-                DikcizActor.rule("r1", setOf("commandPrivileged")), gate,
+                DikcizActor.rule("r1", setOf("commandAccessibilityGesture")), gate,
             ),
         )
     }
 
     @Test
     fun gatesDenyWhenDisabledAndSuspendedLineage() {
-        assertCode(DikcizPrivileged.ERROR_DISABLED) {
-            DikcizPrivileged.requireShizuku(
-                DikcizActor.ownerUi("privileged"),
-            )
-        }
         // Direct owner-UI is the local recovery surface for the
         // accessibility/notification second gates.
         DikcizPrivileged.requireAccessibility(
@@ -199,9 +217,6 @@ class DikcizT7Test {
         // lineage check must not launder the holder.
         DikcizPrivileged.resetForTest(
             DikcizPrivileged.State(
-                shizuku = DikcizPrivileged.GateState(
-                    enabled = true, epoch = 5_000,
-                ),
                 accessibility = DikcizPrivileged.GateState(
                     enabled = true, epoch = 5_000,
                 ),
@@ -209,243 +224,20 @@ class DikcizT7Test {
         )
         val wrapped = DikcizActor.job(
             "job1",
-            DikcizActor.script("old", setOf("commandPrivileged")),
+            DikcizActor.script(
+                "old", setOf("commandAccessibilityGesture"),
+            ),
         )
-        assertCode(DikcizPrivileged.ERROR_SUSPENDED) {
-            DikcizPrivileged.requireShizuku(wrapped)
-        }
         assertCode(DikcizPrivileged.ERROR_SUSPENDED) {
             DikcizPrivileged.requireAccessibility(wrapped)
         }
         // Post-epoch scoped token passes.
-        DikcizPrivileged.requireShizuku(
-            scoped(setOf("privileged.read"), createdAt = 5_000),
-        )
-    }
-
-    // ---- enrolment / allowlists ----------------------------------
-
-    @Test
-    fun enrolmentIsDimensional() {
-        assertNull(
-            DikcizPrivileged.validateEnrolment(
-                DikcizPrivileged.Enrolment("com.example.app", "read"),
+        DikcizPrivileged.requireAccessibility(
+            scoped(
+                setOf("command.accessibilityGesture"),
+                createdAt = 5_000,
             ),
         )
-        assertNotNull(
-            DikcizPrivileged.validateEnrolment(
-                DikcizPrivileged.Enrolment(
-                    "com.example.app", "read", "extra",
-                ),
-            ),
-        )
-        assertNotNull(
-            DikcizPrivileged.validateEnrolment(
-                DikcizPrivileged.Enrolment(
-                    "com.example.app", "permission",
-                ),
-            ),
-        )
-        assertNull(
-            DikcizPrivileged.validateEnrolment(
-                DikcizPrivileged.Enrolment(
-                    "com.example.app", "appops", "wakeLock",
-                ),
-            ),
-        )
-        assertNotNull(
-            DikcizPrivileged.validateEnrolment(
-                DikcizPrivileged.Enrolment(
-                    "com.example.app", "appops", "camera",
-                ),
-            ),
-        )
-        assertNotNull(
-            DikcizPrivileged.validateEnrolment(
-                DikcizPrivileged.Enrolment(
-                    "com.example.app", "role", "wallet",
-                ),
-            ),
-        )
-        val state = DikcizPrivileged.State(
-            enrolments = listOf(
-                DikcizPrivileged.Enrolment(
-                    "com.example.app", "permission",
-                    "android.permission.CAMERA",
-                ),
-            ),
-        )
-        assertTrue(
-            state.enrolled(
-                "com.example.app", "permission",
-                "android.permission.CAMERA",
-            ),
-        )
-        assertFalse(
-            state.enrolled(
-                "com.example.app", "permission",
-                "android.permission.RECORD_AUDIO",
-            ),
-        )
-        assertFalse(state.enrolled("com.example.app", "appState"))
-        assertFalse(state.enrolled("com.other.app", "permission",
-            "android.permission.CAMERA"))
-    }
-
-    @Test
-    fun criticalAndOwnPackagesAreFloored() {
-        assertTrue(
-            DikcizPrivilegedAllowlist.isCriticalPackage(
-                "com.android.systemui",
-            ),
-        )
-        assertTrue(
-            DikcizPrivilegedAllowlist.isCriticalPackage(
-                "moe.shizuku.privileged.api",
-            ),
-        )
-        assertFalse(
-            DikcizPrivilegedAllowlist.isCriticalPackage(
-                "com.example.app",
-            ),
-        )
-        for (own in DikcizPrivilegedAllowlist.OWN_PACKAGES) {
-            assertTrue(DikcizPrivilegedAllowlist.isOwnPackage(own))
-            assertTrue(DikcizPrivilegedAllowlist.isCriticalPackage(own))
-        }
-    }
-
-    @Test
-    fun settingAllowlistExcludesDangerousKeys() {
-        val keys = DikcizPrivilegedAllowlist.SETTINGS.values
-            .map { it.key }.toSet()
-        for (excluded in listOf(
-            "enabled_accessibility_services",
-            "enabled_notification_listeners",
-            "package_verifier_enable",
-            "location_mode",
-            "screen_brightness",
-        )) {
-            assertFalse(excluded, excluded in keys)
-        }
-        assertNull(
-            DikcizPrivilegedAllowlist.validateSettingValue(
-                "windowAnimationScale", 0.5,
-            ),
-        )
-        assertNotNull(
-            DikcizPrivilegedAllowlist.validateSettingValue(
-                "windowAnimationScale", 0.7,
-            ),
-        )
-        assertNotNull(
-            DikcizPrivilegedAllowlist.validateSettingValue(
-                "headsUpNotificationsEnabled", 1,
-            ),
-        )
-        assertNotNull(
-            DikcizPrivilegedAllowlist.validateSettingValue(
-                "stayOnWhilePluggedIn", 8,
-            ),
-        )
-        assertEquals(
-            "1",
-            DikcizPrivilegedAllowlist.settingStoredValue(
-                "wifiScanAlwaysEnabled", true,
-            ),
-        )
-        assertEquals(
-            0.5,
-            DikcizPrivilegedAllowlist.settingValueFromStored(
-                "windowAnimationScale", "0.5",
-            ),
-        )
-    }
-
-    // ---- caps / confirmations ------------------------------------
-
-    @Test
-    fun capsValidateAndSpend() {
-        assertNull(DikcizPrivileged.validateCaps(DikcizPrivileged.Caps()))
-        assertNotNull(
-            DikcizPrivileged.validateCaps(
-                DikcizPrivileged.Caps(
-                    clearDataPerDay =
-                        DikcizPrivileged.HARD_CLEAR_DATA_PER_DAY + 1,
-                ),
-            ),
-        )
-        DikcizPrivileged.resetForTest(
-            DikcizPrivileged.State(
-                caps = DikcizPrivileged.Caps(
-                    clearDataPerDay = 1, writesPerHour = 2,
-                ),
-            ),
-        )
-        val now = 1_700_000_000_000L
-        DikcizPrivileged.spendWrite("clearData", now)
-        assertCode(DikcizPrivileged.ERROR_CAP) {
-            DikcizPrivileged.spendWrite("clearData", now)
-        }
-        // Failed spend still consumed the hourly slot check order:
-        // one more plain write fits, the next exceeds writesPerHour
-        // only if failures spent; assert the documented behaviour
-        // that successful spends are what count toward the cap
-        // after the daily denial.
-        DikcizPrivileged.spendWrite(null, now)
-        assertCode(DikcizPrivileged.ERROR_CAP) {
-            DikcizPrivileged.spendWrite(null, now)
-        }
-    }
-
-    @Test
-    fun confirmationIsDigestActorBoundAndSingleUse() {
-        val actor = scoped(setOf("command.privilegedAppState"))
-        val now = 1_700_000_000_000L
-        assertCode(DikcizPrivileged.ERROR_CONFIRMATION) {
-            DikcizPrivileged.requireConfirmation(
-                actor, "digest-a", "clearData com.example.app", now,
-            )
-        }
-        val pending = DikcizPrivileged.state().confirmations.single()
-        assertEquals("pending", pending.status)
-        // A different actor cannot ride the pending record.
-        assertCode(DikcizPrivileged.ERROR_CONFIRMATION) {
-            DikcizPrivileged.requireConfirmation(
-                scoped(
-                    setOf("command.privilegedAppState"),
-                    id = "bbbbbbbbbbbbbbbb",
-                ),
-                "digest-a", "clearData com.example.app", now,
-            )
-        }
-        // Approve, then the identical retry claims exactly once.
-        DikcizPrivileged.update { current ->
-            current.copy(
-                confirmations = current.confirmations.map {
-                    if (it.id == pending.id) {
-                        it.copy(status = "approved")
-                    } else {
-                        it
-                    }
-                },
-            )
-        }
-        DikcizPrivileged.requireConfirmation(
-            actor, "digest-a", "clearData com.example.app", now,
-        )
-        assertCode(DikcizPrivileged.ERROR_CONFIRMATION) {
-            DikcizPrivileged.requireConfirmation(
-                actor, "digest-a", "clearData com.example.app", now,
-            )
-        }
-        // Expired approvals do not claim.
-        val later = now + DikcizPrivileged.CONFIRMATION_TTL_MILLISECONDS + 1
-        assertCode(DikcizPrivileged.ERROR_CONFIRMATION) {
-            DikcizPrivileged.requireConfirmation(
-                actor, "digest-b", "clearData com.other.app", later,
-            )
-        }
     }
 
     // ---- notification policy / tokens ----------------------------
@@ -538,7 +330,7 @@ class DikcizT7Test {
                 .all { it.safeModeAllowed && it.readOnly },
         )
         assertTrue(
-            DikcizCommandRegistry.cells("privilegedAppState")
+            DikcizCommandRegistry.cells("accessibilityGesture")
                 .all { !it.safeModeAllowed && !it.readOnly },
         )
         assertTrue(
@@ -550,12 +342,13 @@ class DikcizT7Test {
     @Test
     fun grantsDoNotWidenExistingBundles() {
         val catalogue = DikcizRemotePolicy.catalogue()
-        var privilegedRead: JSONObject? = null
         for (index in 0 until catalogue.length()) {
             val grant = catalogue.getJSONObject(index)
-            if (grant.getString("id") == "privileged.read") {
-                privilegedRead = grant
-            }
+            // The Shizuku read bundle is gone with the facade.
+            assertFalse(
+                grant.getString("id"),
+                grant.getString("id") == "privileged.read",
+            )
             if (grant.getString("id") in setOf(
                     "ui.control", "notifications.read",
                     "notifications.control", "media.read",
@@ -569,47 +362,33 @@ class DikcizT7Test {
                     "dikciz_accessibility_global_action",
                     "dikciz_notifications_important",
                     "dikciz_media_control",
-                    "dikciz_privileged_app_state",
                 )) {
                     assertFalse("${grant.getString("id")} $tool",
                         tool in names)
                 }
             }
         }
-        assertNotNull(privilegedRead)
-        val readTools = privilegedRead!!.getJSONArray("tools")
-        val readNames = (0 until readTools.length())
-            .map { readTools.optString(it) }.toSet()
-        assertEquals(
-            setOf("dikciz_shizuku_status", "dikciz_privileged_state"),
-            readNames,
-        )
-        // Explicit selector grant is the only write path.
+        // Explicit selector grant is the only path to the
+        // accessibility surface; a plain bundle never implies it.
         val writer = DikcizRemoteAccess(
             "cccccccccccccccc", "writer",
-            setOf("command.privilegedAppState.action.clearData"),
+            setOf("command.accessibilityGesture.gesture.tap"),
         ) { true }
         assertTrue(
             DikcizRemotePolicy.permits(
-                writer, "privilegedAppState",
-                JSONObject().put("action", "clearData"),
+                writer, "accessibilityGesture",
+                JSONObject().put("gesture", "tap"),
             ),
         )
         assertFalse(
             DikcizRemotePolicy.permits(
-                writer, "privilegedAppState",
-                JSONObject().put("action", "disable"),
+                writer, "accessibilityGesture",
+                JSONObject().put("gesture", "swipe"),
             ),
         )
         val reader = DikcizRemoteAccess(
-            "dddddddddddddddd", "reader", setOf("privileged.read"),
+            "dddddddddddddddd", "reader", setOf("ui.control"),
         ) { true }
-        assertFalse(
-            DikcizRemotePolicy.permits(
-                reader, "privilegedAppState",
-                JSONObject().put("action", "enable"),
-            ),
-        )
         assertFalse(
             DikcizRemotePolicy.permits(reader, "privilegedGet", null),
         )
@@ -650,41 +429,28 @@ class DikcizT7Test {
     }
 
     @Test
-    fun undoRevisionBindsState() {
-        val entry = DikcizPrivileged.UndoEntry(
-            undoId = "u1", at = 1, actorLabel = "ownerUi:privileged",
-            operation = "privilegedAppState", summary = "disable",
-            target = JSONObject().put("packageName", "com.example.app"),
-            before = JSONObject().put("enabled", true),
-            after = JSONObject().put("enabled", false),
-        )
-        assertEquals(
-            entry.revisionOf(entry.after),
-            entry.revisionOf(JSONObject().put("enabled", false)),
-        )
-        assertFalse(
-            entry.revisionOf(entry.after) ==
-                entry.revisionOf(JSONObject().put("enabled", true)),
-        )
-    }
-
-    @Test
-    fun toolCatalogueHas352ToolsAndDumpsDiscoveryOnRequest() {
+    fun toolCatalogueHas345ToolsAndDumpsDiscoveryOnRequest() {
         val catalogue = DikcizMcpControlPlane.toolCatalogue()
         val tools = catalogue.getJSONArray("tools")
-        assertEquals(352, tools.length())
+        assertEquals(345, tools.length())
         val names = (0 until tools.length())
             .map { tools.getJSONObject(it).getString("name") }.toSet()
         for (tool in listOf(
             "dikciz_privileged_get", "dikciz_privileged_update",
-            "dikciz_shizuku_status", "dikciz_privileged_state",
-            "dikciz_privileged_app_state", "dikciz_privileged_permission",
-            "dikciz_privileged_appops", "dikciz_privileged_role",
-            "dikciz_privileged_setting", "dikciz_accessibility_gesture",
+            "dikciz_accessibility_gesture",
             "dikciz_accessibility_global_action",
             "dikciz_notifications_important", "dikciz_media_control",
         )) {
             assertTrue(tool, tool in names)
+        }
+        // Removed with Shizuku in 0.52.0.
+        for (tool in listOf(
+            "dikciz_shizuku_status", "dikciz_privileged_state",
+            "dikciz_privileged_app_state", "dikciz_privileged_permission",
+            "dikciz_privileged_appops", "dikciz_privileged_role",
+            "dikciz_privileged_setting",
+        )) {
+            assertFalse(tool, tool in names)
         }
         // Docs regeneration without a device: when the property
         // names a directory, dump captured-discovery equivalents
