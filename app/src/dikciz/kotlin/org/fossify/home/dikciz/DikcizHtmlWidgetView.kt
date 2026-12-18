@@ -735,7 +735,6 @@ internal class DikcizHtmlWidgetView(
         consentOverlay = null
         consentOverlayKind = null
         val address = widgetContext.optString("address")
-        if (address.isNotEmpty()) DikcizSensorStreams.stopOwner("htmlWidget:" + address)
         generation++
         releaseCommandBridge()
         webView.stopLoading()

@@ -16,11 +16,9 @@ internal enum class DikcizActorKind(val label: String) {
     ScopedToken("scopedToken"),
     Script("script"),
     HtmlWidget("htmlWidget"),
-    CustomApp("customApp"),
     Rule("rule"),
     Gesture("gesture"),
     Job("job"),
-    Playbook("playbook"),
     BridgeTermux("bridgeTermux"),
     BridgeTasker("bridgeTasker"),
     BridgeShare("bridgeShare"),
@@ -99,9 +97,6 @@ internal data class DikcizActor(
 
         fun htmlWidget(address: String) = DikcizActor(DikcizActorKind.HtmlWidget, address)
 
-        fun customApp(id: String, readOnly: Boolean = false) =
-            DikcizActor(DikcizActorKind.CustomApp, id, readOnly = readOnly)
-
         fun job(jobId: String, origin: DikcizActor) =
             DikcizActor(DikcizActorKind.Job, jobId, origin = origin, parent = jobId)
 
@@ -158,7 +153,7 @@ internal object DikcizActorPipeline {
         if (request?.optBoolean("autoRequestPermissions") == true &&
             effective.kind in setOf(
                 DikcizActorKind.Script, DikcizActorKind.Rule,
-                DikcizActorKind.HtmlWidget, DikcizActorKind.CustomApp,
+                DikcizActorKind.HtmlWidget,
                 DikcizActorKind.Gesture,
             )
         ) {
@@ -251,16 +246,6 @@ internal object DikcizActorPipeline {
         ) {
             throw denied(type, "data surface administration is owner-only")
         }
-        // T9: playbook/machine activation is owner-only and cannot
-        // be delegated; explicit grants and the inert
-        // commandPlaybooksAdmin script bucket grant nothing.
-        if (type in DikcizPlaybooks.OWNER_ONLY_TYPES &&
-            effective.kind !in setOf(
-                DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken,
-            )
-        ) {
-            throw denied(type, "playbook activation is owner-only")
-        }
         // T10: lifecycle administration is owner-only and cannot
         // be delegated; explicit grants and the inert
         // commandLifecycleAdmin script bucket grant nothing. A
@@ -320,9 +305,6 @@ internal object DikcizActorPipeline {
                         "commandDnd" in effective.scriptGrants)
             DikcizActorKind.HtmlWidget, DikcizActorKind.Gesture ->
                 required.widgetAllowed && placedContentIntentSatisfied(type, request)
-            DikcizActorKind.CustomApp -> required.customAppAllowed &&
-                ownScopeSatisfied(effective, type, request) &&
-                placedContentIntentSatisfied(type, request)
             DikcizActorKind.System -> systemAllowed(required)
             // Bridges, external files and bare wrappers have no command
             // authority of their own; they may only act through a validated
@@ -418,7 +400,6 @@ internal object DikcizActorPipeline {
                     action is DikcizLuaAutomationAction.PatchWidget ||
                     action is DikcizLuaAutomationAction.PatchDom) &&
                     ownWidgetTargetSatisfied(effective, action)
-            DikcizActorKind.CustomApp -> cell.customAppAllowed
             DikcizActorKind.System -> false
             else -> false
         }
@@ -840,13 +821,6 @@ internal object DikcizActorPipeline {
         return scheme == "http" || scheme == "https"
     }
 
-    private fun ownScopeSatisfied(actor: DikcizActor, type: String, request: JSONObject?): Boolean {
-        if (type !in DikcizCommandRegistry.OWN_SCOPE_TYPES) return true
-        val appId = request?.optString("appId").orEmpty()
-        // Absent appId is bound to the caller by the dispatch site before
-        // execution; a present appId must be the caller's own.
-        return appId.isEmpty() || appId == actor.id
-    }
 
     private fun ownWidgetTargetSatisfied(actor: DikcizActor, action: DikcizLuaAutomationAction): Boolean =
         when (action) {
@@ -877,7 +851,6 @@ internal data class DikcizActionCell(
     val bucket: String,
     val scriptCapability: String,
     val widgetAllowed: Boolean,
-    val customAppAllowed: Boolean,
     val remoteCommandType: String?,
     val undoClass: String,
     val policyFamily: String,
@@ -888,14 +861,9 @@ internal data class DikcizActionCell(
             JSONObject().put("action", action.action.persistedValue)
         is DikcizLuaAutomationAction.AccessibilityAction ->
             JSONObject().put("action", action.action)
-        is DikcizLuaAutomationAction.SendSms ->
-            JSONObject().put("recipient", action.recipient)
         // T7: remote dispatch of media/gesture/global actions
         // checks the new explicit selector grants, so the remote
         // request carries the discriminator.
-        is DikcizLuaAutomationAction.MediaControl ->
-            JSONObject().put("command", action.command.persistedValue)
-                .put("packageName", action.packageName)
         is DikcizLuaAutomationAction.AccessibilityGesture ->
             JSONObject().put(
                 "gesture", action.gesture.kind.persistedValue,
@@ -929,11 +897,6 @@ internal data class DikcizActionCell(
                 request.put("component", action.component)
                     .put("intentType", action.intentType.persistedValue)
                     .put("intentAction", action.action ?: JSONObject.NULL)
-            is DikcizLuaAutomationAction.MediaControl ->
-                request.put("packageName", action.packageName)
-                    .put("command", action.command.persistedValue)
-            is DikcizLuaAutomationAction.SetMediaVolume ->
-                request.put("levelPercent", action.levelPercent)
             is DikcizLuaAutomationAction.EmitEvent ->
                 request.put("eventName", action.eventName)
             is DikcizLuaAutomationAction.AccessibilityAction ->
@@ -942,8 +905,6 @@ internal data class DikcizActionCell(
                 request.put("action", action.action.persistedValue)
             is DikcizLuaAutomationAction.SwitchProfile ->
                 request.put("profileId", action.profileID)
-            is DikcizLuaAutomationAction.ActivateContextMode ->
-                request.put("modeId", action.modeID)
             else -> Unit
         }
         return request
@@ -957,16 +918,15 @@ internal object DikcizActionRegistry {
         bucket: String,
         scriptCapability: String,
         widget: Boolean,
-        custom: Boolean = false,
         remote: String?,
         undo: String = "none",
         family: String,
-    ) = DikcizActionCell(action, discriminator, bucket, scriptCapability, widget, custom, remote, undo, family)
+    ) = DikcizActionCell(action, discriminator, bucket, scriptCapability, widget, remote, undo, family)
 
     val CELLS: List<DikcizActionCell> = listOf(
         cell("selectPage", null, "NAVIGATION", "selectPage", widget = true, remote = "selectPage", family = "navigation"),
         cell("patchWidget", null, "LAUNCHER", "patchWidget", widget = false, remote = "widgetManage", undo = "snapshot", family = "layoutMutation"),
-        cell("patchState", null, "LAUNCHER", "patchState", widget = true, custom = true, remote = null, undo = "snapshot", family = "layoutMutation"),
+        cell("patchState", null, "LAUNCHER", "patchState", widget = true, remote = null, undo = "snapshot", family = "layoutMutation"),
         cell("patchDom", null, "LAUNCHER", "patchDom", widget = true, remote = null, family = "layoutMutation"),
         cell("launchApp", null, "APPS", "launchApp", widget = true, remote = "launchApp", family = "apps"),
         cell("appAction", "launch", "APPS", "appAction", widget = true, remote = "appAction", family = "apps"),
@@ -975,13 +935,9 @@ internal object DikcizActionRegistry {
         cell("appAction", "uninstall", "DEVICE_CONTROL", "appAction", widget = false, remote = "appAction", undo = "nonUndoable", family = "deviceControl"),
         cell("appAction", "forceStop", "DEVICE_CONTROL", "appAction", widget = false, remote = "appAction", undo = "nonUndoable", family = "deviceControl"),
         cell("postNotification", null, "DEVICE_CONTROL", "postNotification", widget = true, remote = null, family = "deviceControl"),
-        cell("sendSms", null, "COMMS", "sendSms", widget = false, remote = "smsSend", undo = "nonUndoable", family = "smsSend"),
         cell("explicitIntent", null, "INTENT", "explicitIntent", widget = false, remote = "intent", family = "bridgeRun"),
-        cell("emitEvent", null, "WRAPPER", "emitEvent", widget = false, custom = true, remote = null, family = "wrapper"),
-        cell("mediaControl", null, "DATA_WRITE.media", "mediaControl", widget = true, remote = "mediaControl", family = "notificationAct"),
-        cell("setMediaVolume", null, "DEVICE_CONTROL", "mediaVolume", widget = true, remote = null, undo = "inverse", family = "deviceControl"),
+        cell("emitEvent", null, "WRAPPER", "emitEvent", widget = false, remote = null, family = "wrapper"),
         cell("notificationControl", null, "DATA_WRITE.notifications", "notificationControl", widget = false, remote = "notificationManage", undo = "nonUndoable", family = "notificationAct"),
-        cell("lockDevice", null, "DEVICE_CONTROL", "lockDevice", widget = true, remote = null, family = "deviceControl"),
         cell("accessibilityAction", null, "UI_CONTROL", "accessibilityAction", widget = false, remote = "accessibilityAction", family = "inputInjection"),
         cell("accessibilityGesture", null, "UI_CONTROL.gesture", "accessibilityGesture", widget = false, remote = "accessibilityGesture", family = "inputInjection"),
         cell("accessibilityGlobalAction", null, "UI_CONTROL.global", "accessibilityGlobalAction", widget = false, remote = "accessibilityGlobalAction", family = "inputInjection"),
@@ -989,7 +945,6 @@ internal object DikcizActionRegistry {
         // content is not owner authorisation to switch layout/mode);
         // scripts need the new switchProfile/activateMode grants.
         cell("switchProfile", null, "LAUNCHER.profiles", "switchProfile", widget = false, remote = "profileSwitch", undo = "snapshot", family = "layoutMutation"),
-        cell("activateContextMode", null, "LAUNCHER.contextModes", "activateMode", widget = false, remote = "contextModeActivate", undo = "snapshot", family = "layoutMutation"),
     )
 
     fun cellFor(action: DikcizLuaAutomationAction): DikcizActionCell? {

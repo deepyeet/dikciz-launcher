@@ -5,31 +5,19 @@ import android.service.notification.StatusBarNotification
 import org.json.JSONObject
 
 internal class DikcizNotificationListenerService : NotificationListenerService() {
-    private lateinit var mediaSessionMonitor: DikcizMediaSessionMonitor
-
-    override fun onCreate() {
-        super.onCreate()
-        mediaSessionMonitor = DikcizMediaSessionMonitor(applicationContext)
-    }
-
     override fun onListenerConnected() {
         super.onListenerConnected()
         connected = this
-        // A media-session failure must not kill the listener (or the
-        // launcher process hosting it) on connect.
-        runCatching { mediaSessionMonitor.start() }
     }
 
     override fun onListenerDisconnected() {
         if (connected === this) connected = null
-        runCatching { mediaSessionMonitor.stop() }
         runCatching { DikcizNotificationActionRegistry.clear() }
         super.onListenerDisconnected()
     }
 
     override fun onDestroy() {
         if (connected === this) connected = null
-        runCatching { mediaSessionMonitor.stop() }
         runCatching { DikcizNotificationActionRegistry.clear() }
         super.onDestroy()
     }

@@ -40,7 +40,10 @@ internal object DikcizBackups {
     private val MAGIC = "DIKCIZB1".toByteArray(Charsets.US_ASCII)
     private val RANDOM = SecureRandom()
     private val LEGACY_ROOTS = setOf("pages", "scripts", "widget-library", "themes", "fonts", "wallpapers", "automation")
-    private val ROOTS = LEGACY_ROOTS + setOf("apps", "assistant")
+    // "apps" (custom-app runtime, removed in 0.53) is not archived;
+    // old archives carrying apps/ files or an appRuntime section
+    // restore with those sections ignored, never staged.
+    private val ROOTS = LEGACY_ROOTS + setOf("assistant")
     private val ROOT_FILES = setOf("config.json", ".bundled-starter")
     private val restoreOwner = ThreadLocal<Boolean>()
     private val backupLock = Any()
@@ -64,8 +67,7 @@ internal object DikcizBackups {
     fun recover(context: Context) {
         // Ordinary UI reloads must not wait on a handler that needs the main thread.
         if (!atomicExists(File(context.filesDir, WORK_DIRECTORY + "/restore.json"))) return
-        DikcizCustomApps.requireBackupCaller()
-        synchronized(backupLock) { DikcizCustomApps.withBackupLock { recoverLocked(context) } }
+        synchronized(backupLock) { recoverLocked(context) }
     }
 
     private fun recoverLocked(context: Context) {
@@ -106,13 +108,7 @@ internal object DikcizBackups {
                 DikcizNativeCommands.failure("backup_recovery_failed", "Restore rollback data is missing or incomplete")
             }
             HomeConfigStore(context).withConfigurationLock {
-                if (record.optInt("version", 1) == 2) {
-                    val runtimeFile = File(previous, "app-runtime.json")
-                    if (!atomicExists(runtimeFile)) DikcizNativeCommands.failure("backup_recovery_failed", "App runtime rollback data is missing")
-                    val appRuntime = DikcizCustomApps.validateBackup(JSONArray(readAtomicBounded(runtimeFile, MAXIMUM_RUNTIME_BYTES).toString(Charsets.UTF_8)))
-                    replacePublic(context, previous, roots)
-                    DikcizCustomApps.restoreBackup(context, appRuntime, activate = false, rollback = true)
-                } else replacePublic(context, previous, roots)
+                replacePublic(context, previous, roots)
                 AtomicFile(checkpoint).delete()
             }
         } else {
@@ -150,7 +146,6 @@ internal object DikcizBackups {
         actor: DikcizActor? = null,
     ): JSONObject {
         if (type == TYPE_LIST) return executeLocked(context, type, request, actor)
-        DikcizCustomApps.requireBackupCaller()
         return synchronized(backupLock) { executeLocked(context, type, request, actor) }
     }
 
@@ -204,18 +199,11 @@ internal object DikcizBackups {
     internal fun archiveRevision(
         configuration: JSONObject,
         files: JSONArray,
-        appRuntime: JSONArray?,
     ): String {
         val fileRows = (0 until files.length())
             .map { files.getJSONObject(it) }
             .filter { !isVolatileArchivePath(it.getString("path")) }
             .sortedBy { it.getString("path") }
-        val installRows = appRuntime?.let { runtime ->
-            (0 until runtime.length())
-                .map { runtime.getJSONObject(it) }
-                .filter { it.optString("kind") == "app-install" }
-                .sortedBy { it.optString("id") }
-        }.orEmpty()
         return DikcizCanonicalJson.revisionOf(
             JSONObject()
                 .put("kind", "dikciz-archive-revision")
@@ -232,15 +220,6 @@ internal object DikcizBackups {
                             .put("sha256", it.getString("sha256"))
                     }),
                 )
-                .put(
-                    "appInstalls",
-                    JSONArray(installRows.map {
-                        JSONObject()
-                            .put("kind", it.getString("kind"))
-                            .put("id", it.getString("id"))
-                            .put("document", it.getJSONObject("document"))
-                    }),
-                ),
         )
     }
 
@@ -253,118 +232,23 @@ internal object DikcizBackups {
         return when (parts.first()) {
             "pages" -> name == "state.json" || name == ".dikciz-widget"
             "scripts" -> name == "state.json" || name == "run-status.json"
-            "apps" -> parts.size == 3 && name == "state.json"
             else -> false
         }
     }
 
-    /**
-     * Archive revision of the current tree, for sync status/CAS.
-     * Taken under the configuration lock only (file hashing is
-     * streaming and bounded by the archive caps); the snapshot
-     * taken at publish time is authoritative and is compared
-     * against the caller's expected revision there, so a runtime
-     * record changing during this read surfaces as a CAS
-     * conflict at publish, never as a silently wrong bundle.
-     * Empty when no configuration exists yet.
-     */
-    fun currentArchiveRevision(context: Context): String {
-        val config = HomeConfigStore(context)
-        if (!config.configurationFile.isFile) return ""
-        return config.withConfigurationLock {
-            val configuration = config.currentDocumentOrNull()
-                ?: return@withConfigurationLock ""
-            archiveRevision(
-                configuration,
-                archiveFiles(root(context), includeData = false),
-                DikcizCustomApps.exportBackup(context),
-            )
-        }
-    }
 
-    /**
-     * T10: encrypted archive bytes for NAS backup / config sync.
-     * Same format and exclusions as backupCreate; the caller owns
-     * transport. Returns bytes to the archive revision derived
-     * from the exact snapshot inside those bytes.
-     */
-    fun createArchiveBytes(
-        context: Context,
-        passphrase: CharArray,
-    ): Pair<ByteArray, String> {
-        DikcizCustomApps.requireBackupCaller()
-        return synchronized(backupLock) {
-            work(context)
-            createBytesLocked(context, passphrase)
-        }
-    }
 
-    /** T10: preview archive bytes fetched from a sync/backup target. */
-    fun previewArchiveBytes(
-        context: Context,
-        bytes: ByteArray,
-        passphrase: CharArray,
-    ): JSONObject {
-        DikcizCustomApps.requireBackupCaller()
-        return synchronized(backupLock) {
-            work(context)
-            previewBytes(context, bytes, passphrase)
-        }
-    }
 
-    /**
-     * T10: restore a preview staged by [previewArchiveBytes],
-     * running [validateLocal] (the local-revision CAS recheck)
-     * immediately before the restore, inside the canonical lock
-     * order backup -> custom-app -> configuration that every
-     * backup path uses. Holding the configuration lock first and
-     * then taking the backup lock (the old sync-apply shape)
-     * deadlocks against a concurrent backup create, which holds
-     * the backup lock and then takes the configuration lock.
-     * [validateLocal] runs with all three held (the restore
-     * re-enters the inner two), so no configuration edit can
-     * slip between the check and the replace.
-     */
-    fun restorePreviewCas(
-        context: Context,
-        previewId: String,
-        sha256: String,
-        activateAutomation: Boolean,
-        allowWithoutUndo: Boolean,
-        actor: DikcizActor?,
-        validateLocal: () -> Unit,
-    ): JSONObject {
-        DikcizCustomApps.requireBackupCaller()
-        return synchronized(backupLock) {
-            work(context)
-            DikcizCustomApps.withBackupLock {
-                HomeConfigStore(context).withConfigurationLock {
-                    validateLocal()
-                    restore(
-                        context,
-                        JSONObject()
-                            .put("previewId", previewId)
-                            .put("sha256", sha256)
-                            .put("confirm", true)
-                            .put("activateAutomation", activateAutomation)
-                            .put("allowWithoutUndo", allowWithoutUndo),
-                        actor,
-                    )
-                }
-            }
-        }
-    }
 
     private fun createBytesLocked(
         context: Context,
         passphrase: CharArray,
     ): Pair<ByteArray, String> {
         val config = HomeConfigStore(context)
-        val snapshot = DikcizCustomApps.withBackupLock { config.withConfigurationLock {
+        val snapshot = config.withConfigurationLock {
             val files = archiveFiles(root(context), includeData = true)
-            JSONObject().put("version", 2).put("appRuntime", DikcizCustomApps.exportBackup(context)).put("createdAt", System.currentTimeMillis())
+            JSONObject().put("version", 2).put("createdAt", System.currentTimeMillis())
                 .put("configuration", config.readConfigurationDocument()).put("files", files)
-        }
         }
         // Revision from this snapshot object, not a separate read:
         // a configuration edit landing between a pre-read and the
@@ -373,7 +257,6 @@ internal object DikcizBackups {
         val revision = archiveRevision(
             snapshot.getJSONObject("configuration"),
             snapshot.getJSONArray("files"),
-            snapshot.getJSONArray("appRuntime"),
         )
         val plain = snapshot.toString().toByteArray(Charsets.UTF_8)
         if (plain.size > MAXIMUM_ARCHIVE_BYTES - HEADER_ALLOWANCE) DikcizNativeCommands.failure("backup_too_large", "Backup exceeds 64 MiB encoded capacity")
@@ -466,14 +349,16 @@ internal object DikcizBackups {
         // Archives written before the built-in chat was removed carry a chat
         // section (and an includesApiKeys flag). Accept and ignore both:
         // the section is shape-checked only, never staged or restored.
-        val base = setOf("version", "createdAt", "configuration", "files") +
-            if (version == 2) setOf("appRuntime") else emptySet()
+        val base = setOf("version", "createdAt", "configuration", "files")
         val keys = snapshot.keys().asSequence().toSet()
         val legacyChatIgnored = "chat" in keys
-        if (!keys.containsAll(base) || !(keys - base).all { it in setOf("chat", "includesApiKeys") } ||
+        // Removed sections (legacy chat, custom-app appRuntime) are
+        // shape-checked only and ignored on restore.
+        if (!keys.containsAll(base) || !(keys - base).all { it in setOf("chat", "includesApiKeys", "appRuntime") } ||
             version !in setOf(1, 2) ||
             snapshot.has("includesApiKeys") && snapshot.opt("includesApiKeys") !is Boolean ||
-            snapshot.has("chat") && snapshot.opt("chat") !is JSONObject
+            snapshot.has("chat") && snapshot.opt("chat") !is JSONObject ||
+            snapshot.has("appRuntime") && snapshot.opt("appRuntime") !is JSONArray
         ) {
             DikcizNativeCommands.invalid("Unsupported backup format")
         }
@@ -499,6 +384,7 @@ internal object DikcizBackups {
                 val entry = files.getJSONObject(index)
                 if (entry.keys().asSequence().toSet() != setOf("path", "sha256", "data")) DikcizNativeCommands.invalid("Invalid file manifest")
                 val path = entry.getString("path")
+                if (path.startsWith("apps/")) continue
                 validatePath(path, if (version == 2) ROOTS else LEGACY_ROOTS)
                 if (!paths.add(path)) DikcizNativeCommands.invalid("Duplicate backup path")
                 val data = Base64.decode(entry.getString("data"), Base64.DEFAULT)
@@ -519,22 +405,15 @@ internal object DikcizBackups {
                 )
                 if (!stagedStore.hasSameSerializedConfiguration(configuration, normalized)) DikcizNativeCommands.invalid("Backup manifest and assembled home disagree")
             }
-            val appStore = DikcizCustomAppStore(context, public)
-            if (version == 2) {
-                for (appId in appStore.ids()) appStore.read(appId)
-                val appRuntime = DikcizCustomApps.validateBackup(snapshot.getJSONArray("appRuntime"))
-                atomicWrite(File(stage, "app-runtime.json"), appRuntime.toString().toByteArray(Charsets.UTF_8))
-            }
             val checksum = digest(bytes)
             val metadata = JSONObject().put("id", id).put("sha256", checksum).put("createdAt", System.currentTimeMillis())
                 .put("files", files.length()).put("bytes", total).put("pages", configuration.pages.size)
                 .put("widgets", configuration.pages.sumOf { it.widgets.size }).put("scripts", configuration.scripts.size)
                 .put("legacyChatIgnored", legacyChatIgnored).put("version", version)
-                .put("customApps", appStore.ids().size).put("assistantFiles", paths.count { it.startsWith("assistant/") })
+                .put("assistantFiles", paths.count { it.startsWith("assistant/") })
                 .put("configurationRevision", archiveRevision(
                     snapshot.getJSONObject("configuration"),
                     snapshot.getJSONArray("files"),
-                    if (version == 2) snapshot.getJSONArray("appRuntime") else null,
                 ))
             atomicWrite(File(stage, "preview.json"), metadata.toString().toByteArray(Charsets.UTF_8))
             return metadata.put("previewId", id).put("state", "ready_for_confirmation")
@@ -568,13 +447,11 @@ internal object DikcizBackups {
         }
         if (request.getString("sha256") != metadata.getString("sha256")) DikcizNativeCommands.invalid("Confirm the exact preview checksum")
         val store = HomeConfigStore(context)
-        return DikcizCustomApps.withBackupLock { store.withConfigurationLock {
+        return store.withConfigurationLock {
             val rollback = File(work(context), "rollback/" + id)
             if (!rollback.mkdirs()) DikcizNativeCommands.failure("backup_storage_failed", "Cannot prepare restore rollback")
             val roots = if (metadata.optInt("version", 1) == 2) ROOTS else LEGACY_ROOTS
             copyPublic(root(context), rollback, roots)
-            if (metadata.optInt("version", 1) == 2) atomicWrite(File(rollback, "app-runtime.json"),
-                DikcizCustomApps.exportBackup(context).toString().toByteArray(Charsets.UTF_8))
             val committedMarker = File(work(context), COMMITTED_MARKER_FILE)
             AtomicFile(committedMarker).delete()
             val checkpoint = File(work(context), "restore.json")
@@ -628,8 +505,6 @@ internal object DikcizBackups {
                 }
                 withRestoreOwner {
                     replacePublic(context, File(stage, "root/Dikciz"), roots)
-                    if (metadata.optInt("version", 1) == 2) DikcizCustomApps.restoreBackup(context,
-                        JSONArray(readAtomicBounded(File(stage, "app-runtime.json"), MAXIMUM_RUNTIME_BYTES).toString(Charsets.UTF_8)), request.optBoolean("activateAutomation", false))
                     store.loadOrCreate()
                 }
                 // Commit point: after this atomic marker lands, recovery
@@ -642,19 +517,13 @@ internal object DikcizBackups {
                 }
                 AtomicFile(checkpoint).delete()
                 AtomicFile(committedMarker).delete()
-                DikcizCustomApps.refreshAfterBackup(context)
                 var activatedUnits = emptyList<String>()
                 if (activateAutomation) {
                     // Explicit owner activation after restore: pin the
                     // restored units and report exactly which. Without
                     // the flag, restored content stays inactive pending
                     // explicit re-activation.
-                    val appStore = DikcizCustomAppStore(context)
-                    val units = DikcizActivationPins.configurationUnits(store.loadOrCreate()).values +
-                        appStore.ids().mapNotNull { appId ->
-                            runCatching { appStore.read(appId) }.getOrNull()
-                                ?.let(DikcizActivationPins::customAppUnit)
-                        }
+                    val units = DikcizActivationPins.configurationUnits(store.loadOrCreate()).values
                     activatedUnits = DikcizActivationPins.activate(
                         context, actor ?: DikcizActorContext.current(), units,
                     )
@@ -687,7 +556,7 @@ internal object DikcizBackups {
                 }
                 throw exception
             }
-        } }
+        }
     }
 
     private fun replacePublic(context: Context, source: File, roots: Set<String> = ROOTS) {

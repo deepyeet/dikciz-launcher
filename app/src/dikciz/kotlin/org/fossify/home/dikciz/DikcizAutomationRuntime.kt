@@ -1,7 +1,6 @@
 package org.fossify.home.dikciz
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
@@ -9,14 +8,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.hardware.Sensor
-import android.media.AudioManager
-import android.media.session.MediaController
-import android.media.session.MediaSessionManager
-import android.media.session.PlaybackState
 import android.os.Build
 import android.os.SystemClock
-import android.telephony.SmsManager
 import androidx.core.app.NotificationCompat
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
@@ -32,18 +25,11 @@ internal object DikcizAutomationEventBus {
     private val htmlDomPatchListeners = ConcurrentHashMap<String, (DikcizLuaAutomationAction.PatchDom) -> String>()
     private val remoteEventListeners = ConcurrentHashMap<String, (DikcizAutomationEvent) -> Unit>()
     private val runtimes = ConcurrentHashMap<String, DikcizAutomationRuntime>()
-    private val pendingSensorEvents = mutableMapOf<PendingSensorEventKey, DikcizAutomationEvent>()
-    private val queuedSensorEvents = mutableSetOf<PendingSensorEventKey>()
-    private val sensorQueueLock = Any()
 
     fun enqueue(context: Context, event: DikcizAutomationEvent) {
         val applicationContext = context.applicationContext
-        if (event.type != DikcizAutomationEventType.Sensor) {
-            val parent = DikcizAutomationDebugger.capture()
-            executor.execute { DikcizAutomationDebugger.withParent(parent) { dispatch(applicationContext, event) } }
-            return
-        }
-        enqueueSensorEvent(applicationContext, event)
+        val parent = DikcizAutomationDebugger.capture()
+        executor.execute { DikcizAutomationDebugger.withParent(parent) { dispatch(applicationContext, event) } }
     }
 
     fun enqueueManualTrigger(context: Context, scriptID: String) {
@@ -189,40 +175,7 @@ internal object DikcizAutomationEventBus {
         return runtimes.getOrPut(context.packageName) { DikcizAutomationRuntime(context) }
     }
 
-    private fun enqueueSensorEvent(
-        context: Context,
-        event: DikcizAutomationEvent,
-    ) {
-        val key = PendingSensorEventKey(context.packageName, event.coalescingKey)
-        synchronized(sensorQueueLock) {
-            val previous = pendingSensorEvents[key]
-            pendingSensorEvents[key] = if (previous == null) event else preserveAccelerationPeak(previous, event)
-            if (!queuedSensorEvents.add(key)) {
-                return
-            }
-            executor.execute { dispatchPendingSensorEvent(context, key) }
-        }
-    }
 
-    private fun dispatchPendingSensorEvent(
-        context: Context,
-        key: PendingSensorEventKey,
-    ) {
-        val event = synchronized(sensorQueueLock) {
-            pendingSensorEvents.remove(key).also { pendingEvent ->
-                if (pendingEvent == null) {
-                    queuedSensorEvents.remove(key)
-                }
-            }
-        } ?: return
-        dispatch(context, event)
-        synchronized(sensorQueueLock) {
-            queuedSensorEvents.remove(key)
-            if (pendingSensorEvents.containsKey(key) && queuedSensorEvents.add(key)) {
-                executor.execute { dispatchPendingSensorEvent(context, key) }
-            }
-        }
-    }
 
     private fun dispatch(
         context: Context,
@@ -231,53 +184,13 @@ internal object DikcizAutomationEventBus {
         val reference = DikcizEventJournal.append(event)
         DikcizAutomationDebugger.dispatch(reference, event.name) {
             runtime(context).dispatch(event)
-            DikcizCustomApps.onEvent(context, event)
             eventListeners[context.packageName]?.invoke(event)
             remoteEventListeners[context.packageName]?.invoke(event)
         }
     }
 
-    // Preserve short impacts while the worker is busy and keep values as the latest sample.
-    private fun preserveAccelerationPeak(
-        previous: DikcizAutomationEvent,
-        current: DikcizAutomationEvent,
-    ): DikcizAutomationEvent {
-        if (current.payload.optInt(DikcizAutomationEventPayload.SENSOR_TYPE) != Sensor.TYPE_LINEAR_ACCELERATION) {
-            return current
-        }
-        val previousValues = previous.payload.optJSONArray(PEAK_VALUES) ?: previous.payload.optJSONArray(SENSOR_VALUES)
-        val currentValues = current.payload.optJSONArray(SENSOR_VALUES)
-        if (accelerationMagnitudeSquared(previousValues) <= accelerationMagnitudeSquared(currentValues)) {
-            return current
-        }
-        val previousTimestamp = previous.payload.optLong(PEAK_TIMESTAMP, previous.timestampMilliseconds)
-        return current.copy(
-            payload = JSONObject(current.payload.toString())
-                .put(PEAK_VALUES, previousValues)
-                .put(PEAK_TIMESTAMP, previousTimestamp),
-        )
-    }
 
-    private fun accelerationMagnitudeSquared(values: org.json.JSONArray?): Double {
-        if (values == null || values.length() < ACCELERATION_AXES) return -1.0
-        var magnitude = 0.0
-        for (axis in 0 until ACCELERATION_AXES) {
-            val value = values.optDouble(axis)
-            if (!value.isFinite()) return -1.0
-            magnitude += value * value
-        }
-        return magnitude
-    }
 
-    private data class PendingSensorEventKey(
-        val packageName: String,
-        val coalescingKey: String,
-    )
-
-    private const val ACCELERATION_AXES = 3
-    private const val SENSOR_VALUES = "values"
-    private const val PEAK_VALUES = "peakValues"
-    private const val PEAK_TIMESTAMP = "peakTimestampMilliseconds"
     private const val AUTOMATION_EVENT_THREAD_NAME = "dikciz-automation-events"
     private const val SOURCE_MANUAL_TRIGGER = "manual_trigger"
     private const val SOURCE_WIDGET_CHANGED = "home_widget"
@@ -348,10 +261,6 @@ internal class DikcizAutomationRuntime(
 
     fun acceptConfiguration(configuration: HomeConfiguration) {
         lastAcceptedConfiguration = configuration
-        DikcizSensorStreams.stopMissingOwners(
-            LOCAL_COMMAND_OWNER_PREFIX,
-            configuration.scripts.asSequence().filter { it.enabled }.map { it.id }.toSet(),
-        )
         logger.configure(configuration.logging)
         reconcileDeliverySchedules(configuration)
     }
@@ -459,7 +368,6 @@ internal class DikcizAutomationRuntime(
             subscription.matches(event) && isDeliveryDue(automationScript, subscription, event)
         }
         if (matchingSubscriptions.isEmpty()) {
-            logUnmatchedLocationDelivery(automationScript, event)
             return configuration
         }
         // A missing or disabled policy grants nothing, the same rule actions follow.
@@ -647,38 +555,6 @@ internal class DikcizAutomationRuntime(
         }
     }
 
-    private fun logUnmatchedLocationDelivery(
-        automationScript: DikcizAutomationScript,
-        event: DikcizAutomationEvent,
-    ) {
-        if (event.type != DikcizAutomationEventType.Location) {
-            return
-        }
-        val locationSubscriptions = automationScript.subscriptions.filter { subscription ->
-            subscription.event == DikcizAutomationEventType.Location
-        }
-        if (locationSubscriptions.isEmpty()) {
-            return
-        }
-        val hasMatchingSubscription = locationSubscriptions.any { subscription ->
-            subscription.matches(event)
-        }
-        logger.debug(
-            EVENT_LOCATION_DELIVERY_SKIPPED,
-            mapOf(
-                FIELD_EVENT_LOCATION_PRECISION to event.locationPrecision?.persistedValue.orEmpty(),
-                FIELD_REASON to if (hasMatchingSubscription) {
-                    REASON_MINIMUM_INTERVAL
-                } else {
-                    REASON_SUBSCRIPTION_MISMATCH
-                },
-                FIELD_SCRIPT_ID to automationScript.scriptID,
-                FIELD_SUBSCRIPTION_LOCATION_PRECISIONS to locationSubscriptions
-                    .mapNotNull(DikcizAutomationSubscription::locationPrecision)
-                    .joinToString(),
-            ),
-        )
-    }
 
     private fun reconcileDeliverySchedules(configuration: HomeConfiguration) {
         val now = SystemClock.elapsedRealtime()
@@ -850,20 +726,14 @@ internal class DikcizAutomationRuntime(
             is DikcizLuaAutomationAction.LaunchApp -> launchApp(configuration, action.component)
             is DikcizLuaAutomationAction.AppAction -> appAction(configuration, action)
             is DikcizLuaAutomationAction.PostNotification -> postNotification(configuration, action.title, action.text)
-            is DikcizLuaAutomationAction.SendSms -> sendSms(configuration, action)
             is DikcizLuaAutomationAction.ExplicitIntent -> dispatchExplicitIntent(configuration, action)
-            is DikcizLuaAutomationAction.MediaControl -> mediaControl(configuration, actor, policy, action)
-            is DikcizLuaAutomationAction.SetMediaVolume -> setMediaVolume(configuration, action)
             is DikcizLuaAutomationAction.NotificationControl -> notificationControl(configuration, actor, policy, action)
             is DikcizLuaAutomationAction.EmitEvent -> emitEvent(configuration, event, scriptID, action)
             is DikcizLuaAutomationAction.AccessibilityAction -> accessibilityAction(configuration, actor, action)
             is DikcizLuaAutomationAction.AccessibilityGesture -> accessibilityGesture(configuration, actor, action)
             is DikcizLuaAutomationAction.AccessibilityGlobalAction -> accessibilityGlobalAction(configuration, actor, action)
-            DikcizLuaAutomationAction.LockDevice -> lockDevice(configuration)
             is DikcizLuaAutomationAction.SwitchProfile ->
                 switchProfile(configuration, action.profileID)
-            is DikcizLuaAutomationAction.ActivateContextMode ->
-                activateContextMode(configuration, actor, action.modeID)
         }
         logAction(scriptID, policyID, event.name, capability, execution.outcome)
         if (policyID != null && execution.outcome !in SUCCESSFUL_ACTION_OUTCOMES) {
@@ -893,10 +763,7 @@ internal class DikcizAutomationRuntime(
             is DikcizLuaAutomationAction.LaunchApp -> DikcizAutomationActionCapability.LaunchApp
             is DikcizLuaAutomationAction.AppAction -> DikcizAutomationActionCapability.AppAction
             is DikcizLuaAutomationAction.PostNotification -> DikcizAutomationActionCapability.PostNotification
-            is DikcizLuaAutomationAction.SendSms -> DikcizAutomationActionCapability.SendSms
             is DikcizLuaAutomationAction.ExplicitIntent -> DikcizAutomationActionCapability.ExplicitIntent
-            is DikcizLuaAutomationAction.MediaControl -> DikcizAutomationActionCapability.MediaControl
-            is DikcizLuaAutomationAction.SetMediaVolume -> DikcizAutomationActionCapability.MediaVolume
             is DikcizLuaAutomationAction.NotificationControl -> DikcizAutomationActionCapability.NotificationControl
             is DikcizLuaAutomationAction.EmitEvent -> DikcizAutomationActionCapability.EmitEvent
             is DikcizLuaAutomationAction.AccessibilityAction -> {
@@ -908,11 +775,8 @@ internal class DikcizAutomationRuntime(
             is DikcizLuaAutomationAction.AccessibilityGlobalAction -> {
                 DikcizAutomationActionCapability.AccessibilityGlobalAction
             }
-            DikcizLuaAutomationAction.LockDevice -> DikcizAutomationActionCapability.LockDevice
             is DikcizLuaAutomationAction.SwitchProfile ->
                 DikcizAutomationActionCapability.SwitchProfile
-            is DikcizLuaAutomationAction.ActivateContextMode ->
-                DikcizAutomationActionCapability.ActivateMode
         }
     }
 
@@ -946,14 +810,6 @@ internal class DikcizAutomationRuntime(
         actor: DikcizActor,
         action: DikcizLuaAutomationAction.AccessibilityAction,
     ): AutomationActionExecution {
-        // Presence gate (keyguard / in-hand) on every input path:
-        // script actions and automationDispatch reach here without
-        // passing the home command gate.
-        try {
-            DikcizPresence.requireInputAllowed(context, actor, "accessibilityAction")
-        } catch (exception: DikcizAutomationRequestException) {
-            return AutomationActionExecution(configuration, exception.code)
-        }
         return try {
             val result = DikcizAccessibilityAutomation.performAction(
                 snapshotID = action.snapshotID,
@@ -976,11 +832,6 @@ internal class DikcizAutomationRuntime(
         actor: DikcizActor,
         action: DikcizLuaAutomationAction.AccessibilityGesture,
     ): AutomationActionExecution {
-        try {
-            DikcizPresence.requireInputAllowed(context, actor, "accessibilityGesture")
-        } catch (exception: DikcizAutomationRequestException) {
-            return AutomationActionExecution(configuration, exception.code)
-        }
         return try {
             val result = DikcizAccessibilityAutomation.performGesture(
                 action.gesture,
@@ -1000,13 +851,6 @@ internal class DikcizAutomationRuntime(
         actor: DikcizActor,
         action: DikcizLuaAutomationAction.AccessibilityGlobalAction,
     ): AutomationActionExecution {
-        try {
-            DikcizPresence.requireInputAllowed(
-                context, actor, "accessibilityGlobalAction",
-            )
-        } catch (exception: DikcizAutomationRequestException) {
-            return AutomationActionExecution(configuration, exception.code)
-        }
         return try {
             val result = DikcizAccessibilityAutomation.performGlobalAction(
                 action.action.persistedValue, actor,
@@ -1074,29 +918,6 @@ internal class DikcizAutomationRuntime(
         execution
     }
 
-    private fun activateContextMode(
-        configuration: HomeConfiguration,
-        actor: DikcizActor,
-        modeID: String,
-    ): AutomationActionExecution = homeConfigStore.withConfigurationLock {
-        val current = loadConfiguration() ?: configuration
-        val plan = DikcizContextModeActivation.plan(
-            context, current, modeID,
-            dndAuthorized = DikcizActorPipeline.mayApplyModeDnd(actor),
-        )
-            ?: return@withConfigurationLock AutomationActionExecution(
-                current, REASON_TARGET_UNAVAILABLE,
-            )
-        val execution = save(current, plan.updatedConfiguration)
-        if (execution.outcome == OUTCOME_EXECUTED) {
-            DikcizContextModeActivation.applySideEffects(
-                context, plan, manual = true,
-            )
-            DikcizChangeFeed.contextModeChanged(
-                context, actorLabel(), modeID, "automation_action",
-            )
-        }
-        execution
     }
 
     private fun actorLabel(): String =
@@ -1345,62 +1166,7 @@ internal class DikcizAutomationRuntime(
         return AutomationActionExecution(configuration, OUTCOME_EXECUTED)
     }
 
-    private fun sendSms(
-        configuration: HomeConfiguration,
-        action: DikcizLuaAutomationAction.SendSms,
-    ): AutomationActionExecution {
-        if (context.checkSelfPermission(Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
-            return AutomationActionExecution(configuration, REASON_ANDROID_PERMISSION_DENIED)
-        }
-        if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
-            return AutomationActionExecution(configuration, REASON_TARGET_UNAVAILABLE)
-        }
-        val smsManager = context.getSystemService(SmsManager::class.java)
-            ?: return AutomationActionExecution(configuration, REASON_TARGET_UNAVAILABLE)
-        return try {
-            // Android splits anything past one segment, so a long reply from a
-            // script still arrives as one message for the recipient.
-            val parts = smsManager.divideMessage(action.body)
-            if (parts.size > 1) {
-                smsManager.sendMultipartTextMessage(action.recipient, null, parts, null, null)
-            } else {
-                smsManager.sendTextMessage(action.recipient, null, action.body, null, null)
-            }
-            AutomationActionExecution(configuration, OUTCOME_EXECUTED)
-        } catch (exception: IllegalArgumentException) {
-            // Neither the recipient nor the body is logged. Both can carry
-            // third-party content that reached the script from an inbound
-            // message or an external service.
-            logger.warn(
-                EVENT_AUTOMATION_SMS_SEND_REJECTED,
-                mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
-            )
-            AutomationActionExecution(configuration, REASON_ANDROID_REJECTED)
-        } catch (exception: SecurityException) {
-            logger.warn(
-                EVENT_AUTOMATION_SMS_SEND_REJECTED,
-                mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
-            )
-            AutomationActionExecution(configuration, REASON_ANDROID_PERMISSION_DENIED)
-        }
-    }
 
-    private fun lockDevice(configuration: HomeConfiguration): AutomationActionExecution {
-        return when (DikcizDeviceAdministration.lock(context)) {
-            DikcizDeviceLockResult.Executed -> AutomationActionExecution(configuration, OUTCOME_EXECUTED)
-            DikcizDeviceLockResult.AdminInactive -> {
-                AutomationActionExecution(configuration, REASON_DEVICE_ADMIN_INACTIVE)
-            }
-
-            DikcizDeviceLockResult.TargetUnavailable -> {
-                AutomationActionExecution(configuration, REASON_TARGET_UNAVAILABLE)
-            }
-
-            DikcizDeviceLockResult.AndroidRejected -> {
-                AutomationActionExecution(configuration, REASON_ANDROID_REJECTED)
-            }
-        }
-    }
 
     private fun dispatchExplicitIntent(
         configuration: HomeConfiguration,
@@ -1426,91 +1192,8 @@ internal class DikcizAutomationRuntime(
         }
     }
 
-    private fun mediaControl(
-        configuration: HomeConfiguration,
-        actor: DikcizActor,
-        policy: DikcizAutomationPolicy?,
-        action: DikcizLuaAutomationAction.MediaControl,
-    ): AutomationActionExecution {
-        // Script media control is bound to the policy's package allowlist;
-        // an empty list allows no package.
-        if (actor.effective.kind in setOf(DikcizActorKind.Script, DikcizActorKind.Rule) &&
-            action.packageName !in policy?.mediaSessionPackages.orEmpty()
-        ) {
-            return AutomationActionExecution(configuration, REASON_CAPABILITY_DENIED)
-        }
-        // T7: second gate + dormant suspension + private
-        // mediaAllowedApps intersect the script policy list.
-        try {
-            DikcizPrivileged.attach(context)
-            DikcizPrivileged.requireNotification(actor)
-        } catch (exception: DikcizAutomationRequestException) {
-            return AutomationActionExecution(configuration, exception.code)
-        }
-        if (action.packageName in
-            DikcizHiddenApps.visibleTo(context, actor) ||
-            !DikcizNotificationAccess.mediaAllowed(actor, action.packageName)
-        ) {
-            return AutomationActionExecution(configuration, REASON_CAPABILITY_DENIED)
-        }
-        if (!DikcizMediaSessionMonitor.hasAccess(context)) {
-            return AutomationActionExecution(configuration, REASON_ANDROID_PERMISSION_DENIED)
-        }
-        val sessionManager = context.getSystemService(MediaSessionManager::class.java)
-            ?: return AutomationActionExecution(configuration, REASON_TARGET_UNAVAILABLE)
-        val listenerComponent = ComponentName(context, DikcizNotificationListenerService::class.java)
-        val controller = try {
-            sessionManager.getActiveSessions(listenerComponent).firstOrNull { activeSession ->
-                activeSession.packageName == action.packageName
-            }
-        } catch (_: SecurityException) {
-            return AutomationActionExecution(configuration, REASON_ANDROID_REJECTED)
-        } ?: return AutomationActionExecution(configuration, REASON_TARGET_UNAVAILABLE)
-        return try {
-            dispatchMediaControl(controller, action)
-            AutomationActionExecution(configuration, OUTCOME_EXECUTED)
-        } catch (_: SecurityException) {
-            AutomationActionExecution(configuration, REASON_ANDROID_REJECTED)
-        }
-    }
 
-    private fun setMediaVolume(
-        configuration: HomeConfiguration,
-        action: DikcizLuaAutomationAction.SetMediaVolume,
-    ): AutomationActionExecution {
-        val audioManager = context.getSystemService(AudioManager::class.java)
-            ?: return AutomationActionExecution(configuration, REASON_TARGET_UNAVAILABLE)
-        if (audioManager.isVolumeFixed) {
-            return AutomationActionExecution(configuration, REASON_TARGET_UNAVAILABLE)
-        }
-        val minimumIndex = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            audioManager.getStreamMinVolume(AudioManager.STREAM_MUSIC)
-        } else {
-            MINIMUM_MEDIA_VOLUME_INDEX
-        }
-        val maximumIndex = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        if (maximumIndex < minimumIndex) {
-            return AutomationActionExecution(configuration, REASON_TARGET_UNAVAILABLE)
-        }
-        val requestedIndex = minimumIndex + (
-            (maximumIndex - minimumIndex) * action.levelPercent + MEDIA_VOLUME_ROUNDING_OFFSET
-            ) / MAXIMUM_MEDIA_VOLUME_PERCENT
-        return try {
-            setMediaStreamVolumeWithoutUi(audioManager, requestedIndex)
-            if (audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) != requestedIndex) {
-                AutomationActionExecution(configuration, REASON_ANDROID_REJECTED)
-            } else {
-                AutomationActionExecution(configuration, OUTCOME_EXECUTED)
-            }
-        } catch (_: SecurityException) {
-            AutomationActionExecution(configuration, REASON_ANDROID_REJECTED)
-        }
-    }
 
-    @SuppressLint("WrongConstant")
-    private fun setMediaStreamVolumeWithoutUi(audioManager: AudioManager, requestedIndex: Int) {
-        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, requestedIndex, NO_VOLUME_UI_FLAGS)
-    }
 
     private fun notificationControl(
         configuration: HomeConfiguration,
@@ -1553,27 +1236,6 @@ internal class DikcizAutomationRuntime(
         }
     }
 
-    private fun dispatchMediaControl(
-        controller: MediaController,
-        action: DikcizLuaAutomationAction.MediaControl,
-    ) {
-        val controls = controller.transportControls
-        when (action.command) {
-            DikcizMediaControlCommand.Play -> controls.play()
-            DikcizMediaControlCommand.Pause -> controls.pause()
-            DikcizMediaControlCommand.PlayPause -> {
-                if (controller.playbackState?.state == PlaybackState.STATE_PLAYING) {
-                    controls.pause()
-                } else {
-                    controls.play()
-                }
-            }
-
-            DikcizMediaControlCommand.SkipNext -> controls.skipToNext()
-            DikcizMediaControlCommand.SkipPrevious -> controls.skipToPrevious()
-            DikcizMediaControlCommand.SeekTo -> controls.seekTo(requireNotNull(action.positionMilliseconds))
-        }
-    }
 
     private data class AutomationActionExecution(
         val configuration: HomeConfiguration,
@@ -1701,20 +1363,16 @@ internal class DikcizAutomationRuntime(
         const val EVENT_ACCESSIBILITY_SNAPSHOT_UNAVAILABLE = "accessibility_snapshot_unavailable"
         const val EVENT_CONFIGURATION_REJECTED = "automation_configuration_rejected"
         const val EVENT_DELIVERY_REJECTED = "automation_delivery_rejected"
-        const val EVENT_LOCATION_DELIVERY_SKIPPED = "automation_location_delivery_skipped"
         const val EVENT_SCRIPT_RUN_STATUS_REJECTED = "automation_script_run_status_rejected"
-        const val EVENT_AUTOMATION_SMS_SEND_REJECTED = "automation_sms_send_rejected"
         const val FIELD_ACTION_TYPE = "action_type"
         const val FIELD_CSS = "css"
         const val FIELD_DIAGNOSTIC = "diagnostic"
         const val FIELD_ERROR_CLASS = "error_class"
         const val FIELD_EVENT_TYPE = "event_type"
-        const val FIELD_EVENT_LOCATION_PRECISION = "event_location_precision"
         const val FIELD_OUTCOME = "outcome"
         const val FIELD_POLICY_ID = "policy_id"
         const val FIELD_REASON = "reason"
         const val FIELD_SCRIPT_ID = "script_id"
-        const val FIELD_SUBSCRIPTION_LOCATION_PRECISIONS = "subscription_location_precisions"
         const val FIELD_HTML = "html"
         const val FIELD_JAVASCRIPT = "javascript"
         const val FIELD_STATE = "state"
@@ -1723,10 +1381,6 @@ internal class DikcizAutomationRuntime(
         const val FIELD_TITLE = "title"
         const val INVALID_SENSOR_TYPE = -1
         const val LOG_TAG = "DikcizAutomation"
-        const val MAXIMUM_MEDIA_VOLUME_PERCENT = 100
-        const val MEDIA_VOLUME_ROUNDING_OFFSET = MAXIMUM_MEDIA_VOLUME_PERCENT / 2
-        const val MINIMUM_MEDIA_VOLUME_INDEX = 0
-        const val NO_VOLUME_UI_FLAGS = 0
         const val NO_ELAPSED_REALTIME = 0L
         const val OUTCOME_EXECUTED = "executed"
         const val POLICY_ID_UNRESTRICTED = "unrestricted"
@@ -1739,7 +1393,6 @@ internal class DikcizAutomationRuntime(
         const val REASON_CONFIGURATION_REJECTED = "configuration_rejected"
         const val REASON_CONFIGURATION_UNAVAILABLE = "configuration_unavailable"
         const val REASON_MINIMUM_INTERVAL = "minimum_interval"
-        const val REASON_DEVICE_ADMIN_INACTIVE = "device_admin_inactive"
         const val REASON_EVENT_DEPTH_EXCEEDED = "event_depth_exceeded"
         const val REASON_LAST_ACCEPTED_CONFIGURATION = "last_accepted_configuration"
         const val REASON_RATE_LIMITED = "rate_limited"
@@ -1748,9 +1401,7 @@ internal class DikcizAutomationRuntime(
         const val REASON_TARGET_UNAVAILABLE = "target_unavailable"
         const val RESOLVE_ACTIVITY_FLAGS = PackageManager.MATCH_DEFAULT_ONLY
         const val REASON_SCRIPT_DISABLED = "script_disabled"
-        const val LOCAL_COMMAND_OWNER_PREFIX = "script:"
         const val MESSAGE_OWNER_SCRIPT_DISABLED = "The owner script is no longer enabled."
-        const val REASON_SUBSCRIPTION_MISMATCH = "subscription_mismatch"
         const val STATUS_ACTION_REJECTED_PREFIX = "Action rejected: "
         const val STATUS_COMPLETED = "Completed"
         const val STATUS_NO_EVENT_HANDLER = "No event handler"

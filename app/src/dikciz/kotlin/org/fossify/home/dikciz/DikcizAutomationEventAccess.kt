@@ -25,8 +25,7 @@ internal object DikcizAutomationEventAccess {
             DikcizAutomationEventType.AccessibilityServiceState ->
                 DikcizPrivileged.FEATURE_ACCESSIBILITY
             DikcizAutomationEventType.NotificationPosted,
-            DikcizAutomationEventType.NotificationRemoved,
-            DikcizAutomationEventType.MediaSession ->
+            DikcizAutomationEventType.NotificationRemoved ->
                 DikcizPrivileged.FEATURE_NOTIFICATION
             else -> null
         }
@@ -52,21 +51,6 @@ internal object DikcizAutomationEventAccess {
         event: DikcizAutomationEvent,
         hiddenPackages: Set<String>,
     ): Boolean {
-        // Sensor-trigger events go only to script/rule
-        // subscribers whose policy carries the sensorTriggers
-        // capability (checked at script dispatch). Placed
-        // widgets and custom apps hold no trigger grant or
-        // consent, so they never receive them, even when a
-        // script subscriber has armed the sensors.
-        if (event.type ==
-            DikcizAutomationEventType.SensorTrigger &&
-            actor?.effective?.kind in setOf(
-                DikcizActorKind.HtmlWidget,
-                DikcizActorKind.CustomApp,
-            )
-        ) {
-            return false
-        }
         when (gateFeature(event.type)) {
             DikcizPrivileged.FEATURE_ACCESSIBILITY ->
                 if (!DikcizPrivileged.accessibilityAllowed(actor)) {
@@ -82,16 +66,9 @@ internal object DikcizAutomationEventAccess {
         if (event.type in setOf(
                 DikcizAutomationEventType.NotificationPosted,
                 DikcizAutomationEventType.NotificationRemoved,
-                DikcizAutomationEventType.MediaSession,
             ) &&
             DikcizNotificationAccess.modeFor(actor, packageName) ==
             DikcizPrivileged.MODE_HIDDEN
-        ) {
-            return false
-        }
-        if (event.type ==
-            DikcizAutomationEventType.MediaSession &&
-            !DikcizNotificationAccess.mediaAllowed(actor, packageName)
         ) {
             return false
         }
@@ -102,7 +79,7 @@ internal object DikcizAutomationEventAccess {
         policy: DikcizAutomationPolicy,
         event: DikcizAutomationEvent,
     ): Boolean {
-        val requiredCapability = event.locationPrecision?.capability ?: event.type.capability
+        val requiredCapability = event.type.capability
         if (requiredCapability in policy.capabilities) {
             return true
         }
@@ -147,15 +124,10 @@ internal object DikcizAutomationEventAccess {
         val payloadKeys: Set<String>,
     )
 
-    private const val PAYLOAD_ALBUM = "album"
-    private const val PAYLOAD_ARTIST = "artist"
     private const val PAYLOAD_DESCRIPTION = "description"
     private const val PAYLOAD_LOCATION = "location"
-    private const val PAYLOAD_MESSAGES = "messages"
     private const val PAYLOAD_TEXT = "text"
-    private const val PAYLOAD_TEXT_TRUNCATED = "textTruncated"
     private const val PAYLOAD_TITLE = "title"
-    private const val PAYLOAD_DURATION = "durationMilliseconds"
 
     private val NOTIFICATION_CONTENT = ContentRule(
         DikcizAutomationCapability.NotificationsContent,
@@ -167,25 +139,7 @@ internal object DikcizAutomationEventAccess {
             DikcizAutomationCapability.CalendarEventsContent,
             setOf(PAYLOAD_TITLE, PAYLOAD_DESCRIPTION, PAYLOAD_LOCATION),
         ),
-        DikcizAutomationEventType.ClipboardChanged to ContentRule(
-            DikcizAutomationCapability.ClipboardContent,
-            setOf(PAYLOAD_TEXT, PAYLOAD_TEXT_TRUNCATED),
-        ),
-        DikcizAutomationEventType.MediaSession to ContentRule(
-            DikcizAutomationCapability.MediaSessionsContent,
-            // Duration is track content, not metadata: it
-            // fingerprints the track even with title/artist/album
-            // stripped.
-            setOf(
-                PAYLOAD_TITLE, PAYLOAD_ARTIST, PAYLOAD_ALBUM,
-                PAYLOAD_DURATION,
-            ),
-        ),
         DikcizAutomationEventType.NotificationPosted to NOTIFICATION_CONTENT,
         DikcizAutomationEventType.NotificationRemoved to NOTIFICATION_CONTENT,
-        DikcizAutomationEventType.SmsReceived to ContentRule(
-            DikcizAutomationCapability.SmsContent,
-            setOf(PAYLOAD_MESSAGES),
-        ),
     )
 }

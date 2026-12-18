@@ -312,7 +312,6 @@ internal class HomeConfigStore(
             gestures = bundledConfiguration.gestures,
             searchProviders = bundledConfiguration.searchProviders,
             profiles = bundledConfiguration.profiles,
-            contextModes = bundledConfiguration.contextModes,
             pages = bundledConfiguration.pages,
             scripts = resetScripts(
                 currentScripts = currentConfiguration.scripts,
@@ -1546,7 +1545,6 @@ internal class HomeConfigStore(
                     DikcizGesturesCodec.GESTURES_KEY,
                     DikcizSearchProvidersCodec.SEARCH_PROVIDERS_KEY,
                     DikcizProfilesCodec.PROFILES_KEY,
-                    DikcizContextModesCodec.CONTEXT_MODES_KEY,
                 ),
                 LAUNCHER_NAMESPACE_KEY,
             ),
@@ -1557,9 +1555,6 @@ internal class HomeConfigStore(
                 launcher, LAUNCHER_NAMESPACE_KEY,
             ),
             profiles = DikcizProfilesCodec.parseOptional(launcher, LAUNCHER_NAMESPACE_KEY),
-            contextModes = DikcizContextModesCodec.parseOptional(
-                launcher, LAUNCHER_NAMESPACE_KEY,
-            ),
             launcherBackground = DikcizLauncherBackgroundCodec.parseOptional(
                 home,
                 "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY",
@@ -1681,7 +1676,6 @@ internal class HomeConfigStore(
             enabled = requireBoolean(ENABLED_KEY, context),
             capabilities = requireAutomationCapabilities(context),
             actions = actions,
-            mediaSessionPackages = optionalAutomationMediaSessionPackages(context),
             notificationActionPackages = optionalAutomationNotificationActionPackages(context),
         )
     }
@@ -1690,7 +1684,7 @@ internal class HomeConfigStore(
         context: String,
     ): Set<DikcizAutomationCapability> {
         val values = requireArray(AUTOMATION_CAPABILITIES_KEY, context)
-        if (values.length() > DikcizAutomationCapability.entries.size) {
+        if (values.length() > DikcizAutomationCapability.entries.size + MAXIMUM_LEGACY_GRANT_VALUES) {
             throw HomeConfigException("$context.$AUTOMATION_CAPABILITIES_KEY has too many values")
         }
         return buildSet {
@@ -1700,8 +1694,16 @@ internal class HomeConfigStore(
                     "$context.$AUTOMATION_CAPABILITIES_KEY[$index]",
                     MAXIMUM_AUTOMATION_VALUE_CHARACTERS,
                 )
+                // Removed/unknown grants are inert: drop and warn,
+                // never fail the whole configuration (0.53 cleanup).
                 val capability = DikcizAutomationCapability.fromPersistedValue(value)
-                    ?: throw HomeConfigException("$context has an unknown automation capability")
+                if (capability == null) {
+                    DikcizLogger("config", logDirectory).warn(
+                        "legacy_grant_dropped",
+                        mapOf("kind" to "capability", "value" to value),
+                    )
+                    return@repeat
+                }
                 if (!add(capability)) {
                     throw HomeConfigException("$context has a duplicate automation capability")
                 }
@@ -1713,7 +1715,7 @@ internal class HomeConfigStore(
         context: String,
     ): Set<DikcizAutomationActionCapability> {
         val values = requireArray(AUTOMATION_ACTIONS_KEY, context)
-        if (values.length() > DikcizAutomationActionCapability.entries.size) {
+        if (values.length() > DikcizAutomationActionCapability.entries.size + MAXIMUM_LEGACY_GRANT_VALUES) {
             throw HomeConfigException("$context.$AUTOMATION_ACTIONS_KEY has too many values")
         }
         return buildSet {
@@ -1724,7 +1726,13 @@ internal class HomeConfigStore(
                     MAXIMUM_AUTOMATION_VALUE_CHARACTERS,
                 )
                 val action = DikcizAutomationActionCapability.fromPersistedValue(value)
-                    ?: throw HomeConfigException("$context has an unknown automation action")
+                if (action == null) {
+                    DikcizLogger("config", logDirectory).warn(
+                        "legacy_grant_dropped",
+                        mapOf("kind" to "action", "value" to value),
+                    )
+                    return@repeat
+                }
                 if (!add(action)) {
                     throw HomeConfigException("$context has a duplicate automation action")
                 }
@@ -1761,20 +1769,34 @@ internal class HomeConfigStore(
                         "$context.$AUTOMATION_SUBSCRIPTIONS_KEY[$index]",
                         limits,
                     )
-            },
+            }.filterNotNull(),
         )
     }
 
+    /**
+     * Returns null for a subscription to an event removed in 0.53
+     * (sensor/location/health/SMS/phone/media/clipboard/bluetooth/
+     * device-admin/context-mode): dropped with a warning so an old
+     * configuration still loads. Legacy option keys for those
+     * events stay in [AUTOMATION_SUBSCRIPTION_KEYS] and are ignored.
+     */
     private fun JSONObject.parseAutomationSubscription(
         context: String,
         limits: DikcizLimits,
-    ): DikcizAutomationSubscription {
+    ): DikcizAutomationSubscription? {
         requireOnlyKeys(AUTOMATION_SUBSCRIPTION_KEYS, context)
         val eventName = requireString(
             AUTOMATION_EVENT_KEY,
             context,
             DikcizAutomationEventNames.MAXIMUM_CUSTOM_EVENT_NAME_CHARACTERS,
         )
+        if (eventName in REMOVED_AUTOMATION_EVENT_NAMES) {
+            DikcizLogger("config", logDirectory).warn(
+                "legacy_subscription_dropped",
+                mapOf("event" to eventName),
+            )
+            return null
+        }
         val knownEvent = DikcizAutomationEventType.fromPersistedValue(eventName)
         val event = knownEvent ?: DikcizAutomationEventType.Custom
         val customEventName = if (knownEvent == null) {
@@ -1785,41 +1807,14 @@ internal class HomeConfigStore(
         } else {
             null
         }
-        val sensorTypes = optionalAutomationSensorTypes(context)
-        val samplingPeriod = if (has(AUTOMATION_SAMPLING_PERIOD_MICROSECONDS_KEY)) {
-            requireBoundedInt(
-                AUTOMATION_SAMPLING_PERIOD_MICROSECONDS_KEY,
-                context,
-                MINIMUM_AUTOMATION_SAMPLING_PERIOD_MICROSECONDS,
-                MAXIMUM_AUTOMATION_SAMPLING_PERIOD_MICROSECONDS,
-            )
-        } else {
-            null
-        }
         val alarmInterval = optionalBoundedLong(
             AUTOMATION_ALARM_INTERVAL_MILLISECONDS_KEY,
             context,
             MINIMUM_AUTOMATION_ALARM_INTERVAL_MILLISECONDS,
             MAXIMUM_AUTOMATION_ALARM_INTERVAL_MILLISECONDS,
         )
-        val healthRefreshInterval = optionalBoundedLong(
-            AUTOMATION_HEALTH_REFRESH_INTERVAL_MILLISECONDS_KEY,
-            context,
-            MINIMUM_AUTOMATION_HEALTH_REFRESH_INTERVAL_MILLISECONDS,
-            MAXIMUM_AUTOMATION_HEALTH_REFRESH_INTERVAL_MILLISECONDS,
-        )
-        val locationPrecision = optionalAutomationLocationPrecision(context)
         val packageNames = optionalAutomationPackageNames(context)
-        validateAutomationSubscriptionShape(
-            context,
-            event,
-            packageNames,
-            sensorTypes,
-            samplingPeriod,
-            alarmInterval,
-            locationPrecision,
-            healthRefreshInterval,
-        )
+        validateAutomationSubscriptionShape(context, event, packageNames, alarmInterval)
         return DikcizAutomationSubscription(
             event = event,
             minimumIntervalMilliseconds = requireBoundedLong(
@@ -1830,36 +1825,11 @@ internal class HomeConfigStore(
             ),
             coalescingKey = optionalIdentifier(AUTOMATION_COALESCING_KEY, context, limits),
             packageNames = packageNames,
-            sensorTypes = sensorTypes,
-            samplingPeriodMicroseconds = samplingPeriod,
             alarmIntervalMilliseconds = alarmInterval,
-            locationPrecision = locationPrecision,
-            healthRefreshIntervalMilliseconds = healthRefreshInterval,
             customEventName = customEventName,
         )
     }
 
-    private fun JSONObject.optionalAutomationSensorTypes(context: String): List<Int> {
-        if (!has(AUTOMATION_SENSOR_TYPES_KEY)) {
-            return emptyList()
-        }
-        val values = requireArray(AUTOMATION_SENSOR_TYPES_KEY, context)
-        if (values.length() > MAXIMUM_AUTOMATION_SENSOR_TYPES) {
-            throw HomeConfigException("$context has too many sensor types")
-        }
-        return List(values.length()) { index ->
-            values.requireBoundedIntAt(
-                index,
-                "$context.$AUTOMATION_SENSOR_TYPES_KEY[$index]",
-                MINIMUM_AUTOMATION_SENSOR_TYPE,
-                MAXIMUM_AUTOMATION_SENSOR_TYPE,
-            )
-        }.also { types ->
-            if (types.distinct().size != types.size) {
-                throw HomeConfigException("$context has duplicate sensor types")
-            }
-        }
-    }
 
     private fun JSONObject.optionalAutomationPackageNames(context: String): List<String> {
         if (!has(AUTOMATION_PACKAGES_KEY)) {
@@ -1870,14 +1840,6 @@ internal class HomeConfigStore(
         )
     }
 
-    private fun JSONObject.optionalAutomationMediaSessionPackages(context: String): List<String> {
-        if (!has(AUTOMATION_MEDIA_SESSION_PACKAGES_KEY)) {
-            return emptyList()
-        }
-        return requireArray(AUTOMATION_MEDIA_SESSION_PACKAGES_KEY, context).parseAutomationPackageNames(
-            "$context.$AUTOMATION_MEDIA_SESSION_PACKAGES_KEY",
-        )
-    }
 
     private fun JSONObject.optionalAutomationNotificationActionPackages(context: String): List<String> {
         if (!has(AUTOMATION_NOTIFICATION_ACTION_PACKAGES_KEY)) {
@@ -1910,63 +1872,25 @@ internal class HomeConfigStore(
         }
     }
 
-    private fun JSONObject.optionalAutomationLocationPrecision(context: String): DikcizLocationPrecision? {
-        if (!has(AUTOMATION_LOCATION_PRECISION_KEY)) {
-            return null
-        }
-        val value = requireString(
-            AUTOMATION_LOCATION_PRECISION_KEY,
-            context,
-            MAXIMUM_AUTOMATION_VALUE_CHARACTERS,
-        )
-        return DikcizLocationPrecision.fromPersistedValue(value)
-            ?: throw HomeConfigException("$context has an unknown location precision")
-    }
 
     private fun validateAutomationSubscriptionShape(
         context: String,
         event: DikcizAutomationEventType,
         packageNames: List<String>,
-        sensorTypes: List<Int>,
-        samplingPeriod: Int?,
         alarmInterval: Long?,
-        locationPrecision: DikcizLocationPrecision?,
-        healthRefreshInterval: Long?,
     ) {
-        if (event == DikcizAutomationEventType.Sensor && sensorTypes.isEmpty()) {
-            throw HomeConfigException("$context sensor subscriptions need sensorTypes")
-        }
-        if (event == DikcizAutomationEventType.Sensor && samplingPeriod == null) {
-            throw HomeConfigException("$context sensor subscriptions need samplingPeriodMicroseconds")
-        }
         if (event == DikcizAutomationEventType.Alarm && alarmInterval == null) {
             throw HomeConfigException("$context alarm subscriptions need alarmIntervalMilliseconds")
-        }
-        if (event == DikcizAutomationEventType.Location && locationPrecision == null) {
-            throw HomeConfigException("$context location subscriptions need locationPrecision")
-        }
-        if (event == DikcizAutomationEventType.HealthDailySteps && healthRefreshInterval == null) {
-            throw HomeConfigException("$context health subscriptions need healthRefreshIntervalMilliseconds")
-        }
-        if (event != DikcizAutomationEventType.Sensor && (sensorTypes.isNotEmpty() || samplingPeriod != null)) {
-            throw HomeConfigException("$context sensor options only apply to sensor events")
         }
         if (event != DikcizAutomationEventType.Alarm && alarmInterval != null) {
             throw HomeConfigException("$context alarm options only apply to alarm events")
         }
-        if (event != DikcizAutomationEventType.Location && locationPrecision != null) {
-            throw HomeConfigException("$context location options only apply to location events")
-        }
-        if (event != DikcizAutomationEventType.HealthDailySteps && healthRefreshInterval != null) {
-            throw HomeConfigException("$context health options only apply to health events")
-        }
         if (
             event != DikcizAutomationEventType.NotificationPosted &&
             event != DikcizAutomationEventType.NotificationRemoved &&
-            event != DikcizAutomationEventType.MediaSession &&
             packageNames.isNotEmpty()
         ) {
-            throw HomeConfigException("$context package filters only apply to notification or media-session events")
+            throw HomeConfigException("$context package filters only apply to notification events")
         }
     }
 
@@ -2331,7 +2255,7 @@ internal class HomeConfigStore(
         return List(subscriptions.length()) { index ->
             subscriptions.getJSONObjectAt(index, "$context.$HTML_EVENT_SUBSCRIPTIONS_KEY[$index]")
                 .parseAutomationSubscription("$context.$HTML_EVENT_SUBSCRIPTIONS_KEY[$index]", limits)
-        }
+        }.filterNotNull()
     }
 
     private fun JSONObject.parseAppWidget(
@@ -2558,16 +2482,6 @@ internal class HomeConfigStore(
             configuration.pages.map(HomePage::id).toSet(),
             "$LAUNCHER_NAMESPACE_KEY.${DikcizProfilesCodec.PROFILES_KEY}",
         )
-        DikcizContextModesCodec.validate(
-            configuration.contextModes,
-            "$LAUNCHER_NAMESPACE_KEY.${DikcizContextModesCodec.CONTEXT_MODES_KEY}",
-        )
-        DikcizContextModesCodec.validateAgainstProfiles(
-            configuration.contextModes,
-            DikcizProfiles.effectiveProfiles(configuration)
-                .map(DikcizLayoutProfile::id).toSet(),
-            "$LAUNCHER_NAMESPACE_KEY.${DikcizContextModesCodec.CONTEXT_MODES_KEY}",
-        )
         validateNamespaces(configuration.rootNamespaces, CONFIGURATION_FILE_NAME)
         validateNamespaces(configuration.launcherNamespaces, LAUNCHER_NAMESPACE_KEY)
         if (configuration.pages.size !in MINIMUM_PAGE_COUNT..configuration.limits.maxPages) {
@@ -2658,28 +2572,10 @@ internal class HomeConfigStore(
                 throw HomeConfigException("$AUTOMATION_NAMESPACE_KEY has duplicate policy ids")
             }
             if (
-                DikcizAutomationCapability.MediaSessionsContent in policy.capabilities &&
-                DikcizAutomationCapability.MediaSessionsMetadata !in policy.capabilities
-            ) {
-                throw HomeConfigException("automation media-session content requires metadata capability")
-            }
-            if (
                 DikcizAutomationCapability.CalendarEventsContent in policy.capabilities &&
                 DikcizAutomationCapability.CalendarEventsMetadata !in policy.capabilities
             ) {
                 throw HomeConfigException("automation calendar-event content requires metadata capability")
-            }
-            if (
-                DikcizAutomationCapability.SmsContent in policy.capabilities &&
-                DikcizAutomationCapability.SmsMetadata !in policy.capabilities
-            ) {
-                throw HomeConfigException("automation SMS content requires metadata capability")
-            }
-            if (
-                policy.mediaSessionPackages.isNotEmpty() &&
-                DikcizAutomationActionCapability.MediaControl !in policy.actions
-            ) {
-                throw HomeConfigException("automation media-session packages require mediaControl action")
             }
             if (
                 DikcizAutomationActionCapability.NotificationControl in policy.actions &&
@@ -2741,9 +2637,6 @@ internal class HomeConfigStore(
         if (subscription.minimumIntervalMilliseconds !in MINIMUM_AUTOMATION_INTERVAL_MILLISECONDS..MAXIMUM_AUTOMATION_INTERVAL_MILLISECONDS) {
             throw HomeConfigException("$context has an invalid minimum interval")
         }
-        if (subscription.event == DikcizAutomationEventType.Location && subscription.locationPrecision == null) {
-            throw HomeConfigException("$context has no location precision")
-        }
         if (
             subscription.event == DikcizAutomationEventType.Custom &&
             !DikcizAutomationEventNames.isValidCustomName(subscription.customEventName.orEmpty())
@@ -2762,8 +2655,6 @@ internal class HomeConfigStore(
         return listOf(
             subscription.customEventName ?: subscription.event.persistedValue,
             subscription.coalescingKey.orEmpty(),
-            subscription.sensorTypes.joinToString(","),
-            subscription.healthRefreshIntervalMilliseconds?.toString().orEmpty(),
         ).joinToString(":")
     }
 
@@ -3069,12 +2960,6 @@ internal class HomeConfigStore(
                         DikcizProfilesCodec.PROFILES_KEY,
                         with(DikcizProfilesCodec) { configuration.profiles.toJson() },
                     )
-                    put(
-                        DikcizContextModesCodec.CONTEXT_MODES_KEY,
-                        with(DikcizContextModesCodec) {
-                            configuration.contextModes.toJson()
-                        },
-                    )
                 },
             )
         }
@@ -3130,12 +3015,6 @@ internal class HomeConfigStore(
                     put(
                         DikcizProfilesCodec.PROFILES_KEY,
                         with(DikcizProfilesCodec) { configuration.profiles.toJson() },
-                    )
-                    put(
-                        DikcizContextModesCodec.CONTEXT_MODES_KEY,
-                        with(DikcizContextModesCodec) {
-                            configuration.contextModes.toJson()
-                        },
                     )
                 },
             )
@@ -3206,9 +3085,6 @@ internal class HomeConfigStore(
             }
         })
         .apply {
-            if (mediaSessionPackages.isNotEmpty()) {
-                put(AUTOMATION_MEDIA_SESSION_PACKAGES_KEY, JSONArray(mediaSessionPackages))
-            }
             if (notificationActionPackages.isNotEmpty()) {
                 put(AUTOMATION_NOTIFICATION_ACTION_PACKAGES_KEY, JSONArray(notificationActionPackages))
             }
@@ -3230,15 +3106,7 @@ internal class HomeConfigStore(
             if (packageNames.isNotEmpty()) {
                 put(AUTOMATION_PACKAGES_KEY, JSONArray(packageNames))
             }
-            if (sensorTypes.isNotEmpty()) {
-                put(AUTOMATION_SENSOR_TYPES_KEY, JSONArray(sensorTypes))
-            }
-            samplingPeriodMicroseconds?.let { put(AUTOMATION_SAMPLING_PERIOD_MICROSECONDS_KEY, it) }
             alarmIntervalMilliseconds?.let { put(AUTOMATION_ALARM_INTERVAL_MILLISECONDS_KEY, it) }
-            locationPrecision?.let { put(AUTOMATION_LOCATION_PRECISION_KEY, it.persistedValue) }
-            healthRefreshIntervalMilliseconds?.let {
-                put(AUTOMATION_HEALTH_REFRESH_INTERVAL_MILLISECONDS_KEY, it)
-            }
         }
 
     private fun List<DikcizLuaScript>.toJson(): JSONArray = JSONArray().apply {
@@ -3812,6 +3680,12 @@ internal class HomeConfigStore(
         private const val MAXIMUM_AUTOMATION_PACKAGE_NAME_CHARACTERS = 255
         private const val MAXIMUM_AUTOMATION_PACKAGES = 64
         private const val MAXIMUM_AUTOMATION_POLICIES = 256
+        private const val MAXIMUM_LEGACY_GRANT_VALUES = 64
+        private val REMOVED_AUTOMATION_EVENT_NAMES = setOf(
+            "bluetoothState", "sensor", "sensorTrigger", "healthDailySteps",
+            "location", "phoneState", "smsReceived", "mediaSession",
+            "clipboardChanged", "deviceAdminState", "contextModeChanged",
+        )
         private const val MAXIMUM_AUTOMATION_SAMPLING_PERIOD_MICROSECONDS = 1_000_000
         private const val MAXIMUM_AUTOMATION_SCRIPTS = 256
         private const val MAXIMUM_AUTOMATION_SENSOR_TYPES = 64

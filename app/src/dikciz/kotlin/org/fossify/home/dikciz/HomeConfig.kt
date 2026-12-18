@@ -19,15 +19,14 @@ internal data class HomeConfiguration(
     val automation: DikcizAutomationConfiguration = DikcizAutomationConfiguration(),
     val chrome: DikcizChromeConfiguration = DikcizChromeConfiguration(),
     val frecency: DikcizFrecencyConfiguration = DikcizFrecencyConfiguration(),
-    // T4 launcher depth II (design §6): gestures, search providers,
-    // layout profiles, context modes. All additive launcher
-    // namespaces; absent means pre-T4 behaviour.
+    // Gestures, search providers and layout profiles are additive
+    // launcher namespaces; absent means default behaviour. A legacy
+    // contextModes namespace is preserved inertly in
+    // launcherNamespaces and never parsed or applied.
     val gestures: DikcizGesturesConfiguration = DikcizGesturesConfiguration(),
     val searchProviders: DikcizSearchProvidersConfiguration =
         DikcizSearchProvidersConfiguration(),
     val profiles: DikcizProfilesConfiguration = DikcizProfilesConfiguration(),
-    val contextModes: DikcizContextModesConfiguration =
-        DikcizContextModesConfiguration(),
 ) {
     fun requiresBackgroundAutomationService(): Boolean {
         return automation.scripts.any { automationScript ->
@@ -39,10 +38,6 @@ internal data class HomeConfiguration(
                 automationScript.subscriptions.any { subscription ->
                     subscription.event != DikcizAutomationEventType.NotificationPosted &&
                         subscription.event != DikcizAutomationEventType.NotificationRemoved &&
-                        subscription.event != DikcizAutomationEventType.MediaSession &&
-                        subscription.event != DikcizAutomationEventType.SmsReceived &&
-                        subscription.event != DikcizAutomationEventType.DeviceAdminState &&
-                        subscription.event != DikcizAutomationEventType.ClipboardChanged &&
                         subscription.event != DikcizAutomationEventType.WidgetChanged &&
                         subscription.event != DikcizAutomationEventType.Custom &&
                         subscription.event != DikcizAutomationEventType.Manual &&
@@ -51,10 +46,7 @@ internal data class HomeConfiguration(
                         subscription.event != DikcizAutomationEventType.AgentCardPosted &&
                         subscription.event != DikcizAutomationEventType.AgentCardAction &&
                         subscription.event != DikcizAutomationEventType.ProfileChanged &&
-                        subscription.event != DikcizAutomationEventType.ContextModeChanged
                 }
-        } || contextModes.modes.any { mode ->
-            mode.enabled && mode.triggers.isNotEmpty()
         } || pages.any { page ->
             page.widgets.filterIsInstance<HtmlHomeWidget>().any { widget ->
                 widget.enabled && widget.eventSubscriptions.any { subscription ->

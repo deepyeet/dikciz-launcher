@@ -851,12 +851,6 @@ internal object DikcizAccessibilityAutomation {
     ): JSONObject {
         DikcizPrivileged.requireAccessibility(actor)
         val activeService = requireService()
-        // Presence gate at the choke point: every accessibility
-        // input path (command, script, automationDispatch,
-        // verifiedAction inner) passes here.
-        DikcizPresence.requireInputAllowed(
-            activeService, actor, "accessibilityAction",
-        )
         val descriptor = snapshots[snapshotID]
             ?: throw DikcizAccessibilityAutomationException(
                 ERROR_SNAPSHOT_UNAVAILABLE,
@@ -953,9 +947,6 @@ internal object DikcizAccessibilityAutomation {
     ): JSONObject {
         DikcizPrivileged.requireAccessibility(actor)
         val activeService = requireService()
-        DikcizPresence.requireInputAllowed(
-            activeService, actor, "accessibilityGesture",
-        )
         val descriptor = requireSnapshotDescriptor(gesture.snapshotID)
         val root = activeService.rootInActiveWindow
             ?: throw DikcizAccessibilityAutomationException(
@@ -1258,9 +1249,6 @@ internal object DikcizAccessibilityAutomation {
             ?: throw DikcizAccessibilityAutomationException(ERROR_GLOBAL_ACTION_UNSUPPORTED, MESSAGE_GLOBAL_ACTION_UNSUPPORTED)
         DikcizPrivileged.requireAccessibility(actor)
         val activeService = requireService()
-        DikcizPresence.requireInputAllowed(
-            activeService, actor, "accessibilityGlobalAction",
-        )
         val accepted = activeService.performGlobalAction(action.androidActionID)
         return JSONObject()
             .put(KEY_ACTION, action.persistedValue)

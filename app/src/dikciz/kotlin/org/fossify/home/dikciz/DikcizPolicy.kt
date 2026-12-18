@@ -2547,7 +2547,6 @@ internal object DikcizPolicy {
                         cell.scriptGrant in actor.scriptGrants
                 DikcizActorKind.HtmlWidget, DikcizActorKind.Gesture ->
                     cell.widgetAllowed
-                DikcizActorKind.CustomApp -> cell.customAppAllowed
                 else -> false
             }
         }
@@ -2563,7 +2562,6 @@ internal object DikcizPolicy {
                 cell.scriptCapability in actor.scriptGrants
             DikcizActorKind.HtmlWidget, DikcizActorKind.Gesture ->
                 cell.widgetAllowed
-            DikcizActorKind.CustomApp -> cell.customAppAllowed
             else -> false
         }
     }

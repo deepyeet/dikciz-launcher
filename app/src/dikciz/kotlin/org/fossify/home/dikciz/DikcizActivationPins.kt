@@ -190,12 +190,7 @@ internal object DikcizActivationPins {
     private const val LEGACY_VERSION = 1
 
     fun scriptKey(scriptId: String) = "script:$scriptId"
-    fun playbookKey(playbookId: String) = "playbook:$playbookId"
-    fun appStateMachineKey(machineId: String) =
-        "appStateMachine:$machineId"
     fun widgetKey(widgetId: String) = "widget:$widgetId"
-    fun customAppKey(appId: String) = "customApp:$appId"
-
     /** One pinnable unit: whole-unit hash plus per-component hashes. */
     internal data class Unit(
         val key: String,
@@ -233,15 +228,6 @@ internal object DikcizActivationPins {
         components.forEach { (name, value) -> whole.put(name, value ?: JSONObject.NULL) }
         return Unit(key, hash(whole), componentHashes)
     }
-
-    /**
-     * T9: a playbook / app-state-machine definition document as one
-     * pinnable unit. The whole canonical document is the unit, so
-     * any field change (states, transitions, actions, gates,
-     * inputs) deactivates it until owner re-activation.
-     */
-    fun documentUnit(key: String, document: JSONObject): Unit =
-        unit(key, linkedMapOf("document" to document))
 
     fun isUnitActive(context: Context, unit: Unit): Boolean =
         pins(context)[unit.key]?.hash == unit.hash
@@ -351,15 +337,6 @@ internal object DikcizActivationPins {
         else -> null
     }
 
-    fun customAppUnit(app: DikcizCustomApp): Unit = unit(
-        customAppKey(app.id),
-        linkedMapOf(
-            "manifest" to app.manifest,
-            "html" to app.html,
-            "css" to app.css,
-            "javascript" to app.javascript,
-            "source" to app.source,
-        ),
     )
 
     fun scriptHash(configuration: HomeConfiguration, scriptId: String): String? =
@@ -367,17 +344,12 @@ internal object DikcizActivationPins {
 
     fun widgetHash(widget: HomeWidget): String? = widgetUnit(widget)?.hash
 
-    fun customAppHash(app: DikcizCustomApp): String = customAppUnit(app).hash
-
     private fun subscriptionJson(subscription: DikcizAutomationSubscription): JSONObject = JSONObject()
         .put("event", subscription.event.persistedValue)
         .put("minimumIntervalMilliseconds", subscription.minimumIntervalMilliseconds)
         .put("coalescingKey", subscription.coalescingKey ?: JSONObject.NULL)
         .put("packageNames", JSONArray(subscription.packageNames.sorted()))
-        .put("sensorTypes", JSONArray(subscription.sensorTypes.sorted()))
-        .put("samplingPeriodMicroseconds", subscription.samplingPeriodMicroseconds ?: JSONObject.NULL)
         .put("alarmIntervalMilliseconds", subscription.alarmIntervalMilliseconds ?: JSONObject.NULL)
-        .put("locationPrecision", subscription.locationPrecision?.persistedValue ?: JSONObject.NULL)
         .put("healthRefreshIntervalMilliseconds", subscription.healthRefreshIntervalMilliseconds ?: JSONObject.NULL)
         .put("customEventName", subscription.customEventName ?: JSONObject.NULL)
 
@@ -497,10 +469,6 @@ internal object DikcizActivationPins {
         return widget is HtmlHomeWidget && isBundledWidget(context, widget)
     }
 
-    fun isCustomAppActive(context: Context, app: DikcizCustomApp): Boolean {
-        val unit = customAppUnit(app)
-        return pins(context)[unit.key]?.hash == unit.hash
-    }
 
     /** Source hash keying [BUNDLED_SOURCE_HASHES]. */
     internal fun bundledSourceHash(
@@ -552,11 +520,9 @@ internal object DikcizActivationPins {
     fun inactiveUnitDetails(
         context: Context,
         configuration: HomeConfiguration,
-        customApps: List<DikcizCustomApp> = emptyList(),
     ): List<InactiveUnit> {
         val pins = pins(context)
-        val units = configurationUnits(configuration).values +
-            customApps.map(::customAppUnit)
+        val units = configurationUnits(configuration).values
         return units.mapNotNull { unit ->
             val pin = pins[unit.key]
             if (pin?.hash == unit.hash) return@mapNotNull null

@@ -8,10 +8,7 @@ import android.content.Context
 import android.database.Cursor
 import android.net.Uri
 import android.provider.CalendarContract
-import android.provider.CallLog
 import android.provider.ContactsContract
-import android.provider.MediaStore
-import android.provider.Telephony
 import java.nio.charset.StandardCharsets
 import java.util.Calendar
 import org.json.JSONArray
@@ -185,16 +182,6 @@ internal class DikcizContentData(private val context: Context) {
         val uri: Uri by lazy(uriSupplier)
     }
     companion object {
-        private fun mediaPermission(resource: String): String {
-            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
-                return Manifest.permission.READ_EXTERNAL_STORAGE
-            }
-            return when (resource) {
-                "images" -> Manifest.permission.READ_MEDIA_IMAGES
-                "audio" -> Manifest.permission.READ_MEDIA_AUDIO
-                else -> Manifest.permission.READ_MEDIA_VIDEO
-            }
-        }
 
         private const val RESOURCE_CALENDAR_INSTANCES = "calendarInstances"
         private const val AGENDA_DAYS = 7
@@ -227,11 +214,6 @@ internal class DikcizContentData(private val context: Context) {
                 Manifest.permission.READ_CALENDAR, REQUIREMENT_CALENDAR, search = setOf("title", "eventLocation")),
             "calendarReminders" to Resource({ CalendarContract.Reminders.CONTENT_URI }, setOf("_id", "event_id", "minutes", "method"), Manifest.permission.READ_CALENDAR, REQUIREMENT_CALENDAR,
                 setOf("event_id", "minutes", "method"), Manifest.permission.WRITE_CALENDAR, setOf("event_id", "minutes", "method"), references = mapOf("event_id" to "calendarEvents"), numeric = setOf("event_id", "minutes", "method")),
-            "sms" to Resource({ Telephony.Sms.CONTENT_URI }, setOf("_id", "thread_id", "address", "body", "date", "date_sent", "type", "status", "read", "sub_id"), Manifest.permission.READ_SMS, "sms", search = setOf("address", "body")),
-            "callLog" to Resource({ CallLog.Calls.CONTENT_URI }, setOf("_id", "number", "date", "duration", "type", "name", "subscription_id", "subscription_component_name"), Manifest.permission.READ_CALL_LOG, "callHistory", search = setOf("number", "name")),
-            "images" to Resource({ MediaStore.Images.Media.EXTERNAL_CONTENT_URI }, setOf("_id", "_display_name", "mime_type", "_size", "date_added", "date_modified", "width", "height"), mediaPermission("images"), "mediaLibrary", search = setOf("_display_name")),
-            "audio" to Resource({ MediaStore.Audio.Media.EXTERNAL_CONTENT_URI }, setOf("_id", "_display_name", "mime_type", "_size", "date_added", "title", "artist", "album", "duration"), mediaPermission("audio"), "mediaLibrary", search = setOf("_display_name", "title", "artist")),
-            "videos" to Resource({ MediaStore.Video.Media.EXTERNAL_CONTENT_URI }, setOf("_id", "_display_name", "mime_type", "_size", "date_added", "duration", "width", "height"), mediaPermission("videos"), "mediaLibrary", search = setOf("_display_name")),
         )
         private val CONTACT_MIME_TYPES = setOf(ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE,
             ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE, ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE,

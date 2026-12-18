@@ -394,18 +394,9 @@ internal object DikcizAccessibilityDemandCoordinator {
                 emptyList()
             } else {
                 scriptDemand(applicationContext, config) +
-                    htmlDemand(applicationContext, config) +
-                    customAppDemand(applicationContext)
+                    htmlDemand(applicationContext, config)
             }
-            val machines = if (safeMode) {
-                0 to 0
-            } else {
-                runCatching {
-                    DikcizPlaybookCommands.accessibilityMachineDemand(
-                        applicationContext,
-                    )
-                }.getOrDefault(0 to 0)
-            }
+            val machines = 0 to 0
             val remote = runCatching {
                 remoteDemandProvider?.invoke() ?: 0
             }.getOrDefault(resolution.inputs.remoteClients)
@@ -537,15 +528,6 @@ internal object DikcizAccessibilityDemandCoordinator {
         }
         return demand
     }
-
-    private fun customAppDemand(
-        context: Context,
-    ): List<DikcizAccessibilityLocalDemand> =
-        runCatching {
-            DikcizCustomApps.accessibilityDemand(context)
-        }.getOrDefault(emptyList()).map { interval ->
-            DikcizAccessibilityLocalDemand("customApp", interval)
-        }
 
     /**
      * Arms the transitions tier for one journal long-poll wait and

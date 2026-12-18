@@ -16,8 +16,6 @@ import org.json.JSONObject
 
 internal object DikcizAutomationStatus {
     fun document(context: Context): JSONObject {
-        val sensors = availableSensors(context)
-        val activeMediaSessionCount = DikcizMediaSessionMonitor.activeSessionCount(context)
         return JSONObject()
             .put(KEY_API_VERSION, DikcizAutomationApi.CURRENT_VERSION)
             .put(
@@ -39,13 +37,6 @@ internal object DikcizAutomationStatus {
                 DikcizAccessibilityDemandCoordinator.diagnostics(),
             )
             .put(KEY_DEVICE_ACCESS, DikcizDeviceAccess.document(context))
-            .put(KEY_AVAILABLE_SENSOR_COUNT, sensors.size)
-            .put(KEY_AVAILABLE_SENSOR_LIMIT, MAXIMUM_AVAILABLE_SENSOR_COUNT)
-            .put(KEY_AVAILABLE_SENSORS_TRUNCATED, sensors.size > MAXIMUM_AVAILABLE_SENSOR_COUNT)
-            .put(KEY_AVAILABLE_SENSORS, sensors.take(MAXIMUM_AVAILABLE_SENSOR_COUNT).toJson())
-            .put(KEY_ACTIVE_MEDIA_SESSION_COUNT, activeMediaSessionCount)
-            .put(KEY_ACTIVE_MEDIA_SESSION_LIMIT, MAXIMUM_ACTIVE_MEDIA_SESSION_COUNT)
-            .put(KEY_ACTIVE_MEDIA_SESSIONS_TRUNCATED, activeMediaSessionCount > MAXIMUM_ACTIVE_MEDIA_SESSION_COUNT)
             .put("inactiveUnits", JSONArray(inactiveUnits(context).map { it.key }))
             .put("inactiveUnitDetails", JSONArray(inactiveUnits(context).map { it.toJson() }))
     }
@@ -56,18 +47,11 @@ internal object DikcizAutomationStatus {
      */
     private fun inactiveUnits(context: Context): List<DikcizActivationPins.InactiveUnit> =
         runCatching {
-            val appStore = DikcizCustomAppStore(context)
             DikcizActivationPins.inactiveUnitDetails(
                 context, HomeConfigStore(context).loadOrCreate(),
-                appStore.ids().mapNotNull { runCatching { appStore.read(it) }.getOrNull() },
             )
         }.getOrDefault(emptyList())
 
-    private fun availableSensors(context: Context): List<Sensor> {
-        val sensorManager = context.getSystemService(SensorManager::class.java) ?: return emptyList()
-        return sensorManager.getSensorList(Sensor.TYPE_ALL)
-            .sortedWith(compareBy<Sensor> { it.type }.thenBy(Sensor::getName).thenBy(Sensor::getVendor))
-    }
 
     private fun persistedValues(values: List<String>): JSONArray = JSONArray(values.sorted())
 
@@ -98,29 +82,8 @@ internal object DikcizAutomationStatus {
         return JSONObject()
             .put(KEY_HOME_ROLE, context.hasHomeRole())
             .put(KEY_SHARED_STORAGE, HomeConfigStore(context).hasSharedStorageAccess())
-            .put(KEY_LOCATION_APPROXIMATE, context.hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION))
-            .put(KEY_LOCATION_PRECISE, context.hasPermission(Manifest.permission.ACCESS_FINE_LOCATION))
-            .put(KEY_MEDIA_VOLUME_MUTABLE, context.hasMutableMediaVolume())
-            .put(KEY_BLUETOOTH_CONNECT, context.hasBluetoothConnectPermission())
             .put(KEY_CALENDAR_READ, context.hasPermission(Manifest.permission.READ_CALENDAR))
             .put(KEY_CONTACTS_READ, context.hasPermission(Manifest.permission.READ_CONTACTS))
-            .put(KEY_PHONE_STATE_READ, context.hasPermission(Manifest.permission.READ_PHONE_STATE))
-            .put(KEY_SMS_RECEIVE, context.hasPermission(Manifest.permission.RECEIVE_SMS))
-            .put(KEY_SMS_SEND, context.hasPermission(Manifest.permission.SEND_SMS))
-            .put(KEY_HEALTH_CONNECT_AVAILABLE, DikcizHealthConnectAutomation.isAvailable(context))
-            .put(KEY_CLIPBOARD_MONITOR_ACTIVE, DikcizClipboardMonitor.isActive())
-            .put(KEY_DEVICE_ADMIN_ACTIVE, DikcizDeviceAdministration.isActive(context))
-            .put(KEY_ACTIVITY_RECOGNITION, DikcizAutomationSensorPermission.hasActivityRecognitionPermission(context))
-            .put(KEY_BODY_SENSORS, DikcizAutomationSensorPermission.hasLegacyBodySensorsPermission(context))
-            .put(
-                KEY_BODY_SENSORS_BACKGROUND,
-                DikcizAutomationSensorPermission.hasLegacyBodySensorsBackgroundPermission(context),
-            )
-            .put(KEY_HEART_RATE_READ, DikcizAutomationSensorPermission.hasHeartRatePermission(context))
-            .put(
-                KEY_HEALTH_DATA_BACKGROUND,
-                DikcizAutomationSensorPermission.hasHeartRateBackgroundPermission(context),
-            )
             .put(
                 KEY_HIGH_SAMPLING_RATE_SENSORS,
                 context.hasPermission(Manifest.permission.HIGH_SAMPLING_RATE_SENSORS),
@@ -135,17 +98,7 @@ internal object DikcizAutomationStatus {
         return checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
     }
 
-    private fun Context.hasBluetoothConnectPermission(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            return true
-        }
-        return hasPermission(Manifest.permission.BLUETOOTH_CONNECT)
-    }
 
-    private fun Context.hasMutableMediaVolume(): Boolean {
-        val audioManager = getSystemService(AudioManager::class.java) ?: return false
-        return !audioManager.isVolumeFixed
-    }
 
     private fun Context.hasNotificationPostingPermission(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
@@ -176,30 +129,10 @@ internal object DikcizAutomationStatus {
         return enabledListeners.split(ENABLED_NOTIFICATION_LISTENER_SEPARATOR).any(ownComponent::equals)
     }
 
-    private fun List<Sensor>.toJson(): JSONArray {
-        return JSONArray().apply {
-            this@toJson.forEach { sensor ->
-                put(
-                    JSONObject()
-                        .put(KEY_TYPE, sensor.type)
-                        .put(KEY_NAME, sensor.name.take(MAXIMUM_SENSOR_METADATA_CHARACTERS))
-                        .put(KEY_VENDOR, sensor.vendor.take(MAXIMUM_SENSOR_METADATA_CHARACTERS))
-                        .put(KEY_MINIMUM_DELAY_MICROSECONDS, sensor.minDelay)
-                        .put(KEY_MAXIMUM_DELAY_MICROSECONDS, sensor.maxDelay)
-                        .put(KEY_WAKE_UP, sensor.isWakeUpSensor),
-                )
-            }
-        }
-    }
 
     private fun DikcizAutomationEventType.requiredSubscriptionFields(): List<String> {
         return when (this) {
             DikcizAutomationEventType.Alarm -> listOf(FIELD_ALARM_INTERVAL_MILLISECONDS)
-            DikcizAutomationEventType.HealthDailySteps -> listOf(FIELD_HEALTH_REFRESH_INTERVAL_MILLISECONDS)
-            DikcizAutomationEventType.Location -> listOf(FIELD_LOCATION_PRECISION)
-            DikcizAutomationEventType.Sensor -> listOf(
-                FIELD_SENSOR_TYPES,
-                FIELD_SAMPLING_PERIOD_MICROSECONDS,
             )
 
             else -> emptyList()
@@ -210,7 +143,6 @@ internal object DikcizAutomationStatus {
         return when (this) {
             DikcizAutomationEventType.NotificationPosted,
             DikcizAutomationEventType.NotificationRemoved,
-            DikcizAutomationEventType.MediaSession,
             -> listOf(FIELD_PACKAGES)
 
             else -> emptyList()
