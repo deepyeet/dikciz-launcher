@@ -15418,10 +15418,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     },
                 )
             }
-            val activeTempPin = frecencyConfig
+            val activeTempPin = (frecencyConfig
                 ?.activeTempPins(System.currentTimeMillis())
                 ?.any { it.pin == component || it.pin == packageName }
-                == true
+                ) == true
             correctionButton(
                 getString(
                     if (activeTempPin) {
