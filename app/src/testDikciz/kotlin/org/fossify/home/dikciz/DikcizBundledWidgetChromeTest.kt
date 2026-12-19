@@ -106,7 +106,7 @@ class DikcizBundledWidgetChromeTest {
         assertTrue(script.contains("hostCommand"))
         assertTrue(script.contains("\"not_ready\""))
         assertTrue(script.contains("frecency-ready"))
-        assertTrue(html.contains("Loading frequent apps"))
+        assertTrue(html.contains("Loading apps"))
         assertTrue(css.contains(".app-grid[hidden]{display:none}"))
         assertTrue(css.contains(".group-chip"))
         assertTrue(css.contains(".radial-centre"))
