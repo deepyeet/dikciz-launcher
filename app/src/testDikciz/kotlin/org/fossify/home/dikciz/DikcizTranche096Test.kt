@@ -62,7 +62,7 @@ class DikcizTranche096Test {
         assertTrue(home.contains("showDiagnosticsPicker"))
         for (section in listOf(
             "overview", "debugger", "activity", "resources",
-            "script-logs", "logging",
+            "logging",
         )) {
             assertTrue(section, home.contains("\"$section\""))
         }
@@ -84,11 +84,12 @@ class DikcizTranche096Test {
             ),
         )
         assertFalse(operations.contains("\"library\""))
-        // MCP diagnostic tools stay: history/simulate endpoints
-        // are still wired through the tools class.
+        // MCP diagnostic tools stay: the history endpoint is
+        // still wired through the tools class (simulate went
+        // with the script runtime in 0.97.0).
         val tools = kotlin("DikcizOperationsTools.kt")
         assertTrue(tools.contains("DikcizAutomationDebugger.TYPE_HISTORY"))
-        assertTrue(tools.contains("DikcizAutomationDebugger.TYPE_SIMULATE"))
+        assertFalse(tools.contains("TYPE_SIMULATE"))
         assertFalse(tools.contains("renderLibrary"))
     }
 

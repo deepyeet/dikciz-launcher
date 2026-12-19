@@ -57,9 +57,6 @@ class DikcizT4ReviewTest {
         ) { true },
     )
 
-    private fun script(vararg grants: String) =
-        DikcizActor.script("s", grants.toSet())
-
     // ---- B1: DND authoring authority --------------------------------
 
     @Test
@@ -82,19 +79,23 @@ class DikcizT4ReviewTest {
             DikcizActorPipeline.mayAuthorDnd(DikcizActor.ownerUi("ui")),
         )
         assertFalse(DikcizActorPipeline.mayAuthorDnd(null))
-        // Composition buckets alone never author DND.
+        // Composition grants alone never author DND.
         assertFalse(
-            DikcizActorPipeline.mayAuthorDnd(script("commandContextModes")),
+            DikcizActorPipeline.mayAuthorDnd(
+                token("command.contextModeManage"),
+            ),
         )
         assertFalse(
-            DikcizActorPipeline.mayAuthorDnd(script("commandGestures")),
+            DikcizActorPipeline.mayAuthorDnd(
+                token("command.gestureManage"),
+            ),
         )
         assertFalse(
-            DikcizActorPipeline.mayAuthorDnd(script("commandDnd.read")),
+            DikcizActorPipeline.mayAuthorDnd(token("command.dndGet")),
         )
         assertTrue(
             DikcizActorPipeline.mayAuthorDnd(
-                script("commandContextModes", "commandDnd"),
+                token("command.contextModeManage", "command.dndSet"),
             ),
         )
         // Owner-presence paths may apply a pinned mode DND portion.
@@ -108,10 +109,10 @@ class DikcizT4ReviewTest {
                 DikcizActor.system("contextModes"),
             ),
         )
-        // A visual rule (commandContextModes only) cannot.
+        // A scoped composition token cannot.
         assertFalse(
             DikcizActorPipeline.mayApplyModeDnd(
-                DikcizActor.rule("r", setOf("commandContextModes")),
+                token("command.contextModeManage"),
             ),
         )
     }
@@ -153,31 +154,16 @@ class DikcizT4ReviewTest {
             ),
         )
         assertFalse(
-            DikcizActorPipeline.mayWriteSearchPrivateState(
-                script("commandSearchProviders.update"),
-            ),
-        )
-        assertFalse(
-            DikcizActorPipeline.mayWriteSearchPrivateState(
-                script("commandSearchProviders.execute"),
-            ),
-        )
-        assertTrue(
-            DikcizActorPipeline.mayWriteSearchPrivateState(
-                script(
-                    "commandSearchProviders.update",
-                    "commandSearchProviders.execute",
-                ),
-            ),
-        )
-        assertFalse(
             DikcizActorPipeline.mayWriteSearchPrivateState(null),
         )
     }
 
     @Test
-    fun searchScriptBucketsSplitAndOldBucketRetired() {
-        val update = script("commandSearchProviders.update")
+    fun searchGrantsSplitAndOldGrantRetired() {
+        val update = token(
+            "command.searchProvidersGet",
+            "command.searchProvidersUpdate",
+        )
         assertTrue(
             DikcizActorPipeline.allowsCommand(
                 update, "searchProvidersGet", JSONObject(),
@@ -199,7 +185,7 @@ class DikcizT4ReviewTest {
                 update, "searchProviderExecute", JSONObject(),
             ),
         )
-        val query = script("commandSearchProviders.query")
+        val query = token("command.searchProvidersQuery")
         assertTrue(
             DikcizActorPipeline.allowsCommand(
                 query, "searchProvidersQuery",
@@ -216,7 +202,7 @@ class DikcizT4ReviewTest {
                 query, "searchProviderExecute", JSONObject(),
             ),
         )
-        val execute = script("commandSearchProviders.execute")
+        val execute = token("command.searchProviderExecute")
         assertTrue(
             DikcizActorPipeline.allowsCommand(
                 execute, "searchProviderExecute", JSONObject(),
@@ -233,8 +219,8 @@ class DikcizT4ReviewTest {
                 execute, "searchProvidersUpdate", JSONObject(),
             ),
         )
-        // Retired single bucket grants nothing.
-        val retired = script("commandSearchProviders")
+        // Retired single grant grants nothing.
+        val retired = token("command.searchProviders")
         for (type in listOf(
             "searchProvidersGet", "searchProvidersUpdate",
             "searchProvidersQuery", "searchProviderExecute",
@@ -246,16 +232,11 @@ class DikcizT4ReviewTest {
                 ),
             )
         }
-        assertNull(
-            DikcizAutomationActionCapability.fromPersistedValue(
-                "commandSearchProviders",
-            ),
-        )
     }
 
     @Test
-    fun dndReadBucketReadsButNeverSets() {
-        val read = script("commandDnd.read")
+    fun dndReadGrantReadsButNeverSets() {
+        val read = token("command.dndGet")
         assertTrue(
             DikcizActorPipeline.allowsCommand(read, "dndGet", JSONObject()),
         )
@@ -264,7 +245,7 @@ class DikcizT4ReviewTest {
                 read, "dndSet", JSONObject().put("filter", "priority"),
             ),
         )
-        val set = script("commandDnd")
+        val set = token("command.dndGet", "command.dndSet")
         assertTrue(
             DikcizActorPipeline.allowsCommand(set, "dndGet", JSONObject()),
         )
@@ -331,22 +312,27 @@ class DikcizT4ReviewTest {
     }
 
     @Test
-    fun changeFeedT4BucketUnlocksJournalCommands() {
-        val t4 = script("commandChangeFeedT4")
-        for (type in DikcizActorPipeline.CHANGE_FEED_COMMANDS) {
+    fun changeFeedEpochsUnlockJournalCommands() {
+        val journalCommands = listOf(
+            "eventJournalStatus", "eventJournalRead",
+            "eventConsumerRead", "eventConsumerAck",
+            "eventConsumersList", "eventConsumerForget",
+        )
+        val t4 = token("events.read.v3")
+        for (type in journalCommands) {
             assertTrue(
-                "commandChangeFeedT4 must unlock $type",
+                "events.read.v3 must unlock $type",
                 DikcizActorPipeline.allowsCommand(t4, type, JSONObject()),
             )
         }
-        val t2 = script("commandChangeFeed")
-        for (type in DikcizActorPipeline.CHANGE_FEED_COMMANDS) {
+        val t2 = token("events.read.v2")
+        for (type in journalCommands) {
             assertTrue(
                 DikcizActorPipeline.allowsCommand(t2, type, JSONObject()),
             )
         }
-        val none = script("commandGestures")
-        for (type in DikcizActorPipeline.CHANGE_FEED_COMMANDS) {
+        val none = token("command.gestureManage")
+        for (type in journalCommands) {
             assertFalse(
                 DikcizActorPipeline.allowsCommand(none, type, JSONObject()),
             )

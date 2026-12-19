@@ -162,7 +162,7 @@ class DikcizT8ReviewTest {
         // and the consent patch round-trips through applyPatch.
         assertEquals(
             "agenda",
-            configuration.scriptWidgetTarget("1H1V-agenda")?.widgetID,
+            configuration.widgetTarget("1H1V-agenda")?.widgetID,
         )
         val next = DikcizDataSurfaceCommands.applyPatch(
             DikcizDataSurface.State(),
@@ -448,28 +448,21 @@ class DikcizT8ReviewTest {
             DikcizSearch.filesCollectionVisible(
                 trueOwner = false,
                 permissions = setOf("search.read"),
-                scriptGrants = setOf("commandDataRead.searchOwner"),
             ),
         )
         assertFalse(
             DikcizSearch.filesCollectionVisible(
-                false, setOf("files.read"), emptySet(),
+                false, setOf("files.read"),
             ),
         )
         assertTrue(
             DikcizSearch.filesCollectionVisible(
-                false, setOf("files.read.v2"), emptySet(),
+                false, setOf("files.read.v2"),
             ),
         )
         assertTrue(
             DikcizSearch.filesCollectionVisible(
-                false, emptySet(),
-                setOf("commandDataRead.filesIndex"),
-            ),
-        )
-        assertTrue(
-            DikcizSearch.filesCollectionVisible(
-                true, emptySet(), emptySet(),
+                true, emptySet(),
             ),
         )
     }

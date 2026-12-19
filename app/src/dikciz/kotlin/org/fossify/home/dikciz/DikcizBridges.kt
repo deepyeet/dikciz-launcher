@@ -702,21 +702,9 @@ internal object DikcizBridges {
             if (member.isOwner) continue
             val holder = holderId(member) ?: continue
             if (holder in bridgeState.reaffirmedHolders) continue
-            // Legacy alias: 0.46.1 enumerated rule holders as
-            // rule:<id>, but rules compile to scripts and run as
-            // script:<id>. An owner reaffirmation recorded under
-            // the old spelling named this same unit, so honour it
-            // rather than leaving the holder suspended forever.
-            if (member.kind in setOf(
-                    DikcizActorKind.Script, DikcizActorKind.Rule,
-                ) && "rule:" + member.id in bridgeState.reaffirmedHolders
-            ) {
-                continue
-            }
             val suspended = when (member.kind) {
                 DikcizActorKind.ScopedToken ->
                     (member.access?.createdAt ?: 0) < bridgeState.epoch
-                DikcizActorKind.Script, DikcizActorKind.Rule -> true
                 else -> false
             }
             if (suspended) {
@@ -733,7 +721,7 @@ internal object DikcizBridges {
     /**
      * Reconstruct the author lineage member for an agent-card
      * openMuse action (B5): the card stores only the author label,
-     * so a script/rule author maps back to that holder and a token
+     * so a legacy script/rule author fails closed and a token
      * author to its credential id with the holder's creation time
      * (0 = unknown/deleted, which suspends fail-closed). Owner
      * labels map to an owner member. Pure for unit tests.
@@ -742,10 +730,14 @@ internal object DikcizBridges {
         label: String,
         tokenCreatedAt: Long?,
     ): DikcizActor = when {
-        label.startsWith("script:") ->
-            DikcizActor.script(label.removePrefix("script:"), setOf("commandMuse"))
-        label.startsWith("rule:") ->
-            DikcizActor.rule(label.removePrefix("rule:"), setOf("commandMuse"))
+        // Script/rule authors (runtime removed 0.97.0) map to a
+        // grantless token: fail closed, never museOpen authority.
+        label.startsWith("script:") || label.startsWith("rule:") ->
+            DikcizActor.token(
+                DikcizRemoteAccess(
+                    label, "scoped", emptySet(), createdAt = 0,
+                ) { true },
+            )
         label.startsWith("ownerUi:") || label.startsWith("ownerToken:") ->
             DikcizActor.ownerUi("agentCardAuthor")
         else -> DikcizActor.token(
@@ -906,12 +898,6 @@ internal object DikcizBridges {
     fun holderId(actor: DikcizActor): String? = when (actor.kind) {
         DikcizActorKind.ScopedToken, DikcizActorKind.OwnerToken ->
             "token:" + (actor.access?.id ?: actor.id)
-        // Rules compile to scripts and run under a script actor
-        // (DikcizAutomationRuntime), so the runtime holder id is
-        // script:<id> for both kinds; enumeration and
-        // reaffirmation must name that id or they never match.
-        DikcizActorKind.Script, DikcizActorKind.Rule ->
-            "script:" + actor.id
         else -> null
     }
 

@@ -65,7 +65,7 @@ class DikcizT7Test {
         val state = DikcizPrivileged.State(
             accessibility = DikcizPrivileged.GateState(
                 enabled = true, epoch = 42,
-                reaffirmedHolders = setOf("script:abc"),
+                reaffirmedHolders = setOf("token:abc"),
             ),
             notificationPolicy = DikcizPrivileged.NotificationPolicy(
                 apps = mapOf("com.example.app" to "full"),
@@ -157,7 +157,7 @@ class DikcizT7Test {
     fun memberSuspendedMatrix() {
         val gate = DikcizPrivileged.GateState(
             enabled = true, epoch = 1_000,
-            reaffirmedHolders = setOf("script:kept"),
+            reaffirmedHolders = setOf("token:keptkeptkeptkept"),
         )
         assertFalse(
             DikcizPrivileged.memberSuspended(
@@ -174,21 +174,20 @@ class DikcizT7Test {
                 scoped(setOf("command.accessibilityGesture"), createdAt = 1_000), gate,
             ),
         )
-        assertTrue(
+        // Reaffirmed pre-epoch token passes; placed content is
+        // not a holder and never suspends here.
+        assertFalse(
             DikcizPrivileged.memberSuspended(
-                DikcizActor.script("old", setOf("commandAccessibilityGesture")),
+                scoped(
+                    setOf("command.accessibilityGesture"),
+                    createdAt = 999, id = "keptkeptkeptkept",
+                ),
                 gate,
             ),
         )
         assertFalse(
             DikcizPrivileged.memberSuspended(
-                DikcizActor.script("kept", setOf("commandAccessibilityGesture")),
-                gate,
-            ),
-        )
-        assertTrue(
-            DikcizPrivileged.memberSuspended(
-                DikcizActor.rule("r1", setOf("commandAccessibilityGesture")), gate,
+                DikcizActor.htmlWidget("w"), gate,
             ),
         )
     }
@@ -213,7 +212,7 @@ class DikcizT7Test {
                 scoped(setOf("notifications.read")),
             )
         }
-        // Enabled gate + suspended script wrapped in a job: the
+        // Enabled gate + suspended token wrapped in a job: the
         // lineage check must not launder the holder.
         DikcizPrivileged.resetForTest(
             DikcizPrivileged.State(
@@ -224,8 +223,8 @@ class DikcizT7Test {
         )
         val wrapped = DikcizActor.job(
             "job1",
-            DikcizActor.script(
-                "old", setOf("commandAccessibilityGesture"),
+            scoped(
+                setOf("command.accessibilityGesture"), createdAt = 0,
             ),
         )
         assertCode(DikcizPrivileged.ERROR_SUSPENDED) {
@@ -366,10 +365,10 @@ class DikcizT7Test {
     }
 
     @Test
-    fun toolCatalogueHas191ToolsAndDumpsDiscoveryOnRequest() {
+    fun toolCatalogueHas186ToolsAndDumpsDiscoveryOnRequest() {
         val catalogue = DikcizMcpControlPlane.toolCatalogue()
         val tools = catalogue.getJSONArray("tools")
-        assertEquals(191, tools.length())
+        assertEquals(186, tools.length())
         val names = (0 until tools.length())
             .map { tools.getJSONObject(it).getString("name") }.toSet()
         for (tool in listOf(

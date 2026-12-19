@@ -1,6 +1,6 @@
 ---
 title: "Developer manual"
-description: "Choose a Frecency runtime and find the complete JavaScript, Lua, phone command and token permission contracts for widgets, apps and controllers."
+description: "Choose a Frecency runtime and find the complete JavaScript, phone command and token permission contracts for widgets and controllers."
 permalink: /developer-manual/
 nav_order: 3
 has_children: true
@@ -8,27 +8,25 @@ has_children: true
 
 # Developer manual
 
-Want a button on Home? Write a widget. Want the phone to do something while the screen is off? Start with a background handler. Need both a screen and a handler? Build a Frecency app. JavaScript, Lua, HTTP, WebSocket and MCP share the same phone commands. What actually runs depends on the hardware and the Android permissions you've granted.
+Want a button on Home? Write a widget. Want the phone to do something while the screen is off? Use an external app (Tasker, Termux) or a remote client reading the event journal: there is no built-in background script runtime (removed in 0.97.0). JavaScript, HTTP, WebSocket and MCP share the same phone commands. What actually runs depends on the hardware and the Android permissions you've granted.
 
 ## Pick a runtime
 
 | Build | Interface | Background logic | State and lifetime | Start here |
 | --- | --- | --- | --- | --- |
-| Home widget | HTML/CSS/browser JavaScript | A separate script or app backend when needed | Page/widget instance state; WebView follows page visibility | [JavaScript API](javascript-api.md) |
-| Standalone automation | Optional separate widget | Lua `on_event` or headless JavaScript `onEvent` | Script state, policy and event subscriptions | [Lua API](lua-api.md), [background JavaScript](background-javascript.md) |
+| Home widget | HTML/CSS/browser JavaScript | External app or remote client when needed | Page/widget instance state; WebView follows page visibility | [JavaScript API](javascript-api.md) |
 | External controller or agent | Your client | Your process | Scoped bearer identity, transport sessions and operation-specific retained work | [Remote connection](automation-control.md), [token grants](token-permissions.md) |
 
-The browser API is `window.frecency` and `window.selfWidget`. A headless backend uses `context`, not `window.frecency`. JavaScript UI calls return Promises; Lua/headless JavaScript command calls are synchronous. All use the same ordinary command names and JSON fields. Their helper names and result-unwrapping behavior differ, as the language references explain.
+The browser API is `window.frecency` and `window.selfWidget`. JavaScript UI calls return Promises. All bindings use the same ordinary command names and JSON fields.
 
 ## Complete references
 
 | Reference | Defines |
 | --- | --- |
-| [JavaScript API](javascript-api.md) | Every injected bridge/helper, WebView readiness, current widget/item state, file helpers, events, Promise/error behavior and background context. |
-| [Lua API](lua-api.md) | Handler, context functions/fields, event envelope, JSON/table conversion, state, actions and runtime limits. |
-| [Command reference](command-reference.md) | Every discovered MCP tool, ordinary command type, complete input schema and parameters, token scopes and language invocation pattern. |
+| [JavaScript API](javascript-api.md) | Every injected bridge/helper, WebView readiness, current widget/item state, file helpers, events and Promise/error behavior. |
+| [Command reference](command-reference.md) | Every discovered MCP tool, ordinary command type, complete input schema and parameters, token scopes and invocation pattern. |
 | [Token permission reference](token-permissions.md) | Every grant ID and definition, exact operation/action/resource coverage, broad authority and limits. |
-| [Configuration schema](configuration.md) | Home/page/widget/script files, policies, subscriptions, validation, persistence and reload. |
+| [Configuration schema](configuration.md) | Home/page/widget files, subscriptions, validation, persistence and reload. |
 | [Android access](android-access.md) | Runtime grants, special access, foreground requirements, roles and platform limits. |
 | [MCP resources](mcp-resources.md) | Short packaged guides and searchable manual sections for agents. |
 
@@ -36,7 +34,7 @@ Schemas from the installed build are authoritative. A new APK can add commands t
 
 ## Build an app step by step
 
-2. Follow the [scripting tutorial](scripting-tutorial.md) for a custom event flowing from an HTML button to Lua and back into a widget.
+2. Follow the [scripting tutorial](scripting-tutorial.md) for a custom event flowing from an HTML button into a subscribed widget.
 3. Choose a [bundled template](starter-home.md), add an independent copy, then edit its complete source and state.
 4. For a remote client, create only the scopes needed, inspect `remoteAccessInfo`, discover visible tools and use their exact input schemas. Direct hidden-tool calls are checked too.
 5. Check the operation's own result, retained status and Activity/logs. A queued command, submitted intent or accepted SMS does not prove the external effect completed.
@@ -45,7 +43,7 @@ Schemas from the installed build are authoritative. A new APK can add commands t
 
 | Family | Detailed behavior and results |
 | --- | --- |
-| Home, semantic UI, configuration and events | [Automation control](automation-control.md), [HTML DOM](automation-control.md#html-document-controls), [event scripts](scripting-tutorial.md) |
+| Home, semantic UI, configuration and events | [Automation control](automation-control.md), [HTML DOM](automation-control.md#html-document-controls), [event widgets](scripting-tutorial.md) |
 | Search, operations and recovery | [search](search.md), [operations](operations.md), [backups](backups.md) |
 
 ## Result contract
@@ -58,7 +56,7 @@ Use the operation's focused guide above for its result fields and terminal state
 
 Remote scopes authorize commands and finite action/resource choices. They do not grant Android permissions. Code installation, shell, generic SDK calls, arbitrary intents and credential administration can delegate broad authority; selecting a narrow operation name does not sandbox the code or object it controls. Full definitions are in the token table.
 
-Local HTML, Lua and JavaScript bindings use the owner authority already granted to Frecency. An HTML widget is not a separately isolated Android package. Keep secrets out of shared state, screenshots and reusable app source. Use the existing protected provider/authentication storage for credentials. A token's scope cannot undo effects already submitted to Android.
+Local HTML/JavaScript bindings use the owner authority already granted to Frecency. An HTML widget is not a separately isolated Android package. Keep secrets out of shared state, screenshots and reusable app source. Use the existing protected provider/authentication storage for credentials. A token's scope cannot undo effects already submitted to Android.
 
 
-Use **Settings > Diagnostics > Automation debugger** for paged event, handler and command traces, retained payloads and effect-free Lua/JavaScript simulation. Read [the debugger guide](automation-debugger.md).
+Use **Settings > Diagnostics > Automation debugger** for paged event and command traces and retained payloads. Read [the debugger guide](automation-debugger.md).

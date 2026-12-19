@@ -100,15 +100,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
-    private data class ScriptDashboardRunStatusTextTag(
-        val scriptID: String,
-        val field: ScriptDashboardRunStatusField,
-    )
 
-    private enum class ScriptDashboardRunStatusField {
-        Status,
-        LastRun,
-    }
 
     private class AppGroupTile(context: Context, val widget: AppGroupHomeWidget) : LinearLayout(context) {
         val preview = FrameLayout(context)
@@ -120,7 +112,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         override fun onReceive(context: Context, intent: Intent) {
             val packageName = intent.data?.schemeSpecificPart ?: return
             // Change feed: package events are journal-always, even with
-            // no script subscription (design §4.3). Metadata only.
+            // no widget subscription (design §4.3). Metadata only.
             DikcizChangeFeed.packageChanged(context, intent)
             if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false) && intent.action != Intent.ACTION_PACKAGE_REPLACED) return
             // A package change can rename, re-icon or remove any app the
@@ -1636,7 +1628,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }
                 append("Bridges are off until turned on here. ")
                 append("Turning one on suspends pre-existing ")
-                append("scoped/script grant holders until you ")
+                append("scoped grant holders until you ")
                 append("reaffirm them below.")
                 if (secretOnce != null) {
                     append("\n\nTasker secret (shown once, enter ")
@@ -2302,8 +2294,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     append("closed. Reset below to recover.\n")
                 }
                 append("All gated surfaces are off until enabled ")
-                append("here. Enabling suspends pre-existing scoped/")
-                append("script holders until reaffirmed.\n\n")
+                append("here. Enabling suspends pre-existing scoped ")
+                append("holders until reaffirmed.\n\n")
                 append("Accessibility: Android ")
                 append(
                     if (accessibility.optBoolean("androidEnabled")) {
@@ -4850,7 +4842,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 return
             }
             dikcizLogger.debug(EVENT_CONFIGURATION_RELOAD_UNCHANGED)
-            refreshRenderedScriptDashboardStatuses(configuration)
             return
         }
         dikcizLogger.configure(configuration.logging)
@@ -4859,7 +4850,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             homeConfiguration = configuration
             deliverHtmlWidgetStateUpdates(previous, configuration)
             replaceConfigurationObservers(configuration)
-            refreshRenderedScriptDashboardStatuses(configuration)
             if (shouldRefreshRenderingAssets) {
                 refreshRenderingAssets()
                 return
@@ -5919,7 +5909,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     is AppHomeWidget -> addAppWidgetContent(this, widget, style, isEnabled)
                     is AppGroupHomeWidget -> addAppGroupWidgetContent(this, widget, style, isEnabled)
                     is ProviderHomeWidget -> addProviderWidgetContent(this, widget, style, isEnabled)
-                    is ScriptDashboardHomeWidget -> addScriptDashboardWidgetContent(this, widget, style)
                     is SuggestionsHomeWidget -> addSuggestionsWidgetContent(
                         this, widget, isEnabled, widgetFrame,
                         isEditingLocked,
@@ -5982,7 +5971,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         when (widget) {
             is HtmlHomeWidget -> Unit
-            is ScriptDashboardHomeWidget -> Unit
             is SuggestionsHomeWidget -> Unit
             is CategoriesHomeWidget -> Unit
             is AppHomeWidget,
@@ -5997,7 +5985,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      *
      * An icon tile has no live content of its own, so the whole tile is the target and a
      * drag can begin anywhere on it. A widget that owns its content, an HTML document, a
-     * provider view, or the script dashboard, keeps the narrow top edge, because covering
+     * provider view, keeps the narrow top edge, because covering
      * its body would swallow the touches that body exists to receive.
      *
      * [onTap] runs for a press that neither dragged nor became a long press, which is how
@@ -6247,7 +6235,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 is AppHomeWidget -> createWidgetEditButton(widget) { showEditAppWidgetDialog(widget) }
                 is AppGroupHomeWidget -> createWidgetEditButton(widget) { showEditAppGroupDialog(widget) }
                 is ProviderHomeWidget -> createWidgetEditButton(widget) { showEditProviderWidgetDialog(widget) }
-                is ScriptDashboardHomeWidget -> null
                 is SuggestionsHomeWidget -> createWidgetEditButton(widget) {
                     showEditSuggestionsWidgetDialog(widget)
                 }
@@ -7182,7 +7169,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             )
             return
         }
-        val widgetAddress = page.scriptWidgetAddress(widget).persistedValue
+        val widgetAddress = page.widgetAddress(widget).persistedValue
         val widgetContext = DikcizWebWidgetContext.selfWidget(configuration, page, widget)
         container.addView(
             DikcizHtmlWidgetView(
@@ -7231,7 +7218,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         ) {
             request.put(DikcizAutomationControlPlane.KEY_SOURCE_WIDGET_ADDRESS, sourceWidgetAddress)
         }
-        val widget = homeConfiguration?.scriptWidgetTarget(sourceWidgetAddress)?.let { target ->
+        val widget = homeConfiguration?.widgetTarget(sourceWidgetAddress)?.let { target ->
             homeConfiguration?.pages?.firstOrNull { it.id == target.pageID }
                 ?.widgets?.firstOrNull { it.id == target.widgetID }
         }
@@ -7276,11 +7263,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }
                 dikcizLogger.info(
                     EVENT_HTML_WIDGET_RENDERER_RECOVERED,
-                    mapOf(
-                        FIELD_SCRIPT_ID to widgetID,
-                        FIELD_SCRIPT_KIND to SCRIPT_KIND_HTML,
-                        FIELD_WIDGET_ID to widgetID,
-                    ),
+                    mapOf(FIELD_WIDGET_ID to widgetID),
                 )
             } finally {
                 recoveringHtmlWidgetIDs.remove(widgetID)
@@ -7414,7 +7397,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
-    private fun patchRenderedHtmlDom(action: DikcizLuaAutomationAction.PatchDom): String {
+    private fun patchRenderedHtmlDom(action: DikcizAutomationAction.PatchDom): String {
         if (Looper.myLooper() == mainHandler.looper) {
             return DikcizHtmlDomPatchOutcome.OperationFailed
         }
@@ -7422,7 +7405,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         var outcome = DikcizHtmlDomPatchOutcome.TargetNotRendered
         if (!mainHandler.post {
                 val configuration = homeConfiguration
-                val target = configuration?.scriptWidgetTarget(action.widgetAddress)
+                val target = configuration?.widgetTarget(action.widgetAddress)
                 if (isFinishing || configuration == null || target == null ||
                     configuration.selectedPageID != target.pageID
                 ) {
@@ -7561,170 +7544,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .flatMap { child -> child.descendantViews() }
     }
 
-    private fun addScriptDashboardWidgetContent(
-        container: LinearLayout,
-        widget: ScriptDashboardHomeWidget,
-        style: DikcizStyle,
-    ) {
-        // No widget title chrome by default; script names below
-        // are content.
-        val configuration = homeConfiguration ?: return
-        if (configuration.scripts.isEmpty()) {
-            container.addView(createScriptDashboardTextView(
-                getString(R.string.dikciz_script_dashboard_empty),
-                style,
-            ))
-            return
-        }
-        configuration.scripts.forEach { script ->
-            container.addView(
-                createScriptDashboardEntry(
-                    widgetID = widget.id,
-                    script = script,
-                    limits = configuration.limits,
-                    style = style,
-                ),
-            )
-        }
-    }
 
-    private fun createScriptDashboardEntry(
-        widgetID: String,
-        script: DikcizLuaScript,
-        limits: DikcizLimits,
-        style: DikcizStyle,
-    ): LinearLayout {
-        val runStatus = homeConfigStore.readLuaScriptRunStatus(script.id, limits)
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(createWidgetTitle(script.title, style))
-            addView(
-                createScriptDashboardTextView(
-                    getString(R.string.dikciz_script_dashboard_status, runStatus.status),
-                    style,
-                ).also { view ->
-                    view.tag = ScriptDashboardRunStatusTextTag(
-                        script.id,
-                        ScriptDashboardRunStatusField.Status,
-                    )
-                },
-            )
-            addView(
-                createScriptDashboardTextView(
-                    getString(
-                        R.string.dikciz_script_dashboard_last_run,
-                        runStatus.lastRunAt ?: getString(R.string.dikciz_script_dashboard_never_run),
-                    ),
-                    style,
-                ).also { view ->
-                    view.tag = ScriptDashboardRunStatusTextTag(
-                        script.id,
-                        ScriptDashboardRunStatusField.LastRun,
-                    )
-                },
-            )
-            addView(LinearLayout(this@DikcizHomeActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                addView(createScriptDashboardButton(
-                    R.string.dikciz_script_dashboard_logs,
-                    isEnabled = true,
-                    semanticID = scriptDashboardActionSemanticID(
-                        widgetID,
-                        script.id,
-                        SEMANTIC_SCRIPT_ACTION_LOGS,
-                    ),
-                ) {
-                    showScriptLogViewer(script.id)
-                })
-                addView(createScriptDashboardButton(
-                    if (script.enabled) {
-                        R.string.dikciz_script_dashboard_disable
-                    } else {
-                        R.string.dikciz_script_dashboard_enable
-                    },
-                    isEnabled = !isSafeMode,
-                    semanticID = scriptDashboardActionSemanticID(
-                        widgetID,
-                        script.id,
-                        SEMANTIC_SCRIPT_ACTION_TOGGLE_ENABLED,
-                    ),
-                ) {
-                    setLuaScriptEnabled(script.id, !script.enabled)
-                })
-                addView(createScriptDashboardButton(
-                    R.string.dikciz_script_edit,
-                    isEnabled = !isSafeMode,
-                    semanticID = scriptDashboardActionSemanticID(
-                        widgetID,
-                        script.id,
-                        SEMANTIC_SCRIPT_ACTION_EDIT,
-                    ),
-                ) {
-                    showLuaScriptEditor(script)
-                })
-            })
-        }
-    }
 
-    private fun refreshRenderedScriptDashboardStatuses(configuration: HomeConfiguration) {
-        val scriptsByID = configuration.scripts.associateBy(DikcizLuaScript::id)
-        widgetContainer.descendantViews().forEach { view ->
-            val tag = view.tag as? ScriptDashboardRunStatusTextTag ?: return@forEach
-            val script = scriptsByID[tag.scriptID] ?: return@forEach
-            val status = homeConfigStore.readLuaScriptRunStatus(script.id, configuration.limits)
-            val textView = view as? TextView ?: return@forEach
-            textView.text = when (tag.field) {
-                ScriptDashboardRunStatusField.Status -> {
-                    getString(R.string.dikciz_script_dashboard_status, status.status)
-                }
 
-                ScriptDashboardRunStatusField.LastRun -> {
-                    getString(
-                        R.string.dikciz_script_dashboard_last_run,
-                        status.lastRunAt ?: getString(R.string.dikciz_script_dashboard_never_run),
-                    )
-                }
-            }
-        }
-    }
 
-    private fun createScriptDashboardButton(
-        labelResource: Int,
-        isEnabled: Boolean,
-        semanticID: String,
-        onClick: () -> Unit,
-    ): Button {
-        return Button(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                NO_LAYOUT_SIZE,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                FULL_LAYOUT_WEIGHT,
-            )
-            contentDescription = getString(labelResource)
-            isAllCaps = false
-            this.isEnabled = isEnabled
-            text = contentDescription
-            setOnClickListener { onClick() }
-            registerAutomationView(semanticID, this)
-        }
-    }
 
-    private fun setLuaScriptEnabled(scriptID: String, isEnabled: Boolean) {
-        updateConfiguration { configuration ->
-            configuration.copy(scripts = configuration.scripts.map { script ->
-                if (script.id == scriptID) script.copy(enabled = isEnabled) else script
-            })
-        }
-    }
-
-    private fun createScriptDashboardTextView(text: String, style: DikcizStyle): TextView {
-        return TextView(this).apply {
-            this.text = text
-            setTextColor(getColor(R.color.dikciz_foreground))
-            textSize = SCRIPT_DASHBOARD_TEXT_SIZE_SP
-            dikcizStyleRenderer.applyTextStyle(this, style)
-        }
-    }
 
     private fun addAppWidgetContent(
         container: LinearLayout,
@@ -9315,11 +9139,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             -> automationSnapshot()
 
             DikcizAutomationControlPlane.TYPE_CONFIG_GET -> automationConfigurationDocument()
-            DikcizAutomationControlPlane.TYPE_SCRIPT_LOGS -> automationScriptLogs()
             DikcizAutomationControlPlane.TYPE_AUTOMATION_STATUS -> {
                 DikcizAutomationStatus.document(applicationContext)
             }
-            DikcizAutomationControlPlane.TYPE_AUTOMATION_TRIGGER -> triggerAutomationScript(command)
             DikcizAutomationControlPlane.TYPE_AUTOMATION_DISPATCH -> dispatchAutomationActions(command)
             DikcizAutomationControlPlane.TYPE_CONTROL_STATUS -> DikcizControlStatus.document(
                 isSafeMode,
@@ -9647,7 +9469,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun automationWidget(command: DikcizAutomationCommand): JSONObject {
         val configuration = loadAutomationConfiguration()
         val address = command.request.getString(DikcizAutomationControlPlane.KEY_WIDGET_ADDRESS)
-        val target = configuration.scriptWidgetTarget(address) ?: throw automationFailure(MESSAGE_WIDGET_NOT_FOUND)
+        val target = configuration.widgetTarget(address) ?: throw automationFailure(MESSAGE_WIDGET_NOT_FOUND)
         val page = configuration.pages.first { candidate -> candidate.id == target.pageID }
         val widget = page.widgets.first { candidate -> candidate.id == target.widgetID }
         return enrichedWidgetDocument(page, widget).also { document ->
@@ -9752,7 +9574,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .put(DikcizAutomationControlPlane.KEY_ACTION, action)
             .put(DikcizAutomationControlPlane.KEY_PAGE_ID, page.id)
             .put(DikcizAutomationControlPlane.KEY_TITLE, page.title)
-            .put("address", page.scriptPageAddress())
+            .put("address", page.pageAddress())
             .put(
                 "position",
                 JSONObject()
@@ -9944,7 +9766,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 ?: throw launcherFailure("page_not_found", "Page does not exist")
         fun widgetTarget(): Pair<HomePage, HomeWidget> {
             val address = operation.getString("widgetAddress")
-            val target = configuration.scriptWidgetTarget(address)
+            val target = configuration.widgetTarget(address)
                 ?: throw launcherFailure(
                     "widget_not_found", "Widget address does not exist",
                 )
@@ -10149,7 +9971,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         is AppHomeWidget -> built.copy(id = uniqueId)
                         is AppGroupHomeWidget -> built.copy(id = uniqueId)
                         is ProviderHomeWidget -> built.copy(id = uniqueId)
-                        is ScriptDashboardHomeWidget -> built.copy(id = uniqueId)
                         is SuggestionsHomeWidget -> built.copy(id = uniqueId)
                         is CategoriesHomeWidget -> built.copy(id = uniqueId)
                     }
@@ -10551,7 +10372,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     DikcizAutomationControlPlane.KEY_SHOW_TITLE,
                     widget.showTitle,
                 )
-            is ScriptDashboardHomeWidget -> Unit
             is SuggestionsHomeWidget -> document
                 .put(
                     DikcizAutomationControlPlane.KEY_SHOW_WHY_LABELS,
@@ -10592,7 +10412,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val action = request.getString(DikcizAutomationControlPlane.KEY_ACTION)
         val configuration = homeConfiguration ?: throw automationFailure(MESSAGE_CONFIGURATION_UNAVAILABLE)
         val address = request.getString(DikcizAutomationControlPlane.KEY_WIDGET_ADDRESS)
-        val target = configuration.scriptWidgetTarget(address)
+        val target = configuration.widgetTarget(address)
             ?: throw launcherFailure("widget_not_found", "Widget address does not exist")
         return when (action) {
             DikcizAutomationControlPlane.ACTION_DELETE -> {
@@ -10682,7 +10502,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun patchAutomationWidget(
         request: JSONObject,
-        target: DikcizScriptWidgetTarget,
+        target: DikcizWidgetTarget,
         action: String,
     ): JSONObject {
         val patchFields = listOf(
@@ -10900,14 +10720,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENTS)) rejectField("components", "provider")
                 widget.copy(title = title, enabled = enabled, locked = locked, style = style)
             }
-            is ScriptDashboardHomeWidget -> {
-                if (request.has(DikcizAutomationControlPlane.KEY_SHOW_TITLE)) rejectField("showTitle", "scriptDashboard")
-                rejectSuggestionsFields("scriptDashboard")
-                if (request.has(DikcizAutomationControlPlane.KEY_COMPONENT)) rejectField("component", "scriptDashboard")
-                if (request.has(DikcizAutomationControlPlane.KEY_DISPLAY_STYLE)) rejectField("displayStyle", "scriptDashboard")
-                if (request.has(DikcizAutomationControlPlane.KEY_COMPONENTS)) rejectField("components", "scriptDashboard")
-                widget.copy(title = title, enabled = enabled, locked = locked, style = style)
-            }
             is SuggestionsHomeWidget -> {
                 if (request.has(DikcizAutomationControlPlane.KEY_SHOW_TITLE)) rejectField("showTitle", "suggestions")
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENT)) rejectField("component", "suggestions")
@@ -10978,7 +10790,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
         }
         // Unified options (0.75.0) apply on top of the
-        // type-specific fields; provider/scriptDashboard and
+        // type-specific fields; provider widgets and
         // app columns reject inside applyOptions.
         val optionsPatch = try {
             DikcizWidgetOptionsCodec.parseOptionsPatch(
@@ -11120,7 +10932,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         return JSONObject()
             .put("widgetPackages", widgetPackages)
-            .put("widgetTypes", JSONArray(listOf("html", "appGroup", "scriptDashboard", "suggestions", "categories")))
+            .put("widgetTypes", JSONArray(listOf("html", "appGroup", "suggestions", "categories")))
             .put("themes", themes)
             .put("selectedThemeId", configuration.selectedThemeID ?: JSONObject.NULL)
             .put("themeState", configuration.themeState(catalog).persistedValue)
@@ -11343,7 +11155,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             DikcizAutomationControlPlane.ACTION_RECONFIGURE -> {
                 val address = request.getString(DikcizAutomationControlPlane.KEY_WIDGET_ADDRESS)
-                val target = configuration.scriptWidgetTarget(address)
+                val target = configuration.widgetTarget(address)
                     ?: throw launcherFailure("widget_not_found", "Widget address does not exist")
                 val page = configuration.pages.first { it.id == target.pageID }
                 val widget = page.widgets.first { it.id == target.widgetID } as? ProviderHomeWidget
@@ -11410,7 +11222,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .put("valid", true)
             .put("pageCount", configuration.pages.size)
             .put("widgetCount", configuration.pages.sumOf { page -> page.widgets.size })
-            .put("scriptCount", configuration.scripts.size)
             .put("homePageId", configuration.homePageID)
             .put("selectedPageId", configuration.selectedPageID)
             .put("selectedThemeId", configuration.selectedThemeID ?: JSONObject.NULL)
@@ -11919,26 +11730,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun requireHiddenAuthority(command: DikcizAutomationCommand) =
         DikcizActorPipeline.requireHiddenAuthority(command.actor)
 
-    private fun requireScriptUsageGrant(command: DikcizAutomationCommand) {
-        // G1 dedicated bucket: explain/analytics/frecency-sort need
-        // commandFrecencyRead for scripts. The includeHidden cells
-        // ride commandFrecency so a script can name hidden apps;
-        // the breakdown itself still needs the read bucket, or
-        // commandFrecency alone would widen to behaviour data, and
-        // pre-existing commandDataRead.usage scripts gain nothing.
-        val actor = command.actor?.effective ?: return
-        if (actor.kind in setOf(DikcizActorKind.Script, DikcizActorKind.Rule) &&
-            "commandFrecencyRead" !in actor.scriptGrants
-        ) {
-            throw DikcizAutomationRequestException(
-                DikcizActorPipeline.ERROR_DENIED,
-                "usage breakdown requires commandFrecencyRead",
-            )
-        }
-    }
 
     private fun frecencyExplainAutomation(command: DikcizAutomationCommand): JSONObject {
-        requireScriptUsageGrant(command)
         val includeHidden = command.request.optBoolean(
             DikcizAutomationControlPlane.KEY_INCLUDE_HIDDEN,
         )
@@ -12116,7 +11909,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun usageAnalyticsAutomation(command: DikcizAutomationCommand): JSONObject {
-        requireScriptUsageGrant(command)
         val includeHidden = command.request.optBoolean(
             DikcizAutomationControlPlane.KEY_INCLUDE_HIDDEN,
         )
@@ -12369,10 +12161,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             appearanceGetAutomation(command)
         DikcizSettingsCommands.TYPE_APPEARANCE_SET ->
             appearanceSetAutomation(command)
-        DikcizSettingsCommands.TYPE_SCRIPT_MANAGE ->
-            scriptManageAutomation(command)
-        DikcizSettingsCommands.TYPE_SCRIPT_AUTHORITY ->
-            scriptAuthorityAutomation(command)
         DikcizSettingsCommands.TYPE_PORTS_GET -> controlPortsDocument()
         DikcizSettingsCommands.TYPE_PORTS_SET -> {
             requireSettingsOwner(command, "controlPortsSet")
@@ -12577,237 +12365,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .put("configRevision", t4Revision(updated))
     }
 
-    private fun scriptManageAutomation(
-        command: DikcizAutomationCommand,
-    ): JSONObject {
-        val action = command.request.optString("action")
-        val id = command.request.optString("id")
-        if (id.isBlank()) throw automationFailure("id is required")
-        val record = command.request.optJSONObject("record")
-        val source = if (command.request.has("source")) {
-            command.request.optString("source")
-        } else {
-            null
-        }
-        fun validateSource(language: DikcizScriptLanguage, text: String) {
-            val error = when (language) {
-                DikcizScriptLanguage.Lua ->
-                    DikcizLuaRuntime().validateSyntax(id, text)
-                DikcizScriptLanguage.JavaScript ->
-                    DikcizJavaScriptRuntime.validateSyntax(id, text)
-            }
-            if (error != null) {
-                throw automationFailure("script source is invalid: $error")
-            }
-        }
-        val (_, updated) = t4Mutate(command, "scriptManage:$action") {
-            configuration ->
-            val existing = configuration.scripts.firstOrNull { it.id == id }
-            when (action) {
-                "create" -> {
-                    if (existing != null) {
-                        throw automationFailure("script already exists")
-                    }
-                    val language = scriptLanguage(record)
-                    val text = source.orEmpty()
-                    validateSource(language, text)
-                    configuration.copy(
-                        scripts = configuration.scripts + DikcizLuaScript(
-                            id = id,
-                            title = record?.optString("title")
-                                ?.takeIf { it.isNotBlank() } ?: id,
-                            enabled = record?.optBoolean("enabled") ?: false,
-                            source = text,
-                            apiVersion = record?.optInt(
-                                "apiVersion",
-                                DikcizLuaScriptApi.CURRENT_VERSION,
-                            ) ?: DikcizLuaScriptApi.CURRENT_VERSION,
-                            language = language,
-                        ),
-                    )
-                }
-                "update" -> {
-                    val current = existing
-                        ?: throw automationFailure("script not found")
-                    if (record != null) {
-                        DikcizSettingsCommands.requireOnlyKeys(
-                            record,
-                            setOf("title", "enabled", "language", "apiVersion"),
-                            "script record",
-                        )
-                    }
-                    val language = if (record?.has("language") == true) {
-                        scriptLanguage(record)
-                    } else {
-                        current.language
-                    }
-                    val text = source ?: current.source
-                    if (source != null || language != current.language) {
-                        validateSource(language, text)
-                    }
-                    configuration.copy(
-                        scripts = configuration.scripts.map { script ->
-                            if (script.id != id) {
-                                script
-                            } else {
-                                script.copy(
-                                    title = record?.optString("title")
-                                        ?.takeIf { it.isNotBlank() }
-                                        ?: script.title,
-                                    enabled = if (
-                                        record?.has("enabled") == true
-                                    ) {
-                                        record.optBoolean("enabled")
-                                    } else {
-                                        script.enabled
-                                    },
-                                    source = text,
-                                    apiVersion = record?.optInt(
-                                        "apiVersion", script.apiVersion,
-                                    ) ?: script.apiVersion,
-                                    language = language,
-                                )
-                            }
-                        },
-                    )
-                }
-                "delete" -> {
-                    if (existing == null) {
-                        throw automationFailure("script not found")
-                    }
-                    if (configuration.automation.scripts.any {
-                            it.scriptID == id
-                        }
-                    ) {
-                        throw automationFailure(
-                            "script has automation subscriptions; " +
-                                "delete them with frecency_script_authority first",
-                        )
-                    }
-                    configuration.copy(
-                        scripts = configuration.scripts.filter { it.id != id },
-                    )
-                }
-                "enable" -> {
-                    if (existing == null) {
-                        throw automationFailure("script not found")
-                    }
-                    if (!command.request.has("enabled")) {
-                        throw automationFailure("enabled is required")
-                    }
-                    configuration.copy(
-                        scripts = configuration.scripts.map { script ->
-                            if (script.id == id) {
-                                script.copy(
-                                    enabled = command.request
-                                        .optBoolean("enabled"),
-                                )
-                            } else {
-                                script
-                            }
-                        },
-                    )
-                }
-                "setSource" -> {
-                    val current = existing
-                        ?: throw automationFailure("script not found")
-                    val text = source
-                        ?: throw automationFailure("source is required")
-                    validateSource(current.language, text)
-                    configuration.copy(
-                        scripts = configuration.scripts.map { script ->
-                            if (script.id == id) {
-                                script.copy(source = text)
-                            } else {
-                                script
-                            }
-                        },
-                    )
-                }
-                else -> throw automationFailure("action is invalid")
-            }
-        }
-        val script = updated.scripts.firstOrNull { it.id == id }
-        return JSONObject()
-            .put("action", action)
-            .put("id", id)
-            .put("exists", script != null)
-            .put("enabled", script?.enabled ?: JSONObject.NULL)
-            .put("configRevision", t4Revision(updated))
-    }
 
-    private fun scriptLanguage(record: JSONObject?): DikcizScriptLanguage {
-        val value = record?.optString("language").orEmpty()
-        if (value.isBlank()) return DikcizScriptLanguage.Lua
-        return DikcizScriptLanguage.entries.firstOrNull {
-            it.persistedValue == value
-        } ?: throw automationFailure("script language is invalid")
-    }
 
-    private fun scriptAuthorityAutomation(
-        command: DikcizAutomationCommand,
-    ): JSONObject {
-        requireSettingsOwner(command, "scriptAuthorityManage")
-        val action = command.request.optString("action")
-        val id = command.request.optString("id")
-        if (id.isBlank()) throw automationFailure("id is required")
-        val (_, updated) = t4Mutate(command, "scriptAuthority:$action") {
-            configuration ->
-            val automation = configuration.automation
-            val next = when (action) {
-                "policyUpsert" -> {
-                    val policy = DikcizSettingsCommands.parsePolicy(
-                        command.request.optJSONObject("policy")
-                            ?: throw automationFailure("policy is required"),
-                    )
-                    if (policy.id != id) {
-                        throw automationFailure("policy.id must match id")
-                    }
-                    automation.copy(
-                        policies = automation.policies
-                            .filter { it.id != id } + policy,
-                    )
-                }
-                "policyDelete" -> {
-                    if (automation.scripts.any { it.policyID == id }) {
-                        throw automationFailure(
-                            "policy is referenced by subscriptions",
-                        )
-                    }
-                    automation.copy(
-                        policies = automation.policies.filter { it.id != id },
-                    )
-                }
-                "subscriptionUpsert" -> {
-                    val subscription = DikcizSettingsCommands
-                        .parseSubscription(
-                            command.request.optJSONObject("subscription")
-                                ?: throw automationFailure(
-                                    "subscription is required",
-                                ),
-                        )
-                    if (subscription.scriptID != id) {
-                        throw automationFailure(
-                            "subscription.scriptId must match id",
-                        )
-                    }
-                    automation.copy(
-                        scripts = automation.scripts
-                            .filter { it.scriptID != id } + subscription,
-                    )
-                }
-                "subscriptionDelete" -> automation.copy(
-                    scripts = automation.scripts.filter { it.scriptID != id },
-                )
-                else -> throw automationFailure("action is invalid")
-            }
-            configuration.copy(automation = next)
-        }
-        return JSONObject()
-            .put("action", action)
-            .put("id", id)
-            .put("configRevision", t4Revision(updated))
-    }
 
     private fun tsnetSetAutomation(
         command: DikcizAutomationCommand,
@@ -13071,11 +12630,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizDiagnosticsCommands.TYPE_LISTENER_STATUS,
             include = true,
         ) { appIconCache.stats() }
-        component(
-            "scriptLogs",
-            DikcizAutomationControlPlane.TYPE_SCRIPT_LOGS,
-            include = command.request.optBoolean("includeScriptLogs", true),
-        ) { automationScriptLogs() }
         bundle.put("omitted", omitted)
         return DikcizDiagnosticsCommands.enforceBundleCap(bundle)
     }
@@ -13088,8 +12642,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 request = JSONObject()
                     .put("includeLogs", true)
                     .put("includeCrash", true)
-                    .put("includeTsnetLogs", true)
-                    .put("includeScriptLogs", true),
+                    .put("includeTsnetLogs", true),
                 actor = DikcizActor.ownerUi("diagnostics-ui"),
             ),
         )
@@ -14008,7 +13561,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     ): JSONObject {
         val configuration = homeConfiguration ?: throw automationFailure(MESSAGE_CONFIGURATION_UNAVAILABLE)
         val address = command.request.getString(DikcizAutomationControlPlane.KEY_WIDGET_ADDRESS)
-        val target = configuration.scriptWidgetTarget(address) ?: throw automationFailure(MESSAGE_WIDGET_NOT_FOUND)
+        val target = configuration.widgetTarget(address) ?: throw automationFailure(MESSAGE_WIDGET_NOT_FOUND)
         val page = configuration.pages.first { candidate -> candidate.id == target.pageID }
         val widget = page.widgets.first { candidate -> candidate.id == target.widgetID }
         val requested = requestedAutomationCell(command)
@@ -14070,7 +13623,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         return when (widgetType) {
             AUTOMATION_WIDGET_TYPE_HTML -> DikcizWidgetSpans.HTML
             DikcizAutomationControlPlane.WIDGET_TYPE_APP_GROUP -> DikcizWidgetSpans.appGroup(nativeGrid())
-            AUTOMATION_WIDGET_TYPE_SCRIPT_DASHBOARD -> DikcizWidgetSpans.SCRIPT_DASHBOARD
             AUTOMATION_WIDGET_TYPE_SUGGESTIONS -> DikcizWidgetSpans.SUGGESTIONS
             AUTOMATION_WIDGET_TYPE_CATEGORIES -> DikcizGridSpan(
                 columnSpan = nativeGrid().columns,
@@ -14116,13 +13668,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 )
             }
 
-            AUTOMATION_WIDGET_TYPE_SCRIPT_DASHBOARD -> ScriptDashboardHomeWidget(
-                id = widgetID,
-                title = title,
-                enabled = true,
-                cell = cell,
-            )
-
             AUTOMATION_WIDGET_TYPE_SUGGESTIONS -> SuggestionsHomeWidget(
                 id = widgetID,
                 title = title,
@@ -14145,8 +13690,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         return when (widgetType) {
             AUTOMATION_WIDGET_TYPE_HTML -> getString(R.string.dikciz_html_widget_default_title)
             DikcizAutomationControlPlane.WIDGET_TYPE_APP_GROUP -> getString(R.string.dikciz_app_group_default_title)
-            AUTOMATION_WIDGET_TYPE_SCRIPT_DASHBOARD ->
-                getString(R.string.dikciz_script_dashboard_widget_title)
             AUTOMATION_WIDGET_TYPE_SUGGESTIONS ->
                 getString(R.string.dikciz_suggestions_title)
             AUTOMATION_WIDGET_TYPE_CATEGORIES ->
@@ -14169,7 +13712,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun requestHtmlWidgetRendererCrash(command: DikcizAutomationCommand): JSONObject {
         val configuration = homeConfiguration ?: throw automationFailure(MESSAGE_CONFIGURATION_UNAVAILABLE)
         val address = command.request.getString(DikcizAutomationControlPlane.KEY_WIDGET_ADDRESS)
-        val target = configuration.scriptWidgetTarget(address) ?: throw automationFailure(MESSAGE_WIDGET_NOT_FOUND)
+        val target = configuration.widgetTarget(address) ?: throw automationFailure(MESSAGE_WIDGET_NOT_FOUND)
         if (configuration.selectedPageID != target.pageID) {
             return htmlWidgetRendererCrashResult(address, DikcizHtmlDomPatchOutcome.TargetNotRendered)
         }
@@ -14192,53 +13735,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .put(KEY_OUTCOME, outcome)
     }
 
-    private fun triggerAutomationScript(command: DikcizAutomationCommand): JSONObject {
-        val scriptID = command.request.getString(DikcizAutomationControlPlane.KEY_SCRIPT_ID)
-        val configuration = homeConfiguration ?: throw automationFailure(MESSAGE_CONFIGURATION_UNAVAILABLE)
-        val script = configuration.scripts.firstOrNull { candidate -> candidate.id == scriptID }
-            ?: throw automationFailure(MESSAGE_MANUAL_TRIGGER_UNAVAILABLE)
-        val automationScript = configuration.automation.scripts.firstOrNull { candidate ->
-            candidate.scriptID == scriptID
-        } ?: throw automationFailure(MESSAGE_MANUAL_TRIGGER_UNAVAILABLE)
-        val hasManualSubscription = automationScript.subscriptions.any { subscription ->
-            subscription.event == DikcizAutomationEventType.Manual
-        }
-        if (!script.enabled || !automationScript.enabled || !hasManualSubscription) {
-            throw automationFailure(MESSAGE_MANUAL_TRIGGER_UNAVAILABLE)
-        }
-        val policy = configuration.automation.policy(automationScript.policyID)
-        if (policy == null || !policy.enabled || DikcizAutomationCapability.ManualTrigger !in policy.capabilities) {
-            throw automationFailure(MESSAGE_MANUAL_TRIGGER_UNAVAILABLE)
-        }
-        DikcizAutomationEventBus.enqueueManualTrigger(applicationContext, scriptID)
-        return JSONObject().put(DikcizAutomationControlPlane.KEY_SCRIPT_ID, scriptID)
-    }
 
-    private fun automationScriptLogs(): JSONObject {
-        val snapshot = dikcizLogger.recentScriptLogSnapshot(DIKCIZ_MAXIMUM_SCRIPT_LOG_RECORDS)
-        val records = JSONArray().apply {
-            snapshot.records.forEach { record ->
-                put(
-                    JSONObject()
-                        .put(KEY_SCRIPT_LOG_TIMESTAMP, record.timestamp)
-                        .put(KEY_SCRIPT_LOG_LEVEL, record.level)
-                        .put(KEY_SCRIPT_LOG_EVENT, record.event)
-                        .put(KEY_SCRIPT_LOG_SCRIPT_ID, record.scriptID)
-                        .put(KEY_SCRIPT_LOG_SCRIPT_KIND, record.scriptKind ?: JSONObject.NULL)
-                        .put(KEY_SCRIPT_LOG_POLICY_ID, record.policyID ?: JSONObject.NULL)
-                        .put(KEY_SCRIPT_LOG_EVENT_TYPE, record.eventType ?: JSONObject.NULL)
-                        .put(KEY_SCRIPT_LOG_ACTION_TYPE, record.actionType ?: JSONObject.NULL)
-                        .put(KEY_SCRIPT_LOG_COMPONENT_PACKAGE, record.componentPackage ?: JSONObject.NULL)
-                        .put(KEY_SCRIPT_LOG_OUTCOME, record.outcome ?: JSONObject.NULL)
-                        .put(KEY_SCRIPT_LOG_REASON, record.reason ?: JSONObject.NULL)
-                        .put(KEY_SCRIPT_LOG_DIAGNOSTIC, record.diagnostic ?: JSONObject.NULL),
-                )
-            }
-        }
-        return JSONObject()
-            .put(KEY_SCRIPT_LOG_RECORDS, records)
-            .put(KEY_SCRIPT_LOGS_TRUNCATED, snapshot.isTruncated)
-    }
 
     private fun findAutomationView(command: DikcizAutomationCommand): JSONObject {
         val semanticID = command.request.getString(DikcizAutomationControlPlane.KEY_SEMANTIC_ID)
@@ -14348,7 +13845,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
 
             is ProviderHomeWidget,
-            is ScriptDashboardHomeWidget,
             is SuggestionsHomeWidget,
             is CategoriesHomeWidget,
             -> false
@@ -14800,7 +14296,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizAutomationControlPlane.KEY_INCLUDE_HIDDEN,
         )
         if (includeHidden) requireHiddenAuthority(command)
-        if (sort == "frecency") requireScriptUsageGrant(command)
         val frecency = homeConfiguration?.frecency ?: DikcizFrecencyConfiguration()
         // Hidden apps leave the catalogue for every actor (widgets and
         // custom apps included) unless includeHidden was authorized.
@@ -14815,8 +14310,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         // DATA_READ.usage (foreground time) is not widget/custom access and
         // is separate from appInventory: actors that could not run the
-        // sort=foreground cell (widgets, custom apps, appInventory-only
-        // scripts) get null foregroundMilliseconds here too, not the values
+        // sort=foreground cell (widgets, custom apps) get null
+        // foregroundMilliseconds here too, not the values
         // embedded in a label-sorted catalogue.
         val usageAllowed = command.actor?.let { actor ->
             DikcizActorPipeline.allowsCommand(
@@ -15408,11 +14903,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .forEach(automationViews::remove)
     }
 
-    private fun clearLuaScriptAutomationViews() {
-        automationViews.keys
-            .filter { semanticID -> semanticID.startsWith(SEMANTIC_LUA_SCRIPT_PREFIX) }
-            .forEach(automationViews::remove)
-    }
 
     private fun commandSheetSearchSemanticID(): String =
         "$SEMANTIC_COMMAND_PREFIX$SEMANTIC_COMMAND_SEARCH"
@@ -15548,13 +15038,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
-    private fun scriptDashboardActionSemanticID(
-        widgetID: String,
-        scriptID: String,
-        action: String,
-    ): String = "${widgetSemanticID(widgetID)}$SEMANTIC_WIDGET_ACTION_SEPARATOR" +
-        "$SEMANTIC_ACTION_SCRIPT$SEMANTIC_WIDGET_ACTION_SEPARATOR$scriptID" +
-        "$SEMANTIC_WIDGET_ACTION_SEPARATOR$action"
 
     private fun appSemanticID(widgetID: String): String =
         "${widgetSemanticID(widgetID)}$SEMANTIC_WIDGET_ACTION_SEPARATOR$SEMANTIC_ACTION_APP"
@@ -15663,10 +15146,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun themeSemanticID(themeID: String): String = "$SEMANTIC_THEME_PREFIX$themeID"
 
-    private fun luaScriptSemanticID(scriptID: String): String = "$SEMANTIC_LUA_SCRIPT_PREFIX$scriptID"
 
-    private fun luaScriptArchiveSemanticID(archive: File): String =
-        "$SEMANTIC_LUA_SCRIPT_ARCHIVE_PREFIX${archive.name}"
 
     private fun setWidgetMoveGestureZoneInteractive(widgetID: String, isInteractive: Boolean) {
         automationViews[moveHandleSemanticID(widgetID)]?.apply {
@@ -15870,7 +15350,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
         }
         dialog = DikcizDialogs.builder(this)
-            .setTitle(getString(R.string.dikciz_page_menu_title, page.title, page.scriptPageAddress()))
+            .setTitle(getString(R.string.dikciz_page_menu_title, page.title, page.pageAddress()))
             .setView(ScrollView(this).apply { addView(actionList) })
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
             .create()
@@ -18756,7 +18236,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizGestureActionKind.SwitchProfile -> "profileSwitch"
             DikcizGestureActionKind.LaunchApp -> "launchApp"
             DikcizGestureActionKind.ToggleDnd -> "dndSet"
-            DikcizGestureActionKind.RunScript -> "automationTrigger"
             DikcizGestureActionKind.ActivateContextMode ->
                 "contextModeActivate"
             else -> null
@@ -18775,7 +18254,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         action.pageId?.let { put("pageId", it) }
                         action.profileId?.let { put("profileId", it) }
                         action.modeId?.let { put("modeId", it) }
-                        action.scriptId?.let { put("scriptId", it) }
                         action.component?.let { put("component", it) }
                     },
                     safeMode = isSafeMode,
@@ -18871,39 +18349,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     else -> "Do Not Disturb unavailable"
                 }
                 Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-            }
-            DikcizGestureActionKind.RunScript -> {
-                val scriptId = action.scriptId ?: return
-                // Revalidated at fire time: enabled, manual
-                // subscription + policy, and activation-pinned.
-                val script = configuration.scripts
-                    .firstOrNull { it.id == scriptId }
-                val automationScript = configuration.automation.scripts
-                    .firstOrNull { it.scriptID == scriptId }
-                val policy = automationScript?.let {
-                    configuration.automation.policy(it.policyID)
-                }
-                val allowed = script?.enabled == true &&
-                    automationScript?.enabled == true &&
-                    automationScript.subscriptions.any {
-                        it.event == DikcizAutomationEventType.Manual
-                    } &&
-                    policy?.enabled == true &&
-                    DikcizAutomationCapability.ManualTrigger in
-                    policy.capabilities &&
-                    DikcizActivationPins.isScriptActive(
-                        applicationContext, configuration, scriptId,
-                    )
-                if (allowed) {
-                    DikcizAutomationEventBus.enqueueManualTrigger(
-                        applicationContext, scriptId,
-                    )
-                } else {
-                    Toast.makeText(
-                        this, "Script unavailable or not activated",
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
             }
             DikcizGestureActionKind.ActivateContextMode -> {
                 // Context modes were removed in 0.53; a legacy
@@ -19111,7 +18556,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             // carries page position through the indicator rails, not through a label.
             addView(
                 createPanelSubtitle(
-                    getString(R.string.dikciz_page_menu_title, page.title, page.scriptPageAddress()),
+                    getString(R.string.dikciz_page_menu_title, page.title, page.pageAddress()),
                 ),
             )
             // Version is a label, not a button: it was a disabled
@@ -19197,7 +18642,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     label = getString(
                         R.string.dikciz_page_search_entry,
                         page.title,
-                        page.scriptPageAddress(),
+                        page.pageAddress(),
                     ),
                     iconResourceID = R.drawable.dikciz_icon_route_page,
                     isDestructive = false,
@@ -19244,7 +18689,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             return true
         }
         return page.title.contains(trimmedQuery, ignoreCase = true) ||
-            page.scriptPageAddress().contains(trimmedQuery, ignoreCase = true)
+            page.pageAddress().contains(trimmedQuery, ignoreCase = true)
     }
 
     private fun pageSearchEntrySemanticID(pageID: String): String =
@@ -20307,7 +19752,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             contentDescription = getString(
                 R.string.dikciz_settings_page_name_for,
                 page.title,
-                page.scriptPageAddress(),
+                page.pageAddress(),
             )
             setText(page.title)
             setSelectAllOnFocus(true)
@@ -20539,20 +19984,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }.also { registerAutomationView(SEMANTIC_SETTINGS_THEMES, it) },
                 panelRouteLayoutParameters(),
             )
-            addView(createSettingsSectionHeading(getString(R.string.dikciz_settings_scripts)))
-            addView(
-                createSettingsNavRow(
-                    title = getString(R.string.dikciz_settings_scripts_button),
-                    contentDescription = getString(
-                        R.string.dikciz_settings_scripts_button,
-                    ),
-                ) {
-                    showLuaScriptManager(
-                        SettingsBack.To(settingsReopen(::showSettingsDialog)),
-                    )
-                }.also { registerAutomationView(SEMANTIC_SETTINGS_SCRIPTS, it) },
-                panelRouteLayoutParameters(),
-            )
             addView(
                 createSettingsNavRow(
                     title = getString(R.string.dikciz_settings_backup),
@@ -20690,7 +20121,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 contentDescription = getString(
                     R.string.dikciz_settings_page_name_for,
                     page.title,
-                    page.scriptPageAddress(),
+                    page.pageAddress(),
                 )
                 hint = getString(R.string.dikciz_settings_page_name)
                 setText(page.title)
@@ -20813,13 +20244,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private fun showAutomationSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
         val configuration = homeConfiguration ?: return
-        val capabilities = configuration.automation.policies
-            .filter(DikcizAutomationPolicy::enabled)
-            .flatMap(DikcizAutomationPolicy::capabilities)
-            .toSet()
-        val actions = configuration.automation.policies
-            .filter(DikcizAutomationPolicy::enabled)
-            .flatMap(DikcizAutomationPolicy::actions)
+        // Grant buttons follow enabled HTML widget subscriptions:
+        // the event types a placed widget actually needs Android
+        // access for (script policies were removed in 0.97.0).
+        val subscribedEvents = configuration.pages
+            .flatMap { it.widgets }
+            .filterIsInstance<HtmlHomeWidget>()
+            .filter { it.enabled }
+            .flatMap { it.eventSubscriptions }
+            .map { it.event }
             .toSet()
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -20886,10 +20319,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     SEMANTIC_SETTINGS_DATA_SURFACE, this,
                 )
             })
-            if (
-                DikcizAutomationCapability.CalendarEventsMetadata in capabilities ||
-                DikcizAutomationCapability.CalendarEventsContent in capabilities
-            ) {
+            if (DikcizAutomationEventType.CalendarEvent in subscribedEvents) {
                 addView(Button(this@DikcizHomeActivity).apply {
                     text = getString(R.string.dikciz_automation_grant_calendar)
                     setOnClickListener {
@@ -20901,7 +20331,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_GRANT_CALENDAR, this)
                 })
             }
-            if (DikcizAutomationCapability.ContactsMetadata in capabilities) {
+            if (DikcizAutomationEventType.ContactsChanged in subscribedEvents) {
                 addView(Button(this@DikcizHomeActivity).apply {
                     text = getString(R.string.dikciz_automation_grant_contacts)
                     setOnClickListener {
@@ -20913,13 +20343,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_GRANT_CONTACTS, this)
                 })
             }
-            if (
-                (
-                    configuration.logging.notifyOnScriptError ||
-                        DikcizAutomationActionCapability.PostNotification in actions
-                    ) &&
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-            ) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 addView(Button(this@DikcizHomeActivity).apply {
                     text = getString(R.string.dikciz_automation_grant_notifications)
                     setOnClickListener {
@@ -20932,8 +20356,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 })
             }
             if (
-                DikcizAutomationCapability.NotificationsMetadata in capabilities ||
-                DikcizAutomationCapability.NotificationsContent in capabilities
+                DikcizAutomationEventType.NotificationPosted in subscribedEvents ||
+                DikcizAutomationEventType.NotificationRemoved in subscribedEvents
             ) {
                 addView(Button(this@DikcizHomeActivity).apply {
                     text = getString(R.string.dikciz_automation_open_listener)
@@ -20941,7 +20365,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_OPEN_NOTIFICATION_LISTENER, this)
                 })
             }
-            if (DikcizAutomationCapability.InterruptionFilterState in capabilities) {
+            if (DikcizAutomationEventType.InterruptionFilter in subscribedEvents) {
                 addView(Button(this@DikcizHomeActivity).apply {
                     text = getString(R.string.dikciz_automation_open_notification_policy_access)
                     setOnClickListener {
@@ -21558,8 +20982,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      * Settings -> Diagnostics section picker (0.96.0): the one
      * entry for every developer/diagnostic surface — health
      * overview (tsnet/MCP status, logs, shareable bundle),
-     * automation debugger, command activity, resources, script
-     * logs and logging configuration. These used to be scattered
+     * automation debugger, command activity, resources and
+     * logging configuration. These used to be scattered
      * across the Control panel top, an Activity & resources row
      * and a Logging section. MCP diagnostic tools are unchanged.
      */
@@ -21623,12 +21047,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     ).putExtra("section", "resources"),
                 )
             }, panelRouteLayoutParameters())
-            addView(section(
-                "script-logs",
-                getString(R.string.dikciz_settings_script_logs_button),
-                getString(R.string.dikciz_diagnostics_script_logs_subtitle),
-            ) { showScriptLogViewer(settingsBack = backToPicker) },
-                panelRouteLayoutParameters())
             addView(section(
                 "logging",
                 getString(R.string.dikciz_settings_logging_button),
@@ -21963,86 +21381,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
     }
 
-    private fun showScriptLogViewer(scriptID: String? = null, settingsBack: SettingsBack = SettingsBack.Clear) {
-        val allScriptsSnapshot = dikcizLogger.recentScriptLogSnapshot(DIKCIZ_MAXIMUM_SCRIPT_LOG_RECORDS)
-        val snapshot = if (scriptID == null) {
-            allScriptsSnapshot
-        } else {
-            allScriptsSnapshot.copy(
-                records = allScriptsSnapshot.records.filter { record -> record.scriptID == scriptID },
-            )
-        }
-        val form = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-            if (snapshot.isTruncated) {
-                addView(TextView(this@DikcizHomeActivity).apply {
-                    text = getString(R.string.dikciz_script_logs_truncated)
-                    contentDescription = text
-                })
-            }
-            if (snapshot.records.isEmpty()) {
-                addView(TextView(this@DikcizHomeActivity).apply {
-                    text = getString(R.string.dikciz_script_logs_empty)
-                    contentDescription = text
-                })
-            } else {
-                snapshot.records.forEach { record ->
-                    addView(TextView(this@DikcizHomeActivity).apply {
-                        text = scriptLogRecordText(record)
-                        contentDescription = text
-                        setTextIsSelectable(true)
-                    })
-                }
-            }
-        }
-        val dialog = DikcizDialogs.builder(this)
-            .setTitle(R.string.dikciz_script_logs_title)
-            .setView(ScrollView(this).apply { addView(form) })
-            .setNegativeButton(R.string.dikciz_dialog_close, null)
-            .setPositiveButton(R.string.dikciz_script_logs_refresh) { _, _ -> showScriptLogViewer(scriptID, SettingsBack.Keep) }
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.let { refreshButton ->
-                registerAutomationView(SEMANTIC_SETTINGS_SCRIPT_LOGS_REFRESH, refreshButton)
-            }
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.let { closeButton ->
-                registerAutomationView(SEMANTIC_SETTINGS_SCRIPT_LOGS_CLOSE, closeButton)
-            }
-            publishAutomationUIRendered()
-        }
-        dikcizLogger.info(
-            EVENT_SCRIPT_LOG_VIEWER_OPENED,
-            buildMap {
-                put(FIELD_SCRIPT_LOG_RECORD_COUNT, snapshot.records.size)
-                scriptID?.let { value -> put(FIELD_SCRIPT_ID, value) }
-            },
-        )
-        showActiveDialog(dialog, settingsBack = settingsBack) {
-            if (activeDialog !== dialog) {
-                return@showActiveDialog
-            }
-            automationViews.remove(SEMANTIC_SETTINGS_SCRIPT_LOGS_REFRESH)
-            automationViews.remove(SEMANTIC_SETTINGS_SCRIPT_LOGS_CLOSE)
-            publishAutomationUIRendered()
-        }
-    }
 
-    private fun scriptLogRecordText(record: DikcizScriptLogRecord): String {
-        return buildList {
-            add(record.timestamp)
-            add("${record.level}: ${record.event}")
-            add("$SCRIPT_LOG_FIELD_SCRIPT_ID=${record.scriptID}")
-            record.scriptKind?.let { scriptKind -> add("$SCRIPT_LOG_FIELD_SCRIPT_KIND=$scriptKind") }
-            record.policyID?.let { policyID -> add("$SCRIPT_LOG_FIELD_POLICY_ID=$policyID") }
-            record.eventType?.let { eventType -> add("$SCRIPT_LOG_FIELD_EVENT_TYPE=$eventType") }
-            record.actionType?.let { actionType -> add("$SCRIPT_LOG_FIELD_ACTION_TYPE=$actionType") }
-            record.componentPackage?.let { packageName -> add("$KEY_SCRIPT_LOG_COMPONENT_PACKAGE=$packageName") }
-            record.outcome?.let { outcome -> add("$SCRIPT_LOG_FIELD_OUTCOME=$outcome") }
-            record.reason?.let { reason -> add("$SCRIPT_LOG_FIELD_REASON=$reason") }
-            record.diagnostic?.let { diagnostic -> add("$SCRIPT_LOG_FIELD_DIAGNOSTIC=$diagnostic") }
-        }.joinToString(SCRIPT_LOG_RECORD_LINE_SEPARATOR)
-    }
 
     private fun openAutomationSystemSettings(action: String) {
         try {
@@ -22148,541 +21487,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
-    private fun showLuaScriptManager(settingsBack: SettingsBack = SettingsBack.Clear) {
-        val configuration = homeConfiguration ?: return
-        val scriptButtons = mutableMapOf<String, Button>()
-        lateinit var createButton: Button
-        lateinit var createJavaScriptButton: Button
-        lateinit var importButton: Button
-        val form = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-        }
-        if (configuration.scripts.isEmpty()) {
-            form.addView(TextView(this).apply {
-                text = getString(R.string.dikciz_script_none)
-                contentDescription = text
-            })
-        } else {
-            configuration.scripts.forEach { script ->
-                form.addView(Button(this).apply {
-                    text = getString(R.string.dikciz_script_manager_entry, script.title, script.id)
-                    contentDescription = text
-                    gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                    isAllCaps = false
-                    setOnClickListener { showLuaScriptEditor(script) }
-                    scriptButtons[script.id] = this
-                })
-            }
-        }
-        form.addView(Button(this).apply {
-            text = getString(R.string.dikciz_script_import)
-            contentDescription = text
-            isAllCaps = false
-            setOnClickListener { showLuaScriptImportPicker() }
-            importButton = this
-        })
-        form.addView(Button(this).apply {
-            text = getString(R.string.dikciz_script_create)
-            contentDescription = text
-            isAllCaps = false
-            setOnClickListener { showLuaScriptEditor(null) }
-            createButton = this
-        })
-        form.addView(Button(this).apply {
-            text = getString(R.string.dikciz_script_create_javascript)
-            contentDescription = text
-            isAllCaps = false
-            setOnClickListener { showLuaScriptEditor(null, DikcizScriptLanguage.JavaScript) }
-            createJavaScriptButton = this
-        })
-        val dialog = DikcizDialogs.builder(this)
-            .setTitle(R.string.dikciz_script_manager_title)
-            .setView(ScrollView(this).apply { addView(form) })
-            .setNegativeButton(R.string.dikciz_dialog_close, null)
-            .create()
-        dialog.setOnShowListener {
-            scriptButtons.forEach { (scriptID, scriptButton) ->
-                registerAutomationView(luaScriptSemanticID(scriptID), scriptButton)
-            }
-            registerAutomationView(SEMANTIC_LUA_SCRIPT_CREATE, createButton)
-            registerAutomationView("script:create:javascript", createJavaScriptButton)
-            registerAutomationView(SEMANTIC_LUA_SCRIPT_IMPORT, importButton)
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.let { closeButton ->
-                registerAutomationView(SEMANTIC_LUA_SCRIPT_CLOSE, closeButton)
-            }
-            publishAutomationUIRendered()
-        }
-        dikcizLogger.info(
-            EVENT_LUA_SCRIPT_MANAGER_OPENED,
-            mapOf(FIELD_SCRIPT_COUNT to configuration.scripts.size),
-        )
-        showActiveDialog(dialog, settingsBack = settingsBack) {
-            if (activeDialog !== dialog) {
-                return@showActiveDialog
-            }
-            clearLuaScriptAutomationViews()
-            publishAutomationUIRendered()
-        }
-    }
 
-    private fun showLuaScriptImportPicker() {
-        val archives = try {
-            homeConfigStore.availableLuaScriptArchives()
-        } catch (exception: HomeConfigException) {
-            logLuaScriptArchiveFailure(EVENT_LUA_SCRIPT_IMPORT_REJECTED, null, exception)
-            Toast.makeText(this, R.string.dikciz_script_import_failed, Toast.LENGTH_LONG).show()
-            return
-        }
-        if (archives.isEmpty()) {
-            Toast.makeText(
-                this,
-                getString(R.string.dikciz_script_import_none, homeConfigStore.scriptImportDirectory.absolutePath),
-                Toast.LENGTH_LONG,
-            ).show()
-            return
-        }
-        val archiveButtons = mutableMapOf<File, Button>()
-        val form = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-            archives.forEach { archive ->
-                addView(Button(this@DikcizHomeActivity).apply {
-                    text = archive.name
-                    contentDescription = text
-                    gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                    isAllCaps = false
-                    setOnClickListener { showLuaScriptImportConfirmation(archive) }
-                    archiveButtons[archive] = this
-                })
-            }
-        }
-        val dialog = DikcizDialogs.builder(this)
-            .setTitle(R.string.dikciz_script_import_choose)
-            .setView(ScrollView(this).apply { addView(form) })
-            .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-            .create()
-        dialog.setOnShowListener {
-            archiveButtons.forEach { (archive, button) ->
-                registerAutomationView(luaScriptArchiveSemanticID(archive), button)
-            }
-            publishAutomationUIRendered()
-        }
-        showActiveDialog(dialog, settingsBack = SettingsBack.To(settingsReopen(::showLuaScriptManager))) {
-            if (activeDialog !== dialog) {
-                return@showActiveDialog
-            }
-            clearLuaScriptAutomationViews()
-            publishAutomationUIRendered()
-        }
-    }
 
-    private fun showLuaScriptImportConfirmation(archive: File) {
-        val importedScript = try {
-            val configuration = homeConfiguration ?: return
-            homeConfigStore.readLuaScriptArchive(archive, configuration.limits)
-        } catch (exception: HomeConfigException) {
-            logLuaScriptArchiveFailure(EVENT_LUA_SCRIPT_IMPORT_REJECTED, archive, exception)
-            Toast.makeText(this, R.string.dikciz_script_import_failed, Toast.LENGTH_LONG).show()
-            return
-        }
-        val existingScript = homeConfiguration?.scripts?.firstOrNull { script ->
-            script.id.equals(importedScript.id, ignoreCase = true)
-        }
-        val dialog = DikcizDialogs.builder(this)
-            .setTitle(R.string.dikciz_script_import)
-            .setMessage(
-                getString(
-                    if (existingScript == null) {
-                        R.string.dikciz_script_import_message
-                    } else {
-                        R.string.dikciz_script_import_conflict_message
-                    },
-                    importedScript.title,
-                    importedScript.id,
-                ),
-            )
-            .setNegativeButton(
-                if (existingScript == null) {
-                    R.string.dikciz_dialog_cancel
-                } else {
-                    R.string.dikciz_script_import_keep
-                },
-            ) { _, _ ->
-                if (existingScript != null) {
-                    dikcizLogger.info(
-                        EVENT_LUA_SCRIPT_IMPORT_SKIPPED,
-                        mapOf(
-                            FIELD_ARCHIVE_NAME to archive.name,
-                            FIELD_SCRIPT_ID to importedScript.id,
-                        ),
-                    )
-                    if (!popSettingsBack()) activeDialog?.dismiss()
-                }
-            }
-            .setPositiveButton(
-                if (existingScript == null) {
-                    R.string.dikciz_script_import_confirm
-                } else {
-                    R.string.dikciz_script_import_replace
-                },
-            ) { _, _ ->
-                installLuaScriptArchive(importedScript, archive, existingScript != null)
-            }
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.let { importButton ->
-                registerAutomationView(
-                    if (existingScript == null) {
-                        SEMANTIC_LUA_SCRIPT_IMPORT_CONFIRM
-                    } else {
-                        SEMANTIC_LUA_SCRIPT_IMPORT_REPLACE
-                    },
-                    importButton,
-                )
-            }
-            if (existingScript != null) {
-                dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.let { keepButton ->
-                    registerAutomationView(SEMANTIC_LUA_SCRIPT_IMPORT_KEEP, keepButton)
-                }
-            }
-            publishAutomationUIRendered()
-        }
-        // Keep, not another To(manager): the import picker already
-        // pushed the manager, so Back/install pops exactly once.
-        // Replacing an existing script is destructive-role; a
-        // fresh import keeps the primary confirm.
-        showActiveDialog(
-            dialog,
-            settingsBack = SettingsBack.Keep,
-            positiveRole = if (existingScript != null) {
-                DikcizButtonRole.Destructive
-            } else {
-                null
-            },
-        ) {
-            if (activeDialog !== dialog) {
-                return@showActiveDialog
-            }
-            clearLuaScriptAutomationViews()
-            publishAutomationUIRendered()
-        }
-    }
 
-    private fun installLuaScriptArchive(
-        importedScript: DikcizLuaScript,
-        archive: File,
-        shouldReplaceExisting: Boolean,
-    ) {
-        var didInstall = false
-        val didSave = withSettingsBackPreserved { updateConfiguration { configuration ->
-            val existingScript = configuration.scripts.firstOrNull { script ->
-                script.id.equals(importedScript.id, ignoreCase = true)
-            }
-            if (existingScript == null) {
-                didInstall = true
-                return@updateConfiguration configuration.copy(
-                    scripts = configuration.scripts + importedScript,
-                )
-            }
-            if (!shouldReplaceExisting) {
-                return@updateConfiguration configuration
-            }
-            didInstall = true
-            configuration.copy(
-                scripts = configuration.scripts.map { script ->
-                    if (script.id.equals(importedScript.id, ignoreCase = true)) {
-                        importedScript
-                    } else {
-                        script
-                    }
-                },
-            )
-        } }
-        if (!didSave || !didInstall) {
-            if (didSave) {
-                dikcizLogger.warn(
-                    EVENT_LUA_SCRIPT_IMPORT_REJECTED,
-                    mapOf(
-                        FIELD_ARCHIVE_NAME to archive.name,
-                        FIELD_REASON to REASON_SCRIPT_ID_CONFLICT,
-                        FIELD_SCRIPT_ID to importedScript.id,
-                    ),
-                )
-                Toast.makeText(this, R.string.dikciz_script_import_conflict, Toast.LENGTH_LONG).show()
-            }
-            return
-        }
-        dikcizLogger.info(
-            EVENT_LUA_SCRIPT_IMPORTED,
-            mapOf(
-                FIELD_ARCHIVE_NAME to archive.name,
-                FIELD_REPLACED to shouldReplaceExisting,
-                FIELD_SCRIPT_ID to importedScript.id,
-            ),
-        )
-        Toast.makeText(this, R.string.dikciz_script_imported, Toast.LENGTH_LONG).show()
-        if (!popSettingsBack()) showLuaScriptManager()
-    }
 
-    private fun showLuaScriptEditor(
-        script: DikcizLuaScript?,
-        language: DikcizScriptLanguage = script?.language ?: DikcizScriptLanguage.Lua,
-    ) {
-        val titleInput = EditText(this).apply {
-            hint = getString(R.string.dikciz_dialog_title_hint)
-            contentDescription = getString(R.string.dikciz_script_title_input)
-            setText(script?.title.orEmpty())
-            setSelectAllOnFocus(true)
-        }
-        val enabledInput = Switch(this).apply {
-            text = getString(R.string.dikciz_script_enabled)
-            contentDescription = text
-            isChecked = script?.enabled ?: true
-        }
-        val sourceInput = EditText(this).apply {
-            hint = getString(R.string.dikciz_script_source_input)
-            contentDescription = getString(R.string.dikciz_script_source_input)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            minLines = SCRIPT_EDITOR_MINIMUM_LINES
-            setText(script?.source ?: if (language == DikcizScriptLanguage.JavaScript) {
-                "function onEvent(event) {\n    return {status: \"Ready\"};\n}\n"
-            } else DEFAULT_LUA_SCRIPT_SOURCE)
-        }
-        val stateInput = EditText(this).apply {
-            hint = getString(R.string.dikciz_script_state_input)
-            contentDescription = getString(R.string.dikciz_script_state_input)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            minLines = SCRIPT_STATE_EDITOR_MINIMUM_LINES
-            setText(script?.state?.toString(SCRIPT_STATE_JSON_INDENTATION_SPACES) ?: DEFAULT_LUA_SCRIPT_STATE)
-        }
-        val scriptFiles = listOf(sourceInput, stateInput)
-        val filePicker = editorFilePicker(scriptFiles, R.string.dikciz_script_editor_file)
-        val form = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-            addView(titleInput)
-            addView(enabledInput)
-            addView(createWidgetTitle("Language: " + language.persistedValue))
-            addView(filePicker)
-            addView(sourceInput)
-            addView(stateInput)
-        }
-        val exportButton = script?.let { savedScript ->
-            Button(this).apply {
-                text = getString(R.string.dikciz_script_export)
-                contentDescription = text
-                isAllCaps = false
-                setOnClickListener { exportLuaScriptArchive(savedScript) }
-            }.also(form::addView)
-        }
-        val dialog = DikcizDialogs.builder(this)
-            .setTitle(if (script != null) R.string.dikciz_script_edit else if (language == DikcizScriptLanguage.JavaScript) {
-                R.string.dikciz_script_create_javascript
-            } else R.string.dikciz_script_create)
-            .setView(ScrollView(this).apply { addView(form) })
-            .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-            .setPositiveButton(R.string.dikciz_dialog_save, null)
-            .create()
-        if (script != null) {
-            dialog.setButton(
-                AlertDialog.BUTTON_NEUTRAL,
-                getString(R.string.dikciz_script_delete),
-                DialogInterface.OnClickListener { _, _ -> Unit },
-            )
-        }
-        fun registerLuaScriptEditorAutomationViews() {
-            if (script != null) {
-                val deleteButton = dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
-                deleteButton.setOnClickListener {
-                    showLuaScriptDeleteConfirmation(
-                        script,
-                        dialog,
-                        ::registerLuaScriptEditorAutomationViews,
-                    )
-                }
-                registerAutomationView(SEMANTIC_LUA_SCRIPT_DELETE, deleteButton)
-            }
-            registerAutomationView(SEMANTIC_LUA_SCRIPT_TITLE, titleInput)
-            registerAutomationView(SEMANTIC_LUA_SCRIPT_ENABLED, enabledInput)
-            registerAutomationView(SEMANTIC_LUA_SCRIPT_FILE, filePicker)
-            registerAutomationView(SEMANTIC_LUA_SCRIPT_SOURCE, sourceInput)
-            registerAutomationView(SEMANTIC_LUA_SCRIPT_STATE, stateInput)
-            registerAutomationView(SEMANTIC_LUA_SCRIPT_SAVE, dialog.getButton(AlertDialog.BUTTON_POSITIVE))
-            exportButton?.let { button ->
-                registerAutomationView(SEMANTIC_LUA_SCRIPT_EXPORT, button)
-            }
-            registerDialogCloseAutomationView(dialog)
-            publishAutomationUIRendered()
-        }
-        dialog.setOnShowListener {
-            val saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-            saveButton.setOnClickListener {
-                val state = parseLuaScriptEditorState(stateInput)
-                if (state == null) {
-                    revealEditorFile(filePicker, scriptFiles, stateInput)
-                    return@setOnClickListener
-                }
-                val id = script?.id ?: newScriptIDOrShowError(titleInput.text.toString()) ?: return@setOnClickListener
-                val source = sourceInput.text.toString()
-                val limits = homeConfiguration?.limits ?: return@setOnClickListener
-                val syntaxError = try {
-                    homeConfigStore.validateScriptSource(source, id, limits)
-                    when (language) {
-                        DikcizScriptLanguage.Lua -> DikcizLuaRuntime().validateSyntax(id, source)
-                        DikcizScriptLanguage.JavaScript -> DikcizJavaScriptRuntime.validateSyntax(id, source)
-                    }
-                } catch (error: HomeConfigException) {
-                    error.message ?: getString(R.string.dikciz_script_source_invalid)
-                }
-                if (syntaxError != null) {
-                    sourceInput.error = syntaxError
-                    revealEditorFile(filePicker, scriptFiles, sourceInput)
-                    return@setOnClickListener
-                }
-                val updatedScript = DikcizLuaScript(
-                    id = id,
-                    title = titleInput.text.toString(),
-                    enabled = enabledInput.isChecked,
-                    source = source,
-                    state = state,
-                    language = language,
-                )
-                val didSave = withSettingsBackPreserved { updateConfiguration { current ->
-                    if (script == null) {
-                        current.copy(scripts = current.scripts + updatedScript)
-                    } else {
-                        current.copy(
-                            scripts = current.scripts.map { currentScript ->
-                                if (currentScript.id == script.id) updatedScript else currentScript
-                            },
-                        )
-                    }
-                } }
-                if (!didSave) {
-                    return@setOnClickListener
-                }
-                dikcizLogger.info(
-                    if (script == null) EVENT_LUA_SCRIPT_CREATED else EVENT_LUA_SCRIPT_EDITED,
-                    mapOf(FIELD_SCRIPT_ID to updatedScript.id),
-                )
-                if (!popSettingsBack()) dialog.dismiss()
-            }
-            registerLuaScriptEditorAutomationViews()
-        }
-        showActiveDialog(dialog, settingsBack = SettingsBack.To(settingsReopen(::showLuaScriptManager))) {
-            if (activeDialog !== dialog) {
-                return@showActiveDialog
-            }
-            clearLuaScriptAutomationViews()
-            publishAutomationUIRendered()
-        }
-    }
 
-    private fun exportLuaScriptArchive(script: DikcizLuaScript) {
-        val archive = try {
-            val configuration = homeConfiguration ?: return
-            homeConfigStore.exportLuaScriptArchive(script, configuration.limits)
-        } catch (exception: HomeConfigException) {
-            logLuaScriptArchiveFailure(EVENT_LUA_SCRIPT_EXPORT_FAILED, null, exception)
-            Toast.makeText(this, R.string.dikciz_script_export_failed, Toast.LENGTH_LONG).show()
-            return
-        }
-        dikcizLogger.info(
-            EVENT_LUA_SCRIPT_EXPORTED,
-            mapOf(
-                FIELD_ARCHIVE_NAME to archive.name,
-                FIELD_SCRIPT_ID to script.id,
-            ),
-        )
-        Toast.makeText(
-            this,
-            getString(R.string.dikciz_script_exported, archive.absolutePath),
-            Toast.LENGTH_LONG,
-        ).show()
-    }
 
-    private fun logLuaScriptArchiveFailure(
-        event: String,
-        archive: File?,
-        exception: HomeConfigException,
-    ) {
-        dikcizLogger.warn(
-            event,
-            buildMap {
-                archive?.let { file -> put(FIELD_ARCHIVE_NAME, file.name) }
-                put(FIELD_ERROR_CLASS, exception::class.java.simpleName)
-                put(FIELD_ERROR_SUMMARY, exception.message.orEmpty())
-            },
-        )
-    }
 
-    private fun parseLuaScriptEditorState(stateInput: EditText): JSONObject? {
-        return try {
-            JSONObject(stateInput.text.toString())
-        } catch (_: JSONException) {
-            stateInput.error = getString(R.string.dikciz_script_state_invalid)
-            null
-        }
-    }
 
-    private fun showLuaScriptDeleteConfirmation(
-        script: DikcizLuaScript,
-        editorDialog: AlertDialog,
-        restoreEditorAutomationViews: () -> Unit,
-    ) {
-        editorDialog.hide()
-        clearLuaScriptAutomationViews()
-        automationViews.remove(SEMANTIC_DIALOG_CLOSE)
-        var didDelete = false
-        val dialog = DikcizDialogs.builder(this)
-            .setTitle(R.string.dikciz_script_delete)
-            .setMessage(getString(R.string.dikciz_script_delete_message, script.title))
-            .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-            .setPositiveButton(R.string.dikciz_script_delete, null)
-            .create()
-        dialog.setOnShowListener {
-            val confirmButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-            confirmButton.setOnClickListener {
-                if (!withSettingsBackPreserved { updateConfiguration { current ->
-                        current.copy(
-                            scripts = current.scripts.filterNot { currentScript ->
-                                currentScript.id == script.id
-                            },
-                        )
-                    }
-                }) {
-                    return@setOnClickListener
-                }
-                didDelete = true
-                dikcizLogger.info(EVENT_LUA_SCRIPT_DELETED, mapOf(FIELD_SCRIPT_ID to script.id))
-                dialog.dismiss()
-                // Pop before dismissing the editor: popSettingsBack
-                // dismisses the active (editor) dialog with the
-                // stack-clear suppressed. Dismissing the editor
-                // first cleared the whole ancestor stack.
-                if (!popSettingsBack()) {
-                    editorDialog.dismiss()
-                    showLuaScriptManager()
-                }
-            }
-            registerAutomationView(SEMANTIC_LUA_SCRIPT_DELETE_CONFIRM, confirmButton)
-            registerDialogCloseAutomationView(dialog)
-            publishAutomationUIRendered()
-        }
-        dialog.setOnDismissListener {
-            automationViews.remove(SEMANTIC_LUA_SCRIPT_DELETE_CONFIRM)
-            automationViews.remove(SEMANTIC_DIALOG_CLOSE)
-            if (didDelete) {
-                publishAutomationUIRendered()
-                return@setOnDismissListener
-            }
-            editorDialog.show()
-            restoreEditorAutomationViews()
-        }
-        dialog.show()
-        DikcizDialogs.style(dialog, positiveRole = DikcizButtonRole.Destructive)
-    }
 
     private fun themeSelectionDescription(configuration: HomeConfiguration): String {
         val catalog = try {
@@ -23887,7 +22699,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             when (entry) {
                 is NativeWidgetPickerEntry -> when (entry.type) {
                     NativeWidgetType.Html -> addEmptyHtmlWidget(target)
-                    NativeWidgetType.ScriptDashboard -> addScriptDashboardWidget(target)
                     NativeWidgetType.Suggestions -> addSuggestionsWidget(target)
                     NativeWidgetType.Categories -> addCategoriesWidget(target)
                 }
@@ -24532,7 +23343,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     text = getString(
                         R.string.dikciz_widget_reference_label,
                         widget.title,
-                        page.scriptWidgetAddress(widget).persistedValue,
+                        page.widgetAddress(widget).persistedValue,
                         widget.id,
                     )
                     contentDescription = text
@@ -24820,19 +23631,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
-    private fun addScriptDashboardWidget(target: WidgetInsertionTarget) {
-        val title = getString(R.string.dikciz_script_dashboard_widget_title)
-        val widgetID = newWidgetIDOrShowError(title) ?: return
-        val widget = ScriptDashboardHomeWidget(
-            id = widgetID,
-            title = title,
-            enabled = true,
-            cell = requestedCell(DikcizWidgetSpans.SCRIPT_DASHBOARD),
-        )
-        if (insertWidget(target, widget)) {
-            dikcizLogger.info(EVENT_SCRIPT_DASHBOARD_WIDGET_CREATED, mapOf(FIELD_WIDGET_ID to widget.id))
-        }
-    }
 
     private fun styleHtmlWidgetEditorInput(input: EditText, isSourceCode: Boolean) {
         input.background = GradientDrawable().apply {
@@ -25901,8 +24699,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun syncAutomationService(configuration: HomeConfiguration) {
-        // Accessibility demand follows the configuration (script /
-        // HTML subscriptions) and safe mode, and must re-resolve
+        // Accessibility demand follows the configuration (HTML
+        // subscriptions) and safe mode, and must re-resolve
         // even when safe mode stops the automation service below:
         // entering safe mode disarms local-content demand instead
         // of leaving the previous tier armed. Async: demand
@@ -25999,7 +24797,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     /**
      * Record one owner launch into the private event log
-     * (item 1). Remote/script actors never train the model:
+     * (item 1). Remote actors never train the model:
      * only owner UI launches count, and dont-learn packages
      * are refused by the store. Best-effort, never blocks.
      */
@@ -26011,7 +24809,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     ) {
         val actor = DikcizActorContext.current()
         // Only physical owner-UI launches train the model;
-        // remote owner-token/script launches must not poison it.
+        // remote owner-token launches must not poison it.
         if (actor != null &&
             actor.effective.kind != DikcizActorKind.OwnerUi &&
             actor.effective.kind != DikcizActorKind.Gesture
@@ -26351,18 +25149,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         return null
     }
 
-    private fun newScriptIDOrShowError(title: String): String? {
-        val scriptID = newScriptID(title)
-        if (scriptID != null) {
-            return scriptID
-        }
-        dikcizLogger.warn(
-            EVENT_LUA_SCRIPT_ID_GENERATION_REJECTED,
-            mapOf(FIELD_REASON to REASON_SCRIPT_ID_CAPACITY),
-        )
-        Toast.makeText(this, R.string.dikciz_script_id_unavailable, Toast.LENGTH_LONG).show()
-        return null
-    }
 
     private fun newWidgetID(title: String, configuration: HomeConfiguration? = homeConfiguration): String? {
         configuration ?: return null
@@ -26383,23 +25169,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         return null
     }
 
-    private fun newScriptID(title: String): String? {
-        val configuration = homeConfiguration ?: return null
-        val usedIDs = configuration.scripts
-            .mapTo(mutableSetOf()) { script -> script.id.lowercase(Locale.ROOT) }
-        val slug = slugifyWidgetTitle(title)
-        for (suffix in FIRST_WIDGET_ID_SUFFIX..MAXIMUM_WIDGET_ID_SUFFIX) {
-            val candidate = suffixedWidgetID(
-                slug = slug,
-                suffix = suffix,
-                maximumLength = configuration.limits.maxIdentifierCharacters,
-            ) ?: return null
-            if (candidate !in usedIDs) {
-                return candidate
-            }
-        }
-        return null
-    }
 
     private fun slugifyWidgetTitle(title: String): String {
         val normalizedTitle = Normalizer.normalize(title, Normalizer.Form.NFKD)
@@ -26685,18 +25454,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val EVENT_HTML_WIDGET_RENDERER_RECOVERED = "html_widget_renderer_recovered"
         const val EVENT_LAUNCHER_BACKGROUND_RENDERED = "launcher_background_rendered"
         const val EVENT_LAUNCHER_WALLPAPER_FALLBACK = "launcher_wallpaper_fallback"
-        const val EVENT_SCRIPT_DASHBOARD_WIDGET_CREATED = "script_dashboard_widget_created"
-        const val EVENT_SCRIPT_LOG_VIEWER_OPENED = "script_log_viewer_opened"
-        const val EVENT_LUA_SCRIPT_CREATED = "lua_script_created"
-        const val EVENT_LUA_SCRIPT_DELETED = "lua_script_deleted"
-        const val EVENT_LUA_SCRIPT_EDITED = "lua_script_edited"
-        const val EVENT_LUA_SCRIPT_EXPORTED = "lua_script_exported"
-        const val EVENT_LUA_SCRIPT_EXPORT_FAILED = "lua_script_export_failed"
-        const val EVENT_LUA_SCRIPT_ID_GENERATION_REJECTED = "lua_script_id_generation_rejected"
-        const val EVENT_LUA_SCRIPT_IMPORTED = "lua_script_imported"
-        const val EVENT_LUA_SCRIPT_IMPORT_REJECTED = "lua_script_import_rejected"
-        const val EVENT_LUA_SCRIPT_IMPORT_SKIPPED = "lua_script_import_skipped"
-        const val EVENT_LUA_SCRIPT_MANAGER_OPENED = "lua_script_manager_opened"
         const val EVENT_PAGE_INDICATOR_INTERACTION = "page_indicator_interaction"
         const val EVENT_PAGE_CREATED = "page_created"
         const val EVENT_PAGE_CREATION_REJECTED = "page_creation_rejected"
@@ -26829,11 +25586,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val FIELD_RESIZE_HANDLE = "resize_handle"
         const val FIELD_RESIZE_FILL_AXIS = "resize_fill_axis"
         const val FIELD_SCROLL_X = "scroll_x"
-        const val FIELD_SCRIPT_COUNT = "script_count"
-        const val FIELD_SCRIPT_ID = "script_id"
-        const val FIELD_SCRIPT_KIND = "script_kind"
         const val FIELD_TEXT = "text"
-        const val FIELD_SCRIPT_LOG_RECORD_COUNT = "script_log_record_count"
         const val FIELD_SAFE_MODE = "safe_mode"
         const val FIELD_STOPPED_MILLISECONDS = "stopped_ms"
         const val FIELD_START_TO_FRAME_MILLISECONDS = "start_to_frame_ms"
@@ -27045,8 +25798,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val REASON_COMPONENT_TOO_LONG = "component_too_long"
         const val REASON_EMPTY_APP_LABEL = "empty_app_label"
         const val REASON_LAST_PAGE = "last_page"
-        const val REASON_SCRIPT_ID_CONFLICT = "script_id_conflict"
-        const val REASON_SCRIPT_ID_CAPACITY = "script_id_capacity"
         const val REASON_MAXIMUM_PAGE_COUNT = "maximum_page_count"
         const val REASON_PAGE_LOCKED = "page_locked"
         const val REASON_PAGE_NOT_EMPTY = "page_not_empty"
@@ -27080,13 +25831,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val PAGE_CACHE_MAXIMUM_COUNT = 5
         const val PAGE_CACHE_NEIGHBOR_OFFSET = 1
         const val STANDARD_PADDING_DP = 12
-        const val SCRIPT_EDITOR_MINIMUM_LINES = 8
-        const val SCRIPT_STATE_EDITOR_MINIMUM_LINES = 4
-        const val SCRIPT_STATE_JSON_INDENTATION_SPACES = 2
         const val HTML_WIDGET_SOURCE_MINIMUM_LINES = 6
         const val HTML_WIDGET_SOURCE_MAXIMUM_LINES = 12
         const val HTML_WIDGET_STATE_MINIMUM_LINES = 3
-        const val SCRIPT_DASHBOARD_TEXT_SIZE_SP = 16F
         const val WIDGET_CORNER_RADIUS_DP = 12
         const val WIDGET_EDGE_STRIP_DP = 20
         const val WIDGET_BORDER_WIDTH_DP = 1
@@ -27174,20 +25921,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val KEY_RIGHT = "right"
         const val KEY_SCREEN = "screen"
         const val KEY_SCROLL = "scroll"
-        const val KEY_SCRIPT_LOG_DIAGNOSTIC = "diagnostic"
-        const val KEY_SCRIPT_LOG_ACTION_TYPE = "actionType"
-        const val KEY_SCRIPT_LOG_COMPONENT_PACKAGE = "componentPackage"
-        const val KEY_SCRIPT_LOG_EVENT = "event"
-        const val KEY_SCRIPT_LOG_EVENT_TYPE = "eventType"
-        const val KEY_SCRIPT_LOG_LEVEL = "level"
-        const val KEY_SCRIPT_LOG_OUTCOME = "outcome"
-        const val KEY_SCRIPT_LOG_POLICY_ID = "policyId"
-        const val KEY_SCRIPT_LOG_REASON = "reason"
-        const val KEY_SCRIPT_LOG_RECORDS = "records"
-        const val KEY_SCRIPT_LOG_SCRIPT_ID = "scriptId"
-        const val KEY_SCRIPT_LOG_SCRIPT_KIND = "scriptKind"
-        const val KEY_SCRIPT_LOG_TIMESTAMP = "timestamp"
-        const val KEY_SCRIPT_LOGS_TRUNCATED = "truncated"
         const val KEY_SELECTED = "selected"
         const val KEY_SELECTED_PAGE_ID = "selectedPageId"
         const val KEY_SEMANTIC_ID = "semanticId"
@@ -27204,14 +25937,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val MESSAGE_APP_UNAVAILABLE = "app widget target is unavailable"
         const val MESSAGE_APP_WIDGET_REQUIRED = "semantic ID must name an app widget"
         const val AUTOMATION_WIDGET_TYPE_HTML = "html"
-        const val AUTOMATION_WIDGET_TYPE_SCRIPT_DASHBOARD = "scriptDashboard"
         const val AUTOMATION_WIDGET_TYPE_SUGGESTIONS = "suggestions"
         const val AUTOMATION_WIDGET_TYPE_CATEGORIES = "categories"
         const val FIELD_WIDGET_TYPE = "widget_type"
         const val MESSAGE_CONFIGURATION_SAVE_FAILED = "configuration could not be saved"
         const val MESSAGE_GRID_CELL_REQUIRED = "cell is required for this command"
         const val MESSAGE_UNSUPPORTED_WIDGET_TYPE =
-            "widgetType must be html, appGroup, scriptDashboard, suggestions, or categories"
+            "widgetType must be html, appGroup, suggestions, or categories"
         const val MESSAGE_WIDGET_ID_UNAVAILABLE = "a widget id could not be generated"
         const val MESSAGE_WIDGET_INSERTION_FAILED = "the widget could not be inserted"
         const val MESSAGE_CONFIGURATION_UNAVAILABLE = "launcher configuration is unavailable"
@@ -27219,7 +25951,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val MESSAGE_INVALID_APP_COMPONENT = "app widget component is invalid"
         const val MESSAGE_INTENT_REJECTED = "Android rejected the requested intent"
         const val MESSAGE_INTENT_UNAVAILABLE = "Android activity intent is unavailable"
-        const val MESSAGE_MANUAL_TRIGGER_UNAVAILABLE = "script is not enabled for manual triggering"
         const val MESSAGE_PAGE_NOT_FOUND = "page ID was not found"
         const val MESSAGE_SCREEN_UNAVAILABLE = "launcher screen is unavailable"
         const val MESSAGE_SCREENSHOT_TOO_LARGE = "screenshot exceeds its size limit"
@@ -27259,7 +25990,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val SEMANTIC_ACTION_RESIZE = "resize"
         const val SEMANTIC_ACTION_RESIZE_FILL_HEIGHT = "resize-fill-height"
         const val SEMANTIC_ACTION_RESIZE_FILL_WIDTH = "resize-fill-width"
-        const val SEMANTIC_ACTION_SCRIPT = "script"
         const val SEMANTIC_COMMAND_ADD_SHORTCUT = "add-shortcut"
         const val SEMANTIC_COMMAND_APP = "app"
         const val SEMANTIC_COMMAND_ENTRY_PREFIX = "command:entry:"
@@ -27326,7 +26056,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val SEMANTIC_WIDGET_ACTION_SEPARATOR = ":"
         const val SEMANTIC_PROVIDER_PATH_SEPARATOR = "."
         const val SEMANTIC_WIDGET_PREFIX = "widget:"
-        const val SCRIPT_KIND_HTML = "html"
         const val SEMANTIC_SAFE_MODE_EXIT = "safeMode:exit"
 
         private val COMBINING_MARKS_PATTERN = Regex("\\p{M}+")
@@ -27420,13 +26149,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val SEMANTIC_LOGGING_RETENTION_DAYS = "${SEMANTIC_LOGGING_PREFIX}retention-days"
         const val SEMANTIC_LOGGING_SAVE = "${SEMANTIC_LOGGING_PREFIX}save"
         const val SEMANTIC_LOGGING_CANCEL = "${SEMANTIC_LOGGING_PREFIX}cancel"
-        const val SEMANTIC_SETTINGS_SCRIPT_LOGS = "settings:script-logs"
-        const val SEMANTIC_SETTINGS_SCRIPT_LOGS_CLOSE = "settings:script-logs:close"
-        const val SEMANTIC_SCRIPT_ACTION_EDIT = "edit"
-        const val SEMANTIC_SCRIPT_ACTION_LOGS = "logs"
-        const val SEMANTIC_SCRIPT_ACTION_TOGGLE_ENABLED = "toggle-enabled"
-        const val SEMANTIC_SETTINGS_SCRIPT_LOGS_REFRESH = "settings:script-logs:refresh"
-        const val SEMANTIC_SETTINGS_SCRIPTS = "settings:scripts"
         const val SEMANTIC_SETTINGS_THEMES = "settings:themes"
         val AUTOMATION_PERMISSION_REQUEST_CODES = setOf(
             AUTOMATION_BLUETOOTH_PERMISSION_REQUEST_CODE,
@@ -27442,37 +26164,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             BRIDGE_TASKER_PERMISSION_REQUEST_CODE,
         )
         const val SEMANTIC_THEME_PREFIX = "theme:"
-        const val SEMANTIC_LUA_SCRIPT_PREFIX = "lua-script:"
-        const val SEMANTIC_LUA_SCRIPT_ARCHIVE_PREFIX = "lua-script:import-file:"
-        const val SEMANTIC_LUA_SCRIPT_CLOSE = "lua-script:close"
-        const val SEMANTIC_LUA_SCRIPT_CREATE = "lua-script:create"
-        const val SEMANTIC_LUA_SCRIPT_DELETE = "lua-script:delete"
-        const val SEMANTIC_LUA_SCRIPT_DELETE_CONFIRM = "lua-script:delete-confirm"
-        const val SEMANTIC_LUA_SCRIPT_ENABLED = "lua-script:enabled"
-        const val SEMANTIC_LUA_SCRIPT_EXPORT = "lua-script:export"
-        const val SEMANTIC_LUA_SCRIPT_IMPORT = "lua-script:import"
-        const val SEMANTIC_LUA_SCRIPT_IMPORT_CONFIRM = "lua-script:import-confirm"
-        const val SEMANTIC_LUA_SCRIPT_IMPORT_KEEP = "lua-script:import-keep"
-        const val SEMANTIC_LUA_SCRIPT_IMPORT_REPLACE = "lua-script:import-replace"
-        const val SEMANTIC_LUA_SCRIPT_SAVE = "lua-script:save"
-        const val SEMANTIC_LUA_SCRIPT_SOURCE = "lua-script:source"
-        const val SEMANTIC_LUA_SCRIPT_FILE = "lua-script:file"
-        const val SEMANTIC_LUA_SCRIPT_STATE = "lua-script:state"
-        const val SEMANTIC_LUA_SCRIPT_TITLE = "lua-script:title"
         const val VALUE_HOME_SCREEN = "home"
         const val VALUE_CONFIGURATION_ERROR_SCREEN = "configuration_error"
         const val VALUE_STORAGE_ACCESS_SCREEN = "storage_access"
-        const val DEFAULT_LUA_SCRIPT_SOURCE = "function on_event(event)\n  return { status = \"Received \" .. event.type }\nend"
-        const val DEFAULT_LUA_SCRIPT_STATE = "{}"
-        const val SCRIPT_LOG_FIELD_ACTION_TYPE = "action_type"
-        const val SCRIPT_LOG_FIELD_DIAGNOSTIC = "diagnostic"
-        const val SCRIPT_LOG_FIELD_EVENT_TYPE = "event_type"
-        const val SCRIPT_LOG_FIELD_OUTCOME = "outcome"
-        const val SCRIPT_LOG_FIELD_POLICY_ID = "policy_id"
-        const val SCRIPT_LOG_FIELD_REASON = "reason"
-        const val SCRIPT_LOG_FIELD_SCRIPT_ID = "script_id"
-        const val SCRIPT_LOG_FIELD_SCRIPT_KIND = "script_kind"
-        const val SCRIPT_LOG_RECORD_LINE_SEPARATOR = "\n"
         val SAFE_MODE_ACTION_SEMANTIC_IDS = setOf(
             SEMANTIC_SAFE_MODE_EXIT,
             SEMANTIC_SAFE_MODE_RESET,
@@ -27482,7 +26176,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizAutomationControlPlane.TYPE_APP_CATALOGUE,
             DikcizAutomationControlPlane.TYPE_AUTOMATION_DISPATCH,
             DikcizAutomationControlPlane.TYPE_SHELL,
-            DikcizAutomationControlPlane.TYPE_SCRIPT_LOGS,
             DikcizAutomationControlPlane.TYPE_WIDGET_GET,
             DikcizAutomationControlPlane.TYPE_PROVIDER_CATALOGUE,
             DikcizAutomationControlPlane.TYPE_CONFIG_VALIDATE,

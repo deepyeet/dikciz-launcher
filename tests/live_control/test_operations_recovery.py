@@ -1,4 +1,4 @@
-"""Durable replay and real Lua simulation through the shared command target."""
+"""Durable replay and resource controls through the shared command target."""
 
 import uuid
 
@@ -58,35 +58,6 @@ def test_operations_event_replay_survives_process_death(websocket_control):
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)
-def test_operations_visual_rules_simulate_real_lua(websocket_control, protocol):
-    phrase = "Fixture text ]=] with quotes and unicode ☃"
-    rule = {"title": "Fixture visual rule", "event": "custom", "customEventName": "fixture.rule",
-            "minimumIntervalMilliseconds": 60000, "conditionField": "value", "conditionOperator": "gte",
-            "conditionValue": 12, "commands": [{"type": "speechSpeak", "text": phrase}]}
-    preview = native_call(protocol, "automationRulePreview", {"rule": rule, "sample": {"value": 12}})
-    assert preview["simulated"] and preview["matched"]
-    assert preview["commands"] == rule["commands"]
-    assert native_call(protocol, "automationRulePreview", {"rule": rule, "sample": {"value": 11}})["commands"] == []
-    assert native_call(protocol, "automationRulePreview", {"rule": rule, "sample": {}})["commands"] == []
-    saved = native_call(protocol, "automationRuleSave", {"rule": rule})
-    assert saved["rule"]["enabled"] is False
-    document = AUTOMATION.request(websocket_control, "configGet")["config"]
-    script = next(row for row in document["scripts"] if row["id"] == saved["scriptId"])
-    assert script["enabled"] is False and script["source"] == preview["source"]
-    assert any(row["id"] == saved["scriptId"] for row in native_call(protocol, "automationRulesList")["items"])
-    assert native_call(protocol, "automationRuleDelete", {"id": saved["scriptId"]})["deleted"]
-    assert all(row["id"] != saved["scriptId"] for row in native_call(protocol, "automationRulesList")["items"])
-    native_call(protocol, "automationRuleDelete", {"id": saved["scriptId"]}, error="native_record_not_found")
-    native_call(protocol, "automationRuleSave", {"rule": {**rule, "event": "alarm", "alarmIntervalMilliseconds": 1000}}, error="validation_failed")
-    native_call(protocol, "automationRulePreview", {"rule": {**rule, "conditionOperator": "untrusted"}},
-                error="validation_failed")
-    native_call(protocol, "automationRuleSave", {"rule": {**rule, "commands": [{"type": "shell", "command": "true"}]}},
-                error="validation_failed")
-    native_call(protocol, "automationRuleSave", {"rule": {**rule, "commands": [{"type": "torchControl", "action": "on"}]}},
-                error="validation_failed")
-
-
-@pytest.mark.parametrize("protocol", PROTOCOLS)
 def test_operations_resource_controls(websocket_control, protocol):
     config = AUTOMATION.request(websocket_control, "configGet")["config"]
     page = next(page for page in config["launcher"]["home"]["pages"] if any(widget["type"] == "html" for widget in page["widgets"]))
@@ -108,7 +79,7 @@ def test_operations_resource_controls(websocket_control, protocol):
     actual = AUTOMATION.request(websocket_control, "configGet")["config"]
     expected_ids = {widget["id"] for page in actual["launcher"]["home"]["pages"] for widget in page["widgets"] if widget["type"] == "html"}
     assert {widget["id"] for widget in resources["widgets"]} == expected_ids
-    assert {script["id"] for script in resources["scripts"]} == {script["id"] for script in actual["scripts"]}
+    assert "scripts" not in resources
     assert "items" in resources["imageStreams"]
 
 

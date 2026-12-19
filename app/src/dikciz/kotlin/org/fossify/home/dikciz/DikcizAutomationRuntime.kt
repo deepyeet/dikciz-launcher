@@ -22,7 +22,7 @@ internal object DikcizAutomationEventBus {
     }
     private val configurationChangeListeners = ConcurrentHashMap<String, () -> Unit>()
     private val eventListeners = ConcurrentHashMap<String, (DikcizAutomationEvent) -> Unit>()
-    private val htmlDomPatchListeners = ConcurrentHashMap<String, (DikcizLuaAutomationAction.PatchDom) -> String>()
+    private val htmlDomPatchListeners = ConcurrentHashMap<String, (DikcizAutomationAction.PatchDom) -> String>()
     private val remoteEventListeners = ConcurrentHashMap<String, (DikcizAutomationEvent) -> Unit>()
     private val runtimes = ConcurrentHashMap<String, DikcizAutomationRuntime>()
 
@@ -32,38 +32,7 @@ internal object DikcizAutomationEventBus {
         executor.execute { DikcizAutomationDebugger.withParent(parent) { dispatch(applicationContext, event) } }
     }
 
-    fun enqueueManualTrigger(context: Context, scriptID: String) {
-        enqueue(
-            context,
-            DikcizAutomationEvent(
-                type = DikcizAutomationEventType.Manual,
-                source = SOURCE_MANUAL_TRIGGER,
-                timestampMilliseconds = System.currentTimeMillis(),
-                coalescingKey = scriptID,
-                payload = JSONObject(),
-                targetScriptID = scriptID,
-            ),
-        )
-    }
 
-    fun enqueueWidgetChanged(
-        context: Context,
-        widgetAddress: String,
-        checked: Boolean,
-    ) {
-        enqueue(
-            context,
-            DikcizAutomationEvent(
-                type = DikcizAutomationEventType.WidgetChanged,
-                source = SOURCE_WIDGET_CHANGED,
-                timestampMilliseconds = System.currentTimeMillis(),
-                coalescingKey = widgetAddress,
-                payload = JSONObject()
-                    .put(PAYLOAD_WIDGET_ADDRESS, widgetAddress)
-                    .put(FIELD_CHECKED, checked),
-            ),
-        )
-    }
 
     fun enqueueCustomEvent(
         context: Context,
@@ -98,7 +67,7 @@ internal object DikcizAutomationEventBus {
         context: Context,
         actor: DikcizActor,
         sourceWidgetAddress: String,
-        actions: List<DikcizLuaAutomationAction>,
+        actions: List<DikcizAutomationAction>,
     ): List<DikcizAutomationDirectActionResult> {
         return runtime(context.applicationContext).dispatchDirectActions(actor, sourceWidgetAddress, actions)
     }
@@ -137,7 +106,7 @@ internal object DikcizAutomationEventBus {
 
     fun setHtmlDomPatchListener(
         context: Context,
-        listener: ((DikcizLuaAutomationAction.PatchDom) -> String)?,
+        listener: ((DikcizAutomationAction.PatchDom) -> String)?,
     ) {
         val packageName = context.applicationContext.packageName
         if (listener == null) {
@@ -149,7 +118,7 @@ internal object DikcizAutomationEventBus {
 
     fun patchRenderedHtmlDom(
         context: Context,
-        action: DikcizLuaAutomationAction.PatchDom,
+        action: DikcizAutomationAction.PatchDom,
     ): String {
         return htmlDomPatchListeners[context.applicationContext.packageName]?.invoke(action)
             ?: DikcizHtmlDomPatchOutcome.TargetNotRendered
@@ -177,26 +146,22 @@ internal object DikcizAutomationEventBus {
 
 
 
+
+
+
     private fun dispatch(
         context: Context,
         event: DikcizAutomationEvent,
     ) {
         val reference = DikcizEventJournal.append(event)
         DikcizAutomationDebugger.dispatch(reference, event.name) {
-            runtime(context).dispatch(event)
             eventListeners[context.packageName]?.invoke(event)
             remoteEventListeners[context.packageName]?.invoke(event)
         }
     }
 
-
-
     private const val AUTOMATION_EVENT_THREAD_NAME = "dikciz-automation-events"
-    private const val SOURCE_MANUAL_TRIGGER = "manual_trigger"
-    private const val SOURCE_WIDGET_CHANGED = "home_widget"
     private const val MAXIMUM_CUSTOM_EVENT_DEPTH = 16
-    private const val PAYLOAD_WIDGET_ADDRESS = "widgetAddress"
-    private const val FIELD_CHECKED = "checked"
 }
 
 internal data class DikcizAutomationDirectActionResult(
@@ -224,8 +189,6 @@ internal class DikcizAutomationRuntime(
 ) {
     private val homeConfigStore = HomeConfigStore(context)
     private val logger = DikcizLogger(LOG_TAG, homeConfigStore.logDirectory)
-    private val luaRuntime = DikcizLuaRuntime()
-    private val javascriptRuntime = DikcizJavaScriptRuntime(luaRuntime::decodeJsonEventResult)
     private val privilegedShell = DikcizPrivilegedShell()
     private val appActionRunner = DikcizAppActionRunner(
         context = context,
@@ -233,36 +196,17 @@ internal class DikcizAutomationRuntime(
         logger = logger,
         privilegedShell = privilegedShell,
         launchComponent = ::startLaunchableComponent,
-        // A background script has no selected page. The action document rejects
-        // addShortcut before it can reach this runner.
+        // Direct action dispatch has no selected page. The action document
+        // rejects addShortcut before it can reach this runner.
         addShortcut = { false },
     )
-    private val deliverySchedules = mutableMapOf<AutomationSubscriptionKey, AutomationDeliverySchedule>()
     @Volatile
     private var lastAcceptedConfiguration: HomeConfiguration? = null
 
-    fun dispatch(event: DikcizAutomationEvent) {
-        var configuration = loadConfiguration() ?: return
-        // One accessibility snapshot per event per redaction
-        // shape, shared across scripts: capturing the tree once
-        // per subscribed script multiplied the cost of every
-        // window event by the script count. Scripts receive a
-        // converted copy (Lua table / JS document), never the
-        // shared JSONObject itself, and snapshot IDs are not
-        // consumed by actions, so sharing is safe. Failures are
-        // cached too: a missing window fails for every script.
-        val snapshots = mutableMapOf<Triple<Boolean, Boolean, Boolean>, JSONObject?>()
-        configuration.automation.scripts.forEach { automationScript ->
-            configuration = dispatchToScript(
-                configuration, automationScript, event, snapshots,
-            )
-        }
-    }
 
     fun acceptConfiguration(configuration: HomeConfiguration) {
         lastAcceptedConfiguration = configuration
         logger.configure(configuration.logging)
-        reconcileDeliverySchedules(configuration)
     }
 
     fun lastAcceptedConfiguration(): HomeConfiguration? = lastAcceptedConfiguration
@@ -270,18 +214,19 @@ internal class DikcizAutomationRuntime(
     fun dispatchDirectActions(
         actor: DikcizActor,
         sourceWidgetAddress: String,
-        actions: List<DikcizLuaAutomationAction>,
+        actions: List<DikcizAutomationAction>,
     ): List<DikcizAutomationDirectActionResult> {
         val configuration = loadConfiguration() ?: run {
             return actions.map { action ->
                 DikcizAutomationDirectActionResult(
-                    type = actionCapability(action).persistedValue,
+                    type = DikcizAutomationActionDocument.type(action),
                     outcome = REASON_CONFIGURATION_UNAVAILABLE,
                 )
             }
         }
         val directEvent = DikcizAutomationEvent(
-            type = DikcizAutomationEventType.Manual,
+            type = DikcizAutomationEventType.Custom,
+            customEventName = "automationDispatch",
             source = sourceWidgetAddress,
             timestampMilliseconds = System.currentTimeMillis(),
             coalescingKey = sourceWidgetAddress,
@@ -290,7 +235,7 @@ internal class DikcizAutomationRuntime(
         var activeConfiguration = configuration
         return actions.map { action ->
             // T1a: a tap on placed content is not owner authorisation for a
-            // script-chosen action. Direct actions run as the originating
+            // widget-chosen action. Direct actions run as the originating
             // actor (htmlWidget:<address> for widget dispatch) and only
             // action-registry cells that actor may run execute.
             val denial = actionDenial(actor, action)
@@ -300,15 +245,14 @@ internal class DikcizAutomationRuntime(
                 executeAction(
                     configuration = activeConfiguration,
                     actor = actor,
-                    scriptID = sourceWidgetAddress,
-                    policyID = null,
+                    sourceID = sourceWidgetAddress,
                     event = directEvent,
                     action = action,
                 )
             }
             activeConfiguration = execution.configuration
             DikcizAutomationDirectActionResult(
-                type = actionCapability(action).persistedValue,
+                type = DikcizAutomationActionDocument.type(action),
                 outcome = execution.outcome,
             )
         }
@@ -340,326 +284,22 @@ internal class DikcizAutomationRuntime(
         return configuration
     }
 
-    private fun dispatchToScript(
-        configuration: HomeConfiguration,
-        automationScript: DikcizAutomationScript,
-        event: DikcizAutomationEvent,
-        snapshots: MutableMap<Triple<Boolean, Boolean, Boolean>, JSONObject?> =
-            mutableMapOf(),
-    ): HomeConfiguration {
-        if (event.targetScriptID != null && event.targetScriptID != automationScript.scriptID) {
-            return configuration
-        }
-        if (!automationScript.enabled) {
-            return configuration
-        }
-        val script = configuration.scripts.firstOrNull { it.id == automationScript.scriptID }
-        val policy = configuration.automation.policy(automationScript.policyID)
-        if (script == null || !script.enabled) {
-            return configuration
-        }
-        if (!DikcizActivationPins.isScriptActive(context, configuration, script.id)) {
-            val rejected = DikcizAutomationDebugger.begin("script", script.id, DikcizAutomationDebugger.revision(script.source), trigger = event.name)
-            DikcizAutomationDebugger.finish(rejected, "rejected", REASON_ACTIVATION_REQUIRED)
-            logDeliveryRejected(script.id, policy?.id, event.name, REASON_ACTIVATION_REQUIRED, null)
-            return configuration
-        }
-        val matchingSubscriptions = automationScript.subscriptions.filter { subscription ->
-            subscription.matches(event) && isDeliveryDue(automationScript, subscription, event)
-        }
-        if (matchingSubscriptions.isEmpty()) {
-            return configuration
-        }
-        // A missing or disabled policy grants nothing, the same rule actions follow.
-        val deliveryPolicy = policy?.takeIf(DikcizAutomationPolicy::enabled)
-        if (deliveryPolicy == null || !DikcizAutomationEventAccess.allowsDelivery(deliveryPolicy, event)) {
-            val rejected = DikcizAutomationDebugger.begin("script", script.id, DikcizAutomationDebugger.revision(script.source), trigger = event.name)
-            DikcizAutomationDebugger.finish(rejected, "rejected", REASON_CAPABILITY_DENIED)
-            logDeliveryRejected(script.id, policy?.id, event.name, REASON_CAPABILITY_DENIED, null)
-            return configuration
-        }
-        // Privileged-bridge events recheck the second gate and
-        // dormant-holder suspension for this script at delivery
-        // time (T7 review B2): source dispatch admitted the event
-        // for the bus, not for a suspended holder, and a hidden
-        // app's package never reaches a script without hidden
-        // authority.
-        val scriptActor = DikcizActor.script(
-            script.id,
-            deliveryPolicy.actions
-                .map(DikcizAutomationActionCapability::persistedValue)
-                .toSet(),
-        )
-        DikcizPrivileged.attach(context)
-        if (!DikcizAutomationEventAccess.mayDeliver(
-                scriptActor, event,
-                DikcizHiddenApps.visibleTo(context, scriptActor),
-            )
-        ) {
-            val rejected = DikcizAutomationDebugger.begin("script", script.id, DikcizAutomationDebugger.revision(script.source), trigger = event.name)
-            DikcizAutomationDebugger.finish(rejected, "rejected", REASON_CAPABILITY_DENIED)
-            logDeliveryRejected(script.id, policy?.id, event.name, REASON_CAPABILITY_DENIED, null)
-            return configuration
-        }
-        val visibleEvent = DikcizAutomationEventAccess.visibleEvent(deliveryPolicy, event)
-        var actionConfiguration = configuration
-        // The event-context accessibility snapshot is dock-redacted
-        // unless this script's policy holds usage authority, exactly
-        // like the accessibilitySnapshot command.
-        val redaction = Triple(
-            !DikcizActorPipeline.mayReadUsage(scriptActor),
-            !DikcizActorPipeline.mayReadAgentCardsOnScreen(scriptActor),
-            !DikcizActorPipeline.maySeeHidden(scriptActor),
-        )
-        val accessibilitySnapshot = if (snapshots.containsKey(redaction)) {
-            snapshots[redaction]
-        } else {
-            accessibilitySnapshot(event, scriptActor).also {
-                snapshots[redaction] = it
-            }
-        }
-        matchingSubscriptions.forEach { _ ->
-            val span = DikcizAutomationDebugger.begin("script", script.id, DikcizAutomationDebugger.revision(script.source), trigger = event.name)
-            try {
-            val commandReplies = mutableListOf<DikcizLocalCommands.Reply>()
-            val executeScript = if (script.language == DikcizScriptLanguage.JavaScript) javascriptRuntime::executeEvent else luaRuntime::executeEvent
-            val result = executeScript(
-                script,
-                visibleEvent,
-                actionConfiguration.limits,
-                actionConfiguration.scriptWidgetContext(),
-                accessibilitySnapshot,
-                DikcizAutomationStatus.androidAccessDocument(context),
-                { serialized ->
-                    val current = loadConfiguration()
-                    // Fresh policy at execution time: a widening or narrowing
-                    // saved while the script ran applies to the next request.
-                    val currentPolicy = current?.automation?.scripts
-                        ?.firstOrNull { it.scriptID == script.id }
-                        ?.let { automation -> current.automation.policy(automation.policyID) }
-                        ?.takeIf(DikcizAutomationPolicy::enabled)
-                    val reply = when {
-                        current == null || !ownerScriptEnabled(current, script.id) || currentPolicy == null ||
-                            !DikcizActivationPins.isScriptActive(context, current, script.id) ->
-                            DikcizLocalCommands.failure(null, REASON_SCRIPT_DISABLED, MESSAGE_OWNER_SCRIPT_DISABLED)
-                        else -> DikcizLocalCommands.executeJson(
-                            DikcizActor.script(
-                                script.id,
-                                currentPolicy.actions.map(DikcizAutomationActionCapability::persistedValue).toSet(),
-                            ),
-                            serialized,
-                        )
-                    }
-                    commandReplies += reply
-                    reply.response.toString()
-                },
-            )
-            if (commandReplies.isNotEmpty()) {
-                actionConfiguration = loadConfiguration() ?: actionConfiguration
-            }
-            try {
-                if (commandReplies.isNotEmpty() && !ownerScriptEnabled(actionConfiguration, script.id)) {
-                    return@forEach
-                }
-                when (result) {
-                    DikcizLuaAutomationResult.Disabled -> recordScriptRunStatus(
-                        script,
-                        event,
-                        DikcizLuaScriptRunOutcome.Rejected,
-                        REASON_SCRIPT_DISABLED,
-                        actionConfiguration.limits,
-                    )
-
-                    DikcizLuaAutomationResult.NoHandler -> recordScriptRunStatus(
-                        script,
-                        event,
-                        DikcizLuaScriptRunOutcome.Completed,
-                        STATUS_NO_EVENT_HANDLER,
-                        actionConfiguration.limits,
-                    )
-
-                    is DikcizLuaAutomationResult.Failure -> {
-                        logDeliveryRejected(
-                            script.id,
-                            policy?.id,
-                            event.name,
-                            result.reason.persistedValue,
-                            result.diagnostic,
-                        )
-                        DikcizScriptFailureNotifier.report(
-                            context,
-                            logger,
-                            configuration.logging,
-                            script.id,
-                            DikcizScriptKind.Automation,
-                            result.reason,
-                        )
-                        recordScriptRunStatus(
-                            script,
-                            event,
-                            DikcizLuaScriptRunOutcome.Failed,
-                            result.reason.persistedValue,
-                            actionConfiguration.limits,
-                        )
-                    }
-
-                    is DikcizLuaAutomationResult.Actions -> {
-                        val actionOutcomes = mutableListOf<String>()
-                        val actionPolicy = if (commandReplies.isEmpty()) policy else {
-                            actionConfiguration.automation.scripts
-                                .firstOrNull { it.scriptID == script.id }
-                                ?.let { current -> actionConfiguration.automation.policy(current.policyID) }
-                        }
-                        result.actions.forEach { action ->
-                            val execution = executeScriptAction(
-                                actionConfiguration,
-                                script.id,
-                                actionPolicy,
-                                event,
-                                action,
-                            )
-                            actionConfiguration = execution.configuration
-                            actionOutcomes += execution.outcome
-                        }
-                        recordScriptRunStatus(
-                            script,
-                            event,
-                            actionOutcomes.toScriptRunOutcome(),
-                            if (actionOutcomes.toScriptRunOutcome() == DikcizLuaScriptRunOutcome.Completed) {
-                                result.status ?: actionOutcomes.toDefaultScriptRunStatus()
-                            } else {
-                                actionOutcomes.toDefaultScriptRunStatus()
-                            },
-                            actionConfiguration.limits,
-                        )
-                    }
-                }
-            } finally {
-                commandReplies.forEach(DikcizLocalCommands.Reply::delivered)
-            }
-            } catch (exception: Exception) {
-                DikcizAutomationDebugger.mark("failed", exception.javaClass.simpleName)
-                throw exception
-            } finally { DikcizAutomationDebugger.finish(span) }
-        }
-        return actionConfiguration
-    }
-
-    private fun ownerScriptEnabled(configuration: HomeConfiguration, scriptID: String): Boolean {
-        if (configuration.scripts.none { it.id == scriptID && it.enabled }) {
-            return false
-        }
-        return configuration.automation.scripts.any { automation ->
-            automation.scriptID == scriptID && automation.enabled &&
-                configuration.automation.policy(automation.policyID)?.enabled == true
-        }
-    }
 
 
-    private fun reconcileDeliverySchedules(configuration: HomeConfiguration) {
-        val now = SystemClock.elapsedRealtime()
-        val activeKeys = configuration.automation.scripts.asSequence()
-            .filter(DikcizAutomationScript::enabled)
-            .filter { automationScript ->
-                configuration.scripts.any { script ->
-                    script.id == automationScript.scriptID && script.enabled
-                }
-            }
-            .filter { automationScript ->
-                configuration.automation.policy(automationScript.policyID)?.enabled == true
-            }
-            .flatMap { automationScript ->
-                automationScript.subscriptions.asSequence().map { subscription ->
-                    AutomationSubscriptionKey(automationScript.scriptID, subscription)
-                }
-            }
-            .toSet()
-        synchronized(deliverySchedules) {
-            deliverySchedules.keys.retainAll(activeKeys)
-            activeKeys.forEach { key ->
-                deliverySchedules.getOrPut(key) {
-                    AutomationDeliverySchedule.from(key.subscription, now)
-                }
-            }
-        }
-    }
 
-    private fun isDeliveryDue(
-        automationScript: DikcizAutomationScript,
-        subscription: DikcizAutomationSubscription,
-        event: DikcizAutomationEvent,
-    ): Boolean {
-        val now = eventDeliveryElapsedRealtime(event)
-        val key = AutomationSubscriptionKey(automationScript.scriptID, subscription)
-        synchronized(deliverySchedules) {
-            val schedule = deliverySchedules.getOrPut(key) {
-                AutomationDeliverySchedule.from(subscription, now)
-            }
-            if (event.type == DikcizAutomationEventType.Alarm) {
-                if (event.payload.optBoolean(PAYLOAD_ALARM_RECOVERY)) {
-                    schedule.nextAlarmElapsedRealtime = now
-                }
-                val nextAlarmElapsedRealtime = schedule.nextAlarmElapsedRealtime ?: return false
-                if (now < nextAlarmElapsedRealtime) {
-                    return false
-                }
-            }
-            val lastDeliveryElapsedRealtime = schedule.lastDeliveryElapsedRealtime
-            if (
-                lastDeliveryElapsedRealtime != null &&
-                now - lastDeliveryElapsedRealtime < subscription.minimumIntervalMilliseconds
-            ) {
-                logDeliveryRateLimited(automationScript, event)
-                return false
-            }
-            schedule.lastDeliveryElapsedRealtime = now
-            if (event.type == DikcizAutomationEventType.Alarm) {
-                schedule.nextAlarmElapsedRealtime = now + requireNotNull(subscription.alarmIntervalMilliseconds)
-            }
-            return true
-        }
-    }
 
-    private fun logDeliveryRateLimited(
-        automationScript: DikcizAutomationScript,
-        event: DikcizAutomationEvent,
-    ) {
-        // Debug: a fast source can hit the floor many times a second.
-        logger.debug(
-            EVENT_DELIVERY_REJECTED,
-            mapOf(
-                FIELD_EVENT_TYPE to event.name,
-                FIELD_POLICY_ID to automationScript.policyID,
-                FIELD_REASON to REASON_RATE_LIMITED,
-                FIELD_SCRIPT_ID to automationScript.scriptID,
-            ),
-        )
-    }
 
-    private fun eventDeliveryElapsedRealtime(event: DikcizAutomationEvent): Long {
-        if (event.type != DikcizAutomationEventType.Alarm) {
-            return SystemClock.elapsedRealtime()
-        }
-        val elapsedRealtime = event.payload.optLong(PAYLOAD_ALARM_ELAPSED_REALTIME)
-        return elapsedRealtime.takeIf { value -> value > NO_ELAPSED_REALTIME } ?: SystemClock.elapsedRealtime()
-    }
 
-    /**
-     * Runs one action a script asked for, after its policy allows the
-     * capability.
-     *
-     * A script returns whatever its Lua decides, so the policy is the only
-     * place the owner limits it, and a missing policy grants nothing.
-     */
+
     /**
      * Execution-time action check (grant + T5 policy). Returns the
      * denial outcome code — capability_denied, policy_denied or
      * policy_requirement_unmet — or null when the action may run.
-     * Unlike the debugger's probe, this commits policy state.
+     * This commits policy state.
      */
     private fun actionDenial(
         actor: DikcizActor,
-        action: DikcizLuaAutomationAction,
+        action: DikcizAutomationAction,
     ): String? = try {
         // Each action execution is its own dispatch with a fresh
         // server identity; it claims its own rate slot / approval.
@@ -672,76 +312,38 @@ internal class DikcizAutomationRuntime(
         exception.code
     }
 
-    private fun executeScriptAction(
-        configuration: HomeConfiguration,
-        scriptID: String,
-        policy: DikcizAutomationPolicy?,
-        event: DikcizAutomationEvent,
-        action: DikcizLuaAutomationAction,
-    ): AutomationActionExecution {
-        val capability = actionCapability(action)
-        val actor = DikcizActor.script(
-            scriptID,
-            policy?.actions?.map(DikcizAutomationActionCapability::persistedValue)?.toSet().orEmpty(),
-        )
-        val denial = if (policy == null) {
-            REASON_CAPABILITY_DENIED
-        } else {
-            actionDenial(actor, action)
-        }
-        if (denial != null) {
-            val rejected = DikcizAutomationDebugger.begin("action", capability.persistedValue)
-            DikcizAutomationDebugger.finish(rejected, "rejected", denial)
-            logAction(scriptID, policy?.id, event.name, capability, denial)
-            return AutomationActionExecution(configuration, denial)
-        }
-        return executeAction(configuration, actor, scriptID, policy?.id, event, action, policy)
-    }
 
     private fun executeAction(
         configuration: HomeConfiguration,
         actor: DikcizActor,
-        scriptID: String,
-        policyID: String?,
+        sourceID: String,
         event: DikcizAutomationEvent,
-        action: DikcizLuaAutomationAction,
-        policy: DikcizAutomationPolicy? = null,
+        action: DikcizAutomationAction,
     ): AutomationActionExecution {
-        val capability = actionCapability(action)
-        val span = DikcizAutomationDebugger.begin("action", capability.persistedValue)
+        val actionType = DikcizAutomationActionDocument.type(action)
+        val span = DikcizAutomationDebugger.begin("action", actionType)
         try {
         val execution = when (action) {
-            is DikcizLuaAutomationAction.SelectPage -> selectPage(configuration, action.pageID)
-            is DikcizLuaAutomationAction.PatchWidget -> patchWidget(
+            is DikcizAutomationAction.SelectPage -> selectPage(configuration, action.pageID)
+            is DikcizAutomationAction.PatchWidget -> patchWidget(
                 configuration,
                 action.widgetAddress,
                 action.values,
             )
-            is DikcizLuaAutomationAction.PatchDom -> patchDom(configuration, action)
-            is DikcizLuaAutomationAction.PatchState -> patchState(configuration, scriptID, action.values)
-            is DikcizLuaAutomationAction.LaunchApp -> launchApp(configuration, action.component)
-            is DikcizLuaAutomationAction.AppAction -> appAction(configuration, action)
-            is DikcizLuaAutomationAction.PostNotification -> postNotification(configuration, action.title, action.text)
-            is DikcizLuaAutomationAction.ExplicitIntent -> dispatchExplicitIntent(configuration, action)
-            is DikcizLuaAutomationAction.NotificationControl -> notificationControl(configuration, actor, policy, action)
-            is DikcizLuaAutomationAction.EmitEvent -> emitEvent(configuration, event, scriptID, action)
-            is DikcizLuaAutomationAction.AccessibilityAction -> accessibilityAction(configuration, actor, action)
-            is DikcizLuaAutomationAction.AccessibilityGesture -> accessibilityGesture(configuration, actor, action)
-            is DikcizLuaAutomationAction.AccessibilityGlobalAction -> accessibilityGlobalAction(configuration, actor, action)
-            is DikcizLuaAutomationAction.SwitchProfile ->
+            is DikcizAutomationAction.PatchDom -> patchDom(configuration, action)
+            is DikcizAutomationAction.LaunchApp -> launchApp(configuration, action.component)
+            is DikcizAutomationAction.AppAction -> appAction(configuration, action)
+            is DikcizAutomationAction.PostNotification -> postNotification(configuration, action.title, action.text)
+            is DikcizAutomationAction.ExplicitIntent -> dispatchExplicitIntent(configuration, action)
+            is DikcizAutomationAction.NotificationControl -> notificationControl(configuration, actor, action)
+            is DikcizAutomationAction.EmitEvent -> emitEvent(configuration, event, sourceID, action)
+            is DikcizAutomationAction.AccessibilityAction -> accessibilityAction(configuration, actor, action)
+            is DikcizAutomationAction.AccessibilityGesture -> accessibilityGesture(configuration, actor, action)
+            is DikcizAutomationAction.AccessibilityGlobalAction -> accessibilityGlobalAction(configuration, actor, action)
+            is DikcizAutomationAction.SwitchProfile ->
                 switchProfile(configuration, action.profileID)
         }
-        logAction(scriptID, policyID, event.name, capability, execution.outcome)
-        if (policyID != null && execution.outcome !in SUCCESSFUL_ACTION_OUTCOMES) {
-            DikcizScriptFailureNotifier.reportActionFailure(
-                context = context,
-                logger = logger,
-                logging = configuration.logging,
-                scriptID = scriptID,
-                scriptKind = DikcizScriptKind.Automation,
-                failureReason = execution.outcome,
-            )
-        }
+        logAction(sourceID, event.name, actionType, execution.outcome)
         DikcizAutomationDebugger.mark(if (execution.outcome in SUCCESSFUL_ACTION_OUTCOMES) "completed" else "rejected", execution.outcome)
         return execution
         } catch (exception: Exception) {
@@ -750,61 +352,12 @@ internal class DikcizAutomationRuntime(
         } finally { DikcizAutomationDebugger.finish(span) }
     }
 
-    private fun actionCapability(action: DikcizLuaAutomationAction): DikcizAutomationActionCapability {
-        return when (action) {
-            is DikcizLuaAutomationAction.SelectPage -> DikcizAutomationActionCapability.SelectPage
-            is DikcizLuaAutomationAction.PatchWidget -> DikcizAutomationActionCapability.PatchWidget
-            is DikcizLuaAutomationAction.PatchDom -> DikcizAutomationActionCapability.PatchDom
-            is DikcizLuaAutomationAction.PatchState -> DikcizAutomationActionCapability.PatchState
-            is DikcizLuaAutomationAction.LaunchApp -> DikcizAutomationActionCapability.LaunchApp
-            is DikcizLuaAutomationAction.AppAction -> DikcizAutomationActionCapability.AppAction
-            is DikcizLuaAutomationAction.PostNotification -> DikcizAutomationActionCapability.PostNotification
-            is DikcizLuaAutomationAction.ExplicitIntent -> DikcizAutomationActionCapability.ExplicitIntent
-            is DikcizLuaAutomationAction.NotificationControl -> DikcizAutomationActionCapability.NotificationControl
-            is DikcizLuaAutomationAction.EmitEvent -> DikcizAutomationActionCapability.EmitEvent
-            is DikcizLuaAutomationAction.AccessibilityAction -> {
-                DikcizAutomationActionCapability.AccessibilityAction
-            }
-            is DikcizLuaAutomationAction.AccessibilityGesture -> {
-                DikcizAutomationActionCapability.AccessibilityGesture
-            }
-            is DikcizLuaAutomationAction.AccessibilityGlobalAction -> {
-                DikcizAutomationActionCapability.AccessibilityGlobalAction
-            }
-            is DikcizLuaAutomationAction.SwitchProfile ->
-                DikcizAutomationActionCapability.SwitchProfile
-        }
-    }
 
-    private fun accessibilitySnapshot(
-        event: DikcizAutomationEvent,
-        actor: DikcizActor,
-    ): JSONObject? {
-        if (event.type != DikcizAutomationEventType.AccessibilityWindow) {
-            return null
-        }
-        return try {
-            DikcizAccessibilityAutomation.snapshot(
-                redactDock = !DikcizActorPipeline.mayReadUsage(actor),
-                redactAgentCards =
-                    !DikcizActorPipeline.mayReadAgentCardsOnScreen(actor),
-                redactHidden = !DikcizActorPipeline.maySeeHidden(actor),
-                actor = actor,
-            )
-        } catch (exception: DikcizAccessibilityAutomationException) {
-            logger.warn(EVENT_ACCESSIBILITY_SNAPSHOT_UNAVAILABLE, mapOf(FIELD_REASON to exception.code))
-            null
-        } catch (exception: DikcizAutomationRequestException) {
-            // T7 second gate / dormant suspension: no snapshot.
-            logger.warn(EVENT_ACCESSIBILITY_SNAPSHOT_UNAVAILABLE, mapOf(FIELD_REASON to exception.code))
-            null
-        }
-    }
 
     private fun accessibilityAction(
         configuration: HomeConfiguration,
         actor: DikcizActor,
-        action: DikcizLuaAutomationAction.AccessibilityAction,
+        action: DikcizAutomationAction.AccessibilityAction,
     ): AutomationActionExecution {
         return try {
             val result = DikcizAccessibilityAutomation.performAction(
@@ -826,7 +379,7 @@ internal class DikcizAutomationRuntime(
     private fun accessibilityGesture(
         configuration: HomeConfiguration,
         actor: DikcizActor,
-        action: DikcizLuaAutomationAction.AccessibilityGesture,
+        action: DikcizAutomationAction.AccessibilityGesture,
     ): AutomationActionExecution {
         return try {
             val result = DikcizAccessibilityAutomation.performGesture(
@@ -845,7 +398,7 @@ internal class DikcizAutomationRuntime(
     private fun accessibilityGlobalAction(
         configuration: HomeConfiguration,
         actor: DikcizActor,
-        action: DikcizLuaAutomationAction.AccessibilityGlobalAction,
+        action: DikcizAutomationAction.AccessibilityGlobalAction,
     ): AutomationActionExecution {
         return try {
             val result = DikcizAccessibilityAutomation.performGlobalAction(
@@ -862,13 +415,13 @@ internal class DikcizAutomationRuntime(
     private fun emitEvent(
         configuration: HomeConfiguration,
         event: DikcizAutomationEvent,
-        scriptID: String,
-        action: DikcizLuaAutomationAction.EmitEvent,
+        sourceID: String,
+        action: DikcizAutomationAction.EmitEvent,
     ): AutomationActionExecution {
         val accepted = DikcizAutomationEventBus.enqueueCustomEvent(
             context = context,
             eventName = action.eventName,
-            source = scriptID,
+            source = sourceID,
             payload = action.payload,
             coalescingKey = action.coalescingKey,
             customEventDepth = event.customEventDepth + 1,
@@ -935,7 +488,7 @@ internal class DikcizAutomationRuntime(
         widgetAddress: String,
         values: JSONObject,
     ): AutomationActionExecution {
-        val target = configuration.scriptWidgetTarget(widgetAddress)
+        val target = configuration.widgetTarget(widgetAddress)
             ?: return AutomationActionExecution(configuration, REASON_TARGET_UNAVAILABLE)
         var patched = false
         val pages = configuration.pages.map { page ->
@@ -960,9 +513,9 @@ internal class DikcizAutomationRuntime(
 
     private fun patchDom(
         configuration: HomeConfiguration,
-        action: DikcizLuaAutomationAction.PatchDom,
+        action: DikcizAutomationAction.PatchDom,
     ): AutomationActionExecution {
-        val target = configuration.scriptWidgetTarget(action.widgetAddress)
+        val target = configuration.widgetTarget(action.widgetAddress)
             ?: return AutomationActionExecution(configuration, REASON_TARGET_UNAVAILABLE)
         val widget = configuration.pages
             .first { page -> page.id == target.pageID }
@@ -1009,7 +562,6 @@ internal class DikcizAutomationRuntime(
             is AppHomeWidget,
             is AppGroupHomeWidget,
             is ProviderHomeWidget,
-            is ScriptDashboardHomeWidget,
             is SuggestionsHomeWidget,
             is CategoriesHomeWidget,
             -> null
@@ -1030,38 +582,7 @@ internal class DikcizAutomationRuntime(
         return if (has(key)) getString(key) else current
     }
 
-    private fun patchState(
-        configuration: HomeConfiguration,
-        scriptID: String,
-        patch: JSONObject,
-    ): AutomationActionExecution = homeConfigStore.withConfigurationLock {
-        patchStateFromStoredConfiguration(loadConfiguration() ?: configuration, scriptID, patch)
-    }
 
-    private fun patchStateFromStoredConfiguration(
-        configuration: HomeConfiguration,
-        scriptID: String,
-        patch: JSONObject,
-    ): AutomationActionExecution {
-        var changed = false
-        val scripts = configuration.scripts.map { script ->
-            if (script.id != scriptID) {
-                return@map script
-            }
-            val state = JSONObject(script.state.toString())
-            val keys = patch.keys()
-            while (keys.hasNext()) {
-                val key = keys.next()
-                state.put(key, patch.get(key))
-            }
-            changed = true
-            script.copy(state = state)
-        }
-        if (!changed) {
-            return AutomationActionExecution(configuration, REASON_TARGET_UNAVAILABLE)
-        }
-        return save(configuration, configuration.copy(scripts = scripts))
-    }
 
     private fun save(
         previousConfiguration: HomeConfiguration,
@@ -1087,7 +608,7 @@ internal class DikcizAutomationRuntime(
 
     private fun appAction(
         configuration: HomeConfiguration,
-        action: DikcizLuaAutomationAction.AppAction,
+        action: DikcizAutomationAction.AppAction,
     ): AutomationActionExecution {
         val component = DikcizAppIdentifiers.parseComponent(
             action.component,
@@ -1166,7 +687,7 @@ internal class DikcizAutomationRuntime(
 
     private fun dispatchExplicitIntent(
         configuration: HomeConfiguration,
-        action: DikcizLuaAutomationAction.ExplicitIntent,
+        action: DikcizAutomationAction.ExplicitIntent,
     ): AutomationActionExecution {
         val component = ComponentName.unflattenFromString(action.component)
             ?: return AutomationActionExecution(configuration, REASON_TARGET_UNAVAILABLE)
@@ -1194,8 +715,7 @@ internal class DikcizAutomationRuntime(
     private fun notificationControl(
         configuration: HomeConfiguration,
         actor: DikcizActor,
-        policy: DikcizAutomationPolicy?,
-        action: DikcizLuaAutomationAction.NotificationControl,
+        action: DikcizAutomationAction.NotificationControl,
     ): AutomationActionExecution {
         if (!DikcizAutomationStatus.hasNotificationListenerAccess(context)) {
             return AutomationActionExecution(configuration, REASON_ANDROID_PERMISSION_DENIED)
@@ -1209,11 +729,7 @@ internal class DikcizAutomationRuntime(
         } catch (exception: DikcizAutomationRequestException) {
             return AutomationActionExecution(configuration, exception.code)
         }
-        val allowedPackages = if (actor.effective.kind in setOf(DikcizActorKind.Script, DikcizActorKind.Rule)) {
-            policy?.notificationActionPackages?.toSet().orEmpty()
-        } else {
-            null
-        }
+        val allowedPackages: Set<String>? = null
         return when (
             DikcizNotificationActionRegistry.consume(action.actionToken, actor, allowedPackages)
         ) {
@@ -1238,108 +754,23 @@ internal class DikcizAutomationRuntime(
         val outcome: String,
     )
 
-    private data class AutomationSubscriptionKey(
-        val scriptID: String,
-        val subscription: DikcizAutomationSubscription,
-    )
 
-    private data class AutomationDeliverySchedule(
-        var lastDeliveryElapsedRealtime: Long? = null,
-        var nextAlarmElapsedRealtime: Long? = null,
-    ) {
-        companion object {
-            fun from(
-                subscription: DikcizAutomationSubscription,
-                now: Long,
-            ): AutomationDeliverySchedule {
-                return AutomationDeliverySchedule(
-                    nextAlarmElapsedRealtime = subscription.alarmIntervalMilliseconds?.let { interval ->
-                        now + interval
-                    },
-                )
-            }
-        }
-    }
 
-    private fun logDeliveryRejected(
-        scriptID: String,
-        policyID: String?,
-        eventType: String,
-        reason: String,
-        diagnostic: String?,
-    ) {
-        val fields = mutableMapOf<String, Any>(
-            FIELD_EVENT_TYPE to eventType,
-            FIELD_POLICY_ID to (policyID ?: POLICY_ID_UNRESTRICTED),
-            FIELD_REASON to reason,
-            FIELD_SCRIPT_ID to scriptID,
-        )
-        diagnostic?.let { value -> fields[FIELD_DIAGNOSTIC] = value }
-        logger.warn(
-            EVENT_DELIVERY_REJECTED,
-            fields,
-        )
-    }
 
-    private fun recordScriptRunStatus(
-        script: DikcizLuaScript,
-        event: DikcizAutomationEvent,
-        outcome: DikcizLuaScriptRunOutcome,
-        status: String,
-        limits: DikcizLimits,
-    ) {
-        DikcizAutomationDebugger.mark(outcome.persistedValue, status.takeIf { outcome != DikcizLuaScriptRunOutcome.Completed })
-        try {
-            homeConfigStore.writeLuaScriptRunStatus(
-                script.id,
-                DikcizLuaScriptRunStatus(
-                    lastRunAt = Instant.ofEpochMilli(event.timestampMilliseconds).toString(),
-                    outcome = outcome,
-                    status = status,
-                ),
-                limits,
-            )
-            DikcizAutomationEventBus.notifyConfigurationChanged(context)
-        } catch (exception: HomeConfigException) {
-            logger.warn(
-                EVENT_SCRIPT_RUN_STATUS_REJECTED,
-                mapOf(
-                    FIELD_ERROR_CLASS to exception::class.java.simpleName,
-                    FIELD_SCRIPT_ID to script.id,
-                ),
-            )
-        }
-    }
 
-    private fun List<String>.toDefaultScriptRunStatus(): String {
-        val rejectedOutcome = firstOrNull { outcome -> outcome !in SUCCESSFUL_ACTION_OUTCOMES }
-        if (rejectedOutcome != null) {
-            return "$STATUS_ACTION_REJECTED_PREFIX$rejectedOutcome"
-        }
-        return STATUS_COMPLETED
-    }
 
-    private fun List<String>.toScriptRunOutcome(): DikcizLuaScriptRunOutcome {
-        return if (all { outcome -> outcome in SUCCESSFUL_ACTION_OUTCOMES }) {
-            DikcizLuaScriptRunOutcome.Completed
-        } else {
-            DikcizLuaScriptRunOutcome.Rejected
-        }
-    }
 
     private fun logAction(
-        scriptID: String,
-        policyID: String?,
+        sourceID: String,
         eventType: String,
-        action: DikcizAutomationActionCapability,
+        actionType: String,
         outcome: String,
     ) {
         val fields = mapOf(
-            FIELD_ACTION_TYPE to action.persistedValue,
+            FIELD_ACTION_TYPE to actionType,
             FIELD_EVENT_TYPE to eventType,
             FIELD_OUTCOME to outcome,
-            FIELD_POLICY_ID to (policyID ?: POLICY_ID_UNRESTRICTED),
-            FIELD_SCRIPT_ID to scriptID,
+            FIELD_SOURCE_ID to sourceID,
         )
         if (outcome in SUCCESSFUL_ACTION_OUTCOMES) {
             logger.info(EVENT_ACTION_COMPLETED, fields)
@@ -1359,48 +790,31 @@ internal class DikcizAutomationRuntime(
         const val EVENT_ACCESSIBILITY_SNAPSHOT_UNAVAILABLE = "accessibility_snapshot_unavailable"
         const val EVENT_CONFIGURATION_REJECTED = "automation_configuration_rejected"
         const val EVENT_DELIVERY_REJECTED = "automation_delivery_rejected"
-        const val EVENT_SCRIPT_RUN_STATUS_REJECTED = "automation_script_run_status_rejected"
         const val FIELD_ACTION_TYPE = "action_type"
         const val FIELD_CSS = "css"
-        const val FIELD_DIAGNOSTIC = "diagnostic"
         const val FIELD_ERROR_CLASS = "error_class"
         const val FIELD_EVENT_TYPE = "event_type"
         const val FIELD_OUTCOME = "outcome"
-        const val FIELD_POLICY_ID = "policy_id"
+        const val FIELD_SOURCE_ID = "source_id"
         const val FIELD_REASON = "reason"
-        const val FIELD_SCRIPT_ID = "script_id"
         const val FIELD_HTML = "html"
         const val FIELD_JAVASCRIPT = "javascript"
         const val FIELD_STATE = "state"
         const val FIELD_EVENT_SUBSCRIPTIONS = HomeConfigStore.HTML_EVENT_SUBSCRIPTIONS_KEY
         const val FIELD_ITEM_STATES = DikcizHtmlWidgetStateStore.ITEM_STATES_FIELD
         const val FIELD_TITLE = "title"
-        const val INVALID_SENSOR_TYPE = -1
         const val LOG_TAG = "DikcizAutomation"
-        const val NO_ELAPSED_REALTIME = 0L
         const val OUTCOME_EXECUTED = "executed"
-        const val POLICY_ID_UNRESTRICTED = "unrestricted"
-        const val PAYLOAD_ALARM_ELAPSED_REALTIME = "alarmElapsedRealtime"
-        const val PAYLOAD_ALARM_RECOVERY = "alarmRecovery"
         const val REASON_ANDROID_PERMISSION_DENIED = "android_permission_denied"
         const val REASON_ANDROID_REJECTED = "android_rejected"
-        const val REASON_CAPABILITY_DENIED = "capability_denied"
-        const val REASON_ACTIVATION_REQUIRED = "activation_required"
         const val REASON_CONFIGURATION_REJECTED = "configuration_rejected"
         const val REASON_CONFIGURATION_UNAVAILABLE = "configuration_unavailable"
-        const val REASON_MINIMUM_INTERVAL = "minimum_interval"
         const val REASON_EVENT_DEPTH_EXCEEDED = "event_depth_exceeded"
         const val REASON_LAST_ACCEPTED_CONFIGURATION = "last_accepted_configuration"
-        const val REASON_RATE_LIMITED = "rate_limited"
         const val REASON_STORAGE_UNAVAILABLE = "storage_unavailable"
         const val REASON_TARGET_DENIED = "target_denied"
         const val REASON_TARGET_UNAVAILABLE = "target_unavailable"
         const val RESOLVE_ACTIVITY_FLAGS = PackageManager.MATCH_DEFAULT_ONLY
-        const val REASON_SCRIPT_DISABLED = "script_disabled"
-        const val MESSAGE_OWNER_SCRIPT_DISABLED = "The owner script is no longer enabled."
-        const val STATUS_ACTION_REJECTED_PREFIX = "Action rejected: "
-        const val STATUS_COMPLETED = "Completed"
-        const val STATUS_NO_EVENT_HANDLER = "No event handler"
 
         val HTML_WIDGET_PATCH_FIELDS = setOf(
             FIELD_TITLE,

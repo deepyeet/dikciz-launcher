@@ -191,33 +191,6 @@ def wait_for_configured_home_page(
     raise AssertionError(f"configured home page did not become: {page_id}")
 
 
-def wait_for_automation_script_state(
-    connection: socket.socket,
-    script_id: str,
-    state_key: str,
-    expected_value: Any,
-    timeout_seconds: float = CONFIGURATION_SAVE_TIMEOUT_SECONDS,
-) -> dict[str, Any]:
-    deadline = time.monotonic() + timeout_seconds
-    observed_value: Any = None
-    while time.monotonic() < deadline:
-        configuration = AUTOMATION.require_configuration(
-            AUTOMATION.request(connection, AUTOMATION.TYPE_CONFIG_GET),
-        )
-        script = next(
-            (item for item in configuration["scripts"] if item["id"] == script_id),
-            None,
-        )
-        if isinstance(script, dict):
-            observed_value = script.get("state", {}).get(state_key)
-        if observed_value == expected_value:
-            return configuration
-        time.sleep(CONTROL_PLANE_RETRY_INTERVAL_SECONDS)
-    raise AssertionError(
-        f"automation script state did not update: {script_id}.{state_key} observed={observed_value!r}",
-    )
-
-
 def selected_page_title(connection: socket.socket, page_id: str) -> str:
     configuration = AUTOMATION.require_configuration(
         AUTOMATION.request(connection, AUTOMATION.TYPE_CONFIG_GET),

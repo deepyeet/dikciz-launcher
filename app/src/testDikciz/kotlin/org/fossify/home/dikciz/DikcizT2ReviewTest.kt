@@ -123,12 +123,17 @@ class DikcizT2ReviewTest {
         assertFalse(DikcizActorPipeline.mayReadAgentCards(null))
         assertFalse(
             DikcizActorPipeline.mayReadAgentCards(
-                DikcizActor.script("ui", setOf("commandUiControl")),
+                token("ui", "command.snapshot"),
             ),
         )
         assertTrue(
             DikcizActorPipeline.mayReadAgentCards(
-                DikcizActor.script("cards", setOf("commandAgentCards")),
+                token("cards", "agentCards.post"),
+            ),
+        )
+        assertFalse(
+            DikcizActorPipeline.mayReadAgentCards(
+                DikcizActor.htmlWidget("w"),
             ),
         )
         assertTrue(
@@ -145,15 +150,15 @@ class DikcizT2ReviewTest {
         // binary agent-cards grant must not unredact/unmask them:
         // a card holder would read other actors' cards. Own cards
         // stay readable via semantic snapshot and agentCardsList.
-        val script = DikcizActor.script("cards", setOf("commandAgentCards"))
-        assertTrue(DikcizActorPipeline.mayReadAgentCards(script))
-        assertFalse(DikcizActorPipeline.mayReadAgentCardsOnScreen(script))
+        val cardHolder = token("cardholder", "agentCards.post")
+        assertTrue(DikcizActorPipeline.mayReadAgentCards(cardHolder))
+        assertFalse(DikcizActorPipeline.mayReadAgentCardsOnScreen(cardHolder))
         val scoped = token("cards", "agentCards.post")
         assertTrue(DikcizActorPipeline.mayReadAgentCards(scoped))
         assertFalse(DikcizActorPipeline.mayReadAgentCardsOnScreen(scoped))
         assertFalse(
             DikcizActorPipeline.mayReadAgentCardsOnScreen(
-                DikcizActor.script("ui", setOf("commandUiControl")),
+                token("ui", "command.snapshot"),
             ),
         )
         assertFalse(DikcizActorPipeline.mayReadAgentCardsOnScreen(null))
@@ -162,11 +167,11 @@ class DikcizT2ReviewTest {
                 DikcizActor.ownerUi("home"),
             ),
         )
-        // A wrapper around a card-grant script gains nothing; a
+        // A wrapper around a card-grant token gains nothing; a
         // wrapper around the owner keeps owner authority.
         assertFalse(
             DikcizActorPipeline.mayReadAgentCardsOnScreen(
-                DikcizActor.job("job-1", script),
+                DikcizActor.job("job-1", cardHolder),
             ),
         )
         assertTrue(
@@ -347,12 +352,10 @@ class DikcizT2ReviewTest {
     }
 
     @Test
-    fun scriptJournalEpochsAndConsumerNamespacing() {
-        val audit = DikcizActor.script("audit", setOf("commandAudit"))
-        val feed = DikcizActor.script("feed", setOf("commandChangeFeed"))
-        val both = DikcizActor.script(
-            "both", setOf("commandAudit", "commandChangeFeed"),
-        )
+    fun journalEpochsAndConsumerNamespacing() {
+        val audit = token("audit", "events.read")
+        val feed = token("feed", "events.read.v2")
+        val both = token("both", "events.read", "events.read.v2")
         assertEquals(
             DikcizEventJournal.FeedAccess.Legacy,
             DikcizEventJournal.feedAccess(audit),
@@ -378,12 +381,12 @@ class DikcizT2ReviewTest {
         )
         val auditPrefix = DikcizEventJournal.consumerPrefix(audit)
         val legacyPrefix = DikcizEventJournal.consumerPrefix(
-            token("legacy", "events.read"),
+            token("legacy", "command.eventJournalRead"),
         )
         assertTrue(auditPrefix.startsWith("actor:"))
         assertTrue(legacyPrefix.startsWith("actor:"))
         assertFalse(auditPrefix == legacyPrefix)
-        // commandChangeFeed is an alternative pipeline grant for
+        // events.read.v2 is an alternative pipeline grant for
         // journal reads, never for journal configuration.
         assertTrue(
             DikcizActorPipeline.allowsCommand(
@@ -398,22 +401,18 @@ class DikcizT2ReviewTest {
     }
 
     @Test
-    fun layoutApplyNeedsDedicatedScriptBucket() {
+    fun layoutApplyNeedsDedicatedGrant() {
         val cell = DikcizCommandRegistry.CELLS
             .first { it.type == "layoutApply" }
         assertEquals("LAUNCHER.layoutApply", cell.bucket)
-        assertEquals("commandLayoutApply", cell.scriptGrant)
-        val launcherOnly = DikcizActor.script(
-            "legacy", setOf("commandLauncher"),
-        )
+        assertFalse(cell.widgetAllowed)
+        val launcherOnly = token("legacy", "launcher.edit.v2")
         assertFalse(
             DikcizActorPipeline.allowsCommand(
                 launcherOnly, "layoutApply", JSONObject(),
             ),
         )
-        val granted = DikcizActor.script(
-            "layout", setOf("commandLayoutApply"),
-        )
+        val granted = token("layout", "command.layoutApply")
         assertTrue(
             DikcizActorPipeline.allowsCommand(
                 granted, "layoutApply", JSONObject(),
@@ -501,15 +500,11 @@ class DikcizT2ReviewTest {
     fun notificationAbsentRequiresNotificationsGrant() {
         val postcondition = JSONObject().put("kind", "notificationAbsent")
             .put("packageName", "com.example")
-        val stateOnly = DikcizActor.script(
-            "state", setOf("commandDataRead.state"),
-        )
+        val stateOnly = token("state", "command.stateSnapshot")
         assertNotNull(
             DikcizVerifiedAction.postconditionDenial(stateOnly, postcondition),
         )
-        val notifications = DikcizActor.script(
-            "notif", setOf("commandDataRead.notifications"),
-        )
+        val notifications = token("notif", "command.notificationsList")
         assertNull(
             DikcizVerifiedAction.postconditionDenial(
                 notifications, postcondition,

@@ -61,4 +61,4 @@ No plugin lifecycle hook runs a local shell or installs an Android package. Expl
 
 The official registry descriptor uses its embedded-application format and links to installation instructions. It advertises no shared remote URL and no invented npm or Docker package. A tag-gated OIDC job publishes metadata only after APK release. Schema validity does not establish publication or directory approval; those are checked after release.
 
-Use a separate [named token](remote-access-tokens.md) for each external agent. Read `frecency_remote_access_info` and discover its filtered catalog before invoking tools. A denied call cannot gain additional access through a different transport. Local owner bindings (HTML, Lua, JavaScript) retain their direct owner access.
+Use a separate [named token](remote-access-tokens.md) for each external agent. Read `frecency_remote_access_info` and discover its filtered catalog before invoking tools. A denied call cannot gain additional access through a different transport. Local owner bindings (HTML/JavaScript) retain their direct owner access.

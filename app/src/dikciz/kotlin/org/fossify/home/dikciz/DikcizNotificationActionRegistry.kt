@@ -119,7 +119,7 @@ internal object DikcizNotificationActionRegistry {
         purpose: String,
         gateEnabled: Boolean,
         policy: DikcizPrivileged.NotificationPolicy,
-        scriptAllowedPackages: Set<String>?,
+        allowedPackages: Set<String>?,
     ): String? = when {
         !gateEnabled -> "notification gate is disabled"
         binding.actorLabel != actorLabel -> "actor mismatch"
@@ -135,9 +135,9 @@ internal object DikcizNotificationActionRegistry {
         purpose == PURPOSE_REPLY &&
             binding.packageName !in policy.replyAllowedApps ->
             "package is not reply-allowed"
-        scriptAllowedPackages != null &&
-            binding.packageName !in scriptAllowedPackages ->
-            "script policy does not allow this package"
+        allowedPackages != null &&
+            binding.packageName !in allowedPackages ->
+            "policy does not allow this package"
         else -> null
     }
 
@@ -145,7 +145,7 @@ internal object DikcizNotificationActionRegistry {
         token: String,
         actorLabel: String,
         purpose: String,
-        scriptAllowedPackages: Set<String>?,
+        allowedPackages: Set<String>?,
         ownerUi: Boolean,
     ): Entry? {
         val entry = synchronized(this) {
@@ -159,7 +159,7 @@ internal object DikcizNotificationActionRegistry {
                 gateEnabled = DikcizPrivileged.state().notification.enabled &&
                     !DikcizPrivileged.isCorrupt(),
                 policy = DikcizPrivileged.notificationPolicy(),
-                scriptAllowedPackages = scriptAllowedPackages,
+                allowedPackages = allowedPackages,
             )
             if (denial != null) return null
         } else if (purpose !in entry.binding.purposes) {
@@ -185,11 +185,11 @@ internal object DikcizNotificationActionRegistry {
     fun consume(
         token: String,
         actor: DikcizActor?,
-        scriptAllowedPackages: Set<String>? = null,
+        allowedPackages: Set<String>? = null,
     ): DikcizNotificationActionResult {
         val entry = takeEntry(
             token, DikcizNotificationAccess.actorLabel(actor),
-            PURPOSE_ACTION, scriptAllowedPackages,
+            PURPOSE_ACTION, allowedPackages,
             DikcizNotificationAccess.isOwnerUi(actor),
         ) ?: return DikcizNotificationActionResult.TargetUnavailable
         return try {

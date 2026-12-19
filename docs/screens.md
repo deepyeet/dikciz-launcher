@@ -8,7 +8,7 @@ parent: "Tutorial"
 
 # Screens and guided workflows
 
-Use the [main tutorial](tutorial.md) for the complete first-run path and the [home user guide](user-guide.md) for pages, drawers, widgets, scripts, themes, logging and Android access. This guide covers the app, assistant and management screens. Each image links to its full capture. Images use private emulator data; model replies and catalogs use a demonstration API. Android-owned permission and hardware results depend on the device.
+Use the [main tutorial](tutorial.md) for the complete first-run path and the [home user guide](user-guide.md) for pages, drawers, widgets, themes, logging and Android access. This guide covers the app, assistant and management screens. Each image links to its full capture. Images use private emulator data; model replies and catalogs use a demonstration API. Android-owned permission and hardware results depend on the device.
 
 ## Contents
 
@@ -16,14 +16,13 @@ Use the [main tutorial](tutorial.md) for the complete first-run path and the [ho
 - [Apps and complete bundles](#apps-and-complete-bundles)
 - [Assistant](#assistant)
 - [Remote access tokens](#remote-access-tokens)
-- [Activity, resources and rules](#activity-resources-and-rules)
+- [Activity and resources](#activity-and-resources)
 - [Backups and recovery](#backups-and-recovery)
 - [Places, trips and device connections](#places-trips-and-device-connections)
 - [Reset the home](#reset-the-home)
 - [Urgent alerts and cancellation](#urgent-alerts-and-cancellation)
 - [Widget options](#widget-options)
 - [Permission setup and logs](#permission-setup-and-logs)
-- [Script creation and transfer](#script-creation-and-transfer)
 
 ## First run and version
 
@@ -125,9 +124,9 @@ Open Settings, Automation, Configure remote bearer authentication, then Access t
 
 </details>
 
-## Activity, resources and rules
+## Activity and resources
 
-Open Settings, Diagnostics, Command activity. Choose the activity filter to inspect completed work as well as problems. A result records what the command reported; check the operation's own observed outcome when needed. Resources shows measured process usage and supported work that can be paused. Review the exact target before confirming. Open Settings, Automation rules to create a trigger, condition and action, preview its result, then save it. See [operations](operations.md) for measurement scope and rule behavior.
+Open Settings, Diagnostics, Command activity. Choose the activity filter to inspect completed work as well as problems. A result records what the command reported; check the operation's own observed outcome when needed. Resources shows measured process usage and supported work that can be paused. Review the exact target before confirming. See [operations](operations.md) for measurement scope. Visual automation rules and the background script runtime were removed (0.96.0/0.97.0).
 
 <details>
 <summary>View the screens</summary>
@@ -279,27 +278,9 @@ Open Settings, Automation, Set up full device access. The screen lists granted, 
 
 </details>
 
-## Script creation and transfer
-
-Open **Settings**, **Manage scripts**. Choose a script language and enter a title. Use **Script source file** to switch between code and JSON state. Save checks syntax without running the script and reveals the field with any error. Register desired event subscriptions and grant required permissions separately. See [background JavaScript](background-javascript.md) and the [scripting tutorial](scripting-tutorial.md) for event registration, policy and state.
-
-<details>
-<summary>View the screens</summary>
-
-<p><a href="images/screens/javascript-create.png"><img src="images/screens/javascript-create.png" alt="Create a JavaScript handler" width="280"></a><br>Create a JavaScript handler.</p>
-
-<p><a href="images/screens/script-delete.png"><img src="images/screens/script-delete.png" alt="Delete script confirmation" width="280"></a><br>Delete script confirmation.</p>
-
-<p><a href="images/screens/script-import-picker.png"><img src="images/screens/script-import-picker.png" alt="Choose a script archive" width="280"></a><br>Choose a script archive.</p>
-
-<p><a href="images/screens/script-import-confirm.png"><img src="images/screens/script-import-confirm.png" alt="Review an archive before importing" width="280"></a><br>Review an archive before importing.</p>
-
-</details>
-
-
 ## Diagnostics and automation debugger
 
-Open **Settings > Diagnostics** for the section picker: Overview (tsnet/MCP status, recent logs, shareable bundle), Automation debugger, Command activity, Resources, script logs and logging configuration. The debugger browses retained history, inspects a causal trace and simulates a current handler without phone effects. The [debugger walkthrough](automation-debugger.md) explains the screens and access boundaries.
+Open **Settings > Diagnostics** for the section picker: Overview (tsnet/MCP status, recent logs, shareable bundle), Automation debugger, Command activity, Resources and logging configuration. The debugger browses retained history and inspects a causal trace. The [debugger walkthrough](automation-debugger.md) explains the screens and access boundaries.
 
 <div class="docs-gallery">
 <figure><img width="280" src="images/automation-workbench/trace.png" alt="Example device inspection trace linking an event, app and native command"><figcaption>Automation trace.</figcaption></figure>

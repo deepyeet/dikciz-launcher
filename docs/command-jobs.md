@@ -8,7 +8,7 @@ parent: "Remote control"
 
 # Durable command jobs
 
-`jobStart`, `jobStatus`, `jobsList` and `jobCancel` share the ordinary command dispatcher across HTTP, WebSocket, MCP, HTML and Lua. Use them when a request should continue after its transport disconnects. Shell streaming remains a connection-owned stream and is not a job.
+`jobStart`, `jobStatus`, `jobsList` and `jobCancel` share the ordinary command dispatcher across HTTP, WebSocket, MCP and HTML. Use them when a request should continue after its transport disconnects. Shell streaming remains a connection-owned stream and is not a job.
 
 ## Remote authorization
 

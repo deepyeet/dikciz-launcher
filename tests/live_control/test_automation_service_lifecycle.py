@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import socket
 import time
 
@@ -43,14 +44,31 @@ def replace_configuration(connection: socket.socket, configuration: dict[str, An
     )
 
 
+def subscribed_configuration(fixture: dict[str, Any]) -> dict[str, Any]:
+    """Fixture home plus an enabled HTML widget battery subscription.
+
+    A non-custom widget event subscription is what requires the
+    background automation service since the Scripts runtime removal.
+    """
+    subscribed = copy.deepcopy(fixture)
+    for page in subscribed["launcher"]["home"]["pages"]:
+        for widget in page["widgets"]:
+            if widget.get("type") == "html" and widget.get("enabled", True):
+                widget["eventSubscriptions"] = [
+                    {"event": "battery", "minimumIntervalMilliseconds": 0},
+                ]
+                return subscribed
+    raise AssertionError("fixture has no enabled HTML widget to subscribe")
+
+
 def test_automation_service_rapid_start_and_stop_never_crashes_the_launcher(
     websocket_control: socket.socket,
 ) -> None:
     fixture = AUTOMATION.require_configuration(
         AUTOMATION.request(websocket_control, AUTOMATION.TYPE_CONFIG_GET),
     )
-    # The bundled starter home runs a timed clock script, so it needs the background service.
-    bundled = AUTOMATION.require_configuration(AUTOMATION.request(websocket_control, AUTOMATION.TYPE_RESET))
+    subscribed = subscribed_configuration(fixture)
+    replace_configuration(websocket_control, subscribed)
     wait_for_service_state(running=True)
     replace_configuration(websocket_control, fixture)
     wait_for_service_state(running=False)
@@ -60,7 +78,7 @@ def test_automation_service_rapid_start_and_stop_never_crashes_the_launcher(
     assert process_id
 
     for _ in range(RAPID_TOGGLE_COUNT):
-        replace_configuration(websocket_control, bundled)
+        replace_configuration(websocket_control, subscribed)
         replace_configuration(websocket_control, fixture)
 
     wait_for_service_state(running=False)
@@ -74,18 +92,18 @@ def test_automation_service_survives_cold_starts_followed_by_immediate_configura
     fixture = AUTOMATION.require_configuration(
         AUTOMATION.request(websocket_control, AUTOMATION.TYPE_CONFIG_GET),
     )
-    bundled = AUTOMATION.require_configuration(AUTOMATION.request(websocket_control, AUTOMATION.TYPE_RESET))
+    subscribed = subscribed_configuration(fixture)
     device_command("logcat -b crash -c")
     for _ in range(COLD_START_COUNT):
-        # The cold start loads the bundled home, which starts the service while the
+        # The cold start loads the subscribed home, which starts the service while the
         # launcher is still creating its first page.
-        replace_configuration(websocket_control, bundled)
+        replace_configuration(websocket_control, subscribed)
         run_device_operation("app-stop", PACKAGE_NAME=DIKCIZ_DEBUG_PACKAGE)
         run_device_operation("home-start", PACKAGE_NAME=DIKCIZ_DEBUG_PACKAGE)
         websocket_control.close()
         websocket_control = wait_for_restarted_websocket_control()
         replace_configuration(websocket_control, fixture)
-        replace_configuration(websocket_control, bundled)
+        replace_configuration(websocket_control, subscribed)
         wait_for_service_state(running=True)
         time.sleep(FOREGROUND_DEADLINE_SECONDS)
         assert FOREGROUND_START_CRASH not in device_command("logcat -d -b crash")

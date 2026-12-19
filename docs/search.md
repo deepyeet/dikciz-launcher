@@ -8,7 +8,7 @@ parent: "Remote control"
 
 # Offline search
 
-Forgot the name of a tool? Search for what you're trying to do. HTTP, WebSocket, MCP, HTML and Lua all search the same SQLite index on the phone. It works offline, with no model download or API key.
+Forgot the name of a tool? Search for what you're trying to do. HTTP, WebSocket, MCP and HTML all search the same SQLite index on the phone. It works offline, with no model download or API key.
 
 ## Collections
 
@@ -30,7 +30,7 @@ HTTP and WebSocket accept an ordinary command:
 {"type":"searchQuery","collection":"docs","query":"custom event lua widget","limit":5,"offset":0}
 ```
 
-MCP uses `frecency_search_query` with the same arguments except `type`. HTML uses `await frecency.command("searchQuery", arguments)`; Lua uses `context.requestJson` with the command JSON. All bindings share validation, procedure, results and errors.
+MCP uses `frecency_search_query` with the same arguments except `type`. HTML uses `await frecency.command("searchQuery", arguments)`. All bindings share validation, procedure, results and errors.
 
 The result contains `items`, `collection`, `limit`, `offset`, `total`, `hasMore`, `corrections` and `engine:"sqlite-fts4-bm25"`. Every hit has `id`, `title`, `uri`, `score` and a bounded `excerpt`. Tool hits additionally carry the exact installed `tool` descriptor and `inputSchema`. Scores order one query's results; they are not probabilities or comparable across unrelated queries.
 

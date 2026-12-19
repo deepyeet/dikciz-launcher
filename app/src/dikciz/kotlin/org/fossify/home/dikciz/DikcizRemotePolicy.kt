@@ -107,8 +107,7 @@ internal object DikcizRemotePolicy {
     const val PERMISSION_LIFECYCLE_READ = "lifecycle.read"
     // Settings/diagnostics bundles are new IDs (G1): existing
     // holders gain nothing. Sensitive settings rows (limitsSet,
-    // controlPortsSet, tsnetSet, scriptAuthorityManage) and
-    // scriptManage are in no bundle.
+    // controlPortsSet, tsnetSet) are in no bundle.
     const val PERMISSION_LAUNCHER_READ_V5 = "launcher.read.v5"
     const val PERMISSION_LAUNCHER_EDIT_V6 = "launcher.edit.v6"
     // Categories bundles are new IDs (G1): existing holders
@@ -146,7 +145,7 @@ internal object DikcizRemotePolicy {
     private fun grant(id: String, title: String, description: String, vararg tools: String) =
         Grant(id, title, description, tools.toSet())
     private val BASE_GRANTS = listOf(
-        grant(OWNER, "Full owner access", "All operations, including shell, scripting, configuration and access-token administration."),
+        grant(OWNER, "Full owner access", "All operations, including shell, configuration and access-token administration."),
         grant(PERMISSION_CONTACTS_READ, "Read contacts", "Read contacts, phone numbers, email addresses and contact data."),
         grant(PERMISSION_CONTACTS_WRITE, "Edit contacts", "Create, change or delete contact records. Does not grant contact reads."),
         grant(PERMISSION_CALENDAR_READ, "Read calendars", "Read calendars, agenda entries and reminders."),
@@ -160,7 +159,7 @@ internal object DikcizRemotePolicy {
         grant(PERMISSION_NOTIFICATIONS_READ, "Read notifications", "Read notification contents and action metadata.", "frecency_notifications_list"),
         grant(PERMISSION_NOTIFICATIONS_CONTROL, "Act on notifications", "Read notifications, dismiss, snooze and send inline replies, which can send messages.", "frecency_notifications_list", "frecency_notification_manage"),
         grant(PERMISSION_FILES_READ, "Read files", "Read and search all files Frecency can access, excluding protected credentials.", "frecency_file_list", "frecency_file_read"),
-        grant(PERMISSION_LOGS_READ, "Read script logs", "Read the sanitized script-log snapshot, which may contain script data.", "frecency_script_logs"),
+        grant(PERMISSION_LOGS_READ, "Read logs (legacy)", "Legacy grant for the removed script-log snapshot (0.97.0); inert. Use diagnostics.read for the redacted launcher log tail."),
         grant(PERMISSION_EVENTS_READ, "Read legacy automation events", "Read dispatched event history and live launcher broadcasts from the legacy grant epoch, including payloads from every permitted Android source. Does not include T2 change-feed types (configChanged, appLaunched, agentCardPosted, agentCardAction) live or in the journal; those need events.read.v2. Holding both epochs reads the full journal.", "frecency_event_journal_status", "frecency_event_journal_read"),
         grant(SEARCH_READ, "Read owner search collections", "Read explicitly indexed owner text in every custom search collection."),
         grant(PERMISSION_SEARCH_WRITE, "Edit owner search collections", "Upsert, remove or clear custom indexes. Built-in documentation and tools remain protected.", "frecency_search_index"),
@@ -232,7 +231,7 @@ internal object DikcizRemotePolicy {
             "frecency_app_catalogue", "frecency_config_validate", "frecency_chrome_get", "frecency_frecency_get",
             "frecency_gestures_get", "frecency_search_providers_get", "frecency_profiles_list",
             "frecency_logging_get", "frecency_limits_get", "frecency_appearance_get", "frecency_control_ports_get"),
-        grant(PERMISSION_LAUNCHER_EDIT_V6, "Edit launcher structure and settings", "Everything launcher.edit.v5 permits, plus the launcher.read.v5 settings reads and logging/appearance (widgetDefault/background) writes with hard caps. Limits set, script management, control-ports set, tsnet set and theme-file write are not included. launcher.edit.v5 and earlier are unchanged.",
+        grant(PERMISSION_LAUNCHER_EDIT_V6, "Edit launcher structure and settings", "Everything launcher.edit.v5 permits, plus the launcher.read.v5 settings reads and logging/appearance (widgetDefault/background) writes with hard caps. Limits set, control-ports set, tsnet set and theme-file write are not included. launcher.edit.v5 and earlier are unchanged.",
             "frecency_home_get", "frecency_widget_get", "frecency_launcher_catalogue", "frecency_provider_catalogue",
             "frecency_app_catalogue", "frecency_config_validate", "frecency_page_manage", "frecency_widget_manage",
             "frecency_theme_apply", "frecency_provider_manage", "frecency_add_widget", "frecency_grid_set",
@@ -410,7 +409,7 @@ internal object DikcizRemotePolicy {
         // remain after 0.53; kept as a fail-closed guard).
         if (type in DikcizLifecycle.OWNER_ONLY_TYPES) return false
         // Settings tranche: sensitive rows (limitsSet, controlPortsSet,
-        // tsnetSet, scriptAuthorityManage) are owner-only; explicit
+        // tsnetSet) are owner-only; explicit
         // grants are inert for scoped tokens.
         if (type in DikcizSettingsPolicy.OWNER_ONLY_SETTINGS_TYPES) return false
         // Appearance scope guard (get and set): themeFile is never

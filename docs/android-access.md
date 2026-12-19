@@ -8,7 +8,7 @@ parent: "Tutorial"
 
 # Android access and execution boundaries
 
-Frecency acts with the Android identity and grants of its installed package. HTTP, WebSocket, MCP, HTML and enabled Lua ordinary commands share validation, Android access checks and outcomes. Root, network reachability, bearer authentication, Android permissions, special access, foreground state and hardware availability are separate checks.
+Frecency acts with the Android identity and grants of its installed package. HTTP, WebSocket, MCP and HTML ordinary commands share validation, Android access checks and outcomes. Root, network reachability, bearer authentication, Android permissions, special access, foreground state and hardware availability are separate checks.
 
 Read `deviceInfo` for the serving package/version, `controlStatus` or `tools/list` for supported commands, `automationStatus.deviceAccess.requirements` for current setup and `nativeDataStatus` for provider columns and grants. Discover the installed build, not just the latest repository documentation. Release and debug packages have independent Android grants.
 
@@ -20,7 +20,7 @@ This map describes prerequisites, not permission grants. Android version, hardwa
 
 | Feature | Access and execution requirements |
 | --- | --- |
-| Home, pages, files, widgets and Lua | Shared-storage access for the public home; file APIs also use app-sandbox access. Scripts and widgets execute only when enabled and configured. Native provider widgets need Android binding/configuration approval. |
+| Home, pages, files and widgets | Shared-storage access for the public home; file APIs also use app-sandbox access. Widgets execute only when enabled and rendered. Native provider widgets need Android binding/configuration approval. |
 | Remote controls | A reachable running listener, allowed network route, configured bearer credential and accepted Origin. The default bind is phone loopback; direct private access requires an appropriate listen address. |
 | Contacts and calendars | Corresponding read/write Android grants and the allowlisted resource/columns. Only raw contacts, contact data, calendar events and reminders are writable. Account/provider rules remain in force. |
 | SMS | Read SMS for history, Receive SMS for incoming events, Send SMS for outgoing messages; SIM discovery can additionally need phone-state access. No default SMS role is requested. Tracked sends need a caller idempotency key. |
@@ -59,10 +59,10 @@ The complete **Settings**, **Automation**, **Set up full device access** checkli
 | --- | --- |
 | HTTP/WebSocket/MCP ordinary commands | Shared command results and errors inside transport-specific envelopes. MCP resources are packaged documentation and exist only on MCP. |
 | Persistent WebSocket events | Push while the connection and listener remain alive. Disconnect is not durable delivery. |
-| Network `shellStream` | Connection/session-owned push output; HTTP/MCP use SSE. Disconnect stops the owned process. HTML/Lua cannot receive this streaming transport. |
-| Shell sessions, event journal and PCM streams | Ordinary cursor reads, including HTML/Lua, with bounded process-memory replay and explicit gaps. They survive network reconnects; process death loses history. Each feature has its own capacity and cleanup rules. |
+| Network `shellStream` | Connection/session-owned push output; HTTP/MCP use SSE. Disconnect stops the owned process. HTML cannot receive this streaming transport. |
+| Shell sessions, event journal and PCM streams | Ordinary cursor reads, including HTML, with bounded process-memory replay and explicit gaps. They survive network reconnects; process death loses history. Each feature has its own capacity and cleanup rules. |
 | Durable command jobs | App-private persisted arguments/results and caller idempotency; interrupted work is not replayed automatically. Cancellation does not undo external effects. |
-| HTML rendering and scripts | HTML visible interaction/polling uses native visibility. Lua and headless JavaScript handle configured background events; complete apps can subscribe through their native host. None creates an Android permission or an unlimited background-execution exemption. |
+| HTML rendering | HTML visible interaction/polling uses native visibility and receives subscribed events only while rendered; there is no background script runtime. None creates an Android permission or an unlimited background-execution exemption. |
 | Activity restart and APK update | `restart` recreates the activity within the same process. APK replacement kills the old process; listeners need reconnection and process-owned histories are lost. Public saved configuration survives compatible updates. |
 
 Read the operation's terminal status. Request acceptance is not verified app launch, message delivery, successful install or measured camera/audio quality. A client timeout can leave external work with an unknown outcome; do not repeat it blindly.
@@ -71,7 +71,7 @@ Read the operation's terminal status. Request acceptance is not verified app lau
 
 File commands deny `/sdcard/Frecency/control/remote-auth.json`, its atomic `.bak`/`.new` aliases, record lock and canonical aliases. File management also refuses moves/deletes of containing ancestors. HTTP binary transfers use the same file-command checks. This restriction covers those APIs, not an independently authorized shell: an app-UID or root shell can access what its Android identity permits. The verifier is not guaranteed ADB-only.
 
-Enabling a Lua script or installing trusted HTML gives its command binding owner authority. Lua returned-action policies control automatic delivery and returned typed actions; they do not sandbox `context.request`. Keep untrusted code out of enabled scripts/widgets. Safe mode blocks ordinary mutations while preserving documented diagnostics and recovery.
+Installing trusted HTML gives its command binding owner authority subject to the widget cell allowlist. Keep untrusted code out of enabled widgets. Safe mode blocks ordinary mutations while preserving documented diagnostics and recovery.
 
 Frecency does not expose every Android SDK method. Ordinary permissions do not grant cellular call-audio capture/injection, silent grants, arbitrary private databases or protected system settings. Camera/microphone privacy controls remain active. A stopped app cannot revive itself over its absent listener; fastboot/bootloader modes run outside the Android process. The [coverage table](capability-coverage.md) lists remaining implementations separately from platform restrictions.
 

@@ -1,12 +1,12 @@
 # Frecency flavour source
 
-This source set adds the Frecency home, public configuration, scripting and local control planes to the Fossify Android base. It ships in debug and release builds. The [project overview](../../../README.md) covers installation and development; the [configuration guide](../../../docs/dikciz-configuration.md) owns saved formats and user-visible behavior.
+This source set adds the Frecency home, public configuration, HTML widgets and local control planes to the Fossify Android base. It ships in debug and release builds. The [project overview](../../../README.md) covers installation and development; the [configuration guide](../../../docs/dikciz-configuration.md) owns saved formats and user-visible behavior.
 
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
-| `proguard-rules.pro` | Preserves LuaJ and Rhino reflection targets and manifest-discovered ML Kit registrar constructors in minified builds. |
+| `proguard-rules.pro` | Preserves Shizuku bridge names in minified builds. |
 | `AndroidManifest.xml` | Registers the Frecency Home activity, permissions, services and receivers, and replaces the inherited Main activity declaration. |
 | `kotlin/org/fossify/home/dikciz/` | Frecency implementation, retaining the Fossify Kotlin namespace. |
 | `res/` | Native home layout, controls, labels, appearance and Android service metadata. |
@@ -29,12 +29,12 @@ All Kotlin files below live in `kotlin/org/fossify/home/dikciz/`.
 | Files | Responsibility |
 | --- | --- |
 | `DikcizHomeActivity.kt` | Coordinates home lifecycle, configuration reload, settings, dialogs, provider hosting, semantic snapshots and command execution. |
-| `HomeConfig.kt`, `HomeConfigStore.kt` | Define the in-memory model and own file-tree loading, validation, persistence, starter reconciliation and script archives. |
+| `HomeConfig.kt`, `HomeConfigStore.kt` | Define the in-memory model and own file-tree loading, validation, persistence, starter reconciliation. |
 | `DikcizNativeGrid.kt`, `DikcizPageGridLayout.kt` | Separate placement and conflict rules from Android view measurement and layout. |
 | `DikcizHomeModelOperations.kt`, `DikcizHomeInteractionModels.kt` | Hold page operations, move and resize state, provider views and picker entries. |
 | `DikcizLauncherControlView.kt`, `DikcizPageIndicatorView.kt`, `DikcizHomeGestureDetector.kt` | Implement launcher routes, page rails and the drawer gesture. |
 | `DikcizAppCatalogue.kt`, `DikcizAppActions.kt`, `DikcizAppDrawerView.kt`, `DikcizAppShortcutTileView.kt` | Discover launchable apps, execute app actions and render the drawer and shortcut tiles. |
-| `DikcizActivityLaunches.kt` | Isolates external activities from the Home task and verifies stable foreground windows through Accessibility, with one outcome contract for native, scripted and remote launches. |
+| `DikcizActivityLaunches.kt` | Isolates external activities from the Home task and verifies stable foreground windows through Accessibility, with one outcome contract for native and remote launches. |
 | `DikcizStyleCodec.kt`, `DikcizStyleRenderer.kt`, `DikcizStyleEditor.kt` | Parse style and font selections, resolve Android appearance and provide native editing controls. |
 | `DikcizTheme.kt`, `DikcizLauncherBackground.kt` | Load and validate themes and the shared launcher background. |
 | `DikcizHtmlWidgetView.kt`, `DikcizWebCommandBridge.kt`, `DikcizWebWidgetContext.kt` | Render widget documents and connect JavaScript calls and widget context to native commands. |
@@ -54,9 +54,9 @@ All Kotlin files below live in `kotlin/org/fossify/home/dikciz/`.
 | `DikcizPermissionRequests.kt` | Validates permission-recovery options, persists targeted owner reviews and posts permission notifications without replaying commands. |
 | `DikcizControlPorts.kt`, `DikcizRemoteAccessAuth.kt` | Own listener settings, owner-password verification and atomic named-token storage. |
 | `DikcizRemotePolicy.kt`, `DikcizRemoteCapabilities.kt`, `DikcizCommandChoices.kt`, `DikcizRemoteTokensSettings.kt` | Define compatible feature grants, schema-derived operation/selector grants, shared discovery/enforcement and searchable native token management. See the [complete permission reference](../../../docs/token-permissions.md). |
-| `DikcizAutomation.kt`, `DikcizAutomationActionDocument.kt` | Define policies, events, subscriptions and typed action documents. |
-| `DikcizAutomationService.kt`, `DikcizAutomationRuntime.kt`, `DikcizLuaRuntime.kt`, `DikcizJavaScriptRuntime.kt` | Collect Android events, dispatch subscriptions, enforce policies and execute Lua or headless JavaScript. |
-| `DikcizScriptWidgetBridge.kt`, `DikcizLuaScriptRunStatus.kt` | Resolve page/widget addresses and represent persisted script outcomes. |
+| `DikcizAutomation.kt`, `DikcizAutomationActionDocument.kt` | Define events, widget subscriptions and typed action documents. |
+| `DikcizAutomationService.kt`, `DikcizAutomationRuntime.kt` | Collect Android events for widget subscriptions and dispatch typed actions. No background script runtime (removed in 0.97.0). |
+| `DikcizWidgetAddress.kt` | Resolve page/widget addresses. |
 | `DikcizDeviceAccess.kt`, `DikcizPrivilegedShell.kt`, `DikcizAccessibilityAutomationService.kt` | Report Android access, run bounded shell commands and implement cross-app Accessibility inspection and actions. |
 | `DikcizDeviceInspection.kt` | Reports actual package versions, Android information and launcher instance identity through native PackageManager APIs. |
 | `DikcizNativeCommands.kt`, `DikcizNativeData.kt`, `DikcizContentData.kt` | Define direct Android schemas, permission checks, bounded provider reads and atomic writes shared by every binding. |
@@ -75,7 +75,7 @@ All Kotlin files below live in `kotlin/org/fossify/home/dikciz/`.
 | `DikcizSmsStatus.kt` | Reserves durable idempotency keys and records per-part sent/delivery callbacks through a private receiver. |
 | `DikcizDeviceFiles.kt` | Validate absolute paths, paginate directories and transfer bounded base64 file chunks using Android app permissions. |
 | `DikcizApkInstaller.kt` | Stage standalone APKs asynchronously, verify checksums and persist Android installer callback outcomes through its private receiver. |
-| `DikcizLogger.kt`, `DikcizScriptFailureNotifier.kt` | Write bounded, redacted logs and report script failures through Android notifications. |
+| `DikcizLogger.kt` | Write bounded, redacted logs. |
 
 Notification, media, clipboard, SMS, Health Connect and Device Administration integrations have dedicated classes beside these files. Their permission and event contracts belong in the [configuration guide](../../../docs/dikciz-configuration.md) and [scripting tutorial](../../../docs/scripting-tutorial.md).
 
@@ -90,11 +90,11 @@ Pages use a fixed native grid and transparent canvases over one launcher backgro
 
 Both remote listeners default to device loopback and execute through the same command target. The owner can configure a numeric network listen address in `control/ports.json`. The configuration watcher applies address and port edits by restarting the listeners, without rebuilding the home. Keep human accessibility labels readable and machine identities in the semantic snapshot. The [automation-control guide](../../../docs/automation-control.md) owns commands, events, authentication, origin checks and limits. Debug-only event fixtures live in [the combined debug source set](../dikcizDebug/README.md); the control planes remain in this release source set.
 
-Remote credentials resolve to trusted access outside request JSON. The shared executor checks command and resource/action grants before dispatch. Tool discovery, provider enums and tools search use the same policy. MCP sessions bind to identity; WebSocket snapshots and broadcasts check grants and live credential validity. Local chat, HTML and Lua keep direct owner bindings; chat read-only remains an independent execution restriction. See [remote access tokens](../../../docs/remote-access-tokens.md).
+Remote credentials resolve to trusted access outside request JSON. The shared executor checks command and resource/action grants before dispatch. Tool discovery, provider enums and tools search use the same policy. MCP sessions bind to identity; WebSocket snapshots and broadcasts check grants and live credential validity. HTML keeps a direct owner binding. See [remote access tokens](../../../docs/remote-access-tokens.md).
 
 MCP documentation resources use a fixed URI allowlist and immutable APK assets. The catalog returns eight descriptors per page and enforces a 4096-byte UTF-8 budget per section. Asset reads run on MCP workers, with cached content and new response objects per request. Authentication, Origin and the selected modern/legacy protocol checks precede resource dispatch. The [resource guide](../../../docs/mcp-resources.md) owns the public contract.
 
-Ordinary Android command schemas are registered in `DikcizNativeCommands` and dispatched by `DikcizNativeData`. Network, HTML and Lua adapters do not implement separate native procedures. Platform callbacks report observed, submitted, pending or unknown outcomes rather than upgrading acceptance to success. The [command reference](../../../docs/command-reference.md) is generated from installed-build discovery.
+Ordinary Android command schemas are registered in `DikcizNativeCommands` and dispatched by `DikcizNativeData`. Network and HTML adapters do not implement separate native procedures. Platform callbacks report observed, submitted, pending or unknown outcomes rather than upgrading acceptance to success. The [command reference](../../../docs/command-reference.md) is generated from installed-build discovery.
 
 Filesystem commands use direct file I/O with bounded reads and writes. They are not confined to the public configuration tree. APK installation uses PackageInstaller sessions, device-granted unknown-source access and Android confirmation. The [files and APK guide](../../../docs/files-and-apks.md) owns transfer rules and installer states.
 
@@ -104,16 +104,14 @@ Remote restart runs only after its successful response is flushed, then recreate
 
 ## Operational state
 
-DikcizAutomationDebugger records causal event/handler/action/command metadata in a bounded SQLite history. Captured execution scopes cross the event executor and assistant coroutine queue; payload reads reuse the event journal's current source-access checks. Simulation reuses Lua/Rhino with an intercepting command callback and never applies returned actions. DikcizOperationsTools hosts the trace browser inside the Diagnostics activity (Settings > Diagnostics). See [automation debugger](../../../docs/automation-debugger.md).
+DikcizAutomationDebugger records causal event/action/command metadata in a bounded SQLite history; payload reads reuse the event journal's current source-access checks. DikcizOperationsTools hosts the trace browser inside the Diagnostics activity (Settings > Diagnostics). See [automation debugger](../../../docs/automation-debugger.md).
 
 DikcizOperations owns the private metadata history, token quota counters and resource inventory. DikcizOperationsActivity provides activity filtering and resource pause confirmations. DikcizUiCommands sends native feature actions through the shared executor; DikcizUiStyle owns native dialog colors, fields and touch targets.
 
-DikcizAutomationRules compiles and simulates generated Lua; DikcizAutomationRuleEditor creates and reopens its saved definitions. DikcizBackups validates encrypted archives, protects plaintext staging from file APIs, coordinates public-file and custom-app runtime rollback with the chat SQLite commit marker, and recovers before Home or background automation loads configuration. DikcizBackupSettings supplies preview and confirmation. See [operations](../../../docs/operations.md) and [backups](../../../docs/backups.md).
+DikcizBackups validates encrypted archives, protects plaintext staging from file APIs, coordinates public-file and custom-app runtime rollback with the chat SQLite commit marker, and recovers before Home or background automation loads configuration. DikcizBackupSettings supplies preview and confirmation. See [operations](../../../docs/operations.md) and [backups](../../../docs/backups.md).
 
 DikcizCameraPreview reuses a Camera2 capture session. DikcizImageStreams and DikcizImageCaptureService own bounded JPEG replay and foreground owner Stop. DikcizSpeechStreams replays recognition partial/final callbacks; DikcizFileTranscription uploads an explicit saved recording with the chosen provider credential. See [live images and speech](../../../docs/visual-streams.md).
 
-DikcizJavaScriptRuntime supplies the headless JavaScript interpreter alongside DikcizLuaRuntime. The automation dispatcher selects by script language, then shares result validation, policy checks, owner commands, state and logging. DikcizScriptExecutionLimits holds their common budgets. Rhino is interpreter-only with safe globals and blocked Java class access. See [background JavaScript](../../../docs/background-javascript.md).
-
 ## Public programming contracts
 
-The [developer manual](../../../docs/developer-manual.md) connects the complete [JavaScript](../../../docs/javascript-api.md), [Lua](../../../docs/lua-api.md) and generated [command](../../../docs/command-reference.md) references. Command and permission documentation comes from installed tool discovery. Schema construction is metadata-free before capability initialization; do not eagerly enumerate token grants while building native definitions. Deferred jobs retain verified access outside request JSON and recheck the original credential at execution.
+The [developer manual](../../../docs/developer-manual.md) connects the complete [JavaScript](../../../docs/javascript-api.md) and generated [command](../../../docs/command-reference.md) references. Command and permission documentation comes from installed tool discovery. Schema construction is metadata-free before capability initialization; do not eagerly enumerate token grants while building native definitions. Deferred jobs retain verified access outside request JSON and recheck the original credential at execution.

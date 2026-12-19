@@ -60,7 +60,6 @@ internal object DikcizSettingsPolicy {
         "limitsSet",
         "controlPortsSet",
         "tsnetSet",
-        "scriptAuthorityManage",
     )
 
     /**

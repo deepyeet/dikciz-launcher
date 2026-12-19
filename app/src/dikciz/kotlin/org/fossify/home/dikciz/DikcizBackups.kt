@@ -40,12 +40,13 @@ internal object DikcizBackups {
     private val MAGIC = "DIKCIZB1".toByteArray(Charsets.US_ASCII)
     private val RANDOM = SecureRandom()
     private val LEGACY_ROOTS = setOf("pages", "scripts", "widget-library", "themes", "fonts", "wallpapers", "automation")
-    // "apps" (custom-app runtime, removed in 0.53) and "assistant"
-    // (skills/agents/rules library, removed in 0.96) are not
-    // archived; old archives carrying apps/ or assistant/ files
-    // restore with those sections ignored, never staged, and an
-    // existing assistant/ directory on disk is left untouched.
-    private val ROOTS = LEGACY_ROOTS
+    // "apps" (custom-app runtime, removed in 0.53), "assistant"
+    // (skills/agents/rules library, removed in 0.96) and
+    // "scripts"/"automation" (script runtime, removed in 0.97)
+    // are not archived; old archives carrying those files restore
+    // with the sections ignored, never staged, and existing
+    // directories on disk are left untouched.
+    private val ROOTS = setOf("pages", "widget-library", "themes", "fonts", "wallpapers")
     private val ROOT_FILES = setOf("config.json", ".bundled-starter")
     private val restoreOwner = ThreadLocal<Boolean>()
     private val backupLock = Any()
@@ -187,13 +188,14 @@ internal object DikcizBackups {
      * state and selected page stripped, as in
      * [DikcizCanonicalJson.structuralRevision]) plus every
      * archived file's path/sha256 and the custom-app install
-     * records. A theme, script, automation or app
+     * records. A theme or app
      * change that leaves config.json untouched therefore still
      * moves the sync revision. Known runtime churn is excluded
      * for the same reason structural revision strips it:
      * config.json itself (covered by the structural document),
-     * the starter-identity hint, script/widget/app state files,
-     * script run status, and timer/run/alert runtime records.
+     * the starter-identity hint, widget/app state files, and
+     * timer/run/alert runtime records. (Legacy script state paths
+     * stay volatile so old archive revisions are stable.)
      * Pure over the snapshot objects, so the revision returned
      * with an archive is derived from that archive's snapshot,
      * never read separately before or after it.
@@ -386,7 +388,8 @@ internal object DikcizBackups {
                 val entry = files.getJSONObject(index)
                 if (entry.keys().asSequence().toSet() != setOf("path", "sha256", "data")) DikcizNativeCommands.invalid("Invalid file manifest")
                 val path = entry.getString("path")
-                if (path.startsWith("apps/") || path.startsWith("assistant/")) continue
+                if (path.startsWith("apps/") || path.startsWith("assistant/") ||
+                    path.startsWith("scripts/") || path.startsWith("automation/")) continue
                 validatePath(path, if (version == 2) ROOTS else LEGACY_ROOTS)
                 if (!paths.add(path)) DikcizNativeCommands.invalid("Duplicate backup path")
                 val data = Base64.decode(entry.getString("data"), Base64.DEFAULT)
@@ -410,7 +413,7 @@ internal object DikcizBackups {
             val checksum = digest(bytes)
             val metadata = JSONObject().put("id", id).put("sha256", checksum).put("createdAt", System.currentTimeMillis())
                 .put("files", files.length()).put("bytes", total).put("pages", configuration.pages.size)
-                .put("widgets", configuration.pages.sumOf { it.widgets.size }).put("scripts", configuration.scripts.size)
+                .put("widgets", configuration.pages.sumOf { it.widgets.size })
                 .put("legacyChatIgnored", legacyChatIgnored).put("version", version)
                 .put("configurationRevision", archiveRevision(
                     snapshot.getJSONObject("configuration"),
@@ -418,7 +421,7 @@ internal object DikcizBackups {
                 ))
             atomicWrite(File(stage, "preview.json"), metadata.toString().toByteArray(Charsets.UTF_8))
             return metadata.put("previewId", id).put("state", "ready_for_confirmation")
-                .put("message", "Restore replaces home in format 2. Removed apps/ and assistant/ sections in older archives are ignored, as is any legacy chat section. Remote authentication and listener settings remain. Automation stays disabled unless activateAutomation=true. Imported pending app timers always require review.")
+                .put("message", "Restore replaces home in format 2. Removed apps/, assistant/, scripts/ and automation/ sections in older archives are ignored, as is any legacy chat section. Remote authentication and listener settings remain. Restored widgets stay inactive unless activateAutomation=true. Imported pending app timers always require review.")
         } catch (exception: Exception) {
             stage.deleteRecursively()
             throw exception
@@ -429,7 +432,7 @@ internal object DikcizBackups {
         val id = request.getString("previewId")
         if (!ID.matches(id) || request.opt("confirm") != true) DikcizNativeCommands.invalid("A previewId and confirm=true are required")
         // activateAutomation is an explicit owner activation request:
-        // a scoped/script/widget/custom/unknown actor asking for it is
+        // a scoped/widget/custom/unknown actor asking for it is
         // denied before anything is restored, never silently ignored.
         val activateAutomation = request.optBoolean("activateAutomation", false)
         if (activateAutomation && !DikcizActorContext.mayActivate(actor ?: DikcizActorContext.current())) {
@@ -451,7 +454,9 @@ internal object DikcizBackups {
         return store.withConfigurationLock {
             val rollback = File(work(context), "rollback/" + id)
             if (!rollback.mkdirs()) DikcizNativeCommands.failure("backup_storage_failed", "Cannot prepare restore rollback")
-            val roots = if (metadata.optInt("version", 1) == 2) ROOTS else LEGACY_ROOTS
+            // Removed roots (scripts/automation) are never replaced:
+            // existing on-disk directories stay untouched.
+            val roots = ROOTS
             copyPublic(root(context), rollback, roots)
             val committedMarker = File(work(context), COMMITTED_MARKER_FILE)
             AtomicFile(committedMarker).delete()
@@ -459,13 +464,7 @@ internal object DikcizBackups {
             atomicWrite(checkpoint, JSONObject().put("id", id).apply { if (metadata.optInt("version", 1) == 2) put("version", 2) }.toString().toByteArray(Charsets.UTF_8))
             try {
                 val stagedStore = HomeConfigStore(context, File(stage, "root"))
-                val configuration = stagedStore.loadOrCreate()
-                if (!request.optBoolean("activateAutomation", false)) {
-                    stagedStore.save(
-                        configuration.copy(scripts = configuration.scripts.map { it.copy(enabled = false) }),
-                        DikcizUndoContext.system("backupRestoreStage", skipJournalReason = "staging"),
-                    )
-                }
+                stagedStore.loadOrCreate()
                 // Journal the pre-restore configuration document before
                 // replacing the public tree (§3.4). Scope is partial:
                 // themes/fonts/wallpapers/widget-library/custom-app
@@ -656,11 +655,11 @@ internal object DikcizBackups {
     private val PASSWORD = text(1024).put("minLength", 12).put("description", "Backup encryption passphrase. Never log or put it in prompts.")
     private val BOOLEAN = JSONObject().put("type", "boolean").put("default", false)
     val DEFINITIONS = listOf(
-        DikcizNativeCommands.Definition(TYPE_CREATE, "frecency_backup_create", "Create an AES-GCM encrypted portable home, widget-state and Lua snapshot. Passphrase required. Remote credentials and control ports always remain outside backups. Requires the matching explicit operation grant for scoped remote clients.",
+        DikcizNativeCommands.Definition(TYPE_CREATE, "frecency_backup_create", "Create an AES-GCM encrypted portable home and widget-state snapshot. Passphrase required. Remote credentials and control ports always remain outside backups. Requires the matching explicit operation grant for scoped remote clients.",
             mapOf("passphrase" to PASSWORD), setOf("passphrase"), readOnly = false),
         DikcizNativeCommands.Definition(TYPE_PREVIEW, "frecency_backup_preview", "Decrypt and validate an archive into protected staging without replacing current state. Returns counts, previewId and sha256 for explicit restore confirmation. Preview expires after 15 minutes. Requires the matching explicit operation grant for scoped remote clients.",
             mapOf("path" to text(4096), "passphrase" to PASSWORD), setOf("path", "passphrase"), readOnly = false),
-        DikcizNativeCommands.Definition(TYPE_RESTORE, "frecency_backup_restore", "Replace home from a validated preview, with rollback recovery and an undo-journal entry for the previous configuration document (partial scope: assets and custom-app runtime are not in the undo pre-image; owner allowWithoutUndo proceeds when the pre-image exceeds the journal cap). A legacy chat section in an older archive is ignored. Requires previewId, exact sha256 and confirm=true. Future automation remains disabled unless activateAutomation=true. Imported pending or claimed app timers always require review; active alerts and native sessions are not resumed. Remote auth and ports remain.",
+        DikcizNativeCommands.Definition(TYPE_RESTORE, "frecency_backup_restore", "Replace home from a validated preview, with rollback recovery and an undo-journal entry for the previous configuration document (partial scope: assets and custom-app runtime are not in the undo pre-image; owner allowWithoutUndo proceeds when the pre-image exceeds the journal cap). A legacy chat section in an older archive is ignored. Requires previewId, exact sha256 and confirm=true. Restored widgets remain inactive unless activateAutomation=true. Imported pending or claimed app timers always require review; active alerts and native sessions are not resumed. Remote auth and ports remain.",
             mapOf("previewId" to text(36), "sha256" to text(64), "confirm" to BOOLEAN, "activateAutomation" to BOOLEAN, "allowWithoutUndo" to BOOLEAN),
             setOf("previewId", "sha256", "confirm"), readOnly = false),
         DikcizNativeCommands.Definition(TYPE_LIST, "frecency_backups_list", "List encrypted archive paths and metadata without reading contents. Requires the matching explicit operation grant for scoped remote clients.",

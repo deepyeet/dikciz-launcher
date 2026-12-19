@@ -140,21 +140,19 @@ KEY_SIDE_EFFECT = "sideEffect"
 KEY_STATE = "state"
 KEY_SNAPSHOT_ID = "snapshotId"
 KEY_SNAPSHOT = "snapshot"
-KEY_SCRIPT_LOG_ACTION_TYPE = "actionType"
-KEY_SCRIPT_LOG_COMPONENT_PACKAGE = "componentPackage"
-KEY_SCRIPT_LOG_DIAGNOSTIC = "diagnostic"
-KEY_SCRIPT_LOG_EVENT = "event"
-KEY_SCRIPT_LOG_EVENT_TYPE = "eventType"
-KEY_SCRIPT_LOG_LEVEL = "level"
-KEY_SCRIPT_LOG_OUTCOME = "outcome"
-KEY_SCRIPT_LOG_POLICY_ID = "policyId"
-KEY_SCRIPT_LOG_REASON = "reason"
-KEY_SCRIPT_LOG_RECORDS = "records"
-KEY_SCRIPT_LOG_SCRIPT_ID = "scriptId"
-KEY_SCRIPT_LOG_SCRIPT_KIND = "scriptKind"
-KEY_SCRIPT_LOG_TIMESTAMP = "timestamp"
-KEY_SCRIPT_LOGS_TRUNCATED = "truncated"
-KEY_SCRIPT_ID = "scriptId"
+KEY_LOG_ACTION_TYPE = "actionType"
+KEY_LOG_COMPONENT_PACKAGE = "componentPackage"
+KEY_LOG_DIAGNOSTIC = "diagnostic"
+KEY_LOG_EVENT = "event"
+KEY_LOG_EVENT_TYPE = "eventType"
+KEY_LOG_LEVEL = "level"
+KEY_LOG_OUTCOME = "outcome"
+KEY_LOG_POLICY_ID = "policyId"
+KEY_LOG_REASON = "reason"
+KEY_LOG_RECORDS = "records"
+KEY_LOG_WIDGET_ID = "widget_id"
+KEY_LOG_TIMESTAMP = "timestamp"
+KEY_LOGS_TRUNCATED = "truncated"
 KEY_TIMEOUT_MILLISECONDS = "timeoutMilliseconds"
 KEY_TRANSPORTS = "transports"
 KEY_LISTEN_ADDRESS = "listenAddress"
@@ -185,7 +183,6 @@ TOOL_CONFIG_SEED = "dikciz_config_seed"
 TOOL_AUTOMATION_DISPATCH = "dikciz_automation_dispatch"
 TOOL_AUTOMATION_SERVICE_SYNC = "dikciz_automation_service_sync"
 TOOL_AUTOMATION_STATUS = "dikciz_automation_status"
-TOOL_AUTOMATION_TRIGGER = "dikciz_automation_trigger"
 TOOL_ACCESSIBILITY_ACTION = "dikciz_accessibility_action"
 TOOL_ACCESSIBILITY_SNAPSHOT = "dikciz_accessibility_snapshot"
 TOOL_CONTROL_STATUS = "dikciz_control_status"
@@ -197,7 +194,7 @@ TOOL_TAP = "dikciz_tap"
 TOOL_WAIT_FOR = "dikciz_wait_for"
 TOOL_SET_TEXT = "dikciz_set_text"
 TOOL_SHELL = "dikciz_shell"
-TOOL_SCRIPT_LOGS = "dikciz_script_logs"
+TOOL_LOGS_TAIL = "dikciz_launcher_logs_tail"
 TOOL_INTENT = "dikciz_intent"
 FILE_TOOL_NAMES = {
     "dikciz_file_list", "dikciz_file_read", "dikciz_file_write",
@@ -423,26 +420,7 @@ CONTROL_STATUS_WEBSOCKET_PATH = "/v1/automation"
 CONTROL_STATUS_MCP_PATH = "/mcp"
 CONTROL_STATUS_WEBSOCKET_PORT = 19_001
 CONTROL_STATUS_MCP_PORT = 19_002
-SCRIPT_LOG_RECORD_KEYS = {
-    KEY_SCRIPT_LOG_ACTION_TYPE,
-    KEY_SCRIPT_LOG_COMPONENT_PACKAGE,
-    KEY_SCRIPT_LOG_DIAGNOSTIC,
-    KEY_SCRIPT_LOG_EVENT,
-    KEY_SCRIPT_LOG_EVENT_TYPE,
-    KEY_SCRIPT_LOG_LEVEL,
-    KEY_SCRIPT_LOG_OUTCOME,
-    KEY_SCRIPT_LOG_POLICY_ID,
-    KEY_SCRIPT_LOG_REASON,
-    KEY_SCRIPT_LOG_SCRIPT_ID,
-    KEY_SCRIPT_LOG_SCRIPT_KIND,
-    KEY_SCRIPT_LOG_TIMESTAMP,
-}
-SCRIPT_LOG_REQUIRED_STRING_KEYS = {
-    KEY_SCRIPT_LOG_EVENT,
-    KEY_SCRIPT_LOG_LEVEL,
-    KEY_SCRIPT_LOG_SCRIPT_ID,
-    KEY_SCRIPT_LOG_TIMESTAMP,
-}
+LOG_RECORD_REQUIRED_STRING_KEYS = {KEY_LOG_EVENT, KEY_LOG_LEVEL, KEY_LOG_TIMESTAMP}
 
 
 class McpProtocolError(RuntimeError):
@@ -651,25 +629,23 @@ def wait_for_node(
     raise McpProtocolError(f"semantic ID did not {state}: {semantic_id}")
 
 
-def verify_script_logs(
+def verify_launcher_logs(
     arguments: argparse.Namespace,
     session_id: str,
     request_id: int,
 ) -> None:
-    snapshot = require_tool_result(call_tool(arguments, session_id, request_id, TOOL_SCRIPT_LOGS))
-    if set(snapshot) != {KEY_SCRIPT_LOG_RECORDS, KEY_SCRIPT_LOGS_TRUNCATED}:
-        raise McpProtocolError("script logs returned an unexpected schema")
-    records = snapshot.get(KEY_SCRIPT_LOG_RECORDS)
-    if not isinstance(records, list) or not isinstance(snapshot.get(KEY_SCRIPT_LOGS_TRUNCATED), bool):
-        raise McpProtocolError("script logs returned invalid snapshot metadata")
+    snapshot = require_tool_result(call_tool(arguments, session_id, request_id, TOOL_LOGS_TAIL, {"maxLines": 500}))
+    if not {KEY_LOG_RECORDS, KEY_LOGS_TRUNCATED} <= set(snapshot):
+        raise McpProtocolError("launcher logs returned an unexpected schema")
+    records = snapshot.get(KEY_LOG_RECORDS)
+    if not isinstance(records, list) or not isinstance(snapshot.get(KEY_LOGS_TRUNCATED), bool):
+        raise McpProtocolError("launcher logs returned invalid snapshot metadata")
     for record in records:
-        if not isinstance(record, dict) or set(record) != SCRIPT_LOG_RECORD_KEYS:
-            raise McpProtocolError("script logs returned an invalid record")
-        for key, value in record.items():
-            if key in SCRIPT_LOG_REQUIRED_STRING_KEYS and not isinstance(value, str):
-                raise McpProtocolError("script logs omitted a required string field")
-            if key not in SCRIPT_LOG_REQUIRED_STRING_KEYS and value is not None and not isinstance(value, str):
-                raise McpProtocolError("script logs returned an invalid optional field")
+        if not isinstance(record, dict):
+            raise McpProtocolError("launcher logs returned an invalid record")
+        for key in LOG_RECORD_REQUIRED_STRING_KEYS:
+            if key in record and not isinstance(record[key], str):
+                raise McpProtocolError("launcher logs returned an invalid string field")
 
 
 def verify_device_access(document: Any) -> None:
@@ -903,14 +879,13 @@ def verify_tools(arguments: argparse.Namespace, session_id: str) -> None:
         TOOL_AUTOMATION_DISPATCH,
         TOOL_AUTOMATION_SERVICE_SYNC,
         TOOL_AUTOMATION_STATUS,
-        TOOL_AUTOMATION_TRIGGER,
         TOOL_CONTROL_STATUS,
         TOOL_DIAGNOSTICS,
         TOOL_FIND,
         TOOL_INTENT,
         TOOL_SCREENSHOT,
         TOOL_SHELL,
-        TOOL_SCRIPT_LOGS,
+        TOOL_LOGS_TAIL,
         TOOL_SNAPSHOT,
         TOOL_WAIT_FOR,
     }
@@ -968,7 +943,7 @@ def verify_tools(arguments: argparse.Namespace, session_id: str) -> None:
 
     verify_automation_status(arguments, session_id, 10)
     verify_control_status(arguments, session_id, 15)
-    verify_script_logs(arguments, session_id, 17)
+    verify_launcher_logs(arguments, session_id, 17)
 
     automation_service_sync = require_tool_result(
         call_tool(arguments, session_id, 11, TOOL_AUTOMATION_SERVICE_SYNC),

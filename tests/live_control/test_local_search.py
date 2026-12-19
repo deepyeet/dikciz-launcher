@@ -35,7 +35,7 @@ def query(protocol, text, collection="docs", **options):
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)
 def test_local_search_docs_and_installed_contracts(websocket_control, protocol):
-    docs = query(protocol, "custom event lua widget", limit=5)
+    docs = query(protocol, "custom event widget", limit=5)
     assert docs["items"] and docs["engine"] == "sqlite-fts4-bm25"
     assert any("event" in item["id"] for item in docs["items"]), docs
     assert all("excerpt" in item and "score" in item for item in docs["items"])
@@ -191,36 +191,18 @@ def test_local_search_rank_and_concurrent_updates(websocket_control):
         clear(collection)
 
 
-def test_local_search_html_and_lua_use_shared_executor(websocket_control):
+def test_local_search_html_uses_shared_executor(websocket_control):
     original = AUTOMATION.require_configuration(AUTOMATION.request(websocket_control, AUTOMATION.TYPE_CONFIG_GET))
-    expected = query("http", "custom event lua")
+    expected = query("http", "custom event widget")
     javascript = """window.addEventListener("dikciz-ready", async () => {
-      const result = await dikciz.command("searchQuery", {query:"custom event lua"});
+      const result = await dikciz.command("searchQuery", {query:"custom event widget"});
       await selfWidget.patchState({parityResponse:result});
     });"""
     configured = parity.parity_html_configuration(original, javascript)
     AUTOMATION.request(websocket_control, AUTOMATION.TYPE_CONFIG_REPLACE, config=configured)
     result = parity.wait_for_parity_response(websocket_control)
     assert result == expected
-    payload = json.dumps({"type": "searchQuery", "query": "custom event lua"})
-    source = """function on_event(event)
-      local reply = context.requestJson([==[%s]==])
-      return { actions = {{ type = "patchState", values = { parityReply = reply } }} }
-    end""" % payload
-    configured = automation_configuration(original, source, {}, ["manualTrigger"], ["patchState"],
-        [{"event": "manual", "minimumIntervalMilliseconds": 0, "coalescingKey": "search"}])
-    AUTOMATION.request(websocket_control, AUTOMATION.TYPE_CONFIG_REPLACE, config=configured)
-    AUTOMATION.request(websocket_control, AUTOMATION.TYPE_AUTOMATION_TRIGGER, scriptId=AUTOMATION_LIVE_SCRIPT_ID)
-    deadline = time.monotonic() + CONFIGURATION_SAVE_TIMEOUT_SECONDS
-    while time.monotonic() < deadline:
-        current = AUTOMATION.require_configuration(AUTOMATION.request(websocket_control, AUTOMATION.TYPE_CONFIG_GET))
-        script = next(row for row in current["scripts"] if row["id"] == AUTOMATION_LIVE_SCRIPT_ID)
-        reply = script["state"].get("parityReply")
-        if isinstance(reply, str):
-            assert json.loads(reply)["result"] == expected
-            return
-        time.sleep(CONTROL_PLANE_RETRY_INTERVAL_SECONDS)
-    raise AssertionError("Lua search result did not arrive")
+
 
 
 def test_local_search_boundaries_capacity(websocket_control):

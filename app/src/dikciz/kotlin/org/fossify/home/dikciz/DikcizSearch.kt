@@ -97,18 +97,14 @@ internal class DikcizSearch private constructor(context: Context, private val lo
                     setOf(DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken) ||
                     command.access?.isOwner == true
                 val ownerVisible = trueOwner ||
-                    (access != null && "search.read" in access.permissions) ||
-                    command.actor?.effective?.scriptGrants?.contains("commandDataRead.searchOwner") == true
+                    (access != null && "search.read" in access.permissions)
                 DikcizDataSurface.attach(appContext)
                 // Files metadata (existence, enabled state, entry
-                // count) is its own cell: search.read and the
-                // searchOwner script bucket do NOT gain it, only
-                // the true owner, files.read.v2 or the filesIndex
-                // script bucket (T8 review, cheap).
+                // count) is its own cell: search.read does NOT gain
+                // it, only the true owner or files.read.v2.
                 val filesVisible = filesCollectionVisible(
                     trueOwner,
                     access?.permissions.orEmpty(),
-                    command.actor?.effective?.scriptGrants.orEmpty(),
                 )
                 val all = (index.collections().filter {
                     it.first != DikcizRemotePolicy.SCOPED_TOOLS_COLLECTION &&
@@ -333,10 +329,8 @@ internal class DikcizSearch private constructor(context: Context, private val lo
         internal fun filesCollectionVisible(
             trueOwner: Boolean,
             permissions: Set<String>,
-            scriptGrants: Set<String>,
         ): Boolean = trueOwner ||
-            DikcizRemotePolicy.PERMISSION_FILES_READ_V2 in permissions ||
-            "commandDataRead.filesIndex" in scriptGrants
+            DikcizRemotePolicy.PERMISSION_FILES_READ_V2 in permissions
         @Volatile private var instance: DikcizSearch? = null
 
         fun get(context: Context, logger: DikcizLogger): DikcizSearch = instance ?: synchronized(this) {

@@ -157,26 +157,24 @@ KEY_REVISION = "revision"
 KEY_ROLE = "role"
 KEY_SCREEN = "screen"
 KEY_SHARED_STORAGE = "sharedStorage"
-KEY_SCRIPT_LOG_ACTION_TYPE = "actionType"
-KEY_SCRIPT_LOG_COMPONENT_PACKAGE = "componentPackage"
-KEY_SCRIPT_LOG_DIAGNOSTIC = "diagnostic"
-KEY_SCRIPT_LOG_EVENT = "event"
-KEY_SCRIPT_LOG_EVENT_TYPE = "eventType"
-KEY_SCRIPT_LOG_LEVEL = "level"
-KEY_SCRIPT_LOG_OUTCOME = "outcome"
-KEY_SCRIPT_LOG_POLICY_ID = "policyId"
-KEY_SCRIPT_LOG_REASON = "reason"
-KEY_SCRIPT_LOG_RECORDS = "records"
-KEY_SCRIPT_LOG_SCRIPT_ID = "scriptId"
-KEY_SCRIPT_LOG_SCRIPT_KIND = "scriptKind"
-KEY_SCRIPT_LOG_TIMESTAMP = "timestamp"
-KEY_SCRIPT_LOGS_TRUNCATED = "truncated"
+KEY_LOG_ACTION_TYPE = "actionType"
+KEY_LOG_COMPONENT_PACKAGE = "componentPackage"
+KEY_LOG_DIAGNOSTIC = "diagnostic"
+KEY_LOG_EVENT = "event"
+KEY_LOG_EVENT_TYPE = "eventType"
+KEY_LOG_LEVEL = "level"
+KEY_LOG_OUTCOME = "outcome"
+KEY_LOG_POLICY_ID = "policyId"
+KEY_LOG_REASON = "reason"
+KEY_LOG_RECORDS = "records"
+KEY_LOG_WIDGET_ID = "widget_id"
+KEY_LOG_TIMESTAMP = "timestamp"
+KEY_LOGS_TRUNCATED = "truncated"
 KEY_SELECTED_PAGE_ID = "selectedPageId"
 KEY_SAFE_MODE = "safeMode"
 KEY_SAFE_MODE_ALLOWED_COMMANDS = "safeModeAllowedCommands"
 KEY_SAFE_MODE_ALLOWED_TAP_IDS = "safeModeAllowedTapIds"
 KEY_SEMANTIC_ID = "semanticId"
-KEY_SCRIPT_ID = "scriptId"
 KEY_SOURCE_WIDGET_ADDRESS = "sourceWidgetAddress"
 KEY_SIDE_EFFECT = "sideEffect"
 KEY_STATE = "state"
@@ -201,7 +199,6 @@ TYPE_CONFIG_SEED = "configSeed"
 TYPE_AUTOMATION_DISPATCH = "automationDispatch"
 TYPE_AUTOMATION_SERVICE_SYNC = "automationServiceSync"
 TYPE_AUTOMATION_STATUS = "automationStatus"
-TYPE_AUTOMATION_TRIGGER = "automationTrigger"
 TYPE_ACCESSIBILITY_ACTION = "accessibilityAction"
 TYPE_ACCESSIBILITY_SNAPSHOT = "accessibilitySnapshot"
 TYPE_APP_ACTION = "appAction"
@@ -229,7 +226,7 @@ TYPE_SCROLL_TO = "scrollTo"
 TYPE_SET_TEXT = "setText"
 TYPE_SELECT_PAGE = "selectPage"
 TYPE_SHELL = "shell"
-TYPE_SCRIPT_LOGS = "scriptLogs"
+TYPE_LOGS_TAIL = "launcherLogsTail"
 TYPE_SNAPSHOT = "snapshot"
 TYPE_TAP = "tap"
 TYPE_UI_DUMP = "uiDump"
@@ -532,7 +529,7 @@ NATIVE_MCP_TOOLS.update({
 })
 NATIVE_COMMAND_FIELDS.update({
     "eventConsumerRead": ("name", "limit", "waitMilliseconds", "eventTypes"), "eventConsumerAck": ("name", "cursor"),
-    "automationRuleDelete": ("id",), "eventConsumersList": ("limit", "offset"), "eventConsumerForget": ("name",), "resourceControl": ("scriptId", "target", "id", "pageId"),
+    "automationRuleDelete": ("id",), "eventConsumersList": ("limit", "offset"), "eventConsumerForget": ("name",), "resourceControl": ("target", "id", "pageId"),
     "automationRulePreview": ("rule", "sample"), "automationRuleSave": ("rule",), "automationRulesList": ("limit", "offset"),
 })
 NATIVE_MCP_TOOLS.update({"backupCreate": "dikciz_backup_create", "backupPreview": "dikciz_backup_preview", "backupRestore": "dikciz_backup_restore", "backupsList": "dikciz_backups_list"})
@@ -730,7 +727,6 @@ NATIVE_READ_COMMANDS.update(key for key, value in COMPANION_COMMANDS.items() if 
 CUSTOM_APP_COMMANDS = {
     "automationHistory": ("dikciz_automation_history", ("kind", "name", "outcome", "traceId", "recordId", "limit", "offset"), True),
     "automationHistoryEvent": ("dikciz_automation_history_event", ("recordId",), True),
-    "automationSimulate": ("dikciz_automation_simulate", ("source", "language", "scriptId", "appId", "recordId", "event", "replies"), True),
     "customAppsList": ("dikciz_custom_apps_list", ("offset", "limit"), True),
     "customAppRead": ("dikciz_custom_app_read", ("appId",), True),
     "customAppInstall": ("dikciz_custom_app_install", ("manifest", "html", "css", "javascript", "backgroundSource", "expectedRevision", "confirm"), False),
@@ -761,7 +757,6 @@ CONTROL_STATUS_COMMAND_FIELDS = {
     TYPE_AUTOMATION_DISPATCH: (KEY_ACTIONS, KEY_SOURCE_WIDGET_ADDRESS),
     TYPE_AUTOMATION_SERVICE_SYNC: (),
     TYPE_AUTOMATION_STATUS: (),
-    TYPE_AUTOMATION_TRIGGER: (KEY_SCRIPT_ID,),
     TYPE_CONFIG_GET: (),
     TYPE_CONFIG_REPLACE: (KEY_CONFIG,),
     TYPE_CONFIG_SEED: (KEY_CONFIG,),
@@ -786,7 +781,7 @@ CONTROL_STATUS_COMMAND_FIELDS = {
     TYPE_SELECT_PAGE: (KEY_PAGE_ID,),
     TYPE_SET_TEXT: (KEY_SEMANTIC_ID, KEY_TEXT),
     TYPE_SHELL: (KEY_COMMAND, "maxOutputBytes", KEY_ROOT, KEY_TIMEOUT_MILLISECONDS),
-    TYPE_SCRIPT_LOGS: (),
+    TYPE_LOGS_TAIL: (),
     TYPE_SNAPSHOT: (),
     TYPE_TAP: (KEY_SEMANTIC_ID,),
     TYPE_UI_DUMP: (),
@@ -830,7 +825,7 @@ CONTROL_STATUS_READ_COMMAND_TYPES = {
     TYPE_REMOTE_AUTH_STATUS,
     TYPE_SCREENSHOT,
     TYPE_SNAPSHOT,
-    TYPE_SCRIPT_LOGS,
+    TYPE_LOGS_TAIL,
     TYPE_UI_DUMP,
     TYPE_WAIT_FOR,
     TYPE_WIDGET_GET,
@@ -854,7 +849,7 @@ CONTROL_STATUS_SAFE_MODE_ALLOWED_COMMAND_TYPES = {
     TYPE_RESET,
     TYPE_SCREENSHOT,
     TYPE_SNAPSHOT,
-    TYPE_SCRIPT_LOGS,
+    TYPE_LOGS_TAIL,
     TYPE_UI_DUMP,
     TYPE_WIDGET_GET,
     "launcherCatalogue",
@@ -880,7 +875,6 @@ CONTROL_STATUS_MCP_TOOLS = {
     TYPE_AUTOMATION_DISPATCH: "dikciz_automation_dispatch",
     TYPE_AUTOMATION_SERVICE_SYNC: "dikciz_automation_service_sync",
     TYPE_AUTOMATION_STATUS: "dikciz_automation_status",
-    TYPE_AUTOMATION_TRIGGER: "dikciz_automation_trigger",
     TYPE_CONFIG_GET: "dikciz_config_get",
     TYPE_CONFIG_REPLACE: "dikciz_config_replace",
     TYPE_CONFIG_SEED: "dikciz_config_seed",
@@ -905,7 +899,7 @@ CONTROL_STATUS_MCP_TOOLS = {
     TYPE_SELECT_PAGE: "dikciz_select_page",
     TYPE_SET_TEXT: "dikciz_set_text",
     TYPE_SHELL: "dikciz_shell",
-    TYPE_SCRIPT_LOGS: "dikciz_script_logs",
+    TYPE_LOGS_TAIL: "dikciz_launcher_logs_tail",
     TYPE_SNAPSHOT: "dikciz_snapshot",
     TYPE_TAP: "dikciz_tap",
     TYPE_UI_DUMP: "dikciz_ui_dump",
@@ -928,9 +922,9 @@ CONTROL_STATUS_MCP_TOOLS = {
 LIVE_COMMAND_TYPES = frozenset({
     "accessibilityAction", "accessibilityGesture", "accessibilityGlobalAction", "accessibilitySnapshot", "activityCancel", "activityConfigure",
     "activityRead", "addWidget", "agentCardManage", "agentCardPost", "agentCardsList", "agentCardsPolicy",
-    "appAction", "appCatalogue", "appIcon", "appShortcuts", "appearanceGet", "appearanceSet",
+    "appAction", "appArchive", "appCatalogue", "appIcon", "appShortcuts", "appearanceGet", "appearanceSet",
     "automationDispatch", "automationHistory", "automationHistoryEvent",
-    "automationServiceSync", "automationSimulate", "automationStatus", "automationTrigger", "backupCreate", "backupPreview",
+    "automationServiceSync", "automationStatus", "backupCreate", "backupPreview",
     "backupRestore", "backupsList", "bridgesGet", "bridgesUpdate", "capabilities", "categoriesList", "categoryManage", "categorySuggest", "chromeGet",
     "chromeSet", "configDiff", "configGet", "configReplace", "reset", "configSeed",
     "configValidate", "contentBatch", "contentQuery", "contentWrite", "controlPortsGet", "controlPortsSet",
@@ -949,9 +943,9 @@ LIVE_COMMAND_TYPES = frozenset({
     "privilegedGet", "privilegedUpdate", "profileSwitch", "profilesList", "profilesUpdate", "providerCatalogue",
     "providerManage", "remoteAccessInfo", "remoteAuthDisable", "remoteAuthEnable", "remoteAuthStatus", "remoteTokens",
     "requestDeviceAccess", "resourceControl", "resourceUsage", "restart", "roleRequest", "rolesList",
-    "screenshot", "scriptAuthorityManage", "scriptLogs", "scriptManage", "scrollBy", "scrollTo",
+    "screenshot", "scrollBy", "scrollTo",
     "searchCollections", "searchIndex", "searchProviderExecute", "searchProvidersGet", "searchProvidersQuery", "searchProvidersUpdate",
-    "searchQuery", "searchRead", "selectPage", "setText", "shareInboxList", "shareInboxManage",
+    "searchQuery", "searchRead", "selectPage", "sequence", "setText", "shareInboxList", "shareInboxManage",
     "shareSend", "shell", "shellSessionForget", "shellSessionRead", "shellSessionStart", "shellSessionStop",
     "shellSessionsList", "shellStream", "shellStreamStop", "shortcutLaunch", "shortcutPin", "snapshot",
     "stateDiff", "stateSnapshot", "tap", "taskerRun", "termuxRun", "termuxStatus",
@@ -979,7 +973,7 @@ for _catalogue in (NATIVE_COMMAND_FIELDS, CONTROL_STATUS_COMMAND_FIELDS):
 del _catalogue, _dead, _key, _tool
 
 # Commands added after the catalogue above was last extended: fields and
-# tool names from docs/command-reference.md (189-tool inventory).
+# tool names from docs/command-reference.md (186-tool inventory).
 CONTROL_STATUS_COMMAND_FIELDS.update({
     "accessibilityGesture": ('durationMilliseconds', 'endX', 'endY', 'gesture', 'humanize', 'secondEndX', 'secondEndY', 'secondStartX', 'secondStartY', 'snapshotId', 'startX', 'startY', 'targetHeight', 'targetWidth', 'x', 'y'),
     "accessibilityGlobalAction": ('action',),
@@ -988,7 +982,9 @@ CONTROL_STATUS_COMMAND_FIELDS.update({
     "agentCardPost": ('actions', 'body', 'dedupeKey', 'expiresInMinutes', 'kind', 'priority', 'title'),
     "agentCardsList": ('includeResolved', 'limit', 'offset'),
     "agentCardsPolicy": ('action', 'maximumActiveCards', 'maximumPostsPerDay', 'maximumPostsPerHour', 'quietEndMinute', 'quietHoursEnabled', 'quietStartMinute', 'scopedMaximumPriority', 'urgentDuringQuietHours'),
+    "appArchive": ('action', 'limit', 'offset', 'packageName', 'requestAndroidArchive', 'unusedDays'),
     "appShortcuts": ('limit', 'offset', 'packageName', 'query'),
+    "sequence": ('continueOnError', 'steps'),
     "appearanceGet": ('scope', 'themeId'),
     "appearanceSet": ('clear', 'document', 'expectedConfigRevision', 'scope'),
     "bridgesGet": (),
@@ -1006,7 +1002,7 @@ CONTROL_STATUS_COMMAND_FIELDS.update({
     "dataProjection": ('city', 'hours', 'kind', 'limit', 'units'),
     "dataSurfaceGet": (),
     "dataSurfaceUpdate": ('expectedRevision', 'fieldClass', 'patch'),
-    "diagnosticsBundle": ('includeCrash', 'includeLogs', 'includeScriptLogs', 'includeTsnetLogs'),
+    "diagnosticsBundle": ('includeCrash', 'includeLogs', 'includeTsnetLogs'),
     "dndGet": (),
     "dndSet": ('filter',),
     "fileIndexRebuild": (),
@@ -1035,7 +1031,7 @@ CONTROL_STATUS_COMMAND_FIELDS.update({
     "ownShortcutsPublish": ('shortcuts',),
     "policyConfirm": ('confirmationId', 'decision'),
     "policyGet": (),
-    "policySimulate": ('action', 'actorId', 'actorKind', 'commandType', 'contextOverrides', 'document', 'recordDryRun', 'request', 'scriptGrants'),
+    "policySimulate": ('action', 'actorId', 'actorKind', 'commandType', 'contextOverrides', 'document', 'recordDryRun', 'request'),
     "policyUpdate": ('document', 'expectedRevision'),
     "policyValidate": ('document',),
     "privilegedGet": (),
@@ -1045,8 +1041,6 @@ CONTROL_STATUS_COMMAND_FIELDS.update({
     "profilesUpdate": ('expectedConfigRevision', 'patch'),
     "roleRequest": ('role',),
     "rolesList": (),
-    "scriptAuthorityManage": ('action', 'expectedConfigRevision', 'id', 'policy', 'subscription'),
-    "scriptManage": ('action', 'enabled', 'expectedConfigRevision', 'id', 'record', 'source'),
     "searchProviderExecute": ('actionId', 'providerId', 'query'),
     "searchProvidersGet": (),
     "searchProvidersQuery": ('limit', 'query'),
@@ -1078,7 +1072,9 @@ CONTROL_STATUS_MCP_TOOLS.update({
     "agentCardPost": "frecency_agent_card_post",
     "agentCardsList": "frecency_agent_cards_list",
     "agentCardsPolicy": "frecency_agent_cards_policy",
+    "appArchive": "frecency_app_archive",
     "appShortcuts": "frecency_app_shortcuts",
+    "sequence": "frecency_sequence",
     "appearanceGet": "frecency_appearance_get",
     "appearanceSet": "frecency_appearance_set",
     "bridgesGet": "frecency_bridges_get",
@@ -1135,8 +1131,6 @@ CONTROL_STATUS_MCP_TOOLS.update({
     "profilesUpdate": "frecency_profiles_update",
     "roleRequest": "frecency_role_request",
     "rolesList": "frecency_roles_list",
-    "scriptAuthorityManage": "frecency_script_authority",
-    "scriptManage": "frecency_script_manage",
     "searchProviderExecute": "frecency_search_provider_execute",
     "searchProvidersGet": "frecency_search_providers_get",
     "searchProvidersQuery": "frecency_search_providers_query",
@@ -1169,28 +1163,9 @@ CONTROL_STATUS_COMMAND_FIELDS.update({
     "configReplace": ('allowWithoutUndo', 'config', 'expectedCurrentRevision'),
     "configSeed": ('allowWithoutUndo', 'config', 'expectedCurrentRevision'),
     "reset": ('allowWithoutUndo', 'expectedCurrentRevision'),
-    "resourceControl": ('id', 'pageId', 'scriptId', 'target', 'units'),
+    "resourceControl": ('expectedHashes', 'id', 'pageId', 'target', 'units'),
 })
-SCRIPT_LOG_RECORD_KEYS = {
-    KEY_SCRIPT_LOG_ACTION_TYPE,
-    KEY_SCRIPT_LOG_COMPONENT_PACKAGE,
-    KEY_SCRIPT_LOG_DIAGNOSTIC,
-    KEY_SCRIPT_LOG_EVENT,
-    KEY_SCRIPT_LOG_EVENT_TYPE,
-    KEY_SCRIPT_LOG_LEVEL,
-    KEY_SCRIPT_LOG_OUTCOME,
-    KEY_SCRIPT_LOG_POLICY_ID,
-    KEY_SCRIPT_LOG_REASON,
-    KEY_SCRIPT_LOG_SCRIPT_ID,
-    KEY_SCRIPT_LOG_SCRIPT_KIND,
-    KEY_SCRIPT_LOG_TIMESTAMP,
-}
-SCRIPT_LOG_REQUIRED_STRING_KEYS = {
-    KEY_SCRIPT_LOG_EVENT,
-    KEY_SCRIPT_LOG_LEVEL,
-    KEY_SCRIPT_LOG_SCRIPT_ID,
-    KEY_SCRIPT_LOG_TIMESTAMP,
-}
+LOG_RECORD_REQUIRED_STRING_KEYS = {KEY_LOG_EVENT, KEY_LOG_LEVEL, KEY_LOG_TIMESTAMP}
 CONTROL_STATUS_LIMIT_KEYS = {
     "defaultShellStreamTimeoutMilliseconds",
     "maximumShellStreamsPerListener",
@@ -1456,21 +1431,19 @@ def require_configuration(result: dict[str, Any]) -> dict[str, Any]:
     return configuration
 
 
-def verify_script_logs(connection: socket.socket) -> None:
-    snapshot = request(connection, TYPE_SCRIPT_LOGS)
-    if set(snapshot) != {KEY_SCRIPT_LOG_RECORDS, KEY_SCRIPT_LOGS_TRUNCATED}:
-        raise WebSocketProtocolError("script logs returned an unexpected schema")
-    records = snapshot.get(KEY_SCRIPT_LOG_RECORDS)
-    if not isinstance(records, list) or not isinstance(snapshot.get(KEY_SCRIPT_LOGS_TRUNCATED), bool):
-        raise WebSocketProtocolError("script logs returned invalid snapshot metadata")
+def verify_launcher_logs(connection: socket.socket) -> None:
+    snapshot = request(connection, TYPE_LOGS_TAIL, maxLines=500)
+    if not {KEY_LOG_RECORDS, KEY_LOGS_TRUNCATED} <= set(snapshot):
+        raise WebSocketProtocolError("launcher logs returned an unexpected schema")
+    records = snapshot.get(KEY_LOG_RECORDS)
+    if not isinstance(records, list) or not isinstance(snapshot.get(KEY_LOGS_TRUNCATED), bool):
+        raise WebSocketProtocolError("launcher logs returned invalid snapshot metadata")
     for record in records:
-        if not isinstance(record, dict) or set(record) != SCRIPT_LOG_RECORD_KEYS:
-            raise WebSocketProtocolError("script logs returned an invalid record")
-        for key, value in record.items():
-            if key in SCRIPT_LOG_REQUIRED_STRING_KEYS and not isinstance(value, str):
-                raise WebSocketProtocolError("script logs omitted a required string field")
-            if key not in SCRIPT_LOG_REQUIRED_STRING_KEYS and value is not None and not isinstance(value, str):
-                raise WebSocketProtocolError("script logs returned an invalid optional field")
+        if not isinstance(record, dict):
+            raise WebSocketProtocolError("launcher logs returned an invalid record")
+        for key in LOG_RECORD_REQUIRED_STRING_KEYS:
+            if key in record and not isinstance(record[key], str):
+                raise WebSocketProtocolError("launcher logs returned an invalid string field")
 
 
 def verify_device_access(document: Any) -> None:
@@ -1780,7 +1753,7 @@ def reset_to_bundled_configuration(arguments: argparse.Namespace) -> dict[str, A
 def verify_device_actions(connection: socket.socket) -> None:
     verify_automation_status(connection)
     verify_control_status(connection)
-    verify_script_logs(connection)
+    verify_launcher_logs(connection)
     configuration = require_configuration(request(connection, TYPE_CONFIG_GET))
     if not isinstance(configuration.get(KEY_LAUNCHER), dict):
         raise WebSocketProtocolError("configuration result has no launcher namespace")

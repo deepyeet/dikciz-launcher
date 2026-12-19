@@ -16,6 +16,3 @@ Pinned direct AAR checksums are verified by the Frecency Gradle dependency check
 
 The flavor's ProGuard rules preserve ML Kit registrar constructors referenced through manifest metadata. Run recognition against the minified APK when checking a release; compilation does not exercise registrar loading.
 
-## JavaScript interpreter
-
-Background scripts bundle Mozilla Rhino 1.9.2 under the [Mozilla Public License 2.0](https://www.mozilla.org/en-US/MPL/2.0/). The unmodified runtime and its source are published by [Mozilla Rhino](https://github.com/mozilla/rhino/releases/tag/Rhino1_9_2_Release). Frecency pins its version and verifies its JAR checksum in every Frecency variant. It runs locally in interpreted mode; direct Java class access is disabled.

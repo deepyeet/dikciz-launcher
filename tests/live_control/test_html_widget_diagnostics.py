@@ -5,7 +5,6 @@ from . import *
 
 HTML_DIAGNOSTICS_EVENT = "html_widget_console"
 HTML_WIDGET_LOADING_EVENT = "html_widget_loading"
-HTML_DIAGNOSTICS_KIND = "html"
 HTML_DIAGNOSTICS_LEVEL = "error"
 HTML_DIAGNOSTICS_MESSAGE = "fixture HTML diagnostic"
 HTML_DIAGNOSTICS_PAGE_ID = FIXTURE_HOME_PAGE_ID
@@ -37,21 +36,21 @@ def html_diagnostics_widget() -> dict[str, object]:
     }
 
 
-def script_log_record(
+def log_record(
     snapshot: dict[str, object],
     *,
     event: str,
-    script_id: str,
+    widget_id: str,
 ) -> dict[str, object] | None:
-    records = snapshot.get(AUTOMATION.KEY_SCRIPT_LOG_RECORDS)
+    records = snapshot.get(AUTOMATION.KEY_LOG_RECORDS)
     if not isinstance(records, list):
         return None
     for record in records:
         if not isinstance(record, dict):
             continue
-        if record.get(AUTOMATION.KEY_SCRIPT_LOG_EVENT) != event:
+        if record.get(AUTOMATION.KEY_LOG_EVENT) != event:
             continue
-        if record.get(AUTOMATION.KEY_SCRIPT_LOG_SCRIPT_ID) != script_id:
+        if record.get(AUTOMATION.KEY_LOG_WIDGET_ID) != widget_id:
             continue
         return record
     return None
@@ -61,11 +60,11 @@ def wait_for_html_diagnostic_record(connection: socket.socket) -> tuple[dict[str
     deadline = time.monotonic() + CONFIGURATION_SAVE_TIMEOUT_SECONDS
     latest_snapshot: dict[str, object] = {}
     while time.monotonic() < deadline:
-        latest_snapshot = AUTOMATION.request(connection, AUTOMATION.TYPE_SCRIPT_LOGS)
-        record = script_log_record(
+        latest_snapshot = AUTOMATION.request(connection, AUTOMATION.TYPE_LOGS_TAIL, maxLines=500)
+        record = log_record(
             latest_snapshot,
             event=HTML_DIAGNOSTICS_EVENT,
-            script_id=HTML_DIAGNOSTICS_WIDGET_ID,
+            widget_id=HTML_DIAGNOSTICS_WIDGET_ID,
         )
         if record is not None:
             return latest_snapshot, record
@@ -79,7 +78,7 @@ def mcp_html_diagnostic_snapshot() -> dict[str, object]:
     try:
         MCP.notification_initialized(arguments, session_id)
         return MCP.require_tool_result(
-            MCP.call_tool(arguments, session_id, 1, MCP.TOOL_SCRIPT_LOGS),
+            MCP.call_tool(arguments, session_id, 1, MCP.TOOL_LOGS_TAIL, {"maxLines": 500}),
         )
     finally:
         MCP.delete_session(arguments, session_id)
@@ -104,32 +103,32 @@ def test_html_console_error_is_visible_and_redacted_through_websocket_and_mcp(
         )
         wait_for_physical_text_bounds(HTML_DIAGNOSTICS_VISIBLE_TEXT)
         websocket_snapshot, websocket_record = wait_for_html_diagnostic_record(websocket_control)
-        assert websocket_record[AUTOMATION.KEY_SCRIPT_LOG_SCRIPT_KIND] == HTML_DIAGNOSTICS_KIND
-        assert websocket_record[AUTOMATION.KEY_SCRIPT_LOG_LEVEL] == HTML_DIAGNOSTICS_LEVEL
-        reason = websocket_record[AUTOMATION.KEY_SCRIPT_LOG_REASON]
+        assert websocket_record[AUTOMATION.KEY_LOG_WIDGET_ID] == HTML_DIAGNOSTICS_WIDGET_ID
+        assert websocket_record[AUTOMATION.KEY_LOG_LEVEL] == HTML_DIAGNOSTICS_LEVEL
+        reason = websocket_record[AUTOMATION.KEY_LOG_REASON]
         assert isinstance(reason, str)
         assert HTML_DIAGNOSTICS_MESSAGE in reason
         assert HTML_DIAGNOSTICS_REDACTED_SECRET in reason
         assert HTML_DIAGNOSTICS_REASON_SECRET not in reason
         mcp_snapshot = mcp_html_diagnostic_snapshot()
-        mcp_record = script_log_record(
+        mcp_record = log_record(
             mcp_snapshot,
             event=HTML_DIAGNOSTICS_EVENT,
-            script_id=HTML_DIAGNOSTICS_WIDGET_ID,
+            widget_id=HTML_DIAGNOSTICS_WIDGET_ID,
         )
         assert mcp_record == websocket_record
 
-        generic_websocket_record = script_log_record(
+        generic_websocket_record = log_record(
             websocket_snapshot,
             event=HTML_WIDGET_LOADING_EVENT,
-            script_id=HOME_COMPONENT_ID,
+            widget_id=HTML_DIAGNOSTICS_WIDGET_ID,
         )
         assert generic_websocket_record is not None
-        assert generic_websocket_record[AUTOMATION.KEY_SCRIPT_LOG_SCRIPT_KIND] is None
-        generic_mcp_record = script_log_record(
+        assert generic_websocket_record[AUTOMATION.KEY_LOG_WIDGET_ID] == HTML_DIAGNOSTICS_WIDGET_ID
+        generic_mcp_record = log_record(
             mcp_snapshot,
             event=HTML_WIDGET_LOADING_EVENT,
-            script_id=HOME_COMPONENT_ID,
+            widget_id=HTML_DIAGNOSTICS_WIDGET_ID,
         )
         assert generic_mcp_record == generic_websocket_record
     finally:

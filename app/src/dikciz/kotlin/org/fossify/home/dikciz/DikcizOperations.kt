@@ -221,9 +221,11 @@ internal object DikcizOperations {
     }
 
     private fun control(request: JSONObject, actor: DikcizActor?): JSONObject {
-        val target = request.optString("target", "script")
-        if (request.has("scriptId") && (target != "script" || request.has("id"))) {
-            DikcizNativeCommands.invalid("Use scriptId alone, or target and id")
+        val target = request.optString("target", "widget")
+        if (request.has("scriptId")) {
+            DikcizNativeCommands.invalid(
+                "scriptId was removed with the script runtime (0.97.0)",
+            )
         }
         if (target != "widget" && request.has("pageId")) DikcizNativeCommands.invalid("pageId is only valid for widgets")
         if (target != "activation" && request.has("units")) {
@@ -236,45 +238,30 @@ internal object DikcizOperations {
         }
         val context = requireNotNull(application)
         if (target == "activation") return activateUnits(request, actor, context)
-        val id = request.optString("id", request.optString("scriptId"))
+        val id = request.optString("id")
         if (id.isBlank()) DikcizNativeCommands.invalid("Provide the exact resource id")
-        if (target !in setOf("script", "widget")) DikcizNativeCommands.invalid("Unknown resource target")
+        if (target != "widget") DikcizNativeCommands.invalid("Unknown resource target")
         val configStore = HomeConfigStore(context)
         configStore.withConfigurationLock {
             val configuration = configStore.loadOrCreate()
-            if (target == "script") {
-                if (configuration.scripts.none { it.id == id }) {
-                    DikcizNativeCommands.failure("native_record_not_found", "Script not found")
-                }
-                configStore.save(
-                    configuration.copy(scripts = configuration.scripts.map {
-                        if (it.id == id) it.copy(enabled = false) else it
-                    }),
-                    DikcizUndoContext.fromActor(
-                        actor ?: DikcizActorContext.current(), TYPE_CONTROL,
-                    ),
-                    knownBefore = configuration,
-                )
-            } else {
-                val pageId = request.optString("pageId")
-                if (pageId.isBlank()) DikcizNativeCommands.invalid("Widget control requires pageId")
-                val page = configuration.pages.find { it.id == pageId }
-                    ?: DikcizNativeCommands.failure("native_record_not_found", "Page not found")
-                if (page.widgets.none { it.id == id && it is HtmlHomeWidget }) {
-                    DikcizNativeCommands.failure("native_record_not_found", "HTML widget not found on this page")
-                }
-                configStore.save(
-                    configuration.copy(pages = configuration.pages.map { existing ->
-                        if (existing.id != pageId) existing else existing.copy(widgets = existing.widgets.map {
-                            if (it.id == id && it is HtmlHomeWidget) it.copy(enabled = false) else it
-                        })
-                    }),
-                    DikcizUndoContext.fromActor(
-                        actor ?: DikcizActorContext.current(), TYPE_CONTROL,
-                    ),
-                    knownBefore = configuration,
-                )
+            val pageId = request.optString("pageId")
+            if (pageId.isBlank()) DikcizNativeCommands.invalid("Widget control requires pageId")
+            val page = configuration.pages.find { it.id == pageId }
+                ?: DikcizNativeCommands.failure("native_record_not_found", "Page not found")
+            if (page.widgets.none { it.id == id && it is HtmlHomeWidget }) {
+                DikcizNativeCommands.failure("native_record_not_found", "HTML widget not found on this page")
             }
+            configStore.save(
+                configuration.copy(pages = configuration.pages.map { existing ->
+                    if (existing.id != pageId) existing else existing.copy(widgets = existing.widgets.map {
+                        if (it.id == id && it is HtmlHomeWidget) it.copy(enabled = false) else it
+                    })
+                }),
+                DikcizUndoContext.fromActor(
+                    actor ?: DikcizActorContext.current(), TYPE_CONTROL,
+                ),
+                knownBefore = configuration,
+            )
         }
         return JSONObject().put("target", target).put("id", id).put("enabled", false).put("state", "disabled")
             .put("message", "Configuration reload stops future work. An in-flight action may finish.")
@@ -283,7 +270,7 @@ internal object DikcizOperations {
     /**
      * Explicit owner activation (B1): pin exactly the units listed in
      * `units` (or the single `id`). OwnerUi/ownerToken only — a scoped
-     * token, script, widget, custom app or unknown actor is denied here
+     * token, widget, custom app or unknown actor is denied here
      * even if it holds the resourceControl grant, and no save path pins
      * as a side effect. Unknown unit keys fail the whole request so a
      * typo cannot silently activate a subset. `expectedHashes`
@@ -494,18 +481,13 @@ internal object DikcizOperations {
                     .put("subscriptions", JSONArray(widget.eventSubscriptions.map { it.event.persistedValue }))
             }
         })
-        val scripts = JSONArray(configuration?.scripts.orEmpty().map { script ->
-            JSONObject().put("id", script.id).put("title", script.title).put("enabled", script.enabled)
-                .put("subscriptions", JSONArray(configuration?.automation?.scripts.orEmpty()
-                    .filter { it.scriptID == script.id && it.enabled }.flatMap { it.subscriptions }.map { it.event.persistedValue }))
-        })
         val uid = Process.myUid()
         val inactive = runCatching {
             DikcizActivationPins.inactiveUnitDetails(
                 requireNotNull(application), configuration,
             )
         }.getOrDefault(emptyList())
-        return JSONObject().put("scripts", scripts).put("widgets", widgets)
+        return JSONObject().put("widgets", widgets)
             .put("inactiveUnits", JSONArray(inactive.map { it.key }))
             .put("inactiveUnitDetails", JSONArray(inactive.map { it.toJson() }))
             .put("process", requireNotNull(metrics).read()).put("actors", actors)
@@ -598,13 +580,13 @@ internal object DikcizOperations {
         DikcizNativeCommands.Definition(TYPE_RESOURCES, "frecency_resource_usage",
             "Read measured process CPU/RAM/storage, UID network counters and command executor CPU grouped by actor. Explicitly excludes unmeasurable per-widget battery and WebView CPU attribution. Requires the matching explicit operation grant for scoped remote clients.", emptyMap()),
         DikcizNativeCommands.Definition(TYPE_CONTROL, "frecency_resource_control",
-            "Stop one resource: target script/widget disables future configuration work. Supply target and id, plus pageId for widgets. Legacy scriptId is accepted alone. target activation is the explicit owner-only activation action: units lists exact inactive unit keys (script:<id>, widget:<id> from automationStatus.inactiveUnitDetails) to pin; expectedHashes maps each unit key to the currentHash reviewed and refuses the whole request if a unit changed since review; scoped tokens and placed content can never activate, and saving configuration never pins. Requires the matching explicit operation grant for scoped remote clients.",
-            mapOf("scriptId" to text(MAXIMUM_ACTOR), "id" to text(MAXIMUM_UNIT_KEY), "pageId" to text(MAXIMUM_ACTOR),
+            "Stop one resource: target widget disables future configuration work. Supply target, id and pageId. target activation is the explicit owner-only activation action: units lists exact inactive unit keys (widget:<id> from automationStatus.inactiveUnitDetails) to pin; expectedHashes maps each unit key to the currentHash reviewed and refuses the whole request if a unit changed since review; scoped tokens and placed content can never activate, and saving configuration never pins. Requires the matching explicit operation grant for scoped remote clients.",
+            mapOf("id" to text(MAXIMUM_UNIT_KEY), "pageId" to text(MAXIMUM_ACTOR),
                 "units" to JSONObject().put("type", "array").put("minItems", 1).put("maxItems", MAXIMUM_ACTIVATION_UNITS)
                     .put("uniqueItems", true).put("items", text(MAXIMUM_UNIT_KEY)),
                 "expectedHashes" to JSONObject().put("type", "object")
                     .put("additionalProperties", text(MAXIMUM_UNIT_HASH)),
-                "target" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("script", "widget", "activation")))),
+                "target" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("widget", "activation")))),
             readOnly = false),
         DikcizNativeCommands.Definition(TYPE_CANCEL, "frecency_activity_cancel",
             "Request best-effort thread interruption of one running activity. Does not roll back completed effects or prove Android stopped work. Poll activityRead. Requires the matching explicit operation grant for scoped remote clients.",

@@ -52,7 +52,12 @@ class DikcizT5ReviewTest {
     }
 
     private fun owner() = DikcizActor.ownerUi("test")
-    private fun script() = DikcizActor.script("s1", setOf("commandDataWrite.notifications"))
+    private fun notifier() = DikcizActor.token(
+        DikcizRemoteAccess(
+            "notifiernotifier", "notifier",
+            setOf("command.notificationManage"),
+        ) { true },
+    )
 
     private fun call(
         actor: DikcizActor,
@@ -103,7 +108,7 @@ class DikcizT5ReviewTest {
             .put("requestId", "call-1")
             .put("recipient", "+1").put("body", "hi")
         val target = call(
-            script(), "notificationManage", request,
+            notifier(), "notificationManage", request,
             executionId = DikcizActorPipeline.newExecutionId(),
         )
 
@@ -134,7 +139,7 @@ class DikcizT5ReviewTest {
 
         // Distinct dispatch, same arguments: approval is spent.
         val distinct = call(
-            script(), "notificationManage",
+            notifier(), "notificationManage",
             JSONObject(request.toString()).put("requestId", "call-2"),
             executionId = DikcizActorPipeline.newExecutionId(),
         )
@@ -189,7 +194,7 @@ class DikcizT5ReviewTest {
         val message = denied {
             DikcizPolicy.enforce(
                 call(
-                    script(), "notificationManage",
+                    notifier(), "notificationManage",
                     JSONObject(base.toString()).put("requestId", "seed"),
                 ),
                 DikcizPolicy.Mode.PRECHECK,
@@ -201,7 +206,7 @@ class DikcizT5ReviewTest {
         val results = runConcurrently(16) { index ->
             DikcizPolicy.evaluate(
                 call(
-                    script(), "notificationManage",
+                    notifier(), "notificationManage",
                     JSONObject(base.toString())
                         .put("requestId", "call-$index"),
                     executionId = DikcizActorPipeline.newExecutionId(),
@@ -245,7 +250,7 @@ class DikcizT5ReviewTest {
         )
         assertFalse(
             DikcizPolicy.evaluate(
-                call(script(), "capabilities", null),
+                call(notifier(), "capabilities", null),
                 DikcizPolicy.Mode.PROBE,
             ).allowed,
         )
@@ -296,7 +301,7 @@ class DikcizT5ReviewTest {
     @Test
     fun confirmationCapKeysToEffectiveActor() {
         install(confirmationRule())
-        val origin = script()
+        val origin = notifier()
         repeat(8) { index ->
             val message = denied {
                 DikcizPolicy.enforce(
@@ -536,12 +541,12 @@ class DikcizT5ReviewTest {
         )
         // Automation action binding carries the applied mode.
         val cell = DikcizActionRegistry.cellFor(
-            DikcizLuaAutomationAction.SwitchProfile("work"),
+            DikcizAutomationAction.SwitchProfile("work"),
         )!!
         assertEquals(
             "work",
             cell.policyRequest(
-                DikcizLuaAutomationAction.SwitchProfile("work"),
+                DikcizAutomationAction.SwitchProfile("work"),
             ).optString("profileId"),
         )
     }
@@ -620,7 +625,7 @@ class DikcizT5ReviewTest {
             .put("requestId", "replayed")
             .put("recipient", "+1").put("body", "hi")
         val first = call(
-            script(), "notificationManage", request,
+            notifier(), "notificationManage", request,
             executionId = DikcizActorPipeline.newExecutionId(),
         )
         val message = denied {
@@ -634,7 +639,7 @@ class DikcizT5ReviewTest {
         // Replay: identical requestId and arguments, fresh server
         // identity — the claimed approval does not carry over.
         val replay = call(
-            script(), "notificationManage", JSONObject(request.toString()),
+            notifier(), "notificationManage", JSONObject(request.toString()),
             executionId = DikcizActorPipeline.newExecutionId(),
         )
         denied { DikcizPolicy.enforce(replay, DikcizPolicy.Mode.EXECUTE) }

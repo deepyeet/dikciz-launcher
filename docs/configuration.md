@@ -1,6 +1,6 @@
 ---
 title: "Frecency configuration"
-description: "Edit the public configuration tree, page grids, widget state, themes, scripts, logging and listener ports, with validation and reload behavior."
+description: "Edit the public configuration tree, page grids, widget state, themes, logging and listener ports, with validation and reload behavior."
 permalink: /configuration/
 nav_order: 6
 parent: "Tutorial"
@@ -8,7 +8,7 @@ parent: "Tutorial"
 
 # Frecency configuration
 
-Frecency keeps its editable home under `/sdcard/Frecency/`. The directory is the source of truth for the launcher. Valid changes reload automatically, within a couple of seconds of the write, whether the edit came from the launcher, a script, adb, or a file manager. An invalid file leaves the last accepted home visible and records the failure in the local log.
+Frecency keeps its editable home under `/sdcard/Frecency/`. The directory is the source of truth for the launcher. Valid changes reload automatically, within a couple of seconds of the write, whether the edit came from the launcher, adb, or a file manager. An invalid file leaves the last accepted home visible and records the failure in the local log.
 
 ## Public file tree
 
@@ -20,26 +20,10 @@ Frecency keeps its editable home under `/sdcard/Frecency/`. The directory is the
 ├── pages/<page-id>/widgets/<widget-id>/state.json
 ├── pages/<page-id>/widgets/<widget-id>/items/<instance-id>/state.json
 ├── pages/<page-id>/widgets/<widget-id>/items/<instance-id>/<custom-file>
-├── scripts/<script-id>/script.json
-├── scripts/<script-id>/main.lua
-├── scripts/<script-id>/main.js
-├── scripts/<script-id>/state.json
-├── scripts/<script-id>/run-status.json
-├── scripts/imports/
-├── scripts/exports/
-├── apps/<app-id>/app.json
-├── apps/<app-id>/ui.html
-├── apps/<app-id>/ui.css
-├── apps/<app-id>/ui.js
-├── apps/<app-id>/main.js
-├── apps/<app-id>/state.json
-├── apps/<app-id>/files/
 ├── widget-library/<package-id>/widget.json
 ├── widget-library/<package-id>/index.html
 ├── widget-library/<package-id>/style.css
 ├── widget-library/<package-id>/script.js
-├── automation/policies/<policy-id>.json
-├── automation/scripts/<script-id>.json
 ├── control/remote-auth.json
 ├── control/ports.json
 ├── themes/<theme-id>.json
@@ -50,7 +34,7 @@ Frecency keeps its editable home under `/sdcard/Frecency/`. The directory is the
 
 On first run, Android must grant Frecency access to this directory. The storage screen links to Android's own access panel. Until Android grants it, the control planes still expose the storage screen for inspection but cannot load or change configuration.
 
-Each file has one job. `config.json` owns global settings and the home manifest. Pages own their metadata and widget references. Widgets, scripts, automation rules, themes, and library packages remain separate so a normal edit does not turn the root into one large document.
+Each file has one job. `config.json` owns global settings and the home manifest. Pages own their metadata and widget references. Widgets, themes, and library packages remain separate so a normal edit does not turn the root into one large document.
 
 ## Edit and inspect configuration
 
@@ -71,7 +55,7 @@ The control planes expose a complete assembled document. They validate a full re
 
 `configReplace` is a complete replacement, never a partial patch. Start by reading `configGet`, edit the returned document, then replace it. The command result contains the normalized saved configuration and a fresh semantic UI snapshot.
 
-`configGet` and save results carry `configRevision` (structural) and `configFullRevision`. Both are SHA-256 over canonical JSON — object keys sorted by code point, numbers normalised (`1`, `1.0` and `1e2`/`100` hash alike), no Unicode normalisation. The canonical form is over the already-parsed document: config/command ingress parses through `org.json`, which collapses duplicate keys last-wins before revision calculation, so a revision does not prove the original text had no duplicate keys (the strict parser used for canonicalisation rejects duplicates where it is applied). The structural revision strips script and HTML-widget runtime state and the selected page, so runtime churn and page selection do not change it; the full revision includes them. Pass `expectedCurrentRevision` to `configReplace`, `configSeed` or `reset` as a compare-and-swap guard against concurrent edits; a mismatch fails with `revision_conflict` and writes nothing. `configDiff` diffs two documents (or a retained undo pre-image by `fromRevision`) by stable page/widget/script ID, with source fields redacted to hashes unless the caller holds config authority and passes `includeSource:true`.
+`configGet` and save results carry `configRevision` (structural) and `configFullRevision`. Both are SHA-256 over canonical JSON — object keys sorted by code point, numbers normalised (`1`, `1.0` and `1e2`/`100` hash alike), no Unicode normalisation. The canonical form is over the already-parsed document: config/command ingress parses through `org.json`, which collapses duplicate keys last-wins before revision calculation, so a revision does not prove the original text had no duplicate keys (the strict parser used for canonicalisation rejects duplicates where it is applied). The structural revision strips HTML-widget runtime state and the selected page, so runtime churn and page selection do not change it; the full revision includes them. Pass `expectedCurrentRevision` to `configReplace`, `configSeed` or `reset` as a compare-and-swap guard against concurrent edits; a mismatch fails with `revision_conflict` and writes nothing. `configDiff` diffs two documents (or a retained undo pre-image by `fromRevision`) by stable page/widget ID, with source fields redacted to hashes unless the caller holds config authority and passes `includeSource:true`.
 
 Every structural save first writes an undo pre-image to the private journal, then writes the configuration tree; a crash mid-save is recovered at startup by comparing revisions (committed, aborted, or pre-image restored with a recovery notice). Pre-images are capped at 2 MiB compressed; a larger pre-image refuses the mutation with `undo_unavailable` unless the owner passes `allowWithoutUndo:true`. Selected-page-only and runtime-state-only saves create no journal entry. See [operations](operations.md#capabilities-state-and-undo) for undo scope and eviction.
 
@@ -106,11 +90,11 @@ Every structural save first writes an undo pre-image to the private journal, the
 }
 ```
 
-The assembled view returned by `configGet` also contains scripts and automation objects. The persisted tree keeps their named source and policy files separate. Frecency preserves root namespaces and sibling objects under `launcher` that it does not own when it performs a native edit. Version 4 is required; older documents are rejected rather than migrated.
+Legacy top-level `scripts` and `automation` sections (script runtime removed in 0.97.0) are ignored on load and dropped on the next save; on-disk `scripts/` and `automation/` directories are left untouched. Frecency preserves root namespaces and sibling objects under `launcher` that it does not own when it performs a native edit. Version 4 is required; older documents are rejected rather than migrated.
 
-`limits` bounds document size, identifiers, titles, page count, widgets per page, component strings, and HTML renderer resources. The bundled limits are a one MiB configuration, 24 pages, 128 widgets per page, 65,536 text characters, 120-character titles, and 80-character identifiers. `maxHtmlWidgetsPerPage` defaults to eight enabled HTML widgets. Native shortcuts, app groups, provider widgets, and the native script dashboard do not consume that budget. `maxHtmlWidgetDocumentBytes` defaults to 196,608 UTF-8 bytes for the fully generated HTML document, including the widget context Frecency injects at load time. The parser also applies non-configurable upper limits before reading a file.
+`limits` bounds document size, identifiers, titles, page count, widgets per page, component strings, and HTML renderer resources. The bundled limits are a one MiB configuration, 24 pages, 128 widgets per page, 65,536 text characters, 120-character titles, and 80-character identifiers. `maxHtmlWidgetsPerPage` defaults to eight enabled HTML widgets. Native shortcuts, app groups and provider widgets do not consume that budget. `maxHtmlWidgetDocumentBytes` defaults to 196,608 UTF-8 bytes for the fully generated HTML document, including the widget context Frecency injects at load time. The parser also applies non-configurable upper limits before reading a file.
 
-`logging` controls level, retained days, disk budget, failed-script notifications, and the notification quiet period. See [Logs](#logs).
+`logging` controls level, retained days and disk budget. Legacy script-error notification keys are accepted and ignored. See [Logs](#logs).
 
 ## Pages and widget files
 
@@ -142,12 +126,11 @@ Supported widget types are:
 | `app` | One explicit Android activity shortcut. |
 | `appGroup` | A native group of up to 32 Android activity components, made by dropping one app tile onto another. |
 | `provider` | A native third-party Android AppWidget provider card. |
-| `scriptDashboard` | Native view for script state, logs, enablement, and editing. |
 | `suggestions` | Next-app suggestions, span-aware fit-to-cell grid. Optional `showWhyLabels` (default `true`) and `maxCount` (1 to 8, or absent/`null` for span-derived Auto) cap and label the cells; long-press the widget background or a cell's **Edit widget** entry to change them. |
 
-Icon-grid widgets share unified density options (0.75.0): `columns` (2 to 8, absent/`null` for auto), `iconSizeDp` (24 to 96, absent/`null` for auto) and `showLabels` (default `true`). Suggestions and app groups persist them as flat widget keys omitted at their defaults, so older configurations load unchanged; app tiles persist `iconSizeDp`/`showLabels` only. HTML widgets keep the same options inside `state.options`, where the widget script reads them as `selfWidget.state.options`. Provider and scriptDashboard widgets have no icon grid and reject options. Patch them uniformly with `widgetManage` `options` (and resize any widget with `size:{columnSpan?,rowSpan?}`), or use the Columns/Icon size/Show labels controls in each widget's edit dialog; `widgetGet`/`homeGet` report `size` and `options` for every widget.
+Icon-grid widgets share unified density options (0.75.0): `columns` (2 to 8, absent/`null` for auto), `iconSizeDp` (24 to 96, absent/`null` for auto) and `showLabels` (default `true`). Suggestions and app groups persist them as flat widget keys omitted at their defaults, so older configurations load unchanged; app tiles persist `iconSizeDp`/`showLabels` only. HTML widgets keep the same options inside `state.options`, where the widget script reads them as `selfWidget.state.options`. Provider widgets have no icon grid and reject options. Patch them uniformly with `widgetManage` `options` (and resize any widget with `size:{columnSpan?,rowSpan?}`), or use the Columns/Icon size/Show labels controls in each widget's edit dialog; `widgetGet`/`homeGet` report `size` and `options` for every widget.
 
-`text`, `toggle`, and `lua` are not widget types. Create visible controls as HTML widgets. Lua stays in the script tree and appears in a script dashboard.
+`text`, `toggle`, `lua` and `scriptDashboard` are not widget types. Create visible controls as HTML widgets. A placed legacy `scriptDashboard` widget is dropped on load so the rest of the layout loads.
 
 ### The native page grid
 
@@ -209,7 +192,7 @@ Tap **All Android apps** beside the horizontal page rail, swipe up from the dock
 
 Android owns the confirmation for app info and uninstall. Force stop requests root and reports `root_unavailable` when `su` is unavailable or denied. It never falls back to the ordinary Frecency app shell.
 
-Adding an app places an `app` tile in the first free grid cell, row-major from the top left. A page with no free cell rejects the request with `page_full` and adds nothing. New shortcuts and widgets finish insertion without an editing outline. Long press an item to choose Move or Resize; the selection outline appears during that explicit edit. A tap anywhere on the tile launches the activity. Hold the tile still until it lifts, then drag it to another free rectangle. The hold follows Android's touch and hold delay. A widget that owns its own content, an HTML document, an Android provider view, or the script dashboard, is dragged from its top `24Dp` instead, because its body needs the touches for itself.
+Adding an app places an `app` tile in the first free grid cell, row-major from the top left. A page with no free cell rejects the request with `page_full` and adds nothing. New shortcuts and widgets finish insertion without an editing outline. Long press an item to choose Move or Resize; the selection outline appears during that explicit edit. A tap anywhere on the tile launches the activity. Hold the tile still until it lifts, then drag it to another free rectangle. The hold follows Android's touch and hold delay. A widget that owns its own content, an HTML document, an Android provider view is dragged from its top `24Dp` instead, because its body needs the touches for itself.
 
 An app tile draws its icon as the largest square the cell allows, measured against the narrower side, with the icon and its label centred in the cell as a pair. Resizing the tile resizes the icon with it.
 
@@ -219,7 +202,7 @@ Moving or resizing a widget updates its existing native frame. Compatible HTML d
 
 Page selection displays the destination before saving its selection on the worker. Rapid selections coalesce to the latest page. A save failure is logged, shown on Home and followed by a reload of the stored selection. Queued selection writes finish when the activity closes.
 
-Dropping one app tile onto another makes an `appGroup` holding both, in drop order, at the target's cell. The group opens from its Home tile and shows member icons in saved order. Tap a member to launch it or tap outside to close the panel. Android package changes refresh the affected tiles. Hold and drag a member to an empty home cell, or hold and release it for **Move to page** or **Remove**. Moving it out saves the new shortcut and the updated group together. The source stays intact when a drop is cancelled, blocked, or the group is locked. Reducing a group to a single member replaces the group with a plain `app` widget for the survivor under its app label, keeping the cell and the widget ID, so a script addressing that widget keeps working. The configuration format accepts one to 32 unique component strings. Automation can create a populated group in one call with [`addWidget`](automation-control.md#placement-commands). The group's public widget JSON stores its grid cell and ordered member components.
+Dropping one app tile onto another makes an `appGroup` holding both, in drop order, at the target's cell. The group opens from its Home tile and shows member icons in saved order. Tap a member to launch it or tap outside to close the panel. Android package changes refresh the affected tiles. Hold and drag a member to an empty home cell, or hold and release it for **Move to page** or **Remove**. Moving it out saves the new shortcut and the updated group together. The source stays intact when a drop is cancelled, blocked, or the group is locked. Reducing a group to a single member replaces the group with a plain `app` widget for the survivor under its app label, keeping the cell and the widget ID, so anything addressing that widget keeps working. The configuration format accepts one to 32 unique component strings. Automation can create a populated group in one call with [`addWidget`](automation-control.md#placement-commands). The group's public widget JSON stores its grid cell and ordered member components.
 
 An `app` widget stores one flattened Android `component` and one `displayStyle`:
 
@@ -229,7 +212,7 @@ An `app` widget stores one flattened Android `component` and one `displayStyle`:
 | `button` | Text button. |
 | `buttonIconLabel` | Button with icon and label. |
 
-The native drawer and the `appCatalogue` and `appAction` commands share the same installed-app catalogue and action runtime. Command calls use a flattened component. `addShortcut` needs a selected native page and is rejected from Lua's returned typed actions, which have no selected-page context. Lua owner command calls use the serving launcher's selected page.
+The native drawer and the `appCatalogue` and `appAction` commands share the same installed-app catalogue and action runtime. Command calls use a flattened component. `addShortcut` needs a selected native page.
 
 ## Native chrome: dock, page indicators and mini-shortcuts
 
@@ -390,105 +373,11 @@ The JavaScript bridge and event model are documented in [Automation control](aut
 
 Each placed HTML widget and package preview loads from its own hashed `https://w<hash>.invalid` origin, so IndexedDB, Cache Storage and BroadcastChannel are isolated per instance; cookies are refused and DOM storage stays off. Documented state is the config `state`/`itemStates` and instance files below. Data a widget stored in the pre-0.40.0 shared origin's IndexedDB or Cache Storage is orphaned, not migrated.
 
-## Lua scripts and automation
+## Legacy scripts and automation (removed in 0.97.0)
 
-Lua and JavaScript scripts are background or event-driven logic. Metadata accepts optional `language`, either `lua` (the default) or `javascript`. JavaScript uses `main.js`; Lua uses `main.lua`. The [background JavaScript guide](background-javascript.md) covers its handler and shared contracts. Each script has four files:
+The built-in Lua/JavaScript background script runtime was removed in 0.97.0. HTML widgets subscribe to events through their `eventSubscriptions` field and receive them only while rendered; background automation belongs in an external app or a remote client reading the event journal. See the [scripting tutorial](scripting-tutorial.md).
 
-```text
-scripts/<script-id>/script.json      metadata and enabled state
-scripts/<script-id>/main.lua         source
-scripts/<script-id>/state.json       explicit script input and saved state
-scripts/<script-id>/run-status.json  latest result written by Frecency
-```
-
-Each enabled script requires a referenced automation policy and subscription:
-
-```json
-{
-  "id": "status",
-  "title": "Status automation",
-  "enabled": true,
-  "capabilities": ["battery", "charging"],
-  "actions": ["patchState", "patchWidget", "postNotification"]
-}
-```
-
-`capabilities` names the events the script may receive. `actions` names the typed actions it may return, and Frecency enforces that list when the action runs. Enabled scripts also have owner command access through `context.request` and `context.requestJson`; this command access is not restricted by the returned-action list. An action a script returns that its policy does not list is refused with the outcome `capability_denied`, the launcher does nothing, and the refusal is logged with that `reason`. A script whose policy is missing gets no actions at all. Actions a Frecency HTML widget dispatches directly are not policy gated, because the owner invokes those on the device.
-
-```json
-{
-  "scriptId": "status",
-  "policyId": "status",
-  "enabled": true,
-  "subscriptions": [
-    {
-      "event": "battery",
-      "minimumIntervalMilliseconds": 60000,
-      "coalescingKey": "battery-status"
-    }
-  ]
-}
-```
-
-The current capability names are:
-
-```text
-time, battery, charging, powerSaveState, deviceIdleState, nightModeState,
-deviceConfiguration, appPackagesMetadata, ringerModeState,
-interruptionFilterState, connectivity, thermalState, screen,
-userPresence, alarm, calendarEventsMetadata, calendarEventsContent,
-contactsMetadata, notificationsMetadata, notificationsContent,
-accessibility, widgetState, manualTrigger, configMetadata,
-appUsageMetadata, agentCardsMetadata, profileMetadata
-```
-
-The current policy action capability names are:
-
-```text
-accessibilityAction, accessibilityGesture, accessibilityGlobalAction,
-selectPage, patchWidget, patchState, patchDom, launchApp, appAction,
-postNotification, explicitIntent, emitEvent, notificationControl
-```
-
-Read the [scripting tutorial](scripting-tutorial.md) for end-to-end event subscriptions, custom events, HTML bridge calls, cross-widget state, and action results.
-
-Event subscriptions use the published event names: `time`, `battery`, `charging`, `powerSaveMode`, `deviceIdleMode`, `nightMode`, `deviceConfiguration`, `packageChanged`, `ringerMode`, `interruptionFilter`, `connectivity`, `thermalStatus`, `screen`, `userPresent`, `alarm`, `calendarEvent`, `contactsChanged`, `notificationPosted`, `notificationRemoved`, `widgetChanged`, `accessibilityWindow`, `accessibilityServiceState`, `configChanged`, `appLaunched`, `agentCardPosted`, `agentCardAction`, `profileChanged`, and `manual`. The config/app/card events are journal-always change-feed metadata (revisions, counts, package names, card ids; never config or card content). Agent cards and their posting policy are private device state, not configuration: they do not appear in the config document, backup or undo.
-
-Use a new valid event name for a custom event, for example:
-
-```json
-{
-  "event": "weather.refresh.completed",
-  "minimumIntervalMilliseconds": 0
-}
-```
-
-Both Lua and HTML can emit it. Subscribers receive the name in `event.type` and the JSON object in `event.payload`.
-
-`minimumIntervalMilliseconds` is a per-script-subscription monotonic delivery floor. It suppresses a matching event when that subscription was delivered too recently. Alarm subscriptions also keep their own due time: Frecency wakes at the shortest active alarm interval, but a longer subscription runs only when its own deadline is due. A configuration replacement begins a new schedule window. After a process restart, the retained Android alarm causes one recovery delivery and starts the next deadline from that delivery. Late alarms run once and move their next due time ahead from that delivery. Frecency does not replay missed intervals in a burst. Turning off either the script or its automation entry stops its Android sources and cancels its alarm schedule.
-
-Lua receives a bounded event table plus read-only `context.state`, `context.widgets`, and `context.androidAccess`. The last object is the same current Android access map that `automationStatus.androidAccess` returns. It contains Booleans only, not Android object handles. During `accessibilityWindow`, Lua also receives the bounded active Android tree in `context.accessibility`. Content changes are only produced while a deliverable local `accessibilityWindow` subscription exists (script or HTML widget; see the demand tiers in [automation control](automation-control.md)), and repeated content changes are coalesced to at most one update per window per effective interval — the fastest local subscriber's `minimumIntervalMilliseconds`, floored at one second — with the latest event trailing. Android window transitions publish immediately while any consumer arms them. An explicit accessibility snapshot reads the current tree on demand. Return a status and actions. `accessibilityServiceState` has only its fixed event payload: `state` is `connected`, `interrupted`, or `disconnected`, and `enabled` is the current Accessibility owner-setting Boolean. It does not include `context.accessibility` because it has no active-window snapshot. `accessibilityAction` requires its current `snapshotId`, a generated `nodeId`, and a supported action. `accessibilityGesture` uses its current `snapshotId` with a [bounded screen gesture](automation-control.md#cross-app-android-ui). `accessibilityGlobalAction` uses one supported Android global action name. `patchWidget` targets a complete widget address such as `1H1V-command-deck`. Enabled scripts can use `context.request` or `context.requestJson` for ordinary launcher commands, including shell, files, intents and semantic UI input, with the same validation and Android access checks as the local control planes. These functions accept JSON strings or object tables and return canonical result/error responses. Lua receives no Android object handles. See the [Lua command reference](scripting-tutorial.md#return-device-and-launcher-actions-from-lua).
-
-### Lua runtime surface
-
-The [scripting tutorial](scripting-tutorial.md) documents the supported runtime surface. Core globals are `assert`, `error`, `ipairs`, `next`, `pairs`, `pcall`, `select`, `tonumber`, `tostring`, `type`, and `xpcall`. Available libraries are `math`, `string`, `table`, and `bit32`.
-
-The runtime removes dynamic loading and host escape routes: `debug`, `io`, `os`, `package`, `require`, `load`, `dofile`, `loadfile`, and `print` are not available. It also removes `string.format`, `string.gsub`, `string.rep`, `table.concat`, `table.move`, and `table.unpack` to keep script work bounded. Scripts receive no Android object handles. Use the typed action list above or the owner command functions for launcher and Android behavior.
-
-Fresh Frecency includes six disabled example scripts, including the three Goblin GPS/weather demonstrations described in the [starter catalog](starter-home.md#optional-lua-utilities). Their enabled policies and subscriptions become active only after the owner enables the corresponding Lua source record.
-
-| Script | What it does after enabling |
-| --- | --- |
-| `low-battery` | Notifies once at 20 percent or lower while discharging. Charging or reaching 30 percent resets the reminder. |
-| `charge-ready` | Notifies once at 80 percent or higher while charging. Unplugging or dropping below 75 percent resets it. |
-| `screen-lock` | Locks only when explicitly run, after checking Device Administration. It never runs when access changes. |
-| `goblin-london` | Speaks on entry into its central-London radius, with precise GPS accuracy checks, exit rearming and a six-hour cooldown. |
-| `goblin-heat` | Speaks above 35 Celsius from fresh outdoor-weather events, rearms below 32 Celsius and uses a 30-minute cooldown. |
-| `goblin-speed` | Speaks above 80 km/h from accurate precise GPS speed, rearms below 65 km/h and uses a 15-minute cooldown. |
-
-The Goblin London and speed examples subscribe to precise location only after their Lua source is enabled. Goblin heat consumes `goblin.weather` events emitted by the visible Goblin widget. The [starter home guide](starter-home.md) covers all four pages, every bundled template and script, weather data sources, permissions, cooldowns and customization.
-
-Use the native Script dashboard or Settings to enable, disable, edit, import, export, delete, inspect status, and read logs. The dashboard, Settings, WebSocket `scriptLogs`, and MCP `frecency_script_logs` read the same safe log projection. A failed Lua compile or handler run keeps `invalid_lua` as its stable run status. Its matching log record includes a bounded, sanitized `diagnostic` with the public `scripts/<script-id>/main.lua` location and line when LuaJ provides one. Credential-shaped values are redacted before the native viewer or either remote control plane receives the record.
+Migration is non-destructive: legacy top-level `scripts`/`automation` config sections are ignored on load and dropped on the next save, a placed `scriptDashboard` widget is dropped so the layout loads, `manual`/`widgetChanged` widget subscriptions are dropped, legacy `runScript` gesture mappings load inert as `none`, and existing `scripts/` and `automation/` directories on disk are never read or deleted. Old backups ignore their `scripts/` and `automation/` sections on restore; new backups do not archive them.
 
 ## Android access
 
@@ -496,7 +385,7 @@ The Frecency manifest declares a bounded Android access surface: network state, 
 
 The declaration allows Frecency to request access. Android, the installer, the selected device role, the OEM, and root manager still decide whether it is available. Enable the automation policy first, then use **Settings**, then **Automation**, then **Set up full device access**. Setup opens a separate **Full device access** task in Recents. Its checklist refreshes when you return from an Android access panel or another app, including after activity recreation. Closing it removes the setup task. Each missing access has its own button, and the next setup button follows current Android grants. `automationStatus` and `frecency_automation_status` return the same machine-readable status.
 
-Cross-app Android UI automation is an Accessibility service requirement. Its record is `deviceAccess.requirements[id="accessibility"]`; its current Boolean is `automationStatus.androidAccess.accessibility`. The state is `needsSetup` until the phone owner enables Frecency in Android's Accessibility settings, then becomes `granted`. This is not a runtime permission and is not configurable in `config.json`, a Lua policy, an HTML widget, WebSocket, or MCP. Those surfaces can inspect the state and open the Android panel only.
+Cross-app Android UI automation is an Accessibility service requirement. Its record is `deviceAccess.requirements[id="accessibility"]`; its current Boolean is `automationStatus.androidAccess.accessibility`. The state is `needsSetup` until the phone owner enables Frecency in Android's Accessibility settings, then becomes `granted`. This is not a runtime permission and is not configurable in `config.json`, an HTML widget, WebSocket, or MCP. Those surfaces can inspect the state and open the Android panel only.
 
 The local `shell` command and `frecency_shell` tool request `su` by default. Frecency first runs `su -c id -u`; only an exact UID of `0` permits the requested command and `executionScope: "root"`. A missing, denied, malformed, or timed out root probe returns `root_unavailable` through WebSocket and an MCP tool error. It never falls back to Frecency's app user. Pass `root: false` for the ordinary `/system/bin/sh` route, whose result reports `executionScope: "app_sandbox"`, exit code, output, and truncation state.
 
@@ -537,11 +426,11 @@ Remotely, `launcherCatalogue` lists template packages, themes (with selected sta
 
 ## Logs
 
-Frecency writes JSON Lines diagnostics under `/sdcard/Frecency/logs/YYYY-MM-DD.log`, with UTC dates in filenames and complete UTC timestamps in each record. Open **Settings**, **Configure logging** to choose the minimum level (`debug`, `info`, `warn` or `error`) and retention from 1 to 90 days. Saving applies immediately; Cancel does not change configuration. DEBUG includes all levels; INFO includes INFO, WARN and ERROR. Native edits preserve the other logging values. Existing file-based logging edits also reload automatically. Defaults are INFO, seven days and a 16 MiB cleanup budget. Cleanup removes older daily files; the active UTC day's file stays even if it exceeds the budget. The logging object can enable failed-script Android notifications and set the minimum interval for each script's failure alert. HTML widget console warnings and errors are included as HTML-kind records with the stable widget ID. Assignment-shaped credentials and bearer values in console text are redacted before persistence. If an Android WebView renderer is lost, Frecency destroys and recreates only that widget in its existing native frame. The Settings viewer and control planes return a bounded safe record list, including launcher-component records that use their component name in the record's script-ID field for compatibility. App-action records retain the action and target as `actionType` and nullable `componentPackage` in the viewer and both control planes. The raw files use `action` and `component_package`. Successful app launches remain logged without a success popup. They do not return raw script source, state, widget text, or configuration.
+Frecency writes JSON Lines diagnostics under `/sdcard/Frecency/logs/YYYY-MM-DD.log`, with UTC dates in filenames and complete UTC timestamps in each record. Open **Settings**, **Configure logging** to choose the minimum level (`debug`, `info`, `warn` or `error`) and retention from 1 to 90 days. Saving applies immediately; Cancel does not change configuration. DEBUG includes all levels; INFO includes INFO, WARN and ERROR. Native edits preserve the other logging values. Existing file-based logging edits also reload automatically. Defaults are INFO, seven days and a 16 MiB cleanup budget. Cleanup removes older daily files; the active UTC day's file stays even if it exceeds the budget. HTML widget console warnings and errors are included as HTML-kind records with the stable widget ID. Assignment-shaped credentials and bearer values in console text are redacted before persistence. If an Android WebView renderer is lost, Frecency destroys and recreates only that widget in its existing native frame. The Settings viewer returns a bounded safe record list. App-action records retain the action and target as `actionType` and nullable `componentPackage` in the viewer and both control planes. The raw files use `action` and `component_package`. Successful app launches remain logged without a success popup. They do not return raw state, widget text, or configuration.
 
 ## Recovery
 
-**Reset Frecency home** restores the bundled home, grid, validation limits, scripts, policies, and subscriptions. It keeps other root namespaces and unrelated Android launcher data. It removes obsolete Frecency AppWidget allocations.
+**Reset Frecency home** restores the bundled home, grid and validation limits. It keeps other root namespaces and unrelated Android launcher data. It removes obsolete Frecency AppWidget allocations.
 
 **Safe mode** starts the bundled first page without writing the current public configuration. It keeps read-only file browsing and downloads, install-status queries, diagnostics, snapshots, logs, screenshot, UI dump, reset, and normal-restart recovery paths available while it blocks normal home edits and device mutation commands. It can be entered remotely with `restart` `safeMode:true` under the explicit `launcher.safeMode` grant. In safe mode `configReplace`/`configSeed` are save-only: the document is strictly validated and atomically written (`saved_pending_restart`) but never rendered or executed until a normal restart, so a broken home can be repaired without activating untrusted content. `configValidate` dry-runs a document in any mode.
 
@@ -575,10 +464,8 @@ executable config inactive unless the owner activates it. See
 
 ## Settings command contract (0.50.5)
 
-`logging`, `limits`, widget-default style, background, scripts,
-automation policies, and event subscriptions are editable through
-typed commands (`loggingSet`, `limitsSet`, `appearanceSet`,
-`scriptManage`, `scriptAuthorityManage`) with the same whole-
+`logging`, `limits`, widget-default style and background are editable through
+typed commands (`loggingSet`, `limitsSet`, `appearanceSet`) with the same whole-
 document validation, revision CAS, and undo journal as file
 edits. Hard caps apply on the command path even where the file
 format allows more: logging retention 1-90 days and 64 KiB-128 MiB
@@ -586,7 +473,4 @@ total; limits fields are individually capped (for example
 `maxPages` 1-256, `maxConfigBytes` 1 KiB-8 MiB). Theme files are
 read-only over commands (`appearanceGet` with `scope: themeFile`,
 explicit grant only); writes are refused because no undo
-pre-image exists. Script source is syntax-checked on
-`scriptManage` create/setSource and never echoed back. Deleting a
-script or policy that automation subscriptions still reference is
-refused.
+pre-image exists.

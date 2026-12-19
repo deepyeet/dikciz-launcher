@@ -11,10 +11,8 @@ import org.json.JSONObject
 /**
  * Activation pins (design R2/R6, code-review blocker B1).
  *
- * Placed or subscribed content is a unit: a script with its policy,
- * subscriptions and enabled flags (visual rules add their rule
- * definition), an HTML widget's html/css/js and subscriptions, a
- * script-dashboard widget, a custom app bundle. The pin is a hash of the
+ * Placed or subscribed content is a unit: an HTML widget's
+ * html/css/js and subscriptions, a custom app bundle. The pin is a hash of the
  * whole unit plus per-component hashes (for diff summaries), stored in
  * private `filesDir/control/activation-pins.json`, excluded from
  * backup/sync/undo. Any component change deactivates the unit; content
@@ -22,7 +20,7 @@ import org.json.JSONObject
  *
  * Pinning is an explicit owner action naming the units, never a side
  * effect of saving: [activate] requires an ownerUi/ownerToken actor and
- * an explicit unit list, and a null/unknown/scoped/script/widget/custom
+ * an explicit unit list, and a null/unknown/scoped/widget/custom
  * actor pins nothing. A plain owner config save therefore cannot
  * silently activate units planted by another writer; the owner reviews
  * [inactiveUnitDetails] (unit list + changed-component summary) and
@@ -32,9 +30,9 @@ import org.json.JSONObject
  * Grandfathering is bundled-only and checks subscriptions too: an HTML
  * widget whose source still equals an APK-shipped widget-library package
  * AND whose subscriptions are empty or packageChanged-only (metadata,
- * no content) stays active, as does the inert script-dashboard widget.
+ * no content) stays active.
  * Copying bundled source and subscribing to notification content is not
- * grandfathered. Owner scripts, rules, widgets and custom apps are
+ * grandfathered. Owner widgets and custom apps are
  * inactive after the T1a upgrade until explicit owner activation.
  *
  * Bundled-source drift: a placed widget is a copy, so when an APK
@@ -80,6 +78,7 @@ internal object DikcizActivationPins {
             "15f229c1ad58efb6e1dc0957a05274e54fc40825edefb5f7a4831b8354f64681",
             "6582434bf9dd587a7dc09f23182acde8c493cfd110e1094724c2a1d4c88c2590",
             "b99c4a1041ef10d0fff2867c0f5fe312ce1e05be30051e4164194a60f20febec",
+            "bf842894b264fe943cd880f199996263fcea203de5543a6e478e73d8d1b2cff2",
             "d0f1e87bb8df16648413ba18cea11f77534ca22309e7ad37464fe25a4e9b9e8d",
         ),
         "home-dashboard" to setOf(
@@ -118,6 +117,7 @@ internal object DikcizActivationPins {
         ),
         "brightness" to setOf(
             "0b15424d39f7217cfe578f9a9ec98cca1222f9a7b5fd55cdc3ef3ac3fe0181ea",
+            "0e159302894ee91a68b0e18ff06b20913ee88638961d79372acdb2f57acb1ca1",
             "93541e76d2e9c05a40488678bf9656ba743122741e82f0a7e3f2642ba285f436",
             "a44f7deb3a7e5e21e6bb0221ed808faa3bfba3098f66e949dcbb07b74a1a0681",
             "afd4e01759467442a7ca3a6f8022e3ffbb2b5986d2f5439fa43dd9738f73aed7",
@@ -287,7 +287,6 @@ internal object DikcizActivationPins {
     private const val VERSION = 2
     private const val LEGACY_VERSION = 1
 
-    fun scriptKey(scriptId: String) = "script:$scriptId"
     fun widgetKey(widgetId: String) = "widget:$widgetId"
     /** One pinnable unit: whole-unit hash plus per-component hashes. */
     internal data class Unit(
@@ -380,7 +379,7 @@ internal object DikcizActivationPins {
             output.fd.sync()
             atomicFile.finishWrite(output)
             // A pin change can arm or disarm accessibility demand
-            // (script/widget/machine deliverability); re-resolve.
+            // (widget/machine deliverability); re-resolve.
             DikcizAccessibilityDemandCoordinator.syncAsync(context)
             keys.sorted()
         } catch (_: Exception) {
@@ -389,32 +388,6 @@ internal object DikcizActivationPins {
         }
     }
 
-    fun scriptUnit(configuration: HomeConfiguration, scriptId: String): Unit? {
-        val script = configuration.scripts.firstOrNull { it.id == scriptId } ?: return null
-        val automation = configuration.automation.scripts.firstOrNull { it.scriptID == scriptId }
-        val policy = automation?.let { configuration.automation.policy(it.policyID) }
-        val rule = configuration.rootNamespaces.optJSONObject("automationRules")?.optJSONObject(scriptId)
-        return unit(
-            scriptKey(scriptId),
-            linkedMapOf(
-                "source" to script.source,
-                "language" to script.language.persistedValue,
-                "apiVersion" to script.apiVersion,
-                "scriptEnabled" to script.enabled,
-                "automationEnabled" to (automation?.enabled ?: false),
-                "policy" to policy?.let {
-                    JSONObject()
-                        .put("id", it.id)
-                        .put("enabled", it.enabled)
-                        .put("capabilities", JSONArray(it.capabilities.map { cap -> cap.persistedValue }.sorted()))
-                        .put("actions", JSONArray(it.actions.map { cap -> cap.persistedValue }.sorted()))
-                        .put("notificationActionPackages", JSONArray(it.notificationActionPackages.sorted()))
-                },
-                "subscriptions" to JSONArray(automation?.subscriptions.orEmpty().map(::subscriptionJson)),
-                "rule" to rule,
-            ),
-        )
-    }
 
     fun widgetUnit(widget: HomeWidget): Unit? = when (widget) {
         is HtmlHomeWidget -> unit(
@@ -427,10 +400,6 @@ internal object DikcizActivationPins {
                 "subscriptions" to JSONArray(widget.eventSubscriptions.map(::subscriptionJson)),
             ),
         )
-        is ScriptDashboardHomeWidget -> unit(
-            widgetKey(widget.id),
-            linkedMapOf("dashboard" to widget.id, "enabled" to widget.enabled),
-        )
         is SuggestionsHomeWidget -> unit(
             widgetKey(widget.id),
             linkedMapOf("suggestions" to widget.id, "enabled" to widget.enabled),
@@ -442,8 +411,6 @@ internal object DikcizActivationPins {
         else -> null
     }
 
-    fun scriptHash(configuration: HomeConfiguration, scriptId: String): String? =
-        scriptUnit(configuration, scriptId)?.hash
 
     fun widgetHash(widget: HomeWidget): String? = widgetUnit(widget)?.hash
 
@@ -507,7 +474,7 @@ internal object DikcizActivationPins {
 
     /**
      * Explicit owner activation of exactly [units]. Returns the unit keys
-     * pinned. A null, unknown, scoped, script, widget or custom-app actor
+     * pinned. A null, unknown, scoped, widget or custom-app actor
      * pins nothing and returns an empty list; callers that must surface
      * the denial check [DikcizActorContext.mayActivate] first.
      */
@@ -536,7 +503,7 @@ internal object DikcizActivationPins {
             output.fd.sync()
             atomicFile.finishWrite(output)
             // A pin change can arm or disarm accessibility demand
-            // (script/widget/machine deliverability); re-resolve.
+            // (widget/machine deliverability); re-resolve.
             DikcizAccessibilityDemandCoordinator.syncAsync(context)
             units.map(Unit::key).sorted()
         } catch (_: Exception) {
@@ -548,9 +515,6 @@ internal object DikcizActivationPins {
     /** All pinnable units in a configuration, keyed by unit key. */
     fun configurationUnits(configuration: HomeConfiguration): Map<String, Unit> {
         val units = mutableMapOf<String, Unit>()
-        for (script in configuration.scripts) {
-            scriptUnit(configuration, script.id)?.let { units[it.key] = it }
-        }
         for (page in configuration.pages) {
             for (widget in page.widgets) {
                 widgetUnit(widget)?.let { units[it.key] = it }
@@ -559,13 +523,9 @@ internal object DikcizActivationPins {
         return units
     }
 
-    fun isScriptActive(context: Context, configuration: HomeConfiguration, scriptId: String): Boolean {
-        val unit = scriptUnit(configuration, scriptId) ?: return false
-        return pins(context)[unit.key]?.hash == unit.hash
-    }
 
     fun isWidgetActive(context: Context, widget: HomeWidget): Boolean {
-        if (widget is ScriptDashboardHomeWidget || widget is SuggestionsHomeWidget ||
+        if (widget is SuggestionsHomeWidget ||
             widget is CategoriesHomeWidget) return true
         val unit = widgetUnit(widget) ?: return true
         if (pins(context)[unit.key]?.hash == unit.hash) return true
@@ -632,8 +592,7 @@ internal object DikcizActivationPins {
             if (unit.key.startsWith("widget:")) {
                 val widget = configuration.pages.flatMap { it.widgets }
                     .firstOrNull { widgetKey(it.id) == unit.key }
-                if (widget is ScriptDashboardHomeWidget ||
-                    widget is SuggestionsHomeWidget ||
+                if (widget is SuggestionsHomeWidget ||
                     widget is CategoriesHomeWidget ||
                     (widget is HtmlHomeWidget && isBundledWidget(context, widget))
                 ) {

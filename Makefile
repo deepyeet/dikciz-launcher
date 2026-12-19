@@ -40,24 +40,10 @@ DIKCIZ_CONFIGURABLE_PROVIDER_SELECTOR := test_real_configurable_provider_cancel_
 DIKCIZ_CONFIGURABLE_PROVIDER_ACTIONS_SELECTOR := test_provider_actions_refresh_semantic_ids_after_remote_views_update
 DIKCIZ_CONFIGURABLE_PROVIDER_MEDIA_SELECTOR := test_provider_media_controls_rotate_semantic_ids_and_dispatch_in_order
 DIKCIZ_CONFIGURABLE_PROVIDER_WEATHER_SELECTOR := test_provider_weather_refresh_recovers_from_unavailable_state
-DIKCIZ_THERMAL_STATUS_SELECTOR := test_automation_thermal_status_is_policy_gated_and_uses_the_real_emulator_listener
-DIKCIZ_POWER_SAVE_SELECTOR := test_automation_power_save_mode_is_policy_gated_and_uses_the_real_emulator_state
-DIKCIZ_DEVICE_IDLE_SELECTOR := test_automation_device_idle_mode_is_policy_gated_and_uses_the_real_emulator_state
-DIKCIZ_NIGHT_MODE_SELECTOR := test_automation_night_mode_is_policy_gated_and_uses_the_real_emulator_state
-DIKCIZ_DEVICE_CONFIGURATION_SELECTOR := test_automation_device_configuration_is_policy_gated_and_uses_the_real_emulator_state
-DIKCIZ_PACKAGE_LIFECYCLE_SELECTOR := test_automation_package_lifecycle_is_policy_gated_and_uses_real_android_broadcasts
-DIKCIZ_RINGER_MODE_SELECTOR := test_automation_ringer_mode_is_policy_gated_and_uses_the_real_emulator_state
-DIKCIZ_INTERRUPTION_FILTER_SELECTOR := test_automation_interruption_filter_requires_notification_policy_access_and_tracks_real_emulator_changes
-DIKCIZ_CALENDAR_SELECTOR := test_automation_calendar_events_require_permission_and_redact_content_by_policy
-DIKCIZ_CONTACTS_SELECTOR := test_automation_contacts_changed_requires_permission_and_uses_the_real_provider
-DIKCIZ_MANUAL_TRIGGER_SELECTOR := test_manual_trigger_is_policy_gated_targeted_and_available_through_both_control_planes
-DIKCIZ_NOTIFICATION_ACTION_SELECTOR := test_automation_notification_action_is_allowlisted_single_use_and_listener_gated
-DIKCIZ_SCRIPT_DIAGNOSTICS_SELECTOR := test_script_failures_are_logged_viewable_notified_and_rate_limited
 DIKCIZ_CONFIGURATION_ERROR_SELECTOR := test_fatal_configuration_error_is_inspectable_and_recovers_through_both_local_planes
 DIKCIZ_STORAGE_ACCESS_SELECTOR := test_storage_access_handoff_is_semantic_and_configuration_is_still_gated
 DIKCIZ_PAGE_PROVISIONAL_SELECTOR := test_page_canvas_and_custom_rail_edges_are_semantic_and_reversible
 DIKCIZ_REMOTE_BEARER_AUTH_SELECTOR := test_phone_managed_remote_bearer_auth_controls_websocket_and_mcp
-DIKCIZ_SYSTEM_SOURCES_SELECTOR := test_automation_time_user_presence_and_connectivity_events_use_isolated_android_wifi
 DIKCIZ_APP_DRAWER_ENTRY_SELECTOR := test_app_drawer_opens_from_the_visible_control_and_the_upward_home_gesture
 DIKCIZ_APP_DRAWER_SEARCH_SELECTOR := test_app_drawer_search_matches_label_and_package_and_shows_an_empty_state
 DIKCIZ_APP_DRAWER_LAUNCH_SELECTOR := test_app_drawer_row_tap_launches_the_selected_android_app
@@ -81,7 +67,6 @@ DIKCIZ_WIDGET_MOVE_SELECTOR := test_widget_action_sheet_exposes_a_visible_move_a
 DIKCIZ_DIALOG_REACHABILITY_SELECTOR := test_settings_and_automation_expose_their_last_control_to_a_real_touch
 DIKCIZ_STARTER_CLEANUP_SELECTOR := test_targeted_run_cleanup_restores_the_bundled_starter_home
 DIKCIZ_STARTER_RECOVERY_SELECTOR := test_bundled_starter_names_android_settings_and_offers_setup_and_retry
-DIKCIZ_ACCESSIBILITY_SELECTOR := test_accessibility_service_inspects_and_acts_on_a_real_external_android_window_through_both_control_planes
 DIKCIZ_ACCESSIBILITY_THIRD_PARTY_SELECTOR := test_accessibility_service_acts_on_a_real_third_party_window_through_both_control_planes
 DIKCIZ_UPSTREAM_DIR ?= .research_files/FossifyOrg-Launcher
 DIKCIZ_UPSTREAM_BACKUP_DIR ?= .android-lab/fossify-refresh
@@ -260,7 +245,7 @@ DEV_RUN_DIND := docker run --rm --init \
 	app-current app-start app-stop device-shell emulator-geo-fix emulator-sensor-set emulator-sms-send emulator-power-set emulator-wifi-set emulator-bluetooth-set emulator-thermal-set emulator-power-save-set emulator-device-idle-set emulator-night-mode-set emulator-device-orientation-set emulator-font-scale-set emulator-ringer-mode-set emulator-notification-policy-access-set emulator-interruption-filter-set emulator-calendar-fixture-create emulator-calendar-fixture-update emulator-calendar-fixture-delete emulator-contacts-fixture-create emulator-contacts-fixture-delete dikciz-accessibility-on dikciz-accessibility-off gradle app-build app-test app-lint dikciz-unit-test \
 	home-role-set home-start navigation-buttons \
 	adb-pull adb-push forward unforward test-emulator test-forward test-vnc \
-	dikciz-automation-smoke dikciz-mcp-smoke dikciz-control-ready dikciz-run dikciz-reset dikciz-test dikciz-test-existing-apk dikciz-test-interrupt dikciz-test-provider-actions dikciz-test-provider-media dikciz-test-provider-weather dikciz-test-thermal-status dikciz-test-power-save-mode dikciz-test-device-idle dikciz-test-night-mode dikciz-test-device-configuration dikciz-test-package-lifecycle dikciz-test-ringer-mode dikciz-test-interruption-filter dikciz-test-calendar dikciz-test-contacts dikciz-test-manual-trigger dikciz-test-notification-action dikciz-test-script-diagnostics dikciz-test-configuration-error dikciz-test-storage-access dikciz-test-page-provisional-controls dikciz-test-remote-bearer-auth dikciz-test-system-sources dikciz-test-app-drawer-entry dikciz-test-app-drawer-search dikciz-test-app-drawer-launch dikciz-test-app-catalogue dikciz-test-app-shortcut dikciz-test-app-info dikciz-test-app-force-stop dikciz-test-launcher-control dikciz-test-home-chrome dikciz-test-control-placement dikciz-test-page-menu dikciz-test-page-search dikciz-test-app-groups dikciz-guide-capture dikciz-test-grid-placement dikciz-test-grid-page-full dikciz-test-grid-settings dikciz-test-grid-conflict dikciz-test-grid-rotation dikciz-test-widget-move dikciz-test-dialog-reachability dikciz-test-starter-cleanup dikciz-test-starter-recovery dikciz-test-accessibility dikciz-test-accessibility-third-party dikciz-upstream-compare dikciz-upstream-refresh-dry-run dikciz-upstream-refresh dikciz-test-real dikciz-test-real-existing-apk dikciz-test-real-reset dikciz-test-real-inspect dikciz-test-real-provider-inventory dikciz-test-real-configurable-provider dikciz-talkback-on dikciz-talkback-off dikciz-test-stop ensure-dev-image emulator-ready clean
+	dikciz-automation-smoke dikciz-mcp-smoke dikciz-control-ready dikciz-run dikciz-reset dikciz-test dikciz-test-existing-apk dikciz-test-interrupt dikciz-test-provider-actions dikciz-test-provider-media dikciz-test-provider-weather dikciz-test-configuration-error dikciz-test-storage-access dikciz-test-page-provisional-controls dikciz-test-remote-bearer-auth dikciz-test-app-drawer-entry dikciz-test-app-drawer-search dikciz-test-app-drawer-launch dikciz-test-app-catalogue dikciz-test-app-shortcut dikciz-test-app-info dikciz-test-app-force-stop dikciz-test-launcher-control dikciz-test-home-chrome dikciz-test-control-placement dikciz-test-page-menu dikciz-test-page-search dikciz-test-app-groups dikciz-guide-capture dikciz-test-grid-placement dikciz-test-grid-page-full dikciz-test-grid-settings dikciz-test-grid-conflict dikciz-test-grid-rotation dikciz-test-widget-move dikciz-test-dialog-reachability dikciz-test-starter-cleanup dikciz-test-starter-recovery dikciz-test-accessibility-third-party dikciz-upstream-compare dikciz-upstream-refresh-dry-run dikciz-upstream-refresh dikciz-test-real dikciz-test-real-existing-apk dikciz-test-real-reset dikciz-test-real-inspect dikciz-test-real-provider-inventory dikciz-test-real-configurable-provider dikciz-talkback-on dikciz-talkback-off dikciz-test-stop ensure-dev-image emulator-ready clean
 
 help: ## List every Android lab command
 	@grep -E '^[a-zA-Z_-]+:.*## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "%-22s %s\n", $$1, $$2}' | sort
@@ -771,85 +756,8 @@ dikciz-test-starter-recovery: ensure-dev-image ## Build Dikciz and prove the sta
 	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_STARTER_RECOVERY_SELECTOR)" \
 		$(MAKE) --no-print-directory dikciz-test-existing-apk
 
-dikciz-test-thermal-status: ensure-dev-image ## Build Dikciz and prove bounded thermal-status automation
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_THERMAL_STATUS_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
 
-dikciz-test-power-save-mode: ensure-dev-image ## Build Dikciz and prove policy-gated Battery Saver state automation
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_POWER_SAVE_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
 
-dikciz-test-device-idle: ensure-dev-image ## Build Dikciz and prove policy-gated device-idle state automation
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_DEVICE_IDLE_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
-
-dikciz-test-night-mode: ensure-dev-image ## Build Dikciz and prove policy-gated night-mode state automation
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_NIGHT_MODE_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
-
-dikciz-test-device-configuration: ensure-dev-image ## Build Dikciz and prove policy-gated device-configuration automation
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_DEVICE_CONFIGURATION_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
-
-dikciz-test-package-lifecycle: ensure-dev-image ## Build the fixture and prove policy-gated app package lifecycle automation
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=tests/configurable-widget-provider GRADLE_TASK=:app:assembleDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_PACKAGE_LIFECYCLE_SELECTOR)" \
-		DIKCIZ_TEST_CONFIGURABLE_PROVIDER_APK="$(DIKCIZ_CONFIGURABLE_PROVIDER_APK)" \
-		DIKCIZ_TEST_CONFIGURABLE_PROVIDER_PACKAGE="$(DIKCIZ_CONFIGURABLE_PROVIDER_PACKAGE)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
-
-dikciz-test-ringer-mode: ensure-dev-image ## Build Dikciz and prove policy-gated ringer-mode automation
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_RINGER_MODE_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
-
-dikciz-test-interruption-filter: ensure-dev-image ## Build Dikciz and prove Do Not Disturb state automation
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_INTERRUPTION_FILTER_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
-
-dikciz-test-calendar: ensure-dev-image ## Build Dikciz and prove permission-gated Calendar event automation
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_CALENDAR_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
-
-dikciz-test-contacts: ensure-dev-image ## Build Dikciz and prove permission-gated contacts-change automation
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_CONTACTS_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
-
-dikciz-test-manual-trigger: ensure-dev-image ## Build Dikciz and prove policy-gated local manual script triggers
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_MANUAL_TRIGGER_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
-
-dikciz-test-notification-action: ensure-dev-image ## Build the fixture and prove allowlisted live notification actions
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=tests/configurable-widget-provider GRADLE_TASK=:app:assembleDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_NOTIFICATION_ACTION_SELECTOR)" \
-		DIKCIZ_TEST_CONFIGURABLE_PROVIDER_APK="$(DIKCIZ_CONFIGURABLE_PROVIDER_APK)" \
-		DIKCIZ_TEST_CONFIGURABLE_PROVIDER_PACKAGE="$(DIKCIZ_CONFIGURABLE_PROVIDER_PACKAGE)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
-
-.PHONY: dikciz-test-minified-lua
-
-dikciz-test-minified-lua: DIKCIZ_TEST_SELECTOR := test_lua_
-dikciz-test-minified-lua: ensure-dev-image ## Test Lua execution and failure diagnostics with release shrinking and debug signing
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizMinified
-	@$(MAKE) --no-print-directory dikciz-test-existing-apk \
-		APK="$(DIKCIZ_MINIFIED_APK)" \
-		DIKCIZ_TEST_SELECTOR="$(DIKCIZ_TEST_SELECTOR)"
-
-dikciz-test-script-diagnostics: ensure-dev-image ## Build Dikciz and prove script logs, the viewer, and rate-limited failure notifications
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_SCRIPT_DIAGNOSTICS_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
 
 dikciz-test-configuration-error: ensure-dev-image ## Build Dikciz and prove fatal configuration recovery through both local planes
 	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
@@ -870,15 +778,7 @@ dikciz-test-remote-bearer-auth: ensure-dev-image ## Test remote bearer auth agai
 	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_REMOTE_BEARER_AUTH_SELECTOR)" \
 		$(MAKE) --no-print-directory dikciz-test-existing-apk
 
-dikciz-test-system-sources: ensure-dev-image ## Build Dikciz and prove system-event automation through shared Android WiFi
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_SYSTEM_SOURCES_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
 
-dikciz-test-accessibility: ensure-dev-image ## Build Dikciz and prove owner-enabled cross-app Android automation
-	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug
-	@DIKCIZ_TEST_SELECTOR="$(DIKCIZ_ACCESSIBILITY_SELECTOR)" \
-		$(MAKE) --no-print-directory dikciz-test-existing-apk
 
 dikciz-test-accessibility-third-party: ensure-dev-image ## Build the fixed fixture and prove cross-app actions against its real external window
 	@$(MAKE) --no-print-directory gradle ANDROID_PROJECT=. GRADLE_TASK=:app:assembleDikcizDebug

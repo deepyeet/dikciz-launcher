@@ -22,7 +22,7 @@ Use [Screens and guided workflows](screens.md) for complete app management, toke
 4. On a cold start, Frecency shows its mark and startup status lines. The bottom of this screen shows the running version and build type, such as release or debug. Tap anywhere to skip it.
 5. The first Frecency screen asks for shared-storage access. Tap **Grant file access**, enable access for Frecency in the Android panel, then return to Frecency.
 
-That access lets Frecency create and watch `/sdcard/Frecency/`. It contains your pages, widgets, themes, scripts, packages, and logs. Frecency cannot load or save your home until Android grants it.
+That access lets Frecency create and watch `/sdcard/Frecency/`. It contains your pages, widgets, themes, packages, and logs. Frecency cannot load or save your home until Android grants it.
 
 The bundled home opens on `Home (1H1V)`. Its bottom and right rails show the current horizontal and vertical page coordinates. Focus a rail and use its arrow keys or accessibility actions to move between pages. Use **Search Frecency pages** to jump to a named page. Each page is a fixed grid. A full page rejects extra widgets.
 
@@ -38,7 +38,7 @@ Apps opened from the drawer or a native shortcut run in their own Android task. 
 
 ### Switch pages or search by name
 
-Swipe across a page toward a neighbouring page, or tap a rail dot, to move one page. Swipe up from the bottom 140 dp still opens the drawer instead of paging down. Tap the magnifier beside the horizontal rail to search all pages. Search matches the page name and its stable address. The bundled pages are `Home (1H1V)`, `Tools (2H1V)`, `Device (3H1V)` and `Goblin (4H1V)`. Home combines time/weather, frequently used app icons and a native bottom row of Phone, Camera, Settings and an installed store. Tools has agenda and voice notes. Device has a battery ring, resource bars, CPU history and core tiles. Goblin has manual speech, alien sounds, torch pulses and outdoor weather checks, with optional Lua automations that start disabled. Each WebView owns its complete source and state. Weather uses permitted location or a chosen city; calendar and microphone access are requested from their widgets. Read the [starter home guide](starter-home.md) for details.
+Swipe across a page toward a neighbouring page, or tap a rail dot, to move one page. Swipe up from the bottom 140 dp still opens the drawer instead of paging down. Tap the magnifier beside the horizontal rail to search all pages. Search matches the page name and its stable address. The bundled pages are `Home (1H1V)`, `Tools (2H1V)`, `Device (3H1V)` and `Goblin (4H1V)`. Home combines time/weather, frequently used app icons and a native bottom row of Phone, Camera, Settings and an installed store. Tools has agenda and voice notes. Device has a battery ring, resource bars, CPU history and core tiles. Goblin has manual speech, alien sounds, torch pulses and outdoor weather checks, Each WebView owns its complete source and state. Weather uses permitted location or a chosen city; calendar and microphone access are requested from their widgets. Read the [starter home guide](starter-home.md) for details.
 
 ![Tools page](images/user-guide/03-insights-page.png)
 
@@ -160,19 +160,9 @@ To reuse your own document, open **Edit**, enter a package ID, and use **Save to
 
 Inside an HTML widget, use `selfWidget` to refer to the widget itself even after you move it. Use `dikciz.pages()` when you need the page map or another widget. The [scripting tutorial](scripting-tutorial.md) explains bridge APIs, state, events, and cross-widget work. [Automation control](automation-control.md) is the protocol reference.
 
-## Run scripts and see what they did
+## Automation and Android access
 
-### Open, enable, and run a script
-
-Lua and headless JavaScript scripts run in the background without keeping a widget open. Open **Settings**, then **Scripts**. Choose **New Lua script** or **New JavaScript script** for a standalone backend. The script dashboard shows each script's status, most recent run, enable state, and logs.
-
-![Script manager](images/user-guide/25-script-manager.png)
-
-Open the bundled `low-battery` script to view its source, policy, state, and enable control. A policy blocks an action that is missing from its capability list. Frecency records `capability_denied` in the script log rather than silently ignoring it.
-
-![Bundled battery reminder](images/user-guide/26-script-editor.png)
-
-![Native JavaScript source editor](images/user-guide/41-javascript-editor.png)
+There is no built-in background script runtime (removed in 0.97.0): HTML widgets react to events only while rendered, and background automation belongs in an external app (Tasker, Termux) or a remote client reading the event journal. **Settings > Diagnostics > Automation debugger** shows retained event and command traces.
 
 ### Grant the Android access an automation needs
 
@@ -180,19 +170,13 @@ Open **Settings**, then **Automation**, then **Set up full device access**. Tap 
 
 ![Automation access](images/user-guide/31-automation-access.png)
 
-The battery reminders start disabled. Enable one after granting notification-posting access. It reacts to Android battery changes and records its result. Open **Settings**, **Script logs** to inspect outcomes and failures.
-
-The [scripting tutorial](scripting-tutorial.md) walks through subscriptions, policies, custom events, HTML bridge use, typed actions, and logs.
-
-### React to a battery event
-
-The bundled battery reminders are event driven and start disabled. They listen to Android battery changes only after you enable them. They do not depend on a widget remaining on your home.
+The [scripting tutorial](scripting-tutorial.md) walks through widget subscriptions, custom events, HTML bridge use, typed actions, and logs.
 
 ## Change themes, recover, and connect another machine
 
 ### Change theme or inspect launcher settings
 
-Settings contains the grid controls, themes, remote-control settings, diagnostics, script tools, reset, and safe mode.
+Settings contains the grid controls, themes, remote-control settings, diagnostics, reset, and safe mode.
 
 ![Frecency settings](images/user-guide/27-settings.png)
 
@@ -202,7 +186,7 @@ Choose a theme to apply its saved colors, fonts, and style defaults. Applying a 
 
 ### Recover from a broken configuration
 
-**Reset Frecency home** replaces the current Frecency home with the bundled home, scripts, and policies. **Safe mode** starts the bundled home without overwriting your files. Use safe mode when a broken configuration stops the normal home from opening, then repair or replace the files below `/sdcard/Frecency/`.
+**Reset Frecency home** replaces the current Frecency home with the bundled home. **Safe mode** starts the bundled home without overwriting your files. Use safe mode when a broken configuration stops the normal home from opening, then repair or replace the files below `/sdcard/Frecency/`.
 
 ![Reset and safe mode](images/user-guide/30-safe-mode.png)
 
@@ -224,11 +208,11 @@ Saving a changed endpoint closes existing connections, so reconnect with the new
 
 Open **Settings**, **Configure logging**. Choose **DEBUG**, **INFO**, **WARN** or **ERROR**, set retention from 1 to 90 days, then save. Changes apply immediately. Defaults are INFO and seven days. DEBUG includes all four levels; each other setting includes its own level and more severe levels. Cancel leaves the saved settings unchanged.
 
-Frecency appends structured records to `/sdcard/Frecency/logs/YYYY-MM-DD.log`, using UTC dates and full timestamps within each file. **View logs** shows recent records, including app-action targets and outcomes. WebSocket `scriptLogs` and MCP `frecency_script_logs` return the same bounded records. Credentials remain redacted at every level.
+Frecency appends structured records to `/sdcard/Frecency/logs/YYYY-MM-DD.log`, using UTC dates and full timestamps within each file. **View logs** shows recent records, including app-action targets and outcomes. Credentials remain redacted at every level.
 
 ## Edit the public files directly
 
-All user-editable files live below `/sdcard/Frecency/`. `config.json` is the root. Pages, widgets, themes, fonts, wallpapers, HTML packages, scripts, policies, remote-auth settings, and logs each have their own directory. Valid configuration and rendering-asset changes reload automatically. Direct edits to `control/ports.json` automatically restart both listeners when the listen address or ports change. Other valid file edits refresh their owning component. An invalid file leaves the last accepted home running and adds the reason to the local log.
+All user-editable files live below `/sdcard/Frecency/`. `config.json` is the root. Pages, widgets, themes, fonts, wallpapers, HTML packages, remote-auth settings, and logs each have their own directory. Legacy `scripts/` and `automation/` directories from older versions are left untouched and ignored. Valid configuration and rendering-asset changes reload automatically. Direct edits to `control/ports.json` automatically restart both listeners when the listen address or ports change. Other valid file edits refresh their owning component. An invalid file leaves the last accepted home running and adds the reason to the local log.
 
 Use a file manager on the phone, an ADB connection, or a remote-control client to edit those files. The [configuration guide](configuration.md) lists every path, field, validation rule, and recovery path.
 
@@ -238,4 +222,4 @@ A controller can ask for one Android permission or special access. Frecency name
 
 ## Activity, rules and backups
 
-Settings > Diagnostics shows command outcomes (Command activity) and pause controls (Resources), plus the health overview, automation debugger, script logs and logging configuration. Automation rules opens the visual trigger/condition/action editor. See [the guide](operations.md).
+Settings > Diagnostics shows command outcomes (Command activity) and pause controls (Resources), plus the health overview, automation debugger and logging configuration. See [the guide](operations.md).

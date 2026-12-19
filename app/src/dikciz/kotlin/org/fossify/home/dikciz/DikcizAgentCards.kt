@@ -809,7 +809,7 @@ internal object DikcizAgentCards {
             DikcizNativeCommands.failure(
                 "forbidden",
                 "openMuse card actions require museOpen authority " +
-                    "(explicit command.museOpen or commandMuse); " +
+                    "(explicit command.museOpen); " +
                     "agentCards.post does not include it",
             )
         }

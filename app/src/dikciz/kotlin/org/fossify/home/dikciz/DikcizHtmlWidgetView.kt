@@ -355,8 +355,6 @@ internal class DikcizHtmlWidgetView(
         return if (appID == null) {
             mapOf(
                 FIELD_REASON to reason,
-                FIELD_SCRIPT_ID to widget.id,
-                FIELD_SCRIPT_KIND to SCRIPT_KIND_HTML,
                 FIELD_WIDGET_ID to widget.id,
             )
         } else {
@@ -984,8 +982,6 @@ internal class DikcizHtmlWidgetView(
         const val FIELD_CONSOLE_LEVEL = "console_level"
         const val FIELD_LINE_NUMBER = "line_number"
         const val FIELD_REASON = "reason"
-        const val FIELD_SCRIPT_ID = "script_id"
-        const val FIELD_SCRIPT_KIND = "script_kind"
         const val FIELD_SOURCE_ID = "source_id"
         const val FIELD_WIDGET_ID = "widget_id"
         const val GENERATION_QUERY = "generation"
@@ -1000,7 +996,6 @@ internal class DikcizHtmlWidgetView(
         const val RENDERER_CRASH_TEST_URL = "chrome://crash"
         const val REVEALED_ALPHA = 1f
         const val SCROLL_BEHAVIOR_SMOOTH = "smooth"
-        const val SCRIPT_KIND_HTML = "html"
         const val STATE_DELIVERY_JAVASCRIPT_PREFIX = "window.dikciz?.receiveState?.("
         const val STATE_DELIVERY_JAVASCRIPT_SUFFIX = ")"
         const val SELECTOR_KEY = "selector"

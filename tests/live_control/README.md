@@ -1,36 +1,36 @@
 # Live control tests
 
-These pytest scenarios exercise real Android UI and forwarded WebSocket, MCP and HTTP endpoints. They cover configuration, persistence, widget layout, providers, scripts, Android access, protocol validation, and recovery. Read the [test overview](../README.md) for entry points and the [automation-control guide](../../docs/automation-control.md) for protocol contracts.
+These pytest scenarios exercise real Android UI and forwarded WebSocket, MCP and HTTP endpoints. They cover configuration, persistence, widget layout, providers, HTML widgets, Android access, protocol validation, and recovery. Read the [test overview](../README.md) for entry points and the [automation-control guide](../../docs/automation-control.md) for protocol contracts.
 
 ## Harness map
 
 | File | Responsibility |
 | --- | --- |
-| `constants.py` and domain `*_constants.py` | Identifiers, labels, test data, limits, and scenario-specific Lua sources. |
+| `constants.py` and domain `*_constants.py` | Identifiers, labels, test data, limits, and scenario data. |
 | `device.py` | Android Lab operations, private VNC input, bounds, and imported WebSocket/MCP smoke clients. |
 | `ui.py` | Direct taps, text entry, gestures, UI dumps, and physical bounds. |
 | `configuration.py` | Fixture loading, configuration inspection, and public-file mutation helpers. |
 | `interactions.py` | Shared picker, provider, theme, and control-plane interactions. |
 | `fixtures.py` | Per-test isolation, connection restoration, and provider installation lifecycle. |
 | `__init__.py` | Shared harness exports consumed by tests. |
-| Domain support modules | Accessibility, notifications, alarms, and script-status helpers. |
+| Domain support modules | Accessibility, notifications, and alarms. |
 | `test_documentation_screens.py` | Explicit private-emulator capture of management dialogs, provider/model forms, app recovery, backups, permissions and cancelled confirmations. Requires `DIKCIZ_GUIDE_CAPTURE=true`. |
 | `test_widget_instance_state.py` | Per-page/wrapper/card ownership, distinct copies, file watcher updates, source-driven cleanup, validation and legacy state migration. |
 | `test_html_card_presets.py` | Native intent URI validation through all transports. |
 | `test_app_list_and_hold.py` | Real package uninstall delivery into Most used, short-swipe cancellation, one-second drag arming and hold/release editing. |
 | `test_home_showcase.py` | Shared CPU/core telemetry, usage access, native dock placement, device rendering, manual demos and timed torch behavior. |
 | `test_showcase_capture.py` | Explicit live-weather and populated four-page documentation capture on the private emulator. |
-| `test_shared_vm_starter.py` | First-use pages, disabled Lua defaults, saved notes and external weather success/failure in the real WebView. |
+| `test_shared_vm_starter.py` | First-use pages with no bundled scripts, saved notes and external weather success/failure in the real WebView. |
 | `test_feedback_controls.py` | Torch callbacks and waveform/predefined haptics with real vibration-service state and cancellation. |
 | `test_event_replay.py` | Actual bus event replay, cursor/filter pagination, loss, retention, long polling, restart, revoked Android access and local bindings. |
-| `test_shell_sessions.py` | Incremental replay, binary output, process cancellation, capacity and HTML/Lua consumers. |
-| `test_native_data.py` | Native provider CRUD, pagination, rollback, validation, permission recovery and Lua/HTML commands. |
+| `test_shell_sessions.py` | Incremental replay, binary output, process cancellation, capacity and HTML consumers. |
+| `test_native_data.py` | Native provider CRUD, pagination, rollback, validation, permission recovery and HTML commands. |
 | `test_device_files.py` | Filesystem pagination, binary transfers, HTTP security and CLI results. |
 | `test_mcp_resources.py` | Resource discovery, every section read, bounded pagination, protocol errors, authentication/session gates, CLI reads and execution of the packaged event recipe. |
 | `test_remote_device_control.py` | Production-client restart, instance/version inspection, external-display capture, validation and delayed port-conflict recovery. |
 | `test_device_access_screen.py` | Full-access setup task, grant and denial, Settings return, Recents, rotation, process restoration and shared controls across transports. |
 | `test_permission_requests.py` | Opt-in recovery across transports, explicit access requests, validation, cooldowns and owner notification/permission UI. |
-| `test_activity_launch_verification.py` | Foreground evidence across transports, native routes, HTML and Lua, with disabled access, locked screens, self-finishing targets and separate Settings tasks. |
+| `test_activity_launch_verification.py` | Foreground evidence across transports, native routes and HTML, with disabled access, locked screens, self-finishing targets and separate Settings tasks. |
 | `test_logging_settings.py` | Native log settings, quiet launches and target metadata. |
 | `test_*.py` | Scenarios grouped by product area. `test_audit.py` runs last through the root collection hook. |
 

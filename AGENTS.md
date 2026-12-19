@@ -5,7 +5,7 @@
 Frecency is the owner's programmable launcher: frecency-ranked search,
 HTML data widgets with a consented data surface, accessibility and
 notification control, bridges, agent cards, and a local automation
-core (Lua/JavaScript scripts, typed actions, policy) driven over MCP,
+core (typed actions, event journal, policy) driven over MCP,
 HTTP and WebSocket. It is a personal tool with a deliberately small,
 auditable surface.
 
@@ -17,8 +17,11 @@ sync/NAS backup/update-check/packages-watch, the device/telephony/
 SMS/call/health/speech/camera/microphone/Bluetooth/NFC/USB/Wi-Fi-
 control tool pile, Android SDK reflection bridge, APK installation,
 clipboard tools, visual automation rules, ML Kit and Health Connect
-dependencies. Scripts and automation exist to feed widgets and owner
-management; anything that does neither needs explicit justification.
+dependencies. The built-in Lua/JavaScript script runtime was removed
+in 0.97.0 (owner decision: other apps do event automation better);
+background automation belongs in an external app or a remote client.
+Automation exists to feed widgets and owner management; anything that
+does neither needs explicit justification.
 
 The release APK ships the automation surface; do not put it behind a
 debug-only source set, build flag, hidden setting, account, remote
@@ -30,7 +33,7 @@ is the upstream base and a build check; product code lives in
 
 ## Names and migration
 
-User-visible naming is Frecency: MCP tools `frecency_*` (191),
+User-visible naming is Frecency: MCP tools `frecency_*` (186),
 resources `frecency://`, `window.frecency`, `frecency-*` events,
 `/sdcard/Frecency`, server name `frecency`,
 `FRECENCY_REMOTE_BEARER_TOKEN`. Pre-0.53 aliases (`dikciz_*` tool

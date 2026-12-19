@@ -20,7 +20,7 @@ import org.json.JSONObject
  * configurations load unchanged and default widgets stay
  * byte-compatible. App tiles take `iconSizeDp`/`showLabels`
  * only (one tile has no columns). Provider and
- * scriptDashboard widgets have no icon grid: an `options`
+ * Provider widgets have no icon grid: an `options`
  * patch is rejected naming the type, and their reported
  * options carry `supported: false` with null fields.
  */
@@ -134,8 +134,8 @@ internal object DikcizWidgetOptionsCodec {
     )
 
     /**
-     * Applies an options patch to [widget]. Provider and
-     * scriptDashboard widgets (and `columns` on a single app
+     * Applies an options patch to [widget]. Provider widgets
+     * (and `columns` on a single app
      * tile) reject with a message naming the type.
      */
     fun applyOptions(
@@ -205,7 +205,7 @@ internal object DikcizWidgetOptionsCodec {
                     },
                 )
             }
-            is ProviderHomeWidget, is ScriptDashboardHomeWidget ->
+            is ProviderHomeWidget ->
                 throw HomeConfigException(
                     "options is not valid for ${widget.typeReferenceValue()} " +
                         "widgets (no icon grid to size)",
@@ -236,14 +236,13 @@ internal object DikcizWidgetOptionsCodec {
                 iconSizeDp = widget.iconSizeDp,
                 showLabels = widget.showLabels,
             )
-            is ProviderHomeWidget, is ScriptDashboardHomeWidget ->
+            is ProviderHomeWidget ->
                 DikcizWidgetOptions()
         }
     }
 
     fun optionsSupported(widget: HomeWidget): Boolean =
-        widget !is ProviderHomeWidget &&
-            widget !is ScriptDashboardHomeWidget
+        widget !is ProviderHomeWidget
 
     /** The unified `size` document: the widget's grid span. */
     fun sizeDocument(widget: HomeWidget): JSONObject = JSONObject()

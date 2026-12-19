@@ -2,7 +2,7 @@
 """Grant-expansion and merged-manifest security snapshot (design R4).
 
 The snapshot pins:
-- every registry cell's bucket/script grant/widget/safe-mode/
+- every registry cell's bucket/widget/safe-mode/
   readOnly/result+schema filter-class verdicts;
 - per-grant tool sets and BASE_TOOLS;
 - full command schemas (properties, bounds, defaults, required,
@@ -11,8 +11,7 @@ The snapshot pins:
   derived exactly as DikcizRemoteCapabilities derives it;
 - result-field allowlists per result filter class and event content
   rules (fields stripped without content consent);
-- automation event types with required capabilities and control-plane
-  event specifications;
+- automation event types and placed-content stripping rules;
 - source manifest surface (permissions, components, exported flags,
   provider authorities) of the dikciz and main manifests;
 - the checked-in merged-manifest snapshot (tests/security/
@@ -48,7 +47,7 @@ def registry_cells():
     cells = []
     pattern = re.compile(
         r'cell\("(?P<type>[^"]+)", "(?P<predicate>[^"]*)", "(?P<bucket>[^"]+)", '
-        r'(?P<grant>null|"[^"]+"), (?P<widget>true|false), '
+        r'(?P<widget>true|false), '
         r'(?P<safe>true|false), (?P<readonly>true|false), "(?P<result>[^"]+)", '
         r'"(?P<schema>[^"]+)", "(?P<family>[^"]+)"\)'
     )
@@ -57,7 +56,6 @@ def registry_cells():
             "type": match["type"],
             "predicate": match["predicate"],
             "bucket": match["bucket"],
-            "scriptGrant": None if match["grant"] == "null" else match["grant"].strip('"'),
             "widgetAllowed": match["widget"] == "true",
             "safeModeAllowed": match["safe"] == "true",
             "readOnly": match["readonly"] == "true",
@@ -171,33 +169,25 @@ def event_surface():
     automation = (KOTLIN / "DikcizAutomation.kt").read_text()
     enum_block = re.search(
         r"enum class DikcizAutomationEventType\(.*?\) \{(.*?)\n    ;", automation, re.S)
-    types = {}
-    for name, persisted, capability in re.findall(
-            r'(\w+)\("([^"]+)", DikcizAutomationCapability\.(\w+)\)',
-            enum_block.group(1)):
-        types[persisted] = capability
+    types = sorted(re.findall(r'\w+\("([^"]+)"\)', enum_block.group(1)))
     access = (KOTLIN / "DikcizAutomationEventAccess.kt").read_text()
     constants = dict(re.findall(r'const val (PAYLOAD_\w+) = "([^"]+)"', access))
     content_rules = {}
-    for event, capability, keys in re.findall(
+    for event, keys in re.findall(
             r"DikcizAutomationEventType\.(\w+) to ContentRule\(\s*"
-            r"DikcizAutomationCapability\.(\w+),\s*setOf\(([^)]+)\)", access):
+            r"setOf\(([^)]+)\)", access):
         content_rules[event] = {
-            "capability": capability,
             "strippedWithoutConsent": sorted(
                 constants[key.strip()] for key in keys.split(",")),
         }
-    # Notification rule is a shared val, not inline in the map.
     notification = re.search(
-        r"NOTIFICATION_CONTENT = ContentRule\(\s*DikcizAutomationCapability\.(\w+),"
-        r"\s*setOf\(([^)]+)\)", access)
+        r"NOTIFICATION_CONTENT = ContentRule\(\s*setOf\(([^)]+)\)", access)
     if notification:
         for event in ("NotificationPosted", "NotificationRemoved"):
             content_rules[event] = {
-                "capability": notification.group(1),
                 "strippedWithoutConsent": sorted(
                     constants[key.strip()]
-                    for key in notification.group(2).split(",")),
+                    for key in notification.group(1).split(",")),
             }
     assert "actionTokens" in access
     return {
@@ -381,10 +371,7 @@ def widening(old, new):
             if cell[field] and not previous[field]:
                 problems.append(
                     f"cell {cell['type']}({cell['predicate']}) {field} widened")
-        if previous["scriptGrant"] is None and cell["scriptGrant"] is not None:
-            problems.append(
-                f"cell {cell['type']}({cell['predicate']}) gained script grant")
-        for field in ("bucket", "scriptGrant", "resultFilterClass",
+        for field in ("bucket", "resultFilterClass",
                       "schemaFilterClass", "policyFamily"):
             if cell[field] != previous[field]:
                 problems.append(
@@ -412,12 +399,16 @@ def widening(old, new):
     if new.get("resultFieldAllowlists") != old.get("resultFieldAllowlists"):
         problems.append("result field allowlists changed")
     old_events = old.get("events", {"types": {}, "contentRules": {}})
-    for event, capability in new.get("events", {}).get("types", {}).items():
-        if event not in old_events["types"]:
-            problems.append(f"new event type {event}")
-        elif old_events["types"][event] != capability:
-            problems.append(f"event {event} capability changed")
-    if new.get("events", {}).get("contentRules") != old_events.get("contentRules"):
+    old_types = old_events["types"]
+    old_type_names = set(old_types) if isinstance(old_types, dict) else set(old_types)
+    new_type_names = set(new.get("events", {}).get("types", []))
+    for event in sorted(new_type_names - old_type_names):
+        problems.append(f"new event type {event}")
+    def stripped(rules):
+        return {event: rule.get("strippedWithoutConsent")
+                for event, rule in rules.items()}
+    if stripped(new.get("events", {}).get("contentRules", {})) != \
+            stripped(old_events.get("contentRules", {})):
         problems.append("event content rules changed")
     for name, surface in new["manifests"].items():
         _manifest_widening(name, old["manifests"].get(name), surface, problems)

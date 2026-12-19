@@ -1,6 +1,6 @@
 # Files, notifications and durable jobs
 
-Use discovered ordinary commands across HTTP, WebSocket, MCP, HTML and Lua. Shared validation and Android permission review apply to all of them. Prefer native operations over screen navigation.
+Use discovered ordinary commands across HTTP, WebSocket, MCP and HTML. Shared validation and Android permission review apply to all of them. Prefer native operations over screen navigation.
 
 ## Files
 
@@ -30,11 +30,11 @@ Read [hardware and speech](hardware-and-speech.md), then the focused Bluetooth, 
 
 ## Event replay
 
-Use eventJournalStatus, eventJournalRead and eventJournalConfigure to resume actual custom/native automation events through any ordinary binding. Save journalId and nextCursor. Inspect historyGap, lostEvents, omittedEvents and restart errors. Current Android source access is checked before retained content is returned. Reads do not enable subscriptions. Use nonblocking reads inside Lua event handlers. Read [event replay](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/event-replay.md) or MCP resource dikciz://docs/guides/event-replay.
+Use eventJournalStatus, eventJournalRead and eventJournalConfigure to resume actual custom/native automation events through any ordinary binding. Save journalId and nextCursor. Inspect historyGap, lostEvents, omittedEvents and restart errors. Current Android source access is checked before retained content is returned. Reads do not enable subscriptions. Read [event replay](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/event-replay.md) or MCP resource dikciz://docs/guides/event-replay.
 
 ## Incremental shell output
 
-Use shellSessionStart, shellSessionRead, shellSessionStop, shellSessionsList and shellSessionForget for the same incremental output procedure across HTTP, WebSocket, MCP, HTML and Lua. Follow nextCursor and inspect historyGap/lostEvents, terminal state and exitCode. Sessions survive transport disconnects within one app process. Read [shell sessions](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/shell-sessions.md) for bounds, retention and explicit release.
+Use shellSessionStart, shellSessionRead, shellSessionStop, shellSessionsList and shellSessionForget for the same incremental output procedure across HTTP, WebSocket, MCP and HTML. Follow nextCursor and inspect historyGap/lostEvents, terminal state and exitCode. Sessions survive transport disconnects within one app process. Read [shell sessions](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/shell-sessions.md) for bounds, retention and explicit release.
 
 ## Live microphone audio
 
@@ -43,15 +43,15 @@ Use microphoneStreamStart/Read/Stop, microphoneStreamsList and microphoneStreamF
 
 ## Activity and recovery
 
-Use activityRead for bounded persistent command metadata and resourceUsage for measured process and executor-thread counters. Read measurement scope before attributing costs. Android does not expose per-widget battery drain. Prefer subsystem stop commands; activityCancel only requests thread interruption. resourceControl pauses script, widget, conversation, imageStream or speechStream targets by exact id; widgets also need pageId. Legacy scriptId remains accepted alone.
+Use activityRead for bounded persistent command metadata and resourceUsage for measured process and executor-thread counters. Read measurement scope before attributing costs. Android does not expose per-widget battery drain. Prefer subsystem stop commands; activityCancel only requests thread interruption. resourceControl disables a widget (pageId required) or pins activation units; a legacy scriptId field is rejected.
 
 Event replay persists across process death. Use eventConsumerRead with a stable consumer name, handle its events, then acknowledge nextCursor through eventConsumerAck. Check historyGap/lostEvents first. Acknowledgement does not execute effects; retain idempotency keys for retried writes.
 
-Visual automationRulePreview compiles and simulates Lua without controlling Android. automationRuleSave stores a disabled-by-default rule; enabled=true explicitly activates it. Discover nested rule schemas before composing requests. Owner authority is required for administration, with independent read-only enforcement in chat.
+Visual automation rules and the script runtime were removed (0.96.0/0.97.0); background automation belongs in an external app or a remote client.
 
 ## Activity, backup and live media
 
-Use activityRead for persistent command metadata and resourceUsage for measured CPU/network plus scripts, widgets and conversations. resourceControl pauses a selected resource; cancellation never rolls back completed work. See [operations](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/operations.md).
+Use activityRead for persistent command metadata and resourceUsage for measured CPU/network plus widgets. resourceControl pauses a selected resource; cancellation never rolls back completed work. See [operations](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/operations.md).
 
 Use backupCreate, backupsList, backupPreview and backupRestore for encrypted home/chat/app/assistant snapshots. Restore needs previewId, exact sha256 and confirm=true; automation remains disabled by default. Authentication and listener settings are excluded. See [backups](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/backups.md).
 

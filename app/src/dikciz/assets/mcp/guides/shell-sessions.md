@@ -1,6 +1,6 @@
 # Shell sessions on all bindings
 
-Use shellSessionStart/Read/Stop/Forget and shellSessionsList through HTTP, WebSocket, MCP, HTML or Lua. They reuse the existing shell-stream runner. Sessions survive transport disconnects within the app process, not process death.
+Use shellSessionStart/Read/Stop/Forget and shellSessionsList through HTTP, WebSocket, MCP or HTML. They reuse the existing shell-stream runner. Sessions survive transport disconnects within the app process, not process death.
 
 Start requires command. root defaults true; select false for the app sandbox. timeoutMilliseconds defaults 30000, zero explicitly disables the lifetime deadline. chunkBytes defaults 4096, maximum 65536. bufferBytes defaults 1 MiB, range 64 KiB..8 MiB and at least twice chunkBytes plus 1024. maximumEvents defaults 1024, range 1..4096. retentionMinutes defaults 60, range 1..1440 after completion. Four active sessions, sixteen retained records and 32 MiB total reserved buffer are enforced.
 

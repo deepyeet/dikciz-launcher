@@ -27,7 +27,7 @@ import org.json.JSONObject
  * authorable (convenience state). Projections are narrow read-only shapes: placed
  * widgets need a per-widget consent bound to the widget's exact
  * source, other actors need the explicit per-kind grant or the
- * dedicated script bucket. There is no data bundle.
+ * There is no data bundle.
  */
 internal object DikcizDataSurfaceCommands {
     // The Frequent widget asks for the whole launchable pool
@@ -359,7 +359,7 @@ internal object DikcizDataSurfaceCommands {
         val configuration = runCatching {
             HomeConfigStore(context).loadOrCreate()
         }.getOrNull() ?: return null
-        val target = configuration.scriptWidgetTarget(widgetAddress)
+        val target = configuration.widgetTarget(widgetAddress)
             ?: return null
         val page = configuration.pages.firstOrNull {
             it.id == target.pageID
@@ -1374,7 +1374,7 @@ internal object DikcizDataSurfaceUiPatch {
             .flatMap { page ->
                 page.widgets.filterIsInstance<HtmlHomeWidget>()
                     .map { widget ->
-                        page.scriptWidgetAddress(widget)
+                        page.widgetAddress(widget)
                             .persistedValue to widget.title
                     }
             }

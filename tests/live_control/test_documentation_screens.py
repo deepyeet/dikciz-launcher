@@ -37,7 +37,6 @@ def back():
     device_command("input keyevent KEYCODE_BACK")
 
 
-
 def reveal_form_field(label, minimum_height=150, match_text=False):
     for _ in range(12):
         nodes = physical_nodes()
@@ -82,7 +81,6 @@ def test_documentation_screens_backup_preview(websocket_control):
     back()
 
 
-
 def test_documentation_screens_reset_confirmation(websocket_control):
     settings(websocket_control)
     tap(websocket_control, "settings:reset")
@@ -109,7 +107,6 @@ def capture_android_approval(websocket_control):
     wait_for_physical_text_bounds("Review in Android")
     capture("wifi-approval")
     text("Cancel")
-
 
 
 def capture_widget_details(websocket_control):
@@ -152,7 +149,6 @@ def capture_widget_details(websocket_control):
     guide.reset_to_starter_home()
 
 
-
 def capture_access_and_logs(websocket_control):
     from .test_device_access_screen import open_setup, close_setup
     restore_system_home()
@@ -167,7 +163,7 @@ def capture_access_and_logs(websocket_control):
     close_setup()
     settings(websocket_control)
     tap(websocket_control, "settings:diagnostics")
-    tap(websocket_control, "diagnostics:section:script-logs")
+    tap(websocket_control, "diagnostics:section:overview")
     capture("log-viewer")
     back()
 
@@ -190,55 +186,6 @@ def capture_operation_details(websocket_control):
     capture("activity-filter")
     back()
     tap(websocket_control, "operations:close")
-    snapshot = AUTOMATION.request(websocket_control, "snapshot")
-    if not any(node["semanticId"] == "settings:automation-rule" for node in snapshot["nodes"]):
-        settings(websocket_control)
-    tap(websocket_control, "settings:automation-rule")
-    text("Create a rule")
-    wait_for_snapshot_node(websocket_control, "automation-rule:save")
-    AUTOMATION.request(websocket_control, "setText", semanticId="automation-rule:title", text="Battery check")
-    reveal_form_field("Test sample", 40)
-    text("Test sample")
-    reveal_form_field("Condition matched.", 10, True)
-    capture("rule-editor-test")
-    back()
-
-
-
-def test_documentation_screens_script_archive(websocket_control):
-    settings(websocket_control)
-    tap(websocket_control, "settings:scripts")
-    tap(websocket_control, "script:create:javascript")
-    AUTOMATION.request(websocket_control, "setText", semanticId="lua-script:title", text="Example event handler")
-    capture("javascript-create")
-    tap(websocket_control, "lua-script:save")
-    configured = AUTOMATION.require_configuration(AUTOMATION.request(websocket_control, "configGet"))
-    identifier = next(item["id"] for item in configured["scripts"] if item["title"] == "Example event handler")
-    tap(websocket_control, "lua-script:" + identifier)
-    tap(websocket_control, "lua-script:delete")
-    wait_for_snapshot_node(websocket_control, "lua-script:delete-confirm")
-    capture("script-delete")
-    text("Cancel")
-    tap(websocket_control, "lua-script:export")
-    exports = device_command("ls /sdcard/Dikciz/scripts/exports").splitlines()
-    name = next(item for item in exports if item.startswith(identifier + "-"))
-    device_command("mkdir -p /sdcard/Dikciz/scripts/imports")
-    device_command("cp /sdcard/Dikciz/scripts/exports/" + name + " /sdcard/Dikciz/scripts/imports/" + name)
-    tap(websocket_control, "dialog:close")
-    configured["scripts"] = [item for item in configured["scripts"] if item["id"] != identifier]
-    AUTOMATION.request(websocket_control, "configReplace", config=configured)
-    settings(websocket_control)
-    tap(websocket_control, "settings:scripts")
-    tap(websocket_control, "lua-script:import")
-    wait_for_snapshot_node(websocket_control, "lua-script:import-file:" + name)
-    capture("script-import-picker")
-    tap(websocket_control, "lua-script:import-file:" + name)
-    wait_for_snapshot_node(websocket_control, "lua-script:import-confirm")
-    capture("script-import-confirm")
-    tap(websocket_control, "lua-script:import-confirm")
-    current = AUTOMATION.require_configuration(AUTOMATION.request(websocket_control, "configGet"))
-    assert any(item["id"] == identifier for item in current["scripts"])
-    guide.reset_to_starter_home()
 
 
 
@@ -288,8 +235,6 @@ def test_documentation_screens_token_rotation(token_owner):
         tap(connection, "remote-tokens:" + identifier + ":rotate")
         capture("access-token-rotate")
         text("Cancel")
-
-
 
 
 def capture_scene(websocket_control, scene):

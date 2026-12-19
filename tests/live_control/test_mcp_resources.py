@@ -16,13 +16,12 @@ RESOURCE_PREFIX = "frecency://docs/"
 INDEX_URI = RESOURCE_PREFIX + "index"
 PAGE_SIZE = 8
 SECTION_BYTES = 4096
-SECTION_COUNT = 43
+SECTION_COUNT = 37
 INVALID_PARAMS = -32602
 READ_METHOD = "resources/read"
 LIST_METHOD = "resources/list"
 TEMPLATES_METHOD = "resources/templates/list"
 WAIT_SECONDS = 20
-SCRIPT_ID = "example-events"
 WIDGET_ID = "resource-event-widget"
 WIDGET_ADDRESS = "1H1V-" + WIDGET_ID
 CLI_PATH = LAB_ROOT / "scripts/frecency-control.py"
@@ -118,7 +117,7 @@ def test_mcp_resources_walk_all_pages_and_read_each_section(websocket_control):
     uris = {item["uri"] for item in descriptors}
     assert len(uris) == len(descriptors) == SECTION_COUNT
     assert descriptors[0]["uri"] == INDEX_URI
-    assert {RESOURCE_PREFIX + "guides/javascript", RESOURCE_PREFIX + "guides/developer-manual", RESOURCE_PREFIX + "guides/logging", RESOURCE_PREFIX + "guides/automation-debugger"} <= uris
+    assert {RESOURCE_PREFIX + "guides/html", RESOURCE_PREFIX + "guides/developer-manual", RESOURCE_PREFIX + "guides/logging", RESOURCE_PREFIX + "guides/automation-debugger"} <= uris
     for descriptor in descriptors:
         assert descriptor["name"] and descriptor["title"] and descriptor["description"]
         text = read_resource(descriptor["name"])
@@ -219,11 +218,10 @@ def test_mcp_resources_cli_lists_pages_and_reads_one_section():
     assert run_cli("mcp-read", INDEX_URI)["contents"][0]["text"] == read_resource("index")
 
 
-def test_mcp_resources_documented_two_event_recipe_runs_on_phone(websocket_control):
+def test_mcp_resources_documented_event_recipe_runs_on_phone(websocket_control):
     setup = read_resource("recipes/event-setup")
     records = [json.loads(value) for value in re.findall(r"```json\n(.*?)\n```", setup, re.DOTALL)]
-    policy, subscription, widget_subscriptions, dispatch = records
-    lua = fenced_source(read_resource("recipes/event-lua"), "lua")
+    widget_subscriptions, dispatch = records
     widget_document = read_resource("recipes/event-widget")
     html = fenced_source(widget_document, "html")
     javascript = fenced_source(widget_document, "javascript")
@@ -236,12 +234,6 @@ def test_mcp_resources_documented_two_event_recipe_runs_on_phone(websocket_contr
         "eventSubscriptions": widget_subscriptions, "enabled": True,
         "cell": {"column": 0, "row": 0, "columnSpan": 4, "rowSpan": 6},
     }]
-    configured["scripts"].append({
-        "id": SCRIPT_ID, "title": "Resource recipe", "enabled": True,
-        "apiVersion": LUA_SCRIPT_API_VERSION, "source": lua, "state": {},
-    })
-    configured["automation"]["policies"].append(policy)
-    configured["automation"]["scripts"].append(subscription)
     try:
         AUTOMATION.request(websocket_control, AUTOMATION.TYPE_CONFIG_REPLACE, config=configured)
         direct_tap(wait_for_physical_description_bounds("Resource event recipe"))
@@ -260,13 +252,12 @@ def test_mcp_resources_documented_two_event_recipe_runs_on_phone(websocket_contr
                     extra={"error_class": type(diagnostic_error).__name__})
             raise
         dispatch["sourceWidgetAddress"] = WIDGET_ADDRESS
-        for event, running, visible in (("example.start", True, "Running"), ("example.stop", False, "Stopped")):
-            dispatch["actions"][0]["event"] = event
+        for running, visible in ((True, "Running"), (False, "Stopped")):
+            dispatch["actions"][0]["payload"] = {"running": running}
             result = CLIENT.call_mcp(client_arguments(), "tools/call", {
                 "name": "dikciz_automation_dispatch", "arguments": dispatch,
             })
             assert result.get("isError", False) is False, result
-            wait_for_automation_script_state(websocket_control, SCRIPT_ID, "running", running)
             wait_for_widget_state_value(websocket_control, WIDGET_ID, "running", running)
             wait_for_widget_state_value(websocket_control, WIDGET_ID, "renderedText", visible)
             run_device_operation("screenshot")

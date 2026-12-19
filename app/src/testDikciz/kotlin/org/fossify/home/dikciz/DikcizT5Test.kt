@@ -45,8 +45,11 @@ class DikcizT5Test {
     }
 
     private fun owner() = DikcizActor.ownerUi("test")
-    private fun script(vararg grants: String) =
-        DikcizActor.script("s1", grants.toSet())
+    private fun scoped(vararg permissions: String) = DikcizActor.token(
+        DikcizRemoteAccess(
+            "scopedscoped0001", "scoped", permissions.toSet(),
+        ) { true },
+    )
 
     private fun call(
         actor: DikcizActor,
@@ -226,15 +229,15 @@ class DikcizT5Test {
                 put("when", JSONObject().put("screenOn", true))
             },
         )
-        // Script without the notification grant is still grant-denied even
+        // Token without the notification grant is still grant-denied even
         // though policy would allow-with-conditions.
         val code = deniedCode {
             DikcizActorPipeline.requireCommand(
-                script(), "notificationManage",
+                scoped(), "notificationManage",
                 JSONObject().put("recipient", "+1").put("body", "hi"),
             )
         }
-        assertEquals(DikcizActorPipeline.ERROR_DENIED, code)
+        assertEquals("remote_permission_denied", code)
     }
 
     @Test
@@ -276,7 +279,7 @@ class DikcizT5Test {
         // Family rule covers the automation action twin.
         val decision = DikcizPolicy.evaluate(
             DikcizPolicy.Call(
-                script("notificationControl"), null, "notificationControl",
+                scoped("command.notificationManage"), null, "notificationControl",
                 JSONObject().put("recipient", "+1"),
                 readOnly = false, family = "notificationAct",
                 selectors = emptyMap(), safeMode = false,
@@ -424,7 +427,7 @@ class DikcizT5Test {
             },
         )
         val request = JSONObject().put("recipient", "+1").put("body", "hi")
-        val target = call(script("commandDataWrite.notifications"), "notificationManage", request)
+        val target = call(scoped("command.notificationManage"), "notificationManage", request)
         val message = try {
             DikcizPolicy.enforce(target, DikcizPolicy.Mode.EXECUTE)
             fail("expected requirement denial")
@@ -440,7 +443,7 @@ class DikcizT5Test {
         // Different arguments are not covered by this confirmation.
         DikcizPolicy.confirm(confirmationId!!, "approve", owner())
         val other = call(
-            script("commandDataWrite.notifications"), "notificationManage",
+            scoped("command.notificationManage"), "notificationManage",
             JSONObject().put("recipient", "+2").put("body", "hi"),
         )
         assertEquals(

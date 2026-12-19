@@ -2,7 +2,6 @@ package org.fossify.home.dikciz
 
 import android.util.Log
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.time.Instant
 import java.time.LocalDate
@@ -17,27 +16,8 @@ import java.util.concurrent.atomic.AtomicLong
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal data class DikcizScriptLogSnapshot(
-    val records: List<DikcizScriptLogRecord>,
-    val isTruncated: Boolean,
-)
 
-internal data class DikcizScriptLogRecord(
-    val timestamp: String,
-    val level: String,
-    val event: String,
-    val scriptID: String,
-    val scriptKind: String?,
-    val policyID: String?,
-    val eventType: String?,
-    val actionType: String?,
-    val outcome: String?,
-    val reason: String?,
-    val diagnostic: String?,
-    val componentPackage: String?,
-)
 
-internal const val DIKCIZ_MAXIMUM_SCRIPT_LOG_RECORDS = 100
 
 internal class DikcizLogger(
     private val component: String,
@@ -64,9 +44,6 @@ internal class DikcizLogger(
                 FIELD_LEVEL to logging.level.persistedValue,
                 FIELD_RETENTION_DAYS to logging.retentionDays,
                 FIELD_MAXIMUM_TOTAL_BYTES to logging.maxTotalBytes,
-                FIELD_NOTIFY_ON_SCRIPT_ERROR to logging.notifyOnScriptError,
-                FIELD_SCRIPT_ERROR_NOTIFICATION_MINIMUM_INTERVAL_MILLISECONDS to
-                    logging.scriptErrorNotificationMinimumIntervalMilliseconds,
             ),
         )
     }
@@ -87,42 +64,7 @@ internal class DikcizLogger(
         write(DikcizLogLevel.Error, event, fields)
     }
 
-    fun recentScriptLogSnapshot(maximumRecords: Int): DikcizScriptLogSnapshot {
-        // Diagnostics read the file: flush the async writer first
-        // so the snapshot includes everything logged so far.
-        flush()
-        return recentScriptLogSnapshotFlushed(maximumRecords)
-    }
 
-    @Synchronized
-    private fun recentScriptLogSnapshotFlushed(
-        maximumRecords: Int,
-    ): DikcizScriptLogSnapshot {
-        val recordLimit = maximumRecords.coerceIn(
-            MINIMUM_SCRIPT_LOG_RECORDS,
-            DIKCIZ_MAXIMUM_SCRIPT_LOG_RECORDS,
-        )
-        val records = mutableListOf<DikcizScriptLogRecord>()
-        val logFiles = logFiles().sortedByDescending(DatedLogFile::date)
-        var isTruncated = logFiles.size > MAXIMUM_SCRIPT_LOG_FILES
-        for (logFile in logFiles.take(MAXIMUM_SCRIPT_LOG_FILES)) {
-            if (records.size == recordLimit) {
-                isTruncated = true
-                break
-            }
-            if (logFile.file.length() > MAXIMUM_SCRIPT_LOG_READ_BYTES_PER_FILE) {
-                isTruncated = true
-            }
-            readRecentScriptLogRecords(logFile.file).forEach { record ->
-                if (records.size == recordLimit) {
-                    isTruncated = true
-                    return@forEach
-                }
-                records.add(record)
-            }
-        }
-        return DikcizScriptLogSnapshot(records, isTruncated)
-    }
 
     /**
      * Flush barrier: returns once every record enqueued before
@@ -176,113 +118,11 @@ internal class DikcizLogger(
         }
     }
 
-    private fun readRecentScriptLogRecords(file: File): List<DikcizScriptLogRecord> {
-        val canonicalLogDirectory = try {
-            logDirectory.canonicalFile
-        } catch (_: Exception) {
-            return emptyList()
-        }
-        val canonicalFile = try {
-            file.canonicalFile
-        } catch (_: Exception) {
-            return emptyList()
-        }
-        if (canonicalFile.parentFile != canonicalLogDirectory || !canonicalFile.isFile) {
-            return emptyList()
-        }
-        val fileLength = file.length()
-        if (fileLength <= EMPTY_FILE_LENGTH) {
-            return emptyList()
-        }
-        val byteCount = minOf(fileLength, MAXIMUM_SCRIPT_LOG_READ_BYTES_PER_FILE).toInt()
-        val startOffset = fileLength - byteCount
-        val content = try {
-            FileInputStream(file).use { input ->
-                input.channel.position(startOffset)
-                val bytes = ByteArray(byteCount)
-                val readCount = input.read(bytes)
-                if (readCount <= EMPTY_FILE_LENGTH) {
-                    return emptyList()
-                }
-                String(bytes, FIRST_BYTE_INDEX, readCount, Charsets.UTF_8)
-            }
-        } catch (_: Exception) {
-            return emptyList()
-        }
-        val completeLines = if (startOffset > EMPTY_FILE_LENGTH) {
-            content.substringAfter(LINE_SEPARATOR, EMPTY_STRING)
-        } else {
-            content
-        }
-        return completeLines.lineSequence()
-            .filter { line -> line.length <= MAXIMUM_SCRIPT_LOG_LINE_CHARACTERS }
-            .mapNotNull(::parseScriptLogRecord)
-            .toList()
-            .takeLast(DIKCIZ_MAXIMUM_SCRIPT_LOG_RECORDS)
-            .asReversed()
-    }
 
-    private fun parseScriptLogRecord(line: String): DikcizScriptLogRecord? {
-        val value = try {
-            JSONObject(line)
-        } catch (_: Exception) {
-            return null
-        }
-        val timestamp = value.safeString(FIELD_TIMESTAMP, MAXIMUM_TIMESTAMP_CHARACTERS) ?: return null
-        val level = value.safeString(FIELD_LEVEL, MAXIMUM_LEVEL_CHARACTERS) ?: return null
-        val event = value.safeString(FIELD_EVENT, MAXIMUM_EVENT_CHARACTERS) ?: return null
-        val appID = value.safeString("app_id", MAXIMUM_SCRIPT_ID_CHARACTERS)
-        val scriptID = value.safeString(FIELD_SCRIPT_ID, MAXIMUM_SCRIPT_ID_CHARACTERS)
-            ?: appID ?: value.safeString(FIELD_COMPONENT, MAXIMUM_SCRIPT_ID_CHARACTERS)
-            ?: return null
-        return DikcizScriptLogRecord(
-            timestamp = timestamp,
-            level = level,
-            event = event,
-            scriptID = scriptID,
-            scriptKind = value.safeString(FIELD_SCRIPT_KIND, MAXIMUM_FIELD_VALUE_CHARACTERS) ?: appID?.let { "app" },
-            policyID = value.safeString(FIELD_POLICY_ID, MAXIMUM_FIELD_VALUE_CHARACTERS),
-            eventType = value.safeString(FIELD_EVENT_TYPE, MAXIMUM_FIELD_VALUE_CHARACTERS),
-            actionType = value.safeString(FIELD_ACTION_TYPE, MAXIMUM_FIELD_VALUE_CHARACTERS)
-                ?: value.safeString(FIELD_ACTION, MAXIMUM_FIELD_VALUE_CHARACTERS),
-            outcome = value.safeString(FIELD_OUTCOME, MAXIMUM_FIELD_VALUE_CHARACTERS),
-            reason = value.safeString(FIELD_REASON, MAXIMUM_FIELD_VALUE_CHARACTERS),
-            diagnostic = value.safeString(FIELD_DIAGNOSTIC, MAXIMUM_FIELD_VALUE_CHARACTERS),
-            componentPackage = value.safeString(FIELD_COMPONENT_PACKAGE, MAXIMUM_FIELD_VALUE_CHARACTERS),
-        )
-    }
 
-    private fun JSONObject.safeString(key: String, maximumLength: Int): String? {
-        val value = opt(key) as? String ?: return null
-        val sanitized = value.filter { character -> character >= MINIMUM_DISPLAY_CHARACTER && character != DELETE_CHARACTER }
-            .take(maximumLength)
-        return sanitized.ifBlank { null }
-    }
 
-    private fun logFiles(): List<DatedLogFile> {
-        return logDirectory.listFiles()
-            ?.mapNotNull { file ->
-                if (!file.isFile) {
-                    return@mapNotNull null
-                }
-                parseLogDate(file.name)?.let { date -> DatedLogFile(file, date) }
-            }
-            ?: emptyList()
-    }
 
-    private fun parseLogDate(fileName: String): LocalDate? {
-        val match = LOG_FILE_NAME_PATTERN.matchEntire(fileName) ?: return null
-        return try {
-            LocalDate.parse(match.groupValues[1], DateTimeFormatter.ISO_LOCAL_DATE)
-        } catch (_: DateTimeParseException) {
-            null
-        }
-    }
 
-    private data class DatedLogFile(
-        val file: File,
-        val date: LocalDate,
-    )
 
     companion object {
         val DEFAULT_CONFIGURATION = DikcizLoggingConfiguration(
@@ -303,43 +143,17 @@ internal class DikcizLogger(
         val SENSITIVE_ASSIGNMENT_PATTERN = Regex(
             "(?i)\\b(api[_-]?key|authorization|cookie|password|secret|token)\\b(\\s*[:=]\\s*)[^\\s,;]+",
         )
-        const val DELETE_CHARACTER = '\u007f'
-        const val EMPTY_FILE_LENGTH = 0L
-        const val EMPTY_STRING = ""
         const val EVENT_LOGGING_CONFIGURED = "logging_configured"
-        const val FIELD_ACTION = "action"
-        const val FIELD_ACTION_TYPE = "action_type"
-        const val FIELD_COMPONENT_PACKAGE = "component_package"
         const val EMPTY_FIELD_KEY = ""
         const val FIELD_COMPONENT = "component"
-        const val FIELD_DIAGNOSTIC = "diagnostic"
         const val FIELD_EVENT = "event"
-        const val FIELD_EVENT_TYPE = "event_type"
         const val FIELD_LEVEL = "level"
         const val FIELD_MAXIMUM_TOTAL_BYTES = "max_total_bytes"
-        const val FIELD_NOTIFY_ON_SCRIPT_ERROR = "notify_on_script_error"
-        const val FIELD_OUTCOME = "outcome"
-        const val FIELD_POLICY_ID = "policy_id"
         const val FIELD_REASON = "reason"
         const val FIELD_RETENTION_DAYS = "retention_days"
-        const val FIELD_SCRIPT_ID = "script_id"
-        const val FIELD_SCRIPT_ERROR_NOTIFICATION_MINIMUM_INTERVAL_MILLISECONDS =
-            "script_error_notification_minimum_interval_milliseconds"
-        const val FIELD_SCRIPT_KIND = "script_kind"
         const val FIELD_TIMESTAMP = "timestamp"
-        const val FIRST_BYTE_INDEX = 0
         const val FIRST_CAPTURE_GROUP = 1
         const val LINE_SEPARATOR = "\n"
-        const val MAXIMUM_EVENT_CHARACTERS = 96
-        const val MAXIMUM_FIELD_VALUE_CHARACTERS = 256
-        const val MAXIMUM_LEVEL_CHARACTERS = 16
-        const val MAXIMUM_SCRIPT_ID_CHARACTERS = 256
-        const val MAXIMUM_SCRIPT_LOG_LINE_CHARACTERS = 8_192
-        const val MAXIMUM_SCRIPT_LOG_FILES = 90
-        const val MAXIMUM_SCRIPT_LOG_READ_BYTES_PER_FILE = 65_536L
-        const val MAXIMUM_TIMESTAMP_CHARACTERS = 64
-        const val MINIMUM_DISPLAY_CHARACTER = ' '
-        const val MINIMUM_SCRIPT_LOG_RECORDS = 1
         const val NULL_FIELD_KEY = "null"
         const val REDACTED_VALUE = "[REDACTED]"
         const val SECOND_CAPTURE_GROUP = 2

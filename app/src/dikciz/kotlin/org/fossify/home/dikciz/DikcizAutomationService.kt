@@ -117,7 +117,7 @@ internal class DikcizAutomationService : Service() {
     private val packageLifecycleReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             // Journal-always change feed (T2): recorded whether or not
-            // a script subscribes; deduped against the home receiver.
+            // a widget subscribes; deduped against the home receiver.
             runCatching { DikcizChangeFeed.packageChanged(context, intent) }
         }
     }
@@ -595,38 +595,13 @@ internal class DikcizAutomationService : Service() {
     }
 
     private fun alarmSchedule(configuration: HomeConfiguration): AlarmSchedule {
-        val scriptSubscriptions = configuration.automation.scripts.asSequence()
-            .flatMap { automationScript ->
-                val policy = configuration.automation.policy(automationScript.policyID)
-                val script = configuration.scripts.firstOrNull { candidate ->
-                    candidate.id == automationScript.scriptID
-                }
-                if (
-                    !automationScript.enabled ||
-                    policy?.enabled != true ||
-                    script?.enabled != true
-                ) {
-                    return@flatMap emptySequence()
-                }
-                automationScript.subscriptions.asSequence()
-                    .filter { subscription ->
-                        subscription.event == DikcizAutomationEventType.Alarm &&
-                            policy.allows(subscription) &&
-                            hasAndroidSubscriptionPermission(subscription)
-                    }
-                    .map { subscription ->
-                        AlarmScheduleSubscription(automationScript.scriptID, subscription)
-                    }
-            }
-            .toSet()
-        val htmlSubscriptions = widgetAndAgentSubscriptions(configuration, DikcizAutomationEventType.Alarm)
+        val htmlSubscriptions = widgetSubscriptions(configuration, DikcizAutomationEventType.Alarm)
             .filter(::hasAndroidSubscriptionPermission)
             .toSet()
-        val interval = (scriptSubscriptions.asSequence().map { item -> item.subscription } +
-            htmlSubscriptions.asSequence())
+        val interval = htmlSubscriptions.asSequence()
             .mapNotNull(DikcizAutomationSubscription::alarmIntervalMilliseconds)
             .minOrNull()
-        return AlarmSchedule(interval, scriptSubscriptions, htmlSubscriptions)
+        return AlarmSchedule(interval, htmlSubscriptions)
     }
 
     private fun alarmPendingIntent(): PendingIntent = PendingIntent.getBroadcast(
@@ -740,42 +715,17 @@ internal class DikcizAutomationService : Service() {
     }
 
     private fun configuredEventTypes(configuration: HomeConfiguration): Set<DikcizAutomationEventType> {
-        val scriptEvents = DikcizAutomationEventType.entries.filterTo(mutableSetOf()) { event ->
-            activeSubscriptions(configuration, event).isNotEmpty()
-        }
-        return scriptEvents + widgetAndAgentSubscriptions(configuration).map(DikcizAutomationSubscription::event)
+        return widgetSubscriptions(configuration).map(DikcizAutomationSubscription::event).toSet()
     }
 
-    private fun activeSubscriptions(
-        configuration: HomeConfiguration,
-        event: DikcizAutomationEventType,
-    ): List<DikcizAutomationSubscription> {
-        return allowedScriptSubscriptions(configuration, event).filter(::hasAndroidSubscriptionPermission)
-    }
 
-    private fun allowedScriptSubscriptions(
-        configuration: HomeConfiguration,
-        event: DikcizAutomationEventType,
-    ): List<DikcizAutomationSubscription> {
-        return configuration.automation.scripts.flatMap { script ->
-            val policy = configuration.automation.policy(script.policyID)
-            val luaScript = configuration.scripts.firstOrNull { candidate -> candidate.id == script.scriptID }
-            if (!script.enabled || policy?.enabled != true || luaScript?.enabled != true) {
-                return@flatMap emptyList()
-            }
-            script.subscriptions.filter { subscription ->
-                subscription.event == event && policy.allows(subscription)
-            }
-        }
-    }
 
     private fun hasConfiguredInterruptionFilterSubscription(configuration: HomeConfiguration): Boolean {
         val event = DikcizAutomationEventType.InterruptionFilter
-        return allowedScriptSubscriptions(configuration, event).isNotEmpty() ||
-            widgetAndAgentSubscriptions(configuration, event).isNotEmpty()
+        return widgetSubscriptions(configuration, event).isNotEmpty()
     }
 
-    private fun widgetAndAgentSubscriptions(
+    private fun widgetSubscriptions(
         configuration: HomeConfiguration,
         event: DikcizAutomationEventType? = null,
     ): List<DikcizAutomationSubscription> {
@@ -792,12 +742,10 @@ internal class DikcizAutomationService : Service() {
         configuration: HomeConfiguration,
         event: DikcizAutomationEventType,
     ): List<DikcizAutomationSubscription> {
-        return (activeSubscriptions(configuration, event) + widgetAndAgentSubscriptions(configuration, event))
+        return widgetSubscriptions(configuration, event)
             .filter(::hasAndroidSubscriptionPermission)
     }
 
-    private fun DikcizAutomationPolicy.allows(subscription: DikcizAutomationSubscription): Boolean =
-        subscription.event.capability in capabilities
 
 
 
@@ -1523,14 +1471,9 @@ internal class DikcizAutomationService : Service() {
 
     private data class AlarmSchedule(
         val interval: Long?,
-        val scriptSubscriptions: Set<AlarmScheduleSubscription>,
         val htmlSubscriptions: Set<DikcizAutomationSubscription>,
     )
 
-    private data class AlarmScheduleSubscription(
-        val scriptID: String,
-        val subscription: DikcizAutomationSubscription,
-    )
 
     private fun automationEvent(
         type: DikcizAutomationEventType,

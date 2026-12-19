@@ -419,19 +419,6 @@ internal object DikcizEventJournal {
     internal fun feedAccess(actor: DikcizActor?): FeedAccess {
         val effective = actor?.effective ?: return FeedAccess.Denied
         if (effective.isOwner) return FeedAccess.Full
-        if (effective.kind in setOf(DikcizActorKind.Script, DikcizActorKind.Rule)) {
-            val legacy = "commandAudit" in effective.scriptGrants
-            val feed = "commandChangeFeed" in effective.scriptGrants
-            val feedT4 = "commandChangeFeedT4" in effective.scriptGrants
-            return when {
-                legacy && feedT4 -> FeedAccess.Full
-                legacy && feed -> FeedAccess.FullV2
-                feedT4 -> FeedAccess.ChangeFeedV3Only
-                feed -> FeedAccess.ChangeFeedOnly
-                legacy -> FeedAccess.Legacy
-                else -> FeedAccess.Denied
-            }
-        }
         val access = effective.access ?: return FeedAccess.Denied
         val feed = DikcizRemotePolicy.PERMISSION_EVENTS_READ_V2 in access.permissions
         val feedV3 = DikcizRemotePolicy.PERMISSION_EVENTS_READ_V3 in access.permissions
@@ -456,7 +443,7 @@ internal object DikcizEventJournal {
     /**
      * Consumer namespace for [actor]: owner consumers are bare;
      * change-feed-only tokens keep their T2 `v2:` prefix; every
-     * other non-owner (legacy token, script, rule) is length-tagged
+     * other non-owner (legacy token) is length-tagged
      * actor-namespaced so prefixes cannot collide across actors.
      */
     internal fun consumerPrefix(actor: DikcizActor?): String {
@@ -558,12 +545,12 @@ internal object DikcizEventJournal {
                 "eventTypes" to JSONObject().put("type", "array").put("minItems", 1).put("maxItems", MAXIMUM_FILTERS)
                     .put("uniqueItems", true).put("items", text(128))), setOf("name")),
         DikcizNativeCommands.Definition(TYPE_CONSUMER_ACK, "frecency_event_consumer_ack",
-            "Persist your actor-namespaced named consumer cursor after successful handling. Cursor must not move backwards or beyond the last dispatched event. Does not run actions. Requires the matching explicit operation grant, events.read.v2, or a script journal bucket for scoped clients.",
+            "Persist your actor-namespaced named consumer cursor after successful handling. Cursor must not move backwards or beyond the last dispatched event. Does not run actions. Requires the matching explicit operation grant, events.read.v2, for scoped clients.",
             mapOf("name" to text(80), "cursor" to integer(0, MAXIMUM_CURSOR)), setOf("name", "cursor"), readOnly = false),
         DikcizNativeCommands.Definition(TYPE_CONSUMERS, "frecency_event_consumers_list",
-            "List your actor-namespaced durable named event consumer cursors (owner sees all). Requires the matching explicit operation grant, events.read.v2, or a script journal bucket for scoped clients.", mapOf("limit" to integer(1, 200), "offset" to integer(0, 1000000))),
+            "List your actor-namespaced durable named event consumer cursors (owner sees all). Requires the matching explicit operation grant, events.read.v2, for scoped clients.", mapOf("limit" to integer(1, 200), "offset" to integer(0, 1000000))),
         DikcizNativeCommands.Definition(TYPE_CONSUMER_FORGET, "frecency_event_consumer_forget",
-            "Delete one of your actor-namespaced consumers' acknowledgements. A subsequent read starts at zero and may report an expired history gap. Requires the matching explicit operation grant, events.read.v2, or a script journal bucket for scoped clients.",
+            "Delete one of your actor-namespaced consumers' acknowledgements. A subsequent read starts at zero and may report an expired history gap. Requires the matching explicit operation grant, events.read.v2, for scoped clients.",
             mapOf("name" to text(80)), setOf("name"), readOnly = false),
         DikcizNativeCommands.Definition(TYPE_STATUS, "frecency_event_journal_status",
             "Read durable automation-event replay epoch, cursors, retention and memory limits. Reading does not activate native subscriptions.", emptyMap()),

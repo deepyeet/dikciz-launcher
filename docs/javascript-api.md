@@ -1,6 +1,6 @@
 ---
 title: "JavaScript API"
-description: "Look up every Frecency WebView bridge, widget helper and headless JavaScript context method, including state, events, results, errors and limits."
+description: "Look up every Frecency WebView bridge and widget helper method, including state, events, results, errors and limits."
 permalink: /javascript-api/
 nav_order: 1
 parent: "Developer manual"
@@ -8,7 +8,7 @@ parent: "Developer manual"
 
 # JavaScript API
 
-This is the reference for the injected WebView API and the separate headless JavaScript context. Start with the [developer manual](developer-manual.md) to choose a runtime. The [command reference](command-reference.md) lists every phone operation, required field, default and bound. Phone commands use `frecency.command(type, fields)` in a WebView and `context.request({type, ...fields})` in a backend. There is no generated `dikciz.smsSend()` method.
+This is the reference for the injected WebView API. There is no background/headless JavaScript runtime (removed in 0.97.0). The [command reference](command-reference.md) lists every phone operation, required field, default and bound. Phone commands use `frecency.command(type, fields)` in a WebView. There is no generated `dikciz.smsSend()` method.
 
 ## Contents
 
@@ -138,25 +138,10 @@ window.addEventListener("frecency-ready", () => {
 window.addEventListener("pagehide", () => unsubscribe?.());
 ```
 
-Event fields, source subscriptions and typed actions are shared with [Lua](lua-api.md). The [scripting tutorial](scripting-tutorial.md) builds a complete HTML/event/backend round trip.
-
-## Background JavaScript
-
-| Member | Parameters | Return | Meaning |
-| --- | --- | --- | --- |
-| `onEvent(event)` | Canonical event | Synchronous action-result object | Entry point in `main.js`. No Promise return. |
-| `context.scriptId` | None | String | Current script/backend identity. |
-| `context.state` | None | JSON object | Persisted state snapshot for this invocation. |
-| `context.widgets` | None | Address-keyed object | Observed launcher widget context. |
-| `context.androidAccess` | None | JSON object | Observed Android access. It does not grant access. |
-| `context.accessibility` | None | Object or absent | Optional current accessibility context. |
-| `context.request(objectOrJsonString)` | One complete command | Canonical response object | Synchronous native command. Check `response.type` and the operation's own outcome. |
-| `context.requestJson(objectOrJsonString)` | One complete command | JSON response string | Same execution, serialized response. |
-
-The background interpreter has no `window`, DOM, browser timers, `fetch`, Node.js `require` or Java class access. Globals are fresh for each invocation. Context and event objects are recursively frozen. Return `null`/`undefined` for no actions, one typed action, an action array or `{status, actions, result}` with the shared Lua contract; at most eight returned actions are accepted. `result` is an optional JSON object, used for an app-event response. The handler must finish synchronously. Use native commands, subscriptions and custom-app timers. [Background JavaScript](background-javascript.md) owns exact instruction, CPU, memory, stack and serialization limits. The same returned-action contract and policies as Lua apply.
+The [scripting tutorial](scripting-tutorial.md) builds a complete HTML/event round trip.
 
 ## Errors, timeouts and authority
 
-`command()` rejects operation errors with `.code`, `.message`, `.requestId`, `.revision`, `.permissionRequest` and `.response` when supplied by native code. Local bridge errors include `not_ready`, `busy`, `validation_failed`, `timeout` and `page_closed`. Closing the document rejects pending replies; it does not undo submitted native effects. `request()` and backend `context.request()` return canonical operation errors as data. Native malformed commands, absent Android access, unavailable hardware and explicit cancellation remain distinct outcomes.
+`command()` rejects operation errors with `.code`, `.message`, `.requestId`, `.revision`, `.permissionRequest` and `.response` when supplied by native code. Local bridge errors include `not_ready`, `busy`, `validation_failed`, `timeout` and `page_closed`. Closing the document rejects pending replies; it does not undo submitted native effects. `request()` returns canonical operation errors as data. Native malformed commands, absent Android access, unavailable hardware and explicit cancellation remain distinct outcomes.
 
-HTML, Lua and JavaScript are direct local owner bindings. They do not need a bearer token. Remote token scopes govern remote callers; installing or enabling code can confer the Android access Frecency already has. Returned-action policies do not sandbox `context.request`. Read-only actor restrictions remain a separate executor check. Review the [grant reference](token-permissions.md) before delegating remote execution or source installation.
+HTML/JavaScript is a direct local owner binding. They do not need a bearer token. Remote token scopes govern remote callers; installing or enabling code can confer the Android access Frecency already has. Read-only actor restrictions remain a separate executor check. Review the [grant reference](token-permissions.md) before delegating remote execution or source installation.

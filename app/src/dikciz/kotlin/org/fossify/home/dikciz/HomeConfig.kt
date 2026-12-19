@@ -15,8 +15,6 @@ internal data class HomeConfiguration(
     val nativeGrid: DikcizNativeGrid = DikcizNativeGrid.BUNDLED_DEFAULT,
     val styleDefaults: DikcizStyleDefaults = DikcizStyleDefaults(),
     val pages: List<HomePage>,
-    val scripts: List<DikcizLuaScript> = emptyList(),
-    val automation: DikcizAutomationConfiguration = DikcizAutomationConfiguration(),
     val chrome: DikcizChromeConfiguration = DikcizChromeConfiguration(),
     val frecency: DikcizFrecencyConfiguration = DikcizFrecencyConfiguration(),
     // Gestures, search providers and layout profiles are additive
@@ -35,25 +33,10 @@ internal data class HomeConfiguration(
         DikcizCategoriesConfiguration(),
 ) {
     fun requiresBackgroundAutomationService(): Boolean {
-        return automation.scripts.any { automationScript ->
-            automationScript.enabled &&
-                automation.policy(automationScript.policyID)?.enabled == true &&
-                scripts.any { script ->
-                    script.id == automationScript.scriptID && script.enabled
-                } &&
-                automationScript.subscriptions.any { subscription ->
-                    subscription.event != DikcizAutomationEventType.NotificationPosted &&
-                        subscription.event != DikcizAutomationEventType.NotificationRemoved &&
-                        subscription.event != DikcizAutomationEventType.WidgetChanged &&
-                        subscription.event != DikcizAutomationEventType.Custom &&
-                        subscription.event != DikcizAutomationEventType.Manual &&
-                        subscription.event != DikcizAutomationEventType.ConfigChanged &&
-                        subscription.event != DikcizAutomationEventType.AppLaunched &&
-                        subscription.event != DikcizAutomationEventType.AgentCardPosted &&
-                        subscription.event != DikcizAutomationEventType.AgentCardAction &&
-                        subscription.event != DikcizAutomationEventType.ProfileChanged
-                }
-        } || pages.any { page ->
+        // Only placed HTML widget event subscriptions need the
+        // foreground event service; custom events are delivered
+        // in-process and need no registered Android sources.
+        return pages.any { page ->
             page.widgets.filterIsInstance<HtmlHomeWidget>().any { widget ->
                 widget.enabled && widget.eventSubscriptions.any { subscription ->
                     subscription.event != DikcizAutomationEventType.Custom
@@ -67,15 +50,10 @@ internal data class DikcizLoggingConfiguration(
     val level: DikcizLogLevel,
     val retentionDays: Int,
     val maxTotalBytes: Int,
-    val notifyOnScriptError: Boolean = DEFAULT_NOTIFY_ON_SCRIPT_ERROR,
-    val scriptErrorNotificationMinimumIntervalMilliseconds: Int =
-        DEFAULT_SCRIPT_ERROR_NOTIFICATION_MINIMUM_INTERVAL_MILLISECONDS,
 ) {
     companion object {
         const val DEFAULT_MAXIMUM_TOTAL_BYTES = 16 * 1024 * 1024
-        const val DEFAULT_NOTIFY_ON_SCRIPT_ERROR = true
         const val DEFAULT_RETENTION_DAYS = 7
-        const val DEFAULT_SCRIPT_ERROR_NOTIFICATION_MINIMUM_INTERVAL_MILLISECONDS = 60_000
     }
 }
 
@@ -136,27 +114,8 @@ internal data class HomePage(
     val locked: Boolean = false,
 )
 
-internal object DikcizLuaScriptApi {
-    const val CURRENT_VERSION = 1
-}
 
-internal enum class DikcizScriptLanguage(val persistedValue: String, val sourceFileName: String) {
-    Lua("lua", "main.lua"),
-    JavaScript("javascript", "main.js"),
-    ;
-}
 
-internal data class DikcizLuaScript(
-    val id: String,
-    val title: String,
-    val enabled: Boolean,
-    val source: String,
-    val apiVersion: Int = DikcizLuaScriptApi.CURRENT_VERSION,
-    val state: JSONObject = JSONObject(),
-    val language: DikcizScriptLanguage = DikcizScriptLanguage.Lua,
-) {
-    val serializedState: String = state.toString()
-}
 
 internal data class PagePosition(
     val column: Int,
@@ -204,7 +163,6 @@ internal object DikcizWidgetSpans {
     fun appGroup(grid: DikcizNativeGrid): DikcizGridSpan = app(grid)
     val HTML = DikcizGridSpan(columnSpan = 2, rowSpan = 2)
     val PROVIDER = DikcizGridSpan(columnSpan = 2, rowSpan = 2)
-    val SCRIPT_DASHBOARD = DikcizGridSpan(columnSpan = 4, rowSpan = 3)
     val SUGGESTIONS = DikcizGridSpan(columnSpan = 8, rowSpan = 1)
 
     /** Full-page by default on the bundled 8x6 grid. */
@@ -386,14 +344,6 @@ internal data class CategoriesHomeWidget(
     val showLabels: Boolean = true,
 ) : HomeWidget
 
-internal data class ScriptDashboardHomeWidget(
-    override val id: String,
-    override val title: String,
-    override val enabled: Boolean,
-    override val cell: DikcizGridRectangle,
-    override val style: DikcizStyle? = null,
-    override val locked: Boolean = false,
-) : HomeWidget
 
 internal data class DikcizStyleDefaults(
     val widget: DikcizStyle = DikcizStyle(),

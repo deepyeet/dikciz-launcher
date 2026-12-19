@@ -74,7 +74,7 @@ internal object DikcizAppArchive {
                 "and without usage access only install age is used and reported. Hidden/" +
                 "archived packages are excluded for actors without hidden authority. " +
                 "Explicit command.appArchive grant only; archive/unarchive need the " +
-                "launcher.frecency cell (commandFrecency for scripts).",
+                "launcher.frecency cell.",
             mapOf(
                 "action" to JSONObject().put("type", "string")
                     .put("maxLength", 16)

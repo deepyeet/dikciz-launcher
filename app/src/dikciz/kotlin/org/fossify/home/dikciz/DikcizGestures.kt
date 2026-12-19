@@ -182,11 +182,9 @@ internal object DikcizStrictJson {
 /**
  * Gesture/action mapping (design §6.1, T4). Configuration is
  * convenience state under `launcher.gestures`; older builds preserve
- * it verbatim and keep the hardcoded swipe-up drawer. The one
- * security-relevant mapping kind is `runScript`: it may only target
- * an activation-pinned, enabled script, re-validated at fire time
- * (design §2.1 P1), so a config writer cannot plant a script run
- * behind an owner gesture. Every other action is something the
+ * it verbatim and keep the hardcoded swipe-up drawer. The legacy
+ * `runScript` kind (script runtime removed 0.97.0) loads inert as
+ * `none` and is rejected in new patches. Every action is something the
  * owner could already do with a tap or a semantic command, and each
  * stays reachable without the gesture (drawer/search buttons, page
  * indicators, profile/mode/DND commands, app tiles).
@@ -216,7 +214,6 @@ internal enum class DikcizGestureActionKind(val persistedValue: String) {
     SwitchProfile("switchProfile"),
     LaunchApp("launchApp"),
     ToggleDnd("toggleDnd"),
-    RunScript("runScript"),
     ActivateContextMode("activateContextMode"),
     ;
 
@@ -231,7 +228,6 @@ internal data class DikcizGestureAction(
     val pageId: String? = null,
     val profileId: String? = null,
     val component: String? = null,
-    val scriptId: String? = null,
     val modeId: String? = null,
 ) {
     fun toJson(): JSONObject = JSONObject()
@@ -240,7 +236,6 @@ internal data class DikcizGestureAction(
             pageId?.let { put("pageId", it) }
             profileId?.let { put("profileId", it) }
             component?.let { put("component", it) }
-            scriptId?.let { put("scriptId", it) }
             modeId?.let { put("modeId", it) }
         }
 
@@ -703,6 +698,8 @@ internal object DikcizGesturesCodec {
     const val GESTURES_KEY = "gestures"
     private const val VERSION = 1
     private val KEYS = setOf("version", "mappings")
+    // "scriptId" stays parseable so legacy runScript mappings load
+    // inert; new writes never emit it.
     private val ACTION_KEYS = setOf(
         "kind", "pageId", "profileId", "component", "scriptId", "modeId",
         "edgeOnly",
@@ -766,7 +763,7 @@ internal object DikcizGesturesCodec {
                     ?: throw HomeConfigException(
                         "$context.mappings.$key must be an object or null",
                     )
-                merged[gesture] = parseMapping(mapping, "$context.mappings.$key")
+                merged[gesture] = parseMapping(mapping, "$context.mappings.$key", legacyInert = false)
             }
         }
         val updated = DikcizGesturesConfiguration(merged)
@@ -789,11 +786,29 @@ internal object DikcizGesturesCodec {
         return mappings
     }
 
-    fun parseMapping(document: JSONObject, context: String): DikcizGestureMapping {
+    fun parseMapping(
+        document: JSONObject,
+        context: String,
+        legacyInert: Boolean = true,
+    ): DikcizGestureMapping {
         DikcizStrictJson.requireOnlyKeys(document, ACTION_KEYS, context)
         val kindValue = DikcizStrictJson.requireString(
             document, "kind", context, 32,
         )
+        if (kindValue == "runScript") {
+            if (!legacyInert) {
+                throw HomeConfigException(
+                    "$context.kind runScript was removed with the " +
+                        "script runtime (0.97.0)",
+                )
+            }
+            return DikcizGestureMapping(
+                action = DikcizGestureAction.NONE,
+                edgeOnly = DikcizStrictJson.optionalBoolean(
+                    document, "edgeOnly", context, true,
+                ),
+            )
+        }
         val kind = DikcizGestureActionKind.fromPersistedValue(kindValue)
             ?: throw HomeConfigException("$context.kind is not a gesture action")
         val action = DikcizGestureAction(
@@ -807,9 +822,6 @@ internal object DikcizGesturesCodec {
             component = DikcizStrictJson.optionalString(
                 document, "component", context, 512,
                 DikcizStrictJson.COMPONENT_PATTERN,
-            ),
-            scriptId = DikcizStrictJson.optionalString(
-                document, "scriptId", context, 80, DikcizStrictJson.ID_PATTERN,
             ),
             modeId = DikcizStrictJson.optionalString(
                 document, "modeId", context, 80, DikcizStrictJson.ID_PATTERN,
@@ -829,7 +841,6 @@ internal object DikcizGesturesCodec {
             DikcizGestureActionKind.SelectPage -> "pageId" to action.pageId
             DikcizGestureActionKind.SwitchProfile -> "profileId" to action.profileId
             DikcizGestureActionKind.LaunchApp -> "component" to action.component
-            DikcizGestureActionKind.RunScript -> "scriptId" to action.scriptId
             DikcizGestureActionKind.ActivateContextMode -> "modeId" to action.modeId
             else -> null
         }
@@ -842,7 +853,6 @@ internal object DikcizGesturesCodec {
             action.pageId?.let { "pageId" },
             action.profileId?.let { "profileId" },
             action.component?.let { "component" },
-            action.scriptId?.let { "scriptId" },
             action.modeId?.let { "modeId" },
         )
         val allowed = required?.first?.let(::setOf).orEmpty()

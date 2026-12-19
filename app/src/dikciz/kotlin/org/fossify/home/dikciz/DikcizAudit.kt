@@ -66,7 +66,7 @@ internal object DikcizAuditProjection {
         "maxDimension", "sampleRateHz", "rotationDegrees", "since", "until",
         "command", "outcome", "actor", "expectedCurrentRevision",
         "undoId", "snapshotId", "baselineId", "fromId", "toId", "pageId",
-        "widgetAddress", "themeId", "scriptId", "appId", "packageId",
+        "widgetAddress", "themeId", "appId", "packageId",
         "packageName", "component", "id", "activityId", "jobId", "streamId",
         "sessionId", "leaseId", "previewId", "sha256", "semanticId",
         "sourceWidgetAddress", "requirement", "dockMode", "pageIndicatorMode",
@@ -74,7 +74,7 @@ internal object DikcizAuditProjection {
         "expectedRevision", "confirmationId", "decision", "commandType",
         "actorKind", "recordDryRun", "fieldClass", "scope",
         "websocketPort", "mcpPort", "maxLines", "maxBytes", "includeLogs",
-        "includeCrash", "includeTsnetLogs", "includeScriptLogs",
+        "includeCrash", "includeTsnetLogs",
     )
     /** Allowlisted keys whose string values are enum/ID-like, never free text. */
     private val STRING_SCALARS = setOf(
@@ -83,7 +83,7 @@ internal object DikcizAuditProjection {
         "event", "displayStyle", "axis", "side", "direction", "security",
         "command", "outcome", "actor", "expectedCurrentRevision",
         "undoId", "snapshotId", "baselineId", "fromId", "toId", "pageId",
-        "widgetAddress", "themeId", "scriptId", "appId", "packageId",
+        "widgetAddress", "themeId", "appId", "packageId",
         "packageName", "component", "id", "activityId", "jobId", "streamId",
         "sessionId", "leaseId", "previewId", "sha256", "semanticId",
         "sourceWidgetAddress", "requirement", "dockMode", "pageIndicatorMode",

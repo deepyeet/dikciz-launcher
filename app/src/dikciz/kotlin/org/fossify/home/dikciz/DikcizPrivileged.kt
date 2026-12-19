@@ -354,8 +354,7 @@ internal object DikcizPrivileged {
     /**
      * Dormant-holder suspension for one lineage member (R4), pure
      * for unit tests. Owner members never suspend; scoped tokens
-     * created before the epoch and every script/rule holder do,
-     * until reaffirmed.
+     * created before the epoch do, until reaffirmed.
      */
     internal fun memberSuspended(
         member: DikcizActor,
@@ -364,16 +363,9 @@ internal object DikcizPrivileged {
         if (member.isOwner) return false
         val holder = DikcizBridges.holderId(member) ?: return false
         if (holder in gate.reaffirmedHolders) return false
-        if (member.kind in setOf(
-                DikcizActorKind.Script, DikcizActorKind.Rule,
-            ) && "rule:" + member.id in gate.reaffirmedHolders
-        ) {
-            return false
-        }
         return when (member.kind) {
             DikcizActorKind.ScopedToken ->
                 (member.access?.createdAt ?: 0) < gate.epoch
-            DikcizActorKind.Script, DikcizActorKind.Rule -> true
             else -> false
         }
     }

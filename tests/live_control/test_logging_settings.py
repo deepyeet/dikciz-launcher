@@ -141,17 +141,17 @@ def test_logging_launch_is_quiet_and_keeps_app_target_in_both_protocols(
         wait_for_foreground_application(ANDROID_SETTINGS_PACKAGE)
         run_device_operation("screenshot")
         shutil.copyfile(ARTIFACT_DIRECTORY / "screenshot.png", ARTIFACT_DIRECTORY / LAUNCH_SCREENSHOT)
-        logs = AUTOMATION.request(websocket_control, "scriptLogs")
+        logs = AUTOMATION.request(websocket_control, "launcherLogsTail", maxLines=500)
         records = [record for record in logs["records"] if record["event"] == APP_ACTION_COMPLETED]
         assert any(
-            record.get("componentPackage") == ANDROID_SETTINGS_PACKAGE
+            record.get("component_package") == ANDROID_SETTINGS_PACKAGE
             and record["outcome"] == APP_ACTION_LAUNCHED
             for record in records
         )
         with connected_mcp() as (arguments, session_id):
-            remote = mcp_tool(arguments, session_id, 3, "dikciz_script_logs")
+            remote = mcp_tool(arguments, session_id, 3, "dikciz_launcher_logs_tail", tool_arguments={"maxLines": 500})
             assert any(
-                record.get("componentPackage") == ANDROID_SETTINGS_PACKAGE
+                record.get("component_package") == ANDROID_SETTINGS_PACKAGE
                 and record["event"] == APP_ACTION_COMPLETED
                 and record["outcome"] == APP_ACTION_LAUNCHED
                 for record in remote["records"]

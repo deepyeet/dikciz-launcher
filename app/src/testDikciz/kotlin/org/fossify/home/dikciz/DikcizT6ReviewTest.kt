@@ -383,13 +383,13 @@ class DikcizT6ReviewTest {
                 ),
             ),
         )
-        val script = DikcizActor.script("s1", setOf("commandMuse"))
-        // Owner-tap surface wrapping a suspended script author.
+        val dormant = scoped(epoch - 1)
+        // Owner-tap surface wrapping a suspended token author.
         suspended {
             DikcizBridges.requireBridge(
                 DikcizActor(
                     DikcizActorKind.OwnerUi, "agentCard",
-                    origin = script,
+                    origin = dormant,
                 ),
                 DikcizBridges.BRIDGE_MUSE,
             )
@@ -401,7 +401,8 @@ class DikcizT6ReviewTest {
                 DikcizBridges.BRIDGE_MUSE,
             )
         }
-        // Card author reconstruction: script author suspends;
+        // Card author reconstruction: legacy script author
+        // suspends fail-closed;
         // unknown/deleted token author suspends fail-closed;
         // post-epoch token author passes.
         suspended {
@@ -436,13 +437,14 @@ class DikcizT6ReviewTest {
             DikcizBridges.State(
                 muse = DikcizBridges.BridgeState(
                     enabled = true, epoch = epoch,
-                    reaffirmedHolders = setOf("script:s1"),
+                    reaffirmedHolders =
+                        setOf("token:aaaaaaaaaaaaaaaa"),
                 ),
             ),
         )
         DikcizBridges.requireBridge(
             DikcizActor(
-                DikcizActorKind.OwnerUi, "agentCard", origin = script,
+                DikcizActorKind.OwnerUi, "agentCard", origin = dormant,
             ),
             DikcizBridges.BRIDGE_MUSE,
         )
@@ -450,38 +452,15 @@ class DikcizT6ReviewTest {
 
     @Test
     fun b5ExactHolderEnumeration() {
-        // Rules compile to scripts and run as script:<id>, so
-        // enumeration names that runtime id; rule:<id> would
-        // never match the holder the gate checks.
+        // Token holders enumerate by token id; legacy script/rule
+        // holder ids stay parseable for old reaffirmation records
+        // but no actor produces them any more.
         assertEquals(
-            "script:doorbell",
-            DikcizBridgeCommands.enumeratedHolder(
-                "doorbell",
-                grants = setOf("commandMuse"),
-                buckets = setOf("commandMuse"),
-            ),
+            "token:aaaaaaaaaaaaaaaa",
+            DikcizBridges.holderId(scoped(0)),
         )
-        assertNull(
-            DikcizBridgeCommands.enumeratedHolder(
-                "doorbell",
-                grants = setOf("commandApps"),
-                buckets = setOf("commandMuse"),
-            ),
-        )
-        // The gate's holder id for a rule actor is the same
-        // runtime script id enumeration emits.
-        assertEquals(
-            "script:doorbell",
-            DikcizBridges.holderId(
-                DikcizActor.rule("doorbell", setOf("commandMuse")),
-            ),
-        )
-        assertEquals(
-            "script:doorbell",
-            DikcizBridges.holderId(
-                DikcizActor.script("doorbell", setOf("commandMuse")),
-            ),
-        )
+        assertNull(DikcizBridges.holderId(DikcizActor.ownerUi("test")))
+        assertNull(DikcizBridges.holderId(DikcizActor.htmlWidget("w")))
         assertTrue(DikcizBridgeCommands.isHolderId("script:doorbell"))
         assertTrue(DikcizBridgeCommands.isHolderId("rule:doorbell"))
         assertTrue(
@@ -534,7 +513,7 @@ class DikcizT6ReviewTest {
                 .phoneOnlyTransitions(rotatePatch, enabled),
         )
         val reaffirmPatch = JSONObject().put(
-            "reaffirmHolders", JSONArray(listOf("muse:script:s1")),
+            "reaffirmHolders", JSONArray(listOf("muse:token:aaaaaaaaaaaaaaaa")),
         )
         assertEquals(
             listOf("dormant-holder reaffirmation"),
@@ -646,32 +625,29 @@ class DikcizT6ReviewTest {
     }
 
     @Test
-    fun b5LegacyRuleReaffirmationHonoured() {
+    fun b5LegacyScriptRuleAuthorsFailClosed() {
         val epoch = 1_700_000_000_000L
-        // Owner reaffirmed rule:s1 under the 0.46.1 spelling; the
-        // runtime script holder is the same unit and passes.
+        // Even with a legacy reaffirmation record, a script/rule
+        // card author (runtime removed 0.97.0) is a grantless
+        // token: no museOpen authority, dormant-suspended.
         DikcizBridges.resetForTest(
             DikcizBridges.State(
                 muse = DikcizBridges.BridgeState(
                     enabled = true, epoch = epoch,
-                    reaffirmedHolders = setOf("rule:s1"),
+                    reaffirmedHolders = setOf("rule:s1", "script:s1"),
                 ),
             ),
         )
-        DikcizBridges.requireBridge(
-            DikcizActor.script("s1", setOf("commandMuse")),
-            DikcizBridges.BRIDGE_MUSE,
-        )
-        DikcizBridges.requireBridge(
-            DikcizActor.rule("s1", setOf("commandMuse")),
-            DikcizBridges.BRIDGE_MUSE,
-        )
-        // A different holder stays suspended.
-        suspended {
-            DikcizBridges.requireBridge(
-                DikcizActor.script("s2", setOf("commandMuse")),
-                DikcizBridges.BRIDGE_MUSE,
+        for (label in listOf("script:s1", "rule:s1")) {
+            val author = DikcizBridges.cardAuthorActor(label, null)
+            assertFalse(
+                label, DikcizActorPipeline.mayOpenMuse(author),
             )
+            suspended {
+                DikcizBridges.requireBridge(
+                    author, DikcizBridges.BRIDGE_MUSE,
+                )
+            }
         }
     }
 

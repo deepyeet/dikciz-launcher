@@ -94,13 +94,13 @@ def widget_state(
 
 
 def renderer_event_count(snapshot: dict[str, object], event: str) -> int:
-    records = snapshot.get(AUTOMATION.KEY_SCRIPT_LOG_RECORDS)
+    records = snapshot.get(AUTOMATION.KEY_LOG_RECORDS)
     if not isinstance(records, list):
         return 0
     return sum(
         isinstance(record, dict)
-        and record.get(AUTOMATION.KEY_SCRIPT_LOG_EVENT) == event
-        and record.get(AUTOMATION.KEY_SCRIPT_LOG_SCRIPT_ID) == HTML_AUTHORING_WIDGET_ID
+        and record.get(AUTOMATION.KEY_LOG_EVENT) == event
+        and record.get(AUTOMATION.KEY_LOG_WIDGET_ID) == HTML_AUTHORING_WIDGET_ID
         for record in records
     )
 
@@ -114,7 +114,7 @@ def wait_for_renderer_recovery(
     deadline = time.monotonic() + PROVIDER_RENDER_TIMEOUT_SECONDS
     latest_snapshot: dict[str, object] = {}
     while time.monotonic() < deadline:
-        latest_snapshot = AUTOMATION.request(connection, AUTOMATION.TYPE_SCRIPT_LOGS)
+        latest_snapshot = AUTOMATION.request(connection, AUTOMATION.TYPE_LOGS_TAIL, maxLines=500)
         if (
             renderer_event_count(latest_snapshot, HTML_AUTHORING_RENDERER_GONE_EVENT) > gone_count
             and renderer_event_count(latest_snapshot, HTML_AUTHORING_RENDERER_RECOVERED_EVENT) > recovered_count
@@ -194,7 +194,7 @@ def test_html_authoring_survives_renderer_loss_and_direct_state_without_reload(
         wait_for_physical_text_bounds(HTML_AUTHORING_STATE_TEXT)
 
         open_authoring_editor(websocket_control)
-        before = AUTOMATION.request(websocket_control, AUTOMATION.TYPE_SCRIPT_LOGS)
+        before = AUTOMATION.request(websocket_control, AUTOMATION.TYPE_LOGS_TAIL, maxLines=500)
         gone_count = renderer_event_count(before, HTML_AUTHORING_RENDERER_GONE_EVENT)
         recovered_count = renderer_event_count(before, HTML_AUTHORING_RENDERER_RECOVERED_EVENT)
         assert AUTOMATION.request(

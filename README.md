@@ -2,12 +2,12 @@
 
 Frecency is a programmable Android launcher for one owner: fast
 frecency-ranked app search, HTML data widgets, and a local automation
-core (Lua/JavaScript scripts, typed actions, policy) that the owner
+core (typed actions, event journal, policy) that the owner
 and their own agents can drive over MCP, HTTP and WebSocket. It is a
 personal tool, not a consumer product: the surface is deliberately
 small, owner-controlled, and auditable.
 
-Your layout, widget source and scripts live as plain files under
+Your layout and widget source live as plain files under
 `/sdcard/Frecency/`. Edit them with any editor, sync them however you
 like, and back them up with the built-in encrypted local backup.
 
@@ -23,13 +23,14 @@ like, and back them up with the built-in encrypted local backup.
   to the launcher through `window.frecency` (`window.dikciz` remains
   as an alias) and `frecency-*` events (dual-dispatched with the old
   `dikciz-*` names).
-- **Automation core.** Lua and headless JavaScript scripts subscribe
-  to events (battery, charging, screen, connectivity, calendar,
-  contacts, notifications, packages, alarms, manual/custom events),
-  return typed actions, and feed widgets. Every command goes through
-  one actor pipeline: grants, policy rules, confirmation, rate limits
-  and audit. Scripts exist to feed widgets and owner management, not
-  as a general app platform.
+- **Automation core.** HTML widgets subscribe to events (battery,
+  charging, screen, connectivity, calendar, contacts, notifications,
+  packages, alarms, custom events) while rendered, and remote clients
+  dispatch typed actions and read the durable event journal. Every
+  command goes through one actor pipeline: grants, policy rules,
+  confirmation, rate limits and audit. There is no background script
+  runtime (removed in 0.97.0); background automation belongs in an
+  external app or a remote client.
 - **Accessibility and notifications.** Semantic UI snapshots, tap /
   swipe / text actions, screenshots, notification reading and control,
   and Do Not Disturb, each behind owner-enabled gates. Accessibility

@@ -1,10 +1,10 @@
 # Logs and diagnosis
 
-Start with `scriptLogs` for bounded, sanitized records and `automationStatus` for script state and Android access. The log projection includes timestamps, event names, script/widget IDs, outcomes, reasons and bounded Lua diagnostics. It does not return raw source, state, event payloads or entire configuration.
+Start with `automationStatus` for widget subscription state and Android access, and the automation history for retained event/command traces.
 
 Persistent JSON Lines logs live under `/sdcard/Frecency/logs/` in daily `YYYY-MM-DD.log` files. Configuration controls `logging.level`, `retentionDays` and `maxTotalBytes`. Defaults are `info`, seven days and 16777216 bytes. Use `debug` only when the owner wants more diagnostic detail. Valid configuration changes reload logging settings. Retention also respects the disk budget.
 
-If a script appears inactive, check script enabled state, subscription event, policy enabled state, capability, action allowlist and Android access. Then inspect final run status and action outcomes. A publish acknowledgement or trigger acknowledgement does not prove a run completed.
+If a widget event appears undelivered, check the widget is rendered, its subscription event, activation state and Android access. A publish acknowledgement does not prove a receiver ran.
 
 Use the file API for selected raw log chunks when the safe viewer lacks the needed detail. Downloaded files are not redacted by that viewer. Avoid exposing personal data or credentials. Read only the authorized diagnostic window.
 

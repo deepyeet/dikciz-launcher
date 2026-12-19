@@ -1294,17 +1294,11 @@ internal class DikcizAutomationControlPlane(
         if (widgetType !in SUPPORTED_ADD_WIDGET_TYPES) {
             throw DikcizAutomationRequestException(
                 ERROR_VALIDATION_FAILED,
-                "widgetType must be html, appGroup, scriptDashboard, suggestions, or categories",
+                "widgetType must be html, appGroup, suggestions, or categories",
             )
         }
         if (request.has(KEY_PAGE_ID)) request.requireBoundedString(KEY_PAGE_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
         if (request.has(KEY_TITLE)) {
-            if (widgetType == WIDGET_TYPE_SCRIPT_DASHBOARD) {
-                throw DikcizAutomationRequestException(
-                    ERROR_VALIDATION_FAILED,
-                    "title is only valid for html, appGroup, suggestions and categories",
-                )
-            }
             validateWidgetTitle(request)
         }
         if (request.has(KEY_PACKAGE_ID)) {
@@ -1836,9 +1830,6 @@ internal class DikcizAutomationControlPlane(
                         )
                     }
                 }
-            }
-            TYPE_AUTOMATION_TRIGGER -> {
-                request.requireBoundedString(KEY_SCRIPT_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
             }
             TYPE_AUTOMATION_DISPATCH -> {
                 request.requireBoundedString(KEY_SOURCE_WIDGET_ADDRESS, MAXIMUM_SEMANTIC_ID_CHARACTERS)
@@ -2712,7 +2703,6 @@ internal class DikcizAutomationControlPlane(
         const val BACKEND_SHIZUKU = "shizuku"
         val SHELL_BACKENDS = setOf(BACKEND_APP, BACKEND_ROOT, BACKEND_SHIZUKU)
         const val KEY_SEMANTIC_ID = "semanticId"
-        const val KEY_SCRIPT_ID = "scriptId"
         const val KEY_SOURCE_WIDGET_ADDRESS = "sourceWidgetAddress"
         const val KEY_SNAPSHOT_ID = "snapshotId"
         const val KEY_SNAPSHOT = "snapshot"
@@ -2791,7 +2781,6 @@ internal class DikcizAutomationControlPlane(
         const val ACTION_ASSIGN = "assign"
         const val ACTION_UNASSIGN = "unassign"
         const val WIDGET_TYPE_HTML = "html"
-        const val WIDGET_TYPE_SCRIPT_DASHBOARD = "scriptDashboard"
         const val WIDGET_TYPE_SUGGESTIONS = "suggestions"
         const val WIDGET_TYPE_CATEGORIES = "categories"
         const val MAXIMUM_ACTION_CHARACTERS = 32
@@ -2802,8 +2791,7 @@ internal class DikcizAutomationControlPlane(
         const val MAXIMUM_USAGE_WINDOW_DAYS = 90
         val SUPPORTED_ADD_WIDGET_TYPES = setOf(
             WIDGET_TYPE_HTML, WIDGET_TYPE_APP_GROUP,
-            WIDGET_TYPE_SCRIPT_DASHBOARD, WIDGET_TYPE_SUGGESTIONS,
-            WIDGET_TYPE_CATEGORIES,
+            WIDGET_TYPE_SUGGESTIONS, WIDGET_TYPE_CATEGORIES,
         )
         val PAGE_AXES = setOf("horizontal", "vertical")
         val PAGE_SIDES = setOf("before", "after")
@@ -2857,7 +2845,6 @@ internal class DikcizAutomationControlPlane(
         const val TYPE_AUTOMATION_SERVICE_SYNC = "automationServiceSync"
         const val TYPE_AUTOMATION_DISPATCH = "automationDispatch"
         const val TYPE_AUTOMATION_STATUS = "automationStatus"
-        const val TYPE_AUTOMATION_TRIGGER = "automationTrigger"
         const val TYPE_ACCESSIBILITY_ACTION = "accessibilityAction"
         const val TYPE_ADD_WIDGET = "addWidget"
         const val TYPE_GRID_SET = "gridSet"
@@ -2914,7 +2901,6 @@ internal class DikcizAutomationControlPlane(
         const val TYPE_SELECT_PAGE = "selectPage"
         const val TYPE_SET_TEXT = "setText"
         const val TYPE_SHELL = "shell"
-        const val TYPE_SCRIPT_LOGS = "scriptLogs"
         const val TYPE_SNAPSHOT = "snapshot"
         const val TYPE_TAP = "tap"
         const val TYPE_UI_DUMP = "uiDump"
@@ -3008,7 +2994,6 @@ internal class DikcizAutomationControlPlane(
             TYPE_CONFIG_SEED to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_CONFIG, KEY_EXPECTED_REVISION, KEY_ALLOW_WITHOUT_UNDO),
             TYPE_AUTOMATION_SERVICE_SYNC to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_AUTOMATION_STATUS to setOf(KEY_REQUEST_ID, KEY_TYPE),
-            TYPE_AUTOMATION_TRIGGER to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_SCRIPT_ID),
             TYPE_AUTOMATION_DISPATCH to setOf(
                 KEY_REQUEST_ID,
                 KEY_TYPE,
@@ -3020,7 +3005,6 @@ internal class DikcizAutomationControlPlane(
             TYPE_REMOTE_AUTH_STATUS to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_REMOTE_AUTH_ENABLE to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_REMOTE_AUTH_DISABLE to setOf(KEY_REQUEST_ID, KEY_TYPE),
-            TYPE_SCRIPT_LOGS to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_RESET to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_EXPECTED_REVISION, KEY_ALLOW_WITHOUT_UNDO),
             TYPE_FIND to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_SEMANTIC_ID),
             TYPE_TAP to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_SEMANTIC_ID),

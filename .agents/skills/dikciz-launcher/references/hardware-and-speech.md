@@ -1,6 +1,6 @@
 # Hardware and speech operations
 
-Read live tool schemas before calling. Each ordinary operation shares validation, executor, Android permissions and outcomes across MCP, HTTP, WebSocket, HTML and Lua. Native objects are not exposed to scripts. Each command returns data, a documented submitted/completed state or an explicit failure.
+Read live tool schemas before calling. Each ordinary operation shares validation, executor, Android permissions and outcomes across MCP, HTTP, WebSocket and HTML. Each command returns data, a documented submitted/completed state or an explicit failure.
 
 | Task | Commands |
 | --- | --- |

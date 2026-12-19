@@ -124,34 +124,13 @@ class DikcizT10Test {
             ) { true },
         )
         DikcizLifecycle.requireNotDormant(newToken)
-        // Scripts always suspend until reaffirmed (no creation time).
-        try {
-            DikcizLifecycle.requireNotDormant(
-                DikcizActor.script(
-                    "backup-script",
-                    setOf("commandLifecycle.run"),
-                ),
-            )
-            fail("script holder must suspend")
-        } catch (exception: DikcizAutomationRequestException) {
-            assertEquals(
-                DikcizLifecycle.ERROR_SUSPENDED, exception.code,
-            )
-        }
         DikcizLifecycle.resetForTest(
             DikcizLifecycle.State(
                 epoch = 1_000,
-                reaffirmedHolders = setOf(
-                    "token:0123456789abcdef", "script:backup-script",
-                ),
+                reaffirmedHolders = setOf("token:0123456789abcdef"),
             ),
         )
         DikcizLifecycle.requireNotDormant(oldToken)
-        DikcizLifecycle.requireNotDormant(
-            DikcizActor.script(
-                "backup-script", setOf("commandLifecycle.run"),
-            ),
-        )
         // Owner is never suspended.
         DikcizLifecycle.requireNotDormant(
             DikcizActor.ownerUi("lifecycle"),

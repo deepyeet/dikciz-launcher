@@ -20,7 +20,7 @@ adb -s "$SERIAL" install -r "$APK"
 
 Release APKs use the package `eu.psyb0t.dikciz.launcher`. The `dikcizDebug` package is `eu.psyb0t.dikciz.launcher.debug`, and the two install side by side. Do not assume another APK uses either package. Verify the supplied artifact's package and version before acting on an existing installation.
 
-Open Dikciz on the phone. Choose it as the default Home app when Android asks, or select it in Android's default Home app settings. Follow **Grant file access** to allow it to create and watch `/sdcard/Dikciz/`. Existing pages, widgets, themes, scripts and logs live there. Grant only the additional Android access needed for the user's requested features through Dikciz's **Settings**, **Automation**, **Set up full device access** screen.
+Open Dikciz on the phone. Choose it as the default Home app when Android asks, or select it in Android's default Home app settings. Follow **Grant file access** to allow it to create and watch `/sdcard/Dikciz/`. Existing pages, widgets, themes and logs live there. Grant only the additional Android access needed for the user's requested features through Dikciz's **Settings**, **Automation**, **Set up full device access** screen.
 
 **Set up full device access** opens its own task. Return with Back from Android access panels or reopen **Full device access** in Recents after another app takes the foreground. The checklist refreshes actual grants on resume and survives recreation. A targeted remote permission review still requests only its selected access.
 

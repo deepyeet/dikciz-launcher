@@ -131,7 +131,7 @@ internal object DikcizBundledWidgetRefresh {
                             )
                             migrations += ConsentMigration(
                                 widgetAddress =
-                                    page.scriptWidgetAddress(widget)
+                                    page.widgetAddress(widget)
                                         .persistedValue,
                                 packageId = packageId,
                                 oldConsentHash =

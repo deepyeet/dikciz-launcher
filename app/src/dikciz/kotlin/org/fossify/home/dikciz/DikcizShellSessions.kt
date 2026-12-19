@@ -229,7 +229,7 @@ internal object DikcizShellSessions {
 
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(TYPE_START, "frecency_shell_session_start",
-            "Start a process-owned shell session using the existing shell-stream runner. Read incremental events from any ordinary binding, including HTML/Lua, after transport disconnects. root defaults false (app sandbox); set true only for explicit root. Output history is bounded and gaps are explicit. Sessions end with the app process.",
+            "Start a process-owned shell session using the existing shell-stream runner. Read incremental events from any ordinary binding, including HTML widgets, after transport disconnects. root defaults false (app sandbox); set true only for explicit root. Output history is bounded and gaps are explicit. Sessions end with the app process.",
             mapOf(
                 DikcizShellStreams.KEY_COMMAND to text(DikcizAutomationControlPlane.MAXIMUM_SHELL_COMMAND_CHARACTERS),
                 DikcizShellStreams.KEY_ROOT to JSONObject().put("type", "boolean").put("default", false),

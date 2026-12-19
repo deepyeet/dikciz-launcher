@@ -5,29 +5,28 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal object DikcizAutomationActionDocument {
-    fun type(action: DikcizLuaAutomationAction): String = when (action) {
-        is DikcizLuaAutomationAction.SelectPage -> ACTION_SELECT_PAGE
-        is DikcizLuaAutomationAction.PatchWidget -> ACTION_PATCH_WIDGET
-        is DikcizLuaAutomationAction.PatchState -> ACTION_PATCH_STATE
-        is DikcizLuaAutomationAction.PatchDom -> ACTION_PATCH_DOM
-        is DikcizLuaAutomationAction.LaunchApp -> ACTION_LAUNCH_APP
-        is DikcizLuaAutomationAction.AppAction -> ACTION_APP_ACTION
-        is DikcizLuaAutomationAction.PostNotification -> ACTION_POST_NOTIFICATION
-        is DikcizLuaAutomationAction.ExplicitIntent -> ACTION_EXPLICIT_INTENT
-        is DikcizLuaAutomationAction.NotificationControl -> ACTION_NOTIFICATION_CONTROL
-        is DikcizLuaAutomationAction.EmitEvent -> ACTION_EMIT_EVENT
-        is DikcizLuaAutomationAction.AccessibilityAction -> ACTION_ACCESSIBILITY_ACTION
-        is DikcizLuaAutomationAction.AccessibilityGesture -> ACTION_ACCESSIBILITY_GESTURE
-        is DikcizLuaAutomationAction.AccessibilityGlobalAction -> ACTION_ACCESSIBILITY_GLOBAL_ACTION
-        is DikcizLuaAutomationAction.SwitchProfile -> ACTION_SWITCH_PROFILE
+    fun type(action: DikcizAutomationAction): String = when (action) {
+        is DikcizAutomationAction.SelectPage -> ACTION_SELECT_PAGE
+        is DikcizAutomationAction.PatchWidget -> ACTION_PATCH_WIDGET
+        is DikcizAutomationAction.PatchDom -> ACTION_PATCH_DOM
+        is DikcizAutomationAction.LaunchApp -> ACTION_LAUNCH_APP
+        is DikcizAutomationAction.AppAction -> ACTION_APP_ACTION
+        is DikcizAutomationAction.PostNotification -> ACTION_POST_NOTIFICATION
+        is DikcizAutomationAction.ExplicitIntent -> ACTION_EXPLICIT_INTENT
+        is DikcizAutomationAction.NotificationControl -> ACTION_NOTIFICATION_CONTROL
+        is DikcizAutomationAction.EmitEvent -> ACTION_EMIT_EVENT
+        is DikcizAutomationAction.AccessibilityAction -> ACTION_ACCESSIBILITY_ACTION
+        is DikcizAutomationAction.AccessibilityGesture -> ACTION_ACCESSIBILITY_GESTURE
+        is DikcizAutomationAction.AccessibilityGlobalAction -> ACTION_ACCESSIBILITY_GLOBAL_ACTION
+        is DikcizAutomationAction.SwitchProfile -> ACTION_SWITCH_PROFILE
     }
 
     fun parse(
         actions: JSONArray,
         sourceWidgetAddress: String,
         limits: DikcizLimits,
-    ): List<DikcizLuaAutomationAction> {
-        require(DikcizScriptWidgetAddress.parse(sourceWidgetAddress) != null) {
+    ): List<DikcizAutomationAction> {
+        require(DikcizWidgetAddress.parse(sourceWidgetAddress) != null) {
             MESSAGE_INVALID_WIDGET_ADDRESS
         }
         require(actions.length() in MINIMUM_ACTION_COUNT..MAXIMUM_ACTION_COUNT) {
@@ -39,11 +38,11 @@ internal object DikcizAutomationActionDocument {
         }
     }
 
-    private fun requireScriptAppAction(action: JSONObject): DikcizAppActionType {
+    private fun requireDispatchAppAction(action: JSONObject): DikcizAppActionType {
         val value = requireString(action, FIELD_ACTION, MAXIMUM_APP_ACTION_CHARACTERS)
         val appAction = DikcizAppActionType.fromPersistedValue(value)
             ?: throw IllegalArgumentException(MESSAGE_INVALID_APP_ACTION)
-        if (appAction in SCRIPT_DENIED_APP_ACTIONS) {
+        if (appAction in DISPATCH_DENIED_APP_ACTIONS) {
             throw IllegalArgumentException(MESSAGE_PAGE_SCOPED_APP_ACTION)
         }
         return appAction
@@ -53,16 +52,16 @@ internal object DikcizAutomationActionDocument {
         action: JSONObject,
         sourceWidgetAddress: String,
         limits: DikcizLimits,
-    ): DikcizLuaAutomationAction {
+    ): DikcizAutomationAction {
         return when (requireString(action, FIELD_TYPE, MAXIMUM_ACTION_TYPE_CHARACTERS)) {
             ACTION_SELECT_PAGE -> {
                 requireExactKeys(action, SELECT_PAGE_KEYS)
-                DikcizLuaAutomationAction.SelectPage(requireIdentifier(action, FIELD_PAGE_ID, limits))
+                DikcizAutomationAction.SelectPage(requireIdentifier(action, FIELD_PAGE_ID, limits))
             }
 
             ACTION_PATCH_WIDGET -> {
                 requireExactKeys(action, PATCH_WIDGET_KEYS)
-                DikcizLuaAutomationAction.PatchWidget(
+                DikcizAutomationAction.PatchWidget(
                     widgetAddress = requireWidgetAddress(action, limits),
                     values = requireWidgetPatch(action, limits),
                 )
@@ -70,7 +69,7 @@ internal object DikcizAutomationActionDocument {
 
             ACTION_PATCH_STATE -> {
                 requireExactKeys(action, PATCH_STATE_KEYS)
-                DikcizLuaAutomationAction.PatchWidget(
+                DikcizAutomationAction.PatchWidget(
                     widgetAddress = sourceWidgetAddress,
                     values = JSONObject().put(FIELD_STATE, requireStatePatch(action, limits)),
                 )
@@ -78,7 +77,7 @@ internal object DikcizAutomationActionDocument {
 
             ACTION_PATCH_DOM -> {
                 requireExactKeys(action, PATCH_DOM_KEYS)
-                DikcizLuaAutomationAction.PatchDom(
+                DikcizAutomationAction.PatchDom(
                     widgetAddress = requireWidgetAddress(action, limits),
                     selector = requireString(action, FIELD_SELECTOR, MAXIMUM_DOM_SELECTOR_CHARACTERS),
                     values = requireDomPatch(action, limits),
@@ -87,20 +86,20 @@ internal object DikcizAutomationActionDocument {
 
             ACTION_LAUNCH_APP -> {
                 requireExactKeys(action, LAUNCH_APP_KEYS)
-                DikcizLuaAutomationAction.LaunchApp(requireString(action, FIELD_COMPONENT, limits.maxComponentCharacters))
+                DikcizAutomationAction.LaunchApp(requireString(action, FIELD_COMPONENT, limits.maxComponentCharacters))
             }
 
             ACTION_APP_ACTION -> {
                 requireExactKeys(action, APP_ACTION_KEYS)
-                DikcizLuaAutomationAction.AppAction(
-                    action = requireScriptAppAction(action),
+                DikcizAutomationAction.AppAction(
+                    action = requireDispatchAppAction(action),
                     component = requireString(action, FIELD_COMPONENT, limits.maxComponentCharacters),
                 )
             }
 
             ACTION_POST_NOTIFICATION -> {
                 requireExactKeys(action, POST_NOTIFICATION_KEYS)
-                DikcizLuaAutomationAction.PostNotification(
+                DikcizAutomationAction.PostNotification(
                     title = requireString(action, FIELD_TITLE, limits.maxTitleCharacters),
                     text = requireString(action, FIELD_TEXT, limits.maxTextCharacters),
                 )
@@ -112,7 +111,7 @@ internal object DikcizAutomationActionDocument {
                 val intentType = DikcizAutomationIntentType.fromPersistedValue(
                     requireString(action, FIELD_INTENT_TYPE, MAXIMUM_INTENT_TYPE_CHARACTERS),
                 ) ?: throw IllegalArgumentException(MESSAGE_INVALID_ACTION)
-                DikcizLuaAutomationAction.ExplicitIntent(
+                DikcizAutomationAction.ExplicitIntent(
                     intentType = intentType,
                     component = requireString(action, FIELD_COMPONENT, limits.maxComponentCharacters),
                     action = optionalString(action, FIELD_ACTION, MAXIMUM_INTENT_ACTION_CHARACTERS),
@@ -121,7 +120,7 @@ internal object DikcizAutomationActionDocument {
 
             ACTION_EMIT_EVENT -> {
                 requireAllowedKeys(action, EMIT_EVENT_KEYS, EMIT_EVENT_REQUIRED_KEYS)
-                DikcizLuaAutomationAction.EmitEvent(
+                DikcizAutomationAction.EmitEvent(
                     eventName = requireCustomEventName(action),
                     payload = requireEventPayload(action, limits),
                     coalescingKey = optionalIdentifier(action, FIELD_COALESCING_KEY, limits),
@@ -138,13 +137,13 @@ internal object DikcizAutomationActionDocument {
                     MAXIMUM_NOTIFICATION_ACTION_TOKEN_CHARACTERS,
                 )
                 require(NOTIFICATION_ACTION_TOKEN_PATTERN.matches(actionToken)) { MESSAGE_INVALID_ACTION }
-                DikcizLuaAutomationAction.NotificationControl(actionToken)
+                DikcizAutomationAction.NotificationControl(actionToken)
             }
 
 
             ACTION_SWITCH_PROFILE -> {
                 requireExactKeys(action, SWITCH_PROFILE_KEYS)
-                DikcizLuaAutomationAction.SwitchProfile(
+                DikcizAutomationAction.SwitchProfile(
                     requireIdentifier(action, FIELD_PROFILE_ID, limits),
                 )
             }
@@ -156,7 +155,7 @@ internal object DikcizAutomationActionDocument {
                     ACCESSIBILITY_ACTION_KEYS,
                     ACCESSIBILITY_ACTION_REQUIRED_KEYS,
                 )
-                DikcizLuaAutomationAction.AccessibilityAction(
+                DikcizAutomationAction.AccessibilityAction(
                     snapshotID = requireString(
                         action,
                         FIELD_SNAPSHOT_ID,
@@ -190,7 +189,7 @@ internal object DikcizAutomationActionDocument {
                     FIELD_SNAPSHOT_ID,
                     MAXIMUM_ACCESSIBILITY_SNAPSHOT_ID_CHARACTERS,
                 )
-                DikcizLuaAutomationAction.AccessibilityGesture(
+                DikcizAutomationAction.AccessibilityGesture(
                     DikcizAccessibilityGesture.fromFields(
                         snapshotID,
                         gestureKind,
@@ -207,7 +206,7 @@ internal object DikcizAutomationActionDocument {
                 val globalAction = DikcizAccessibilityGlobalAction.fromPersistedValue(
                     requireString(action, FIELD_ACTION, MAXIMUM_ACCESSIBILITY_ACTION_CHARACTERS),
                 ) ?: throw IllegalArgumentException(MESSAGE_INVALID_ACTION)
-                DikcizLuaAutomationAction.AccessibilityGlobalAction(globalAction)
+                DikcizAutomationAction.AccessibilityGlobalAction(globalAction)
             }
 
             else -> throw IllegalArgumentException(MESSAGE_INVALID_ACTION)
@@ -262,7 +261,7 @@ internal object DikcizAutomationActionDocument {
             FIELD_WIDGET_ADDRESS,
             limits.maxIdentifierCharacters + MAXIMUM_WIDGET_ADDRESS_OVERHEAD_CHARACTERS,
         )
-        require(DikcizScriptWidgetAddress.parse(address) != null) { MESSAGE_INVALID_WIDGET_ADDRESS }
+        require(DikcizWidgetAddress.parse(address) != null) { MESSAGE_INVALID_WIDGET_ADDRESS }
         return address
     }
 
@@ -507,8 +506,8 @@ internal object DikcizAutomationActionDocument {
     private const val MAXIMUM_APP_ACTION_CHARACTERS = 32
     private const val MESSAGE_INVALID_APP_ACTION = "app action is unsupported"
     private const val MESSAGE_PAGE_SCOPED_APP_ACTION =
-        "addShortcut needs a selected page and is not available to a script action"
-    private val SCRIPT_DENIED_APP_ACTIONS = setOf(DikcizAppActionType.AddShortcut)
+        "addShortcut needs a selected page and is not available to a dispatched action"
+    private val DISPATCH_DENIED_APP_ACTIONS = setOf(DikcizAppActionType.AddShortcut)
     private const val MAXIMUM_INTENT_ACTION_CHARACTERS = 256
     private const val MAXIMUM_INTENT_TYPE_CHARACTERS = 16
     private const val MAXIMUM_NOTIFICATION_ACTION_TOKEN_CHARACTERS = 36

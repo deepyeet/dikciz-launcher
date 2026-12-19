@@ -52,18 +52,6 @@ internal class HomeConfigStore(
             DikcizCrashHandler.install(logDirectory, File(context.filesDir, "logs"))
         }
     }
-    val scriptDirectory: File = File(
-        sharedStorageRoot(),
-        "$configurationDirectoryName/$SCRIPTS_DIRECTORY_NAME",
-    )
-    val scriptImportDirectory: File = File(scriptDirectory, SCRIPT_IMPORT_DIRECTORY_NAME)
-    val scriptExportDirectory: File = File(scriptDirectory, SCRIPT_EXPORT_DIRECTORY_NAME)
-    val automationDirectory: File = File(
-        sharedStorageRoot(),
-        "$configurationDirectoryName/$AUTOMATION_DIRECTORY_NAME",
-    )
-    val automationPolicyDirectory: File = File(automationDirectory, AUTOMATION_POLICIES_DIRECTORY_NAME)
-    val automationScriptDirectory: File = File(automationDirectory, AUTOMATION_SCRIPTS_DIRECTORY_NAME)
     val themeDirectory: File = File(
         sharedStorageRoot(),
         "$configurationDirectoryName/$THEMES_DIRECTORY_NAME",
@@ -111,10 +99,6 @@ internal class HomeConfigStore(
         ensureConfigurationDirectory()
         ensurePublicDirectory(pagesDirectory, "pages")
         ensurePublicDirectory(fontDirectory, "fonts")
-        ensurePublicDirectory(scriptDirectory, SCRIPTS_DIRECTORY_NAME)
-        ensurePublicDirectory(automationDirectory, AUTOMATION_DIRECTORY_NAME)
-        ensurePublicDirectory(automationPolicyDirectory, AUTOMATION_POLICIES_DIRECTORY_NAME)
-        ensurePublicDirectory(automationScriptDirectory, AUTOMATION_SCRIPTS_DIRECTORY_NAME)
         ensurePublicDirectory(themeDirectory, "themes")
         ensurePublicDirectory(widgetLibraryDirectory, WIDGET_LIBRARY_DIRECTORY_NAME)
         ensureWallpaperDirectory()
@@ -322,14 +306,6 @@ internal class HomeConfigStore(
             profiles = bundledConfiguration.profiles,
             categories = bundledConfiguration.categories,
             pages = bundledConfiguration.pages,
-            scripts = resetScripts(
-                currentScripts = currentConfiguration.scripts,
-                bundledScripts = bundledConfiguration.scripts,
-            ),
-            automation = resetAutomation(
-                currentAutomation = currentConfiguration.automation,
-                bundledAutomation = bundledConfiguration.automation,
-            ),
         ) ?: bundledConfiguration
         save(configuration, undo, knownBefore = currentConfiguration)
         htmlWidgetLibrary.installBundledPackages()
@@ -354,34 +330,7 @@ internal class HomeConfigStore(
         return htmlWidgetLibrary.savePackage(widget, packageID)
     }
 
-    private fun resetScripts(
-        currentScripts: List<DikcizLuaScript>,
-        bundledScripts: List<DikcizLuaScript>,
-    ): List<DikcizLuaScript> {
-        return bundledScripts + currentScripts.filter { currentScript ->
-            bundledScripts.none { bundledScript ->
-                bundledScript.id.equals(currentScript.id, ignoreCase = true)
-            }
-        }
-    }
 
-    private fun resetAutomation(
-        currentAutomation: DikcizAutomationConfiguration,
-        bundledAutomation: DikcizAutomationConfiguration,
-    ): DikcizAutomationConfiguration {
-        return bundledAutomation.copy(
-            policies = bundledAutomation.policies + currentAutomation.policies.filter { currentPolicy ->
-                bundledAutomation.policies.none { bundledPolicy ->
-                    bundledPolicy.id.equals(currentPolicy.id, ignoreCase = true)
-                }
-            },
-            scripts = bundledAutomation.scripts + currentAutomation.scripts.filter { currentSubscription ->
-                bundledAutomation.scripts.none { bundledSubscription ->
-                    bundledSubscription.scriptID.equals(currentSubscription.scriptID, ignoreCase = true)
-                }
-            },
-        )
-    }
 
     /**
      * The one structural-mutation choke point. [undo] is required with
@@ -704,7 +653,7 @@ internal class HomeConfigStore(
 
     /**
      * A selection changes only the root manifest, so it must not rewrite every public
-     * page, widget, script, and automation document before the destination renders.
+     * page and widget documents before the destination renders.
      */
     fun saveSelectedPage(configuration: HomeConfiguration) = withConfigurationLock {
         val latest = loadOrCreate()
@@ -735,39 +684,7 @@ internal class HomeConfigStore(
         writeStarterIdentity(recorded.digest, isPristine = false)
     }
 
-    fun readLuaScriptRunStatus(
-        scriptID: String,
-        limits: DikcizLimits,
-    ): DikcizLuaScriptRunStatus {
-        return try {
-            requireSharedStorageAccess()
-            validateIdentifier(scriptID, limits, "script id")
-            val file = scriptRunStatusFile(scriptID)
-            if (!file.isFile || file.length() > MAXIMUM_SCRIPT_RUN_STATUS_BYTES) {
-                return DikcizLuaScriptRunStatus.NotRun
-            }
-            parseLuaScriptRunStatus(
-                readJsonDocument(file, "$SCRIPTS_DIRECTORY_NAME/$scriptID/$SCRIPT_RUN_STATUS_FILE_NAME"),
-                limits,
-            )
-        } catch (_: HomeConfigException) {
-            DikcizLuaScriptRunStatus.NotRun
-        }
-    }
 
-    fun writeLuaScriptRunStatus(
-        scriptID: String,
-        status: DikcizLuaScriptRunStatus,
-        limits: DikcizLimits,
-    ) {
-        requireSharedStorageAccess()
-        validateIdentifier(scriptID, limits, "script id")
-        validateLuaScriptRunStatus(status, limits)
-        writeAtomicFileIfChanged(
-            scriptRunStatusFile(scriptID),
-            status.toJson().toString(JSON_INDENTATION_SPACES),
-        )
-    }
 
     fun readLoggingConfiguration(): DikcizLoggingConfiguration {
         requireSharedStorageAccess()
@@ -835,236 +752,22 @@ internal class HomeConfigStore(
         return configuration
     }
 
-    fun availableLuaScriptArchives(): List<File> {
-        requireSharedStorageAccess()
-        ensurePublicDirectory(scriptImportDirectory, SCRIPT_IMPORT_DIRECTORY_NAME)
-        return scriptImportDirectory.listFiles()
-            ?.filter(::isLuaScriptArchiveFile)
-            ?.sortedBy { file -> file.name.lowercase(Locale.ROOT) }
-            .orEmpty()
-    }
 
-    fun exportLuaScriptArchive(
-        script: DikcizLuaScript,
-        limits: DikcizLimits,
-    ): File {
-        requireSharedStorageAccess()
-        validateScripts(listOf(script), limits)
-        ensurePublicDirectory(scriptExportDirectory, SCRIPT_EXPORT_DIRECTORY_NAME)
-        val target = nextScriptArchiveFile(script.id)
-        val atomicFile = AtomicFile(target)
-        val output = try {
-            atomicFile.startWrite()
-        } catch (exception: Exception) {
-            throw HomeConfigException("could not create script archive", exception)
-        }
-        try {
-            ZipOutputStream(output).apply {
-                writeScriptArchiveEntry(
-                    SCRIPT_ARCHIVE_MANIFEST_FILE_NAME,
-                    JSONObject()
-                        .put(SCRIPT_ARCHIVE_VERSION_KEY, CURRENT_SCRIPT_ARCHIVE_VERSION)
-                        .put(SCRIPT_ID_KEY, script.id)
-                        .put(SCRIPT_ARCHIVE_KIND_KEY, if (script.language == DikcizScriptLanguage.Lua) SCRIPT_ARCHIVE_KIND else JAVASCRIPT_ARCHIVE_KIND)
-                        .toString(JSON_INDENTATION_SPACES),
-                )
-                writeScriptArchiveEntry(
-                    SCRIPT_METADATA_FILE_NAME,
-                    script.toMetadataJson().toString(JSON_INDENTATION_SPACES),
-                )
-                writeScriptArchiveEntry(script.language.sourceFileName, script.source)
-                writeScriptArchiveEntry(
-                    SCRIPT_STATE_FILE_NAME,
-                    script.serializedState,
-                )
-                finish()
-            }
-            atomicFile.finishWrite(output)
-        } catch (exception: Exception) {
-            atomicFile.failWrite(output)
-            throw HomeConfigException("could not export script archive", exception)
-        }
-        return target
-    }
 
-    fun readLuaScriptArchive(
-        archive: File,
-        limits: DikcizLimits,
-    ): DikcizLuaScript {
-        requireSharedStorageAccess()
-        requireScriptArchiveImportFile(archive)
-        if (archive.length() > MAXIMUM_SCRIPT_ARCHIVE_BYTES) {
-            throw HomeConfigException("script archive exceeds the size limit")
-        }
-        val entries = readLuaScriptArchiveEntries(archive)
-        val manifest = parseScriptArchiveJson(
-            entries.getValue(SCRIPT_ARCHIVE_MANIFEST_FILE_NAME),
-            SCRIPT_ARCHIVE_MANIFEST_FILE_NAME,
-        )
-        manifest.requireOnlyKeys(SCRIPT_ARCHIVE_MANIFEST_KEYS, SCRIPT_ARCHIVE_MANIFEST_FILE_NAME)
-        if (
-            manifest.requireInt(SCRIPT_ARCHIVE_VERSION_KEY, SCRIPT_ARCHIVE_MANIFEST_FILE_NAME) !=
-            CURRENT_SCRIPT_ARCHIVE_VERSION
-        ) {
-            throw HomeConfigException("script archive version is unsupported")
-        }
-        if (
-            manifest.requireString(
-                SCRIPT_ARCHIVE_KIND_KEY,
-                SCRIPT_ARCHIVE_MANIFEST_FILE_NAME,
-                MAXIMUM_SCRIPT_ARCHIVE_KIND_LENGTH,
-            ) !in setOf(SCRIPT_ARCHIVE_KIND, JAVASCRIPT_ARCHIVE_KIND)
-        ) {
-            throw HomeConfigException("script archive kind is unsupported")
-        }
-        val manifestScriptID = manifest.requireIdentifier(
-            SCRIPT_ID_KEY,
-            SCRIPT_ARCHIVE_MANIFEST_FILE_NAME,
-            limits,
-        )
-        val metadata = parseScriptArchiveJson(
-            entries.getValue(SCRIPT_METADATA_FILE_NAME),
-            SCRIPT_METADATA_FILE_NAME,
-        )
-        metadata.requireOnlyKeys(SCRIPT_METADATA_KEYS, SCRIPT_METADATA_FILE_NAME)
-        if (metadata.requireIdentifier(ID_KEY, SCRIPT_METADATA_FILE_NAME, limits) != manifestScriptID) {
-            throw HomeConfigException("script archive identifiers do not match")
-        }
-        val expectedKind = if (metadata.requireScriptLanguage(SCRIPT_METADATA_FILE_NAME) == DikcizScriptLanguage.Lua) {
-            SCRIPT_ARCHIVE_KIND
-        } else JAVASCRIPT_ARCHIVE_KIND
-        if (manifest.getString(SCRIPT_ARCHIVE_KIND_KEY) != expectedKind) {
-            throw HomeConfigException("script archive kind does not match language")
-        }
-        return JSONObject(metadata.toString())
-            .put(SCRIPT_SOURCE_KEY, String(entries[metadata.requireScriptLanguage(SCRIPT_METADATA_FILE_NAME).sourceFileName]
-                ?: throw HomeConfigException("script archive source does not match language"), StandardCharsets.UTF_8))
-            .put(
-                STATE_KEY,
-                parseScriptArchiveJson(
-                    entries.getValue(SCRIPT_STATE_FILE_NAME),
-                    SCRIPT_STATE_FILE_NAME,
-                ),
-            )
-            .parseScript(SCRIPT_ARCHIVE_MANIFEST_FILE_NAME, limits)
-    }
 
-    private fun requireScriptArchiveImportFile(archive: File) {
-        val importDirectory = canonicalScriptArchiveFile(scriptImportDirectory)
-        val archiveParentDirectory = archive.parentFile?.let(::canonicalScriptArchiveFile)
-        if (
-            archiveParentDirectory != importDirectory ||
-            !isLuaScriptArchiveFile(archive)
-        ) {
-            throw HomeConfigException("script archive must be in the public imports directory")
-        }
-    }
 
-    private fun canonicalScriptArchiveFile(file: File): File {
-        return try {
-            file.canonicalFile
-        } catch (exception: Exception) {
-            throw HomeConfigException("script archive path could not be resolved", exception)
-        }
-    }
 
-    private fun isLuaScriptArchiveFile(file: File): Boolean {
-        return file.isFile &&
-            file.name.length <= MAXIMUM_SCRIPT_ARCHIVE_FILE_NAME_CHARACTERS &&
-            SCRIPT_ARCHIVE_FILE_NAME_PATTERN.matches(file.name)
-    }
 
-    private fun readLuaScriptArchiveEntries(archive: File): Map<String, ByteArray> {
-        return try {
-            val entries = mutableMapOf<String, ByteArray>()
-            ZipInputStream(archive.inputStream()).use { input ->
-                while (true) {
-                    val entry = input.nextEntry ?: break
-                    if (entry.isDirectory || entry.name !in SCRIPT_ARCHIVE_ENTRY_NAMES + JAVASCRIPT_SOURCE_FILE_NAME) {
-                        throw HomeConfigException("script archive has an invalid entry")
-                    }
-                    if (entries.containsKey(entry.name)) {
-                        throw HomeConfigException("script archive has a duplicate entry")
-                    }
-                    entries[entry.name] = readScriptArchiveEntry(input, entry)
-                    input.closeEntry()
-                }
-            }
-            if (entries.keys != SCRIPT_ARCHIVE_ENTRY_NAMES && entries.keys != (SCRIPT_ARCHIVE_ENTRY_NAMES - SCRIPT_SOURCE_FILE_NAME + JAVASCRIPT_SOURCE_FILE_NAME)) {
-                throw HomeConfigException("script archive is incomplete")
-            }
-            entries
-        } catch (exception: HomeConfigException) {
-            throw exception
-        } catch (exception: Exception) {
-            throw HomeConfigException("script archive could not be read", exception)
-        }
-    }
 
-    private fun readScriptArchiveEntry(
-        input: ZipInputStream,
-        entry: ZipEntry,
-    ): ByteArray {
-        val maximumBytes = maximumScriptArchiveEntryBytes(entry.name)
-        val output = ByteArrayOutputStream(maximumBytes)
-        val buffer = ByteArray(SCRIPT_ARCHIVE_READ_BUFFER_BYTES)
-        while (true) {
-            val bytesRead = input.read(buffer)
-            if (bytesRead == END_OF_STREAM) {
-                return output.toByteArray()
-            }
-            if (output.size() + bytesRead > maximumBytes) {
-                throw HomeConfigException("script archive entry exceeds the size limit")
-            }
-            output.write(buffer, 0, bytesRead)
-        }
-    }
 
-    private fun maximumScriptArchiveEntryBytes(entryName: String): Int {
-        return when (entryName) {
-            SCRIPT_ARCHIVE_MANIFEST_FILE_NAME -> MAXIMUM_SCRIPT_ARCHIVE_MANIFEST_BYTES
-            SCRIPT_METADATA_FILE_NAME -> MAXIMUM_SCRIPT_ARCHIVE_METADATA_BYTES
-            SCRIPT_SOURCE_FILE_NAME, JAVASCRIPT_SOURCE_FILE_NAME -> MAXIMUM_LUA_SCRIPT_SOURCE_BYTES.toInt()
-            SCRIPT_STATE_FILE_NAME -> MAXIMUM_SCRIPT_STATE_BYTES
-            else -> throw HomeConfigException("script archive has an invalid entry")
-        }
-    }
 
-    private fun parseScriptArchiveJson(bytes: ByteArray, context: String): JSONObject {
-        return try {
-            JSONObject(String(bytes, StandardCharsets.UTF_8))
-        } catch (exception: JSONException) {
-            throw HomeConfigException("$context is not valid JSON", exception)
-        }
-    }
 
-    private fun nextScriptArchiveFile(scriptID: String): File {
-        repeat(MAXIMUM_SCRIPT_ARCHIVE_NAME_ATTEMPTS) { index ->
-            val file = File(
-                scriptExportDirectory,
-                "$scriptID-${index + FIRST_SCRIPT_ARCHIVE_INDEX}$SCRIPT_ARCHIVE_FILE_EXTENSION",
-            )
-            if (!file.exists()) {
-                return file
-            }
-        }
-        throw HomeConfigException("could not allocate a script archive name")
-    }
 
-    private fun ZipOutputStream.writeScriptArchiveEntry(name: String, content: String) {
-        putNextEntry(ZipEntry(name))
-        write(content.toByteArray(StandardCharsets.UTF_8))
-        closeEntry()
-    }
 
     fun configurationWatchDirectories(configuration: HomeConfiguration): List<File> {
         return buildList {
             add(configurationFile.parentFile ?: return@buildList)
             add(pagesDirectory)
-            add(scriptDirectory)
-            add(automationDirectory)
-            add(automationPolicyDirectory)
-            add(automationScriptDirectory)
             add(themeDirectory)
             add(wallpaperDirectory)
             add(fontDirectory)
@@ -1076,7 +779,6 @@ internal class HomeConfigStore(
                     addAll(htmlWidgetStates.watchDirectories(page.id, widget.id))
                 }
             }
-            configuration.scripts.forEach { script -> add(scriptDirectory(script.id)) }
         }.distinctBy(File::getAbsolutePath)
     }
 
@@ -1188,77 +890,18 @@ internal class HomeConfigStore(
             val pageID = pageReferences.requireIdentifierAt(index, "$PAGES_KEY[$index]", limits)
             expandedPages.put(loadExpandedPage(pageID, limits))
         }
-        val scriptReferences = root.optJSONArray(SCRIPTS_NAMESPACE_KEY) ?: JSONArray()
-        val expandedScripts = JSONArray()
-        repeat(scriptReferences.length()) { index ->
-            val scriptID = scriptReferences.requireIdentifierAt(index, "$SCRIPTS_NAMESPACE_KEY[$index]", limits)
-            expandedScripts.put(loadExpandedScript(scriptID, limits))
-        }
-        val automation = root.optJSONObject(AUTOMATION_NAMESPACE_KEY) ?: JSONObject()
-        val expandedAutomation = loadExpandedAutomation(automation, limits)
         val expandedHome = JSONObject(home.toString()).put(PAGES_KEY, expandedPages)
         val expandedLauncher = JSONObject(launcher.toString()).put(HOME_NAMESPACE_KEY, expandedHome)
+        // Legacy `scripts`/`automation` sections (script runtime,
+        // removed 0.97.0) are ignored here and dropped on next save;
+        // the on-disk script/automation directories are left alone.
         val expandedRoot = JSONObject(root.toString())
             .put(LAUNCHER_NAMESPACE_KEY, expandedLauncher)
-            .put(SCRIPTS_NAMESPACE_KEY, expandedScripts)
-            .put(AUTOMATION_NAMESPACE_KEY, expandedAutomation)
         return parseConfiguration(expandedRoot.toString())
     }
 
-    private fun loadExpandedAutomation(root: JSONObject, limits: DikcizLimits): JSONObject {
-        if (root.length() == EMPTY_OBJECT_LENGTH) {
-            return JSONObject()
-        }
-        root.requireOnlyKeys(AUTOMATION_MANIFEST_KEYS, AUTOMATION_NAMESPACE_KEY)
-        val policyReferences = root.requireArray(AUTOMATION_POLICIES_KEY, AUTOMATION_NAMESPACE_KEY)
-        val scriptReferences = root.requireArray(AUTOMATION_SCRIPTS_KEY, AUTOMATION_NAMESPACE_KEY)
-        val policies = JSONArray()
-        repeat(policyReferences.length()) { index ->
-            val policyID = policyReferences.requireIdentifierAt(
-                index,
-                "$AUTOMATION_NAMESPACE_KEY.$AUTOMATION_POLICIES_KEY[$index]",
-                limits,
-            )
-            policies.put(loadExpandedAutomationPolicy(policyID, limits))
-        }
-        val scripts = JSONArray()
-        repeat(scriptReferences.length()) { index ->
-            val scriptID = scriptReferences.requireIdentifierAt(
-                index,
-                "$AUTOMATION_NAMESPACE_KEY.$AUTOMATION_SCRIPTS_KEY[$index]",
-                limits,
-            )
-            scripts.put(loadExpandedAutomationScript(scriptID, limits))
-        }
-        return JSONObject()
-            .put(AUTOMATION_API_VERSION_KEY, root.requireInt(AUTOMATION_API_VERSION_KEY, AUTOMATION_NAMESPACE_KEY))
-            .put(AUTOMATION_POLICIES_KEY, policies)
-            .put(AUTOMATION_SCRIPTS_KEY, scripts)
-    }
 
-    private fun loadExpandedAutomationPolicy(policyID: String, limits: DikcizLimits): JSONObject {
-        val policy = readJsonDocument(
-            File(automationPolicyDirectory, "$policyID.$JSON_FILE_EXTENSION"),
-            "$AUTOMATION_DIRECTORY_NAME/$AUTOMATION_POLICIES_DIRECTORY_NAME/$policyID.$JSON_FILE_EXTENSION",
-        )
-        policy.requireOnlyKeys(AUTOMATION_POLICY_KEYS, "automation policy $policyID")
-        if (policy.requireIdentifier(ID_KEY, "automation policy $policyID", limits) != policyID) {
-            throw HomeConfigException("automation policy reference $policyID does not match its id")
-        }
-        return policy
-    }
 
-    private fun loadExpandedAutomationScript(scriptID: String, limits: DikcizLimits): JSONObject {
-        val script = readJsonDocument(
-            File(automationScriptDirectory, "$scriptID.$JSON_FILE_EXTENSION"),
-            "$AUTOMATION_DIRECTORY_NAME/$AUTOMATION_SCRIPTS_DIRECTORY_NAME/$scriptID.$JSON_FILE_EXTENSION",
-        )
-        script.requireOnlyKeys(AUTOMATION_SCRIPT_KEYS, "automation script $scriptID")
-        if (script.requireIdentifier(SCRIPT_ID_KEY, "automation script $scriptID", limits) != scriptID) {
-            throw HomeConfigException("automation script reference $scriptID does not match its scriptId")
-        }
-        return script
-    }
 
     private fun loadExpandedPage(pageID: String, limits: DikcizLimits): JSONObject {
         val pageFile = File(pageDirectory(pageID), PAGE_FILE_NAME)
@@ -1310,132 +953,11 @@ internal class HomeConfigStore(
         }
     }
 
-    private fun loadExpandedScript(scriptID: String, limits: DikcizLimits): JSONObject {
-        val metadata = readJsonDocument(
-            File(scriptDirectory(scriptID), SCRIPT_METADATA_FILE_NAME),
-            "$SCRIPTS_DIRECTORY_NAME/$scriptID/$SCRIPT_METADATA_FILE_NAME",
-        )
-        metadata.requireOnlyKeys(SCRIPT_METADATA_KEYS, SCRIPT_METADATA_FILE_NAME)
-        val persistedScriptID = metadata.requireIdentifier(ID_KEY, SCRIPT_METADATA_FILE_NAME, limits)
-        if (persistedScriptID != scriptID) {
-            throw HomeConfigException("script reference $scriptID does not match script id $persistedScriptID")
-        }
-        val sourceFileName = metadata.requireScriptLanguage(SCRIPT_METADATA_FILE_NAME).sourceFileName
-        val sourceFile = File(scriptDirectory(scriptID), sourceFileName)
-        if (!sourceFile.isFile) {
-            throw HomeConfigException("$SCRIPTS_DIRECTORY_NAME/$scriptID/$sourceFileName is missing")
-        }
-        if (sourceFile.length() > maximumScriptSourceBytes(limits)) {
-            throw HomeConfigException("script $scriptID exceeds the source size limit")
-        }
-        val source = try {
-            sourceFile.readText(StandardCharsets.UTF_8)
-        } catch (exception: Exception) {
-            throw HomeConfigException("script $scriptID source could not be read", exception)
-        }
-        val state = loadExpandedScriptState(scriptID, metadata.has(API_VERSION_KEY), limits)
-        return JSONObject(metadata.toString()).apply {
-            if (!has(API_VERSION_KEY)) {
-                put(API_VERSION_KEY, DikcizLuaScriptApi.CURRENT_VERSION)
-            }
-            put(SCRIPT_SOURCE_KEY, source)
-            put(STATE_KEY, state)
-        }
-    }
 
-    private fun loadExpandedScriptState(
-        scriptID: String,
-        requiresStateFile: Boolean,
-        limits: DikcizLimits,
-    ): JSONObject {
-        val file = File(scriptDirectory(scriptID), SCRIPT_STATE_FILE_NAME)
-        if (!file.exists() && !requiresStateFile) {
-            return JSONObject()
-        }
-        if (!file.isFile) {
-            throw HomeConfigException("$SCRIPTS_DIRECTORY_NAME/$scriptID/$SCRIPT_STATE_FILE_NAME is missing")
-        }
-        if (file.length() > MAXIMUM_SCRIPT_STATE_BYTES) {
-            throw HomeConfigException("script $scriptID state exceeds the byte limit")
-        }
-        return readJsonDocument(
-            file,
-            "$SCRIPTS_DIRECTORY_NAME/$scriptID/$SCRIPT_STATE_FILE_NAME",
-        ).also { state ->
-            validateScriptState(state, "script $scriptID state", limits)
-        }
-    }
 
-    private fun parseLuaScriptRunStatus(
-        value: JSONObject,
-        limits: DikcizLimits,
-    ): DikcizLuaScriptRunStatus {
-        value.requireOnlyKeys(SCRIPT_RUN_STATUS_KEYS, SCRIPT_RUN_STATUS_FILE_NAME)
-        val outcome = DikcizLuaScriptRunOutcome.fromPersistedValue(
-            value.requireString(
-                SCRIPT_RUN_OUTCOME_KEY,
-                SCRIPT_RUN_STATUS_FILE_NAME,
-                MAXIMUM_SCRIPT_RUN_OUTCOME_CHARACTERS,
-            ),
-        ) ?: throw HomeConfigException("$SCRIPT_RUN_STATUS_FILE_NAME has an unknown outcome")
-        val lastRunAt = if (value.isNull(SCRIPT_RUN_LAST_RUN_AT_KEY)) {
-            null
-        } else {
-            value.requireString(
-                SCRIPT_RUN_LAST_RUN_AT_KEY,
-                SCRIPT_RUN_STATUS_FILE_NAME,
-                MAXIMUM_SCRIPT_RUN_TIMESTAMP_CHARACTERS,
-            )
-        }
-        val status = value.requireString(
-            SCRIPT_RUN_STATUS_KEY,
-            SCRIPT_RUN_STATUS_FILE_NAME,
-            limits.maxTitleCharacters,
-        )
-        val result = DikcizLuaScriptRunStatus(lastRunAt, outcome, status)
-        validateLuaScriptRunStatus(result, limits)
-        return result
-    }
 
-    private fun validateLuaScriptRunStatus(
-        status: DikcizLuaScriptRunStatus,
-        limits: DikcizLimits,
-    ) {
-        status.lastRunAt?.let { value ->
-            if (value.isBlank() || value.length > MAXIMUM_SCRIPT_RUN_TIMESTAMP_CHARACTERS) {
-                throw HomeConfigException("$SCRIPT_RUN_STATUS_FILE_NAME has an invalid timestamp")
-            }
-        }
-        validateTitle(status.status, limits, "script run status")
-    }
 
     private fun writeConfigurationTree(configuration: HomeConfiguration) {
-        configuration.automation.policies.forEach { policy ->
-            writeAtomicFileIfChanged(
-                File(automationPolicyDirectory, "${policy.id}.$JSON_FILE_EXTENSION"),
-                policy.toJson().toString(JSON_INDENTATION_SPACES),
-            )
-        }
-        configuration.automation.scripts.forEach { script ->
-            writeAtomicFileIfChanged(
-                File(automationScriptDirectory, "${script.scriptID}.$JSON_FILE_EXTENSION"),
-                script.toJson().toString(JSON_INDENTATION_SPACES),
-            )
-        }
-        configuration.scripts.forEach { script ->
-            writeAtomicFileIfChanged(
-                File(scriptDirectory(script.id), SCRIPT_METADATA_FILE_NAME),
-                script.toMetadataJson().toString(JSON_INDENTATION_SPACES),
-            )
-            writeAtomicFileIfChanged(
-                File(scriptDirectory(script.id), script.language.sourceFileName),
-                script.source,
-            )
-            writeAtomicFileIfChanged(
-                File(scriptDirectory(script.id), SCRIPT_STATE_FILE_NAME),
-                script.state.toString(JSON_INDENTATION_SPACES),
-            )
-        }
         configuration.pages.forEach { page ->
             page.widgets.forEach { widget ->
                 val document = widget.toJson()
@@ -1508,11 +1030,6 @@ internal class HomeConfigStore(
 
     private fun pageDirectory(pageID: String): File = File(pagesDirectory, pageID)
 
-    private fun scriptDirectory(scriptID: String): File = File(scriptDirectory, scriptID)
-
-    private fun scriptRunStatusFile(scriptID: String): File {
-        return File(scriptDirectory(scriptID), SCRIPT_RUN_STATUS_FILE_NAME)
-    }
 
     private fun widgetDirectory(pageID: String): File = File(pageDirectory(pageID), WIDGETS_DIRECTORY_NAME)
 
@@ -1592,8 +1109,6 @@ internal class HomeConfigStore(
                 PAGES_KEY,
                 "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY",
             ).parsePages(limits),
-            scripts = root.parseScripts(limits),
-            automation = root.parseAutomation(limits),
         )
         validateConfiguration(configuration)
         return configuration
@@ -1626,170 +1141,21 @@ internal class HomeConfigStore(
                 MINIMUM_LOG_MAXIMUM_TOTAL_BYTES,
                 HARD_MAXIMUM_LOG_MAXIMUM_TOTAL_BYTES,
             ),
-            notifyOnScriptError = logging.optionalBoolean(
-                LOG_NOTIFY_ON_SCRIPT_ERROR_KEY,
-                LOGGING_NAMESPACE_KEY,
-                DikcizLoggingConfiguration.DEFAULT_NOTIFY_ON_SCRIPT_ERROR,
-            ),
-            scriptErrorNotificationMinimumIntervalMilliseconds = logging.optionalBoundedInt(
-                LOG_SCRIPT_ERROR_NOTIFICATION_MINIMUM_INTERVAL_MILLISECONDS_KEY,
-                LOGGING_NAMESPACE_KEY,
-                MINIMUM_SCRIPT_ERROR_NOTIFICATION_INTERVAL_MILLISECONDS,
-                HARD_MAXIMUM_SCRIPT_ERROR_NOTIFICATION_INTERVAL_MILLISECONDS,
-                DikcizLoggingConfiguration.DEFAULT_SCRIPT_ERROR_NOTIFICATION_MINIMUM_INTERVAL_MILLISECONDS,
-            ),
         )
     }
 
-    private fun JSONObject.parseAutomation(limits: DikcizLimits): DikcizAutomationConfiguration {
-        if (!has(AUTOMATION_NAMESPACE_KEY)) {
-            return DikcizAutomationConfiguration()
-        }
-        val automation = requireObject(AUTOMATION_NAMESPACE_KEY, CONFIGURATION_FILE_NAME)
-        if (automation.length() == EMPTY_OBJECT_LENGTH) {
-            return DikcizAutomationConfiguration()
-        }
-        automation.requireOnlyKeys(AUTOMATION_KEYS, AUTOMATION_NAMESPACE_KEY)
-        val apiVersion = automation.requireBoundedInt(
-            AUTOMATION_API_VERSION_KEY,
-            AUTOMATION_NAMESPACE_KEY,
-            DikcizAutomationApi.CURRENT_VERSION,
-            DikcizAutomationApi.CURRENT_VERSION,
-        )
-        val policies = automation.requireArray(
-            AUTOMATION_POLICIES_KEY,
-            AUTOMATION_NAMESPACE_KEY,
-        ).parseAutomationPolicies(limits)
-        val scripts = automation.requireArray(
-            AUTOMATION_SCRIPTS_KEY,
-            AUTOMATION_NAMESPACE_KEY,
-        ).parseAutomationScripts(limits)
-        return DikcizAutomationConfiguration(apiVersion, policies, scripts)
-    }
 
-    private fun JSONArray.parseAutomationPolicies(limits: DikcizLimits): List<DikcizAutomationPolicy> {
-        if (length() > MAXIMUM_AUTOMATION_POLICIES) {
-            throw HomeConfigException("$AUTOMATION_NAMESPACE_KEY has too many policies")
-        }
-        return List(length()) { index ->
-            val context = "$AUTOMATION_NAMESPACE_KEY.$AUTOMATION_POLICIES_KEY[$index]"
-            getJSONObjectAt(index, context).parseAutomationPolicy(context, limits)
-        }
-    }
 
-    private fun JSONObject.parseAutomationPolicy(
-        context: String,
-        limits: DikcizLimits,
-    ): DikcizAutomationPolicy {
-        requireOnlyKeys(AUTOMATION_POLICY_KEYS, context)
-        val actions = requireAutomationActions(context)
-        return DikcizAutomationPolicy(
-            id = requireIdentifier(ID_KEY, context, limits),
-            title = requireTitle(TITLE_KEY, context, limits),
-            enabled = requireBoolean(ENABLED_KEY, context),
-            capabilities = requireAutomationCapabilities(context),
-            actions = actions,
-            notificationActionPackages = optionalAutomationNotificationActionPackages(context),
-        )
-    }
 
-    private fun JSONObject.requireAutomationCapabilities(
-        context: String,
-    ): Set<DikcizAutomationCapability> {
-        val values = requireArray(AUTOMATION_CAPABILITIES_KEY, context)
-        if (values.length() > DikcizAutomationCapability.entries.size + MAXIMUM_LEGACY_GRANT_VALUES) {
-            throw HomeConfigException("$context.$AUTOMATION_CAPABILITIES_KEY has too many values")
-        }
-        return buildSet {
-            repeat(values.length()) { index ->
-                val value = values.getStringAt(
-                    index,
-                    "$context.$AUTOMATION_CAPABILITIES_KEY[$index]",
-                    MAXIMUM_AUTOMATION_VALUE_CHARACTERS,
-                )
-                // Removed/unknown grants are inert: drop and warn,
-                // never fail the whole configuration (0.53 cleanup).
-                val capability = DikcizAutomationCapability.fromPersistedValue(value)
-                if (capability == null) {
-                    DikcizLogger("config", logDirectory).warn(
-                        "legacy_grant_dropped",
-                        mapOf("kind" to "capability", "value" to value),
-                    )
-                    return@repeat
-                }
-                if (!add(capability)) {
-                    throw HomeConfigException("$context has a duplicate automation capability")
-                }
-            }
-        }
-    }
 
-    private fun JSONObject.requireAutomationActions(
-        context: String,
-    ): Set<DikcizAutomationActionCapability> {
-        val values = requireArray(AUTOMATION_ACTIONS_KEY, context)
-        if (values.length() > DikcizAutomationActionCapability.entries.size + MAXIMUM_LEGACY_GRANT_VALUES) {
-            throw HomeConfigException("$context.$AUTOMATION_ACTIONS_KEY has too many values")
-        }
-        return buildSet {
-            repeat(values.length()) { index ->
-                val value = values.getStringAt(
-                    index,
-                    "$context.$AUTOMATION_ACTIONS_KEY[$index]",
-                    MAXIMUM_AUTOMATION_VALUE_CHARACTERS,
-                )
-                val action = DikcizAutomationActionCapability.fromPersistedValue(value)
-                if (action == null) {
-                    DikcizLogger("config", logDirectory).warn(
-                        "legacy_grant_dropped",
-                        mapOf("kind" to "action", "value" to value),
-                    )
-                    return@repeat
-                }
-                if (!add(action)) {
-                    throw HomeConfigException("$context has a duplicate automation action")
-                }
-            }
-        }
-    }
 
-    private fun JSONArray.parseAutomationScripts(limits: DikcizLimits): List<DikcizAutomationScript> {
-        if (length() > MAXIMUM_AUTOMATION_SCRIPTS) {
-            throw HomeConfigException("$AUTOMATION_NAMESPACE_KEY has too many script files")
-        }
-        return List(length()) { index ->
-            val context = "$AUTOMATION_NAMESPACE_KEY.$AUTOMATION_SCRIPTS_KEY[$index]"
-            getJSONObjectAt(index, context).parseAutomationScript(context, limits)
-        }
-    }
 
-    private fun JSONObject.parseAutomationScript(
-        context: String,
-        limits: DikcizLimits,
-    ): DikcizAutomationScript {
-        requireOnlyKeys(AUTOMATION_SCRIPT_KEYS, context)
-        val subscriptions = requireArray(AUTOMATION_SUBSCRIPTIONS_KEY, context)
-        if (subscriptions.length() > MAXIMUM_AUTOMATION_SUBSCRIPTIONS) {
-            throw HomeConfigException("$context has too many subscriptions")
-        }
-        return DikcizAutomationScript(
-            scriptID = requireIdentifier(SCRIPT_ID_KEY, context, limits),
-            policyID = requireIdentifier(AUTOMATION_POLICY_ID_KEY, context, limits),
-            enabled = requireBoolean(ENABLED_KEY, context),
-            subscriptions = List(subscriptions.length()) { index ->
-                subscriptions.getJSONObjectAt(index, "$context.$AUTOMATION_SUBSCRIPTIONS_KEY[$index]")
-                    .parseAutomationSubscription(
-                        "$context.$AUTOMATION_SUBSCRIPTIONS_KEY[$index]",
-                        limits,
-                    )
-            }.filterNotNull(),
-        )
-    }
 
     /**
-     * Returns null for a subscription to an event removed in 0.53
-     * (sensor/location/health/SMS/phone/media/clipboard/bluetooth/
-     * device-admin/context-mode): dropped with a warning so an old
+     * Returns null for a subscription to a removed event (0.53
+     * sensor/location/health/SMS/phone/media/clipboard/bluetooth/
+     * device-admin/context-mode; 0.97 manual/widgetChanged):
+     * dropped with a warning so an old
      * configuration still loads. Legacy option keys for those
      * events stay in [AUTOMATION_SUBSCRIPTION_KEYS] and are ignored.
      */
@@ -1854,14 +1220,6 @@ internal class HomeConfigStore(
     }
 
 
-    private fun JSONObject.optionalAutomationNotificationActionPackages(context: String): List<String> {
-        if (!has(AUTOMATION_NOTIFICATION_ACTION_PACKAGES_KEY)) {
-            return emptyList()
-        }
-        return requireArray(AUTOMATION_NOTIFICATION_ACTION_PACKAGES_KEY, context).parseAutomationPackageNames(
-            "$context.$AUTOMATION_NOTIFICATION_ACTION_PACKAGES_KEY",
-        )
-    }
 
     private fun JSONArray.parseAutomationPackageNames(context: String): List<String> {
         val packages = this
@@ -1907,148 +1265,72 @@ internal class HomeConfigStore(
         }
     }
 
-    private fun JSONObject.parseScripts(limits: DikcizLimits): List<DikcizLuaScript> {
-        if (!has(SCRIPTS_NAMESPACE_KEY)) {
-            return emptyList()
-        }
-        val legacyScripts = opt(SCRIPTS_NAMESPACE_KEY)
-        if (legacyScripts is JSONObject && legacyScripts.length() == EMPTY_OBJECT_LENGTH) {
-            return emptyList()
-        }
-        val scripts = requireArray(SCRIPTS_NAMESPACE_KEY, CONFIGURATION_FILE_NAME)
-        if (scripts.length() > MAXIMUM_SCRIPT_COUNT) {
-            throw HomeConfigException("$SCRIPTS_NAMESPACE_KEY has more than $MAXIMUM_SCRIPT_COUNT scripts")
-        }
-        return List(scripts.length()) { index ->
-            val context = "$SCRIPTS_NAMESPACE_KEY[$index]"
-            scripts.getJSONObjectAt(index, context).parseScript(context, limits)
-        }
-    }
 
-    private fun JSONObject.parseScript(
-        context: String,
-        limits: DikcizLimits,
-    ): DikcizLuaScript {
-        requireOnlyKeys(SCRIPT_KEYS, context)
-        val source = requireText(SCRIPT_SOURCE_KEY, context, limits)
-        validateScriptSource(source, context, limits)
-        if (source.isBlank()) {
-            throw HomeConfigException("$context.$SCRIPT_SOURCE_KEY must not be blank")
-        }
-        return DikcizLuaScript(
-            id = requireIdentifier(ID_KEY, context, limits),
-            title = requireTitle(TITLE_KEY, context, limits),
-            enabled = requireBoolean(ENABLED_KEY, context),
-            source = source,
-            apiVersion = requireScriptApiVersion(context),
-            state = parseScriptState(context, limits),
-            language = requireScriptLanguage(context),
-        )
-    }
 
-    private fun JSONObject.requireScriptLanguage(context: String): DikcizScriptLanguage {
-        if (!has(SCRIPT_LANGUAGE_KEY)) return DikcizScriptLanguage.Lua
-        val value = opt(SCRIPT_LANGUAGE_KEY)
-        return DikcizScriptLanguage.entries.firstOrNull { it.persistedValue == value }
-            ?: throw HomeConfigException("$context.$SCRIPT_LANGUAGE_KEY must be lua or javascript")
-    }
 
-    private fun JSONObject.requireScriptApiVersion(context: String): Int {
-        val apiVersion = requireBoundedInt(
-            API_VERSION_KEY,
-            context,
-            MINIMUM_LUA_API_VERSION,
-            DikcizLuaScriptApi.CURRENT_VERSION,
-        )
-        if (apiVersion != DikcizLuaScriptApi.CURRENT_VERSION) {
-            throw HomeConfigException("$context.$API_VERSION_KEY is unsupported")
-        }
-        return apiVersion
-    }
 
-    private fun JSONObject.parseScriptState(context: String, limits: DikcizLimits): JSONObject {
-        val state = requireObject(STATE_KEY, context)
-        validateScriptState(state, "$context.$STATE_KEY", limits)
-        return JSONObject(state.toString())
-    }
 
-    private fun validateScriptState(
+    private fun validateState(
         state: JSONObject,
         context: String,
         limits: DikcizLimits,
     ) {
-        if (state.toString().toByteArray(StandardCharsets.UTF_8).size > MAXIMUM_SCRIPT_STATE_BYTES) {
+        if (state.toString().toByteArray(StandardCharsets.UTF_8).size > MAXIMUM_STATE_BYTES) {
             throw HomeConfigException("$context exceeds the byte limit")
         }
-        validateScriptStateObject(state, context, limits, ROOT_SCRIPT_STATE_DEPTH)
+        validateStateObject(state, context, limits, ROOT_STATE_DEPTH)
     }
 
-    private fun maximumScriptSourceBytes(limits: DikcizLimits): Long {
-        return minOf(
-            limits.maxTextCharacters.toLong(),
-            MAXIMUM_LUA_SCRIPT_SOURCE_BYTES,
-        )
-    }
 
-    internal fun validateScriptSource(
-        source: String,
-        context: String,
-        limits: DikcizLimits,
-    ) {
-        validateText(source, limits)
-        if (source.toByteArray(StandardCharsets.UTF_8).size.toLong() > maximumScriptSourceBytes(limits)) {
-            throw HomeConfigException("$context.$SCRIPT_SOURCE_KEY exceeds the source size limit")
-        }
-    }
 
-    private fun validateScriptStateObject(
+    private fun validateStateObject(
         value: JSONObject,
         context: String,
         limits: DikcizLimits,
         depth: Int,
     ) {
-        if (depth > MAXIMUM_SCRIPT_STATE_DEPTH) {
+        if (depth > MAXIMUM_STATE_DEPTH) {
             throw HomeConfigException("$context exceeds the nesting limit")
         }
-        if (value.length() > MAXIMUM_SCRIPT_STATE_ENTRIES) {
+        if (value.length() > MAXIMUM_STATE_ENTRIES) {
             throw HomeConfigException("$context has too many entries")
         }
         val keys = value.keys()
         while (keys.hasNext()) {
             val key = keys.next()
-            if (!SCRIPT_STATE_KEY_PATTERN.matches(key)) {
+            if (!STATE_KEY_PATTERN.matches(key)) {
                 throw HomeConfigException("$context has an invalid state key")
             }
-            validateScriptStateValue(value.get(key), "$context.$key", limits, depth + ONE_STATE_LEVEL)
+            validateStateValue(value.get(key), "$context.$key", limits, depth + ONE_STATE_LEVEL)
         }
     }
 
-    private fun validateScriptStateArray(
+    private fun validateStateArray(
         value: JSONArray,
         context: String,
         limits: DikcizLimits,
         depth: Int,
     ) {
-        if (depth > MAXIMUM_SCRIPT_STATE_DEPTH) {
+        if (depth > MAXIMUM_STATE_DEPTH) {
             throw HomeConfigException("$context exceeds the nesting limit")
         }
-        if (value.length() > MAXIMUM_SCRIPT_STATE_ENTRIES) {
+        if (value.length() > MAXIMUM_STATE_ENTRIES) {
             throw HomeConfigException("$context has too many entries")
         }
         repeat(value.length()) { index ->
-            validateScriptStateValue(value.get(index), "$context[$index]", limits, depth + ONE_STATE_LEVEL)
+            validateStateValue(value.get(index), "$context[$index]", limits, depth + ONE_STATE_LEVEL)
         }
     }
 
-    private fun validateScriptStateValue(
+    private fun validateStateValue(
         value: Any,
         context: String,
         limits: DikcizLimits,
         depth: Int,
     ) {
         when (value) {
-            is JSONObject -> validateScriptStateObject(value, context, limits, depth)
-            is JSONArray -> validateScriptStateArray(value, context, limits, depth)
+            is JSONObject -> validateStateObject(value, context, limits, depth)
+            is JSONArray -> validateStateArray(value, context, limits, depth)
             is String -> {
                 if (value.length > limits.maxTextCharacters || value.contains(NUL_CHARACTER)) {
                     throw HomeConfigException("$context has an invalid string")
@@ -2186,19 +1468,22 @@ internal class HomeConfigStore(
         return List(length()) { index ->
             val context = "$pageContext.$WIDGETS_KEY[$index]"
             getJSONObjectAt(index, context).parseWidget(context, limits)
-        }
+        }.filterNotNull()
     }
 
     private fun JSONObject.parseWidget(
         context: String,
         limits: DikcizLimits,
-    ): HomeWidget {
+    ): HomeWidget? {
         return when (val type = requireString(TYPE_KEY, context, MAXIMUM_TYPE_LENGTH)) {
             HTML_WIDGET_TYPE -> parseHtmlWidget(context, limits)
             APP_WIDGET_TYPE -> parseAppWidget(context, limits)
             APP_GROUP_WIDGET_TYPE -> parseAppGroupWidget(context, limits)
             PROVIDER_WIDGET_TYPE -> parseProviderWidget(context, limits)
-            SCRIPT_DASHBOARD_WIDGET_TYPE -> parseScriptDashboardWidget(context, limits)
+            // Script dashboard widget removed with the script runtime
+            // (0.97.0): a placed copy is dropped on load so the rest
+            // of the layout keeps working.
+            SCRIPT_DASHBOARD_WIDGET_TYPE -> null
             SUGGESTIONS_WIDGET_TYPE -> parseSuggestionsWidget(context, limits)
             CATEGORIES_WIDGET_TYPE -> parseCategoriesWidget(context, limits)
             else -> throw HomeConfigException("$context has an unknown widget type: $type")
@@ -2406,20 +1691,6 @@ internal class HomeConfigStore(
         )
     }
 
-    private fun JSONObject.parseScriptDashboardWidget(
-        context: String,
-        limits: DikcizLimits,
-    ): ScriptDashboardHomeWidget {
-        requireOnlyKeys(SCRIPT_DASHBOARD_WIDGET_KEYS, context)
-        return ScriptDashboardHomeWidget(
-            id = requireIdentifier(ID_KEY, context, limits),
-            title = requireTitle(TITLE_KEY, context, limits),
-            enabled = requireBoolean(ENABLED_KEY, context),
-            cell = requireWidgetCell(context),
-            style = DikcizStyleCodec.parseOptionalStyle(this, context),
-            locked = optionalBoolean(DikcizStyleCodec.LOCKED_KEY, context),
-        )
-    }
 
     private fun JSONObject.parseSuggestionsWidget(
         context: String,
@@ -2600,8 +1871,6 @@ internal class HomeConfigStore(
             validateIdentifier(themeID, configuration.limits, "selectedThemeId")
         }
 
-        val scriptIDs = validateScripts(configuration.scripts, configuration.limits)
-        validateAutomation(configuration.automation, scriptIDs, configuration.limits)
         val pageIDs = mutableSetOf<String>()
         val pagePositions = mutableSetOf<PagePosition>()
         val widgetIDs = mutableSetOf<String>()
@@ -2624,114 +1893,8 @@ internal class HomeConfigStore(
         validateHtmlWidgetResources(configuration)
     }
 
-    private fun validateScripts(
-        scripts: List<DikcizLuaScript>,
-        limits: DikcizLimits,
-    ): Set<String> {
-        if (scripts.size > MAXIMUM_SCRIPT_COUNT) {
-            throw HomeConfigException("$SCRIPTS_NAMESPACE_KEY has more than $MAXIMUM_SCRIPT_COUNT scripts")
-        }
-        val scriptIDs = mutableSetOf<String>()
-        scripts.forEach { script ->
-            validateIdentifier(script.id, limits, "script id")
-            validateTitle(script.title, limits, "script title")
-            validateScriptSource(script.source, "script ${script.id}", limits)
-            if (script.apiVersion != DikcizLuaScriptApi.CURRENT_VERSION) {
-                throw HomeConfigException("script ${script.id} has an unsupported API version")
-            }
-            validateScriptState(script.state, "script ${script.id} state", limits)
-            if (script.source.isBlank()) {
-                throw HomeConfigException("script ${script.id} source must not be blank")
-            }
-            val canonicalID = canonicalIdentifier(script.id)
-            if (!scriptIDs.add(canonicalID)) {
-                throw HomeConfigException(
-                    "$CONFIGURATION_FILE_NAME has a case-insensitive duplicate script id: ${script.id}",
-                )
-            }
-        }
-        return scriptIDs
-    }
 
-    private fun validateAutomation(
-        automation: DikcizAutomationConfiguration,
-        knownScriptIDs: Set<String>,
-        limits: DikcizLimits,
-    ) {
-        if (automation.apiVersion != DikcizAutomationApi.CURRENT_VERSION) {
-            throw HomeConfigException("$AUTOMATION_NAMESPACE_KEY has an unsupported API version")
-        }
-        if (automation.policies.size > MAXIMUM_AUTOMATION_POLICIES) {
-            throw HomeConfigException("$AUTOMATION_NAMESPACE_KEY has too many policies")
-        }
-        if (automation.scripts.size > MAXIMUM_AUTOMATION_SCRIPTS) {
-            throw HomeConfigException("$AUTOMATION_NAMESPACE_KEY has too many script files")
-        }
-        val policyIDs = mutableSetOf<String>()
-        automation.policies.forEach { policy ->
-            validateIdentifier(policy.id, limits, "automation policy id")
-            validateTitle(policy.title, limits, "automation policy title")
-            if (!policyIDs.add(canonicalIdentifier(policy.id))) {
-                throw HomeConfigException("$AUTOMATION_NAMESPACE_KEY has duplicate policy ids")
-            }
-            if (
-                DikcizAutomationCapability.CalendarEventsContent in policy.capabilities &&
-                DikcizAutomationCapability.CalendarEventsMetadata !in policy.capabilities
-            ) {
-                throw HomeConfigException("automation calendar-event content requires metadata capability")
-            }
-            if (
-                DikcizAutomationActionCapability.NotificationControl in policy.actions &&
-                DikcizAutomationCapability.NotificationsMetadata !in policy.capabilities
-            ) {
-                throw HomeConfigException("notificationControl requires notificationsMetadata capability")
-            }
-            if (
-                DikcizAutomationActionCapability.NotificationControl in policy.actions &&
-                policy.notificationActionPackages.isEmpty()
-            ) {
-                throw HomeConfigException("notificationControl requires notification action packages")
-            }
-            if (
-                policy.notificationActionPackages.isNotEmpty() &&
-                DikcizAutomationActionCapability.NotificationControl !in policy.actions
-            ) {
-                throw HomeConfigException("notification action packages require notificationControl action")
-            }
-        }
-        val automationScriptIDs = mutableSetOf<String>()
-        automation.scripts.forEach { script ->
-            validateIdentifier(script.scriptID, limits, "automation script id")
-            validateIdentifier(script.policyID, limits, "automation policy id")
-            if (!knownScriptIDs.contains(canonicalIdentifier(script.scriptID))) {
-                throw HomeConfigException("automation script ${script.scriptID} has no Lua script")
-            }
-            if (!policyIDs.contains(canonicalIdentifier(script.policyID))) {
-                throw HomeConfigException("automation script ${script.scriptID} has no policy")
-            }
-            if (!automationScriptIDs.add(canonicalIdentifier(script.scriptID))) {
-                throw HomeConfigException("$AUTOMATION_NAMESPACE_KEY has duplicate script references")
-            }
-            validateAutomationSubscriptions(script, policyIDs)
-        }
-    }
 
-    private fun validateAutomationSubscriptions(
-        script: DikcizAutomationScript,
-        policyIDs: Set<String>,
-    ) {
-        val subscriptionKeys = mutableSetOf<String>()
-        script.subscriptions.forEach { subscription ->
-            validateAutomationSubscription(subscription, "automation script ${script.scriptID}")
-            val key = subscriptionIdentity(subscription)
-            if (!subscriptionKeys.add(key)) {
-                throw HomeConfigException("automation script ${script.scriptID} has duplicate subscriptions")
-            }
-        }
-        if (!policyIDs.contains(canonicalIdentifier(script.policyID))) {
-            throw HomeConfigException("automation script ${script.scriptID} has no policy")
-        }
-    }
 
     private fun validateAutomationSubscription(
         subscription: DikcizAutomationSubscription,
@@ -2828,13 +1991,6 @@ internal class HomeConfigStore(
             LOG_MAXIMUM_TOTAL_BYTES_KEY,
             LOGGING_NAMESPACE_KEY,
         )
-        validateLimit(
-            logging.scriptErrorNotificationMinimumIntervalMilliseconds,
-            MINIMUM_SCRIPT_ERROR_NOTIFICATION_INTERVAL_MILLISECONDS,
-            HARD_MAXIMUM_SCRIPT_ERROR_NOTIFICATION_INTERVAL_MILLISECONDS,
-            LOG_SCRIPT_ERROR_NOTIFICATION_MINIMUM_INTERVAL_MILLISECONDS_KEY,
-            LOGGING_NAMESPACE_KEY,
-        )
     }
 
     private fun validateLimit(
@@ -2927,7 +2083,6 @@ internal class HomeConfigStore(
                 )
             }
             is ProviderHomeWidget -> validateProviderWidget(widget, limits)
-            is ScriptDashboardHomeWidget -> Unit
             is SuggestionsHomeWidget -> {
                 DikcizSuggestionsWidgetCodec
                     .validate(widget, "widget ${widget.id}")
@@ -2987,7 +2142,7 @@ internal class HomeConfigStore(
         context: String,
         limits: DikcizLimits,
     ) {
-        validateScriptState(state, context, limits)
+        validateState(state, context, limits)
     }
 
     /**
@@ -3068,8 +2223,6 @@ internal class HomeConfigStore(
             put(VERSION_KEY, configuration.version)
             put(LIMITS_NAMESPACE_KEY, configuration.limits.toJson())
             put(LOGGING_NAMESPACE_KEY, configuration.logging.toJson())
-            put(AUTOMATION_NAMESPACE_KEY, configuration.automation.toJson())
-            put(SCRIPTS_NAMESPACE_KEY, configuration.scripts.toJson())
             put(
                 LAUNCHER_NAMESPACE_KEY,
                 configuration.launcherNamespaces.copyObject().apply {
@@ -3115,7 +2268,6 @@ internal class HomeConfigStore(
 
     private fun HomeConfiguration.withoutRuntimeState(): HomeConfiguration {
         return copy(
-            scripts = scripts.map { script -> script.copy(state = JSONObject()) },
             pages = pages.map { page ->
                 page.copy(
                     widgets = page.widgets.map { widget ->
@@ -3135,8 +2287,6 @@ internal class HomeConfigStore(
             put(VERSION_KEY, configuration.version)
             put(LIMITS_NAMESPACE_KEY, configuration.limits.toJson())
             put(LOGGING_NAMESPACE_KEY, configuration.logging.toJson())
-            put(AUTOMATION_NAMESPACE_KEY, configuration.automation.toManifestJson())
-            put(SCRIPTS_NAMESPACE_KEY, configuration.scripts.toManifestJson())
             put(
                 LAUNCHER_NAMESPACE_KEY,
                 configuration.launcherNamespaces.copyObject().apply {
@@ -3198,63 +2348,7 @@ internal class HomeConfigStore(
             .put(LOG_LEVEL_KEY, level.persistedValue)
             .put(LOG_RETENTION_DAYS_KEY, retentionDays)
             .put(LOG_MAXIMUM_TOTAL_BYTES_KEY, maxTotalBytes)
-            .put(LOG_NOTIFY_ON_SCRIPT_ERROR_KEY, notifyOnScriptError)
-            .put(
-                LOG_SCRIPT_ERROR_NOTIFICATION_MINIMUM_INTERVAL_MILLISECONDS_KEY,
-                scriptErrorNotificationMinimumIntervalMilliseconds,
-            )
     }
-
-    private fun DikcizAutomationConfiguration.toJson(): JSONObject = JSONObject()
-        .put(AUTOMATION_API_VERSION_KEY, apiVersion)
-        .put(AUTOMATION_POLICIES_KEY, JSONArray().apply {
-            policies.forEach { policy -> put(policy.toJson()) }
-        })
-        .put(AUTOMATION_SCRIPTS_KEY, JSONArray().apply {
-            scripts.forEach { script -> put(script.toJson()) }
-        })
-
-    private fun DikcizAutomationConfiguration.toManifestJson(): JSONObject {
-        if (policies.isEmpty() && scripts.isEmpty()) {
-            return JSONObject()
-        }
-        return JSONObject()
-            .put(AUTOMATION_API_VERSION_KEY, apiVersion)
-            .put(AUTOMATION_POLICIES_KEY, JSONArray().apply {
-                policies.forEach { policy -> put(policy.id) }
-            })
-            .put(AUTOMATION_SCRIPTS_KEY, JSONArray().apply {
-                scripts.forEach { script -> put(script.scriptID) }
-            })
-    }
-
-    private fun DikcizAutomationPolicy.toJson(): JSONObject = JSONObject()
-        .put(ID_KEY, id)
-        .put(TITLE_KEY, title)
-        .put(ENABLED_KEY, enabled)
-        .put(AUTOMATION_CAPABILITIES_KEY, JSONArray().apply {
-            capabilities.sortedBy(DikcizAutomationCapability::persistedValue).forEach { capability ->
-                put(capability.persistedValue)
-            }
-        })
-        .put(AUTOMATION_ACTIONS_KEY, JSONArray().apply {
-            actions.sortedBy(DikcizAutomationActionCapability::persistedValue).forEach { action ->
-                put(action.persistedValue)
-            }
-        })
-        .apply {
-            if (notificationActionPackages.isNotEmpty()) {
-                put(AUTOMATION_NOTIFICATION_ACTION_PACKAGES_KEY, JSONArray(notificationActionPackages))
-            }
-        }
-
-    private fun DikcizAutomationScript.toJson(): JSONObject = JSONObject()
-        .put(SCRIPT_ID_KEY, scriptID)
-        .put(AUTOMATION_POLICY_ID_KEY, policyID)
-        .put(ENABLED_KEY, enabled)
-        .put(AUTOMATION_SUBSCRIPTIONS_KEY, JSONArray().apply {
-            subscriptions.forEach { subscription -> put(subscription.toJson()) }
-        })
 
     private fun DikcizAutomationSubscription.toJson(): JSONObject = JSONObject()
         .put(AUTOMATION_EVENT_KEY, customEventName ?: event.persistedValue)
@@ -3266,25 +2360,6 @@ internal class HomeConfigStore(
             }
             alarmIntervalMilliseconds?.let { put(AUTOMATION_ALARM_INTERVAL_MILLISECONDS_KEY, it) }
         }
-
-    private fun List<DikcizLuaScript>.toJson(): JSONArray = JSONArray().apply {
-        this@toJson.forEach { script -> put(script.toJson()) }
-    }
-
-    private fun List<DikcizLuaScript>.toManifestJson(): JSONArray = JSONArray().apply {
-        this@toManifestJson.forEach { script -> put(script.id) }
-    }
-
-    private fun DikcizLuaScript.toJson(): JSONObject = toMetadataJson()
-        .put(SCRIPT_SOURCE_KEY, source)
-        .put(STATE_KEY, JSONObject(state.toString()))
-
-    private fun DikcizLuaScript.toMetadataJson(): JSONObject = JSONObject()
-        .put(ID_KEY, id)
-        .put(TITLE_KEY, title)
-        .put(ENABLED_KEY, enabled)
-        .put(API_VERSION_KEY, apiVersion)
-        .apply { if (language != DikcizScriptLanguage.Lua) put(SCRIPT_LANGUAGE_KEY, language.persistedValue) }
 
     private fun HomeConfiguration.toHomeJson(): JSONObject {
         return JSONObject()
@@ -3403,7 +2478,6 @@ internal class HomeConfigStore(
                 json.put(PROVIDER_KEY, provider)
                 json.put(APP_WIDGET_ID_KEY, appWidgetID)
             }
-            is ScriptDashboardHomeWidget -> json.put(TYPE_KEY, SCRIPT_DASHBOARD_WIDGET_TYPE)
             is SuggestionsHomeWidget -> {
                 json.put(TYPE_KEY, SUGGESTIONS_WIDGET_TYPE)
                 DikcizSuggestionsWidgetCodec.write(json, this)
@@ -3436,13 +2510,6 @@ internal class HomeConfigStore(
             .put(GRID_ROWS_KEY, rows)
             .put(GRID_GAP_DP_KEY, gapDP)
             .put(GRID_OUTER_PADDING_DP_KEY, outerPaddingDP)
-    }
-
-    private fun DikcizLuaScriptRunStatus.toJson(): JSONObject {
-        return JSONObject()
-            .put(SCRIPT_RUN_LAST_RUN_AT_KEY, lastRunAt ?: JSONObject.NULL)
-            .put(SCRIPT_RUN_OUTCOME_KEY, outcome.persistedValue)
-            .put(SCRIPT_RUN_STATUS_KEY, status)
     }
 
     private fun JSONObject.requireOnlyKeys(allowedKeys: Set<String>, context: String) {
@@ -3818,29 +2885,17 @@ internal class HomeConfigStore(
         private const val APP_WIDGET_TYPE = "app"
         private const val APP_GROUP_WIDGET_TYPE = "appGroup"
         private const val APP_WIDGET_ID_KEY = "appWidgetId"
-        private const val AUTOMATION_ACTIONS_KEY = "actions"
         private const val AUTOMATION_ALARM_INTERVAL_MILLISECONDS_KEY = "alarmIntervalMilliseconds"
-        private const val AUTOMATION_API_VERSION_KEY = "apiVersion"
-        private const val AUTOMATION_CAPABILITIES_KEY = "capabilities"
         private const val AUTOMATION_COALESCING_KEY = "coalescingKey"
-        private const val AUTOMATION_DIRECTORY_NAME = "automation"
         private const val AUTOMATION_EVENT_KEY = "event"
         private const val AUTOMATION_HEALTH_REFRESH_INTERVAL_MILLISECONDS_KEY =
             "healthRefreshIntervalMilliseconds"
         private const val AUTOMATION_LOCATION_PRECISION_KEY = "locationPrecision"
-        private const val AUTOMATION_MEDIA_SESSION_PACKAGES_KEY = "mediaSessionPackages"
         private const val AUTOMATION_MINIMUM_INTERVAL_MILLISECONDS_KEY = "minimumIntervalMilliseconds"
         private const val AUTOMATION_NAMESPACE_KEY = "automation"
-        private const val AUTOMATION_NOTIFICATION_ACTION_PACKAGES_KEY = "notificationActionPackages"
         private const val AUTOMATION_PACKAGES_KEY = "packages"
-        private const val AUTOMATION_POLICIES_DIRECTORY_NAME = "policies"
-        private const val AUTOMATION_POLICIES_KEY = "policies"
-        private const val AUTOMATION_POLICY_ID_KEY = "policyId"
         private const val AUTOMATION_SAMPLING_PERIOD_MICROSECONDS_KEY = "samplingPeriodMicroseconds"
-        private const val AUTOMATION_SCRIPTS_DIRECTORY_NAME = "scripts"
-        private const val AUTOMATION_SCRIPTS_KEY = "scripts"
         private const val AUTOMATION_SENSOR_TYPES_KEY = "sensorTypes"
-        private const val AUTOMATION_SUBSCRIPTIONS_KEY = "subscriptions"
         private const val BUNDLED_CONFIGURATION_FILE_NAME = "config.json"
         private const val MAXIMUM_STARTER_IDENTITY_BYTES = 4_096L
         private const val STARTER_DIGEST_KEY = "bundledStarterDigest"
@@ -3863,6 +2918,7 @@ internal class HomeConfigStore(
         private const val HTML_WIDGET_TYPE = "html"
         private const val HARD_MAXIMUM_COMPONENT_CHARACTERS = 8_192
         const val MAXIMUM_CONFIGURATION_DOCUMENT_BYTES = 8_388_608
+        const val MAXIMUM_AUTOMATION_SUBSCRIPTIONS = 128
         private const val HARD_MAXIMUM_IDENTIFIER_CHARACTERS = 256
         private const val HARD_MAXIMUM_PAGE_COUNT = 256
         private const val HARD_MAXIMUM_TEXT_CHARACTERS = 1_000_000
@@ -3892,55 +2948,30 @@ internal class HomeConfigStore(
         private const val MAX_WIDGETS_PER_PAGE_KEY = "maxWidgetsPerPage"
         private const val MAXIMUM_LOG_LEVEL_LENGTH = 16
         private const val MAXIMUM_APP_WIDGET_DISPLAY_STYLE_LENGTH = 24
-        private const val MAXIMUM_SCRIPT_ARCHIVE_MANIFEST_BYTES = 1_024
-        private const val MAXIMUM_SCRIPT_ARCHIVE_METADATA_BYTES = 8_192
-        private const val MAXIMUM_SCRIPT_ARCHIVE_KIND_LENGTH = 64
-        private const val MAXIMUM_SCRIPT_ARCHIVE_FILE_NAME_CHARACTERS = 128
-        private const val MAXIMUM_SCRIPT_ARCHIVE_NAME_ATTEMPTS = 1_000
-        private const val MAXIMUM_SCRIPT_ARCHIVE_BYTES = 196_608L
-        private const val MAXIMUM_SCRIPT_STATE_BYTES = 65_536
-        private const val MAXIMUM_SCRIPT_RUN_OUTCOME_CHARACTERS = 16
-        private const val MAXIMUM_SCRIPT_RUN_STATUS_BYTES = 8_192
-        private const val MAXIMUM_SCRIPT_RUN_TIMESTAMP_CHARACTERS = 64
-        private const val MAXIMUM_SCRIPT_STATE_DEPTH = 8
-        private const val MAXIMUM_SCRIPT_STATE_ENTRIES = 128
-        private const val MAXIMUM_LUA_SCRIPT_SOURCE_BYTES = 65_536L
+        private const val MAXIMUM_STATE_BYTES = 65_536
+        private const val MAXIMUM_STATE_DEPTH = 8
+        private const val MAXIMUM_STATE_ENTRIES = 128
         private const val MAXIMUM_TYPE_LENGTH = 16
         private const val MAXIMUM_AUTOMATION_ALARM_INTERVAL_MILLISECONDS = 86_400_000L
-        private const val MAXIMUM_AUTOMATION_HEALTH_REFRESH_INTERVAL_MILLISECONDS = 86_400_000L
         private const val MAXIMUM_AUTOMATION_INTERVAL_MILLISECONDS = 86_400_000L
         private const val MAXIMUM_AUTOMATION_PACKAGE_NAME_CHARACTERS = 255
         private const val MAXIMUM_AUTOMATION_PACKAGES = 64
-        private const val MAXIMUM_AUTOMATION_POLICIES = 256
-        private const val MAXIMUM_LEGACY_GRANT_VALUES = 64
         private val REMOVED_AUTOMATION_EVENT_NAMES = setOf(
             "bluetoothState", "sensor", "sensorTrigger", "healthDailySteps",
             "location", "phoneState", "smsReceived", "mediaSession",
             "clipboardChanged", "deviceAdminState", "contextModeChanged",
+            // Script-runtime events removed in 0.97.0.
+            "manual", "widgetChanged",
         )
-        private const val MAXIMUM_AUTOMATION_SAMPLING_PERIOD_MICROSECONDS = 1_000_000
-        private const val MAXIMUM_AUTOMATION_SCRIPTS = 256
-        private const val MAXIMUM_AUTOMATION_SENSOR_TYPES = 64
-        private const val MAXIMUM_AUTOMATION_SENSOR_TYPE = 65_536
-        const val MAXIMUM_AUTOMATION_SUBSCRIPTIONS = 128
-        private const val MAXIMUM_AUTOMATION_VALUE_CHARACTERS = 64
-        private const val EMPTY_OBJECT_LENGTH = 0
-        private const val END_OF_STREAM = -1
-        private const val FIRST_SCRIPT_ARCHIVE_INDEX = 1
         private const val MINIMUM_COMPONENT_CHARACTERS = 1
         private const val MINIMUM_APP_WIDGET_ID = 1
         private const val MINIMUM_AUTOMATION_ALARM_INTERVAL_MILLISECONDS = 60_000L
-        private const val MINIMUM_AUTOMATION_HEALTH_REFRESH_INTERVAL_MILLISECONDS = 900_000L
         private const val MINIMUM_AUTOMATION_INTERVAL_MILLISECONDS = 0L
-        private const val MINIMUM_AUTOMATION_SAMPLING_PERIOD_MICROSECONDS = 1_000
-        private const val MINIMUM_AUTOMATION_SENSOR_TYPE = 1
         private const val MINIMUM_CONFIG_BYTES = 1_024
         private const val MINIMUM_IDENTIFIER_CHARACTERS = 1
         private const val MINIMUM_PAGE_COUNT = 1
         private const val MINIMUM_LOG_MAXIMUM_TOTAL_BYTES = 65_536
         private const val MINIMUM_LOG_RETENTION_DAYS = 1
-        private const val MINIMUM_SCRIPT_ERROR_NOTIFICATION_INTERVAL_MILLISECONDS = 10_000
-        private const val MINIMUM_LUA_API_VERSION = 1
         private const val MINIMUM_TEXT_CHARACTERS = 0
         private const val MINIMUM_TITLE_CHARACTERS = 1
         private const val MINIMUM_WIDGET_COUNT = 0
@@ -3968,27 +2999,6 @@ internal class HomeConfigStore(
         private const val SELECTED_PAGE_ID_KEY = "selectedPageId"
         private const val SELECTED_PAGE_ID_MISSING_MESSAGE = "selectedPageId does not identify a page"
         private const val SELECTED_THEME_ID_KEY = "selectedThemeId"
-        private const val SCRIPT_ID_KEY = "scriptId"
-        private const val SCRIPT_ARCHIVE_FILE_EXTENSION = ".dikciz-script.zip"
-        private const val SCRIPT_ARCHIVE_KIND = "dikciz-lua-script"
-        private const val SCRIPT_ARCHIVE_KIND_KEY = "kind"
-        private const val SCRIPT_ARCHIVE_MANIFEST_FILE_NAME = "archive.json"
-        private const val SCRIPT_ARCHIVE_READ_BUFFER_BYTES = 4_096
-        private const val SCRIPT_ARCHIVE_VERSION_KEY = "archiveVersion"
-        private const val SCRIPT_METADATA_FILE_NAME = "script.json"
-        private const val SCRIPT_SOURCE_FILE_NAME = "main.lua"
-        private const val JAVASCRIPT_SOURCE_FILE_NAME = "main.js"
-        private const val SCRIPT_LANGUAGE_KEY = "language"
-        private const val JAVASCRIPT_ARCHIVE_KIND = "dikciz-javascript-script"
-        private const val SCRIPT_SOURCE_KEY = "source"
-        private const val SCRIPT_STATE_FILE_NAME = "state.json"
-        private const val SCRIPT_RUN_LAST_RUN_AT_KEY = "lastRunAt"
-        private const val SCRIPT_RUN_OUTCOME_KEY = "outcome"
-        private const val SCRIPT_RUN_STATUS_FILE_NAME = "run-status.json"
-        private const val SCRIPT_RUN_STATUS_KEY = "status"
-        private const val SCRIPTS_DIRECTORY_NAME = "scripts"
-        private const val SCRIPT_EXPORT_DIRECTORY_NAME = "exports"
-        private const val SCRIPT_IMPORT_DIRECTORY_NAME = "imports"
         private const val SCRIPTS_NAMESPACE_KEY = "scripts"
         private const val STATE_KEY = "state"
         private const val ITEM_STATES_KEY = DikcizHtmlWidgetStateStore.ITEM_STATES_FIELD
@@ -4002,20 +3012,15 @@ internal class HomeConfigStore(
         private const val SCRIPT_DASHBOARD_WIDGET_TYPE = "scriptDashboard"
         private const val SUGGESTIONS_WIDGET_TYPE = "suggestions"
         private const val CATEGORIES_WIDGET_TYPE = "categories"
-        private const val MAXIMUM_SCRIPT_COUNT = 256
         private const val ONE_STATE_LEVEL = 1
-        private const val ROOT_SCRIPT_STATE_DEPTH = 0
-        private const val CURRENT_SCRIPT_ARCHIVE_VERSION = 1
+        private const val ROOT_STATE_DEPTH = 0
 
         private val IDENTIFIER_PATTERN = Regex("^[A-Za-z][A-Za-z0-9_.-]*$")
         private val ANDROID_PACKAGE_NAME_PATTERN = Regex(
             "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$",
         )
         private val NAMESPACE_PATTERN = Regex("^[A-Za-z][A-Za-z0-9_.-]*$")
-        private val SCRIPT_ARCHIVE_FILE_NAME_PATTERN = Regex(
-            "^[A-Za-z0-9][A-Za-z0-9_. -]*\\.dikciz-script\\.zip$",
-        )
-        private val SCRIPT_STATE_KEY_PATTERN = Regex("^[A-Za-z][A-Za-z0-9_.-]*$")
+        private val STATE_KEY_PATTERN = Regex("^[A-Za-z][A-Za-z0-9_.-]*$")
         private val HOME_KEYS = setOf(
             DikcizLauncherBackgroundCodec.BACKGROUND_KEY,
             HOME_PAGE_ID_KEY,
@@ -4024,27 +3029,6 @@ internal class HomeConfigStore(
             DikcizStyleCodec.STYLE_DEFAULTS_KEY,
             NATIVE_GRID_KEY,
             PAGES_KEY,
-        )
-        private val AUTOMATION_KEYS = setOf(
-            AUTOMATION_API_VERSION_KEY,
-            AUTOMATION_POLICIES_KEY,
-            AUTOMATION_SCRIPTS_KEY,
-        )
-        private val AUTOMATION_MANIFEST_KEYS = AUTOMATION_KEYS
-        private val AUTOMATION_POLICY_KEYS = setOf(
-            ID_KEY,
-            TITLE_KEY,
-            ENABLED_KEY,
-            AUTOMATION_CAPABILITIES_KEY,
-            AUTOMATION_ACTIONS_KEY,
-            AUTOMATION_MEDIA_SESSION_PACKAGES_KEY,
-            AUTOMATION_NOTIFICATION_ACTION_PACKAGES_KEY,
-        )
-        private val AUTOMATION_SCRIPT_KEYS = setOf(
-            SCRIPT_ID_KEY,
-            AUTOMATION_POLICY_ID_KEY,
-            ENABLED_KEY,
-            AUTOMATION_SUBSCRIPTIONS_KEY,
         )
         private val AUTOMATION_SUBSCRIPTION_KEYS = setOf(
             AUTOMATION_EVENT_KEY,
@@ -4057,7 +3041,7 @@ internal class HomeConfigStore(
             AUTOMATION_LOCATION_PRECISION_KEY,
             AUTOMATION_HEALTH_REFRESH_INTERVAL_MILLISECONDS_KEY,
         )
-        private val SCRIPT_DASHBOARD_WIDGET_KEYS = setOf(
+        private val NATIVE_WIDGET_KEYS = setOf(
             ID_KEY,
             TITLE_KEY,
             TYPE_KEY,
@@ -4067,7 +3051,7 @@ internal class HomeConfigStore(
             DikcizStyleCodec.LOCKED_KEY,
         )
         private val SUGGESTIONS_WIDGET_KEYS =
-            SCRIPT_DASHBOARD_WIDGET_KEYS + setOf(
+            NATIVE_WIDGET_KEYS + setOf(
                 DikcizSuggestionsWidgetCodec.SHOW_WHY_LABELS_KEY,
                 DikcizSuggestionsWidgetCodec.MAX_COUNT_KEY,
                 DikcizWidgetOptionsCodec.COLUMNS_KEY,
@@ -4075,7 +3059,7 @@ internal class HomeConfigStore(
                 DikcizWidgetOptionsCodec.SHOW_LABELS_KEY,
             )
         private val CATEGORIES_WIDGET_KEYS =
-            SCRIPT_DASHBOARD_WIDGET_KEYS + setOf(
+            NATIVE_WIDGET_KEYS + setOf(
                 DikcizCategoriesWidgetCodec.TOP_COUNT_KEY,
                 DikcizCategoriesWidgetCodec.SHOW_SEARCH_KEY,
                 DikcizWidgetOptionsCodec.COLUMNS_KEY,
@@ -4099,38 +3083,6 @@ internal class HomeConfigStore(
             MAX_TEXT_CHARACTERS_KEY,
             MAX_TITLE_CHARACTERS_KEY,
             MAX_WIDGETS_PER_PAGE_KEY,
-        )
-        private val SCRIPT_KEYS = setOf(
-            SCRIPT_LANGUAGE_KEY,
-            API_VERSION_KEY,
-            ENABLED_KEY,
-            ID_KEY,
-            SCRIPT_SOURCE_KEY,
-            STATE_KEY,
-            TITLE_KEY,
-        )
-        private val SCRIPT_METADATA_KEYS = setOf(
-            SCRIPT_LANGUAGE_KEY,
-            API_VERSION_KEY,
-            ENABLED_KEY,
-            ID_KEY,
-            TITLE_KEY,
-        )
-        private val SCRIPT_RUN_STATUS_KEYS = setOf(
-            SCRIPT_RUN_LAST_RUN_AT_KEY,
-            SCRIPT_RUN_OUTCOME_KEY,
-            SCRIPT_RUN_STATUS_KEY,
-        )
-        private val SCRIPT_ARCHIVE_ENTRY_NAMES = setOf(
-            SCRIPT_ARCHIVE_MANIFEST_FILE_NAME,
-            SCRIPT_METADATA_FILE_NAME,
-            SCRIPT_SOURCE_FILE_NAME,
-            SCRIPT_STATE_FILE_NAME,
-        )
-        private val SCRIPT_ARCHIVE_MANIFEST_KEYS = setOf(
-            SCRIPT_ARCHIVE_KIND_KEY,
-            SCRIPT_ARCHIVE_VERSION_KEY,
-            SCRIPT_ID_KEY,
         )
         private val PAGE_KEYS = setOf(
             ID_KEY,
@@ -4215,7 +3167,6 @@ internal class HomeConfigStore(
         )
         private const val HARD_MAXIMUM_LOG_MAXIMUM_TOTAL_BYTES = 134_217_728
         private const val HARD_MAXIMUM_LOG_RETENTION_DAYS = 90
-        private const val HARD_MAXIMUM_SCRIPT_ERROR_NOTIFICATION_INTERVAL_MILLISECONDS = 3_600_000
     }
 }
 

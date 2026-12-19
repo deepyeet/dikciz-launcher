@@ -137,12 +137,13 @@ def mcp_tool(
     request_id: int,
     tool_name: str,
     password: str | None = None,
+    tool_arguments: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     message = {
         MCP.KEY_ID: request_id,
         MCP.KEY_METHOD: MCP.METHOD_TOOLS_CALL,
         MCP.KEY_PARAMS: {
-            MCP.KEY_ARGUMENTS: {},
+            MCP.KEY_ARGUMENTS: tool_arguments or {},
             MCP.KEY_META: {
                 "io.modelcontextprotocol/clientCapabilities": {},
                 "io.modelcontextprotocol/protocolVersion": MCP.MCP_PROTOCOL_VERSION,

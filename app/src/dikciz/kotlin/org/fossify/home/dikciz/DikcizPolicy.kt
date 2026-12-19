@@ -154,7 +154,6 @@ internal object DikcizPolicy {
         "profileSwitch" to listOf("profileId"),
         "selectPage" to listOf("pageId"),
         "launchApp" to listOf("component"),
-        "automationTrigger" to listOf("scriptId"),
         "dndSet" to listOf("filter"),
         "widgetManage" to listOf("widgetId"),
         "pageManage" to listOf("pageId"),
@@ -215,7 +214,10 @@ internal object DikcizPolicy {
         "widgetManage" to "patchWidget",
     )
 
-    private val ACTOR_KINDS = DikcizActorKind.entries.map { it.label }.toSet()
+    // Legacy script/rule kinds stay parseable in stored policy
+    // documents (runtime removed 0.97.0); they never match an actor.
+    private val ACTOR_KINDS = DikcizActorKind.entries.map { it.label }.toSet() +
+        setOf("script", "rule")
     private val OWNER_KINDS = setOf("ownerUi", "ownerToken")
     private val ID_PATTERN = Regex("[a-z0-9][a-z0-9-]{0,63}")
     private val PACKAGE_PATTERN = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
@@ -1248,7 +1250,6 @@ internal object DikcizPolicy {
 
     private fun actorHoldsGrant(actor: DikcizActor, grant: String): Boolean {
         val effective = actor.effective
-        if (grant in effective.scriptGrants) return true
         val access = effective.access ?: return false
         if (access.isOwner) return true
         if (grant in access.permissions) return true
@@ -2070,9 +2071,6 @@ internal object DikcizPolicy {
                     40,
                 ),
                 "actorId" to stringSchema("Actor id to simulate as.", 128),
-                "scriptGrants" to JSONObject().put("type", "array")
-                    .put("items", JSONObject().put("type", "string"))
-                    .put("description", "Script grants for a simulated script actor."),
                 "contextOverrides" to objectSchema(
                     "Hypothetical context: minutesOfDay, dayOfWeek, " +
                         "screenOn, keyguardLocked, phoneInHand, " +
@@ -2114,7 +2112,7 @@ internal object DikcizPolicy {
             throw DikcizAutomationRequestException(
                 DikcizActorPipeline.ERROR_DENIED,
                 "$type is owner-only; policy authoring cannot be delegated " +
-                    "by grant, script bucket or scoped token",
+                    "by grant or scoped token",
             )
         }
     }
@@ -2540,8 +2538,8 @@ internal object DikcizPolicy {
     /**
      * Grant-layer verdict without policy, for explain output. This
      * mirrors the pipeline's classification/grant rules coarsely:
-     * owner always, scoped via remote policy, script/rule via cell
-     * grant, widget/custom via cell flags. It is diagnostic only;
+     * owner always, scoped via remote policy, widget/custom via
+     * cell flags. It is diagnostic only;
      * enforcement always runs the real pipeline.
      */
     private fun grantOnlyAllowed(call: Call): Boolean {
@@ -2556,9 +2554,6 @@ internal object DikcizPolicy {
                 DikcizActorKind.ScopedToken -> actor.access?.let {
                     DikcizRemotePolicy.permits(it, call.commandType, call.request)
                 } ?: false
-                DikcizActorKind.Script, DikcizActorKind.Rule ->
-                    cell.scriptGrant == null ||
-                        cell.scriptGrant in actor.scriptGrants
                 DikcizActorKind.HtmlWidget, DikcizActorKind.Gesture ->
                     cell.widgetAllowed
                 else -> false
@@ -2572,8 +2567,6 @@ internal object DikcizPolicy {
                     DikcizRemotePolicy.permits(it, type, call.request)
                 }
             } ?: false
-            DikcizActorKind.Script, DikcizActorKind.Rule ->
-                cell.scriptCapability in actor.scriptGrants
             DikcizActorKind.HtmlWidget, DikcizActorKind.Gesture ->
                 cell.widgetAllowed
             else -> false
@@ -2589,11 +2582,7 @@ internal object DikcizPolicy {
             )
         val id = request.optString("actorId").takeIf { it.isNotEmpty() }
             ?: "simulated"
-        val grants = request.optJSONArray("scriptGrants")?.let { array ->
-            (0 until array.length()).mapNotNull { array.optString(it) }
-                .filter { it.isNotEmpty() }.toSet()
-        } ?: emptySet()
-        return DikcizActor(kind, id, scriptGrants = grants)
+        return DikcizActor(kind, id)
     }
 
     // ---- test hooks --------------------------------------------------

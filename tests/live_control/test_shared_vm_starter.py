@@ -6,7 +6,6 @@ from . import *
 
 
 STARTER_WIDGET_IDS = ["time-weather", "most-used-apps"]
-STARTER_SCRIPT_IDS = {"low-battery", "charge-ready", "screen-lock", "goblin-london", "goblin-heat", "goblin-speed"}
 NOTE_TEXT = "remember_milk"
 
 
@@ -54,11 +53,10 @@ def test_targeted_run_cleanup_restores_the_bundled_starter_home(websocket_contro
         assert title not in physical_visible_texts()
 
 
-def test_bundled_starter_scripts_are_quiet_and_optional_notes_persist(websocket_control):
+def test_bundled_starter_has_no_scripts_and_optional_notes_persist(websocket_control):
     restored = starter_reset(websocket_control)
-    assert {script["id"] for script in restored["scripts"]} == STARTER_SCRIPT_IDS
-    assert all(script["enabled"] is False for script in restored["scripts"])
-    assert all(entry["enabled"] for entry in restored["automation"]["scripts"])
+    assert "scripts" not in restored
+    assert "automation" not in restored
     source = Path("app/src/dikciz/assets/widget-library/quick-note")
     configuration_page(restored, "home")["widgets"] = [{
         "id":"optional-note", "type":"html", "title":"Optional quick note", "enabled":True,
@@ -220,70 +218,3 @@ window.addEventListener("dikciz-ready", () => {
     shutil.copyfile(ARTIFACT_DIRECTORY / "screenshot.png", ARTIFACT_DIRECTORY / ("starter-insights-" + scenario + ".png"))
 
 
-@pytest.mark.parametrize(
-    ("script_id", "charging_status", "trigger_level", "reset_level"),
-    [("low-battery", 3, 20, 40), ("charge-ready", 2, 80, 60)],
-)
-def test_bundled_starter_battery_utilities_are_opt_in_and_suppress_repeats(
-    websocket_control, script_id, charging_status, trigger_level, reset_level,
-):
-    configured = starter_reset(websocket_control)
-    access = AUTOMATION.request(websocket_control, AUTOMATION.TYPE_AUTOMATION_STATUS)["androidAccess"]
-    had_permission = access["notificationPosting"]
-    if not had_permission:
-        device_command("pm grant " + DIKCIZ_DEBUG_PACKAGE + " android.permission.POST_NOTIFICATIONS")
-    try:
-        device_command("dumpsys battery set status " + str(charging_status))
-        device_command("dumpsys battery set level " + str(reset_level))
-        script = next(script for script in configured["scripts"] if script["id"] == script_id)
-        script["enabled"] = True
-        starter_replace(websocket_control, configured)
-        wait_for_automation_script_state(websocket_control, script_id, "alerted", False)
-        device_command("dumpsys battery set level " + str(trigger_level))
-        wait_for_automation_script_state(websocket_control, script_id, "alerted", True)
-        device_command("dumpsys battery set level " + str(trigger_level - 1 if script_id == "low-battery" else trigger_level + 1))
-        deadline = time.monotonic() + CONFIGURATION_SAVE_TIMEOUT_SECONDS
-        observed = {}
-        while time.monotonic() < deadline:
-            record = AUTOMATION.request(
-                websocket_control, "fileRead",
-                path="/sdcard/Dikciz/scripts/" + script_id + "/run-status.json",
-            )
-            observed = json.loads(base64.b64decode(record["dataBase64"]))
-            if observed.get("status") == "No reminder needed":
-                break
-            time.sleep(CONTROL_PLANE_RETRY_INTERVAL_SECONDS)
-        assert observed["status"] == "No reminder needed", observed
-        assert observed["outcome"] == "completed", observed
-        device_command("dumpsys battery set level " + str(reset_level))
-        wait_for_automation_script_state(websocket_control, script_id, "alerted", False)
-    finally:
-        device_command("dumpsys battery reset")
-        if not had_permission:
-            device_command("pm revoke " + DIKCIZ_DEBUG_PACKAGE + " android.permission.POST_NOTIFICATIONS")
-
-
-def test_bundled_starter_manual_lock_reports_missing_access_without_locking(websocket_control):
-    configured = starter_reset(websocket_control)
-    access = AUTOMATION.request(websocket_control, AUTOMATION.TYPE_AUTOMATION_STATUS)["androidAccess"]
-    assert access["deviceAdminActive"] is False
-    next(script for script in configured["scripts"] if script["id"] == "screen-lock")["enabled"] = True
-    starter_replace(websocket_control, configured)
-    AUTOMATION.request(websocket_control, AUTOMATION.TYPE_AUTOMATION_TRIGGER, scriptId="screen-lock")
-    deadline = time.monotonic() + CONFIGURATION_SAVE_TIMEOUT_SECONDS
-    observed = {}
-    while time.monotonic() < deadline:
-        try:
-            record = AUTOMATION.request(websocket_control, "fileRead", path="/sdcard/Dikciz/scripts/screen-lock/run-status.json")
-        except AUTOMATION.WebSocketProtocolError as error:
-            if "file_not_found" not in str(error):
-                raise
-            time.sleep(CONTROL_PLANE_RETRY_INTERVAL_SECONDS)
-            continue
-        observed = json.loads(base64.b64decode(record["dataBase64"]))
-        if observed.get("status") == "Enable Device Administration in Automation settings first":
-            break
-        time.sleep(CONTROL_PLANE_RETRY_INTERVAL_SECONDS)
-    assert observed["outcome"] == "completed", observed
-    assert observed["status"] == "Enable Device Administration in Automation settings first", observed
-    assert AUTOMATION.request(websocket_control, "deviceState")["screenInteractive"] is True

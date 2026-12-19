@@ -153,9 +153,14 @@ class DikcizCrashFixTest {
 
     @Test
     fun scopedUndoAuthorityRequiresConfigWriteGrant() {
-        // commandUndo alone: no config authority, diverged and
+        // command.undoApply alone: no config authority, diverged and
         // hard-privilege restores denied.
-        val undoOnly = DikcizActor.script("s1", setOf("commandUndo"))
+        val undoOnly = DikcizActor.token(
+            DikcizRemoteAccess(
+                "undoonlyundoonly", "undo-only",
+                setOf("command.undoApply"),
+            ) { true },
+        )
         assertFalse(DikcizUndoCommands.hasConfigWriteAuthority(undoOnly))
         assertFalse(
             DikcizUndoCommands.mayApplyUndo(
@@ -180,9 +185,14 @@ class DikcizCrashFixTest {
                 diverged = false, hardPrivilege = false,
             ),
         )
-        // Config write-class grant (commandConfig bucket covers
-        // configReplace) is authority; owner always is.
-        val configWriter = DikcizActor.script("s2", setOf("commandConfig"))
+        // Config write-class grant (explicit command.configReplace)
+        // is authority; owner always is.
+        val configWriter = DikcizActor.token(
+            DikcizRemoteAccess(
+                "configwriter0000", "config-writer",
+                setOf("command.configReplace"),
+            ) { true },
+        )
         assertTrue(DikcizUndoCommands.hasConfigWriteAuthority(configWriter))
         assertTrue(
             DikcizUndoCommands.hasConfigWriteAuthority(DikcizActor.ownerUi("test")),
@@ -192,7 +202,12 @@ class DikcizCrashFixTest {
 
     @Test
     fun allowsCommandProbeDoesNotRecordAuthorizedBy() {
-        val actor = DikcizActor.script("s1", setOf("commandUndo", "commandConfig"))
+        val actor = DikcizActor.token(
+            DikcizRemoteAccess(
+                "probeactorprobe0", "probe",
+                setOf("command.undoApply", "command.configReplace"),
+            ) { true },
+        )
         val frame = DikcizAuditContext.Frame("activity", "undoApply")
         DikcizAuditContext.withFrame(frame) {
             // Probe inside the handler (authority check) must not
@@ -204,10 +219,10 @@ class DikcizCrashFixTest {
             assertNull(frame.authorizedBy)
             // The execution-time check records.
             DikcizActorPipeline.requireCommand(actor, "undoApply", null)
-            assertEquals("local:script:commandUndo", frame.authorizedBy)
+            assertEquals("command.undoApply", frame.authorizedBy)
             // A later probe cannot overwrite it.
             assertTrue(DikcizActorPipeline.allowsCommand(actor, "configReplace", null))
-            assertEquals("local:script:commandUndo", frame.authorizedBy)
+            assertEquals("command.undoApply", frame.authorizedBy)
         }
     }
 

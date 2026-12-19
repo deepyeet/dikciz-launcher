@@ -89,8 +89,6 @@ internal class DikcizWebCommandBridge(
             mapOf(
                 FIELD_CODE to code,
                 FIELD_REASON to code,
-                FIELD_SCRIPT_ID to widgetID,
-                FIELD_SCRIPT_KIND to SCRIPT_KIND_HTML,
                 FIELD_WIDGET_ID to widgetID,
             ),
         )
@@ -119,9 +117,6 @@ internal class DikcizWebCommandBridge(
         const val EVENT_REJECTED = "web_command_rejected"
         const val FIELD_CODE = "code"
         const val FIELD_REASON = "reason"
-        const val FIELD_SCRIPT_ID = "script_id"
-        const val FIELD_SCRIPT_KIND = "script_kind"
         const val FIELD_WIDGET_ID = "widget_id"
-        const val SCRIPT_KIND_HTML = "html"
     }
 }

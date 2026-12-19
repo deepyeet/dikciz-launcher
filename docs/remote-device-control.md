@@ -23,7 +23,7 @@ Release uses `eu.psyb0t.dikciz.launcher`; debug uses `eu.psyb0t.dikciz.launcher.
 
 ## Recover after an APK update
 
-After Obtainium, Android's installer or `adb install -r` replaces the APK, Android stops the old process. The new package receives `MY_PACKAGE_REPLACED` and starts its automation service independently of Home. The service enters foreground before requesting Home startup, then reloads the saved configuration, background event sources, configuration observers and alarm schedules. It stops again if no configured automation needs it. Recovery also requests rebinding for notification access already enabled by the owner; Android restores enabled Accessibility bindings. It requests a fresh launcher activity when Frecency is the default Home app or has **Draw over other apps** access. Home startup reloads scripts, authentication, configuration watchers, WebSocket and HTTP/MCP listeners. Reconnect WebSocket and HTTP clients and create a fresh MCP session. Verify the new version and instance with `deviceInfo`.
+After Obtainium, Android's installer or `adb install -r` replaces the APK, Android stops the old process. The new package receives `MY_PACKAGE_REPLACED` and starts its automation service independently of Home. The service enters foreground before requesting Home startup, then reloads the saved configuration, background event sources, configuration observers and alarm schedules. It stops again if no configured automation needs it. Recovery also requests rebinding for notification access already enabled by the owner; Android restores enabled Accessibility bindings. It requests a fresh launcher activity when Frecency is the default Home app or has **Draw over other apps** access. Home startup reloads authentication, configuration watchers, WebSocket and HTTP/MCP listeners. Reconnect WebSocket and HTTP clients and create a fresh MCP session. Verify the new version and instance with `deviceInfo`.
 
 If background startup is unavailable or blocked by the device, tap the **Frecency updated** notification. Its action opens the updated launcher directly. Opening Frecency clears this notification. Notification permission must be enabled to see it; otherwise open Frecency from the app list. This recovery does not change the default Home app or grant permissions. An update to one installed package does not update or select the other package.
 
@@ -37,7 +37,7 @@ python3 scripts/frecency-control.py mcp frecency_restart --host phone.example --
 python3 scripts/frecency-control.py http restart --host phone.example --port 19002 --pretty
 ```
 
-Use one of these commands. Each accepts no arguments. HTML can request the same operation with `dikciz.request({ type: "restart" })`; enabled Lua scripts can use `context.requestJson([[{"type":"restart"}]])`. The server returns `{ "state": "scheduled", "instanceId": "..." }` before recreating the launcher activity and both listeners. HTML acknowledges response delivery after its promise handlers run; Lua schedules the lifecycle action after the current script result is handled. Saved configuration, widget state, files and the app process remain intact. The command also permits recovery from safe mode or a missing-storage screen and opens normal mode.
+Use one of these commands. Each accepts no arguments. HTML can request the same operation with `dikciz.request({ type: "restart" })`. The server returns `{ "state": "scheduled", "instanceId": "..." }` before recreating the launcher activity and both listeners. HTML acknowledges response delivery after its promise handlers run. Saved configuration, widget state, files and the app process remain intact. The command also permits recovery from safe mode or a missing-storage screen and opens normal mode.
 
 Reconnect using the same endpoint. Start a fresh MCP session. Read `deviceInfo` until its `application.instanceId` differs from the acknowledged value, then verify the home or configuration. A scheduled reply alone does not prove recovery. `restart` recreates the running package, so inspect its package name before requesting it. It does not switch between release and debug packages.
 
@@ -76,7 +76,7 @@ Missing Accessibility returns `accessibility_not_enabled`; older Android returns
 | Switch debug/release controller | `launcherHandoff` | Installed target with file access and shared listener support. |
 | Browse, upload and download files | `fileList`, `fileRead`, `fileWrite`, `fileMkdir` | Read/write access to the path. |
 | Install or update an APK | `apkInstall`, `apkInstallStatus` | Unknown-source access and Android confirmation. |
-| Inspect logs | `scriptLogs`, file APIs | Frecency logs; other apps and system logs have separate restrictions. |
+| Inspect logs | file APIs, automation history | Frecency logs; other apps and system logs have separate restrictions. |
 | Launch apps and Android settings | `appAction`, `intent` | Exported destination and Android access. |
 | UI inspection, input and navigation | Accessibility commands and typed actions | Owner-enabled Accessibility service. |
 | Capture the visible display | `displayScreenshot` | Android 11+ and Accessibility. |

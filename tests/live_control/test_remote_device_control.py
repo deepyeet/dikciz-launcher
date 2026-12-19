@@ -102,7 +102,18 @@ def test_remote_device_restart_acknowledged_and_preserves_home(websocket_control
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)
 def test_remote_device_display_screenshot_requires_access_and_captures_external_app(websocket_control, protocol):
-    from .test_accessibility_automation import wait_for_accessibility_snapshot
+    def wait_for_accessibility_snapshot(connection):
+        deadline = time.monotonic() + ACCESSIBILITY_SERVICE_READY_TIMEOUT_SECONDS
+        last_error = None
+        while time.monotonic() < deadline:
+            try:
+                snapshot = AUTOMATION.request(connection, AUTOMATION.TYPE_ACCESSIBILITY_SNAPSHOT)
+                if snapshot.get(ACCESSIBILITY_PACKAGE_NAME_KEY) == ACCESSIBILITY_ANDROID_PACKAGE:
+                    return snapshot
+            except AUTOMATION.WebSocketProtocolError as exception:
+                last_error = exception
+            time.sleep(ACCESSIBILITY_SNAPSHOT_POLL_SECONDS)
+        raise AssertionError("accessibility service did not expose Android Settings") from last_error
 
     emulator_dikciz_accessibility_set(False)
     remote_call(protocol, "displayScreenshot", error="accessibility_not_enabled")

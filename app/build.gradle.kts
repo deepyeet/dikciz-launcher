@@ -165,8 +165,6 @@ detekt {
 
 dependencies {
     implementation(libs.fossify.commons)
-    add("dikcizImplementation", "org.luaj:luaj-jse:3.0.1")
-    add("dikcizImplementation", "org.mozilla:rhino:1.9.2")
     add("dikcizImplementation", "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     add("dikcizImplementation", "at.favre.lib:bcrypt:0.10.2")
     // Shizuku bridge (0.93.0): official API + provider, pinned
@@ -197,7 +195,6 @@ dependencies {
 
 // Keep checksum verification scoped to pinned extension artifacts and Dikciz variants.
 val dikcizSdkDependencyHashes = mapOf(
-    "org.mozilla:rhino:1.9.2" to "0d28c18bb7d60c736556700ac2d51e2e1bf11b173fe5a16f9893092abc7e3d90",
     "dev.rikka.shizuku:api:13.1.5" to "4def9bde498ef8626614c2fc5db9af4749c86f16f6c33e3f5658d35e70bab59b",
     "dev.rikka.shizuku:provider:13.1.5" to "b0f18cd9812464ec171c53cac93a819fe411718a3965c311f01eb4de265381b3",
     "dev.rikka.shizuku:aidl:13.1.5" to "33fe7191cdd69fcb66d649264f3b0c47acb2f3d6343afc05b98dbbff6f221963",

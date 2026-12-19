@@ -7,6 +7,45 @@ nav_order: 10
 
 # Changelog
 
+## [0.97.0] - 2026-12-20
+
+### Removed
+
+- **Scripts runtime**: the built-in Lua/JavaScript background
+  automation runtime is gone entirely — the script
+  editor/manager, import/export archives, per-script
+  enabled/persistent state, the script-logs UI (including the
+  Settings > Diagnostics script-logs section), the Script
+  dashboard widget and its picker entry, the seeded example
+  scripts, runtime event subscriptions/handlers for scripts,
+  automation policies/subscriptions, script-returned action
+  execution, and the LuaJ/Rhino dependencies. MCP tools
+  `frecency_script_manage`, `frecency_script_authority`,
+  `frecency_script_logs`, `frecency_automation_trigger` and
+  `frecency_automation_simulate` are removed (191 -> 186
+  tools); the automation debugger keeps history and
+  history-event, which also record commands and HTML-widget
+  event dispatch. HTML widgets keep their event
+  subscriptions, custom events and typed-action dispatch —
+  background automation belongs in an external app or a
+  remote client reading the event journal. A read-only device
+  check before removal found only the two seeded examples
+  (`low-battery`, `charge-ready`), both disabled, and no
+  placed Script dashboard widget, so no owner data was lost.
+  Migration is non-destructive: legacy `scripts`/`automation`
+  config sections are ignored on load and dropped on the
+  next save, a placed `scriptDashboard` widget is dropped so
+  the layout loads, `manual`/`widgetChanged` subscriptions
+  are dropped, legacy `runScript` gesture mappings load
+  inert as `none` (new patches reject them), script token
+  grants such as `command.scriptManage` and `logs.read`
+  become inert, old backups ignore their `scripts/` and
+  `automation/` sections on restore, new backups do not
+  archive them, and existing `scripts/`/`automation/`
+  directories on disk are never read or deleted. The
+  script-consumer live tests were deleted with the runtime;
+  widget/journal live automation-source coverage is owed.
+
 ## [0.96.0] - 2026-12-20
 
 ### Removed

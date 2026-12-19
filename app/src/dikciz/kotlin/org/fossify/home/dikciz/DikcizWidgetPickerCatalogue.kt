@@ -44,13 +44,6 @@ internal class DikcizWidgetPickerCatalogue(
                     ),
                 ),
             )
-            add(
-                NativeWidgetPickerEntry(
-                    NativeWidgetType.ScriptDashboard,
-                    context.getString(R.string.dikciz_script_dashboard_widget_title),
-                    context.getString(R.string.dikciz_script_dashboard_widget_description),
-                ),
-            )
         }
         val dikcizCategory = WidgetPickerCategory(
             automationID = PICKER_CATEGORY_DIKCIZ,

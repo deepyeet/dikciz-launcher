@@ -12,13 +12,10 @@ import org.json.JSONObject
 internal object DikcizAutomationDebugger {
     const val TYPE_HISTORY = "automationHistory"
     const val TYPE_EVENT = "automationHistoryEvent"
-    const val TYPE_SIMULATE = "automationSimulate"
     private const val MAXIMUM_RECORDS = 20000
     private const val RETENTION_DAYS = 7
     private const val RETENTION_MILLISECONDS = RETENTION_DAYS * 86400000L
     private const val MAXIMUM_NAME = 160
-    private const val MAXIMUM_COMMANDS = 100
-    private const val MAXIMUM_OUTPUT_BYTES = 262144
     @Volatile private var store: Store? = null
     private var nextPruneAt = 0L
     private var recordsSincePrune = 0
@@ -94,12 +91,9 @@ internal object DikcizAutomationDebugger {
     ): JSONObject {
         attach(context)
         if (type == TYPE_HISTORY) return history(request)
-        if (type == TYPE_EVENT) {
-            return retainedEvent(
-                context, request.getString("recordId"), actor,
-            )
-        }
-        return simulate(context, request, actor)
+        return retainedEvent(
+            context, request.getString("recordId"), actor,
+        )
     }
 
     @Synchronized private fun history(request: JSONObject): JSONObject {
@@ -133,7 +127,7 @@ internal object DikcizAutomationDebugger {
             return JSONObject().put("items", rows).put("total", total).put("limit", limit).put("offset", offset)
                 .put("hasMore", offset.toLong() + rows.length() < total).put("retentionDays", RETENTION_DAYS).put("maximumRecords", MAXIMUM_RECORDS)
                 .put("payloadRetention", "Event payloads have separate journal time, count and byte limits. Old payloads may be expired.")
-                .put("scope", "Dispatched events, script/app handlers and shared commands since this feature was installed. No request arguments or results.")
+                .put("scope", "Dispatched events, widget/action handlers and shared commands since this feature was installed. No request arguments or results.")
         } finally { db.endTransaction() }
     }
 
@@ -153,110 +147,7 @@ internal object DikcizAutomationDebugger {
         )
     }
 
-    private fun simulate(
-        context: Context,
-        request: JSONObject,
-        actor: DikcizActor?,
-    ): JSONObject {
-        val configuration = HomeConfigStore(context).loadOrCreate()
-        if (listOf("scriptId", "source").count(request::has) != 1) DikcizNativeCommands.invalid("Supply exactly one of scriptId or source")
-        val script = when {
-            request.has("scriptId") -> configuration.scripts.firstOrNull { it.id == request.getString("scriptId") }
-                ?: DikcizNativeCommands.failure("native_record_not_found", "Script does not exist")
-            else -> DikcizLuaScript("simulation", "Simulation", true, request.getString("source"), language =
-                if (request.optString("language", "javascript") == "lua") DikcizScriptLanguage.Lua else DikcizScriptLanguage.JavaScript)
-        }.copy(enabled = true)
-        if (request.has("recordId") && request.has("event")) DikcizNativeCommands.invalid("Supply a recorded event or a sample, not both")
-        if (!request.has("recordId") && !request.has("event")) DikcizNativeCommands.invalid("Supply recordId or event")
-        val document = if (request.has("recordId")) retainedEvent(context, request.getString("recordId"), actor) else request.getJSONObject("event")
-        if (document.keys().asSequence().any { it !in setOf("type", "source", "timestampMilliseconds", "coalescingKey", "payload") } ||
-            document.opt("type") !is String || document.has("payload") && document.opt("payload") !is JSONObject ||
-            document.has("source") && document.opt("source") !is String || document.has("coalescingKey") && document.opt("coalescingKey") !is String ||
-            document.has("timestampMilliseconds") && document.opt("timestampMilliseconds") !is Number) DikcizNativeCommands.invalid("Malformed event sample")
-        val name = document.getString("type")
-        if (name.isBlank() || name.length > MAXIMUM_NAME) DikcizNativeCommands.invalid("Invalid event type")
-        val eventType = DikcizAutomationEventType.entries.firstOrNull { it.persistedValue == name } ?: DikcizAutomationEventType.Custom
-        val event = DikcizAutomationEvent(eventType, document.optString("source", "simulation"),
-            document.optLong("timestampMilliseconds", System.currentTimeMillis()), document.optString("coalescingKey", "simulation"),
-            document.optJSONObject("payload") ?: JSONObject(), customEventName = name.takeIf { eventType == DikcizAutomationEventType.Custom })
-        val commands = JSONArray()
-        val fixtures = request.optJSONArray("replies") ?: JSONArray()
-        for (index in 0 until fixtures.length()) {
-            val fixture = fixtures.optJSONObject(index) ?: DikcizNativeCommands.invalid("Each fixture must be an object")
-            if (fixture.opt("type") !is String || fixture.opt("result") !is JSONObject || fixture.keys().asSequence().any { it !in setOf("type", "result") }) DikcizNativeCommands.invalid("Fixture requires only type and result")
-        }
-        // Simulated actor: the real script/app authority, checked and
-        // reported per command/action, never executed.
-        val simulatedActor = when {
-            request.has("scriptId") -> {
-                val automation = configuration.automation.scripts.firstOrNull { it.scriptID == script.id }
-                val policy = automation?.let { configuration.automation.policy(it.policyID) }
-                DikcizActor.script(
-                    script.id,
-                    policy?.actions?.map(DikcizAutomationActionCapability::persistedValue)?.toSet().orEmpty(),
-                )
-            }
-            else -> DikcizActor.script(script.id, emptySet())
-        }
-        var outputBytes = 0
-        val lua = DikcizLuaRuntime()
-        val execute = if (script.language == DikcizScriptLanguage.JavaScript) DikcizJavaScriptRuntime(lua::decodeJsonEventResult)::executeEvent else lua::executeEvent
-        val result = execute(script, event, configuration.limits, configuration.scriptWidgetContext(), null, DikcizAutomationStatus.androidAccessDocument(context)) { raw ->
-            if (commands.length() >= MAXIMUM_COMMANDS || outputBytes + raw.toByteArray(Charsets.UTF_8).size > MAXIMUM_OUTPUT_BYTES) {
-                DikcizNativeCommands.failure("automation_simulation_limit", "Simulation command output limit reached")
-            }
-            outputBytes += raw.toByteArray(Charsets.UTF_8).size
-            val command = JSONObject(raw)
-            command.put(
-                "simulatedDenial",
-                !DikcizActorPipeline.allowsCommand(simulatedActor, command.optString("type"), command),
-            )
-            commands.put(command)
-            val fixture = fixtures.optJSONObject(commands.length() - 1)
-            if (fixture != null && fixture.getString("type") != command.optString("type")) DikcizNativeCommands.invalid("Fixture command type does not match the intercepted command")
-            JSONObject().put("type", "result").put("result", fixture?.getJSONObject("result") ?: JSONObject().put("state", "simulated"))
-                .put("requestId", command.opt("requestId") ?: JSONObject.NULL).toString()
-        }
-        val response = JSONObject().put("simulated", true).put("androidAccessSource", "current_android_grants").put("commands", commands).put("sourceRevision", revision(script.source))
-            .put("message", "No phone commands, state writes, schedules or output events were executed. Uses current source and a state snapshot; each intercepted command and returned action is checked against the simulated actor's grants and annotated with simulatedDenial.")
-        when (result) {
-            is DikcizLuaAutomationResult.Failure -> response.put("outcome", "failed").put("code", result.reason.persistedValue)
-            is DikcizLuaAutomationResult.Actions -> {
-                response.put("outcome", "completed").put("status", result.status ?: JSONObject.NULL).put("result", result.result ?: JSONObject.NULL)
-                    .put("actions", JSONArray(result.actions.map(DikcizAutomationActionDocument::type)))
-                    .put("actionDetails", JSONArray(result.actions.map(::actionDocument)))
-                    .put("simulatedActionDenials", JSONArray(result.actions.map {
-                        !DikcizActorPipeline.allowsAction(simulatedActor, it)
-                    }))
-            }
-            DikcizLuaAutomationResult.NoHandler -> response.put("outcome", "no_handler")
-            DikcizLuaAutomationResult.Disabled -> response.put("outcome", "disabled")
-        }
-        if (response.toString().toByteArray(Charsets.UTF_8).size > MAXIMUM_OUTPUT_BYTES) DikcizNativeCommands.failure("automation_simulation_limit", "Simulation result exceeds its byte limit")
-        return response
-    }
 
-    private fun actionDocument(action: DikcizLuaAutomationAction): JSONObject {
-        val value = JSONObject().put("type", DikcizAutomationActionDocument.type(action))
-        when (action) {
-            is DikcizLuaAutomationAction.PatchState -> value.put("values", action.values)
-            is DikcizLuaAutomationAction.PatchWidget -> value.put("widgetAddress", action.widgetAddress).put("values", action.values)
-            is DikcizLuaAutomationAction.PatchDom -> value.put("widgetAddress", action.widgetAddress).put("selector", action.selector).put("values", action.values)
-            is DikcizLuaAutomationAction.SelectPage -> value.put("pageId", action.pageID)
-            is DikcizLuaAutomationAction.LaunchApp -> value.put("component", action.component)
-            is DikcizLuaAutomationAction.AppAction -> value.put("component", action.component).put("action", action.action.persistedValue)
-            is DikcizLuaAutomationAction.PostNotification -> value.put("title", action.title).put("text", action.text)
-            is DikcizLuaAutomationAction.ExplicitIntent -> value.put("intentType", action.intentType.persistedValue).put("component", action.component).put("action", action.action ?: JSONObject.NULL)
-            is DikcizLuaAutomationAction.EmitEvent -> value.put("event", action.eventName).put("payload", action.payload).put("coalescingKey", action.coalescingKey ?: JSONObject.NULL)
-            is DikcizLuaAutomationAction.NotificationControl -> value.put("actionToken", "[REDACTED]")
-            is DikcizLuaAutomationAction.AccessibilityAction -> value.put("snapshotId", action.snapshotID).put("nodeId", action.nodeID).put("action", action.action).put("text", action.text ?: JSONObject.NULL)
-            is DikcizLuaAutomationAction.AccessibilityGlobalAction -> value.put("action", action.action.persistedValue)
-            is DikcizLuaAutomationAction.AccessibilityGesture -> action.gesture.writeFields(value)
-            is DikcizLuaAutomationAction.SwitchProfile ->
-                value.put("profileId", action.profileID)
-        }
-        return value
-    }
 
     private fun prune(force: Boolean = false) {
         val now = android.os.SystemClock.elapsedRealtime()
@@ -285,27 +176,14 @@ internal object DikcizAutomationDebugger {
 
     private fun text(maximum: Int = MAXIMUM_NAME) = JSONObject().put("type", "string").put("maxLength", maximum)
     private fun integer(minimum: Int, maximum: Int) = JSONObject().put("type", "integer").put("minimum", minimum).put("maximum", maximum)
-    private fun eventSchema() = JSONObject().put("type", "object").put("additionalProperties", false)
-        .put("required", JSONArray(listOf("type")))
-        .put("properties", JSONObject().put("type", text()).put("source", text()).put("coalescingKey", text())
-            .put("payload", JSONObject().put("type", "object"))
-            .put("timestampMilliseconds", JSONObject().put("type", "integer").put("minimum", 0).put("maximum", 9007199254740991L)))
 
-    private fun replySchema() = JSONObject().put("type", "object").put("additionalProperties", false)
-        .put("required", JSONArray(listOf("type", "result")))
-        .put("properties", JSONObject().put("type", text()).put("result", JSONObject().put("type", "object")))
 
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(TYPE_HISTORY, "frecency_automation_history",
-            "Browse persistent causal automation metadata with seven-day/20000-record retention. Exact optional kind/name/outcome/traceId/recordId filters; newest first, limit/offset pagination. Links event to handler and command via traceId and parentId. No request arguments or payloads. Payload retention is separate. History starts at installation; it is not an audit of every Android action.",
+            "Browse persistent causal automation metadata with seven-day/20000-record retention. Exact optional kind/name/outcome/traceId/recordId filters; newest first, limit/offset pagination. Links event to handler and command via traceId and parentId. No request arguments or payloads. Payload retention is separate. History starts at installation; it is not an audit of every Android action. Script simulation was removed with the script runtime in 0.97.0.",
             mapOf("limit" to integer(1, 200), "offset" to integer(0, 1000000), "kind" to text(), "name" to text(), "outcome" to text(), "traceId" to text(36), "recordId" to text(36))),
         DikcizNativeCommands.Definition(TYPE_EVENT, "frecency_automation_history_event",
-            "Read a retained event payload by automationHistory event recordId. This grant discloses all event sources; current Android source permissions are rechecked. Expired, omitted or restarted journal payloads fail explicitly.", mapOf("recordId" to text(36)), setOf("recordId")),
-        DikcizNativeCommands.Definition(TYPE_SIMULATE, "frecency_automation_simulate",
-            "Simulate current Lua/JavaScript source, scriptId or appId against event {type,payload,source?,timestampMilliseconds?,coalescingKey?} or recorded event recordId. Exactly one source target required. Never executes intercepted commands or returned actions and never saves state. Optional ordered replies [{type,result}] supply fake command results. Returns captured commands, action kinds, sourceRevision and outcome. A sample is untrusted data; replay uses current source, not historical source. This grant can read recorded event payloads from all sources subject to current Android permissions.",
-            mapOf("source" to text(65536), "language" to JSONObject().put("type", "string").put("enum", JSONArray(listOf("lua", "javascript"))),
-                "scriptId" to text(), "appId" to text(), "recordId" to text(36), "event" to eventSchema(),
-                "replies" to JSONObject().put("type", "array").put("maxItems", MAXIMUM_COMMANDS).put("items", replySchema())))
+            "Read a retained event payload by automationHistory event recordId. This grant discloses all event sources; current Android source permissions are rechecked. Expired, omitted or restarted journal payloads fail explicitly.", mapOf("recordId" to text(36)), setOf("recordId"))
     )
-    val TYPES = setOf(TYPE_HISTORY, TYPE_EVENT, TYPE_SIMULATE)
+    val TYPES = setOf(TYPE_HISTORY, TYPE_EVENT)
 }

@@ -1,6 +1,6 @@
 # Dikciz capabilities
 
-The [developer manual](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/developer-manual.md) links complete [JavaScript](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/javascript-api.md), [Lua](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/lua-api.md) and [token permission](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/token-permissions.md) references. Command input schemas and ordinary type names come from installed discovery.
+The [developer manual](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/developer-manual.md) links complete [JavaScript](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/javascript-api.md) and [token permission](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/token-permissions.md) references. Command input schemas and ordinary type names come from installed discovery.
 
 Use this catalog to choose the right feature. Use the running build's `controlStatus`, `automationStatus` and MCP tool schemas for exact command arguments, input limits, permissions and current availability. A declared Android permission does not imply an implemented action or a granted capability.
 
@@ -13,7 +13,6 @@ Use this catalog to choose the right feature. Use the running build's `controlSt
 - Host real third-party Android AppWidgets, including their Android configuration flow.
 - Create HTML widgets, install library packages, save complete documents as library templates, edit HTML/CSS/JavaScript/state, fit content within assigned cells, and change native widget appearance.
 - Select themes, custom or system fonts, wallpapers and widget-style overrides. Locks prevent edits without blocking normal interaction.
-- Manage Lua and background JavaScript scripts through the native dashboard: create, edit, enable, disable, run, import/export, inspect status and logs.
 
 Read the [user guide](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/user-guide.md) for native UI steps. Page and widget identities come from the current home, not from example names or guessed screen coordinates.
 
@@ -27,7 +26,7 @@ The cheese control opens half/full-screen streaming Markdown chat with separate 
 
 ## Configuration and recovery
 
-The public root is `/sdcard/Dikciz/`. `config.json` references separate page and widget documents. Scripts have metadata, Lua or JavaScript source, state and run-status files. Automation policies and subscriptions, complete widget-library templates, themes, fonts, wallpapers, control-port and remote-auth configuration, and logs have their own paths.
+The public root is `/sdcard/Dikciz/`. `config.json` references separate page and widget documents. Complete widget-library templates, themes, fonts, wallpapers, control-port and remote-auth configuration, and logs have their own paths.
 
 Valid home and rendering-asset edits are watched and applied without restarting the app. Valid listen-address and control-port edits automatically restart the affected listeners. Configuration replacement validates and saves atomically. Preserve unrelated root namespaces and avoid whole-document replacement for a narrow change. Read the [configuration guide](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/dikciz-configuration.md) before editing files or assembling a replacement.
 
@@ -53,46 +52,34 @@ HTML widgets receive `window.dikciz`, `window.selfWidget` and `dikciz-ready`. St
 
 Card instances use `selfWidget.itemFor(element)` or `selfWidget.item(id)` for independent state and files under the owning page/widget directory. Their methods include `getState`, `patchState`, `readFile` and `writeFile`. Removing a section's namespace marker and saved state removes its owned files; native Delete removes the whole WebView and all its instance files. Long press opens whole-widget controls, not a native per-section menu.
 
-Browser events include `dikciz-ready`, `dikciz-state`, `dikciz-event`, `dikciz-item-state` and `dikciz-visibility`. Use `selfWidget.visible` to suspend polling when the WebView is hidden. HTML receives subscribed events only while its page is selected and its WebView exists. Use background Lua for durable event processing. Read the [HTML bridge reference](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/scripting-tutorial.md#html-bridge-reference) for signatures and examples.
+Browser events include `dikciz-ready`, `dikciz-state`, `dikciz-event`, `dikciz-item-state` and `dikciz-visibility`. Use `selfWidget.visible` to suspend polling when the WebView is hidden. HTML receives subscribed events only while its page is selected and its WebView exists. Durable event processing belongs in an external app or a remote client reading the event journal; there is no background script runtime (removed in 0.97.0). Read the [HTML bridge reference](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/scripting-tutorial.md#html-bridge-reference) for signatures and examples.
 
-## Lua and event sources
+## Event sources
 
-An enabled script needs an enabled subscription and a policy permitting both the event capability and its returned actions. It receives an event and returns status plus typed actions. It can persist script state, update HTML widget state and publish custom events.
+HTML widgets subscribe through `eventSubscriptions` and receive matching events only while rendered. Remote clients observe the same bus over WebSocket or replay it from the durable event journal.
 
-Built-in event names:
+Built-in event names: `time`, `alarm`, `battery`, `charging`, `powerSaveMode`, `deviceIdleMode`, `thermalStatus`, `screen`, `userPresent`, `nightMode`, `deviceConfiguration`, `packageChanged`, `ringerMode`, `interruptionFilter`, `connectivity`, `calendarEvent`, `contactsChanged`, `notificationPosted`, `notificationRemoved`, `accessibilityWindow`, `accessibilityServiceState`, the change-feed metadata events (`configChanged`, `appLaunched`, `agentCardPosted`, `agentCardAction`, `profileChanged`), and user-defined custom events.
 
-| Domain | Events |
-| --- | --- |
-| Time and power | `time`, `alarm`, `battery`, `charging`, `powerSaveMode`, `deviceIdleMode`, `thermalStatus` |
-| Screen and system | `screen`, `userPresent`, `nightMode`, `deviceConfiguration`, `packageChanged`, `ringerMode`, `interruptionFilter` |
-| Connectivity and sensors | `connectivity`, `bluetoothState`, `sensor`, `location`, `healthDailySteps` |
-| Personal data and communication | `calendarEvent`, `contactsChanged`, `phoneState`, `smsReceived`, `clipboardChanged` |
-| Notifications and media | `notificationPosted`, `notificationRemoved`, `mediaSession` |
-| Accessibility and administration | `accessibilityWindow`, `accessibilityServiceState`, `deviceAdminState` |
-| Launcher and explicit triggers | `widgetChanged`, `manual`, user-defined custom events |
-
-Subscriptions support per-subscriber delivery intervals and optional coalescing keys. Alarm, sensor, location and Health Connect subscriptions require their own fields; notification and media subscriptions can filter packages. Metadata and content capabilities differ for personal-data sources. Do not request content access for a metadata-only task.
-
-Lua has a bounded runtime and owner command access through `context.request(json)` and `context.requestJson(json)`. Enabling a script grants access to ordinary control commands, including app-accessible files and shell; Android permissions and root approval still apply. The returned-action policy does not restrict those command functions. Lua receives no Android object handles. `io`, `os`, `package`, `require`, dynamic loaders, `debug` and `print` are unavailable. Use typed actions, script state and logs. Read [every built-in event](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/scripting-tutorial.md#every-built-in-event) and [special subscription fields](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/scripting-tutorial.md#the-special-subscription-fields) before writing an automation.
+Subscriptions support per-subscriber delivery intervals and optional coalescing keys. Alarm subscriptions require `alarmIntervalMilliseconds`; notification subscriptions can filter packages. Content fields never reach placed widgets, only metadata. Read [every built-in event](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/scripting-tutorial.md#every-built-in-event) before writing an automation.
 
 ## Typed actions
 
-These actions are available through the documented Lua/HTML action executor. Lua policies must explicitly permit them; Android access checks still apply to HTML actions.
+These actions are available through the documented HTML/network action executor. Android access checks still apply.
 
 | Action | Capability |
 | --- | --- |
 | `selectPage` | Select a page. |
-| `patchWidget`, `patchState`, `patchDom` | Change saved widget fields, script state, or rendered HTML. |
-| `launchApp`, `appAction` | Open a component or run supported app actions. Lua cannot use `addShortcut`. |
+| `patchWidget`, `patchState`, `patchDom` | Change saved widget fields/state or rendered HTML. |
+| `launchApp`, `appAction` | Open a component or run supported app actions. |
 | `postNotification`, `sendSms` | Post a notification or send an SMS with Android approval and access. |
 | `explicitIntent` | Dispatch an explicit activity or broadcast intent. |
 | `emitEvent` | Publish a custom event. |
-| `mediaControl`, `setMediaVolume` | Control an allowed media session or set integer `levelPercent` (0..100). The volume policy capability is `mediaVolume`. |
+| `mediaControl`, `setMediaVolume` | Control an allowed media session or set integer `levelPercent` (0..100). |
 | `notificationControl` | Invoke a supported notification action token. |
 | `lockDevice` | Lock the screen with enabled Device Administration. |
 | `accessibilityAction`, `accessibilityGesture`, `accessibilityGlobalAction` | Act on another app's fresh accessibility state or use supported system navigation actions. Gestures (`tap`, `hold`, `doubleTap`, `swipe`, `twoFingerSwipe`) are humanized by default; `humanize: false` sends the exact gesture. |
 
-Read [all action fields and policy mappings](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/typed-actions.md) and [typed actions](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/scripting-tutorial.md#return-device-and-launcher-actions-from-lua) for fields, allowed targets and outcomes. SMS can cost money. Notification actions, intents and cross-app interactions can affect other apps; keep them within the user's requested task.
+Read [all action fields](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/typed-actions.md) for fields, allowed targets and outcomes. SMS can cost money. Notification actions, intents and cross-app interactions can affect other apps; keep them within the user's requested task.
 
 ## Remote controls and UI automation
 
@@ -108,7 +95,7 @@ WebSocket, Streamable HTTP MCP and plain HTTP expose the same launcher command t
 - Tap, long press, select pages, scroll, set text, launch apps, place/move/resize widgets and configure the page grid.
 - Read app catalogue and execute supported app actions.
 - Replace or seed complete configuration, or reset the home after approval.
-- Trigger enabled scripts, dispatch typed actions, synchronize automation services and open Android access setup.
+- Dispatch typed actions, synchronize automation services and open Android access setup.
 - Use `autoRequestPermissions: true` on commands to request owner review when Android access is missing. Default calls return permission status without prompting. Use `requestDeviceAccess` or `dikciz_request_device_access` with one `requirementId` to ask directly. Read the returned permission state, `notificationPosted` and `instructions`, tell the owner to check the phone, then verify access before explicitly retrying an authorized operation.
 - Inspect another app through Accessibility and invoke supported node actions. Obtain a fresh snapshot; its ID expires after five seconds and changed windows invalidate it.
 - Browse, read, upload and create files or directories anywhere Android grants Dikciz access. Transfer binary files in bounded chunks.
@@ -119,7 +106,7 @@ WebSocket, Streamable HTTP MCP and plain HTTP expose the same launcher command t
 - Subscribe to the persistent WebSocket event schema advertised by `controlStatus`, including command completion, UI rendering, HTML-widget events and automation events.
 - Deliberately crash one HTML renderer to test recovery through `htmlWidgetRendererCrash`. This is a diagnostic, not a normal widget operation.
 
-For exact commands and MCP tools, read [automation control](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/automation-control.md) and query the live contract. Do not manufacture a remote command by copying a Lua action name. Match WebSocket replies by request ID while handling interleaved events. For MCP, use modern stateless discovery or the negotiated legacy initialization/session flow advertised by the server.
+For exact commands and MCP tools, read [automation control](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/automation-control.md) and query the live contract. Do not manufacture a remote command by copying an action name. Match WebSocket replies by request ID while handling interleaved events. For MCP, use modern stateless discovery or the negotiated legacy initialization/session flow advertised by the server.
 
 ## Direct Android data
 
@@ -127,7 +114,7 @@ Use `nativeDataStatus` or `dikciz_native_data_status` before navigating Contacts
 
 ## Hardware capture and live samples
 
-Use `sensorReadings` for paginated live hardware samples and per-sensor unavailable reasons. `cameraList` discovers camera IDs; `cameraCapabilities` reports supported controls, sizes and FPS ranges. `cameraCapture` saves a configured JPEG with actual frame metadata; `cameraVideoRecord` saves bounded foreground MP4 with optional microphone AAC. `microphoneRecord` saves AAC audio in M4A. `speechSpeak` speaks through device output. These use the same command executor through every ordinary network, HTML and Lua binding. Camera and microphone need Android foreground eligibility and grants. Read capture paths through file APIs. `locationGet` can wait for a bounded fresh fix when cache is unavailable. `callAudio` reports unsupported cellular capture and injection on ordinary Android installations. Read [hardware commands](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/native-device-control.md#sensors-camera-microphone-and-speech) or `dikciz://docs/guides/hardware` for fields and limits.
+Use `sensorReadings` for paginated live hardware samples and per-sensor unavailable reasons. `cameraList` discovers camera IDs; `cameraCapabilities` reports supported controls, sizes and FPS ranges. `cameraCapture` saves a configured JPEG with actual frame metadata; `cameraVideoRecord` saves bounded foreground MP4 with optional microphone AAC. `microphoneRecord` saves AAC audio in M4A. `speechSpeak` speaks through device output. These use the same command executor through every ordinary network and HTML binding. Camera and microphone need Android foreground eligibility and grants. Read capture paths through file APIs. `locationGet` can wait for a bounded fresh fix when cache is unavailable. `callAudio` reports unsupported cellular capture and injection on ordinary Android installations. Read [hardware commands](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/native-device-control.md#sensors-camera-microphone-and-speech) or `dikciz://docs/guides/hardware` for fields and limits.
 
 ## Additional hardware and speech
 
@@ -141,9 +128,9 @@ Read [operations](operations.md) for file lifecycle/search, notification dismiss
 
 Android owns runtime permissions, special access, roles and root approval. Notification listening, Do Not Disturb control, Accessibility, Health Connect, exact alarms, battery exemptions, file access and Device Administration have separate setup requirements. Use `automationStatus` and the phone's Automation access screen to distinguish unsupported, unavailable and not-yet-granted access. A broad manifest declaration is not permission to grant everything.
 
-Daily UTC JSON Lines files at `/sdcard/Dikciz/logs/YYYY-MM-DD.log` cover Lua failures, HTML console warnings/errors and launcher components. **Settings**, **Configure logging** selects the minimum level and retention; defaults are INFO and seven days. The logging object also configures the 16 MiB cleanup budget and failed-script alerts. The viewer and remote log tools expose bounded safe records, including app targets as nullable `componentPackage` and their `actionType`. Successful app launches stay logged without a popup. Read the [logging reference](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/dikciz-configuration.md#logs) for filtering, retention and redaction.
+Daily UTC JSON Lines files at `/sdcard/Dikciz/logs/YYYY-MM-DD.log` cover HTML console warnings/errors and launcher components. **Settings**, **Configure logging** selects the minimum level and retention; defaults are INFO and seven days. The logging object also configures the 16 MiB cleanup budget. The viewer and remote log tools expose bounded safe records, including app targets as nullable `componentPackage` and their `actionType`. Successful app launches stay logged without a popup. Read the [logging reference](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/dikciz-configuration.md#logs) for filtering, retention and redaction.
 
-For app and activity launches, inspect every `activityLaunches` record. Only `verified: true` with `outcome: "launched"` proves the target was observed in the foreground; acceptance, missing Accessibility and timeouts do not. Native launches write the same terminal observation to logs. Verify requested work through the fresh UI or read-back configuration, each action's outcome, and script status/logs. State patches persist; DOM patches do not. A queued event, successful transport response or missing error is not proof the intended Android effect occurred.
+For app and activity launches, inspect every `activityLaunches` record. Only `verified: true` with `outcome: "launched"` proves the target was observed in the foreground; acceptance, missing Accessibility and timeouts do not. Native launches write the same terminal observation to logs. Verify requested work through the fresh UI or read-back configuration, each action's outcome and the automation history. State patches persist; DOM patches do not. A queued event, successful transport response or missing error is not proof the intended Android effect occurred.
 
 ## Public SDK operations
 
@@ -151,7 +138,7 @@ Read [SDK bridge](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/andro
 
 ## Activity, backup and live media
 
-Use activityRead for persistent command metadata and resourceUsage for measured CPU/network plus scripts, widgets and conversations. resourceControl pauses a selected resource; cancellation never rolls back completed work. See [operations](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/operations.md).
+Use activityRead for persistent command metadata and resourceUsage for measured CPU/network plus widgets. resourceControl pauses a selected resource; cancellation never rolls back completed work. See [operations](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/operations.md).
 
 Use backupCreate, backupsList, backupPreview and backupRestore for encrypted home/chat/app/assistant snapshots. Restore needs previewId, exact sha256 and confirm=true; automation remains disabled by default. Authentication and listener settings are excluded. See [backups](https://github.com/psyb0t/dikciz-launcher/blob/main/docs/backups.md).
 

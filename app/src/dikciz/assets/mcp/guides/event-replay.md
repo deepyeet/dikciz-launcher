@@ -1,6 +1,6 @@
 # Replay automation events
 
-Use eventJournalStatus, eventJournalRead and eventJournalConfigure through HTTP, WebSocket, MCP, HTML or Lua. The persistent SQLite journal records actual automation-bus dispatches. Reads do not activate sensors or other native subscriptions.
+Use eventJournalStatus, eventJournalRead and eventJournalConfigure through HTTP, WebSocket, MCP or HTML. The persistent SQLite journal records actual automation-bus dispatches. Reads do not activate sensors or other native subscriptions.
 
 Read status for journalId and lastSequence. Use cursor=lastSequence for future events or 0 for retained history. Read requires journalId; cursor defaults0, limit1..200(default50), waitMilliseconds0..30000(default0). Optional eventTypes is1..32 unique exact event names. Omit it for all types.
 
@@ -12,8 +12,8 @@ Pages contain at most262144 encoded event bytes and split only between events. h
 
 Current Android source access is checked again before disclosure. Missing source permissions or special access use the shared failure/review flow. autoRequestPermissions:true asks owner review where the requirement supports it, then retry. Clipboard replay requires foreground Frecency. Missing Health Connect steps access returns health_connect_permission_required; grant it in automation settings.
 
-Owner command bindings have the same authority as other direct native APIs. Lua subscription policies continue to control automatic delivery. Replay sees dispatched events after sensor coalescing, cannot recover stopped-process events, and supports named durable acknowledgements through eventConsumerRead/Ack, eventConsumersList and eventConsumerForget. Reads never acknowledge implicitly. See frecency://docs/guides/operations. Use waitMilliseconds0 inside Lua event handlers to avoid blocking the shared event worker.
+Owner command bindings have the same authority as other direct native APIs. Replay sees dispatched events after sensor coalescing, cannot recover stopped-process events, and supports named durable acknowledgements through eventConsumerRead/Ack, eventConsumersList and eventConsumerForget. Reads never acknowledge implicitly. See frecency://docs/guides/operations.
 
-[Events](frecency://docs/guides/events), [Permissions](frecency://docs/guides/permissions), [Lua](frecency://docs/guides/lua).
+[Events](frecency://docs/guides/events), [Permissions](frecency://docs/guides/permissions).
 
-Change feed: configChanged, packageChanged, appLaunched, agentCardPosted and agentCardAction are journal-always metadata events recorded even with no script subscription. Known content fields (notification/calendar/clipboard/media title and text), action tokens and location coordinates are stripped recursively before journaling. Grant epochs: legacy events.read/explicit journal grants/script commandAudit never receive the T2 feed types live or in the journal; events.read.v2/script commandChangeFeed alone sees exactly the journal-always metadata set; both epochs read the full journal. Consumers are actor-namespaced for every non-owner. Ack after handling and resync on historyGap. See frecency://docs/guides/agent-cards for the auto-filing recipe.
+Change feed: configChanged, packageChanged, appLaunched, agentCardPosted and agentCardAction are journal-always metadata events recorded even with no widget subscription. Known content fields (notification/calendar/clipboard/media title and text), action tokens and location coordinates are stripped recursively before journaling. Grant epochs: legacy events.read/explicit journal grants never receive the T2 feed types live or in the journal; events.read.v2 alone sees exactly the journal-always metadata set; both epochs read the full journal. Consumers are actor-namespaced for every non-owner. Ack after handling and resync on historyGap. See frecency://docs/guides/agent-cards for the auto-filing recipe.

@@ -192,7 +192,7 @@ class DikcizT6Test {
         } catch (expected: DikcizAutomationRequestException) {
             assertEquals(DikcizBridges.ERROR_DISABLED, expected.code)
         }
-        // Script holders suspend every epoch until reaffirmed.
+        // Legacy script card authors suspend fail-closed.
         DikcizBridges.resetForTest(
             DikcizBridges.State(
                 muse = DikcizBridges.BridgeState(
@@ -200,10 +200,12 @@ class DikcizT6Test {
                 ),
             ),
         )
-        val script = DikcizActor.script("s1", setOf("commandMuse"))
         try {
-            DikcizBridges.requireBridge(script, DikcizBridges.BRIDGE_MUSE)
-            fail("script holder must suspend per epoch")
+            DikcizBridges.requireBridge(
+                DikcizBridges.cardAuthorActor("script:s1", null),
+                DikcizBridges.BRIDGE_MUSE,
+            )
+            fail("legacy script author must suspend")
         } catch (expected: DikcizAutomationRequestException) {
             assertEquals(DikcizBridges.ERROR_SUSPENDED, expected.code)
         }
@@ -353,7 +355,7 @@ class DikcizT6Test {
 
     @Test
     fun existingGrantsGainNoBridgeAccess() {
-        // Pre-T6 bundles and buckets grant nothing bridge-shaped.
+        // Pre-T6 bundles grant nothing bridge-shaped.
         val legacyBundles = scoped(
             setOf(
                 "apps.read", "apps.read.v2", "apps.read.v3",
@@ -368,28 +370,27 @@ class DikcizT6Test {
                 ),
             )
         }
-        val legacyScript = DikcizActor.script(
-            "legacy",
+        val legacyToken = scoped(
             setOf(
-                "commandIntent", "commandApps", "commandLauncher",
-                "commandAgentCards", "commandComms",
+                "command.intentLaunch", "apps.read",
+                "launcher.edit.v5", "agentCards.post",
             ),
         )
         assertFalse(
             DikcizActorPipeline.allowsCommand(
-                legacyScript, DikcizBridges.TYPE_INTENT_TYPED,
+                legacyToken, DikcizBridges.TYPE_INTENT_TYPED,
                 JSONObject().put("kind", "activity"),
             ),
         )
         assertFalse(
             DikcizActorPipeline.allowsCommand(
-                legacyScript, DikcizBridges.TYPE_TERMUX_RUN,
+                legacyToken, DikcizBridges.TYPE_TERMUX_RUN,
                 JSONObject(),
             ),
         )
         assertFalse(
             DikcizActorPipeline.allowsCommand(
-                legacyScript, DikcizBridges.TYPE_MUSE_OPEN,
+                legacyToken, DikcizBridges.TYPE_MUSE_OPEN,
                 JSONObject().put("action", "launch"),
             ),
         )
@@ -427,7 +428,7 @@ class DikcizT6Test {
     }
 
     @Test
-    fun ownerOnlyBridgeTypesInertForScopedAndScripts() {
+    fun ownerOnlyBridgeTypesInertForScopedAndWidgets() {
         val explicit = scoped(
             setOf(
                 "command.bridgesGet", "command.bridgesUpdate",
@@ -448,14 +449,12 @@ class DikcizT6Test {
                 ),
             )
         }
-        val script = DikcizActor.script(
-            "s", setOf("commandBridges", "commandShareInbox"),
-        )
+        val widget = DikcizActor.htmlWidget("w")
         for (type in DikcizBridges.OWNER_ONLY_TYPES) {
             assertFalse(
-                "inert bucket must not run $type",
+                "widget must not run $type",
                 DikcizActorPipeline.allowsCommand(
-                    script, type,
+                    widget, type,
                     JSONObject().put("action", "discard"),
                 ),
             )
@@ -470,8 +469,8 @@ class DikcizT6Test {
     }
 
     @Test
-    fun scriptBucketsGateBridgeCommands() {
-        val termux = DikcizActor.script("s", setOf("commandTermux"))
+    fun explicitGrantsGateBridgeCommands() {
+        val termux = scoped(setOf("command.termuxRun"))
         assertTrue(
             DikcizActorPipeline.allowsCommand(
                 termux, DikcizBridges.TYPE_TERMUX_RUN, JSONObject(),
@@ -482,8 +481,7 @@ class DikcizT6Test {
                 termux, DikcizBridges.TYPE_TASKER_RUN, JSONObject(),
             ),
         )
-        val shortcutsRead =
-            DikcizActor.script("s", setOf("commandShortcuts.read"))
+        val shortcutsRead = scoped(setOf("command.appShortcuts"))
         assertTrue(
             DikcizActorPipeline.allowsCommand(
                 shortcutsRead, DikcizBridges.TYPE_APP_SHORTCUTS,
@@ -510,14 +508,14 @@ class DikcizT6Test {
                 scoped(setOf("command.museOpen")),
             ),
         )
-        assertTrue(
+        assertFalse(
             DikcizActorPipeline.mayOpenMuse(
-                DikcizActor.script("s", setOf("commandMuse")),
+                DikcizBridges.cardAuthorActor("script:s", null),
             ),
         )
         assertFalse(
             DikcizActorPipeline.mayOpenMuse(
-                DikcizActor.script("s", setOf("commandAgentCards")),
+                DikcizActor.htmlWidget("w"),
             ),
         )
         assertTrue(

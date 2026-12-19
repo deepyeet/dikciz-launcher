@@ -465,9 +465,7 @@ class DikcizTrancheCTest {
             it.id == "dataProjection[kind=muse]"
         }
         assertTrue(museCell.widgetAllowed)
-        assertEquals(
-            "commandDataRead.projectionMuse", museCell.scriptGrant,
-        )
+        assertEquals("DATA_READ.projectionMuse", museCell.bucket)
         // Archive mutations are never widget-allowed.
         for (action in listOf("archive", "unarchive", "list")) {
             val cell = DikcizCommandRegistry.CELLS.first {

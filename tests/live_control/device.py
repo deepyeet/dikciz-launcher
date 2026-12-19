@@ -192,67 +192,6 @@ def emulator_contacts_fixture_delete() -> str:
     return run_device_operation("contacts-fixture-delete")
 
 
-def automation_configuration(
-    original: dict[str, Any],
-    source: str,
-    state: dict[str, Any],
-    capabilities: list[str],
-    actions: list[str],
-    subscriptions: list[dict[str, Any]],
-) -> dict[str, Any]:
-    configured = copy.deepcopy(original)
-    configured["scripts"].append(
-        {
-            "id": AUTOMATION_LIVE_SCRIPT_ID,
-            "title": "Automation live fixture",
-            "enabled": True,
-            "apiVersion": LUA_SCRIPT_API_VERSION,
-            "source": source,
-            "state": state,
-        },
-    )
-    configured["automation"] = {
-        "apiVersion": 1,
-        "policies": [
-            {
-                "id": AUTOMATION_LIVE_POLICY_ID,
-                "title": "Automation live policy",
-                "enabled": True,
-                "capabilities": capabilities,
-                "actions": actions,
-            },
-        ],
-        "scripts": [
-            {
-                "scriptId": AUTOMATION_LIVE_SCRIPT_ID,
-                "policyId": AUTOMATION_LIVE_POLICY_ID,
-                "enabled": True,
-                "subscriptions": subscriptions,
-            },
-        ],
-    }
-    return configured
-
-
-def write_lua_script_archive(target: Path, source: str) -> None:
-    manifest = {
-        "archiveVersion": 1,
-        "kind": LUA_ARCHIVE_KIND,
-        "scriptId": LUA_ARCHIVE_ID,
-    }
-    metadata = {
-        "id": LUA_ARCHIVE_ID,
-        "title": LUA_ARCHIVE_TITLE,
-        "enabled": True,
-        "apiVersion": LUA_SCRIPT_API_VERSION,
-    }
-    with zipfile.ZipFile(target, mode="w", compression=zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr(LUA_ARCHIVE_MANIFEST_FILE_NAME, json.dumps(manifest, separators=(",", ":")))
-        archive.writestr(LUA_ARCHIVE_METADATA_FILE_NAME, json.dumps(metadata, separators=(",", ":")))
-        archive.writestr(LUA_ARCHIVE_SOURCE_FILE_NAME, source)
-        archive.writestr(LUA_ARCHIVE_STATE_FILE_NAME, json.dumps(LUA_ARCHIVE_STATE, separators=(",", ":")))
-
-
 def device_system_setting(setting: str) -> str:
     value = device_command(
         f"settings get {DEVICE_SETTINGS_SYSTEM_NAMESPACE} {setting}",

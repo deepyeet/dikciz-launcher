@@ -8,7 +8,7 @@ parent: "Remote control"
 
 # Shell sessions for every binding
 
-Shell sessions expose incremental output through ordinary HTTP, WebSocket, MCP, HTML and Lua commands. They reuse the same process-group runner as shellStream. They continue across client disconnects and launcher recreation within the same process. App process death ends the session and its retained history.
+Shell sessions expose incremental output through ordinary HTTP, WebSocket, MCP and HTML commands. They reuse the same process-group runner as shellStream. They continue across client disconnects and launcher recreation within the same process. App process death ends the session and its retained history.
 
 ## Start
 

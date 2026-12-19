@@ -373,10 +373,6 @@ internal object DikcizCapabilities {
                 caller.put("expiresAt", access.rules.expiresAt)
                     .put("requestsPerMinute", access.rules.requestsPerMinute)
             }
-        } else if (effective != null &&
-            effective.kind in setOf(DikcizActorKind.Script, DikcizActorKind.Rule)
-        ) {
-            caller.put("grants", JSONArray(effective.scriptGrants.sorted()))
         }
         val result = JSONObject()
             .put("build", build)

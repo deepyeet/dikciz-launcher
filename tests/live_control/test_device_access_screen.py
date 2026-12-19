@@ -7,7 +7,21 @@ import shutil
 
 from . import *
 from . import test_remote_device_control as REMOTE
-from .test_clock_permission_ui import tap_android_permission_button
+
+
+def tap_android_permission_button(resource_suffix):
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        for node in physical_nodes():
+            resource = node.get("resource-id", "")
+            if not resource.endswith(resource_suffix):
+                continue
+            bounds = node_bounds(node)
+            assert bounds is not None, resource
+            direct_tap(bounds)
+            return
+        time.sleep(1)
+    raise AssertionError(f"Android permission button not visible: {resource_suffix}")
 from .test_device_access_setup import FULL_ACCESS, NEXT_ACCESS, CLOSE_ACCESS, OPEN_SETUP, ROLE_COMMAND
 from .test_launcher_regressions import recent_task
 

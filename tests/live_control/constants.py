@@ -103,121 +103,9 @@ CONFIG_DEVICE_PATH = "/sdcard/Dikciz/config.json"
 CONFIG_HOME_PAGE_DEVICE_PATH = "/sdcard/Dikciz/pages/home/page.json"
 CONFIG_HOME_PAGE_ARTIFACT_NAME = "dikciz-pytest-home-page.json"
 CONFIG_WELCOME_WIDGET_DEVICE_PATH = "/sdcard/Dikciz/pages/home/widgets/welcome.json"
-LUA_SCRIPT_API_VERSION = 1
 CONFIG_WELCOME_WIDGET_ARTIFACT_NAME = "dikciz-pytest-welcome-widget.json"
 DIALOG_CLOSE_SEMANTIC_ID = "dialog:close"
-# A script the bundled starter home ships, so a seeded copy with the same ID collides on reset.
-LUA_RESET_BUNDLED_SCRIPT_ID = "hourly-clock"
-LUA_RESET_BUNDLED_SCRIPT_STATE: dict[str, Any] = {}
-LUA_RESET_BUNDLED_SCRIPT_TITLE = "Current hour notification"
-LUA_RESET_COLLISION_SOURCE = 'return { status = "Custom replacement" }'
-LUA_RESET_USER_SCRIPT_ID = "reset-user-script"
-LUA_RESET_USER_SCRIPT_SOURCE = 'return { status = "Keep this script" }'
-LUA_RESET_USER_SCRIPT_STATE = {"message": "Keep this script state"}
-LUA_RESET_USER_SCRIPT_TITLE = "Reset user script"
-LUA_MANAGER_ARTIFACT_NAME = "lua-script-manager-rejected.png"
-LUA_MANAGER_RENDER_DIAGNOSTICS = (
-    "Rendering was cancelled",
-    "Source ran too long",
-    "Source used too many instructions",
-    "Source could not run",
-    "Source returned an unsupported result",
-    "Source used too much memory",
-    "Source needs attention",
-)
-LUA_ARCHIVE_ARTIFACT_NAME = "dikciz-pytest-script.dikciz-script.zip"
-LUA_ARCHIVE_DEVICE_PATH = "/sdcard/Dikciz/scripts/imports/dikciz-pytest-script.dikciz-script.zip"
-LUA_ARCHIVE_EXPORTED_ARTIFACT_NAME = "dikciz-pytest-script-export.dikciz-script.zip"
-LUA_ARCHIVE_EXPORTED_DEVICE_PATH = "/sdcard/Dikciz/scripts/exports/archive-fixture-1.dikciz-script.zip"
-LUA_ARCHIVE_EXPORT_ARTIFACT_NAME = "lua-script-archive-export.png"
-LUA_ARCHIVE_FILE_SEMANTIC_ID = "lua-script:import-file:dikciz-pytest-script.dikciz-script.zip"
-LUA_ARCHIVE_ID = "archive-fixture"
-LUA_ARCHIVE_SCRIPT_DIRECTORY = "/sdcard/Dikciz/scripts/archive-fixture"
-LUA_ARCHIVE_IMPORT_CONFIRM_SEMANTIC_ID = "lua-script:import-confirm"
-LUA_ARCHIVE_IMPORT_KEEP_SEMANTIC_ID = "lua-script:import-keep"
-LUA_ARCHIVE_IMPORT_REPLACE_SEMANTIC_ID = "lua-script:import-replace"
-LUA_ARCHIVE_IMPORT_SEMANTIC_ID = "lua-script:import"
-LUA_ARCHIVE_EXPORT_SEMANTIC_ID = "lua-script:export"
-LUA_ARCHIVE_KIND = "dikciz-lua-script"
-LUA_ARCHIVE_MANIFEST_FILE_NAME = "archive.json"
-LUA_ARCHIVE_METADATA_FILE_NAME = "script.json"
-LUA_ARCHIVE_SOURCE_FILE_NAME = "main.lua"
-LUA_ARCHIVE_STATE_FILE_NAME = "state.json"
-LUA_ARCHIVE_REQUIRED_FILES = (
-    LUA_ARCHIVE_MANIFEST_FILE_NAME,
-    LUA_ARCHIVE_METADATA_FILE_NAME,
-    LUA_ARCHIVE_SOURCE_FILE_NAME,
-    LUA_ARCHIVE_STATE_FILE_NAME,
-)
-LUA_ARCHIVE_SOURCE = 'return { status = "Archive initial text" }'
-LUA_ARCHIVE_REPLACEMENT_SOURCE = 'return { status = "Archive replacement text" }'
-LUA_ARCHIVE_STATE = {"message": "Archive state"}
-LUA_ARCHIVE_TITLE = "Archive fixture"
-LUA_ARCHIVE_TOAST_SETTLE_SECONDS = 4
-LUA_MANAGER_SCRIPT_INITIAL_TEXT = "Native manager initial text"
-LUA_MANAGER_SCRIPT_RECOVERED_TEXT = "Native manager recovered text"
-LUA_MANAGER_SCRIPT_STATE = {"message": "Native manager state"}
-LUA_MANAGER_SCRIPT_TITLE = "Native manager script"
-LUA_MANAGER_SCRIPT_WIDGET_ID = "native-manager-card"
-LUA_MANAGER_SCRIPT_WIDGET_SEMANTIC_ID = f"widget:{LUA_MANAGER_SCRIPT_WIDGET_ID}"
-LUA_MANAGER_CREATE_SEMANTIC_ID = "lua-script:create"
-LUA_MANAGER_CLOSE_SEMANTIC_ID = "lua-script:close"
-LUA_MANAGER_DELETE_CONFIRM_SEMANTIC_ID = "lua-script:delete-confirm"
-LUA_MANAGER_DELETE_SEMANTIC_ID = "lua-script:delete"
-LUA_MANAGER_ENABLED_SEMANTIC_ID = "lua-script:enabled"
-LUA_MANAGER_SAVE_SEMANTIC_ID = "lua-script:save"
-LUA_MANAGER_SOURCE_SEMANTIC_ID = "lua-script:source"
-LUA_MANAGER_STATE_SEMANTIC_ID = "lua-script:state"
-LUA_MANAGER_TITLE_SEMANTIC_ID = "lua-script:title"
-LUA_MANAGER_SETTINGS_SEMANTIC_ID = "settings:scripts"
-LUA_DELETE_CONFIRMATION_ARTIFACT_NAME = "lua-script-delete-confirmation.png"
-LUA_DELETE_OVERLAY_SCRIPT_ID = "dialog-delete-fixture"
-LUA_DELETE_OVERLAY_SCRIPT_SOURCE = 'return { status = "Delete fixture" }'
-LUA_DELETE_OVERLAY_SCRIPT_STATE = {"message": "Delete fixture"}
-LUA_DELETE_OVERLAY_SCRIPT_TITLE = "Delete fixture"
-LUA_MANAGER_SCRIPT_SOURCE = 'return { status = "Native manager initial text" }'
-LUA_MANAGER_SCRIPT_RECOVERED_SOURCE = 'return { status = "Native manager recovered text" }'
-LUA_INSTRUCTION_LIMIT_SOURCE = "while true do end"
-AUTOMATION_LIVE_POLICY_ID = "automation-live-policy"
-AUTOMATION_LIVE_SCRIPT_ID = "automation-live"
-AUTOMATION_LIVE_STATE_KEY = "level"
-AUTOMATION_LIVE_POLICY_DEVICE_PATH = (
-    f"/sdcard/Dikciz/automation/policies/{AUTOMATION_LIVE_POLICY_ID}.json"
-)
-AUTOMATION_LIVE_SCRIPT_ARTIFACT_NAME = "dikciz-pytest-automation-live.json"
-AUTOMATION_LIVE_SCRIPT_DEVICE_PATH = (
-    f"/sdcard/Dikciz/automation/scripts/{AUTOMATION_LIVE_SCRIPT_ID}.json"
-)
-AUTOMATION_COLD_INVALID_CONFIG_ARTIFACT_NAME = "dikciz-pytest-automation-cold-invalid.json"
-AUTOMATION_COLD_VALID_CONFIG_ARTIFACT_NAME = "dikciz-pytest-automation-cold-valid-config.json"
-AUTOMATION_COLD_VALID_POLICY_ARTIFACT_NAME = "dikciz-pytest-automation-cold-valid-policy.json"
-AUTOMATION_COLD_VALID_SCRIPT_ARTIFACT_NAME = "dikciz-pytest-automation-cold-valid-script.json"
-AUTOMATION_COLD_VALID_STATE_ARTIFACT_NAME = "dikciz-pytest-automation-cold-valid-state.json"
-AUTOMATION_LIVE_STATE_DEVICE_PATH = f"/sdcard/Dikciz/scripts/{AUTOMATION_LIVE_SCRIPT_ID}/state.json"
 AUTOMATION_BATTERY_EVENT = "battery"
-AUTOMATION_COLD_VALID_BATTERY_COALESCING_KEY = "automation-cold-valid-battery"
-AUTOMATION_LIVE_SOURCE = (
-    'function on_event(event)\n'
-    '  if event.type == "battery" then\n'
-    '    return { type = "patchState", values = { level = event.payload.level } }\n'
-    '  end\n'
-    'end'
-)
-AUTOMATION_LIVE_INITIAL_STATE = {AUTOMATION_LIVE_STATE_KEY: "waiting"}
-AUTOMATION_LIVE_BATTERY_LEVEL = 42
-AUTOMATION_COLD_VALID_BATTERY_LEVEL = 43
-AUTOMATION_RELOAD_SOURCE = (
-    'function on_event(event)\n'
-    '  if event.type == "battery" then\n'
-    '    return { type = "patchState", values = { batteryLevel = event.payload.level } }\n'
-    '  end\n'
-    '  if event.type == "charging" then\n'
-    '    return { type = "patchState", values = { charging = event.payload.charging } }\n'
-    '  end\n'
-    'end'
-)
-AUTOMATION_RELOAD_BATTERY_LEVEL = 37
-AUTOMATION_RELOAD_INITIAL_STATE = {"batteryLevel": "waiting", "charging": "waiting"}
 AUTOMATION_SENSOR_ACCELERATION_NAME = "acceleration"
 AUTOMATION_SENSOR_ACCELERATION_FIRST_VALUE = 1.25
 AUTOMATION_SENSOR_ACCELERATION_RECONFIGURATION_COALESCING_KEY = (
@@ -547,7 +435,7 @@ AUTOMATION_ACTION_ALARM_COMPONENT = (
 AUTOMATION_ACTION_ALARM_EVENT = "org.fossify.home.dikciz.AUTOMATION_ALARM"
 AUTOMATION_ALARM_MINIMUM_INTERVAL_MILLISECONDS = 60_000
 AUTOMATION_ACTION_BATTERY_COALESCING_KEY = "automation-actions-battery"
-AUTOMATION_ACTION_BATTERY_LEVEL = AUTOMATION_LIVE_BATTERY_LEVEL
+AUTOMATION_ACTION_BATTERY_LEVEL = 42
 AUTOMATION_ACTION_BATTERY_STATE_KEY = "batteryAction"
 AUTOMATION_ACTION_CAPABILITIES = ["battery"]
 AUTOMATION_ACTION_COMPLETED_EVENT = "automation_action_completed"

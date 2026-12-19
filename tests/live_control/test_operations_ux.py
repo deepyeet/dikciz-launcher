@@ -30,7 +30,6 @@ def tap(connection, semantic_id):
 @pytest.mark.parametrize("semantic_id,name", [
     ("settings:appearance:widget", "appearance"),
     ("settings:themes", "themes"),
-    ("settings:scripts", "scripts"),
     ("settings:diagnostics", "diagnostics"),
     ("settings:automation", "automation"),
     ("settings:backups", "backups"),
@@ -43,22 +42,6 @@ def test_operations_ux_settings_surfaces(websocket_control, semantic_id, name):
     assert snapshot["nodes"]
     capture(name)
     device_command("input keyevent 4")
-
-
-def test_operations_ux_visual_rule_form(websocket_control):
-    settings(websocket_control)
-    tap(websocket_control, "settings:automation-rule")
-    capture("rule-list")
-    direct_tap(wait_for_physical_text_bounds("Create a rule"))
-    wait_for_snapshot_node(websocket_control, "automation-rule:save")
-    capture("rule-editor-top")
-    AUTOMATION.request(websocket_control, "setText", semanticId="automation-rule:title", text="Fixture visible rule")
-    tap(websocket_control, "automation-rule:preview")
-    capture("rule-editor-test")
-    tap(websocket_control, "automation-rule:save")
-    from .test_native_data import native_call
-    rules = native_call("http", "automationRulesList")["items"]
-    assert any(rule["title"] == "Fixture visible rule" for rule in rules)
 
 
 def test_operations_ux_activity_and_resources(websocket_control):

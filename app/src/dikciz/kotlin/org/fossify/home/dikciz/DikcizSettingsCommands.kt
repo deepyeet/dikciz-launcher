@@ -13,10 +13,8 @@ import org.json.JSONObject
  *  - loggingSet, appearanceSet(widgetDefault|background):
  *    launcher.edit.v6, hard caps enforced here and by whole-config
  *    validation.
- *  - limitsSet, controlPortsSet, tsnetSet, scriptAuthorityManage:
+ *  - limitsSet, controlPortsSet, tsnetSet:
  *    sensitive, owner-only, explicit grants inert for scoped tokens.
- *  - scriptManage: sensitive explicit grant (delegable, never in a
- *    bundle, never connector-allowlisted).
  *  - appearance themeFile: get is explicit-grant only (scope guard);
  *    write is omitted this tranche (no undo pre-image for theme
  *    files), so appearanceSet scope=themeFile always fails closed.
@@ -32,8 +30,6 @@ internal object DikcizSettingsCommands {
     const val TYPE_LIMITS_SET = "limitsSet"
     const val TYPE_APPEARANCE_GET = "appearanceGet"
     const val TYPE_APPEARANCE_SET = "appearanceSet"
-    const val TYPE_SCRIPT_MANAGE = "scriptManage"
-    const val TYPE_SCRIPT_AUTHORITY = "scriptAuthorityManage"
     const val TYPE_PORTS_GET = "controlPortsGet"
     const val TYPE_PORTS_SET = "controlPortsSet"
     const val TYPE_TSNET_SET = "tsnetSet"
@@ -41,16 +37,11 @@ internal object DikcizSettingsCommands {
     val TYPES = setOf(
         TYPE_LOGGING_GET, TYPE_LOGGING_SET, TYPE_LIMITS_GET,
         TYPE_LIMITS_SET, TYPE_APPEARANCE_GET, TYPE_APPEARANCE_SET,
-        TYPE_SCRIPT_MANAGE, TYPE_SCRIPT_AUTHORITY, TYPE_PORTS_GET,
+        TYPE_PORTS_GET,
         TYPE_PORTS_SET, TYPE_TSNET_SET,
     )
 
     val APPEARANCE_SCOPES = listOf("widgetDefault", "background", "themeFile")
-    val SCRIPT_ACTIONS = listOf("create", "update", "delete", "enable", "setSource")
-    val AUTHORITY_ACTIONS = listOf(
-        "policyUpsert", "policyDelete",
-        "subscriptionUpsert", "subscriptionDelete",
-    )
 
     private fun text(maximum: Int, description: String? = null): JSONObject =
         JSONObject().put("type", "string").put("maxLength", maximum)
@@ -72,7 +63,7 @@ internal object DikcizSettingsCommands {
         DikcizNativeCommands.Definition(
             TYPE_LOGGING_GET, "frecency_logging_get",
             "Read launcher logging configuration (level, retention, " +
-                "size cap, script-error notification policy) with the " +
+                "size cap) with the " +
                 "config revision. launcher.read.v5. Works in safe mode.",
             emptyMap(), readOnly = true, mainThread = true,
         ),
@@ -80,10 +71,8 @@ internal object DikcizSettingsCommands {
             TYPE_LOGGING_SET, "frecency_logging_set",
             "Update launcher logging configuration. launcher.edit.v6. " +
                 "fields: level debug|info|warn|error, retentionDays " +
-                "1..90, maxTotalBytes 65536..134217728, " +
-                "notifyOnScriptError, " +
-                "scriptErrorNotificationMinimumIntervalMilliseconds " +
-                "10000..3600000. Hard caps are enforced server-side. " +
+                "1..90, maxTotalBytes 65536..134217728. " +
+                "Hard caps are enforced server-side. " +
                 "Optional expectedConfigRevision CAS; undo-journalled.",
             mapOf(
                 "fields" to obj("Partial logging fields; unknown keys rejected."),
@@ -142,46 +131,6 @@ internal object DikcizSettingsCommands {
                 "expectedConfigRevision" to text(128),
             ),
             setOf("scope"), readOnly = false, mainThread = true,
-        ),
-        DikcizNativeCommands.Definition(
-            TYPE_SCRIPT_MANAGE, "frecency_script_manage",
-            "Manage script records: create, update, delete, enable, " +
-                "setSource. Sensitive explicit command.scriptManage " +
-                "grant only; no bundle. Source is syntax-checked " +
-                "before save. Automation policy/subscription authority " +
-                "is separate and owner-only (frecency_script_authority). " +
-                "record: {title, enabled, language lua|javascript, " +
-                "apiVersion}. Optional expectedConfigRevision CAS; " +
-                "undo-journalled.",
-            mapOf(
-                "action" to enumeration(*SCRIPT_ACTIONS.toTypedArray()),
-                "id" to text(128),
-                "record" to obj("Script record fields."),
-                "source" to text(1_000_000),
-                "enabled" to bool(),
-                "expectedConfigRevision" to text(128),
-            ),
-            setOf("action", "id"), readOnly = false, mainThread = true,
-        ),
-        DikcizNativeCommands.Definition(
-            TYPE_SCRIPT_AUTHORITY, "frecency_script_authority",
-            "Manage automation policy and subscription authority: " +
-                "policyUpsert, policyDelete, subscriptionUpsert, " +
-                "subscriptionDelete. Owner-only and non-delegable: " +
-                "explicit grants are inert for scoped tokens. policy: " +
-                "{id,title,enabled,capabilities,actions," +
-                "notificationActionPackages}. " +
-                "subscription: {scriptId,policyId,enabled," +
-                "subscriptions:[{event,minimumIntervalMilliseconds,...}]}. " +
-                "Optional expectedConfigRevision CAS; undo-journalled.",
-            mapOf(
-                "action" to enumeration(*AUTHORITY_ACTIONS.toTypedArray()),
-                "id" to text(128),
-                "policy" to obj("Automation policy document."),
-                "subscription" to obj("Automation script subscription document."),
-                "expectedConfigRevision" to text(128),
-            ),
-            setOf("action", "id"), readOnly = false, mainThread = true,
         ),
         DikcizNativeCommands.Definition(
             TYPE_PORTS_GET, "frecency_control_ports_get",
@@ -303,11 +252,6 @@ internal object DikcizSettingsCommands {
         .put("level", logging.level.persistedValue)
         .put("retentionDays", logging.retentionDays)
         .put("maxTotalBytes", logging.maxTotalBytes)
-        .put("notifyOnScriptError", logging.notifyOnScriptError)
-        .put(
-            "scriptErrorNotificationMinimumIntervalMilliseconds",
-            logging.scriptErrorNotificationMinimumIntervalMilliseconds,
-        )
 
     fun mergeLogging(
         current: DikcizLoggingConfiguration,
@@ -315,11 +259,7 @@ internal object DikcizSettingsCommands {
     ): DikcizLoggingConfiguration {
         requireOnlyKeys(
             fields,
-            setOf(
-                "level", "retentionDays", "maxTotalBytes",
-                "notifyOnScriptError",
-                "scriptErrorNotificationMinimumIntervalMilliseconds",
-            ),
+            setOf("level", "retentionDays", "maxTotalBytes"),
             "logging fields",
         )
         if (fields.length() == 0) invalid("logging fields must not be empty")
@@ -340,202 +280,17 @@ internal object DikcizSettingsCommands {
         } else {
             current.level
         }
-        val notify = if (fields.has("notifyOnScriptError")) {
-            fields.opt("notifyOnScriptError") as? Boolean
-                ?: invalid("logging.notifyOnScriptError must be boolean")
-        } else {
-            current.notifyOnScriptError
-        }
         return DikcizLoggingConfiguration(
             level = level,
             retentionDays = intIn("retentionDays", current.retentionDays, 1..90),
             maxTotalBytes = intIn(
                 "maxTotalBytes", current.maxTotalBytes, 65_536..134_217_728,
             ),
-            notifyOnScriptError = notify,
-            scriptErrorNotificationMinimumIntervalMilliseconds = intIn(
-                "scriptErrorNotificationMinimumIntervalMilliseconds",
-                current.scriptErrorNotificationMinimumIntervalMilliseconds,
-                10_000..3_600_000,
-            ),
         )
     }
 
-    fun parsePolicy(document: JSONObject): DikcizAutomationPolicy {
-        requireOnlyKeys(
-            document,
-            setOf(
-                "id", "title", "enabled", "capabilities", "actions",
-                "mediaSessionPackages", "notificationActionPackages",
-            ),
-            "policy",
-        )
-        fun strings(name: String, maximum: Int): List<String> {
-            val array = document.optJSONArray(name) ?: return emptyList()
-            if (array.length() > maximum) invalid("policy.$name has too many values")
-            return List(array.length()) { index ->
-                array.optString(index).takeIf { it.isNotBlank() && it.length <= 256 }
-                    ?: invalid("policy.$name entry is invalid")
-            }.also {
-                if (it.distinct().size != it.size) {
-                    invalid("policy.$name has duplicates")
-                }
-            }
-        }
-        val capabilities = strings(
-            "capabilities", DikcizAutomationCapability.entries.size,
-        ).map { value ->
-            DikcizAutomationCapability.fromPersistedValue(value)
-                ?: invalid("policy capability is unknown: $value")
-        }.toSet()
-        val actions = strings(
-            "actions", DikcizAutomationActionCapability.entries.size,
-        ).map { value ->
-            DikcizAutomationActionCapability.fromPersistedValue(value)
-                ?: invalid("policy action is unknown: $value")
-        }.toSet()
-        return DikcizAutomationPolicy(
-            id = document.optString("id").takeIf { it.isNotBlank() }
-                ?: invalid("policy.id is required"),
-            title = document.optString("title").takeIf { it.isNotBlank() }
-                ?: invalid("policy.title is required"),
-            enabled = document.opt("enabled") as? Boolean
-                ?: invalid("policy.enabled must be boolean"),
-            capabilities = capabilities,
-            actions = actions,
-            notificationActionPackages = strings("notificationActionPackages", 64),
-        )
-    }
 
-    fun policyToJson(policy: DikcizAutomationPolicy): JSONObject = JSONObject()
-        .put("id", policy.id)
-        .put("title", policy.title)
-        .put("enabled", policy.enabled)
-        .put(
-            "capabilities",
-            JSONArray(policy.capabilities.map { it.persistedValue }.sorted()),
-        )
-        .put(
-            "actions",
-            JSONArray(policy.actions.map { it.persistedValue }.sorted()),
-        )
-        .put(
-            "notificationActionPackages",
-            JSONArray(policy.notificationActionPackages),
-        )
 
-    fun parseSubscription(document: JSONObject): DikcizAutomationScript {
-        requireOnlyKeys(
-            document,
-            setOf("scriptId", "policyId", "enabled", "subscriptions"),
-            "subscription",
-        )
-        val subscriptions = document.optJSONArray("subscriptions")
-            ?: invalid("subscription.subscriptions is required")
-        if (subscriptions.length() > 64) {
-            invalid("subscription has too many subscriptions")
-        }
-        return DikcizAutomationScript(
-            scriptID = document.optString("scriptId").takeIf { it.isNotBlank() }
-                ?: invalid("subscription.scriptId is required"),
-            policyID = document.optString("policyId").takeIf { it.isNotBlank() }
-                ?: invalid("subscription.policyId is required"),
-            enabled = document.opt("enabled") as? Boolean
-                ?: invalid("subscription.enabled must be boolean"),
-            subscriptions = List(subscriptions.length()) { index ->
-                parseSubscriptionEntry(
-                    subscriptions.optJSONObject(index)
-                        ?: invalid("subscription entry must be an object"),
-                )
-            },
-        )
-    }
 
-    private fun parseSubscriptionEntry(
-        entry: JSONObject,
-    ): DikcizAutomationSubscription {
-        requireOnlyKeys(
-            entry,
-            setOf(
-                "event", "minimumIntervalMilliseconds", "coalescingKey",
-                "packages", "alarmIntervalMilliseconds",
-                // Legacy keys accepted and ignored (removed 0.53):
-                "sensorTypes", "samplingPeriodMicroseconds",
-                "locationPrecision", "healthRefreshIntervalMilliseconds",
-            ),
-            "subscription entry",
-        )
-        val eventName = entry.optString("event").takeIf { it.isNotBlank() }
-            ?: invalid("subscription event is required")
-        val known = DikcizAutomationEventType.fromPersistedValue(eventName)
-        val custom = if (known == null) {
-            if (!DikcizAutomationEventNames.isValidCustomName(eventName)) {
-                invalid("subscription custom event is invalid")
-            }
-            eventName
-        } else {
-            null
-        }
-        fun longOrNull(name: String): Long? =
-            if (entry.has(name) && !entry.isNull(name)) {
-                (entry.opt(name) as? Number)?.toLong()
-                    ?: invalid("subscription.$name must be an integer")
-            } else {
-                null
-            }
-        val packages = entry.optJSONArray("packages")?.let { array ->
-            if (array.length() > 64) invalid("subscription.packages too many")
-            List(array.length()) { array.optString(it) }
-        } ?: emptyList()
-        return DikcizAutomationSubscription(
-            event = known ?: DikcizAutomationEventType.Custom,
-            minimumIntervalMilliseconds = longOrNull(
-                "minimumIntervalMilliseconds",
-            ) ?: invalid("subscription.minimumIntervalMilliseconds is required"),
-            coalescingKey = entry.optString("coalescingKey")
-                .takeIf { it.isNotBlank() },
-            packageNames = packages,
-            alarmIntervalMilliseconds = longOrNull("alarmIntervalMilliseconds"),
-            customEventName = custom,
-        )
-    }
 
-    fun subscriptionToJson(script: DikcizAutomationScript): JSONObject =
-        JSONObject()
-            .put("scriptId", script.scriptID)
-            .put("policyId", script.policyID)
-            .put("enabled", script.enabled)
-            .put(
-                "subscriptions",
-                JSONArray().apply {
-                    script.subscriptions.forEach { subscription ->
-                        put(
-                            JSONObject()
-                                .put(
-                                    "event",
-                                    subscription.customEventName
-                                        ?: subscription.event.persistedValue,
-                                )
-                                .put(
-                                    "minimumIntervalMilliseconds",
-                                    subscription.minimumIntervalMilliseconds,
-                                )
-                                .apply {
-                                    subscription.coalescingKey?.let {
-                                        put("coalescingKey", it)
-                                    }
-                                    if (subscription.packageNames.isNotEmpty()) {
-                                        put(
-                                            "packages",
-                                            JSONArray(subscription.packageNames),
-                                        )
-                                    }
-                                    subscription.alarmIntervalMilliseconds?.let {
-                                        put("alarmIntervalMilliseconds", it)
-                                    }
-                                },
-                        )
-                    }
-                },
-            )
 }

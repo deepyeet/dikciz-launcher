@@ -12,8 +12,8 @@ import org.json.JSONObject
  * Provider-widget add is excluded: owner bind approval is not atomic.
  * Each operation maps to the existing single command whose grant the
  * caller must also hold (N1); layoutApply itself needs its own
- * explicit grant, launcher.edit.v3, or the dedicated script bucket
- * commandLayoutApply — never commandLauncher or an older bundle.
+ * explicit grant, launcher.edit.v3 or commandLayoutApply — never
+ * commandLauncher or an older bundle.
  */
 internal object DikcizLayoutApply {
     const val TYPE = "layoutApply"
@@ -61,11 +61,11 @@ internal object DikcizLayoutApply {
                 "widgetAdd" -> {
                     requireField("widgetType")
                     if (operation.optString("widgetType") !in
-                        setOf("html", "appGroup", "scriptDashboard", "suggestions", "categories")
+                        setOf("html", "appGroup", "suggestions", "categories")
                     ) {
                         invalid(
                             "operations[$index].widgetType must be html, " +
-                                "appGroup, scriptDashboard, suggestions or categories; provider " +
+                                "appGroup, suggestions or categories; provider " +
                                 "widgets cannot be added atomically",
                         )
                     }

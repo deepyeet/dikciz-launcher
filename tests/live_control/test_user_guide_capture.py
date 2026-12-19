@@ -15,7 +15,6 @@ import os
 import shutil
 
 from . import *
-from .script_status import wait_script_result
 
 
 # The forward container mounts the workspace read-only, so the walk writes into
@@ -38,7 +37,6 @@ SCREENSHOT_ARTIFACT_NAME = "screenshot.png"
 DECK_MOVE_ACTION_SEMANTIC_ID = f"widget:{STARTER_HOME_WIDGET_ID}:move"
 DECK_RESIZE_ACTION_SEMANTIC_ID = f"widget:{STARTER_HOME_WIDGET_ID}:resize"
 NOTES_APP_TILE_WIDGET_ID = "android-settings"
-NOTES_SCRIPT_DASHBOARD_WIDGET_ID = "script-dashboard"
 TILE_MOVE_HANDLE_SEMANTIC_ID = f"widget:{NOTES_APP_TILE_WIDGET_ID}:move-handle"
 TILE_MOVE_ACTION_SEMANTIC_ID = f"widget:{NOTES_APP_TILE_WIDGET_ID}:move"
 TILE_RESIZE_ACTION_SEMANTIC_ID = f"widget:{NOTES_APP_TILE_WIDGET_ID}:resize"
@@ -52,16 +50,12 @@ PAGE_RENAME_LABEL = "Rename this page"
 PAGE_FULL_NOTICE = "Page is full. Resize, move, or remove a widget first."
 PROVIDER_CATEGORY_DESCRIPTION = "Browse Clock widgets"
 WIDGET_PICKER_APPS_CATEGORY_LABEL = "Apps"
-SETTINGS_SCRIPTS_SEMANTIC_ID = "settings:scripts"
 SETTINGS_THEMES_SEMANTIC_ID = "settings:themes"
 SETTINGS_GRID_COLUMNS_LABEL = "Columns"
 SETTINGS_SAFE_MODE_LABEL = "Restart in safe mode"
 WIDGET_DELETE_LABEL = "Delete"
 RAIL_LONG_PRESS_INSET_PIXELS = 60
 APP_DRAWER_SEARCH_TERM = "Settings"
-GUIDE_CLOCK_NOTIFICATION_POLL_SECONDS = 1
-GUIDE_CLOCK_NOTIFICATION_TIMEOUT_SECONDS = 20
-GUIDE_CLOCK_SCRIPT_ID = "low-battery"
 GUIDE_COMMAND_DECK_EDITOR_HTML_SEMANTIC_ID = "widget:time-weather:editor:html"
 GUIDE_COMMAND_DECK_EDITOR_SAVE_SEMANTIC_ID = "widget:time-weather:editor:save"
 GUIDE_HTML_RESULT_TEXT = "Guide HTML change saved"
@@ -75,8 +69,6 @@ GUIDE_PAGE_RENAME_TITLE_SUFFIX = ":title"
 GUIDE_WORKSPACE_PAGE_TITLE = "Guide workspace"
 GUIDE_WORKSPACE_SEARCH_SCREENSHOT = "32-page-search-by-name.png"
 GUIDE_HTML_SAVE_SCREENSHOT = "33-html-saved.png"
-GUIDE_CLOCK_NOTIFICATION_SCREENSHOT = "35-script-notification.png"
-GUIDE_CLOCK_LOG_SCREENSHOT = "36-script-log.png"
 GUIDE_NOTIFICATION_DIGEST_SCREENSHOT = "37-notification-digest.png"
 
 # The walk rewrites tracked documentation images, so an ordinary suite run must
@@ -199,10 +191,8 @@ def test_capture_user_guide_screenshots(websocket_control: socket.socket) -> Non
     capture_html_package_library(websocket_control)
     capture_provider_widgets(websocket_control)
     capture_page_full(websocket_control)
-    capture_script_manager(websocket_control)
     capture_settings(websocket_control)
     capture_settings_screens(websocket_control)
-
 
 
 def capture_first_launch() -> None:
@@ -284,11 +274,6 @@ def open_notes_page_with_free_cells(connection: socket.socket) -> None:
     for page in home["pages"]:
         if page["id"] != STARTER_NOTES_PAGE_ID:
             continue
-        page["widgets"] = [
-            widget
-            for widget in page["widgets"]
-            if widget["id"] != NOTES_SCRIPT_DASHBOARD_WIDGET_ID
-        ]
     home["selectedPageId"] = STARTER_NOTES_PAGE_ID
     AUTOMATION.require_configuration(
         AUTOMATION.request(connection, AUTOMATION.TYPE_CONFIG_REPLACE, config=document),
@@ -630,26 +615,6 @@ def capture_provider_widgets(connection: socket.socket) -> None:
     reset_to_starter_home()
 
 
-def capture_script_manager(connection: socket.socket) -> None:
-    """Lua scripts are managed from settings, not as a widget type."""
-    open_launcher_control_route(connection, LAUNCHER_CONTROL_SETTINGS_SEMANTIC_ID)
-    wait_for_physical_text_bounds(DIKCIZ_SETTINGS_TITLE)
-    AUTOMATION.request(connection, AUTOMATION.TYPE_TAP, semanticId=SETTINGS_SCRIPTS_SEMANTIC_ID)
-    capture("25-script-manager.png")
-    capture_script_editor(connection)
-
-
-def capture_script_editor(connection: socket.socket) -> None:
-    """The saved battery reminder's source, state, and enable switch."""
-    AUTOMATION.request(
-        connection,
-        AUTOMATION.TYPE_TAP,
-        semanticId=f"lua-script:{GUIDE_CLOCK_SCRIPT_ID}",
-    )
-    capture("26-script-editor.png")
-    reset_to_starter_home()
-
-
 def capture_grid_settings(connection: socket.socket) -> None:
     open_launcher_control_route(connection, LAUNCHER_CONTROL_SETTINGS_SEMANTIC_ID)
     wait_for_physical_text_bounds(DIKCIZ_SETTINGS_TITLE)
@@ -693,10 +658,10 @@ def capture_settings_screens(websocket_control):
     logging_ui.open_logging(websocket_control, from_home=True)
     capture("39-logging-settings.png")
     close_active_dialog(websocket_control)
-    capture_connection_and_javascript(websocket_control)
+    capture_connection(websocket_control)
 
 
-def capture_connection_and_javascript(websocket_control):
+def capture_connection(websocket_control):
     from . import test_control_ports as ports
     open_launcher_control_route(websocket_control, LAUNCHER_CONTROL_SETTINGS_SEMANTIC_ID)
     AUTOMATION.request(websocket_control, "tap", semanticId=ports.SEMANTIC_SETTINGS_AUTOMATION)
@@ -705,16 +670,11 @@ def capture_connection_and_javascript(websocket_control):
     AUTOMATION.request(websocket_control, "setText", semanticId=ports.SEMANTIC_CONTROL_LISTEN_ADDRESS, text="0.0.0.0")
     capture("40-control-ports.png")
     close_active_dialog(websocket_control)
-    open_launcher_control_route(websocket_control, LAUNCHER_CONTROL_SETTINGS_SEMANTIC_ID)
-    AUTOMATION.request(websocket_control, "tap", semanticId=SETTINGS_SCRIPTS_SEMANTIC_ID)
-    AUTOMATION.request(websocket_control, "tap", semanticId="script:create:javascript")
-    capture("41-javascript-editor.png")
-    device_command("input keyevent KEYCODE_BACK")
     reset_to_starter_home()
 
 
 def test_capture_user_guide_connection_and_javascript(websocket_control):
-    capture_connection_and_javascript(websocket_control)
+    capture_connection(websocket_control)
 
 
 def test_capture_user_guide_settings_screens(websocket_control):

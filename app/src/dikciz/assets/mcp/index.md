@@ -19,11 +19,9 @@ Search with frecency_search_query; read relevant URIs. [Search](frecency://docs/
 - [events](frecency://docs/guides/events).
 - [files](frecency://docs/guides/files).
 - [html](frecency://docs/guides/html).
-- [javascript](frecency://docs/guides/javascript).
 - [jobs](frecency://docs/guides/jobs).
 - [lifecycle](frecency://docs/guides/lifecycle).
 - [logging](frecency://docs/guides/logging).
-- [lua](frecency://docs/guides/lua).
 - [native-data](frecency://docs/guides/native-data).
 - [operations](frecency://docs/guides/operations).
 - [pages](frecency://docs/guides/pages).
@@ -35,12 +33,10 @@ Search with frecency_search_query; read relevant URIs. [Search](frecency://docs/
 - [ui](frecency://docs/guides/ui).
 
 ## Recipes
-- [event-lua](frecency://docs/recipes/event-lua).
 - [event-setup](frecency://docs/recipes/event-setup).
 - [event-widget](frecency://docs/recipes/event-widget).
 - [html-item](frecency://docs/recipes/html-item).
 - [inspect-ui](frecency://docs/recipes/inspect-ui).
-- [install-script](frecency://docs/recipes/install-script).
 - [install-widget](frecency://docs/recipes/install-widget).
 - [launch-app](frecency://docs/recipes/launch-app).
 - [listener](frecency://docs/recipes/listener).

@@ -10,7 +10,7 @@ has_children: true
 
 Frecency exposes WebSocket, Streamable HTTP MCP and plain HTTP commands through two listeners. They call the same launcher command target.
 
-Ordinary MCP, WebSocket, HTTP, HTML and enabled Lua command calls share validation, execution and Android permission recovery. Network calls also enforce bearer authentication and browser Origin rules. Enabling a Lua script grants owner command access independently of its returned-action policy. See the [Lua command reference](scripting-tutorial.md#return-device-and-launcher-actions-from-lua). Live `shellStream` and `shellStreamStop` use network transports only; HTML and Lua have no stream delivery channel.
+Ordinary MCP, WebSocket, HTTP and HTML command calls share validation, execution and Android permission recovery. Network calls also enforce bearer authentication and browser Origin rules. There is no background script runtime (removed in 0.97.0). Live `shellStream` and `shellStreamStop` use network transports only; HTML has no stream delivery channel.
 
 | Interface | Device listener | Lab host listener after `make dikciz-run` |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ Both listeners default to device loopback. Set their listen address and ports th
 
 ## Automation history
 
-Open **Settings > Diagnostics > Automation debugger** for retained SQLite execution history, causal traces and intercepted Lua/JavaScript simulation. `automationHistory`, `automationHistoryEvent` and `automationSimulate` share the executor across MCP, HTTP, WebSocket and script bindings. History semantic row IDs use persistent record IDs, so a refresh does not redirect a tap to a different record. See the [debugger guide](automation-debugger.md) for scope, retention, payload access and simulation limits.
+Open **Settings > Diagnostics > Automation debugger** for retained SQLite execution history and causal traces. `automationHistory` and `automationHistoryEvent` share the executor across MCP, HTTP and WebSocket. History semantic row IDs use persistent record IDs, so a refresh does not redirect a tap to a different record. See the [debugger guide](automation-debugger.md) for scope, retention and payload access. (Simulation ran script source only and was removed in 0.97.0.)
 
 
 ## Assistant
@@ -31,7 +31,7 @@ The assistant button opens the Muse app (`com.facebook.aura`); there is no built
 
 ## Offline search
 
-`searchQuery`, `searchRead`, `searchCollections` and `searchIndex` expose the shared persistent SQLite index. Search the protected documentation and installed-tool collections, or explicitly index owner data in separate collections. MCP uses the corresponding `frecency_search_*` tools. HTML, Lua and JavaScript use the same execution and read-only checks. See [search, ranking, aliases and limits](search.md).
+`searchQuery`, `searchRead`, `searchCollections` and `searchIndex` expose the shared persistent SQLite index. Search the protected documentation and installed-tool collections, or explicitly index owner data in separate collections. MCP uses the corresponding `frecency_search_*` tools. HTML and JavaScript use the same execution and read-only checks. See [search, ranking, aliases and limits](search.md).
 
 ## Direct Android data
 
@@ -126,7 +126,7 @@ python3 scripts/frecency-control.py websocket automationStatus --port 19101 --pr
 python3 scripts/frecency-control.py mcp-tools --port 19102 --pretty
 ```
 
-`controlStatus.transports` reports `websocket`, `mcp` and `http` endpoints with their current `listenAddress`, `port` and `path`. HTTP shares the MCP listener. File edits restart the affected listeners automatically. The file watcher handles changes as they arrive. Its fallback scan runs every five seconds while Home is started and every ten seconds while Home is stopped. `controlStatus` lists the protocol version, commands, fields, matching MCP tools, input limits, safe-mode state, and persistent event schema. `automationStatus` lists current Android access, policy vocabulary, event subscription fields, and available sensors. Treat these responses as the source of truth for a running build.
+`controlStatus.transports` reports `websocket`, `mcp` and `http` endpoints with their current `listenAddress`, `port` and `path`. HTTP shares the MCP listener. File edits restart the affected listeners automatically. The file watcher handles changes as they arrive. Its fallback scan runs every five seconds while Home is started and every ten seconds while Home is stopped. `controlStatus` lists the protocol version, commands, fields, matching MCP tools, input limits, safe-mode state, and persistent event schema. `automationStatus` lists current Android access and event subscription fields. Treat these responses as the source of truth for a running build.
 
 The `automationStatus.deviceAccess` inventory contains ordinary SMS runtime permissions, without a default SMS role or a `role` kind.
 
@@ -134,7 +134,7 @@ The supplied client is dependency-free:
 
 ```bash
 python3 scripts/frecency-control.py websocket snapshot --port 19101 --pretty
-python3 scripts/frecency-control.py mcp frecency_script_logs --port 19102 --pretty
+python3 scripts/frecency-control.py mcp frecency_automation_history --port 19102 --pretty
 python3 scripts/frecency-control.py events --port 19101 --count 10
 ```
 
@@ -142,9 +142,9 @@ python3 scripts/frecency-control.py events --port 19101 --count 10
 
 ## Log levels and app-action records
 
-The public `logging` object controls the minimum level and retention. Native **Settings**, **Configure logging** edits the same values and applies them immediately. Defaults are `info` and seven days. Valid levels are `debug`, `info`, `warn` and `error`; retention is 1 through 90 days. DEBUG includes every emitted severity. Logs rotate by UTC day beneath `/sdcard/Frecency/logs/`. Writes are asynchronous through a bounded single-writer queue per log directory (ordering preserved; debug/info drop first under overflow, warn/error evict them), with `fd.sync()` batched at 250 ms or on warn/error. Log-tail, script-log and diagnostics reads flush the queue first, and crash capture flushes with a bounded wait, so readers never miss already-logged records.
+The public `logging` object controls the minimum level and retention. Native **Settings**, **Configure logging** edits the same values and applies them immediately. Defaults are `info` and seven days. Valid levels are `debug`, `info`, `warn` and `error`; retention is 1 through 90 days. DEBUG includes every emitted severity. Logs rotate by UTC day beneath `/sdcard/Frecency/logs/`. Writes are asynchronous through a bounded single-writer queue per log directory (ordering preserved; debug/info drop first under overflow, warn/error evict them), with `fd.sync()` batched at 250 ms or on warn/error. Log-tail and diagnostics reads flush the queue first, and crash capture flushes with a bounded wait, so readers never miss already-logged records.
 
-`scriptLogs` and `frecency_script_logs` expose recent bounded records. Each record includes nullable `componentPackage` for an app target and `actionType` for its action. `app_action_completed` with `outcome: "launch_requested"` records acceptance only. The later `activity_launch_observed` record carries the terminal outcome and target package; `launched` means a visible target window was observed. The native viewer shows this metadata too. Older records without a package remain readable with `componentPackage: null`. Successful launches do not generate UI popups; failures still provide visible feedback. Secret redaction applies even at DEBUG.
+The Diagnostics log viewer exposes recent bounded records. Each record includes nullable `componentPackage` for an app target and `actionType` for its action. `app_action_completed` with `outcome: "launch_requested"` records acceptance only. The later `activity_launch_observed` record carries the terminal outcome and target package; `launched` means a visible target window was observed. The native viewer shows this metadata too. Older records without a package remain readable with `componentPackage: null`. Successful launches do not generate UI popups; failures still provide visible feedback. Secret redaction applies even at DEBUG.
 
 ## Bearer authentication
 
@@ -177,14 +177,14 @@ Each later request has a UUID `requestId` and a `type`. Replies carry that same 
 | Group | WebSocket commands | MCP form |
 | --- | --- | --- |
 | Discover | `controlStatus`, `automationStatus` | `frecency_control_status`, `frecency_automation_status`. |
-| Read | `snapshot`, `find`, `waitFor`, `homeGet`, `widgetGet`, `configGet`, `scriptLogs`, `diagnostics`, `screenshot`, `uiDump`, `remoteAuthStatus` | Matching tool listed by `controlStatus`. |
+| Read | `snapshot`, `find`, `waitFor`, `homeGet`, `widgetGet`, `configGet`, `diagnostics`, `screenshot`, `uiDump`, `remoteAuthStatus` | Matching tool listed by `controlStatus`. |
 | Configuration | `configReplace`, `configSeed`, `reset` | `frecency_config_replace`, `frecency_config_seed`, `frecency_config_reset`. |
 | Semantic UI | `tap`, `longPress`, `selectPage`, `scrollBy`, `scrollTo`, `setText`, `launchApp` | Matching tool listed by `controlStatus`. |
 | Placement | `addWidget`, `widgetMove`, `widgetResize` | `frecency_add_widget`, `frecency_widget_move`, `frecency_widget_resize`. |
 | Page grid | `gridSet` | `frecency_grid_set`. |
 | Chrome | `chromeGet`, `chromeSet` | `frecency_chrome_get`, `frecency_chrome_set`. |
 | Launcher apps | `appCatalogue`, `appAction` | `frecency_app_catalogue`, `frecency_app_action`. |
-| Automation | `automationTrigger`, `automationDispatch`, `automationServiceSync`, `openAutomationSetup` | Matching tool listed by `controlStatus`. |
+| Automation | `automationDispatch`, `automationServiceSync`, `openAutomationSetup` | Matching tool listed by `controlStatus`. |
 | Renderer diagnostic | `htmlWidgetRendererCrash` | `frecency_html_widget_renderer_crash`. |
 | Cross-app Android UI | `accessibilitySnapshot`, `accessibilityAction` | `frecency_accessibility_snapshot`, `frecency_accessibility_action`. |
 | Device | `shell`, `shellStream`, `shellStreamStop`, `intent` | `frecency_shell`, `frecency_shell_stream`, `frecency_shell_stream_stop`, `frecency_intent`. |
@@ -196,17 +196,17 @@ Each later request has a UUID `requestId` and a `type`. Replies carry that same 
 
 `configReplace` and `configSeed` require one complete assembled `config` object. They validate and save atomically. `reset` restores the bundled home and bundled automation files.
 
-`tap`, `longPress`, and `launchApp` require `semanticId`. `selectPage` needs `pageId`. `addWidget` needs `widgetType`. `widgetMove` and `widgetResize` need `widgetAddress` and `cell`. `gridSet` needs `columns`, `rows`, `gapDp`, and `outerPaddingDp`. `setText` needs `semanticId` and `text`. `automationTrigger` needs `scriptId`. `automationDispatch` needs `sourceWidgetAddress` and `actions`. Read `controlStatus` for all current field and range rules.
+`tap`, `longPress`, and `launchApp` require `semanticId`. `selectPage` needs `pageId`. `addWidget` needs `widgetType`. `widgetMove` and `widgetResize` need `widgetAddress` and `cell`. `gridSet` needs `columns`, `rows`, `gapDp`, and `outerPaddingDp`. `setText` needs `semanticId` and `text`. `automationDispatch` needs `sourceWidgetAddress` and `actions`. Read `controlStatus` for all current field and range rules.
 
 `selectPage` confirms the visible page selection. Its durable manifest write runs afterward on the configuration worker, through the same procedure for native input, HTTP, WebSocket and MCP. A later selection supersedes queued older selections. A storage failure appears in the launcher logs and UI, then the launcher reloads the stored selection. The immediate response does not confirm a disk flush.
 
-`appCatalogue` lists the launchable Android apps with their semantic IDs, human labels, package names, and flattened components, plus the supported app actions. It also reports `usageAvailable`, `usageReason` and `usageWindowDays: 7`. With Android Usage access, each app has `foregroundMilliseconds` over that window; otherwise it is null. Foreground time is `DATA_READ.usage`, separate from the widget/custom-allowed `DATA_READ.appInventory`: HTML widgets are denied `sort:"foreground"`, and any actor without usage authority (including appInventory-only scripts) receives null `foregroundMilliseconds` with `usageAvailable:false` and `usageReason:"usage_not_granted_for_actor"` even in a label-sorted catalogue. The catalogue retains label ordering; clients with usage authority can rank by foreground time. Reading the catalogue never requests Usage access automatically. Its optional `query` filters case-insensitively on label and package name. `appAction` needs `action` and a flattened `component`. The actions are `launch`, `addShortcut`, `appInfo`, `uninstall`, and `forceStop`. `addShortcut` places an app shortcut tile in the first free grid cell of the selected page, and reports `page_full` when the page has no free cell. `uninstall` and `appInfo` hand off to Android, which runs its own confirmation. `forceStop` needs root and reports `root_unavailable` when `su` is missing or denied. Frecency never falls back to the app shell for it. Lua action records have no selected-page context, so they must not send `appAction` with `addShortcut`.
+`appCatalogue` lists the launchable Android apps with their semantic IDs, human labels, package names, and flattened components, plus the supported app actions. It also reports `usageAvailable`, `usageReason` and `usageWindowDays: 7`. With Android Usage access, each app has `foregroundMilliseconds` over that window; otherwise it is null. Foreground time is `DATA_READ.usage`, separate from the widget/custom-allowed `DATA_READ.appInventory`: HTML widgets are denied `sort:"foreground"`, and any actor without usage authority (including appInventory-only callers) receives null `foregroundMilliseconds` with `usageAvailable:false` and `usageReason:"usage_not_granted_for_actor"` even in a label-sorted catalogue. The catalogue retains label ordering; clients with usage authority can rank by foreground time. Reading the catalogue never requests Usage access automatically. Its optional `query` filters case-insensitively on label and package name. `appAction` needs `action` and a flattened `component`. The actions are `launch`, `addShortcut`, `appInfo`, `uninstall`, and `forceStop`. `addShortcut` places an app shortcut tile in the first free grid cell of the selected page, and reports `page_full` when the page has no free cell. `uninstall` and `appInfo` hand off to Android, which runs its own confirmation. `forceStop` needs root and reports `root_unavailable` when `su` is missing or denied. Frecency never falls back to the app shell for it.
 
-Every external activity launch uses one task-isolated launcher, including drawer and shortcut taps, `launchApp`, `appAction`, activity intents, Lua and HTML. Commands that start activities return an `activityLaunches` array. Each record contains `launchId`, `component`, `expectedPackageName`, nullable `observedPackageName`, `accepted`, `verified`, `outcome`, nullable `reason` and `durationMilliseconds`. WebSocket, MCP, HTTP and HTML command replies wait off the Android UI thread for the same observation. `accepted: true` means the Android launch call returned without throwing. It does not prove Android displayed or allowed the target.
+Every external activity launch uses one task-isolated launcher, including drawer and shortcut taps, `launchApp`, `appAction`, activity intents and HTML. Commands that start activities return an `activityLaunches` array. Each record contains `launchId`, `component`, `expectedPackageName`, nullable `observedPackageName`, `accepted`, `verified`, `outcome`, nullable `reason` and `durationMilliseconds`. WebSocket, MCP, HTTP and HTML command replies wait off the Android UI thread for the same observation. `accepted: true` means the Android launch call returned without throwing. It does not prove Android displayed or allowed the target.
 
 A `launched` outcome and `verified: true` require the target package to remain the active visible Accessibility window for at least 300 milliseconds, observed within five seconds of the request. `appAction` uses that terminal outcome for launches, and reports `app_info_opened` only after observing Android Settings; `launchApp.launched` is true only after verification. A target that never appears returns `launch_not_observed`, with `reason: "target_not_foreground"`. A locked phone returns `device_locked`. Missing Accessibility, unresolved targets, interrupted observation and observation-worker timeouts return `launch_unverified` with an explicit reason. `launch_not_observed` means no stable target window was observed within the deadline; it does not prove that the target can never open. No missing observation becomes success, no permission is silently granted, and no failed observation automatically retries the launch. Verification describes the observation interval; an app can still close or crash afterward.
 
-Native taps use the same observer asynchronously and log the terminal `activity_launch_observed` record with a unique `launch_id`. Lua and direct typed activity actions return the same terminal outcome vocabulary. Broadcast dispatch remains an acceptance result because it does not open an activity. Android-owned result flows, including widget binding, keep their own result callbacks.
+Native taps use the same observer asynchronously and log the terminal `activity_launch_observed` record with a unique `launch_id`. Direct typed activity actions return the same terminal outcome vocabulary. Broadcast dispatch remains an acceptance result because it does not open an activity. Android-owned result flows, including widget binding, keep their own result callbacks.
 
 
 Group app tiles on the device by dropping one onto another. To create a populated group in one call, look up exact component strings with `appCatalogue` and pass them to `addWidget` with `widgetType: "appGroup"`. A whole layout import through `configReplace` can also include groups.
@@ -217,9 +217,7 @@ The native app drawer uses this same catalogue and action runtime. Open it with 
 
 While that screen is resumed, `snapshot.screen` is `deviceAccess`. Semantic snapshots, `find`, `tap`, `scrollBy`, `scrollTo`, UI dumps and launcher screenshots use its views through WebSocket, MCP and HTTP. Stable controls are `settings:device-access:next`, `settings:device-access:close`, `settings:device-access:progress` and `settings:device-access:scroll`. Each requirement has a `settings:device-access:entry:<requirementId>` label; missing requirements also have a `settings:device-access:setup:<requirementId>` button. Closing or leaving setup removes its controls from the current semantic target. Targeted remote permission reviews continue to request only their selected capability.
 
-`automationTrigger` queues one `manual` event for an enabled script with an enabled manual subscription. Acceptance means the event was queued. Read script status and logs to see whether its actions completed.
-
-`htmlWidgetRendererCrash` and `frecency_html_widget_renderer_crash` take a rendered HTML `widgetAddress`. They call Android WebView's documented renderer crash URL for that widget so a developer can verify renderer-loss recovery. The immediate result is `crash_requested`. Read `scriptLogs` or `frecency_script_logs` for `html_widget_renderer_gone` followed by `html_widget_renderer_recovered`. Android can place several WebViews in one renderer process, so it can report loss for more than one widget. Frecency recreates each reported widget in place. It does not rebuild the selected page or write configuration.
+`htmlWidgetRendererCrash` and `frecency_html_widget_renderer_crash` take a rendered HTML `widgetAddress`. They call Android WebView's documented renderer crash URL for that widget so a developer can verify renderer-loss recovery. The immediate result is `crash_requested`. Check the Diagnostics logs for `html_widget_renderer_gone` followed by `html_widget_renderer_recovered`. Android can place several WebViews in one renderer process, so it can report loss for more than one widget. Frecency recreates each reported widget in place. It does not rebuild the selected page or write configuration.
 
 Read [remote device operations](remote-device-control.md) for build identification, acknowledged restart, listener recovery, full-display screenshots and Android privilege boundaries. `restart` writes its reply before recreating the launcher and listeners. Reconnect and verify a changed `deviceInfo.application.instanceId`; do not kill the process through its own shell.
 
@@ -231,7 +229,7 @@ JSON is the ordinary response format. Shell streaming returns SSE for that tool 
 
 ## Cross-app Android UI
 
-Enable **Frecency cross-app automation** in Android's Accessibility settings before requesting a cross-app tree. The Automation access sheet opens that system panel. Frecency can report the missing access and open the panel, but Android requires the phone owner to turn the service on. Neither a WebSocket or MCP client nor a Lua or HTML widget can enable it.
+Enable **Frecency cross-app automation** in Android's Accessibility settings before requesting a cross-app tree. The Automation access sheet opens that system panel. Frecency can report the missing access and open the panel, but Android requires the phone owner to turn the service on. Neither a WebSocket or MCP client nor an HTML widget can enable it.
 
 `accessibilitySnapshot` and `frecency_accessibility_snapshot` return the active Android window as one bounded document:
 
@@ -248,9 +246,9 @@ Enable **Frecency cross-app automation** in Android's Accessibility settings bef
 
 Each node has a generated path ID such as `node.2.1`, nullable `text`, `contentDescription`, `viewIdResourceName`, finite supported `actions`, state, and screen bounds. A child that contains a visible label can have no action of its own. Walk its generated parent path to find the enclosing clickable row. The snapshot contains at most 256 nodes, descends at most 16 levels, and bounds copied text fields to 512 characters. Frecency retains at most 32 live snapshot descriptors. The next snapshot request returns `accessibility_snapshot_limit` until a five-second descriptor expires.
 
-`accessibilityAction` and `frecency_accessibility_action` use `snapshotId`, `nodeId` and an action from the node's `actions` list. `setText` requires `text`, up to 8,192 characters. Use `copy` for the target app's current selection and `paste` to insert the current Android clipboard at the target app's selection or caret. Both require a visible, enabled, focused node that advertises the action. Password fields are excluded. Copy and Paste take no `text` field and return no clipboard payload. Scope tokens with `command.accessibilityAction.action.copy` or `command.accessibilityAction.action.paste`. The legacy `ui.control` grant alone leaves these actions unavailable. The snapshot ID lasts five seconds. Before acting, Frecency resolves the current root and node again. It rejects expired or changed windows, including a visible update elsewhere in the captured tree, instead of trusting a retained Android node. An expired descriptor returns `accessibility_snapshot_expired`; a descriptor that still exists but no longer matches its active window returns `accessibility_snapshot_stale`. An accepted action reports `executed`; Android can still return `android_rejected`. If the Accessibility service is unavailable, `accessibility_not_enabled` takes precedence over a retained descriptor's expiry. That result tells an unattended script to report the access problem instead of a stale local snapshot.
+`accessibilityAction` and `frecency_accessibility_action` use `snapshotId`, `nodeId` and an action from the node's `actions` list. `setText` requires `text`, up to 8,192 characters. Use `copy` for the target app's current selection and `paste` to insert the current Android clipboard at the target app's selection or caret. Both require a visible, enabled, focused node that advertises the action. Password fields are excluded. Copy and Paste take no `text` field and return no clipboard payload. Scope tokens with `command.accessibilityAction.action.copy` or `command.accessibilityAction.action.paste`. The legacy `ui.control` grant alone leaves these actions unavailable. The snapshot ID lasts five seconds. Before acting, Frecency resolves the current root and node again. It rejects expired or changed windows, including a visible update elsewhere in the captured tree, instead of trusting a retained Android node. An expired descriptor returns `accessibility_snapshot_expired`; a descriptor that still exists but no longer matches its active window returns `accessibility_snapshot_stale`. An accepted action reports `executed`; Android can still return `android_rejected`. If the Accessibility service is unavailable, `accessibility_not_enabled` takes precedence over a retained descriptor's expiry. That result tells an unattended client to report the access problem instead of a stale local snapshot.
 
-A rejected action from an enabled automation script writes the normal action and script-failure records to `/sdcard/Frecency/logs/`. WebSocket `scriptLogs` and MCP `frecency_script_logs` return the same bounded projection. When `logging.notifyOnScriptError` is enabled and Android allows notifications, the existing per-script quiet period also applies to rejected actions. A direct WebSocket or MCP action returns its exact synchronous error without creating a background script-error notification.
+A rejected dispatched action writes its outcome record to `/sdcard/Frecency/logs/` and the automation history. A direct WebSocket or MCP action returns its exact synchronous error.
 
 The focused `make dikciz-test-accessibility-third-party` target installs a separate local Android fixture and proves both remote transports act on its visible native button. It also proves that an update anywhere in the captured fixture tree invalidates an earlier descriptor before another action can report success. A physical-phone run can prove owner-state parity after a clean current install, but direct cross-app actions remain unavailable until the owner enables Accessibility in Android settings.
 
@@ -311,26 +309,11 @@ For example, POST the following body to the plain HTTP endpoint at `/v1/automati
 
 The commands return exact errors for disabled access, unavailable windows, unknown, expired, stale, or over-limit snapshots, missing nodes, unsupported actions, and invalid text. `automationStatus.androidAccess.accessibility` and the `deviceAccess` record show the actual owner-controlled state. The two transports return the same status document.
 
-The Accessibility service publishes `accessibilityWindow` into the automation event bus. Its bounded payload contains `packageName`, `className`, `eventType`, and `windowId`. It also publishes `accessibilityServiceState` with a fixed `state` of `connected`, `interrupted`, or `disconnected`, plus the current `enabled` Boolean. A policy needs the `accessibility` capability to subscribe to either event. Lifecycle events do not contain an Android window snapshot.
+The Accessibility service publishes `accessibilityWindow` into the automation event bus. Its bounded payload contains `packageName`, `className`, `eventType`, and `windowId`. It also publishes `accessibilityServiceState` with a fixed `state` of `connected`, `interrupted`, or `disconnected`, plus the current `enabled` Boolean. A widget subscription names either event. Lifecycle events do not contain an Android window snapshot.
 
-Event delivery is demand-tiered so an enabled service with no consumer costs nothing. The service starts idle, requesting no event types from Android; on-demand snapshot, gesture and screenshot commands do not need the event stream. A deliverable remote WebSocket client, a journal long-poll wait (`eventJournalRead`/`eventConsumerRead` with `waitMilliseconds`) that could return `accessibilityWindow`, or an activated app state machine with an `accessibilityWindow` transition arms the transitions tier: window-state and windows-changed events only (`eventType` 32 and 4194304). Window-content-changed events (`eventType` 2048) are published only while an explicit local subscription that would actually receive them exists — an enabled, activated script with the `accessibility` capability, HTML widget or custom app subscribed to `accessibilityWindow`, or an activated state machine whose transition match names `eventType` 2048 — coalesced to at most one per window per effective interval (the fastest local subscriber's `minimumIntervalMilliseconds`, floored at one second), latest event trailing. A window transition cancels pending coalesced content for that window. With the phone-only accessibility gate closed the service is always idle and publishes nothing. Remote clients and journal waits therefore observe transitions, not content churn; subscribe locally to receive content changes. `automationStatus.accessibilityDemand` (also in the diagnostics bundle) reports the current tier, demand counts by source, coalescing interval, last tier change and received/coalesced/published/dropped event counters.
+Event delivery is demand-tiered so an enabled service with no consumer costs nothing. The service starts idle, requesting no event types from Android; on-demand snapshot, gesture and screenshot commands do not need the event stream. A deliverable remote WebSocket client, a journal long-poll wait (`eventJournalRead`/`eventConsumerRead` with `waitMilliseconds`) that could return `accessibilityWindow`, or an activated app state machine with an `accessibilityWindow` transition arms the transitions tier: window-state and windows-changed events only (`eventType` 32 and 4194304). Window-content-changed events (`eventType` 2048) are published only while an explicit local subscription that would actually receive them exists — an HTML widget subscribed to `accessibilityWindow` — coalesced to at most one per window per effective interval (the fastest local subscriber's `minimumIntervalMilliseconds`, floored at one second), latest event trailing. A window transition cancels pending coalesced content for that window. With the phone-only accessibility gate closed the service is always idle and publishes nothing. Remote clients and journal waits therefore observe transitions, not content churn; subscribe locally to receive content changes. `automationStatus.accessibilityDemand` (also in the diagnostics bundle) reports the current tier, demand counts by source, coalescing interval, last tier change and received/coalesced/published/dropped event counters.
 
-Lua receives `context.androidAccess` on every event. It is a read-only copy of the `automationStatus.androidAccess` map, so a script can report an owner-controlled missing capability before it tries an action. During an `accessibilityWindow` event, Lua also receives the bounded active-window document as `context.accessibility`. It contains `snapshotId` and `nodes`, not a retained Android object. Return an action in the normal event result:
-
-```lua
-return {
-  actions = {
-    {
-      type = "accessibilityAction",
-      snapshotId = context.accessibility.snapshotId,
-      nodeId = "node.2",
-      action = "click"
-    }
-  }
-}
-```
-
-Lua can return the same gesture and global-action records. For a coordinate tap, derive integer coordinates from a visible node's `bounds` in the copied snapshot. HTML does the same through `frecency.dispatch({ actions: [...] })`:
+HTML dispatches accessibility actions through `frecency.dispatch({ actions: [...] })`:
 
 ```javascript
 const snapshot = await frecency.command("accessibilitySnapshot");
@@ -346,15 +329,15 @@ await frecency.dispatch({
 });
 ```
 
-An HTML widget first calls `await frecency.command("accessibilitySnapshot")`, then sends the same action record through `frecency.dispatch({ actions: [...] })`. HTML and network dispatch share the JSON action parser; Lua returned actions have their own table parser. Both feed the same live node re-resolution, action runtime, outcome log and Android access checks. The [typed action reference](typed-actions.md) documents field and policy differences. A stale or invalid direct action returns its exact accessibility outcome in the action result. It does not retain a node or click a replacement control.
+An HTML widget first calls `await frecency.command("accessibilitySnapshot")`, then sends the same action record through `frecency.dispatch({ actions: [...] })`. HTML and network dispatch share the JSON action parser, live node re-resolution, action runtime, outcome log and Android access checks. The [typed action reference](typed-actions.md) documents fields. A stale or invalid direct action returns its exact accessibility outcome in the action result. It does not retain a node or click a replacement control.
 
 ## Events and semantic UI
 
-Persistent WebSocket events include `automation_command_completed`, `automation_ui_rendered`, `html_widget_event`, and `automation_event`. `automation_ui_rendered` reports the selected page after an immediate native page selection. `automation_event.fields.event` is the same copied automation event document that scripts and HTML widgets receive: `type`, `source`, `timestampMilliseconds`, `coalescingKey`, and `payload`. Frecency continues publishing it while its native Activity is behind another Android screen, as long as the control plane remains running. MCP has no persistent launcher-event subscription. Its shell tool can stream SSE; ordinary event-journal commands provide bounded cursor replay and long polling through every binding. Use `automationStatus`, configuration and script-log tools to verify consumers. `controlStatus` describes current event fields.
+Persistent WebSocket events include `automation_command_completed`, `automation_ui_rendered`, `html_widget_event`, and `automation_event`. `automation_ui_rendered` reports the selected page after an immediate native page selection. `automation_event.fields.event` is the same copied automation event document that HTML widgets receive: `type`, `source`, `timestampMilliseconds`, `coalescingKey`, and `payload`. Frecency continues publishing it while its native Activity is behind another Android screen, as long as the control plane remains running. MCP has no persistent launcher-event subscription. Its shell tool can stream SSE; ordinary event-journal commands provide bounded cursor replay and long polling through every binding. Use `automationStatus` and configuration to verify consumers. `controlStatus` describes current event fields.
 
 Read a fresh `snapshot` after any native screen change. Dialog, picker, provider-child, resize, and page-menu semantic IDs can disappear immediately.
 
-Tap `launcher:android-apps` to open the Android app drawer. The Frecency bundle manager uses `launcher:controls:apps` inside the launcher controls. Select the displayed source with `widget:<id>:editor:file` in the HTML widget editor or `lua-script:file` in the script editor. Full device access exposes `settings:device-access:skip` while a next step remains.
+Tap `launcher:android-apps` to open the Android app drawer. The Frecency bundle manager uses `launcher:controls:apps` inside the launcher controls. Select the displayed source with `widget:<id>:editor:file` in the HTML widget editor. Full device access exposes `settings:device-access:skip` while a next step remains.
 
 `longPress` on `page:navigation:horizontal:edge:before`, `:edge:after`, or the matching `page:navigation:vertical:` IDs creates one saved, selected, empty page at that rail's far end. There is no provisional page and no cancel control to tap afterwards. The page menu carries `page:menu:<pageId>:move-left`, `:move-right`, `:move-up`, and `:move-down`. Each reports `enabled` false when no page exists at the neighbouring coordinate, and tapping a disabled one writes nothing. A successful reorder logs `page_moved` with `page_direction`, `page_column`, and `page_row`; a refused one logs `page_move_rejected`.
 
@@ -372,7 +355,7 @@ A native page is one fixed viewport and does not grow, so on a normal home `scro
 
 ## Placement commands
 
-`addWidget` creates one top-level item and selects its page. Pass `widgetType` as `html`, `appGroup`, `scriptDashboard`, or `suggestions`. Optional `pageId` targets a specific page. Omit it to use the current page. The command uses the first fitting free cells, reading left to right and then down. Use `widgetMove` and `widgetResize` for specific placement. A missing or locked page returns `page_not_found` or `page_locked` without inserting a widget.
+`addWidget` creates one top-level item and selects its page. Pass `widgetType` as `html`, `appGroup`, `suggestions` or `categories`. Optional `pageId` targets a specific page. Omit it to use the current page. The command uses the first fitting free cells, reading left to right and then down. Use `widgetMove` and `widgetResize` for specific placement. A missing or locked page returns `page_not_found` or `page_locked` without inserting a widget.
 
 For `appGroup`, supply `components` as an ordered array of 1 to 32 unique Android component strings and an optional `title`. Each component string must fit in 512 characters. Omitting the title uses the default group label. `components` applies only to app groups; `title` also applies to `html`. The result includes the saved `components`, `memberCount`, `address` and `cell`. Existing widgets keep their cells. To target main Home even when viewing another page, take `pageId` from `homeGet` at `pages.home.id`.
 
@@ -384,7 +367,7 @@ App shortcuts keep the existing `appAction` route with `addShortcut`. Android pr
 
 `pageManage` (MCP `frecency_page_manage`) manages page structure with an `action`: `create` (optional reference `pageId`, default the selected page; optional `title`, `axis` horizontal/vertical, `side` before/after; the new empty page is selected), `delete` (`pageId` plus `confirm:true`; refuses the last page with `last_page`, a locked page with `page_locked`, or a page containing a locked widget with `widget_locked`; widgets on the page are deleted with it and provider allocations are released), `rename` (`pageId`, `title`), `move` (`pageId`, `direction` left/right/up/down, swapping positions with the neighbouring page; a locked neighbour also refuses), `lock` (`pageId`, `locked`) and `setHome` (`pageId`). Locked pages refuse rename, move and delete. The result carries the page record with `address`, `position`, `locked`, `widgetCount`, home/selected state and page counts. Page moves change widget addresses; rediscover them with `homeGet`.
 
-`widgetManage` (MCP `frecency_widget_manage`) manages one widget by `widgetAddress`. Action `delete` needs `confirm:true` and releases a provider widget's appWidgetId through the normal cleanup. Action `patch` changes at least one of `title`, `enabled`, `locked`, `style` (a configuration style object, or `null` to clear the override), `component` and `displayStyle` (app widgets only: retarget and iconLabel/button/buttonIconLabel), `components` (app groups only: 1 to 32 unique components in display order), and `showTitle` (HTML widgets only: the native title label above the widget, default `false`, reported in the enriched widget document so it round-trips through `widgetGet` and patch), and `showWhyLabels` / `maxCount` (suggestions widgets only: why-label visibility, default `true`, and a 1 to 8 cap on shown suggestions or `null` for span-derived Auto; both reported in the enriched widget document). Two unified fields work across types: `size` (`{columnSpan?, rowSpan?}`, either span may be omitted to keep it) resizes any widget anchored at its current cell, validated against the grid and collisions exactly like `widgetResize` (`grid_bounds`/`grid_collision` write nothing), and `options` (`{columns?, iconSizeDp?, showLabels?}`) sets icon-grid density — `columns` 2 to 8 or `null` for auto, `iconSizeDp` 24 to 96 or `null` for auto, `showLabels` boolean or `null` for the default; omitted fields keep their value. HTML widgets store options merged into `state.options` (readable as `selfWidget.state.options`; the Frequent apps widget honours them, with a smaller 48px default icon in its tall sectioned layout), suggestions and app groups render columns/icon size/labels natively (suggestions why-labels stay separate under `showWhyLabels`), and app tiles accept `iconSizeDp`/`showLabels` only. Provider and scriptDashboard widgets have no icon grid, so an `options` patch is rejected naming the type. `widgetGet` and `homeGet` report the same `size` and `options` shape for every widget (`null` fields mean auto; provider/scriptDashboard options carry `supported:false`). The native edit dialogs expose the same controls (Columns Auto/2-8, Icon size Auto/Small/Medium/Large, Show labels). Fields invalid for the widget type are rejected with `validation_failed`; a title patch also renames provider widgets. Action `saveToLibrary` (HTML widgets only) saves the widget as the template named by `packageId`; replacing an existing package needs `confirm:true`. A locked page or widget refuses delete and patch, except a patch whose only field is `locked:false`. The patch result is the enriched widget document (also returned by `widgetGet` and `addWidget`) with `pageId`, `locked`, `style` and the type-specific fields.
+`widgetManage` (MCP `frecency_widget_manage`) manages one widget by `widgetAddress`. Action `delete` needs `confirm:true` and releases a provider widget's appWidgetId through the normal cleanup. Action `patch` changes at least one of `title`, `enabled`, `locked`, `style` (a configuration style object, or `null` to clear the override), `component` and `displayStyle` (app widgets only: retarget and iconLabel/button/buttonIconLabel), `components` (app groups only: 1 to 32 unique components in display order), and `showTitle` (HTML widgets only: the native title label above the widget, default `false`, reported in the enriched widget document so it round-trips through `widgetGet` and patch), and `showWhyLabels` / `maxCount` (suggestions widgets only: why-label visibility, default `true`, and a 1 to 8 cap on shown suggestions or `null` for span-derived Auto; both reported in the enriched widget document). Two unified fields work across types: `size` (`{columnSpan?, rowSpan?}`, either span may be omitted to keep it) resizes any widget anchored at its current cell, validated against the grid and collisions exactly like `widgetResize` (`grid_bounds`/`grid_collision` write nothing), and `options` (`{columns?, iconSizeDp?, showLabels?}`) sets icon-grid density — `columns` 2 to 8 or `null` for auto, `iconSizeDp` 24 to 96 or `null` for auto, `showLabels` boolean or `null` for the default; omitted fields keep their value. HTML widgets store options merged into `state.options` (readable as `selfWidget.state.options`; the Frequent apps widget honours them, with a smaller 48px default icon in its tall sectioned layout), suggestions and app groups render columns/icon size/labels natively (suggestions why-labels stay separate under `showWhyLabels`), and app tiles accept `iconSizeDp`/`showLabels` only. Provider widgets have no icon grid, so an `options` patch is rejected naming the type. `widgetGet` and `homeGet` report the same `size` and `options` shape for every widget (`null` fields mean auto; provider options carry `supported:false`). The native edit dialogs expose the same controls (Columns Auto/2-8, Icon size Auto/Small/Medium/Large, Show labels). Fields invalid for the widget type are rejected with `validation_failed`; a title patch also renames provider widgets. Action `saveToLibrary` (HTML widgets only) saves the widget as the template named by `packageId`; replacing an existing package needs `confirm:true`. A locked page or widget refuses delete and patch, except a patch whose only field is `locked:false`. The patch result is the enriched widget document (also returned by `widgetGet` and `addWidget`) with `pageId`, `locked`, `style` and the type-specific fields.
 
 `launcherCatalogue` (MCP `frecency_launcher_catalogue`) is the read-only discovery surface for structure edits: widget-library template packages (`packageId`, title, description, `defaultSpan`, `heightMode`; source is not included), addable widget types, themes with the selected theme and its clean/modified/missing state, bundled/system/local font IDs and files, wallpaper files, and page/widget/title limits. `themeApply` (MCP `frecency_theme_apply`) applies a catalogue `themeId` exactly like the native theme picker — launcher background, style defaults and per-widget style overrides are cleared — except overrides on locked pages and locked widgets are preserved and counted in `preservedStyleOverrides`. An unknown theme returns `theme_not_found`.
 
@@ -394,7 +377,7 @@ These management commands are sensitive: HTML widgets are denied them outright, 
 
 ## Configuration validation, safe mode and restart
 
-`configValidate` (MCP `frecency_config_validate`) dry-runs the strict configuration parse and validation used by `configReplace` without saving, rendering or activating anything. It returns `valid` with page/widget/script counts, or a `configuration_invalid` error carrying the parser message. It works in safe mode and while storage access blocks the saved configuration, so an assembled document can be checked before it is submitted.
+`configValidate` (MCP `frecency_config_validate`) dry-runs the strict configuration parse and validation used by `configReplace` without saving, rendering or activating anything. It returns `valid` with page/widget counts, or a `configuration_invalid` error carrying the parser message. It works in safe mode and while storage access blocks the saved configuration, so an assembled document can be checked before it is submitted.
 
 `restart` accepts `safeMode`. Entering safe mode (`safeMode:true`) requires the explicit `launcher.safeMode` grant; a plain restart, including leaving safe mode, requires explicit `command.restart`. Neither is part of `launcher.edit`. In safe mode, `configReplace` and `configSeed` are save-only recovery: the document is validated and atomically written and the result state is `saved_pending_restart`, but nothing from it is rendered, synced or executed until a normal restart. Page, widget, theme and provider management stays blocked in safe mode.
 
@@ -402,7 +385,7 @@ These management commands are sensitive: HTML widgets are denied them outright, 
 
 ```bash
 python3 scripts/frecency-control.py websocket addWidget \
-  --arguments '{"widgetType":"scriptDashboard"}' --port 19101 --pretty
+  --arguments '{"widgetType":"suggestions"}' --port 19101 --pretty
 python3 scripts/frecency-control.py websocket widgetMove \
   --arguments '{"widgetAddress":"1H1V-device-card","cell":{"column":2,"row":0,"columnSpan":2,"rowSpan":1}}' \
   --port 19101 --pretty
@@ -504,7 +487,7 @@ window.addEventListener("frecency-ready", async () => {
 });
 ```
 
-`dikciz.request(document, options)` returns the complete command result/error envelope. `frecency.command(type, fields, options)` returns its result or rejects with an error retaining `code`, `message`, `requestId`, `revision`, `permissionRequest` and the raw `response`. Both accept `options.responseTimeoutMilliseconds`; the default is at least 60 seconds or the operation timeout plus five seconds, and zero disables the response timer. A response timeout does not cancel dispatched work. `frecency.dispatch({ actions })` uses the same typed action executor as Lua. `dikciz.fitContent()` asks the native frame to measure the current DOM.
+`dikciz.request(document, options)` returns the complete command result/error envelope. `frecency.command(type, fields, options)` returns its result or rejects with an error retaining `code`, `message`, `requestId`, `revision`, `permissionRequest` and the raw `response`. Both accept `options.responseTimeoutMilliseconds`; the default is at least 60 seconds or the operation timeout plus five seconds, and zero disables the response timer. A response timeout does not cancel dispatched work. `frecency.dispatch({ actions })` uses the typed action executor. `dikciz.fitContent()` asks the native frame to measure the current DOM.
 
 `diagnostics` includes `htmlWidgetResources`: active renderer count, total UTF-8 bytes for generated documents on the selected page, and the configured per-page renderer and document-byte limits. These are launcher-owned resource inputs, not a claim about opaque Chromium process memory.
 
@@ -528,13 +511,13 @@ Publish a custom event with:
 await dikciz.emitEvent("weather.refresh.completed", { updatedAt: Date.now() });
 ```
 
-Custom names are 1 through 128 characters, start with a letter, and use letters, digits, `.`, `_`, `:`, or `-`. Lua uses its matching `emitEvent` action.
+Custom names are 1 through 128 characters, start with a letter, and use letters, digits, `.`, `_`, `:`, or `-`.
 
-The direct action vocabulary is `accessibilityAction`, `accessibilityGesture`, `accessibilityGlobalAction`, `selectPage`, `patchWidget`, `patchState`, `patchDom`, `launchApp`, `appAction`, `postNotification`, `sendSms`, `explicitIntent`, `emitEvent`, `mediaControl`, `setMediaVolume`, `notificationControl`, and `lockDevice`. `appAction` takes an `action` and a `component`. A script action has no selected page, so it rejects `addShortcut`. `sendSms` takes a dialable `recipient` and a `body`, and needs the `SEND_SMS` permission that `automationStatus` reports as `smsSend`. Android can save messages sent by non-default SMS apps into its SMS provider. This legacy typed action confirms submission only; use tracked `smsSend` and `smsStatus` for duplicate protection and sent/delivery evidence. `accessibilityAction` requires the current `snapshotId`, a `nodeId`, and one supported `action`; `setText` also requires `text`. Current policy and Android access decide whether an action can complete.
+The direct action vocabulary is `accessibilityAction`, `accessibilityGesture`, `accessibilityGlobalAction`, `selectPage`, `patchWidget`, `patchState`, `patchDom`, `launchApp`, `appAction`, `postNotification`, `sendSms`, `explicitIntent`, `emitEvent`, `mediaControl`, `setMediaVolume`, `notificationControl`, and `lockDevice`. `appAction` takes an `action` and a `component`. `sendSms` takes a dialable `recipient` and a `body`, and needs the `SEND_SMS` permission that `automationStatus` reports as `smsSend`. Android can save messages sent by non-default SMS apps into its SMS provider. This legacy typed action confirms submission only; use tracked `smsSend` and `smsStatus` for duplicate protection and sent/delivery evidence. `accessibilityAction` requires the current `snapshotId`, a `nodeId`, and one supported `action`; `setText` also requires `text`. Android access decides whether an action can complete.
 
 `patchDom` takes `widgetAddress`, a CSS `selector`, and a `values` object containing one or more of `text`, `html`, `value`, `className`, or `attributes`. It changes only a currently rendered HTML document and does not persist source or state. A target that is not rendered returns `target_not_rendered`.
 
-For a complete event, Lua, HTML bridge, state, and action walkthrough, read the [scripting tutorial](scripting-tutorial.md).
+For a complete event, HTML bridge, state, and action walkthrough, read the [scripting tutorial](scripting-tutorial.md).
 
 `lockDevice` returns `device_admin_inactive` when Android Device Administration is not active. It does not open Android Settings. Open **Settings**, then **Automation**, then **Set up full device access** to request that access.
 
@@ -542,7 +525,7 @@ The native bridge holds at most 32 waiting requests and accepts at most one MiB 
 
 ## Logs and recovery
 
-`scriptLogs` and `frecency_script_logs` return at most 100 sanitized records from recognized local log files. They return timestamps, event names, script or HTML-widget IDs, kind, policy ID, action type, outcome, reason, and an optional diagnostic where present. Lua compile and handler failures retain the bounded, sanitized source-location message in `diagnostic` while their stable `reason` remains `invalid_lua`. Launcher-component records also appear, using their component name in the compatible `scriptId` field and a null kind. HTML console warnings and errors use the HTML widget ID and kind. Credential-shaped console values are redacted before either transport reads them. A renderer loss logs its widget ID. Frecency releases and recreates only the reported HTML widget in its existing native frame. The APIs do not return raw log lines, Lua source, script state, widget text, configuration, or event payloads.
+Structured logs live under `/sdcard/Frecency/logs/`; **Settings > Diagnostics** shows bounded records, and the automation history covers retained event/command traces. HTML console warnings and errors are logged with the HTML widget ID. Credential-shaped console values are redacted before persistence. A renderer loss logs its widget ID; Frecency releases and recreates only the reported HTML widget in its existing native frame. (The `scriptLogs` command and `frecency_script_logs` tool were removed with the script runtime in 0.97.0.)
 
 Safe mode permits diagnostics, snapshots, logs, screenshots, UI dumps, reset, and normal restart. It rejects normal home edits, configuration replacement, shell, intent, and device mutation commands until Frecency restarts normally.
 
@@ -594,7 +577,7 @@ The `intent` command also accepts optional `data`, an absolute Android intent UR
 
 `homeGet` includes `memberCount` for app groups, and `widgetGet` returns their ordered `components`. For HTML widgets, `widgetGet` reads the saved document and includes `source` with `html`, `css`, and `javascript` for callers with configuration-read access. A widget-only token can read metadata and state through this command.
 
-HTML widget `state` and `itemStates` are assembled from page/widget-owned state files. `automationDispatch` with `patchWidget` accepts `values.itemStates`, a map of instance ID to state object; merge the current map when updating just one instance. `widgetGet` returns `itemStates`, `eventSubscriptions` and the wrapper `storagePath`. JSON `patchWidget` can replace `eventSubscriptions` with a strictly validated array of at most 128 entries; preserve existing entries when extending it. HTML offers `selfWidget.itemFor(element).patchState(values)` for a queued update that preserves siblings. The same validator and state store serve Lua, HTML, WebSocket, MCP and HTTP. Removing an optional namespace marker and state entry in a source update removes its owned files; native widget deletion removes the complete document and all its state files. See [instance ownership](configuration.md#html-instance-state-and-files).
+HTML widget `state` and `itemStates` are assembled from page/widget-owned state files. `automationDispatch` with `patchWidget` accepts `values.itemStates`, a map of instance ID to state object; merge the current map when updating just one instance. `widgetGet` returns `itemStates`, `eventSubscriptions` and the wrapper `storagePath`. JSON `patchWidget` can replace `eventSubscriptions` with a strictly validated array of at most 128 entries; preserve existing entries when extending it. HTML offers `selfWidget.itemFor(element).patchState(values)` for a queued update that preserves siblings. The same validator and state store serve HTML, WebSocket, MCP and HTTP. Removing an optional namespace marker and state entry in a source update removes its owned files; native widget deletion removes the complete document and all its state files. See [instance ownership](configuration.md#html-instance-state-and-files).
 
 ### App icons
 
@@ -617,23 +600,23 @@ Read-only actors (for example a read-only actor) hide mutating tools in discover
 
 ## Activity and recoverable automation
 
-[Activity and resources](operations.md) describes persistent command metadata, measured resource use, best-effort cancellation and visual automation rules. Commands and MCP tools share these implementations across every ordinary binding. Token expiry, rotation, request limits and exact SMS address restrictions are described in [remote access tokens](remote-access-tokens.md).
+[Activity and resources](operations.md) describes persistent command metadata, measured resource use and best-effort cancellation. Commands and MCP tools share these implementations across every ordinary binding. Token expiry, rotation, request limits and exact SMS address restrictions are described in [remote access tokens](remote-access-tokens.md).
 
 The event journal persists its epoch, sequence, retained events and configured limits in private SQLite storage. Rapid Android accessibility content changes in one window are grouped into a single update per second, with the latest pending change retained. Window transitions are published immediately, and explicit screenshots and snapshots still read the current display. Process restart preserves replay while normal retention still expires old records. The eventConsumerRead command resumes from a named consumer's durable acknowledged cursor without advancing it. After handling a page, call eventConsumerAck with its nextCursor. Acknowledgements cannot move backwards or beyond the last dispatched event. Inspect historyGap and lostEvents before processing. Acknowledgement does not run or retry side effects.
 
 Use eventConsumersList to page through up to 64 named consumers and eventConsumerForget to remove one. Consumer administration requires owner access. Names contain 1 to 80 letters, digits, dots, underscores or hyphens, beginning with a letter or digit. These commands use the same validation, Android access checks and response contracts through HTTP, WebSocket and MCP.
 
-Background scripts accept `language: "javascript"` through the existing configuration commands and run through the same `automationTrigger`, event subscriptions and script-status/log paths. The native create control is `script:create:javascript`; existing `lua-script:*` editor IDs remain stable for both languages. See [background JavaScript](background-javascript.md).
+There is no background script runtime (removed in 0.97.0); background automation belongs in an external app or a remote client reading the event journal.
 
 ## Classification, actors and activation (0.39.0)
 
-Every command type is classified by selector cell `(commandType, selectorPredicate)` over all 249 types, and the 17 automation actions likewise. Each cell carries a bucket (data read/write split by resource domain), a script bucket grant, HTML-widget and custom-app verdicts, safe-mode status and honest readOnly. One actor pipeline enforces the classification at every entry point (MCP/HTTP/WebSocket, local commands, owner-UI surfaces, HTML bridge, custom-app scoped commands, script `context.request` and returned actions, visual rules, simulate/preview, jobs and other wrappers with inner re-check at execution, notification redeem, restore/sync/external-file). Unknown types and invalid selectors deny non-owner actors with `capability_denied`; a tap on placed content is not owner authorisation for a script-chosen action.
+Every command type is classified by selector cell `(commandType, selectorPredicate)` over all 249 types, and the 17 automation actions likewise. Each cell carries a bucket (data read/write split by resource domain), an HTML-widget verdict, safe-mode status and honest readOnly. One actor pipeline enforces the classification at every entry point (MCP/HTTP/WebSocket, local commands, owner-UI surfaces, HTML bridge, jobs and other wrappers with inner re-check at execution, notification redeem, restore/sync/external-file). Unknown types and invalid selectors deny non-owner actors with `capability_denied`.
 
-Scripts need the bucket grant for each command family they use (`commandDataRead.<domain>`, `commandDataWrite.<domain>`, `commandAudit`, `commandDeviceControl`, `commandWrapper`, and peers alongside the existing `commandShell/Install/Tokens/Config/Launcher`). HTML widgets have no grants and keep only their allowlisted cells. Safe mode is a registry property and excludes content-bearing reads; recovery commands remain.
+HTML widgets have no grants and keep only their allowlisted cells. Safe mode is a registry property and excludes content-bearing reads; recovery commands remain.
 
 Token delegation is attenuated against the parent token (semantic probe over the cell corpus), `owner` is ungrantable by non-owners, restricted `smsAddresses` require non-empty subset children, and parent disable/narrowing/revocation effectively disables descendants (`effectiveEnabled`/`disabledReason` in token list metadata). Subtrees share the nearest finite ancestor rate cap.
 
-Owner scripts, rules, HTML widgets are pinned by whole-unit hash in private storage and stay inactive after any component change (including the 0.39.0 upgrade) until explicitly activated by the owner. Saving configuration never pins, and scoped tokens/scripts/restores without `activateAutomation` never pin. Activate exact units with `resourceControl` `target:"activation"`, `units:["script:<id>", ...]` (owner credential or phone UI only; Operations > Resources lists inactive units with diff summaries and per-unit Activate). `expectedHashes` maps each unit key to the `currentHash` from `inactiveUnitDetails` that the owner reviewed; when present it must cover exactly the requested units, and any unit changed since review refuses the whole request with `activation_changed_since_review` and pins nothing. The phone surfaces (on-widget card, Operations > Resources) always send it. `automationStatus` lists `inactiveUnits` and `inactiveUnitDetails`. Bundled widgets are grandfathered, including unedited copies of older bundled source versions after an APK update changes the shipped source. An inactive HTML widget shows a native Activate / Not now card on the widget itself; Activate confirms the exact unit and what changed, pins it through the same owner-UI activation path, and a data widget then raises its consent card. See HARDENING.md for the full contract and breakage list.
+Owner HTML widgets are pinned by whole-unit hash in private storage and stay inactive after any component change (including the 0.39.0 upgrade) until explicitly activated by the owner. Saving configuration never pins, and scoped tokens/restores without `activateAutomation` never pin. Activate exact units with `resourceControl` `target:"activation"`, `units:["widget:<id>", ...]` (owner credential or phone UI only; Operations > Resources lists inactive units with diff summaries and per-unit Activate). `expectedHashes` maps each unit key to the `currentHash` from `inactiveUnitDetails` that the owner reviewed; when present it must cover exactly the requested units, and any unit changed since review refuses the whole request with `activation_changed_since_review` and pins nothing. The phone surfaces (on-widget card, Operations > Resources) always send it. `automationStatus` lists `inactiveUnits` and `inactiveUnitDetails`. Bundled widgets are grandfathered, including unedited copies of older bundled source versions after an APK update changes the shipped source. An inactive HTML widget shows a native Activate / Not now card on the widget itself; Activate confirms the exact unit and what changed, pins it through the same owner-UI activation path, and a data widget then raises its consent card. See HARDENING.md for the full contract and breakage list.
 
 ## Privileged bridges (0.47.0; Shizuku shell bridge 0.93.0)
 
@@ -678,19 +661,14 @@ the schemas.
 
 ## Settings and diagnostics commands (0.50.5)
 
-Sixteen command types add typed settings and
-diagnostics. Settings: `loggingGet`/`loggingSet`,
+Typed settings and diagnostics commands. Settings: `loggingGet`/`loggingSet`,
 `limitsGet`/`limitsSet`, `appearanceGet`/`appearanceSet`
 (`scope`: `widgetDefault`, `background`, `themeFile`),
-`scriptManage` (`create`, `update`, `delete`, `enable`,
-`setSource`), `scriptAuthorityManage` (`policyUpsert`,
-`policyDelete`, `subscriptionUpsert`, `subscriptionDelete`),
-`controlPortsGet`/`controlPortsSet`, and `tsnetSet`.
+`controlPortsGet`/`controlPortsSet`, and `tsnetSet`. (The `scriptManage`/`scriptAuthorityManage` commands were removed with the script runtime in 0.97.0.)
 Diagnostics: `launcherLogsTail`, `crashLogs`, `tsnetStatus`,
 `listenerStatus`, and `diagnosticsBundle`.
 
-Authority split. `limitsSet`, `controlPortsSet`, `tsnetSet`, and
-`scriptAuthorityManage` are sensitive owner-only rows: effective
+Authority split. `limitsSet`, `controlPortsSet` and `tsnetSet` are sensitive owner-only rows: effective
 owner UI or owner token only, explicit scoped grants are inert,
 and they are in no bundle. `controlPortsGet` is non-sensitive and
 never returns a file path; `controlPortsSet` has no listen-address
@@ -701,8 +679,7 @@ on an enrolled node are sensitive owner-only. `appearanceSet` with
 `scope: themeFile` is refused (no undo pre-image exists for theme
 files); `appearanceGet`/`appearanceSet` for `themeFile` pass only
 with an explicit grant, never via a bundle. `loggingSet` enforces
-hard caps (retention 1-90 days, total bytes 64 KiB-128 MiB,
-script-error notification interval 10 s-1 h); `limitsSet` enforces
+hard caps (retention 1-90 days, total bytes 64 KiB-128 MiB); `limitsSet` enforces
 per-field hard caps. All settings writes go through whole-config
 validation, CAS (`expectedConfigRevision`), and the undo journal.
 
@@ -713,8 +690,7 @@ Bundles (new IDs only; existing bundles gain nothing):
 `appearanceSet` (non-themeFile scopes); `diagnostics.read` grants
 the five diagnostics tools. `launcher.read.v6` adds
 `categoriesList` and `categorySuggest`; `launcher.edit.v7` adds
-those plus `categoryManage` (0.78.0 app categories). `scriptManage` is explicit-grant or
-script-bucket only, in no bundle.
+those plus `categoryManage` (0.78.0 app categories).
 
 Classified patch updates (`bridgesUpdate`, `privilegedUpdate`,
 `dataSurfaceUpdate`, `lifecycleUpdate`) derive their field class
@@ -728,8 +704,7 @@ phone-only: direct owner UI only, nested job wrappers
 deny, checked in the actor pipeline before the owner branch.
 `policyUpdate` has no field-class fragmentation; the emergency
 toggle is sensitive admin (owner token allowed, scoped denied).
-Audit digests record field names only for patch/record/subscription/
-policy bodies.
+Audit digests record field names only for patch/record bodies.
 
 Diagnostics never returns the tsnet `authURL`. `tsnetStatus` is
 the single tsnet status tool; `healthy` requires running and a

@@ -8,7 +8,7 @@ has_children: true
 
 # Frecency tutorial
 
-Start with the APK and a home screen you can take apart. You'll edit a widget, wire a phone event to a script, and give the assistant a turn at the controls. Already got the thing running? Jump straight to whatever you want to build.
+Start with the APK and a home screen you can take apart. You'll edit a widget and wire a phone event to it. Already got the thing running? Jump straight to whatever you want to build.
 
 The examples inspect state and use a local custom-event pipeline. Messaging, calls, recordings and device changes have separate opt-in exercises. Exact accepted fields belong to the installed tool schemas and the [command reference](command-reference.md).
 
@@ -34,7 +34,7 @@ For menus, forms and recovery dialogs, use [Screens and guided workflows](screen
 
 Download the signed APK from [GitHub Releases](https://github.com/psyb0t/dikciz-launcher/releases/latest). For ongoing updates, add `https://github.com/psyb0t/dikciz-launcher` to [Obtainium](https://github.com/ImranR98/Obtainium). Open Frecency, choose it as the Android Home app, tap **Grant file access**, allow the requested shared-storage access and return.
 
-Frecency creates `/sdcard/Frecency/`. The public home is editable files: root configuration, pages, widget documents and state, scripts, automation policies, libraries, themes and logs.
+Frecency creates `/sdcard/Frecency/`. The public home is editable files: root configuration, pages, widget documents and state, libraries, themes and logs.
 
 Open **Settings**, **Automation**, **Set up full device access**. This is a screen you can return to after Android opens another settings screen. Grant the capabilities you intend to use. For cross-app reading and control, enable **Frecency cross-app automation** in Android Accessibility settings. For most-used app ranking, allow usage access. Location, contacts, notifications, camera and microphone have their own grants.
 
@@ -60,7 +60,7 @@ The bundled home has four pages. Some data needs a grant or an explicit refresh;
 
 Weather can use permitted phone location when no city is set. Check the age and error state of fetched data. Whole-phone CPU counters may be protected even when ordinary permissions are granted; CPU frequency is not CPU utilization.
 
-The library includes nineteen complete HTML templates, including Live sensors, BTC and economic news, app search, notes and combined dashboards. Six Lua examples start disabled: low-battery and charging reminders, lock-on-demand, and the London, heat and speed rules. The [starter catalog](starter-home.md) describes every template, trigger, data source and cleanup behavior.
+The library includes nineteen complete HTML templates, including Live sensors, BTC and economic news, app search, notes and combined dashboards. The [starter catalog](starter-home.md) describes every template, trigger, data source and cleanup behavior.
 
 
 <p><a href="images/user-guide/01-first-launch.png"><img src="images/user-guide/01-first-launch.png" alt="Home with populated weather, app icons and the native dock." width="280"></a><br>Home with populated weather, app icons and the native dock.</p>
@@ -167,7 +167,7 @@ python3 scripts/frecency-control.py mcp frecency_snapshot --host phone.example -
 | MCP | `http://phone.example:19002/mcp` | Tool discovery, typed calls and short documentation resources for agents |
 | HTTP | `http://phone.example:19002/v1/automation` | Individual JSON commands and ordinary client integrations |
 | WebSocket | `ws://phone.example:19001/v1/automation` | Persistent commands and live events |
-| HTML, Lua and JavaScript | Local native bridge | Visible widgets and background event scripts |
+| HTML/JavaScript | Local native bridge | Visible widgets |
 
 These bindings share validation, execution, Android access and outcome semantics. Transport envelopes differ. Discover current names and required arguments instead of guessing their spelling. Search a task with `frecency_search_query` in collection `docs`, then read the relevant result URI. Collection `tools` returns installed input schemas. The embedded agent exposes `phone_search` directly and uses the same ranked engine for tool discovery. `searchIndex` can also index explicitly supplied owner text in separate persistent collections. See [offline search](search.md) for aliases, spelling correction, pagination and read-only behavior. MCP browsing still starts at `frecency://docs/index`.
 
@@ -183,34 +183,19 @@ A writable call can opt into owner review with `autoRequestPermissions: true`. F
 
 <img src="images/custom-apps/todo-watching.png" alt="Travel todo with an opt-in New York rule" width="280"> <img src="images/custom-apps/todo-arrived.png" alt="Persisted task completion after a real emulator GPS event" width="280">
 
-For separate widgets and background scripts, continue with the Lua example below. [Headless JavaScript](background-javascript.md) is a second standalone script backend with the same policies, events and command access.
-
-Use the complete [custom-event exercise](scripting-tutorial.md#build-a-complete-custom-event-workflow) to connect your spare HTML widget to a Lua script:
+Use the complete [custom-event exercise](scripting-tutorial.md#build-a-complete-custom-event-workflow) to connect your spare HTML widget to a custom event:
 
 ```text
-HTML button -> example.pipeline.request -> Lua -> saved widget state
-                                              -> example.pipeline.done -> visible HTML update
+HTML button -> example.pipeline.done -> subscribed widget -> saved widget state
 ```
 
-That exercise supplies the HTML, CSS, JavaScript, Lua, policy and subscription documents. Replace its sample target address with your actual widget address. Enable the script, its policy and its subscription, then press the button. Inspect the script log for both the state update and emitted result event.
+That exercise supplies the HTML, CSS, JavaScript and subscription documents. Replace its sample target address with your actual widget address, then press the button. Inspect the automation history trace for the event and delivery.
 
 The widget waits for `frecency-ready` before using the bridge. It reads `selfWidget.state`, updates saved state through the bridge, and listens for `frecency-state` without reloading the document. Custom events use the same bus as native sources. External clients can publish them too; discover the installed event-publishing command and its schema before calling it.
 
-HTML receives subscribed events while its page is selected and its WebView exists. Lua and headless JavaScript handle enabled subscriptions in the background. Put work that must survive page changes in a background script or app backend, and visible rendering in JavaScript. Add interval limits and filters for noisy sources such as sensors, location or notifications.
+HTML receives subscribed events while its page is selected and its WebView exists. There is no background script runtime (removed in 0.97.0): work that must survive page changes belongs in an external app or a remote client reading the event journal, and visible rendering in JavaScript. Add interval limits and filters for noisy sources such as notifications.
 
-After the custom pipeline works, inspect one of the disabled bundled Lua examples. Start with the low-battery rule before adapting a location or heat rule. Policies authorize script actions, but never grant Android permissions. Trusted script command access includes powerful file and shell operations; review the source before enabling it.
-
-**Check:** publish a request, see the result in the widget and inspect the final script status. Leave and return to the page to verify saved state. Disable the test script/subscription when finished. The [event replay guide](event-replay.md) covers cursors, gaps and reconnecting clients.
-
-<p><a href="images/user-guide/25-script-manager.png"><img src="images/user-guide/25-script-manager.png" alt="Review bundled scripts and enable only the ones you want." width="280"></a><br>Review bundled scripts and enable only the ones you want.</p>
-
-<p><a href="images/user-guide/26-script-editor.png"><img src="images/user-guide/26-script-editor.png" alt="The native Lua editor exposes source, state and the enable switch." width="280"></a><br>The native Lua editor exposes source, state and the enable switch.</p>
-
-<p><a href="images/tutorial/event-running.png"><img src="images/tutorial/event-running.png" alt="The packaged two-input recipe after example.start: Lua and HTML report Running." width="280"></a><br>The packaged two-input recipe after example.start: Lua and HTML report Running.</p>
-
-<p><a href="images/tutorial/event-stopped.png"><img src="images/tutorial/event-stopped.png" alt="After example.stop, the same pipeline reports Stopped." width="280"></a><br>After example.stop, the same pipeline reports Stopped.</p>
-
-The two-input screenshots use the [packaged event recipe](mcp-resources.md), which extends the one-button exercise above with separate start/stop inputs.
+**Check:** publish the event, see the result in the widget and inspect the automation history trace. Leave and return to the page to verify saved state. The [event replay guide](event-replay.md) covers cursors, gaps and reconnecting clients.
 
 ## 7. Use Android data and hardware
 
@@ -318,20 +303,20 @@ Read the response at the layer that owns the effect. These are different outcome
 | Agent turn queued | Conversation state, tool outcomes and final reply |
 | SDK method returned | Any separate callback, session or external completion |
 
-Daily UTC JSON Lines logs live under `/sdcard/Frecency/logs/`. **Settings**, **Configure logging** selects DEBUG, INFO, WARN or ERROR and retention. Defaults are INFO and seven days. Use DEBUG for investigation, inspect script/tool failures and keep sensitive phone data out of shared bug reports.
+Daily UTC JSON Lines logs live under `/sdcard/Frecency/logs/`. **Settings**, **Configure logging** selects DEBUG, INFO, WARN or ERROR and retention. Defaults are INFO and seven days. Use DEBUG for investigation, inspect tool failures and keep sensitive phone data out of shared bug reports.
 
 Valid home/configuration and asset edits reload automatically. Invalid input reports an error rather than making a working configuration proof of a valid new edit. If a widget breaks, edit that document or restore its saved source before resetting the home. APK updates preserve placed custom documents; a new bundled template does not overwrite an old placed copy automatically.
 
 When updating, Frecency reopens if it is default Home or has overlay access. If Android prevents it, tap **Frecency updated** or open the app. Recheck device identity and listeners afterward. Back up wanted public files and exports before any reset.
 
-Finish an experiment by disabling its scripts and event rules, stopping recordings/streams/jobs/effects, unregistering SDK callbacks and restoring settings you changed. Leaving a page is not a universal undo.
+Finish an experiment by stopping recordings/streams/jobs/effects, unregistering SDK callbacks and restoring settings you changed. Leaving a page is not a universal undo.
 
 For a specific failure, use the [documentation index](index.md), [command schemas](command-reference.md) and [capability coverage](capability-coverage.md). Report the installed version, operation, exact structured error and relevant redacted log lines.
 
 
 ### Settings and recovery screens
 
-<p><a href="images/user-guide/27-settings.png"><img src="images/user-guide/27-settings.png" alt="Launcher settings collect layout, scripts, appearance and automation." width="280"></a><br>Launcher settings collect layout, scripts, appearance and automation.</p>
+<p><a href="images/user-guide/27-settings.png"><img src="images/user-guide/27-settings.png" alt="Launcher settings collect layout, appearance and automation." width="280"></a><br>Launcher settings collect layout, appearance and automation.</p>
 
 <p><a href="images/user-guide/29-themes.png"><img src="images/user-guide/29-themes.png" alt="Choose or customize the home theme." width="280"></a><br>Choose or customize the home theme.</p>
 
@@ -386,9 +371,9 @@ These captures show the bundled documents as separate WebViews. The starter abov
 
 ## Inspect activity and preserve a setup
 
-Use Settings, Diagnostics (Command activity and Resources sections) to inspect callers, failures and resource measurements. Pause a script, HTML widget or event rule there. Create an encrypted backup, preview its counts and confirm the exact archive before replacing home. Imported pending or claimed app timers require review and explicit re-arming. See [the guide](backups.md).
+Use Settings, Diagnostics (Command activity and Resources sections) to inspect callers, failures and resource measurements. Pause an HTML widget there. Create an encrypted backup, preview its counts and confirm the exact archive before replacing home. Imported pending or claimed app timers require review and explicit re-arming. See [the guide](backups.md).
 
 
 
 
-Use **Settings > Diagnostics > Automation debugger** for paged event, handler and command traces, retained payloads and effect-free Lua/JavaScript simulation. Read [the debugger guide](automation-debugger.md).
+Use **Settings > Diagnostics > Automation debugger** for paged event and command traces and retained payloads. Read [the debugger guide](automation-debugger.md).

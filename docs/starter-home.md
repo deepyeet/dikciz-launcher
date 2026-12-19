@@ -1,6 +1,6 @@
 ---
 title: "Starter home"
-description: "The bundled Frecency starter page, widget templates and optional Lua scripts."
+description: "The bundled Frecency starter page and widget templates."
 permalink: /starter-home/
 nav_order: 3
 parent: "Tutorial"
@@ -10,9 +10,8 @@ parent: "Tutorial"
 
 Fresh installations and **Reset Frecency home** use one page: Home.
 Customized homes survive APK updates; a still-pristine starter may refresh
-to the bundled layout. Reset replaces pages, restores the bundled utility
-scripts and the 8-column, 6-row grid, and preserves unrelated saved scripts
-and policies.
+to the bundled layout. Reset replaces pages and restores the 8-column, 6-row grid. Legacy
+`scripts/` and `automation/` directories are preserved untouched.
 
 Each placed widget is your copy. Its HTML, CSS, JavaScript, state and files
 belong to that widget. Long press its content or handle to edit, resize,
@@ -59,15 +58,6 @@ the entire HTML, CSS and JavaScript document with independent saved state.
 | **Device status** (`device-status`) | Battery, storage and network state. Consent on the widget first. |
 | **Important notifications** (`notifications-important`) | Policy-filtered important notifications, after owner enrolment in Privileged settings. |
 
-## Optional Lua utilities
+## No bundled scripts
 
-Two examples start disabled. Review them in **Settings**, **Scripts**
-before enabling them.
-
-| Script | Behavior |
-| --- | --- |
-| `low-battery` | One notification at 20 percent or lower while discharging. Charging or reaching 30 percent resets it. |
-| `charge-ready` | One notification at 80 percent or higher while charging. Unplugging or dropping below 75 percent resets it. |
-
-Notification reminders need Android notification permission. See
-[Lua scripting](scripting-tutorial.md).
+The starter seeds no background scripts: the built-in Lua/JavaScript runtime was removed in 0.97.0. Existing `scripts/` and `automation/` directories on disk are left untouched and ignored. See the [scripting tutorial](scripting-tutorial.md) for HTML widget events.

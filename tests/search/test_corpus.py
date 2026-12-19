@@ -25,7 +25,7 @@ def test_packaged_corpus_matches_current_documentation():
     assert any("library/command-reference/" in document["id"] for document in expected)
     assert any("library/token-permissions/" in document["id"] for document in expected)
     assert any("library/javascript-api/" in document["id"] for document in expected)
-    assert any("library/lua-api/" in document["id"] for document in expected)
+    assert not any("library/lua-api/" in document["id"] for document in expected)
 
 
 def test_corpus_preserves_code_and_splits_headings_deterministically(tmp_path):

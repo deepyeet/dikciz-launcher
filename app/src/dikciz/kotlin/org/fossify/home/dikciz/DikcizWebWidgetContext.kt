@@ -110,13 +110,13 @@ internal object DikcizWebWidgetContext {
     ): JSONObject {
         val redactTitle = widgetNamesHidden(widget, hiddenPackages)
         return JSONObject()
-            .put(FIELD_ADDRESS, page.scriptWidgetAddress(widget).persistedValue)
+            .put(FIELD_ADDRESS, page.widgetAddress(widget).persistedValue)
             .put(FIELD_ENABLED, widget.enabled)
             .put(FIELD_ID, widget.id)
             .put(FIELD_CELL, cellDocument(widget.cell))
             // Unified size/options (0.75.0): same shape for
             // every type in homeGet, widgetGet and patch
-            // results; provider/scriptDashboard options are
+            // results; provider options are
             // null fields with supported=false.
             .put(
                 DikcizWidgetOptionsCodec.SIZE_KEY,
@@ -144,7 +144,6 @@ internal object DikcizWebWidgetContext {
                     )
                     is AppHomeWidget,
                     is ProviderHomeWidget,
-                    is ScriptDashboardHomeWidget,
                     is SuggestionsHomeWidget,
                     is CategoriesHomeWidget,
                     -> Unit
@@ -165,7 +164,7 @@ internal object DikcizWebWidgetContext {
                 hiddenPackages = hiddenPackages,
             )
             widgets.put(widget.id, document)
-            widgets.put(page.scriptWidgetAddress(widget).persistedValue, JSONObject(document.toString()))
+            widgets.put(page.widgetAddress(widget).persistedValue, JSONObject(document.toString()))
         }
         return JSONObject()
             .put(FIELD_ADDRESS, pageAddress(page))

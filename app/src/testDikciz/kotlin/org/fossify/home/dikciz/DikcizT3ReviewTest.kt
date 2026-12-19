@@ -12,7 +12,7 @@ import org.junit.Before
 /**
  * T3 review blockers (0.43.1): one hidden-authority predicate,
  * hide-leak surfaces, explain privacy, analytics correctness, G1
- * script bucket, and model-surface ordering. Pure-logic only;
+ * usage grant, and model-surface ordering. Pure-logic only;
  * activity/view wiring is covered by the helpers these tests pin.
  */
 class DikcizT3ReviewTest {
@@ -99,16 +99,11 @@ class DikcizT3ReviewTest {
                 )
             }
         }
-        // Scripts: commandFrecency/commandConfig pass; usage and
-        // frecency-read buckets do not.
-        assertTrue(DikcizActorPipeline.maySeeHidden(
-            DikcizActor.script("s", setOf("commandFrecency"))))
-        assertTrue(DikcizActorPipeline.maySeeHidden(
-            DikcizActor.script("s", setOf("commandConfig"))))
+        // Narrow explicit grants do not pass.
         assertFalse(DikcizActorPipeline.maySeeHidden(
-            DikcizActor.script("s", setOf("commandDataRead.usage"))))
+            tokenActor("command.appCatalogue.sort.foreground")))
         assertFalse(DikcizActorPipeline.maySeeHidden(
-            DikcizActor.script("s", setOf("commandFrecencyRead"))))
+            tokenActor("command.frecencyExplain")))
         assertFalse(DikcizActorPipeline.maySeeHidden(null))
         assertFalse(DikcizActorPipeline.maySeeHidden(
             DikcizActor.htmlWidget("1H1V-x")))
@@ -116,15 +111,15 @@ class DikcizT3ReviewTest {
             DikcizActor.ownerUi("home")))
     }
 
-    // ---- 5. G1 script bucket ---------------------------------------
+    // ---- 5. G1 usage grant -----------------------------------------
 
     @Test
-    fun usageScriptGainsNoExplainAnalyticsOrFrecencySort() {
-        val usage = DikcizActor.script("u", setOf("commandDataRead.usage"))
+    fun usageGrantGainsNoExplainAnalyticsOrFrecencySort() {
+        val usage = tokenActor("apps.read.v2")
         // Pre-existing capability stays.
         assertTrue(DikcizActorPipeline.allowsCommand(
             usage, "appCatalogue", JSONObject().put("sort", "foreground")))
-        // New T3 reads do not ride the old bucket.
+        // New T3 reads do not ride the old bundle.
         assertFalse(DikcizActorPipeline.allowsCommand(
             usage, "frecencyExplain", JSONObject()))
         assertFalse(DikcizActorPipeline.allowsCommand(
@@ -132,14 +127,17 @@ class DikcizT3ReviewTest {
         assertFalse(DikcizActorPipeline.allowsCommand(
             usage, "appCatalogue", JSONObject().put("sort", "frecency")))
 
-        val reader = DikcizActor.script("r", setOf("commandFrecencyRead"))
+        val reader = tokenActor(
+            "command.frecencyExplain", "command.usageAnalytics",
+            "command.appCatalogue.sort.frecency",
+        )
         assertTrue(DikcizActorPipeline.allowsCommand(
             reader, "frecencyExplain", JSONObject()))
         assertTrue(DikcizActorPipeline.allowsCommand(
             reader, "usageAnalytics", JSONObject()))
         assertTrue(DikcizActorPipeline.allowsCommand(
             reader, "appCatalogue", JSONObject().put("sort", "frecency")))
-        // Read bucket alone: no includeHidden, no config, no dock
+        // Explicit reads alone: no includeHidden, no config, no dock
         // usage identity (foreground cell still denied).
         assertFalse(DikcizActorPipeline.allowsCommand(
             reader, "frecencyExplain",
@@ -148,9 +146,10 @@ class DikcizT3ReviewTest {
             reader, "frecencyGet", JSONObject()))
         assertFalse(DikcizActorPipeline.mayReadUsage(reader))
 
-        // Both buckets together: includeHidden variants open.
-        val both = DikcizActor.script(
-            "b", setOf("commandFrecencyRead", "commandFrecency"),
+        // Plus hidden authority: includeHidden variants open.
+        val both = tokenActor(
+            "command.frecencyExplain", "command.usageAnalytics",
+            "command.appCatalogue.sort.frecency", "command.frecencyGet",
         )
         assertTrue(DikcizActorPipeline.allowsCommand(
             both, "frecencyExplain",

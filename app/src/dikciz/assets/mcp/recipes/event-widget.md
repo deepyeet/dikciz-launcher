@@ -41,4 +41,4 @@ Set `eventSubscriptions` in the saved widget record to `[{"event":"example.chang
 
 Keep the page selected so the document remains rendered. The visible text changes when the event arrives. The saved `ready: true` confirms that the bridge is connected. `renderedText` is read from the output element after rendering. The state patch is a persisted acknowledgement that can be read remotely through `widgetGet` or `configGet`. After rendering is recreated, the saved Boolean restores the display.
 
-[Setup and verification](frecency://docs/recipes/event-setup). [Lua handler](frecency://docs/recipes/event-lua).
+[Setup and verification](frecency://docs/recipes/event-setup).

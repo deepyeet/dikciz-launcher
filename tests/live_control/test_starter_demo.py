@@ -37,7 +37,7 @@ def test_starter_demo_default_layout_and_independent_removal(websocket_control):
     assert [(page["id"], [widget["id"] for widget in page["widgets"] if widget["type"] == "html"]) for page in home["pages"]] == [
         ("home", ["time-weather", "most-used-apps"]), ("tools", ["agenda", "voice-notes"]), ("device", ["device-status"]),
     ]
-    assert all(not script["enabled"] for script in configured["scripts"])
+    assert "scripts" not in configured and "automation" not in configured
     expected_cells = {"time-weather":(0,2), "most-used-apps":(2,3), "agenda":(0,3), "voice-notes":(3,3), "device-status":(0,6)}
     for page in home["pages"]:
         for widget in page["widgets"]:

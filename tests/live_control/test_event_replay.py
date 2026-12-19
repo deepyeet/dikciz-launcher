@@ -223,34 +223,3 @@ def test_event_replay_html_binding(websocket_control):
         AUTOMATION.request(websocket_control, "configReplace", config=original)
 
 
-def test_event_replay_lua_binding(websocket_control):
-    original = AUTOMATION.require_configuration(AUTOMATION.request(websocket_control, "configGet"))
-    source = """function on_event(event)
-      if event.type ~= 'fixture.replay.binding' then return end
-      local journal = context.request({type='eventJournalStatus'})
-      local page = context.requestJson({type='eventJournalRead',journalId=journal.result.journalId,
-        cursor=journal.result.lastSequence,eventTypes={'fixture.binding.none'}})
-      local haptics = context.requestJson({type='vibrationControl',action='status'})
-      local invalidCamera = context.requestJson({type='cameraCapture',jpegQuality=0})
-      return {actions={{type='patchState',values={page=page,haptics=haptics,invalidCamera=invalidCamera}}}}
-    end"""
-    configured = automation_configuration(original, source, {}, ["manualTrigger"], ["patchState"],
-        [{"event": "fixture.replay.binding", "minimumIntervalMilliseconds": 0}])
-    try:
-        AUTOMATION.request(websocket_control, "configReplace", config=configured)
-        time.sleep(CONFIGURATION_RELOAD_SETTLE_SECONDS)
-        emit_replay(websocket_control, "fixture.replay.binding", 0)
-        deadline = time.monotonic() + 15
-        while True:
-            current = AUTOMATION.require_configuration(AUTOMATION.request(websocket_control, "configGet"))
-            state = next(script["state"] for script in current["scripts"] if script["id"] == AUTOMATION_LIVE_SCRIPT_ID)
-            if "page" in state:
-                page, haptics = json.loads(state["page"]), json.loads(state["haptics"])
-                assert page["type"] == haptics["type"] == "result", state
-                assert page["result"]["events"] == [] and haptics["result"]["effects"]
-                assert json.loads(state["invalidCamera"])["code"] == "validation_failed"
-                break
-            assert time.monotonic() < deadline, state
-            time.sleep(.1)
-    finally:
-        AUTOMATION.request(websocket_control, "configReplace", config=original)

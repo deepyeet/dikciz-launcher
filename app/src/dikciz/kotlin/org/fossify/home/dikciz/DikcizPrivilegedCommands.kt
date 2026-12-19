@@ -47,7 +47,7 @@ internal object DikcizPrivilegedCommands {
                 "apps,replyAllowedApps,actionAllowedApps,mediaAllowedApps," +
                 "importantWidgetAddresses}, reaffirmHolders (feature:holder ids). " +
                 "Optional expectedRevision CAS from privilegedGet. " +
-                "Enabling a gate bumps its dormant-grant epoch: pre-existing scoped/script " +
+                "Enabling a gate bumps its dormant-grant epoch: pre-existing scoped " +
                 "holders are suspended until reaffirmed on the phone.",
             mapOf(
                 "patch" to JSONObject().put("type", "object"),
@@ -199,28 +199,10 @@ internal object DikcizPrivilegedCommands {
         DikcizPrivileged.FEATURE_SHIZUKU to emptySet(),
     )
 
-    internal val FEATURE_SCRIPT_GRANTS = mapOf(
-        DikcizPrivileged.FEATURE_ACCESSIBILITY to setOf(
-            "commandUiControl", "commandAccessibilityGesture",
-            "commandAccessibilityGlobal", "accessibilityAction",
-            "accessibilityGesture", "accessibilityGlobalAction",
-        ),
-        DikcizPrivileged.FEATURE_NOTIFICATION to setOf(
-            "commandDataRead.notifications",
-            "commandDataWrite.notifications",
-            "commandDataRead.notificationsImportant",
-            "notificationControl",
-        ),
-        DikcizPrivileged.FEATURE_SHIZUKU to setOf(
-            "commandShell", "commandDeviceControl",
-            "commandApps", "commandLauncher",
-        ),
-    )
 
     /**
      * Holders suspended by one feature's dormant epoch: scoped
-     * tokens created before enablement holding a relevant grant,
-     * and script/rule holders named in the config document. Best
+     * tokens created before enablement holding a relevant grant. Best
      * effort enumeration for owner review; the handler gate is
      * authoritative per call.
      */
@@ -245,30 +227,6 @@ internal object DikcizPrivilegedCommands {
                     suspended += id
                 }
             }
-        val buckets = FEATURE_SCRIPT_GRANTS.getValue(feature)
-        runCatching {
-            val configuration = HomeConfigStore(context).loadOrCreate()
-            for (automationScript in configuration.automation.scripts) {
-                if (!automationScript.enabled) continue
-                val script = configuration.scripts.firstOrNull {
-                    it.id == automationScript.scriptID
-                } ?: continue
-                if (!script.enabled) continue
-                val policy = configuration.automation
-                    .policy(automationScript.policyID) ?: continue
-                if (!policy.enabled) continue
-                val scriptGrants = policy.actions
-                    .map { it.persistedValue }.toSet()
-                if (buckets.none { it in scriptGrants }) continue
-                val holder = "script:" + script.id
-                val legacy = "rule:" + script.id
-                if (holder !in gate.reaffirmedHolders &&
-                    legacy !in gate.reaffirmedHolders
-                ) {
-                    suspended += holder
-                }
-            }
-        }
         return suspended.toList()
     }
 
@@ -296,17 +254,7 @@ internal object DikcizPrivilegedCommands {
     internal fun privilegedGet(context: Context): JSONObject {
         val state = DikcizPrivileged.state()
         val policy = state.notificationPolicy
-        // Migration proposals (R9): automation-policy package lists
-        // are proposed for the private policy, never auto-applied;
-        // reply/full migrate empty by construction.
         val proposedAction = sortedSetOf<String>()
-        runCatching {
-            val configuration = HomeConfigStore(context).loadOrCreate()
-            for (policyEntry in configuration.automation.policies) {
-                proposedAction += policyEntry.notificationActionPackages
-            }
-        }
-        proposedAction -= policy.actionAllowedApps
         return JSONObject()
             .put("revision", DikcizPrivileged.revision(state))
             .put("corrupt", DikcizPrivileged.isCorrupt())

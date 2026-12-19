@@ -24,4 +24,4 @@ Reply returns `state: submitted`, `delivered: false` after Android accepts its P
 
 A missing active key returns `native_record_not_found`. Expired/consumed tokens return `notification_action_unavailable`. Plain actions return `notification_reply_unsupported` without consuming the token. Android rejection returns `notification_action_rejected`. A disconnected listener returns `notification_listener_unavailable`.
 
-The existing Lua `notificationControl` action remains the policy-gated way to invoke a plain action token. The shared `notificationManage` command adds typed dismissal, snooze and reply without changing that action's contract.
+The `notificationControl` typed action remains the way to invoke a plain action token. The shared `notificationManage` command adds typed dismissal, snooze and reply without changing that action's contract.

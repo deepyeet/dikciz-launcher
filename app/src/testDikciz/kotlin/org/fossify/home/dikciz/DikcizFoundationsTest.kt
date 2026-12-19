@@ -811,14 +811,15 @@ class DikcizFoundationsTest {
     }
 
     @Test
-    fun undoAndConfigDiffScriptBucketsAreDedicated() {
-        fun grant(type: String) =
-            DikcizCommandRegistry.cells(type).single().scriptGrant
-        assertEquals("commandUndo", grant("undoApply"))
-        assertEquals("commandUndo", grant("undoList"))
-        assertEquals("commandUndo", grant("undoPreview"))
-        assertEquals("commandConfigDiff", grant("configDiff"))
-        assertEquals("commandConfig", grant("configGet"))
+    fun undoAndConfigCellsAreConfigBucketWidgetDenied() {
+        for (type in listOf(
+            "undoApply", "undoList", "undoPreview",
+            "configDiff", "configGet", "configReplace",
+        )) {
+            val cell = DikcizCommandRegistry.cells(type).single()
+            assertEquals(type, "CONFIG", cell.bucket)
+            assertFalse(type, cell.widgetAllowed)
+        }
     }
 
 }

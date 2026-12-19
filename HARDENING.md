@@ -758,7 +758,7 @@ says Frecency.
 
 ## Supply chain
 - `mavenLocal()` removed; jitpack restricted to `com.github.*` groups.
-- Deferred: ML Kit closed AARs, LuaJ/Rhino/dexmaker runtime codegen,
+- Deferred: ML Kit closed AARs, dexmaker runtime codegen,
   Health Connect client, and full Gradle dependency verification metadata
   remain. Existing pinned checksums for five SDK artifacts still enforced.
 

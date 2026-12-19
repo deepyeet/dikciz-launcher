@@ -463,11 +463,6 @@ internal object DikcizLifecycle {
         "command.tokenLifecycle.action=pruneExpired",
     )
 
-    val DORMANT_SCRIPT_BUCKETS = setOf(
-        "commandLifecycle.read",
-        "commandLifecycle.run",
-        "commandTokenLifecycle",
-    )
 
     /**
      * Dormant suspension for one scoped token, pure for tests.
@@ -532,7 +527,6 @@ internal object DikcizLifecycle {
                         current.reaffirmedHolders,
                     )
                 }
-                DikcizActorKind.Script, DikcizActorKind.Rule -> true
                 else -> false
             }
             if (suspended) {
@@ -547,7 +541,7 @@ internal object DikcizLifecycle {
         }
     }
 
-    /** Suspended holder ids for owner review (tokens + scripts). */
+    /** Suspended holder ids for owner review (tokens). */
     fun suspendedHolders(context: Context): List<String> {
         val current = state()
         if (current.epoch == 0L) return emptyList()
@@ -568,27 +562,6 @@ internal object DikcizLifecycle {
                     suspended += "token:" + holder.id
                 }
             }
-        runCatching {
-            val configuration = HomeConfigStore(context).loadOrCreate()
-            for (automationScript in configuration.automation.scripts) {
-                if (!automationScript.enabled) continue
-                val script = configuration.scripts.firstOrNull {
-                    it.id == automationScript.scriptID
-                } ?: continue
-                if (!script.enabled) continue
-                val policy = configuration.automation
-                    .policy(automationScript.policyID) ?: continue
-                if (!policy.enabled) continue
-                val grants = policy.actions
-                    .map { it.persistedValue }.toSet()
-                val holder = DikcizBridgeCommands.enumeratedHolder(
-                    script.id, grants, DORMANT_SCRIPT_BUCKETS,
-                ) ?: continue
-                if (holder !in current.reaffirmedHolders) {
-                    suspended += holder
-                }
-            }
-        }
         return suspended.toList()
     }
 

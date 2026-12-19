@@ -1562,9 +1562,6 @@ internal class DikcizMcpControlPlane(
             ),
             DikcizAutomationControlPlane.TYPE_AUTOMATION_SERVICE_SYNC to emptySet(),
             DikcizAutomationControlPlane.TYPE_AUTOMATION_STATUS to emptySet(),
-            DikcizAutomationControlPlane.TYPE_AUTOMATION_TRIGGER to setOf(
-                DikcizAutomationControlPlane.KEY_SCRIPT_ID,
-            ),
             DikcizAutomationControlPlane.TYPE_AUTOMATION_DISPATCH to setOf(
                 DikcizAutomationControlPlane.KEY_ACTIONS,
                 DikcizAutomationControlPlane.KEY_SOURCE_WIDGET_ADDRESS,
@@ -1574,7 +1571,6 @@ internal class DikcizMcpControlPlane(
             DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_STATUS to emptySet(),
             DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_ENABLE to emptySet(),
             DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_DISABLE to emptySet(),
-            DikcizAutomationControlPlane.TYPE_SCRIPT_LOGS to emptySet(),
             DikcizAutomationControlPlane.TYPE_RESET to emptySet(),
             DikcizAutomationControlPlane.TYPE_WAIT_FOR to setOf(
                 DikcizAutomationControlPlane.KEY_SEMANTIC_ID,
@@ -1737,13 +1733,11 @@ internal class DikcizMcpControlPlane(
             "frecency_config_seed" to DikcizAutomationControlPlane.TYPE_CONFIG_SEED,
             "frecency_automation_service_sync" to DikcizAutomationControlPlane.TYPE_AUTOMATION_SERVICE_SYNC,
             "frecency_automation_status" to DikcizAutomationControlPlane.TYPE_AUTOMATION_STATUS,
-            "frecency_automation_trigger" to DikcizAutomationControlPlane.TYPE_AUTOMATION_TRIGGER,
             "frecency_automation_dispatch" to DikcizAutomationControlPlane.TYPE_AUTOMATION_DISPATCH,
             TOOL_CONTROL_STATUS to DikcizAutomationControlPlane.TYPE_CONTROL_STATUS,
             TOOL_REMOTE_AUTH_STATUS to DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_STATUS,
             TOOL_REMOTE_AUTH_ENABLE to DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_ENABLE,
             TOOL_REMOTE_AUTH_DISABLE to DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_DISABLE,
-            TOOL_SCRIPT_LOGS to DikcizAutomationControlPlane.TYPE_SCRIPT_LOGS,
             "frecency_config_reset" to DikcizAutomationControlPlane.TYPE_RESET,
             "frecency_wait_for" to DikcizAutomationControlPlane.TYPE_WAIT_FOR,
             "frecency_find" to DikcizAutomationControlPlane.TYPE_FIND,
@@ -1815,7 +1809,7 @@ internal class DikcizMcpControlPlane(
         private val FILE_TOOL_DESCRIPTIONS = mapOf(
             DikcizFileCommands.TYPE_FILE_LIST to "List one directory page in filesystem enumeration order. Follow hasMore with offset plus the returned item count; directory changes can alter enumeration order.",
             DikcizFileCommands.TYPE_FILE_READ to "Read a bounded binary file chunk as base64. Follow nextOffset until eof is true.",
-            DikcizFileCommands.TYPE_FILE_WRITE to "Create or explicitly overwrite a file at offset zero, or append a chunk only when offset equals its current size. Writing bytes does not directly execute them; changing watched script, app or configuration files can trigger reload and effects.",
+            DikcizFileCommands.TYPE_FILE_WRITE to "Create or explicitly overwrite a file at offset zero, or append a chunk only when offset equals its current size. Writing bytes does not directly execute them; changing watched app or configuration files can trigger reload and effects.",
             DikcizFileCommands.TYPE_FILE_MKDIR to "Create a directory wherever Frecency can write. Optionally create missing parents.",
         )
 
@@ -1831,17 +1825,15 @@ internal class DikcizMcpControlPlane(
             ToolDefinition("frecency_snapshot", "Frecency UI snapshot", "Read the current semantic launcher UI tree.", emptyList(), true),
             ToolDefinition("frecency_config_get", "Read Frecency configuration", "Read the complete validated Frecency configuration document with its structural configRevision and configFullRevision.", emptyList(), true),
             ToolDefinition("frecency_config_replace", "Replace Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision is a CAS guard against concurrent edits; allowWithoutUndo (owner only) proceeds when the undo pre-image exceeds the journal cap.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument()), false),
-            ToolDefinition("frecency_config_seed", "Seed Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document before scripted launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument()), false),
-            ToolDefinition("frecency_config_validate", "Validate Frecency configuration", "Dry-run the strict configuration parse and validation used by configReplace, without saving, rendering or activating anything. Returns valid with page/widget/script counts, or a configuration_invalid error. Works in safe mode and while storage access blocks the saved configuration.", listOf(configArgument()), true),
-            ToolDefinition("frecency_automation_service_sync", "Sync Frecency automation service", "Re-evaluate the current automation policy and ask the private Android service to reload its public configuration.", emptyList(), false),
-            ToolDefinition("frecency_automation_status", "Read Frecency automation status", "Read typed automation capabilities, event requirements, available sensors, and relevant Android access state.", emptyList(), true),
-            ToolDefinition("frecency_automation_trigger", "Trigger Frecency automation script", "Queue one fixed manual event for an enabled configured script with a matching policy and subscription.", listOf(scriptIDArgument()), false),
-            ToolDefinition("frecency_automation_dispatch", "Dispatch Frecency actions", "Run the same typed action array used by an HTML widget or Lua script. Action fields: frecency://docs/guides/actions-state; Accessibility actions and humanized gestures: frecency://docs/guides/actions-ui.", listOf(sourceWidgetAddressArgument(), actionsArgument()), false),
+            ToolDefinition("frecency_config_seed", "Seed Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document before launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument()), false),
+            ToolDefinition("frecency_config_validate", "Validate Frecency configuration", "Dry-run the strict configuration parse and validation used by configReplace, without saving, rendering or activating anything. Returns valid with page/widget counts, or a configuration_invalid error. Works in safe mode and while storage access blocks the saved configuration.", listOf(configArgument()), true),
+            ToolDefinition("frecency_automation_service_sync", "Sync Frecency automation service", "Ask the private Android service to reload its public configuration and re-register widget event subscriptions.", emptyList(), false),
+            ToolDefinition("frecency_automation_status", "Read Frecency automation status", "Read automation event types, widget subscription fields, Android access state and inactive widget units.", emptyList(), true),
+            ToolDefinition("frecency_automation_dispatch", "Dispatch Frecency actions", "Run the typed action array used by HTML widgets. Action fields: frecency://docs/guides/actions-state; Accessibility actions and humanized gestures: frecency://docs/guides/actions-ui.", listOf(sourceWidgetAddressArgument(), actionsArgument()), false),
             ToolDefinition(TOOL_CONTROL_STATUS, "Read Frecency control status", "Read the complete local command contract, limits, transports, and safe-mode state.", emptyList(), true),
             ToolDefinition(TOOL_REMOTE_AUTH_STATUS, "Read remote auth status", "Read remote WebSocket and MCP bearer-auth state without exposing its verifier.", emptyList(), true),
             ToolDefinition(TOOL_REMOTE_AUTH_ENABLE, "Enable remote bearer auth", "Require the existing phone-configured remote bearer credential on both remote control planes.", emptyList(), false),
             ToolDefinition(TOOL_REMOTE_AUTH_DISABLE, "Disable remote bearer auth", "Allow headerless local-tunnel control while retaining the existing phone-configured verifier.", emptyList(), false),
-            ToolDefinition(TOOL_SCRIPT_LOGS, "Read Frecency script logs", "Read the bounded, sanitized script-log snapshot.", emptyList(), true),
             ToolDefinition("frecency_config_reset", "Reset Frecency configuration", "Restore the bundled Frecency configuration while retaining permitted unknown root namespaces. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace.", listOf(expectedRevisionArgument(), allowWithoutUndoArgument()), false),
             ToolDefinition(
                 "frecency_verified_action", "Run a verified Frecency action",
@@ -1856,7 +1848,7 @@ internal class DikcizMcpControlPlane(
             ),
             ToolDefinition(
                 "frecency_layout_apply", "Apply an atomic Frecency layout batch",
-                "Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/scriptDashboard/suggestions/categories, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.",
+                "Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/suggestions/categories, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.",
                 listOf(
                     ToolArgument("operations", "Layout operation objects, each {op, ...fields of the equivalent single command}.", SCHEMA_TYPE_ARRAY, true, items = JSONObject().put(KEY_TYPE, SCHEMA_TYPE_OBJECT), itemCount = 1..64),
                     ToolArgument("expectedConfigRevision", "Mandatory CAS: structural configRevision the batch was planned against.", SCHEMA_TYPE_STRING, true, maximumLength = 128),
@@ -1998,12 +1990,12 @@ internal class DikcizMcpControlPlane(
             ),
             ToolDefinition(
                 "frecency_gestures_get", "Read home gesture mappings",
-                "Read effective home gesture mappings (base, active profile override) for swipeUp, swipeDown, swipeLeft, swipeRight, doubleTapEmpty, longPressEmpty, twoFingerSwipeUp and twoFingerSwipeDown. Actions: none, openDrawer, openSearch, selectPage, switchProfile, launchApp, toggleDnd (fires only when the mapping was pinned by a DND-authorized save; config-file/backup mappings are inert), runScript (activation-pinned scripts only, revalidated at fire time). Canvas swipes page (horizontal changes column, vertical changes row) whenever a neighbour page exists, yielding only to an explicit edgeOnly=false mapping; the drawer opens by swipe-up only from the dock/recents row, the bottom-edge zone, or the drawer button, never mid-canvas. Other gestures never fire over the dock, agent cards, chrome, or widgets (except bottom-zone swipeUp), nor over dialogs, the drawer, keyguard, editing or safe mode. Needs explicit command.gesturesGet, launcher.read.v4 or launcher.edit.v5.",
+                "Read effective home gesture mappings (base, active profile override) for swipeUp, swipeDown, swipeLeft, swipeRight, doubleTapEmpty, longPressEmpty, twoFingerSwipeUp and twoFingerSwipeDown. Actions: none, openDrawer, openSearch, selectPage, switchProfile, launchApp, toggleDnd (fires only when the mapping was pinned by a DND-authorized save; config-file/backup mappings are inert), activateContextMode. Canvas swipes page (horizontal changes column, vertical changes row) whenever a neighbour page exists, yielding only to an explicit edgeOnly=false mapping; the drawer opens by swipe-up only from the dock/recents row, the bottom-edge zone, or the drawer button, never mid-canvas. Other gestures never fire over the dock, agent cards, chrome, or widgets (except bottom-zone swipeUp), nor over dialogs, the drawer, keyguard, editing or safe mode. Needs explicit command.gesturesGet, launcher.read.v4 or launcher.edit.v5.",
                 emptyList(), true,
             ),
             ToolDefinition(
                 "frecency_gestures_update", "Update home gesture mappings",
-                "Validated partial update: patch {mappings?{<gesture>:{kind,pageId?,profileId?,component?,scriptId?,modeId?,edgeOnly?} or null to clear}}. Optional expectedConfigRevision CAS. Journaled for undo. Blocked in safe mode. Needs explicit command.gesturesUpdate or launcher.edit.v5; introducing or changing a toggleDnd mapping additionally needs the owner or explicit command.dndSet (launcher.edit.v5 alone is denied).",
+                "Validated partial update: patch {mappings?{<gesture>:{kind,pageId?,profileId?,component?,modeId?,edgeOnly?} or null to clear}}. Optional expectedConfigRevision CAS. Journaled for undo. Blocked in safe mode. Needs explicit command.gesturesUpdate or launcher.edit.v5; introducing or changing a toggleDnd mapping additionally needs the owner or explicit command.dndSet (launcher.edit.v5 alone is denied).",
                 listOf(
                     ToolArgument(DikcizAutomationControlPlane.KEY_PATCH, "Patch object with a mappings object keyed by gesture name.", SCHEMA_TYPE_OBJECT, true),
                     ToolArgument(DikcizAutomationControlPlane.KEY_EXPECTED_CONFIG_REVISION, "Optional sha256: config revision CAS; mismatch fails with config_revision_conflict.", SCHEMA_TYPE_STRING, false, maximumLength = 80),
@@ -2169,7 +2161,7 @@ internal class DikcizMcpControlPlane(
                     "columns 2 to 8 or null for auto, iconSizeDp 24 to 96 or null for auto, " +
                     "showLabels boolean or null for the default; html stores it in state.options, " +
                     "suggestions/appGroup/categories render it natively, app takes iconSizeDp/showLabels only, " +
-                    "provider/scriptDashboard reject options as they have no icon grid; size and " +
+                    "provider widgets reject options as they have no icon grid; size and " +
                     "options are reported by frecency_widget_get and frecency_home_get for every widget), " +
                     "component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), " +
                     "components (appGroup only: 1 to 32 unique components in configured order), autoSort (appGroup only: true frecency+prediction member order, false configured order, null global chrome groupAutoSort default; reported by frecency_widget_get), " +
@@ -2260,7 +2252,6 @@ internal class DikcizMcpControlPlane(
         const val TOOL_WIDGET_RESIZE = "frecency_widget_resize"
         const val TOOL_REMOTE_AUTH_ENABLE = "frecency_remote_auth_enable"
         const val TOOL_REMOTE_AUTH_STATUS = "frecency_remote_auth_status"
-        const val TOOL_SCRIPT_LOGS = "frecency_script_logs"
 
         val REMOTE_AUTH_CHALLENGE_HEADER = mapOf(
             HEADER_WWW_AUTHENTICATE to "Bearer realm=\"Frecency\"",
@@ -2441,7 +2432,7 @@ internal class DikcizMcpControlPlane(
                 "showLabels?}; omitted fields keep their value, null resets to auto/default. " +
                 "HTML stores options in state.options (selfWidget.state.options); suggestions, " +
                 "appGroup and categories render columns/iconSizeDp/showLabels natively; app accepts " +
-                "iconSizeDp/showLabels only; provider and scriptDashboard reject options (no " +
+                "iconSizeDp/showLabels only; provider widgets reject options (no " +
                 "icon grid). Reported by frecency_widget_get/home_get with a supported flag.",
             SCHEMA_TYPE_OBJECT,
             false,
@@ -2642,13 +2633,6 @@ internal class DikcizMcpControlPlane(
             maximumLength = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
         )
 
-        private fun scriptIDArgument(): ToolArgument = ToolArgument(
-            DikcizAutomationControlPlane.KEY_SCRIPT_ID,
-            "Stable configured Frecency script ID with a manual subscription.",
-            SCHEMA_TYPE_STRING,
-            true,
-            maximumLength = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
-        )
 
         private fun sourceWidgetAddressArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_SOURCE_WIDGET_ADDRESS,
@@ -2660,7 +2644,7 @@ internal class DikcizMcpControlPlane(
 
         private fun actionsArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_ACTIONS,
-            "Non-empty typed action array shared by Lua and HTML widgets.",
+            "Non-empty typed action array for HTML widgets.",
             SCHEMA_TYPE_ARRAY,
             true,
         )
@@ -2711,7 +2695,7 @@ internal class DikcizMcpControlPlane(
 
         private fun widgetTypeArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_WIDGET_TYPE,
-            "Item type to create: html, appGroup, scriptDashboard, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list).",
+            "Item type to create: html, appGroup, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list).",
             SCHEMA_TYPE_STRING,
             true,
             maximumLength = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,

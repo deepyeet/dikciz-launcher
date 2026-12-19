@@ -47,11 +47,6 @@ class DikcizWidgetOptionsTest {
         appWidgetID = 7, enabled = true, cell = cell,
     )
 
-    private fun scriptDashboard() = ScriptDashboardHomeWidget(
-        id = "dashboard", title = "Dashboard",
-        enabled = true, cell = cell,
-    )
-
     private fun optionsPatch(json: String): DikcizWidgetOptionsPatch =
         DikcizWidgetOptionsCodec.parseOptionsPatch(
             JSONObject("""{"options":$json}"""), "widgetManage patch",
@@ -255,13 +250,6 @@ class DikcizWidgetOptionsTest {
         assertTrue(
             assertInvalid {
                 DikcizWidgetOptionsCodec.applyOptions(
-                    scriptDashboard(), optionsPatch("""{"showLabels":false}"""),
-                )
-            }.contains("scriptDashboard"),
-        )
-        assertTrue(
-            assertInvalid {
-                DikcizWidgetOptionsCodec.applyOptions(
                     app(), optionsPatch("""{"columns":4}"""),
                 )
             }.contains("app"),
@@ -340,7 +328,7 @@ class DikcizWidgetOptionsTest {
     fun documentsReportUnifiedShapeForEveryType() {
         val widgets = listOf(
             html(), app(), group(), suggestions(),
-            provider(), scriptDashboard(),
+            provider(),
         )
         widgets.forEach { widget ->
             val size = DikcizWidgetOptionsCodec.sizeDocument(widget)

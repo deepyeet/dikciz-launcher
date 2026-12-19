@@ -15,7 +15,7 @@ import org.junit.Test
  * T7 review blockers B2 plus the cheap media fixes:
  * gate+dormant rechecks on accessibility window events, image
  * streams, snapshot sections and retained replay; media
- * script-holder enumeration, hidden mode trumping
+holder enumeration, hidden mode trumping
  * media-allowed, and track-duration content gating. (The B1
  * privileged-undo tests went with the Shizuku facade in
  * 0.52.0.)
@@ -71,16 +71,14 @@ class DikcizT7ReviewTest {
             DikcizAutomationEventType.AccessibilityWindow,
             "com.example.app",
         )
-        val script = DikcizActor.script(
-            "s1", setOf("commandUiControl"),
-        )
+        val dormant = scoped(setOf("events.read"), createdAt = 0)
         // Gate off: no delivery, however the event was admitted.
         assertFalse(
             DikcizAutomationEventAccess.mayDeliver(
-                script, window, emptySet(),
+                dormant, window, emptySet(),
             ),
         )
-        // Gate on: pre-existing script holder is dormant.
+        // Gate on: pre-epoch token holder is dormant.
         DikcizPrivileged.resetForTest(
             DikcizPrivileged.State(
                 accessibility = DikcizPrivileged.GateState(
@@ -90,7 +88,7 @@ class DikcizT7ReviewTest {
         )
         assertFalse(
             DikcizAutomationEventAccess.mayDeliver(
-                script, window, emptySet(),
+                dormant, window, emptySet(),
             ),
         )
         // Reaffirmed holder receives; hidden package never does.
@@ -98,30 +96,37 @@ class DikcizT7ReviewTest {
             DikcizPrivileged.State(
                 accessibility = DikcizPrivileged.GateState(
                     enabled = true, epoch = 5_000,
-                    reaffirmedHolders = setOf("script:s1"),
+                    reaffirmedHolders =
+                        setOf("token:aaaaaaaaaaaaaaaa"),
                 ),
             ),
         )
         assertTrue(
             DikcizAutomationEventAccess.mayDeliver(
-                script, window, emptySet(),
+                dormant, window, emptySet(),
             ),
         )
         assertFalse(
             DikcizAutomationEventAccess.mayDeliver(
-                script, window, setOf("com.example.app"),
+                dormant, window, setOf("com.example.app"),
             ),
         )
         // Post-epoch token receives; pre-epoch token does not.
         assertTrue(
             DikcizAutomationEventAccess.mayDeliver(
-                scoped(setOf("events.read"), createdAt = 5_000),
+                scoped(
+                    setOf("events.read"), createdAt = 5_000,
+                    id = "bbbbbbbbbbbbbbbb",
+                ),
                 window, emptySet(),
             ),
         )
         assertFalse(
             DikcizAutomationEventAccess.mayDeliver(
-                scoped(setOf("events.read"), createdAt = 4_999),
+                scoped(
+                    setOf("events.read"), createdAt = 4_999,
+                    id = "cccccccccccccccc",
+                ),
                 window, emptySet(),
             ),
         )
@@ -173,7 +178,7 @@ class DikcizT7ReviewTest {
             "com.example.app",
             open.getJSONObject("foreground").getString("package"),
         )
-        // Dormant script holder collapses even with gates open.
+        // Dormant token holder collapses even with gates open.
         DikcizPrivileged.resetForTest(
             DikcizPrivileged.State(
                 accessibility = DikcizPrivileged.GateState(
@@ -184,15 +189,8 @@ class DikcizT7ReviewTest {
                 ),
             ),
         )
-        val script = DikcizActor.script(
-            "s1",
-            setOf(
-                "commandDataRead.notifications",
-                "commandDataRead.usage",
-            ),
-        )
         val suspended = DikcizStateSnapshot.filterSections(
-            sections, script,
+            sections, actor,
         )
         assertEquals(
             DikcizPrivileged.ERROR_DISABLED,
@@ -207,22 +205,16 @@ class DikcizT7ReviewTest {
     // ---- cheap: enumeration, hidden trumps media, duration -------
 
     @Test
-    fun scriptHolderEnumerationCoversEveryFeatureGrant() {
-        // Every script bucket a feature command accepts must be
-        // enumerated for dormant-holder reaffirmation.
+    fun featureCommandsHaveExplicitGrantsForEnumeration() {
+        // Every feature command must have an explicit capability
+        // entry so its token holders enumerate for dormant-holder
+        // reaffirmation.
+        val explicit = DikcizRemoteCapabilities.entries
+            .map { it.command }.toSet()
         for ((feature, commands) in
             DikcizPrivilegedCommands.FEATURE_COMMANDS) {
-            val enumerated =
-                DikcizPrivilegedCommands.FEATURE_SCRIPT_GRANTS
-                    .getValue(feature)
             for (command in commands) {
-                for (cell in DikcizCommandRegistry.cells(command)) {
-                    val grant = cell.scriptGrant ?: continue
-                    assertTrue(
-                        "$feature $command $grant",
-                        grant in enumerated,
-                    )
-                }
+                assertTrue("$feature $command", command in explicit)
             }
         }
     }

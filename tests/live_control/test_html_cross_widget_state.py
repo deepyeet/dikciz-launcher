@@ -14,11 +14,8 @@ DOM_TARGET_WIDGET_ID = "dom-patch-target"
 DOM_TARGET_INITIAL_TEXT = "DOM target: waiting"
 DOM_TARGET_HTML_TEXT = "DOM target: updated by HTML"
 DOM_TARGET_DIRECT_TEXT = "DOM target: updated by WebSocket"
-DOM_TARGET_LUA_TEXT = "DOM target: updated by Lua"
 DOM_TARGET_ATTRIBUTE = "data-patch-source"
 DOM_TARGET_ATTRIBUTE_VALUE = "html"
-DOM_LUA_SCRIPT_ID = "dom-patch-lua"
-DOM_LUA_STATUS = "Lua DOM patch completed"
 TARGET_WIDGET_ID = "cross-state-target"
 TARGET_WIDGET_ADDRESS = f"2H1V-{TARGET_WIDGET_ID}"
 TARGET_WIDGET_TITLE = "Cross-page target"
@@ -29,14 +26,12 @@ TARGET_WIDGET_STATE_VALUE = "delivered from Home"
 WIDGET_CSS = "body{margin:0;background:#162337;color:#f3f7ff;font:16px system-ui,sans-serif}p{margin:16px}"
 DOM_SOURCE_WIDGET_ADDRESS = f"1H1V-{DOM_SOURCE_WIDGET_ID}"
 DOM_TARGET_WIDGET_ADDRESS = f"1H1V-{DOM_TARGET_WIDGET_ID}"
-DOM_PATCH_POLICY_ID = "dom-patch-policy"
 DOM_PATCH_SELECTOR = "#dom-target"
 DOM_PATCH_ATTRIBUTE_VALUES = {DOM_TARGET_ATTRIBUTE: DOM_TARGET_ATTRIBUTE_VALUE}
 DOM_PATCH_HTML_VALUES = {
     "text": DOM_TARGET_HTML_TEXT,
     "attributes": DOM_PATCH_ATTRIBUTE_VALUES,
 }
-DOM_PATCH_LUA_ATTRIBUTE_VALUE = "lua"
 DOM_PATCH_NON_INPUT_VALUES = {"value": "unavailable"}
 DOM_PATCH_EMPTY_VALUES: dict[str, object] = {}
 DOM_PATCH_MISSING_SELECTOR = "#missing-dom-target"
@@ -52,7 +47,6 @@ DOM_PATCH_ACTION_TYPE = "patchDom"
 DOM_RESULT_ACTIONS_FIELD = "actions"
 DOM_RESULT_OUTCOME_FIELD = "outcome"
 DOM_RESULT_TYPE_FIELD = "type"
-DOM_LOG_EVENT_COMPLETED = "automation_action_completed"
 DOM_SOURCE_WIDGET_CELL = {"column": 0, "row": 3, "columnSpan": 4, "rowSpan": 1}
 DOM_TARGET_WIDGET_CELL = {"column": 0, "row": 2, "columnSpan": 4, "rowSpan": 1}
 CROSS_STATE_SOURCE_CELL = {"column": 0, "row": 4, "columnSpan": 4, "rowSpan": 1}
@@ -118,33 +112,6 @@ def dom_target_widget() -> dict[str, object]:
     }
 
 
-def dom_lua_script() -> dict[str, object]:
-    return {
-        "id": DOM_LUA_SCRIPT_ID,
-        "title": "Lua DOM patch",
-        "enabled": True,
-        "apiVersion": LUA_SCRIPT_API_VERSION,
-    "source": f"""function on_event(event)
-  if event.type ~= "manual" then return end
-  return {{
-    status = "{DOM_LUA_STATUS}",
-    actions = {{
-      {{
-        type = "{DOM_PATCH_ACTION_TYPE}",
-        widgetAddress = "{DOM_TARGET_WIDGET_ADDRESS}",
-        selector = "{DOM_PATCH_SELECTOR}",
-        values = {{
-          text = "{DOM_TARGET_LUA_TEXT}",
-          attributes = {{["{DOM_TARGET_ATTRIBUTE}"] = "{DOM_PATCH_LUA_ATTRIBUTE_VALUE}"}}
-        }}
-      }}
-    }}
-  }}
-end""",
-        "state": {},
-    }
-
-
 def dom_automation_configuration(original: dict[str, Any]) -> dict[str, Any]:
     configured = copy.deepcopy(original)
     home_page = configuration_page(configured, FIXTURE_HOME_PAGE_ID)
@@ -154,27 +121,6 @@ def dom_automation_configuration(original: dict[str, Any]) -> dict[str, Any]:
     cross_page_source["cell"] = dict(CROSS_STATE_SOURCE_CELL)
     home_page["widgets"].append(cross_page_source)
     configuration_page(configured, FIXTURE_NOTES_PAGE_ID)["widgets"].append(target_widget())
-    configured["scripts"].append(dom_lua_script())
-    configured["automation"] = {
-        "apiVersion": 1,
-        "policies": [
-            {
-                "id": DOM_PATCH_POLICY_ID,
-                "title": "DOM patch policy",
-                "enabled": True,
-                "capabilities": ["manualTrigger"],
-                "actions": [DOM_PATCH_ACTION_TYPE],
-            },
-        ],
-        "scripts": [
-            {
-                "scriptId": DOM_LUA_SCRIPT_ID,
-                "policyId": DOM_PATCH_POLICY_ID,
-                "enabled": True,
-                "subscriptions": [{"event": "manual", "minimumIntervalMilliseconds": 0}],
-            },
-        ],
-    }
     return configured
 
 
@@ -248,58 +194,6 @@ def dispatch_dom_patch(
             },
         ],
     )
-
-
-def matching_dom_action_log(
-    records: object,
-    *,
-    script_id: str,
-) -> dict[str, object] | None:
-    if not isinstance(records, list):
-        return None
-    for record in records:
-        if not isinstance(record, dict):
-            continue
-        if record.get(AUTOMATION.KEY_SCRIPT_LOG_EVENT) != DOM_LOG_EVENT_COMPLETED:
-            continue
-        if record.get(AUTOMATION.KEY_SCRIPT_LOG_SCRIPT_ID) != script_id:
-            continue
-        if record.get(AUTOMATION.KEY_SCRIPT_LOG_ACTION_TYPE) != DOM_PATCH_ACTION_TYPE:
-            continue
-        if record.get(AUTOMATION.KEY_SCRIPT_LOG_OUTCOME) == DOM_PATCH_OUTCOME_EXECUTED:
-            return record
-    return None
-
-
-def wait_for_dom_action_log(
-    connection: socket.socket,
-    *,
-    script_id: str,
-) -> dict[str, object]:
-    deadline = time.monotonic() + CONFIGURATION_SAVE_TIMEOUT_SECONDS
-    snapshot: dict[str, object] = {}
-    while time.monotonic() < deadline:
-        snapshot = AUTOMATION.request(connection, AUTOMATION.TYPE_SCRIPT_LOGS)
-        record = matching_dom_action_log(
-            snapshot.get(AUTOMATION.KEY_SCRIPT_LOG_RECORDS),
-            script_id=script_id,
-        )
-        if record is not None:
-            return record
-        time.sleep(CONTROL_PLANE_RETRY_INTERVAL_SECONDS)
-    raise AssertionError(f"DOM patch action was not logged: {snapshot!r}")
-
-
-def mcp_script_logs() -> dict[str, object]:
-    arguments = argparse.Namespace(host=AUTOMATION_HOST, port=MCP_PORT, mutate=False)
-    session_id = MCP.initialize(arguments)
-    try:
-        MCP.notification_initialized(arguments, session_id)
-        return MCP.require_tool_result(
-            MCP.call_tool(arguments, session_id, 1, MCP.TOOL_SCRIPT_LOGS),
-        )
-    finally:
-        MCP.delete_session(arguments, session_id)
 
 
 def moved_target_configuration(configuration: dict[str, Any]) -> dict[str, Any]:
@@ -386,23 +280,6 @@ def test_html_dom_patch_and_offscreen_state_paths_use_real_widgets(
         )
         assert rejected[AUTOMATION.KEY_CODE] == DOM_PATCH_VALIDATION_ERROR
 
-        html_log = wait_for_dom_action_log(
-            websocket_control,
-            script_id=DOM_SOURCE_WIDGET_ADDRESS,
-        )
-        assert matching_dom_action_log(
-            mcp_script_logs().get(AUTOMATION.KEY_SCRIPT_LOG_RECORDS),
-            script_id=DOM_SOURCE_WIDGET_ADDRESS,
-        ) == html_log
-
-        AUTOMATION.request(
-            websocket_control,
-            AUTOMATION.TYPE_AUTOMATION_TRIGGER,
-            scriptId=DOM_LUA_SCRIPT_ID,
-        )
-        wait_for_physical_text_bounds(DOM_TARGET_LUA_TEXT)
-        lua_log = wait_for_dom_action_log(websocket_control, script_id=DOM_LUA_SCRIPT_ID)
-        assert lua_log[AUTOMATION.KEY_SCRIPT_LOG_OUTCOME] == DOM_PATCH_OUTCOME_EXECUTED
         run_device_operation("screenshot")
         assert (ARTIFACT_DIRECTORY / "screenshot.png").stat().st_size > 0
 

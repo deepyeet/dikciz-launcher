@@ -192,20 +192,20 @@ def test_websocket_reset_keeps_other_root_namespaces(
     configured[TEST_HARNESS_NAMESPACE] = copy.deepcopy(TEST_HARNESS_NAMESPACE_VALUE)
     configured["scripts"] = [
         {
-            "id": LUA_RESET_BUNDLED_SCRIPT_ID,
-            "title": LUA_RESET_BUNDLED_SCRIPT_TITLE,
+            "id": "hourly-clock",
+            "title": "Current hour notification",
             "enabled": True,
-            "apiVersion": LUA_SCRIPT_API_VERSION,
-            "source": LUA_RESET_COLLISION_SOURCE,
+            "apiVersion": 1,
+            "source": 'return { status = "Custom replacement" }',
             "state": {},
         },
         {
-            "id": LUA_RESET_USER_SCRIPT_ID,
-            "title": LUA_RESET_USER_SCRIPT_TITLE,
+            "id": "reset-user-script",
+            "title": "Reset user script",
             "enabled": True,
-            "apiVersion": LUA_SCRIPT_API_VERSION,
-            "source": LUA_RESET_USER_SCRIPT_SOURCE,
-            "state": LUA_RESET_USER_SCRIPT_STATE,
+            "apiVersion": 1,
+            "source": 'return { status = "Keep this script" }',
+            "state": {"message": "Keep this script state"},
         },
     ]
     AUTOMATION.request(
@@ -247,12 +247,9 @@ def test_websocket_reset_keeps_other_root_namespaces(
     assert reset["launcher"]["home"]["selectedThemeId"] == "dikciz-dark"
     assert reset["launcher"]["home"]["homePageId"] == FIXTURE_HOME_PAGE_ID
     assert reset["launcher"]["home"]["styleDefaults"] == {"widget": {}}
-    reset_scripts = {script["id"]: script for script in reset["scripts"]}
-    assert reset_scripts[LUA_RESET_BUNDLED_SCRIPT_ID]["title"] == LUA_RESET_BUNDLED_SCRIPT_TITLE
-    assert reset_scripts[LUA_RESET_BUNDLED_SCRIPT_ID]["source"] != LUA_RESET_COLLISION_SOURCE
-    assert reset_scripts[LUA_RESET_BUNDLED_SCRIPT_ID]["state"] == LUA_RESET_BUNDLED_SCRIPT_STATE
-    assert reset_scripts[LUA_RESET_USER_SCRIPT_ID]["source"] == LUA_RESET_USER_SCRIPT_SOURCE
-    assert reset_scripts[LUA_RESET_USER_SCRIPT_ID]["state"] == LUA_RESET_USER_SCRIPT_STATE
+    # Legacy scripts section is ignored on load and dropped on save (0.97.0).
+    assert "scripts" not in reset
+    assert "automation" not in reset
     with pytest.raises(AssertionError, match="configuration has no widget: fixture-detail"):
         configuration_widget(reset, "fixture-detail")
 

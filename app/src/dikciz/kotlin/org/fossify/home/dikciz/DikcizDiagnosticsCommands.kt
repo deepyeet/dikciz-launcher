@@ -90,7 +90,7 @@ internal object DikcizDiagnosticsCommands {
             TYPE_BUNDLE, "frecency_diagnostics_bundle",
             "One redacted diagnostics bundle (256 KiB hard cap): " +
                 "status, listener and tsnet projections, launcher " +
-                "log tail, newest crash log, script logs. Components " +
+                "log tail, newest crash log. Components " +
                 "the caller may not read are omitted explicitly, " +
                 "never silently included. Never contains the config " +
                 "document, tokens, screenshots, file contents, " +
@@ -100,7 +100,6 @@ internal object DikcizDiagnosticsCommands {
                 "includeLogs" to bool(true),
                 "includeCrash" to bool(true),
                 "includeTsnetLogs" to bool(false),
-                "includeScriptLogs" to bool(true),
             ),
             readOnly = true, mainThread = false,
         ),
@@ -419,7 +418,7 @@ internal object DikcizDiagnosticsCommands {
 
     /**
      * Enforce the serialized cap by dropping, in order: crash text,
-     * oldest launcher-log records, script-log records. Sets
+     * oldest launcher-log records. Sets
      * truncated=true when anything was dropped.
      */
     fun enforceBundleCap(bundle: JSONObject): JSONObject {
@@ -438,14 +437,6 @@ internal object DikcizDiagnosticsCommands {
             while (records.length() > 0 && size() > BUNDLE_MAX_BYTES) {
                 // Records are newest-first; drop from the tail.
                 records.remove(records.length() - 1)
-            }
-        }
-        if (size() <= BUNDLE_MAX_BYTES) return bundle
-        val scriptRecords = bundle.optJSONObject("scriptLogs")
-            ?.optJSONArray("records")
-        if (scriptRecords != null) {
-            while (scriptRecords.length() > 0 && size() > BUNDLE_MAX_BYTES) {
-                scriptRecords.remove(scriptRecords.length() - 1)
             }
         }
         return bundle

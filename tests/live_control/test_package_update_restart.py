@@ -107,8 +107,19 @@ def test_package_update_restores_background_services_without_home(notification_a
             bundled = AUTOMATION.require_configuration(
                 AUTOMATION.request(configuration_connection, AUTOMATION.TYPE_RESET),
             )
-            for script in bundled["automation"]["scripts"]:
-                script["enabled"] = any(item["event"] == "alarm" for item in script["subscriptions"])
+            for page in bundled["launcher"]["home"]["pages"]:
+                for widget in page["widgets"]:
+                    if widget["type"] == "html":
+                        widget["enabled"] = True
+                        widget["eventSubscriptions"] = [{
+                            "event": "alarm",
+                            "minimumIntervalMilliseconds": 0,
+                            "alarmIntervalMilliseconds": 60000,
+                        }]
+                        break
+                else:
+                    continue
+                break
             bundled = AUTOMATION.require_configuration(
                 AUTOMATION.request(configuration_connection, AUTOMATION.TYPE_CONFIG_REPLACE, config=bundled),
             )

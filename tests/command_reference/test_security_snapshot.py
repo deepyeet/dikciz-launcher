@@ -1,8 +1,8 @@
 """Security contracts: registry completeness, denial matrix, snapshots.
 
-Updated for the 0.53 cleanup: custom apps are gone, so the denial
-matrix is widget-only (no customAppAllowed cell field), and the
-catalogue is 190 tools / 344 registry cells.
+Updated for the 0.97 cleanup: the Scripts runtime is gone, so the
+denial matrix is widget-only (no scriptGrant cell field), and the
+catalogue is 186 tools / 341 registry cells.
 """
 
 import copy
@@ -41,17 +41,20 @@ BY_TYPE = {}
 for cell in CELLS:
     BY_TYPE.setdefault(cell["type"], []).append(cell)
 
-INTENT_VIEW_PREDICATE = (
-    "intentType=activity|action=android.intent.action.VIEW"
-)
+# Widget-allowed intent cells: exact VIEW and exact SHOW_ALARMS
+# activity intents with no data (SHOW_ALARMS added in 0.95.0).
+INTENT_WIDGET_PREDICATES = {
+    "intentType=activity|action=android.intent.action.VIEW",
+    "intentType=activity|action=android.intent.action.SHOW_ALARMS",
+}
 
 
 def test_registry_covers_every_documented_command_type():
     docs = (ROOT / "docs/command-reference.md").read_text()
     documented = set(re.findall(r"Ordinary command: `(\w+)`", docs))
-    assert len(documented) == 190
+    assert len(documented) == 186
     assert documented == set(BY_TYPE)
-    assert len(CELLS) == 344
+    assert len(CELLS) == 341
 
 
 def test_partition_disjoint():
@@ -73,7 +76,7 @@ def test_denial_matrix_widget():
         )
         intent_denied = (
             cell["bucket"] == "INTENT"
-            and cell["predicate"] != INTENT_VIEW_PREDICATE
+            and cell["predicate"] not in INTENT_WIDGET_PREDICATES
         )
         if (
             cell["bucket"] in sensitive - {"INTENT"}
@@ -97,42 +100,34 @@ def test_denial_matrix_widget():
     assert not activation[0]["widgetAllowed"]
     assert not activation[0]["safeModeAllowed"]
     foundations = {
-        "capabilities": ("CAPABILITIES", "commandCapabilities"),
-        "stateSnapshot": ("DATA_READ.state", "commandDataRead.state"),
-        "stateDiff": ("DATA_READ.state", "commandDataRead.state"),
-        "configDiff": ("CONFIG", "commandConfigDiff"),
-        "undoList": ("CONFIG", "commandUndo"),
-        "undoPreview": ("CONFIG", "commandUndo"),
-        "undoApply": ("CONFIG", "commandUndo"),
-        "activityConfigure": ("AUDIT", "commandAudit"),
+        "capabilities": "CAPABILITIES",
+        "stateSnapshot": "DATA_READ.state",
+        "stateDiff": "DATA_READ.state",
+        "configDiff": "CONFIG",
+        "undoList": "CONFIG",
+        "undoPreview": "CONFIG",
+        "undoApply": "CONFIG",
+        "activityConfigure": "AUDIT",
     }
-    for type_, (bucket, grant) in foundations.items():
+    for type_, bucket in foundations.items():
         cells = BY_TYPE[type_]
         assert len(cells) == 1, type_
         assert cells[0]["bucket"] == bucket, cells[0]
-        assert cells[0]["scriptGrant"] == grant, cells[0]
         assert not cells[0]["widgetAllowed"], cells[0]
     dedicated = {
-        "verifiedAction": ("WRAPPER", "commandVerifiedAction"),
-        "layoutApply": ("LAUNCHER.layoutApply", "commandLayoutApply"),
-        "intentCatalogue": (
-            "DATA_READ.intentCatalogue",
-            "commandDataRead.intentCatalogue",
-        ),
-        "agentCardPost": ("AGENT_CARDS", "commandAgentCards"),
-        "agentCardsList": ("AGENT_CARDS", "commandAgentCards"),
-        "agentCardManage": ("AGENT_CARDS", "commandAgentCards"),
-        "agentCardsPolicy": (
-            "AGENT_CARDS.policy",
-            "commandAgentCardsPolicy",
-        ),
+        "verifiedAction": "WRAPPER",
+        "layoutApply": "LAUNCHER.layoutApply",
+        "intentCatalogue": "DATA_READ.intentCatalogue",
+        "agentCardPost": "AGENT_CARDS",
+        "agentCardsList": "AGENT_CARDS",
+        "agentCardManage": "AGENT_CARDS",
+        "agentCardsPolicy": "AGENT_CARDS.policy",
     }
-    for type_, (bucket, grant) in dedicated.items():
+    for type_, bucket in dedicated.items():
         cells = BY_TYPE[type_]
         assert cells, type_
         for cell in cells:
             assert cell["bucket"] == bucket, cell
-            assert cell["scriptGrant"] == grant, cell
             assert not cell["widgetAllowed"], cell
             assert not cell["safeModeAllowed"], cell
 
@@ -147,11 +142,6 @@ def test_denial_matrix_nested_wrappers():
     for inner in ("shell", "remoteTokens", "configReplace"):
         for cell in BY_TYPE[inner]:
             assert not cell["widgetAllowed"], cell
-    assert all(
-        c["scriptGrant"] == "commandWrapper"
-        for c in BY_TYPE["contentBatch"]
-    )
-    assert all(c["scriptGrant"] for c in BY_TYPE["contentWrite"])
     assert {
         c["predicate"].split("resource=")[1]
         for c in BY_TYPE["contentWrite"]
@@ -167,20 +157,6 @@ def test_denial_matrix_nested_wrappers():
         "contactData", "calendars", "calendarEvents",
         "calendarInstances", "calendarReminders",
     }
-
-
-def test_script_grants_exist_as_policy_capabilities():
-    automation = (
-        ROOT
-        / "app/src/dikciz/kotlin/org/fossify/home/dikciz"
-        / "DikcizAutomation.kt"
-    ).read_text()
-    persisted = set(
-        re.findall(r'\("([a-zA-Z][a-zA-Z0-9.]*)"\)', automation)
-    )
-    for cell in CELLS:
-        if cell["scriptGrant"]:
-            assert cell["scriptGrant"] in persisted, cell
 
 
 def test_no_widening_against_snapshot():
@@ -251,7 +227,7 @@ def test_widening_covers_new_cells_components_enums_and_bounds():
         "maximum widened" in p for p in SNAPSHOT.widening(snap, new)
     )
     new = copy.deepcopy(snap)
-    new["events"]["types"]["newEvent"] = "Time"
+    new["events"]["types"].append("newEvent")
     assert any(
         "new event" in p for p in SNAPSHOT.widening(snap, new)
     )

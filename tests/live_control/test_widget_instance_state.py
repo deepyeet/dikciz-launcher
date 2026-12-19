@@ -46,7 +46,7 @@ def instance_evidence(websocket_control, isolated_launcher_fixture, request):
     prefix = ARTIFACT_DIRECTORY / ("instance-" + request.node.name.replace("/", "_").replace(".", "_"))
     prefix.with_suffix(".json").write_text(json.dumps({
         "configuration":saved_configuration(websocket_control),
-        "logs":AUTOMATION.request(websocket_control, AUTOMATION.TYPE_SCRIPT_LOGS),
+        "logs":AUTOMATION.request(websocket_control, AUTOMATION.TYPE_LOGS_TAIL, maxLines=500),
         "snapshot":AUTOMATION.request(websocket_control, AUTOMATION.TYPE_SNAPSHOT),
     }), encoding="utf-8")
 
@@ -229,13 +229,13 @@ def test_widget_instance_state_bad_file_keeps_last_valid_state(websocket_control
     generation = widget["state"]["generation"]
     path = instance_path(FIXTURE_HOME_PAGE_ID, INSTANCE_WRAPPER, "second") + "/state.json"
     event = "configuration_reload_rejected"
-    before_logs = AUTOMATION.request(websocket_control, AUTOMATION.TYPE_SCRIPT_LOGS)
+    before_logs = AUTOMATION.request(websocket_control, AUTOMATION.TYPE_LOGS_TAIL, maxLines=500)
     previous_rejections = {record["timestamp"] for record in before_logs.get("records", []) if record.get("event") == event}
     try:
         AUTOMATION.request(websocket_control, "fileWrite", path=path, overwrite=True, dataBase64="W10=")
         deadline = time.monotonic() + CONFIGURATION_SAVE_TIMEOUT_SECONDS
         while time.monotonic() < deadline:
-            logs = AUTOMATION.request(websocket_control, AUTOMATION.TYPE_SCRIPT_LOGS)
+            logs = AUTOMATION.request(websocket_control, AUTOMATION.TYPE_LOGS_TAIL, maxLines=500)
             if any(record.get("event") == event and record["timestamp"] not in previous_rejections for record in logs.get("records", [])):
                 break
             time.sleep(CONTROL_PLANE_RETRY_INTERVAL_SECONDS)

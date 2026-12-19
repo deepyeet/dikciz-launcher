@@ -1,6 +1,6 @@
 # Android access by feature
 
-Read automationStatus.deviceAccess.requirements for this package's actual setup, nativeDataStatus for provider grants/columns, and tools/list for implemented commands. A manifest declaration, Lua policy, network connection or permission notification is not a grant. Release/debug packages have independent grants.
+Read automationStatus.deviceAccess.requirements for this package's actual setup, nativeDataStatus for provider grants/columns, and tools/list for implemented commands. A manifest declaration, network connection or permission notification is not a grant. Release/debug packages have independent grants.
 
 - Home/public files need shared-storage access. Other file paths use Android app-UID access.
 - Contacts/calendar operations need their declared read/write grants and supported resource fields. Synced-account rules apply.
@@ -19,7 +19,7 @@ Read automationStatus.deviceAccess.requirements for this package's actual setup,
 
 Use requirementId from discovery with requestDeviceAccess or autoRequestPermissions:true on an ordinary command. Inspect permissionRequest; tell the owner to review the phone, check grants again and explicitly retry. Full device access setup opens its own resumable task.
 
-File APIs protect remote-auth.json, .bak/.new and canonical aliases, plus ancestor move/delete. An independent app-UID/root shell is not sandboxed by file-command restrictions. Enabled scripts/widgets have owner command authority; the returned-action policy does not sandbox context.request.
+File APIs protect remote-auth.json, .bak/.new and canonical aliases, plus ancestor move/delete. An independent app-UID/root shell is not sandboxed by file-command restrictions. Enabled HTML widgets have owner command authority subject to the widget cell allowlist.
 
 Native commands share all ordinary bindings. Network shellStream push is transport-only; shell sessions, event journal and PCM use shared cursor reads with bounded process memory. Durable jobs persist results and never replay interrupted work. Activity restart preserves the process; APK update/process death loses memory histories.
 

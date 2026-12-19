@@ -5,7 +5,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import *
 from .test_app_drawer import open_drawer_through_control
-from .test_automation_manual_trigger import MANUAL_TRIGGER_CAPABILITY
 from .test_app_groups import apply_group_page, app_widget, FIRST_APP_WIDGET_ID, FIRST_COLUMN, SETTINGS_TILE_TITLE
 from . import test_remote_device_control as REMOTE
 
@@ -203,37 +202,6 @@ def test_activity_launch_html_returns_observation(websocket_control, mode):
             assert observed["outcome"] == "launched"
         else:
             assert observed["actions"][0]["outcome"] == "launched"
-    finally:
-        restore_system_home()
-        emulator_dikciz_accessibility_set(False)
-
-
-def test_activity_launch_lua_uses_verified_outcome(websocket_control):
-    try:
-        emulator_dikciz_accessibility_set(True)
-        original = current_configuration(websocket_control)
-        configured = automation_configuration(
-            original,
-            'function on_event(event) return { actions = {{ type = "launchApp", component = "' + ANDROID_SETTINGS_COMPONENT + '" }} } end',
-            {}, [MANUAL_TRIGGER_CAPABILITY], ["launchApp"],
-            [{"event": "manual", "minimumIntervalMilliseconds": 0, "coalescingKey": "verified-launch"}],
-        )
-        AUTOMATION.request(websocket_control, AUTOMATION.TYPE_CONFIG_REPLACE, config=configured)
-        AUTOMATION.request(websocket_control, AUTOMATION.TYPE_AUTOMATION_TRIGGER, scriptId=AUTOMATION_LIVE_SCRIPT_ID)
-        wait_for_foreground_application(ANDROID_SETTINGS_PACKAGE)
-        deadline = time.monotonic() + CONFIGURATION_SAVE_TIMEOUT_SECONDS
-        records = []
-        while time.monotonic() < deadline:
-            records = AUTOMATION.request(websocket_control, AUTOMATION.TYPE_SCRIPT_LOGS)["records"]
-            if any(record.get("scriptId") == AUTOMATION_LIVE_SCRIPT_ID
-                   and record.get("event") == "automation_action_completed"
-                   and record.get("outcome") == "launched" for record in records):
-                break
-            time.sleep(CONTROL_PLANE_RETRY_INTERVAL_SECONDS)
-        else:
-            raise AssertionError(records)
-        status = json.loads(device_command("cat " + LUA_ANDROID_ACCESS_RUN_STATUS_PATH))
-        assert status["outcome"] == "completed", status
     finally:
         restore_system_home()
         emulator_dikciz_accessibility_set(False)

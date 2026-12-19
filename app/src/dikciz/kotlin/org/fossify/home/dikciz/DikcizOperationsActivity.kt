@@ -92,8 +92,8 @@ internal class DikcizOperationsActivity : Activity() {
         filterButton = button(FILTERS[filterMode] + " ▾") {
             if (mode == "history") {
                 DikcizDialogs.builder(this).setTitle("Show history")
-                    .setItems(arrayOf("All records", "Events", "Scripts", "Apps", "Commands", "Returned actions")) { _, selected ->
-                        historyKind = listOf("", "event", "script", "app", "command", "action")[selected]
+                    .setItems(arrayOf("All records", "Events", "Apps", "Commands", "Returned actions")) { _, selected ->
+                        historyKind = listOf("", "event", "app", "command", "action")[selected]
                         historyOffset = 0; updateTabs(); refresh(true)
                     }.setNegativeButton("Cancel", null).show().also(::showModal)
                 return@button
@@ -286,27 +286,6 @@ internal class DikcizOperationsActivity : Activity() {
                 }.also { views["operations:row:activation:" + key] = it })
             }
         }
-        val scripts = result.getJSONArray("scripts")
-        for (index in 0 until scripts.length()) {
-            val script = scripts.getJSONObject(index)
-            if (!script.getBoolean("enabled")) continue
-            val box = card(script.getString("title"), if (script.getBoolean("enabled")) "Enabled · " +
-                script.getJSONArray("subscriptions").toString() else "Disabled")
-            if (script.getBoolean("enabled")) box.addView(button("Disable script") {
-                DikcizDialogs.builder(this).setTitle("Disable this script?")
-                    .setMessage("Future event deliveries will stop. An in-flight action may finish.")
-                    .setPositiveButton("Disable") { _, _ -> worker.execute {
-                        try {
-                            DikcizUiCommands.execute("settings:operations", DikcizOperations.TYPE_CONTROL, JSONObject().put("scriptId", script.getString("id")))
-                            handler.post { refresh() }
-                        } catch (exception: Exception) {
-                            android.util.Log.e("DikcizOperations", "Script disable failed", exception)
-                            handler.post { status.text = "Could not disable the script. Check storage access and retry." }
-                        }
-                    } }.setNegativeButton("Cancel", null).show()
-                        .also { showModal(it, DikcizButtonRole.Destructive) }
-            }.also { views["operations:row:" + script.getString("id") + ":disable"] = it })
-        }
         val widgets = result.getJSONArray("widgets")
         for (index in 0 until widgets.length()) {
             val widget = widgets.getJSONObject(index)
@@ -385,7 +364,7 @@ internal class DikcizOperationsActivity : Activity() {
     private fun friendlyActor(value: String): String = when {
         value in setOf("owner", "Owner", "local-owner") -> "You"
         value.startsWith("htmlWidget:") -> "Widget · " + value.substringAfter('-').replace('-', ' ')
-        value.startsWith("lua:") -> "Script · " + value.substringAfter(':').replace('-', ' ')
+        value.startsWith("lua:") -> "Script (removed) · " + value.substringAfter(':').replace('-', ' ')
         value == "chat" || value.startsWith("chat:") -> "Assistant (removed)"
         value == "remote-owner" -> "Remote owner"
         value == "settings:rules" -> "Visual automation rules"

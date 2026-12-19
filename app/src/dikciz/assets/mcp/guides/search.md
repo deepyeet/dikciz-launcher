@@ -14,4 +14,4 @@ Use `collection:"tools"` for current executable tool contracts. Each hit include
 
 `frecency_search_collections` lists protected and owner collections. `frecency_search_index` atomically upserts, removes or clears an owner collection. Documents have unique `id`, `title`, `text` and optional `aliases`/`uri`. Nothing crawls personal files automatically. Built-in collections cannot be edited; write access is required for owner-index changes. Read current schemas for limits.
 
-HTTP/WebSocket commands are `searchQuery`, `searchRead`, `searchCollections` and `searchIndex`. HTML and Lua call the same executor. Embedded chat has `phone_search` with string query, optional collection and decimal-string limit/offset. `phone_tools` uses the same ranked tool search. Reuse current contracts and read only the relevant sections.
+HTTP/WebSocket commands are `searchQuery`, `searchRead`, `searchCollections` and `searchIndex`. HTML calls the same executor. Embedded chat has `phone_search` with string query, optional collection and decimal-string limit/offset. `phone_tools` uses the same ranked tool search. Reuse current contracts and read only the relevant sections.

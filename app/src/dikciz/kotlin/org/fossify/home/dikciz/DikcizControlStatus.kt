@@ -189,7 +189,6 @@ internal object DikcizControlStatus {
             DikcizAutomationControlPlane.TYPE_SCREENSHOT,
             DikcizAutomationControlPlane.TYPE_SNAPSHOT,
             DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_SNAPSHOT,
-            DikcizAutomationControlPlane.TYPE_SCRIPT_LOGS,
             DikcizAutomationControlPlane.TYPE_UI_DUMP,
             DikcizAutomationControlPlane.TYPE_WAIT_FOR,
             DikcizAutomationControlPlane.TYPE_WIDGET_GET,

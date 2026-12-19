@@ -33,7 +33,7 @@ import org.json.JSONObject
  * - [DikcizAccessibilityTier.Content]: transitions plus window-
  *   content-changed, coalesced per window. Armed only by an
  *   explicit local subscription that would actually receive the
- *   event (script, HTML widget, custom app), or an activated state
+ *   event (an HTML widget subscription), or an activated state
  *   machine whose transition match explicitly names the content-
  *   changed event type.
  *
@@ -42,8 +42,7 @@ import org.json.JSONObject
  * that a closed gate dispatches nothing.
  *
  * Deliverability mirrors delivery. A subscription that delivery
- * would reject — disabled script/widget/app, disabled or
- * capability-less policy, inactive activation pin, dormant-holder
+ * would reject — disabled widget, inactive activation pin, dormant-holder
  * suspension — arms nothing. Counting it would keep the flood
  * running for a consumer that can never see an event.
  */
@@ -78,7 +77,7 @@ internal enum class DikcizAccessibilityTier(
 
 /** One deliverable local subscription arming the content tier. */
 internal data class DikcizAccessibilityLocalDemand(
-    /** "script" or "htmlWidget". */
+    /** Demand source kind; currently always "htmlWidget". */
     val source: String,
     val minimumIntervalMilliseconds: Long,
 )
@@ -360,8 +359,7 @@ internal object DikcizAccessibilityDemandCoordinator {
                 // mode; remote and journal consumers still can.
                 emptyList()
             } else {
-                scriptDemand(applicationContext, config) +
-                    htmlDemand(applicationContext, config)
+                htmlDemand(applicationContext, config)
             }
             val remote = runCatching {
                 remoteDemandProvider?.invoke() ?: 0
@@ -400,61 +398,7 @@ internal object DikcizAccessibilityDemandCoordinator {
         }
     }
 
-    /**
-     * Script demand mirrors `dispatchToScript`: automation and
-     * script enabled, policy enabled with the accessibility
-     * capability, activation pin current, and the script holder
-     * not dormant-suspended.
-     */
-    private fun scriptDemand(
-        context: Context,
-        configuration: HomeConfiguration,
-    ): List<DikcizAccessibilityLocalDemand> {
-        val demand = mutableListOf<DikcizAccessibilityLocalDemand>()
-        for (automationScript in configuration.automation.scripts) {
-            if (!automationScript.enabled) continue
-            val subscriptions = automationScript.subscriptions.filter {
-                it.event ==
-                    DikcizAutomationEventType.AccessibilityWindow
-            }
-            if (subscriptions.isEmpty()) continue
-            val script = configuration.scripts.firstOrNull {
-                it.id == automationScript.scriptID
-            }
-            if (script == null || !script.enabled) continue
-            val policy = configuration.automation
-                .policy(automationScript.policyID)
-                ?.takeIf { it.enabled }
-                ?: continue
-            if (DikcizAutomationCapability.Accessibility !in
-                policy.capabilities
-            ) {
-                continue
-            }
-            if (!DikcizActivationPins.isScriptActive(
-                    context, configuration, script.id,
-                )
-            ) {
-                continue
-            }
-            val actor = DikcizActor.script(
-                script.id,
-                policy.actions
-                    .map { it.persistedValue }
-                    .toSet(),
-            )
-            if (!DikcizPrivileged.accessibilityAllowed(actor)) continue
-            subscriptions.forEach { subscription ->
-                demand += DikcizAccessibilityLocalDemand(
-                    source = "script",
-                    minimumIntervalMilliseconds =
-                        subscription.minimumIntervalMilliseconds,
-                )
-            }
-        }
-        return demand
-    }
-
+    
     /**
      * HTML widget demand mirrors placed-content delivery: widget
      * enabled, activation pin current (or bundled grandfathering,
@@ -534,7 +478,6 @@ internal object DikcizAccessibilityDemandCoordinator {
                 JSONObject()
                     .put("remoteClients", inputs.remoteClients)
                     .put("journalWaits", inputs.journalWaits)
-                    .put("scripts", localBySource["script"] ?: 0)
                     .put("htmlWidgets", localBySource["htmlWidget"] ?: 0),
             )
             .put("events", DikcizAccessibilityAutomation.eventCounters())

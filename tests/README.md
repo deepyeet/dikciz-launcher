@@ -16,7 +16,7 @@ This directory contains live Android acceptance tests, their data, and external-
 
 `make dikciz-test-existing-apk DIKCIZ_TEST_SELECTOR=test_travel_todo` exercises the complete bundled todo reference across transports, task validation, shared custom events, actual emulator GPS with the UI closed, persisted state and location cleanup. It captures the [illustrated tutorial](../docs/todo-app-tutorial.md).
 
-After building, `make dikciz-test-existing-apk DIKCIZ_TEST_SELECTOR=test_custom_apps` checks complete bundles, transport parity, inherited Android access, read-only enforcement, JS/Lua results, isolated state, archives, event/timer delivery, native app screens/editors and urgent cancellation. Run `DIKCIZ_TEST_SELECTOR=test_custom_app_tasks` for independent task reuse across transports, system Back, rotation, unsaved draft confirmation and import error recovery. Run `DIKCIZ_TEST_SELECTOR=test_sos_warning` separately for SOS regressions. These use the private emulator and fictional SMS recipients. Minified builds can use either selector with `APK` set to the minified artifact.
+After building, `make dikciz-test-existing-apk DIKCIZ_TEST_SELECTOR=test_custom_apps` checks complete bundles, transport parity, inherited Android access, read-only enforcement, isolated state, archives, event/timer delivery, native app screens/editors and urgent cancellation. Run `DIKCIZ_TEST_SELECTOR=test_custom_app_tasks` for independent task reuse across transports, system Back, rotation, unsaved draft confirmation and import error recovery. Run `DIKCIZ_TEST_SELECTOR=test_sos_warning` separately for SOS regressions. These use the private emulator and fictional SMS recipients. Minified builds can use either selector with `APK` set to the minified artifact.
 
 Run from the repository root through Make. `make dikciz-test` builds the debug APK, resets the shared emulator's Dikciz installation, and runs the live suite. To select a scenario against an already-built APK:
 
@@ -70,9 +70,7 @@ Live shell streaming cases cover output before exit, real logcat markers, proces
 make dikciz-test-existing-apk DIKCIZ_TEST_SELECTOR=test_shell_streaming_
 ```
 
-The automation public-file reload scenario also edits scripts while another Android app is in front. Direct private-network reachability still needs a connection check from the intended controlling computer; an emulator forward cannot prove a tailnet policy permits that computer to reach a physical phone.
-
-`make dikciz-test-minified-lua` runs the existing Lua context and failure diagnostics scenarios against `dikcizMinified`, which inherits release optimization and uses the debug signing key and package. Override `DIKCIZ_TEST_SELECTOR` to run another focused scenario against that build. Debug-only platform event fixtures are not included.
+Direct private-network reachability still needs a connection check from the intended controlling computer; an emulator forward cannot prove a tailnet policy permits that computer to reach a physical phone.
 
 For explicit documentation capture, run `make dikciz-test-existing-apk DIKCIZ_TEST_SELECTOR=test_documentation_screens DIKCIZ_GUIDE_CAPTURE=true` after building the current APK. It captures native management dialogs, provider templates, permission handoffs and cancelled recovery/confirmation scenes under the lab artifact directory's `screen-guide/`. The provider endpoint is a local fixture. Run this only in the private emulator. Inspect the images before copying them into `docs/images/screens/`; never publish a token-copy dialog or an API key. The [screen walkthrough](../docs/screens.md) maps each scene to its user-facing instructions.
 
@@ -80,7 +78,7 @@ The selector must match `test_` followed by letters, digits, or underscores. The
 
 `scripts/dikciz-lab.sh` runs pytest in Android Lab's forward service and saves the complete `dikciz-test.log` and JUnit `dikciz-test.xml` alongside screenshots and UI captures in the lab artifact directory. The root [verification overview](../README.md#verification) describes artifact access.
 
-MCP documentation checks walk every discovery page, read every bounded section, validate errors and access gates, exercise CLI reads and run the packaged two-event Lua/HTML recipe on the shared emulator:
+MCP documentation checks walk every discovery page, read every bounded section, validate errors and access gates, exercise CLI reads and run the packaged two-event HTML recipe on the shared emulator:
 
 ```bash
 make dikciz-test-existing-apk DIKCIZ_TEST_SELECTOR=test_mcp_resources_
@@ -92,7 +90,7 @@ The full-access setup scenarios cover the separate Android task, actual permissi
 make dikciz-test-existing-apk DIKCIZ_TEST_SELECTOR=test_device_access_screen_
 ```
 
-Native data checks cover contacts and calendar CRUD, atomic rollback, multi-page queries, validation, shared permission recovery, system reads and Lua/HTML binding. SMS checks exercise no-SIM rejection on the lab image; real carrier callbacks need a separately authorized phone run. JVM tests cover receipt-state aggregation.
+Native data checks cover contacts and calendar CRUD, atomic rollback, multi-page queries, validation, shared permission recovery, system reads and HTML binding. SMS checks exercise no-SIM rejection on the lab image; real carrier callbacks need a separately authorized phone run. JVM tests cover receipt-state aggregation.
 
 ```bash
 make dikciz-test-existing-apk DIKCIZ_TEST_SELECTOR=test_native_data
@@ -117,7 +115,7 @@ Each test installs the checked-in configuration through `configReplace` and rest
 
 Focused selectors cover configured JPEG capture and bounded MP4 video (`test_camera_video`), actual frame metadata and validation (`test_camera_controls`), torch callbacks and real Android vibration-service playback/cancellation (`test_feedback_controls`), microphone/playback lifecycle (`test_native_audio_`), provider speech models (`test_speech_models`), requested Wi-Fi scans (`test_wifi_control`) and reconnectable shell sessions (`test_shell_sessions`).
 
-`test_event_replay` exercises real custom/native bus events, filtered cursor pagination, reconnects, long polling, count/byte eviction, oversized-event markers, one-minute expiry, process restart, current notification access and HTML/Lua bindings. Build the provider fixture and pass its APK/package for the notification-revocation case. Replay tests adjust only the private lab's process-owned journal and restore its limits.
+`test_event_replay` exercises real custom/native bus events, filtered cursor pagination, reconnects, long polling, count/byte eviction, oversized-event markers, one-minute expiry, process restart, current notification access and HTML bindings. Build the provider fixture and pass its APK/package for the notification-revocation case. Replay tests adjust only the private lab's process-owned journal and restore its limits.
 
 Peripheral selectors validate NFC tag selection and unavailable hardware, Bluetooth discovery/GATT deadlines and resource cleanup. Lab results do not prove successful writes to a physical tag, USB device or Bluetooth peer. Those require an explicitly selected device and authorized transaction.
 
@@ -141,11 +139,9 @@ The tests keep operation outcomes distinct from acceptance and clean up their ow
 
 Run `make dikciz-test-existing-apk DIKCIZ_TEST_SELECTOR=test_sos_warning` for real modal backdrops, blocked background taps and Back, countdown visibility and cancellation across HTTP, WebSocket and MCP, foreground-dialog fallback, missed-check-in warnings over another app, large-font rotation and terminal resource cleanup. Fixtures use only the private emulator and a fictional recipient. Speech state verifies Android TTS callbacks; physical audibility remains a device acceptance check.
 
-Run `make dikciz-test-existing-apk DIKCIZ_TEST_SELECTOR=test_background_javascript` after a current debug build for both language records, cross-language events through HTTP/WebSocket/MCP, strict metadata, bounded JS failures, source reload, screen-off alarms and native JavaScript editing/archive transfer. Tests use only the isolated emulator.
-
 ## Complete grant and manual contracts
 
-`make dikciz-permission-docs-test` checks command/grant rendering and malformed discovery. `make dikciz-search-docs-test` requires the JavaScript, Lua, command and token manuals in the packaged corpus. After a debug build, `make dikciz-test-existing-apk DIKCIZ_TEST_SELECTOR=test_granular_tokens` checks complete discovery, exact action/resource scopes, additive batches, every operation's validation, deferred caller authority, retained-job ownership, larger grant records, generated-manual equality and the rendered searchable picker. `test_remote_tokens` and `test_command_jobs` remain separate regression selectors.
+`make dikciz-permission-docs-test` checks command/grant rendering and malformed discovery. `make dikciz-search-docs-test` requires the JavaScript, command and token manuals in the packaged corpus. After a debug build, `make dikciz-test-existing-apk DIKCIZ_TEST_SELECTOR=test_granular_tokens` checks complete discovery, exact action/resource scopes, additive batches, every operation's validation, deferred caller authority, retained-job ownership, larger grant records, generated-manual equality and the rendered searchable picker. `test_remote_tokens` and `test_command_jobs` remain separate regression selectors.
 
 ## Backup and app recovery
 
@@ -154,4 +150,4 @@ Backup scenarios cover archive validation, old-format preservation (removed apps
 `make dikciz-test-reboot` builds the debug APK and runs a separate two-phase drill across an actual private-emulator reboot. The outer lab runner survives the forwarding container's restart and checks boot identity, JSON state, binary data and pending-timer review without repeating effects. It restores the starter even on failure. The test does not operate a physical phone.
 
 
-Run `make dikciz-test-existing-apk DIKCIZ_TEST_SELECTOR=test_automation_workbench` for intercepted Lua/JavaScript, causal SQLite history, recorded event simulation, paging and the Settings > Diagnostics debugger layout. `test_mcp_resources` walks every bounded documentation section.
+Run `make dikciz-test-existing-apk DIKCIZ_TEST_SELECTOR=test_automation_workbench` for causal SQLite history, paging and the Settings > Diagnostics debugger layout. `test_mcp_resources` walks every bounded documentation section.

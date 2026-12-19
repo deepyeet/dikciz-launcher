@@ -6,8 +6,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.hardware.Sensor
-import android.hardware.SensorManager
 import android.media.AudioManager
 import android.os.Build
 import android.provider.Settings
@@ -18,19 +16,7 @@ internal object DikcizAutomationStatus {
     fun document(context: Context): JSONObject {
         return JSONObject()
             .put(KEY_API_VERSION, DikcizAutomationApi.CURRENT_VERSION)
-            .put(
-                KEY_CAPABILITIES,
-                persistedValues(DikcizAutomationCapability.entries.map(DikcizAutomationCapability::persistedValue)),
-            )
-            .put(
-                KEY_ACTIONS,
-                persistedValues(DikcizAutomationActionCapability.entries.map(DikcizAutomationActionCapability::persistedValue)),
-            )
             .put(KEY_EVENTS, eventSpecifications())
-            .put(
-                KEY_INTENT_TYPES,
-                persistedValues(DikcizAutomationIntentType.entries.map(DikcizAutomationIntentType::persistedValue)),
-            )
             .put(KEY_ANDROID_ACCESS, androidAccessDocument(context))
             .put(
                 "accessibilityDemand",
@@ -53,7 +39,6 @@ internal object DikcizAutomationStatus {
         }.getOrDefault(emptyList())
 
 
-    private fun persistedValues(values: List<String>): JSONArray = JSONArray(values.sorted())
 
     private fun eventSpecifications(): JSONArray {
         return JSONArray().apply {
@@ -64,7 +49,6 @@ internal object DikcizAutomationStatus {
                     put(
                         JSONObject()
                             .put(KEY_TYPE, event.persistedValue)
-                            .put(KEY_REQUIRED_CAPABILITY, event.capability.persistedValue)
                             .put(
                                 KEY_REQUIRED_SUBSCRIPTION_FIELDS,
                                 JSONArray(event.requiredSubscriptionFields()),
@@ -146,16 +130,7 @@ internal object DikcizAutomationStatus {
 
     private const val ENABLED_NOTIFICATION_LISTENER_SEPARATOR = ":"
     private const val FIELD_ALARM_INTERVAL_MILLISECONDS = "alarmIntervalMilliseconds"
-    private const val FIELD_HEALTH_REFRESH_INTERVAL_MILLISECONDS = "healthRefreshIntervalMilliseconds"
-    private const val FIELD_LOCATION_PRECISION = "locationPrecision"
     private const val FIELD_PACKAGES = "packages"
-    private const val FIELD_SAMPLING_PERIOD_MICROSECONDS = "samplingPeriodMicroseconds"
-    private const val FIELD_SENSOR_TYPES = "sensorTypes"
-    private const val KEY_ACTIONS = "actions"
-    private const val KEY_ACTIVE_MEDIA_SESSION_COUNT = "activeMediaSessionCount"
-    private const val KEY_ACTIVE_MEDIA_SESSION_LIMIT = "activeMediaSessionLimit"
-    private const val KEY_ACTIVE_MEDIA_SESSIONS_TRUNCATED = "activeMediaSessionsTruncated"
-    private const val KEY_ACTIVITY_RECOGNITION = "activityRecognition"
     private const val KEY_ACCESSIBILITY = "accessibility"
     private const val KEY_ANDROID_ACCESS = "androidAccess"
     private const val KEY_API_VERSION = "apiVersion"
@@ -163,26 +138,17 @@ internal object DikcizAutomationStatus {
     private const val KEY_AVAILABLE_SENSOR_LIMIT = "availableSensorLimit"
     private const val KEY_AVAILABLE_SENSORS = "availableSensors"
     private const val KEY_AVAILABLE_SENSORS_TRUNCATED = "availableSensorsTruncated"
-    private const val KEY_BODY_SENSORS = "bodySensors"
-    private const val KEY_BODY_SENSORS_BACKGROUND = "bodySensorsBackground"
-    private const val KEY_BLUETOOTH_CONNECT = "bluetoothConnect"
-    private const val KEY_CAPABILITIES = "capabilities"
     private const val KEY_DEVICE_ACCESS = "deviceAccess"
     private const val KEY_CALENDAR_READ = "calendarRead"
     private const val KEY_CONTACTS_READ = "contactsRead"
-    private const val KEY_CLIPBOARD_MONITOR_ACTIVE = "clipboardMonitorActive"
-    private const val KEY_DEVICE_ADMIN_ACTIVE = "deviceAdminActive"
     private const val KEY_EVENTS = "events"
     private const val KEY_HOME_ROLE = "homeRole"
-    private const val KEY_INTENT_TYPES = "intentTypes"
-    private const val KEY_NAME = "name"
     private const val KEY_NOTIFICATION_LISTENER = "notificationListener"
     private const val KEY_NOTIFICATION_POLICY_ACCESS = "notificationPolicyAccess"
     private const val KEY_NOTIFICATION_POSTING = "notificationPosting"
     private const val KEY_SHARED_STORAGE = "sharedStorage"
     private const val KEY_STORAGE_DIRECTORY_CONFLICT = "storageDirectoryConflict"
     private const val KEY_OPTIONAL_SUBSCRIPTION_FIELDS = "optionalSubscriptionFields"
-    private const val KEY_REQUIRED_CAPABILITY = "requiredCapability"
     private const val KEY_REQUIRED_SUBSCRIPTION_FIELDS = "requiredSubscriptionFields"
     private const val KEY_TYPE = "type"
     private const val SECURE_SETTING_ENABLED_NOTIFICATION_LISTENERS = "enabled_notification_listeners"

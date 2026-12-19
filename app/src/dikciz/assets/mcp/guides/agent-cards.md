@@ -55,8 +55,7 @@ selectPage) as one save. expectedConfigRevision is mandatory CAS
 (read configRevision first; mismatch saves nothing). dryRun:true
 returns the redacted diff and writes nothing. Each
 operation is re-checked against its own command grant
-(launcher.edit.v3 is the superset bundle; scripts need the
-dedicated commandLayoutApply bucket, not commandLauncher).
+(launcher.edit.v3 is the superset bundle).
 Provider-widget add is excluded because owner bind approval is not
 atomic.
 
@@ -75,11 +74,11 @@ filtered; no launch authority.
 
 configChanged, packageChanged, appLaunched, agentCardPosted and
 agentCardAction are journal-always metadata events, recorded even
-with no script subscription. Payloads carry revisions, counts,
+with no widget subscription. Payloads carry revisions, counts,
 package names and card ids only, never config or card content;
 known content fields and location coordinates are stripped
-recursively before journaling. Legacy events.read/commandAudit
-never receives the new feed types; events.read.v2/commandChangeFeed
+recursively before journaling. Legacy events.read
+never receives the new feed types; events.read.v2
 alone sees exactly this metadata set through actor-namespaced
 named durable cursors; both epochs read the full journal. Ack after
 handling and handle historyGap by resyncing.

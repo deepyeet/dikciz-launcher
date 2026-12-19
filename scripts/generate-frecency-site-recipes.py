@@ -17,7 +17,6 @@ GUIDES = {
     "html": "javascript-api",
     "permissions": "android-access",
     "files": "files-and-apks",
-    "lua": "lua-api",
     "apps": "remote-device-control",
     "ui": "automation-control",
     "connect": "automation-control",
@@ -25,12 +24,10 @@ GUIDES = {
     "shell": "shell-sessions",
 }
 DESCRIPTIONS = {
-    "event-lua": "Use the complete Lua receiver for a two-event example that persists running state and emits a custom event for its HTML widget.",
-    "event-setup": "Install and verify a two-input custom-event pipeline that updates saved Lua state and a visible HTML widget with explicit acknowledgements.",
-    "event-widget": "Use the complete HTML receiver for a Lua event pipeline, including bridge readiness, saved state and rendered-text acknowledgement.",
+    "event-setup": "Install and verify a custom-event pipeline that updates a visible HTML widget with explicit acknowledgements.",
+    "event-widget": "Use the complete HTML receiver for a custom-event pipeline, including bridge readiness, saved state and rendered-text acknowledgement.",
     "html-item": "Inspect, edit or remove one saved HTML item inside its WebView without replacing the surrounding document or another widget.",
     "inspect-ui": "Inspect semantic UI state, choose stable element IDs, trigger an action and verify the resulting screen before continuing.",
-    "install-script": "Install a Lua script with its policy and event subscriptions while preserving existing phone configuration and checking execution results.",
     "install-widget": "Add an HTML widget through the shared APIs, preserve page configuration and verify its address, bridge readiness and saved state.",
     "launch-app": "Discover an Android app, launch its exact package or activity and inspect the observed foreground result instead of assuming success.",
     "listener": "Change the phone listener address and ports, reconnect at the intended private endpoint and verify the actual reported binding.",

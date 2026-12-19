@@ -41,11 +41,11 @@ internal object DikcizUndoCommands {
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(
             TYPE_CONFIG_DIFF, "frecency_config_diff",
-            "Diff configuration documents by stable ID (pages/widgets/scripts/automation matched by ID, so moves " +
+            "Diff configuration documents by stable ID (pages/widgets matched by ID, so moves " +
                 "read as moves). from defaults to current; fromRevision resolves a retained undo pre-image; to " +
                 "defaults to current. fromRevision resolves only pre-images visible to the caller (own entries, " +
                 "or any for the owner); another actor's pre-image reads as not-found. An invalid to document " +
-                "returns valid=false with the validation error instead of throwing. Script/HTML sources diff as " +
+                "returns valid=false with the validation error instead of throwing. HTML sources diff as " +
                 "hash+line counts unless includeSource and the caller is owner or holds configGet. Explicit " +
                 "command.configDiff grant only; never part of launcher.read.",
             mapOf(

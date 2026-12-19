@@ -176,45 +176,6 @@ def test_native_data_calendar_and_read_permissions(websocket_control, protocol):
         emulator_calendar_fixture_delete()
 
 
-@pytest.mark.parametrize("input_form", ("json", "table"))
-def test_native_data_lua_direct_contact_lookup_on_custom_event(websocket_control, input_form):
-    grant_permissions(CONTACT_PERMISSIONS)
-    name = PREFIX + uuid.uuid4().hex + ' quote " slash \\ snowman \u2603'
-    created = native_call("http", "contentBatch", {"operations": contact_batch(name, PHONE)})["results"]
-    raw = created[0]["id"]
-    phone_id = created[2]["id"]
-    try:
-        original = AUTOMATION.require_configuration(AUTOMATION.request(websocket_control, AUTOMATION.TYPE_CONFIG_GET))
-        source = """function on_event(event)
-  if event.type ~= "fixture.native.lookup" then return end
-  local reply = context.requestJson({type = "contentQuery", resource = "phones", filter = {["_id"] = event.payload.rowId, display_name = event.payload.name}, columns = {"data1"}})
-  return { actions = {{ type = "patchState", values = { nativeReply = reply } }} }
-end"""
-        if input_form == "json":
-            payload = json.dumps({"type": "contentQuery", "resource": "phones", "filter": {"_id": phone_id, "display_name": name}, "columns": ["data1"]})
-            start = source.index("  local reply =")
-            end = source.index("\n", start)
-            source = source[:start] + "  local reply = context.requestJson([==[" + payload + "]==])" + source[end:]
-        configured = automation_configuration(original, source, {}, ["manualTrigger"], ["patchState"], [{"event": "fixture.native.lookup", "minimumIntervalMilliseconds": 0}])
-        AUTOMATION.request(websocket_control, AUTOMATION.TYPE_CONFIG_REPLACE, config=configured)
-        time.sleep(CONFIGURATION_RELOAD_SETTLE_SECONDS)
-        AUTOMATION.request(websocket_control, AUTOMATION.TYPE_AUTOMATION_DISPATCH, sourceWidgetAddress="1H1V-welcome", actions=[{"type": "emitEvent", "event": "fixture.native.lookup", "payload": {"name": name, "rowId": phone_id}}])
-        deadline = time.monotonic() + 20
-        while time.monotonic() < deadline:
-            current = AUTOMATION.require_configuration(AUTOMATION.request(websocket_control, AUTOMATION.TYPE_CONFIG_GET))
-            script = next(item for item in current["scripts"] if item["id"] == AUTOMATION_LIVE_SCRIPT_ID)
-            if "nativeReply" in script["state"]:
-                reply = json.loads(script["state"]["nativeReply"])
-                assert reply["type"] == "result" and reply["result"]["items"] == [{"data1": PHONE}], reply
-                break
-            time.sleep(.2)
-        else:
-            status = device_command(f"cat /sdcard/Dikciz/scripts/{AUTOMATION_LIVE_SCRIPT_ID}/run-status.json")
-            logs = AUTOMATION.request(websocket_control, AUTOMATION.TYPE_SCRIPT_LOGS)
-            raise AssertionError(f"Custom-event Lua lookup did not complete: status={status}, logs={logs}")
-    finally:
-        delete_raw(raw)
-
 def test_native_data_sms_receipts_are_idempotent_private_and_persistent(websocket_control):
     from concurrent.futures import ThreadPoolExecutor
     from . import test_remote_device_control as remote
@@ -257,7 +218,7 @@ def test_native_data_sms_receipts_are_idempotent_private_and_persistent(websocke
         raise AssertionError("SMS receipt did not survive launcher recreation") from last_error
     assert persisted["messageId"] == receipts[0]["messageId"]
     assert native_call("mcp", "smsSend", arguments)["duplicate"] is True
-    logs = remote.remote_call("http", "scriptLogs")
+    logs = remote.remote_call("http", "launcherLogsTail")
     assert arguments["body"] not in json.dumps(logs) and PHONE not in json.dumps(logs)
 
 
@@ -358,27 +319,3 @@ def test_native_data_http_auth_and_origin_are_checked_before_provider_access(web
             with auth.connected_bearer_websocket(password) as connection:
                 auth.clear_phone_password(connection)
 
-@pytest.mark.parametrize("graph", ("cycle", "fanout"))
-def test_native_data_lua_table_encoding_budget_rejects_graph_expansion(websocket_control, graph):
-    original = AUTOMATION.require_configuration(AUTOMATION.request(websocket_control, AUTOMATION.TYPE_CONFIG_GET))
-    setup = "local item = {}; item.child = item"
-    if graph == "fanout":
-        setup = """local item = {value = "bounded"}
-  for depth = 1, 7 do
-    local parent = {}
-    for index = 1, 128 do parent["field" .. index] = item end
-    item = parent
-  end"""
-    source = """function on_event(event)
-  %s
-  local ok = pcall(function()
-    context.request({type = "nativeDataStatus", extra = item})
-  end)
-  return {actions = {{type = "patchState", values = {encodingRejected = not ok}}}}
-end""" % setup
-    configured = automation_configuration(original, source, {}, ["manualTrigger"], ["patchState"], [{"event": "manual", "minimumIntervalMilliseconds": 0}])
-    AUTOMATION.request(websocket_control, AUTOMATION.TYPE_CONFIG_REPLACE, config=configured)
-    time.sleep(CONFIGURATION_RELOAD_SETTLE_SECONDS)
-    AUTOMATION.request(websocket_control, AUTOMATION.TYPE_AUTOMATION_TRIGGER, scriptId=AUTOMATION_LIVE_SCRIPT_ID)
-    wait_for_automation_script_state(websocket_control, AUTOMATION_LIVE_SCRIPT_ID, "encodingRejected", True)
-    assert native_call("http", "deviceState")["screenInteractive"] is True

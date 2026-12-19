@@ -106,15 +106,15 @@ def renderer_records(
     event: str,
     widget_id: str,
 ) -> list[dict[str, object]]:
-    records = snapshot.get(AUTOMATION.KEY_SCRIPT_LOG_RECORDS)
+    records = snapshot.get(AUTOMATION.KEY_LOG_RECORDS)
     if not isinstance(records, list):
         return []
     return [
         record
         for record in records
         if isinstance(record, dict)
-        and record.get(AUTOMATION.KEY_SCRIPT_LOG_EVENT) == event
-        and record.get(AUTOMATION.KEY_SCRIPT_LOG_SCRIPT_ID) == widget_id
+        and record.get(AUTOMATION.KEY_LOG_EVENT) == event
+        and record.get(AUTOMATION.KEY_LOG_WIDGET_ID) == widget_id
     ]
 
 
@@ -127,7 +127,7 @@ def wait_for_renderer_recovery(
     deadline = time.monotonic() + PROVIDER_RENDER_TIMEOUT_SECONDS
     latest_snapshot: dict[str, object] = {}
     while time.monotonic() < deadline:
-        latest_snapshot = AUTOMATION.request(connection, AUTOMATION.TYPE_SCRIPT_LOGS)
+        latest_snapshot = AUTOMATION.request(connection, AUTOMATION.TYPE_LOGS_TAIL, maxLines=500)
         target_gone = renderer_records(
             latest_snapshot,
             HTML_RENDERER_EVENT_GONE,
@@ -152,7 +152,7 @@ def wait_for_renderer_loss(
     deadline = time.monotonic() + PROVIDER_RENDER_TIMEOUT_SECONDS
     latest_snapshot: dict[str, object] = {}
     while time.monotonic() < deadline:
-        latest_snapshot = AUTOMATION.request(connection, AUTOMATION.TYPE_SCRIPT_LOGS)
+        latest_snapshot = AUTOMATION.request(connection, AUTOMATION.TYPE_LOGS_TAIL, maxLines=500)
         target_gone = renderer_records(
             latest_snapshot,
             HTML_RENDERER_EVENT_GONE,
@@ -200,7 +200,7 @@ def test_html_renderer_recovery_recreates_only_affected_widget(
         patch_sibling_dom(websocket_control)
         wait_for_physical_text_bounds(HTML_RENDERER_SIBLING_PATCHED_TEXT)
 
-        before = AUTOMATION.request(websocket_control, AUTOMATION.TYPE_SCRIPT_LOGS)
+        before = AUTOMATION.request(websocket_control, AUTOMATION.TYPE_LOGS_TAIL, maxLines=500)
         target_gone_count = len(
             renderer_records(before, HTML_RENDERER_EVENT_GONE, HTML_RENDERER_TARGET_ID),
         )
@@ -301,7 +301,7 @@ def test_html_renderer_crash_coalesces_a_repeat_request(
             config=configured,
         )
         wait_for_physical_text_bounds(HTML_RENDERER_TARGET_TEXT)
-        before = AUTOMATION.request(websocket_control, AUTOMATION.TYPE_SCRIPT_LOGS)
+        before = AUTOMATION.request(websocket_control, AUTOMATION.TYPE_LOGS_TAIL, maxLines=500)
         target_gone_count = len(
             renderer_records(before, HTML_RENDERER_EVENT_GONE, HTML_RENDERER_TARGET_ID),
         )
@@ -369,7 +369,7 @@ def test_html_renderer_config_replacement_preserves_latest_widget(
             config=configured,
         )
         wait_for_physical_text_bounds(HTML_RENDERER_TARGET_TEXT)
-        before = AUTOMATION.request(websocket_control, AUTOMATION.TYPE_SCRIPT_LOGS)
+        before = AUTOMATION.request(websocket_control, AUTOMATION.TYPE_LOGS_TAIL, maxLines=500)
         target_gone_count = len(
             renderer_records(before, HTML_RENDERER_EVENT_GONE, HTML_RENDERER_TARGET_ID),
         )

@@ -2,20 +2,18 @@
 
 Bridges are disabled by default. The owner enables each bridge on
 the phone (Settings > Automation > Bridges); enabling suspends
-pre-existing scoped/script/rule grant holders until the owner
-reaffirms them by exact runtime holder id (rules run as
-scripts, so a rule holder is `script:<id>`; dormant grants;
+pre-existing scoped grant holders until the owner
+reaffirms them by exact runtime holder id (dormant grants;
 suspension
 checks the whole delegation lineage, including agent-card
 authors). Bridge administration (bridgesGet/
 bridgesUpdate), own-shortcut publishing and the share inbox are
-owner-only: explicit grants and script buckets are inert.
+owner-only: explicit grants are inert.
 
 ## Termux
 
 termuxRun is argv-only arbitrary code execution as the Termux
-user: explicit command.termuxRun only, no bundle; scripts need
-commandTermux. path/workdir must be absolute under allowlisted
+user: explicit command.termuxRun only, no bundle. path/workdir must be absolute under allowlisted
 roots (default Termux home/prefix); no shell form, no env map.
 Needs bridge enabled, com.termux.permission.RUN_COMMAND granted,
 and Termux allow-external-apps=true. Results are token-bound and
@@ -25,7 +23,7 @@ posture; allow-external-apps is unverifiable before a run.
 ## Tasker
 
 taskerRun runs only allowlisted task names (every actor, owner
-included): explicit command.taskerRun; scripts commandTasker.
+included): explicit command.taskerRun.
 Outcome is submitted, never delivered (Tasker completion is
 unauthenticated). Inbound: HMAC-SHA256 signed broadcasts
 (eu.psyb0t.dikciz.launcher.TASKER_EVENT) with timestamp/nonce
@@ -43,7 +41,7 @@ processText falls back to launch, reported. deepLink expands
 the owner template (bridgesUpdate muse{deepLinkTemplate})
 package-pinned to Muse; dictate hands a recognizer transcript
 to Muse; askNotification posts the Ask-Muse notification.
-Explicit command.museOpen; scripts commandMuse.
+Explicit command.museOpen.
 Agent-card openMuse actions and the Ask Muse search provider
 additionally require museOpen authority to author/execute;
 agentCards.post alone gains neither.
@@ -83,5 +81,5 @@ One explicit-component intent with typed bounded extras:
 explicit command.intentTyped only, no bundle; command.intent
 holders gain nothing. Closed flag allowlist, URI grants never
 forwarded, own-package components refused, target must be
-exported. Scripts need commandIntentTyped. Widgets
+exported. Widgets
 are denied every bridge command.

@@ -8,7 +8,7 @@ parent: "Remote control"
 
 # Replay automation events
 
-`eventJournalStatus`, `eventJournalRead` and `eventJournalConfigure` work through ordinary HTTP, WebSocket, MCP, HTML and Lua. The journal records events actually dispatched by the automation bus, including custom events and configured native sources. Reading it does not activate sensors, location or other subscriptions.
+`eventJournalStatus`, `eventJournalRead` and `eventJournalConfigure` work through ordinary HTTP, WebSocket, MCP and HTML. The journal records events actually dispatched by the automation bus, including custom events and configured native sources. Reading it does not activate sensors, location or other subscriptions.
 
 ## Read and resume
 
@@ -35,8 +35,8 @@ Status reports retained count/encoded bytes, eviction count, first/last sequence
 
 The journal rechecks current Android source access before returning retained payloads. Revoked contacts/calendar/SMS/phone/location/Bluetooth/sensor, notification-listener or Accessibility access fails the read through the shared error path. `autoRequestPermissions:true` uses the existing owner-review flow for supported requirements; grant access and explicitly retry. Retained clipboard content requires Frecency in the foreground. Health Connect step history checks current provider grants and returns `health_connect_permission_required` when missing; grant step reading through the existing automation settings screen.
 
-These are owner commands with the same authority as other direct native commands. Installing and enabling a script or widget grants its command binding that authority. Lua event-subscription policies still govern automatic delivery; a native owner command is a separate explicit read.
+These are owner commands with the same authority as other direct native commands. Installing and enabling a widget grants its command binding that authority. A native owner command is a separate explicit read.
 
-Replay observes dispatched events after sensor coalescing. For linear acceleration, the event retains the most recent reading in `values`. If an earlier pending reading had a larger three-axis magnitude, `peakValues` and `peakTimestampMilliseconds` preserve that reading and its event time. Replay cannot recover the remaining displaced samples, native callbacks that never arrived, or events from a stopped process. It provides at-least-once consumption within retained history. Named consumer acknowledgements persist separately; they never run or retry side effects. See [activity and recovery](operations.md). Keep Lua reads nonblocking while handling an event because Lua and native event dispatch share the event worker.
+Replay observes dispatched events after sensor coalescing. For linear acceleration, the event retains the most recent reading in `values`. If an earlier pending reading had a larger three-axis magnitude, `peakValues` and `peakTimestampMilliseconds` preserve that reading and its event time. Replay cannot recover the remaining displaced samples, native callbacks that never arrived, or events from a stopped process. It provides at-least-once consumption within retained history. Named consumer acknowledgements persist separately; they never run or retry side effects. See [activity and recovery](operations.md).
 
-For sources and policies, see [scripting](scripting-tutorial.md). For custom event setup, see [MCP resources](mcp-resources.md).
+For sources, see [scripting](scripting-tutorial.md). For custom event setup, see [MCP resources](mcp-resources.md).

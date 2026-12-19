@@ -68,7 +68,7 @@ def test_operations_backup_round_trip(websocket_control, protocol, tmp_path):
     else:
         assert observed_ports["code"] == ports["code"] == "file_not_found"
     document = AUTOMATION.request(websocket_control, "configGet")["config"]
-    assert not any(row["enabled"] for row in document["scripts"])
+    assert "scripts" not in document and "automation" not in document
 
 
 def test_operations_backup_legacy_chat_section_ignored(websocket_control, tmp_path):
@@ -126,7 +126,7 @@ def backup_committed_marker(identifier):
 def backup_rollback_copy(identifier):
     import shlex
     target = "files/backup-work/rollback/" + identifier
-    roots = "pages scripts widget-library themes fonts wallpapers automation config.json .bundled-starter"
+    roots = "pages widget-library themes fonts wallpapers config.json .bundled-starter"
     device_command("run-as " + DIKCIZ_DEBUG_PACKAGE + " mkdir -p " + target)
     statement = "set -o pipefail; tar -cf - -C /sdcard/Dikciz " + roots + " | run-as " + DIKCIZ_DEBUG_PACKAGE + " tar -xf - -C " + target
     device_command(statement)

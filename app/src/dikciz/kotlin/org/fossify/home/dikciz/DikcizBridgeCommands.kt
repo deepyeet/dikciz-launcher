@@ -77,7 +77,7 @@ internal object DikcizBridgeCommands {
                 "tasker{enabled,inboundEnabled,allowedTasks,rotateSecret,revokePluginMappings}, muse{enabled,deepLinkTemplate}, " +
                 "share{enabled,destinations,autoForwardTextDestinationId}, reaffirmHolders (bridge:holder ids), reset. " +
                 "Optional expectedRevision CAS from bridgesGet. Enabling bumps the dormant-grant epoch: pre-existing " +
-                "scoped/script holders are suspended until reaffirmed on the phone.",
+                "scoped holders are suspended until reaffirmed on the phone.",
             mapOf(
                 "patch" to objectField("Bridge patch document; unknown fields are rejected."),
                 "expectedRevision" to text(128),
@@ -98,8 +98,7 @@ internal object DikcizBridgeCommands {
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_TERMUX_RUN, "frecency_termux_run",
             "Run an argv-only command in Termux via the RUN_COMMAND intent. This is arbitrary code execution as the Termux " +
-                "user: explicit command.termuxRun grant only, no bundle, denied to widgets/custom apps; scripts need " +
-                "commandTermux. path must be absolute under an allowlisted root (default Termux home/prefix); no shell form, " +
+                "user: explicit command.termuxRun grant only, no bundle, denied to widgets. path must be absolute under an allowlisted root (default Termux home/prefix); no shell form, " +
                 "no environment map, workdir under allowlisted roots. Requires the bridge enabled on the phone, the " +
                 "com.termux.permission.RUN_COMMAND permission granted, and Termux allow-external-apps=true. The Google " +
                 "Play Termux build lacks the RUN_COMMAND API entirely and fails bridge_target_unavailable before any " +
@@ -124,7 +123,7 @@ internal object DikcizBridgeCommands {
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_TASKER_RUN, "frecency_tasker_run",
             "Run an allowlisted Tasker task by exact name via Tasker's external-access broadcast. Tasker tasks are arbitrary " +
-                "automation: explicit command.taskerRun grant only, no bundle; scripts need commandTasker. Only tasks on the " +
+                "automation: explicit command.taskerRun grant only, no bundle. Only tasks on the " +
                 "private allowlist run, for every actor including the owner. Variables are bounded lowercase local variables. " +
                 "Outcome is submitted, never delivered: Tasker completion broadcasts are unauthenticated and are not trusted.",
             mapOf(
@@ -151,7 +150,7 @@ internal object DikcizBridgeCommands {
                 "package-pinned to Muse only; dictate starts the system speech recognizer and hands the transcript to " +
                 "Muse; askNotification posts Frecency's Ask-Muse notification (type/dictate/open actions). Every " +
                 "unavailable surface falls back to a plain launch or reports why, never a claimed success. Requires " +
-                "the Muse bridge enabled on the phone. Explicit command.museOpen grant only; scripts need commandMuse.",
+                "the Muse bridge enabled on the phone. Explicit command.museOpen grant only.",
             mapOf(
                 "action" to enumeration(
                     "launch", "shareText", "processText",
@@ -197,8 +196,7 @@ internal object DikcizBridgeCommands {
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_SHORTCUT_LAUNCH, "frecency_shortcut_launch",
             "Launch one app shortcut via LauncherApps.startShortcut, re-checking shortcut-host permission and hidden " +
-                "authority at launch time. Explicit command.shortcutLaunch grant or apps.launch.v2; scripts need " +
-                "commandShortcuts.",
+                "authority at launch time. Explicit command.shortcutLaunch grant or apps.launch.v2.",
             mapOf(
                 "packageName" to text(255),
                 "shortcutId" to text(256),
@@ -654,8 +652,7 @@ internal object DikcizBridgeCommands {
 
     /**
      * Holders suspended by the dormant-grant epoch: scoped tokens
-     * created before enablement holding the bridge grant, and
-     * script/rule holders named in the config document. Best
+     * created before enablement holding the bridge grant. Best
      * effort enumeration for the owner's review; the handler gate
      * is authoritative per call.
      */
@@ -672,12 +669,6 @@ internal object DikcizBridgeCommands {
             DikcizBridges.BRIDGE_MUSE -> setOf("command.museOpen")
             else -> setOf("command.shareSend")
         }
-        val buckets = when (bridge) {
-            DikcizBridges.BRIDGE_TERMUX -> setOf("commandTermux")
-            DikcizBridges.BRIDGE_TASKER -> setOf("commandTasker")
-            DikcizBridges.BRIDGE_MUSE -> setOf("commandMuse")
-            else -> setOf("commandShare")
-        }
         val suspended = sortedSetOf<String>()
         DikcizRemoteAccessAuth.holdersOf(context, grants).forEach { holder ->
             val id = "token:" + holder.id
@@ -687,58 +678,7 @@ internal object DikcizBridgeCommands {
                 suspended += id
             }
         }
-        // B5: enumerate exact script/rule holders from the
-        // parsed configuration (automation script -> policy
-        // actions), so the phone reaffirm path names real holder
-        // ids instead of an advisory wildcard. Rules compile to
-        // scripts and run as script:<id>, so enumeration names
-        // that runtime id for rule holders too.
-        runCatching {
-            val configuration = HomeConfigStore(context).loadOrCreate()
-            for (automationScript in configuration.automation.scripts) {
-                if (!automationScript.enabled) continue
-                val script = configuration.scripts.firstOrNull {
-                    it.id == automationScript.scriptID
-                } ?: continue
-                if (!script.enabled) continue
-                val policy = configuration.automation
-                    .policy(automationScript.policyID) ?: continue
-                if (!policy.enabled) continue
-                val grants = policy.actions
-                    .map { it.persistedValue }.toSet()
-                val holder = enumeratedHolder(
-                    script.id, grants, buckets,
-                ) ?: continue
-                // Legacy rule:<id> reaffirmations (0.46.1
-                // spelling) name the same unit; do not list it
-                // as suspended again.
-                val legacy = "rule:" + holder.removePrefix("script:")
-                if (holder !in bridgeState.reaffirmedHolders &&
-                    legacy !in bridgeState.reaffirmedHolders
-                ) {
-                    suspended += holder
-                }
-            }
-        }
         return suspended.toList()
-    }
-
-    /**
-     * Exact holder id for one automation script/rule whose policy
-     * carries a bridge bucket, or null. Rules compile to scripts
-     * and execute under a script actor, so the runtime holder id
-     * is script:<id> even for a rule; enumerating rule:<id>
-     * would name a holder reaffirmation can never match. Pure
-     * for unit tests.
-     */
-    internal fun enumeratedHolder(
-        scriptId: String,
-        grants: Set<String>,
-        buckets: Set<String>,
-    ): String? = if (buckets.none { it in grants }) {
-        null
-    } else {
-        "script:$scriptId"
     }
 
     private fun bridgesGet(context: Context): JSONObject {

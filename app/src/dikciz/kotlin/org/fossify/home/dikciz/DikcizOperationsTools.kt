@@ -38,7 +38,7 @@ internal class DikcizOperationsTools(
 
     fun renderHistory(result: JSONObject, older: () -> Unit, newer: () -> Unit) {
         status.text = "${result.getInt("total")} records. Seven days, up to ${result.getInt("maximumRecords")}."
-        content.addView(label("Tap an event to see its handlers and commands. Event payloads have separate retention limits."))
+        content.addView(label("Tap an event to see its widget deliveries and commands. Event payloads have separate retention limits."))
         val rows = result.getJSONArray("items")
         if (rows.length() == 0) content.addView(label("No records match. Choose another filter or return to newer records."))
         for (index in 0 until rows.length()) {
@@ -78,31 +78,11 @@ internal class DikcizOperationsTools(
                         DikcizDialogs.builder(activity).setTitle("Retained event").setMessage(it.toString(2)).setNegativeButton("Close", null).show().also(modal)
                     }
                 }
-                builder.setPositiveButton("Simulate") { _, _ -> chooseTarget(row.getString("id")) }
             }
             builder.show().also { showing = it; modal(it) }
         }
     }
 
-    private fun chooseTarget(recordId: String) {
-        task({
-            val config = HomeConfigStore(activity).loadOrCreate()
-            val targets = JSONArray(config.scripts.map { JSONObject().put("scriptId", it.id).put("title", it.title) })
-            JSONObject().put("items", targets)
-        }) { result ->
-            val targets = result.getJSONArray("items")
-            if (targets.length() == 0) { status.text = "No scripts to simulate."; return@task }
-            DikcizDialogs.builder(activity).setTitle("Simulate current handler")
-                .setItems((0 until targets.length()).map { targets.getJSONObject(it).getString("title") }.toTypedArray()) { _, selected ->
-                    val target = targets.getJSONObject(selected)
-                    val request = JSONObject().put("recordId", recordId)
-                    listOf("scriptId").filter(target::has).forEach { request.put(it, target.getString(it)) }
-                    task({ command(DikcizAutomationDebugger.TYPE_SIMULATE, request) }) {
-                        DikcizDialogs.builder(activity).setTitle("Simulation only").setMessage(it.toString(2)).setNegativeButton("Close", null).show().also(modal)
-                    }
-                }.setNegativeButton("Cancel", null).show().also(modal)
-        }
-    }
 
     private companion object { const val TRACE_PAGE_SIZE = 50 }
 

@@ -256,7 +256,6 @@ private fun HomeWidget.withoutStyleOverride(): HomeWidget {
         is AppHomeWidget -> copy(style = null)
         is AppGroupHomeWidget -> copy(style = null)
         is ProviderHomeWidget -> copy(style = null)
-        is ScriptDashboardHomeWidget -> copy(style = null)
         is SuggestionsHomeWidget -> copy(style = null)
         is CategoriesHomeWidget -> copy(style = null)
     }

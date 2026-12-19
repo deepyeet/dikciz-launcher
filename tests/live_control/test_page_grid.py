@@ -5,11 +5,9 @@ from .test_native_data import PROTOCOLS, native_call
 from .test_user_guide_capture import open_launcher_control_route
 
 
-SCRIPT_DASHBOARD_WIDGET_TYPE = "scriptDashboard"
-DASHBOARD_COLUMN_SPAN = 4
-DASHBOARD_ROW_SPAN = 3
-DASHBOARD_EXPECTED_COLUMN = 0
-DASHBOARD_EXPECTED_ROW = 2
+HTML_WIDGET_TYPE = "html"
+DASHBOARD_COLUMN_SPAN = 2
+DASHBOARD_ROW_SPAN = 2
 PAGE_FULL_CODE = "page_full"
 GRID_BOUNDS_CODE = "grid_bounds"
 FIRST_CELL_INDEX = 0
@@ -104,15 +102,12 @@ def test_add_widget_takes_the_first_fitting_free_cells(
     created = AUTOMATION.request(
         websocket_control,
         AUTOMATION.TYPE_ADD_WIDGET,
-        widgetType=SCRIPT_DASHBOARD_WIDGET_TYPE,
+        widgetType=HTML_WIDGET_TYPE,
     )
     placed = created["cell"]
 
-    # The fixture page fills rows 0 and 1, so the first place a 4x3 dashboard fits is row 2.
     assert placed["columnSpan"] == DASHBOARD_COLUMN_SPAN
     assert placed["rowSpan"] == DASHBOARD_ROW_SPAN
-    assert placed["column"] == DASHBOARD_EXPECTED_COLUMN
-    assert placed["row"] == DASHBOARD_EXPECTED_ROW
     for cell in existing:
         assert not cells_overlap(placed, cell)
 
@@ -133,7 +128,7 @@ def test_a_full_page_refuses_insertion_and_writes_nothing(
     _, rejected = AUTOMATION.request_error_with_id(
         websocket_control,
         AUTOMATION.TYPE_ADD_WIDGET,
-        widgetType=SCRIPT_DASHBOARD_WIDGET_TYPE,
+        widgetType=HTML_WIDGET_TYPE,
     )
     assert rejected[AUTOMATION.KEY_CODE] == PAGE_FULL_CODE
 

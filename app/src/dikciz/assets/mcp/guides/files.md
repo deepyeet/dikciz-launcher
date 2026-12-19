@@ -4,7 +4,7 @@ Use `fileList`, `fileRead`, `fileWrite` and `fileMkdir` through their discovered
 
 `fileList` uses `offset`, `limit` and `hasMore`; default 100 entries, maximum 500. Continue by the number returned. Directory mutation can change enumeration order.
 
-`fileRead` returns base64 bytes, `nextOffset` and `eof`. Default chunk is 64 KiB, maximum 256 KiB. Continue at the acknowledged next offset. File downloads return actual bytes, without the script-log viewer's redaction.
+`fileRead` returns base64 bytes, `nextOffset` and `eof`. Default chunk is 64 KiB, maximum 256 KiB. Continue at the acknowledged next offset. File downloads return actual bytes.
 
 `fileWrite` takes `path`, `dataBase64`, optional `offset` and `overwrite`. Start at zero. Existing files are refused unless overwrite is explicitly intended. Later chunks must use the acknowledged `nextOffset`, equal to the current file size. Each decoded chunk is at most 256 KiB. Create parents first with `fileMkdir` and `parents: true`.
 

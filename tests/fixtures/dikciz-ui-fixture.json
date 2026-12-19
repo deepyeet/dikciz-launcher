@@ -34,7 +34,10 @@
         {
           "id": "home",
           "title": "Home",
-          "position": { "column": 0, "row": 0 },
+          "position": {
+            "column": 0,
+            "row": 0
+          },
           "widgets": [
             {
               "id": "welcome",
@@ -57,7 +60,9 @@
               "html": "<label class=\"fixture-card\"><span>Focus mode</span><input id=\"focus-mode\" type=\"checkbox\"></label>",
               "css": ".fixture-card{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;min-height:100%;padding:16px;border:1px solid #53667e;border-radius:18px;background:#172232;color:#edf3fb;font:600 16px system-ui,sans-serif}.fixture-card input{width:22px;height:22px;accent-color:#8cc7ff}",
               "javascript": "(() => { const input = document.getElementById('focus-mode'); const render = state => { input.checked = Boolean(state.checked); }; input.addEventListener('change', () => selfWidget.patch({state: {...selfWidget.state, checked: input.checked}})); window.addEventListener('dikciz-state', event => render(event.detail || {})); window.addEventListener('dikciz-ready', () => render(selfWidget.state)); })();",
-              "state": { "checked": false },
+              "state": {
+                "checked": false
+              },
               "enabled": true,
               "cell": {
                 "column": 2,
@@ -86,7 +91,10 @@
         {
           "id": "notes",
           "title": "Notes",
-          "position": { "column": 1, "row": 0 },
+          "position": {
+            "column": 1,
+            "row": 0
+          },
           "widgets": [
             {
               "id": "notes-intro",
@@ -107,7 +115,10 @@
         {
           "id": "activity",
           "title": "Activity",
-          "position": { "column": 0, "row": 1 },
+          "position": {
+            "column": 0,
+            "row": 1
+          },
           "widgets": [
             {
               "id": "activity-intro",
@@ -127,11 +138,5 @@
         }
       ]
     }
-  },
-  "automation": {
-    "apiVersion": 1,
-    "policies": [],
-    "scripts": []
-  },
-  "scripts": []
+  }
 }

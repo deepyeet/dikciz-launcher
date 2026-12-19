@@ -2,7 +2,8 @@
 
 The assistant instruction library (skills/agents/rules) and its
 assistantLibrary* tools were removed in 0.96.0; the debugger now
-lives under Settings > Diagnostics.
+lives under Settings > Diagnostics. The Scripts runtime and its
+automationSimulate tool were removed in 0.97.0; history stays.
 """
 
 import concurrent.futures
@@ -47,11 +48,8 @@ def test_automation_workbench_history_pages_and_validation(websocket_control):
     assert native_call("http", "automationHistory", {"name": "' OR 1=1 --"})["items"] == []
     for fields in ({"limit": 0}, {"limit": 201}, {"offset": -1}, {"offset": None}):
         native_call("http", "automationHistory", fields, error="validation_failed")
-    valid = {"source": "function onEvent(event){return {actions:[]};}", "event": {"type": "fixture.sample", "payload": {}}}
-    for update in ({"appId": "missing"}, {"event": None}, {"event": {"type": 4}}, {"replies": [{"type": "deviceInfo"}]}, {"language": "python"}):
-        native_call("http", "automationSimulate", {**valid, **update}, error="validation_failed")
-    result = native_call("http", "automationSimulate", {**valid, "source": "function onEvent(event){ throw new Error('fixture'); }"})
-    assert result["outcome"] == "failed" and result["commands"] == []
+    # automationSimulate was removed with the Scripts runtime in 0.97.0;
+    # history and history-event remain the debugger surface.
 
 def test_automation_workbench_rendered_debugger(websocket_control):
     open_debugger(websocket_control)

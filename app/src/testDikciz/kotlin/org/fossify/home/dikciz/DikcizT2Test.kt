@@ -18,6 +18,11 @@ class DikcizT2Test {
         DikcizPolicy.installForTest(DikcizPolicy.emptyDocument())
     }
 
+    private fun token(id: String, vararg permissions: String) =
+        DikcizActor.token(
+            DikcizRemoteAccess(id, id, permissions.toSet()) { true },
+        )
+
     private fun expectInvalid(block: () -> Unit) {
         try {
             block()
@@ -183,10 +188,8 @@ class DikcizT2Test {
     }
 
     @Test
-    fun scriptGrantsDoNotWidenIntoT2() {
-        val legacy = DikcizActor.script(
-            "legacy", setOf("commandLauncher", "commandWrapper"),
-        )
+    fun legacyBundlesDoNotWidenIntoT2() {
+        val legacy = token("legacy", "launcher.edit.v2", "ui.control")
         assertFalse(
             DikcizActorPipeline.allowsCommand(
                 legacy, "verifiedAction", JSONObject(),
@@ -202,9 +205,7 @@ class DikcizT2Test {
                 legacy, "agentCardPost", JSONObject(),
             ),
         )
-        val granted = DikcizActor.script(
-            "cards", setOf("commandAgentCards"),
-        )
+        val granted = token("cards", "agentCards.post")
         assertTrue(
             DikcizActorPipeline.allowsCommand(
                 granted, "agentCardPost", JSONObject(),

@@ -39,7 +39,7 @@ Archive format 2 originally included apps and assistant files; both sections are
 | backupPreview | Decrypt and validate path with passphrase. Returns previewId, sha256 and counts. |
 | backupRestore | Replace data using previewId, its exact sha256 and confirm=true. activateAutomation defaults false. The previous configuration document is kept in the undo journal (partial scope: themes, fonts, wallpapers, widget-library files and custom-app runtime are not in the undo pre-image); the owner may pass allowWithoutUndo when the pre-image exceeds the journal cap. |
 
-These operations use the shared HTTP, WebSocket, MCP, HTML and Lua command target. Remote clients need owner access or explicit backup operation grants from the [permission reference](token-permissions.md). A backup grant can expose private data, and restore can replace executable configuration. Create, preview and restore are hidden and blocked in read-only assistant mode because they write files or staging data. Listing is read-only. Inspect the installed schemas for exact bounds.
+These operations use the shared HTTP, WebSocket, MCP and HTML command target. Remote clients need owner access or explicit backup operation grants from the [permission reference](token-permissions.md). A backup grant can expose private data, and restore can replace executable configuration. Create, preview and restore are hidden and blocked in read-only assistant mode because they write files or staging data. Listing is read-only. Inspect the installed schemas for exact bounds.
 
 The archive format uses AES-256-GCM with a fresh 16-byte salt and 12-byte nonce, and PBKDF2-HMAC-SHA256 with 600,000 iterations. The passphrase is never saved. Losing it makes the archive unrecoverable.
 

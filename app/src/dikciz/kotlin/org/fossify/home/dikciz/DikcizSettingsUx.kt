@@ -595,7 +595,7 @@ internal object DikcizBridgeUx {
             },
             whereAppears =
                 "Nowhere visible — it is a command surface for " +
-                    "Muse/scripts, not a home-screen feature. " +
+                    "Muse, not a home-screen feature. " +
                     "Allowed roots: " +
                     input.termuxRoots.joinToString(", ")
                         .ifEmpty { "(none)" } + ".",

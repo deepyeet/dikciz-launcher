@@ -73,7 +73,7 @@ class DikcizSettingsDiagnosticsTest {
             .put("decision", "approve")
         assertFalse(allows(jobOfOwnerUi, "policyConfirm", confirm))
         assertFalse(allows(ownerToken, "policyConfirm", confirm))
-        // Admin rows still pass for owner token, not scoped/script.
+        // Admin rows still pass for owner token, not scoped/widget.
         val admin = patch("notificationPolicy" to JSONObject().put("defaultMode", "important"))
         assertTrue(allows(ownerToken, "privilegedUpdate", admin))
         assertFalse(
@@ -84,7 +84,7 @@ class DikcizSettingsDiagnosticsTest {
         )
         assertFalse(
             allows(
-                DikcizActor.script("s", setOf("commandPrivilegedAdmin")),
+                DikcizActor.htmlWidget("w"),
                 "privilegedUpdate", admin,
             ),
         )
@@ -99,8 +99,6 @@ class DikcizSettingsDiagnosticsTest {
             "controlPortsSet" to JSONObject()
                 .put("websocketPort", 19001).put("mcpPort", 19002),
             "tsnetSet" to JSONObject().put("enabled", false),
-            "scriptAuthorityManage" to JSONObject()
-                .put("action", "policyDelete").put("id", "p1"),
         )) {
             assertTrue("$type owner token", allows(ownerToken, type, request))
             assertFalse(
@@ -108,26 +106,10 @@ class DikcizSettingsDiagnosticsTest {
                 allows(scoped("command.$type"), type, request),
             )
             assertFalse(
-                "$type script",
-                allows(
-                    DikcizActor.script("s", setOf("commandSettingsAdmin")),
-                    type, request,
-                ),
-            )
-            assertFalse(
                 "$type widget",
                 allows(DikcizActor.htmlWidget("w"), type, request),
             )
         }
-        // scriptManage is delegable explicit only, no bundle.
-        val manage = JSONObject().put("action", "enable")
-            .put("id", "s1").put("enabled", true)
-        assertTrue(allows(scoped("command.scriptManage"), "scriptManage", manage))
-        assertFalse(
-            allows(
-                scoped("launcher.edit.v6"), "scriptManage", manage,
-            ),
-        )
     }
 
     @Test
@@ -455,8 +437,7 @@ class DikcizSettingsDiagnosticsTest {
         // needs Android): no bare To(::page) anywhere, the
         // Settings root takes a SettingsBack (Keep variant), the
         // import confirmation does not double-push the manager,
-        // script delete pops before dismissing the editor, and a
-        // null bundle actor denies.
+        // A null bundle actor denies.
         val relative = "src/dikciz/kotlin/org/fossify/home/dikciz/" +
             "DikcizHomeActivity.kt"
         var dir: File? = File(System.getProperty("user.dir"))
@@ -476,19 +457,6 @@ class DikcizSettingsDiagnosticsTest {
                 "fun showSettingsDialog(" +
                     "settingsBack: SettingsBack = SettingsBack.Clear)",
             ),
-        )
-        val confirmation = text.substring(
-            text.indexOf("private fun showLuaScriptImportConfirmation"),
-            text.indexOf("private fun installLuaScriptArchive"),
-        )
-        assertTrue(confirmation.contains("settingsBack = SettingsBack.Keep"))
-        val delete = text.substring(
-            text.indexOf("private fun showLuaScriptDeleteConfirmation"),
-            text.indexOf("private fun themeSelectionDescription"),
-        )
-        assertTrue(
-            delete.indexOf("popSettingsBack()") in
-                0 until delete.indexOf("editorDialog.dismiss()"),
         )
         assertTrue(text.contains("actor != null &&"))
         assertFalse(text.contains("actor == null ||"))

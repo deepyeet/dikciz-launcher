@@ -26,7 +26,7 @@ internal class DikcizBackupSettings(
         val form = column()
         val views = linkedMapOf<String, View>()
         form.addView(TextView(context).apply {
-            text = "Encrypted backups include your home, widget files and scripts. Keep the passphrase safe. Remote credentials and control ports stay on this device."
+            text = "Encrypted backups include your home and widget files. Keep the passphrase safe. Remote credentials and control ports stay on this device."
         })
         val password = EditText(context).apply {
             hint = "Backup passphrase, at least 12 characters"; contentDescription = hint
@@ -111,7 +111,7 @@ internal class DikcizBackupSettings(
                 "Control listener addresses and remote credentials stay unchanged. Restored pending app timers always require review and explicit rearming."
         }
         form.addView(summary)
-        val activate = CheckBox(context).apply { text = "Activate restored scripts and apps"; isChecked = false }
+        val activate = CheckBox(context).apply { text = "Activate restored widgets"; isChecked = false }
         form.addView(activate)
         val status = TextView(context).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         form.addView(status)

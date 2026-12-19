@@ -272,7 +272,7 @@ def test_widget_manage_patch_delete_and_library(websocket_control, protocol):
 def test_launcher_and_provider_catalogues(websocket_control, protocol):
     catalogue = native_call(protocol, "launcherCatalogue")
     assert isinstance(catalogue["widgetPackages"], list)
-    assert catalogue["widgetTypes"] == ["html", "appGroup", "scriptDashboard"]
+    assert catalogue["widgetTypes"] == ["html", "appGroup", "suggestions", "categories"]
     assert isinstance(catalogue["themes"], list)
     assert catalogue["themeState"] in ("clean", "modified", "missing")
     assert isinstance(catalogue["fonts"]["bundled"], list)
