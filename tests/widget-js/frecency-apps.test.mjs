@@ -444,11 +444,12 @@ async function tallWidget(items) {
         "clearing the search restores the full grouping");
 }
 
-// Radial group-filter helpers. The pad rect is 716x480 and
-// the hold point is the Aa button centre (670,34), so the
-// semicircle centre clamps to (566,120) in pad coordinates;
-// client coordinates equal pad coordinates here (left/top 0).
-const CENTRE = {x: 566, y: 120};
+// Sector-list helpers. The pad rect is 716x480 and the
+// hold point is the Filter button centre (670,34) top-
+// right; swipe direction from there maps onto left-side
+// list rows (west=first, south=middle, south-east=last).
+// Client coordinates equal pad coordinates (left/top 0).
+const CENTRE = {x: 670, y: 34};
 function direction(degrees, radius = 118) {
     const radians = degrees * Math.PI / 180;
     return {
@@ -457,9 +458,8 @@ function direction(degrees, radius = 118) {
     };
 }
 // ITEMS categories: Media, Productivity, Travel — every
-// category earns a sector (0.83.0), alphabetical west to
-// east: Media (Camera) 150deg, Productivity (Gmail) 90deg,
-// Travel (Google Maps) 30deg.
+// category earns a row, alphabetical top to bottom; fan
+// angles 150/90/30deg land on rows 0/1/2 of three.
 const SECTOR = {Media: 150, Prod: 90, Travel: 30};
 function pointer(w, type, x, y) {
     w.byId.gesture.dispatch(type, {
@@ -587,14 +587,29 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
         "one compact chip per category, alphabetical");
     assert.equal(chips[0].children.length, 2,
         "chip is icon + category name only");
-    // Security is the 8th of 12 sectors: centre angle
-    // 180 - 7.5 * 15 = 67.5 degrees.
-    moveTo(w, direction(67.5));
+    // Rows stack down the left side, clear of the thumb,
+    // evenly spaced, no overlap, labels untruncated rows.
+    const tops = chips.map(c => parseFloat(c.style.top));
+    assert.ok(chips.every(c => c.style.left === "70px"),
+        "sector rows on the left side");
+    assert.ok(tops.every((t, i) => i === 0 || t - tops[i - 1] >= 34),
+        "rows do not overlap");
+    // Representative icons: batch cache holds WebP data
+    // URIs; chips must not re-prefix them as PNG base64
+    // (that rendered broken images in 0.89).
+    await flush();
+    const chipIcon = chips[0].children[0];
+    assert.equal(chipIcon.tagName, "img", "representative icon loaded");
+    assert.match(chipIcon.src, /^data:image\/webp;base64,/,
+        "chip icon src is the cached WebP URI, not double-prefixed");
+    // Security is row 8 of 12: fan angle for its centre is
+    // 185 - 150 * 7.5 / 12 = 91.25 degrees (due south).
+    moveTo(w, direction(91.25));
     assert.ok(labels(w).includes("1Password"),
         "1Password reachable via the Security sector");
     assert.ok(labels(w).includes("Security App"),
         "category members included");
-    up(w, direction(67.5));
+    up(w, direction(91.25));
     assert.match(w.byId.clear.textContent, /^Security App/,
         "chip names the representative");
 }

@@ -151,6 +151,10 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // 0.90.0: sector list down the left side (swipe
+            // direction maps rows), representative icon fix.
+            // Fields unchanged.
+            "1c21166cbee658d4f183d3a0ff7f0a64b5fdb204160ab24da6226dffb6c01d7d",
             // 0.88.0: search blurs when the widget hides
             // (page switch), so returning does not restore
             // focus and pop the keyboard. Fields unchanged.

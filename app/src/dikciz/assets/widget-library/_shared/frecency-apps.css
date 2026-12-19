@@ -23,16 +23,16 @@
 .status{flex:0 0 auto}
 .letter-pad{position:absolute;inset:0;z-index:5;touch-action:none;user-select:none;-webkit-user-select:none;background:rgba(13,20,33,.45)}
 .letter-pad[hidden]{display:none}
-.gesture-query{position:absolute;top:52px;left:0;right:0;text-align:center;font-size:17px;font-weight:650;letter-spacing:.06em;color:var(--accent);text-shadow:0 1px 6px rgba(0,0,0,.8)}
-.gesture-help{position:absolute;left:16px;right:16px;bottom:10px;text-align:center;color:var(--muted);font-size:11.5px;line-height:1.4;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+.gesture-query{position:absolute;top:52px;left:140px;right:8px;text-align:center;font-size:14px;font-weight:650;letter-spacing:.02em;color:var(--accent);text-shadow:0 1px 6px rgba(0,0,0,.8)}
+.gesture-help{position:absolute;left:140px;right:12px;bottom:10px;text-align:center;color:var(--muted);font-size:11.5px;line-height:1.4;text-shadow:0 1px 6px rgba(0,0,0,.8)}
 .letters{position:absolute;inset:0}
-/* Compact sector chip: representative icon over the
-   category name, ~56px wide. The old horizontal
-   name+detail pill overlapped its neighbours on the arc. */
-.group-chip{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;width:56px;padding:5px 2px 4px;border-radius:14px;background:rgba(20,30,48,.94);border:1px solid rgba(255,255,255,.16);color:var(--ink)}
-.chip-icon{display:flex;align-items:center;justify-content:center;width:30px;height:30px;flex:0 0 30px;border-radius:9px;background:rgba(255,255,255,.14);font-size:15px;font-weight:700}
-.chip-icon-img{width:30px;height:30px;flex:0 0 30px;border-radius:9px}
-.chip-name{max-width:54px;font-size:10px;font-weight:650;line-height:1.1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Sector list row (0.90.0): representative icon + full
+   category name, stacked down the left side clear of the
+   thumb. Swipe direction maps onto rows top to bottom. */
+.group-chip{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:row;align-items:center;gap:8px;width:124px;padding:4px 10px 4px 6px;border-radius:14px;background:rgba(20,30,48,.94);border:1px solid rgba(255,255,255,.16);color:var(--ink)}
+.chip-icon{display:flex;align-items:center;justify-content:center;width:26px;height:26px;flex:0 0 26px;border-radius:9px;background:rgba(255,255,255,.14);font-size:14px;font-weight:700}
+.chip-icon-img{width:26px;height:26px;flex:0 0 26px;border-radius:9px;object-fit:contain}
+.chip-name{flex:1;min-width:0;font-size:11.5px;font-weight:650;line-height:1.1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .group-chip.selected{background:var(--accent);color:#0b1220;border-color:var(--accent)}
 .radial-centre{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;background:rgba(20,30,48,.92);border:2px solid rgba(255,255,255,.35)}
 .radial-centre.selected{border-color:var(--accent);background:var(--accent)}

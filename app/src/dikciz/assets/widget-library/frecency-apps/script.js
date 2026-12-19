@@ -226,6 +226,16 @@
             (detail ? "(" + detail + ") " : "") +
             "Tap Try again.";
     }
+    // Icon cache values are either a full data URI (batch
+    // WebP fetch, 0.85.0) or raw PNG base64 (single-icon
+    // fallback). Every consumer must go through here: the
+    // radial chips prefixed cached WebP URIs with
+    // "data:image/png;base64," and rendered broken images.
+    function iconSrc(encoded) {
+        return encoded.startsWith("data:")
+            ? encoded
+            : "data:image/png;base64," + encoded;
+    }
     // One app tile; icon swap/cache mechanics unchanged
     // from 0.74 (see comments inside).
     function tile(item, icon, showLabels, clusterCategory) {
@@ -277,9 +287,7 @@
                 image.addEventListener("error", () => {
                     if (image.parentNode) image.replaceWith(initial);
                 });
-                image.src = pngBase64.startsWith("data:")
-                    ? pngBase64
-                    : "data:image/png;base64," + pngBase64;
+                image.src = iconSrc(pngBase64);
                 // Replace even while detached (0.73 bug).
                 if (initial.parentNode) initial.replaceWith(image);
             };
@@ -404,19 +412,25 @@
         declareScrollRegion(grid, false);
     }
     const iconQueue = [];
-    const iconQueued = new Set();
+    const iconWaiters = new Map();
     const iconFailedAt = new Map();
     let iconBatchInFlight = false;
     function queueIcon(component, showIcon, icon) {
-        // Dedupe queued/in-flight jobs: re-renders during the
-        // initial fill must not re-queue the whole pool
-        // behind stale duplicates. Failures back off for
-        // five minutes instead of retrying every render.
-        if (iconQueued.has(component)) return;
+        // Dedupe queued/in-flight jobs, but fan the result
+        // out to every waiter: a tile and a sector-list row
+        // for the same app both need the icon, and dropping
+        // the second callback left rows on letter tiles.
+        // Failures back off for five minutes.
+        if (iconCache.has(component)) {
+            showIcon(iconCache.get(component));
+            return;
+        }
+        const waiters = iconWaiters.get(component);
+        if (waiters) { waiters.push(showIcon); return; }
         const failedAt = iconFailedAt.get(component) || 0;
         if (Date.now() - failedAt < 300000) return;
-        iconQueued.add(component);
-        iconQueue.push({component, showIcon, icon});
+        iconWaiters.set(component, [showIcon]);
+        iconQueue.push({component, icon});
         pumpIcons();
     }
     // One bridge round trip per batch of up to 24 icons
@@ -430,8 +444,10 @@
         while (iconQueue.length && jobs.length < 24) {
             const job = iconQueue.shift();
             if (iconCache.has(job.component)) {
-                job.showIcon(iconCache.get(job.component));
-                iconQueued.delete(job.component);
+                for (const show of iconWaiters.get(job.component) || []) {
+                    show(iconCache.get(job.component));
+                }
+                iconWaiters.delete(job.component);
                 continue;
             }
             jobs.push(job);
@@ -443,7 +459,7 @@
         const finish = () => {
             iconBatchInFlight = false;
             for (const job of jobs) {
-                iconQueued.delete(job.component);
+                iconWaiters.delete(job.component);
             }
             pumpIcons();
         };
@@ -461,7 +477,9 @@
                         ";base64," + encoded;
                     iconCache.set(job.component, uri);
                     iconFailedAt.delete(job.component);
-                    job.showIcon(uri);
+                    for (const show of iconWaiters.get(job.component) || []) {
+                        show(uri);
+                    }
                 } else {
                     iconFailedAt.set(job.component, Date.now());
                 }
@@ -478,7 +496,10 @@
                     if (typeof png === "string" && png) {
                         iconCache.set(job.component, png);
                         iconFailedAt.delete(job.component);
-                        job.showIcon(png);
+                        for (const show of
+                            iconWaiters.get(job.component) || []) {
+                            show(png);
+                        }
                     } else {
                         iconFailedAt.set(
                             job.component, Date.now());
@@ -505,9 +526,8 @@
         groupFilter = null;
         applyQuery("");
     });
-    // Radial semantic pre-filter: hold Filter and a
-    // semicircle opens around the hold point, opening
-    // downward because the button sits in the top corner.
+    // Semantic pre-filter: hold Filter and the sector
+    // list opens down the left side, clear of the thumb.
     // Sectors are semantic neighborhoods anchored by a
     // representative app (its icon): EVERY category in
     // the pool earns a direction, alphabetical by category
@@ -523,7 +543,7 @@
     // every app in the pool is reachable by some swipe.
     // Swiping toward a representative pre-filters the
     // whole pool to its category set or its starting
-    // letter; the grid behind the arc live-narrows to
+    // letter; the grid behind the list live-narrows to
     // that set's frecency top-N, categorized, denser
     // than the unfiltered page. Sweeping re-narrows,
     // centre clears, release keeps the filter (search-row
@@ -595,9 +615,8 @@
         }
         return sectors;
     }
-    // Sector geometry, screen angles (atan2, y down): the
-    // semicircle runs west (180) through south (90) to east
-    // (0), split into equal sectors.
+    // Sector geometry: swipe direction from the hold
+    // point maps onto left-side list rows (see below).
     const SELECT_RADIUS = 42;
     const CENTRE_RADIUS = 30;
     let groupChips = [];
@@ -614,12 +633,9 @@
             iconBox.className = "chip-icon";
             iconBox.textContent =
                 initialOf(group.representative.label) || "?";
-            // Compact chip (0.83.0): representative icon +
-            // category name only. The old name+detail pill
-            // was ~118px wide on a ~55px arc spacing, so
-            // neighbouring sectors overlapped into mush;
-            // representative/count detail moves to the
-            // gesture-query line above the arc.
+            // List row: representative icon + full category
+            // name; representative/count detail is on the
+            // gesture-query line.
             const name = document.createElement("span");
             name.className = "chip-name";
             name.textContent = group.category;
@@ -628,14 +644,17 @@
             chip.append(iconBox, name);
             const component = group.representative.component;
             if (component) {
-                const showIcon = pngBase64 => {
-                    if (typeof pngBase64 !== "string" || !pngBase64) return;
+                const showIcon = encoded => {
+                    if (typeof encoded !== "string" || !encoded) return;
                     const image = document.createElement("img");
                     image.alt = "";
-                    image.width = image.height = 30;
-                    image.src = "data:image/png;base64," + pngBase64;
-                    if (iconBox.parentNode) iconBox.replaceWith(image);
+                    image.width = image.height = 28;
                     image.className = "chip-icon-img";
+                    image.addEventListener("error", () => {
+                        if (image.parentNode) image.replaceWith(iconBox);
+                    });
+                    image.src = iconSrc(encoded);
+                    if (iconBox.parentNode) iconBox.replaceWith(image);
                 };
                 if (iconCache.has(component)) {
                     showIcon(iconCache.get(component));
@@ -682,31 +701,33 @@
         hostCommand("gestureRegion", region)
             .catch(() => { declaredGestureRegion = ""; });
     }
-    // Centre of the semicircle: the hold point, shifted
-    // inward so the arc fits the card (the button is in the corner,
-    // so an unshifted arc would clip east and north).
+    // Sector list geometry (0.90.0): sectors render as a
+    // vertical list down the LEFT side of the card, clear
+    // of the thumb, which holds Filter top-right and moves
+    // mostly vertically below it. The old arc put chips
+    // under the thumb, clipped east at phone width, and
+    // piled twelve chips into each other. Swipe direction
+    // from the hold point maps onto list rows top to
+    // bottom: west (left) is the first row, south (down)
+    // the middle rows, south-east (down-right) the last.
+    // The usable fan is 185..35 degrees; north selects
+    // nothing, centre clears.
+    const FAN_WEST = 185;
+    const FAN_EAST = 35;
     function computeRadialCentre(clientX, clientY) {
         const pad = letterPad.getBoundingClientRect();
-        const clamp = (value, low, high) =>
-            Math.max(low, Math.min(high, value));
-        return {
-            x: clamp(clientX - pad.left, 150, Math.max(150, pad.width - 150)),
-            y: clamp(clientY - pad.top, 110, Math.max(110, pad.height - 190)),
-            pad,
-        };
+        return {x: clientX - pad.left, y: clientY - pad.top, pad};
     }
     function layoutRadial() {
-        // Staggered rings (0.83.0): with up to twelve
-        // sectors the arc spacing at one radius is ~30px,
-        // narrower than any readable chip. Alternating
-        // inner/outer radii doubles same-ring spacing.
+        const pad = radialCentre.pad;
+        const top = Math.min(96, Math.max(64, pad.height * 0.14));
+        const bottom = Math.max(top, pad.height - 36);
+        const step = groups.length > 1
+            ? Math.min(46, (bottom - top) / (groups.length - 1))
+            : 0;
         groupChips.forEach((chip, index) => {
-            const radius = groups.length > 7
-                ? (index % 2 ? 152 : 96) : 118;
-            const degrees = 180 - (index + 0.5) * (180 / Math.max(1, groups.length));
-            const radians = degrees * Math.PI / 180;
-            chip.style.left = (radialCentre.x + radius * Math.cos(radians)) + "px";
-            chip.style.top = (radialCentre.y + radius * Math.sin(radians)) + "px";
+            chip.style.left = "70px";
+            chip.style.top = (top + index * step) + "px";
             chip.classList.toggle("selected", groups[index] === selectedGroup);
         });
         centreDot.style.left = radialCentre.x + "px";
@@ -715,20 +736,20 @@
         gestureQuery.textContent = selectedGroup
             ? "Like " + selectedGroup.label + " (" + selectedGroup.detail +
                 ", " + selectedGroup.count + " apps)"
-            : "Swipe toward an app like the one you want";
+            : "Swipe left, down, or down-right";
     }
-    // Direction -> group, or null inside the centre / above
-    // the semicircle. Pure geometry, pinned by the harness.
+    // Direction -> list row, or null inside the centre /
+    // north of the fan. Pure geometry, pinned by harness.
     function groupAt(clientX, clientY) {
         const dx = clientX - radialCentre.pad.left - radialCentre.x;
         const dy = clientY - radialCentre.pad.top - radialCentre.y;
         const distance = Math.hypot(dx, dy);
         if (distance < SELECT_RADIUS) return null;
-        let degrees = Math.atan2(dy, dx) * 180 / Math.PI;
-        if (degrees < 0 || degrees > 180) return null;
-        if (!groups.length) return null;
-        const index = Math.min(groups.length - 1,
-            Math.floor((180 - degrees) / (180 / groups.length)));
+        const degrees = Math.atan2(dy, dx) * 180 / Math.PI;
+        if (degrees < 0 || !groups.length) return null;
+        const t = (FAN_WEST - degrees) / (FAN_WEST - FAN_EAST);
+        const index = Math.max(0, Math.min(groups.length - 1,
+            Math.floor(t * groups.length)));
         return groups[index];
     }
     function gestureTrack(event) {
@@ -738,7 +759,7 @@
         const next = distance < CENTRE_RADIUS ? null : groupAt(event.clientX, event.clientY);
         if (next === selectedGroup) return;
         selectedGroup = next;
-        // Live-narrow the grid behind the arc as the
+        // Live-narrow the grid behind the list as the
         // direction changes; release simply keeps this.
         groupFilter = selectedGroup;
         layoutRadial();

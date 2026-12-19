@@ -7,6 +7,25 @@ nav_order: 10
 
 # Changelog
 
+## [0.90.0] - 2026-12-19
+
+### Fixed
+
+- **Swipe-filter sectors are a left-side list**: the arc
+  put chips under the thumb holding Filter top-right,
+  clipped at phone width, and piled twelve chips into
+  each other with truncated labels. Sectors now render
+  as full-name rows down the left side, clear of the
+  thumb; swipe direction from the hold point maps onto
+  rows top to bottom (left = first, down = middle,
+  down-right = last), live-narrowing as before.
+- **Representative icons load**: sector chips prefixed
+  cached WebP data URIs as PNG base64 and rendered
+  broken images, and icon-job dedupe dropped the chip
+  callback when a tile for the same app was already
+  queued. Both fixed; rows show the representative app
+  icon with a letter fallback on error.
+
 ## [0.89.0] - 2026-12-19
 
 ### Changed
