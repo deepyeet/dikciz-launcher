@@ -64,7 +64,7 @@ class DikcizBundledWidgetChromeTest {
     }
 
     @Test
-    fun frequentAppsHasSearchAndRadialSemanticPreFilter() {
+    fun frequentAppsHasSearchAndLinearSemanticPreFilter() {
         val html = source("frecency-apps", "index.html")
         val script = source("frecency-apps", "script.js")
         val css = source("frecency-apps", "style.css")
@@ -80,17 +80,24 @@ class DikcizBundledWidgetChromeTest {
         assertTrue(script.contains("kind: \"frecency\", limit: 512"))
         assertTrue(script.contains("weaklyGrouped"))
         assertTrue(script.contains("computeGroups"))
-        // Gesture: radial semantic pre-filter anchored by
+        // Gesture: linear semantic pre-filter anchored by
         // representative apps, not text input. Pointer
         // capture, release keeps the filter, cancel
         // restores the previous filter.
-        // Nothing registers on pointerdown; direction from
-        // the hold point selects a group sector.
+        // Nothing registers on pointerdown; vertical
+        // displacement from the hold point steps through
+        // the left-side list rows (0.94.0; the angular fan
+        // mapping onto a list display is gone).
         assertTrue(script.contains("setPointerCapture"))
         assertTrue(script.contains("gestureEnd(true)"))
         assertTrue(script.contains("gestureEnd(false)"))
         assertFalse(script.contains("A-D"))
-        assertTrue(script.contains("groupAt"))
+        assertTrue(script.contains("indexForDisplacement"))
+        assertTrue(script.contains("FILTER_HYSTERESIS"))
+        assertFalse(
+            "angular fan mapping must not return",
+            script.contains("atan2"),
+        )
         assertTrue(script.contains("inGroup"))
         assertTrue(script.contains("representative"))
         assertTrue(html.contains(">Filter</button>"))
@@ -112,7 +119,7 @@ class DikcizBundledWidgetChromeTest {
         assertTrue(html.contains("Loading apps"))
         assertTrue(css.contains(".app-grid[hidden]{display:none}"))
         assertTrue(css.contains(".group-chip"))
-        assertTrue(css.contains(".radial-centre"))
+        assertTrue(css.contains(".filter-thumb"))
         // Fit-to-cell accounts for the search row height.
         assertTrue(script.contains("SEARCH_ROW_HEIGHT"))
         assertTrue(css.contains(".search-row"))
