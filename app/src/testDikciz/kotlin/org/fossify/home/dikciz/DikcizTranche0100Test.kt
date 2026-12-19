@@ -525,7 +525,7 @@ class DikcizTranche0100Test {
             ),
         )
         fun snap(id: String, init: Boolean, idleMs: Long) =
-            DikcizMcpControlPlane.SessionSnapshot(
+            DikcizMcpControlPlane.Companion.SessionSnapshot(
                 id, init, now - idleMs,
             )
         // Recently active sessions are never evicted.
