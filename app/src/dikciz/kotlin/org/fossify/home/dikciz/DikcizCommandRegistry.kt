@@ -448,6 +448,7 @@ internal object DikcizCommandRegistry {
         cell("termuxStatus", "", "BRIDGE.termux", false, true, true, "standard", "standard", "dataRead"),
         cell("termuxRun", "", "BRIDGE.termux", false, false, false, "standard", "standard", "bridgeRun"),
         cell("taskerRun", "", "BRIDGE.tasker", false, false, false, "standard", "standard", "bridgeRun"),
+        cell("taskerStatus", "", "BRIDGE.tasker", false, true, true, "standard", "standard", "dataRead"),
         cell("museStatus", "", "BRIDGE.muse", false, true, true, "standard", "standard", "dataRead"),
         cell("museOpen", "action=launch", "BRIDGE.muse", false, false, false, "standard", "standard", "bridgeRun"),
         cell("museOpen", "action=shareText", "BRIDGE.muse", false, false, false, "standard", "standard", "bridgeRun"),

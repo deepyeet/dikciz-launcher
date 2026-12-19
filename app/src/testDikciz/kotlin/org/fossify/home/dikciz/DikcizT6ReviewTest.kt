@@ -151,57 +151,6 @@ class DikcizT6ReviewTest {
         )
     }
 
-    // ---- B2: Locale enrolment caller + recheck ----------------------
-
-    @Test
-    fun b2LocaleEnrolmentCallerAndRecheck() {
-        assertTrue(
-            DikcizBridges.localeCallerAllowed(
-                DikcizBridges.TASKER_PACKAGE,
-            ),
-        )
-        assertTrue(
-            DikcizBridges.localeCallerAllowed(
-                DikcizBridges.TASKER_PACKAGE_MARKET,
-            ),
-        )
-        assertFalse(DikcizBridges.localeCallerAllowed("com.evil.app"))
-        assertFalse(DikcizBridges.localeCallerAllowed(null))
-
-        val enabled = DikcizBridges.State(
-            tasker = DikcizBridges.BridgeState(enabled = true, epoch = 1),
-            taskerInboundEnabled = true,
-        )
-        assertNull(DikcizBridges.pluginEnrolmentError(enabled, false))
-        // Disabled bridge or inbound: refused at confirm time.
-        assertNotNull(
-            DikcizBridges.pluginEnrolmentError(
-                enabled.copy(taskerInboundEnabled = false), false,
-            ),
-        )
-        assertNotNull(
-            DikcizBridges.pluginEnrolmentError(
-                DikcizBridges.State(), false,
-            ),
-        )
-        // Corrupt state: refused.
-        assertNotNull(DikcizBridges.pluginEnrolmentError(enabled, true))
-        // Cap reached: refused instead of evicting the oldest.
-        val full = enabled.copy(
-            pluginMappings = (1..DikcizBridges.MAXIMUM_PLUGIN_MAPPINGS)
-                .map { index ->
-                    DikcizBridges.PluginMapping(
-                        id = "plugin-$index",
-                        eventName = "tasker.event",
-                        variables = emptyMap(),
-                        secretDigest = "x".repeat(64),
-                        createdAt = index.toLong(),
-                    )
-                },
-        )
-        assertNotNull(DikcizBridges.pluginEnrolmentError(full, false))
-    }
-
     // ---- B3: no persistence before auth/rate/enabled ----------------
 
     @Test
@@ -478,7 +427,6 @@ class DikcizT6ReviewTest {
         val disabled = DikcizBridges.State()
         val enabled = DikcizBridges.State(
             muse = DikcizBridges.BridgeState(enabled = true, epoch = 1),
-            taskerInboundEnabled = true,
         )
         val enablePatch = JSONObject().put(
             "muse", JSONObject().put("enabled", true),
@@ -494,23 +442,6 @@ class DikcizT6ReviewTest {
             listOf("muse enablement"),
             DikcizBridgeCommands
                 .phoneOnlyTransitions(enablePatch, disabled),
-        )
-        val inboundPatch = JSONObject().put(
-            "tasker", JSONObject().put("inboundEnabled", true),
-        )
-        assertEquals(
-            listOf("Tasker inbound enablement"),
-            DikcizBridgeCommands
-                .phoneOnlyTransitions(inboundPatch, disabled),
-        )
-        // Rotation/reaffirmation are phone-only in every state.
-        val rotatePatch = JSONObject().put(
-            "tasker", JSONObject().put("rotateSecret", true),
-        )
-        assertEquals(
-            listOf("Tasker secret rotation"),
-            DikcizBridgeCommands
-                .phoneOnlyTransitions(rotatePatch, enabled),
         )
         val reaffirmPatch = JSONObject().put(
             "reaffirmHolders", JSONArray(listOf("muse:token:aaaaaaaaaaaaaaaa")),
@@ -567,53 +498,7 @@ class DikcizT6ReviewTest {
     @Test
     fun b3RecheckPredicates() {
         val enabled = DikcizBridges.State(
-            tasker = DikcizBridges.BridgeState(enabled = true, epoch = 1),
-            taskerInboundEnabled = true,
             share = DikcizBridges.BridgeState(enabled = true, epoch = 1),
-            pluginMappings = listOf(
-                DikcizBridges.PluginMapping(
-                    id = "plugin-1",
-                    eventName = "tasker.event",
-                    variables = emptyMap(),
-                    secretDigest = "a".repeat(64),
-                    createdAt = 1,
-                ),
-            ),
-        )
-        assertTrue(DikcizBridges.taskerInboundAllowed(enabled, false))
-        assertFalse(DikcizBridges.taskerInboundAllowed(enabled, true))
-        assertFalse(
-            DikcizBridges.taskerInboundAllowed(
-                enabled.copy(taskerInboundEnabled = false), false,
-            ),
-        )
-        assertFalse(
-            DikcizBridges.taskerInboundAllowed(
-                DikcizBridges.State(), false,
-            ),
-        )
-        // Plugin fire recheck: revoked mapping / wrong digest /
-        // disabled bridge all refuse at enqueue time.
-        assertTrue(
-            DikcizBridges.pluginFireAllowed(
-                enabled, false, "plugin-1", "a".repeat(64),
-            ),
-        )
-        assertFalse(
-            DikcizBridges.pluginFireAllowed(
-                enabled.copy(pluginMappings = emptyList()),
-                false, "plugin-1", "a".repeat(64),
-            ),
-        )
-        assertFalse(
-            DikcizBridges.pluginFireAllowed(
-                enabled, false, "plugin-1", "b".repeat(64),
-            ),
-        )
-        assertFalse(
-            DikcizBridges.pluginFireAllowed(
-                enabled, true, "plugin-1", "a".repeat(64),
-            ),
         )
         assertTrue(DikcizBridges.shareReceiveAllowed(enabled, false))
         assertFalse(DikcizBridges.shareReceiveAllowed(enabled, true))

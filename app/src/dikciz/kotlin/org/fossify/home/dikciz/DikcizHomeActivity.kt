@@ -1270,14 +1270,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      * Bridges settings (T6, UX rework 0.56.0): phone-only
      * enablement with, per bridge, what changed, where the
      * surface appears, a prerequisite checklist and a Test
-     * button; Tasker secret rotation, plugin-mapping
-     * revocation, dormant-holder reaffirmation and
-     * corrupt-state reset. Buttons reuse the policy dialog's
-     * real-touch arming and `policy:` semantic IDs so existing
+     * button; dormant-holder reaffirmation and corrupt-state
+     * reset. Buttons reuse the policy dialog's real-touch
+     * arming and `policy:` semantic IDs so existing
      * semantic/accessibility gating and redaction apply
      * unchanged. Roots/destinations authoring remains via the
-     * owner bridgesUpdate tool; the Tasker task allowlist is
-     * editable here so the test is reachable.
+     * owner bridgesUpdate tool. Tasker is a general bridge
+     * (0.98.0): the gate is the control, and its Test button
+     * asks the owner for a task name rather than inventing one.
      */
     private fun bridgesUpdateFromUi(patch: JSONObject): JSONObject? =
         runCatching {
@@ -1352,12 +1352,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 ) != null,
             taskerPermissionGranted =
                 granted(DikcizBridges.TASKER_PERMISSION),
-            taskerInboundEnabled =
-                tasker.optBoolean("inboundEnabled"),
-            taskerSecretConfigured =
-                tasker.optBoolean("secretConfigured"),
-            taskerAllowedTasks =
-                strings(tasker.optJSONArray("allowedTasks")),
+            taskerLegacyAllowedTasks =
+                strings(tasker.optJSONArray("legacyAllowedTasks")),
+            taskerLegacyInboundEnabled =
+                tasker.optBoolean("legacyInboundEnabled"),
+            taskerLastRun = tasker.optJSONObject("lastRun")
+                ?.let { last ->
+                    "\"" + last.optString("taskName") +
+                        "\" " + last.optString("outcome")
+                } ?: "",
             museEnabled = muse.optBoolean("enabled"),
             museInstalled = installed(DikcizBridges.MUSE_PACKAGE),
             museLaunchable = packageManager
@@ -1466,20 +1469,39 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }.start()
             }
             DikcizBridgeUx.TestAction.TaskerRun -> {
-                val tasks = DikcizBridges.state().taskerTasks
-                if (tasks.size == 1) {
-                    runTaskerTestTask(tasks.single())
-                } else {
-                    DikcizDialogs.builder(this)
-                        .setTitle("Run which task?")
-                        .setItems(tasks.toTypedArray()) { _, which ->
-                            runTaskerTestTask(tasks[which])
-                        }
-                        .setNegativeButton(
-                            R.string.dikciz_dialog_close, null,
-                        )
-                        .show()
+                // Owner-named test task only; never invent one.
+                val taskField = EditText(this).apply {
+                    hint = "Tasker task name"
+                    contentDescription = "Tasker task name"
+                    setSingleLine(true)
                 }
+                DikcizDialogs.builder(this)
+                    .setTitle("Run which task?")
+                    .setMessage(
+                        "Enter a task name exactly as it " +
+                            "appears in Tasker. The bridge " +
+                            "runs any named task while its " +
+                            "gate is on.",
+                    )
+                    .setView(taskField)
+                    .setPositiveButton("Run") { _, _ ->
+                        val taskName =
+                            taskField.text.toString().trim()
+                        if (taskName.isEmpty()) {
+                            showBridgesSettings(
+                                settingsBack = SettingsBack.Keep,
+                                testResult = "Tasker test " +
+                                    "cannot run yet: no test " +
+                                    "task name was entered.",
+                            )
+                        } else {
+                            runTaskerTestTask(taskName)
+                        }
+                    }
+                    .setNegativeButton(
+                        R.string.dikciz_dialog_close, null,
+                    )
+                    .show()
             }
             DikcizBridgeUx.TestAction.ShareInbox -> {
                 val result = runCatching {
@@ -1586,7 +1608,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun showBridgesSettings(
-        secretOnce: String? = null,
         settingsBack: SettingsBack = SettingsBack.Clear,
         testResult: String? = null,
     ) {
@@ -1630,10 +1651,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 append("Turning one on suspends pre-existing ")
                 append("scoped grant holders until you ")
                 append("reaffirm them below.")
-                if (secretOnce != null) {
-                    append("\n\nTasker secret (shown once, enter ")
-                    append("in Tasker):\n").append(secretOnce)
-                }
                 if (testResult != null) {
                     append("\n\n").append(testResult)
                 }
@@ -1787,157 +1804,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         runBridgeTest(row)
                     },
                 )
-                if (bridge == DikcizBridges.BRIDGE_TASKER) {
-                    // Allowlist authoring: only these tasks can
-                    // ever run, for any actor.
-                    label("Allowlisted Tasker tasks:")
-                    if (input.taskerAllowedTasks.isEmpty()) {
-                        label(
-                            "(none — add a task name exactly as " +
-                                "it appears in Tasker)",
-                        )
-                    }
-                    for (task in input.taskerAllowedTasks) {
-                        addView(policyDialogButton(
-                            "Remove task \"$task\"",
-                            "policy:bridges:tasker:remove-task:$task",
-                        ) {
-                            bridgesUpdateFromUi(
-                                JSONObject().put(
-                                    "tasker",
-                                    JSONObject().put(
-                                        "allowedTasks",
-                                        JSONArray(
-                                            input.taskerAllowedTasks -
-                                                task,
-                                        ),
-                                    ),
-                                ),
-                            )
-                            showBridgesSettings(
-                                settingsBack = SettingsBack.Keep,
-                            )
-                        })
-                    }
-                    val taskField = EditText(
-                        this@DikcizHomeActivity,
-                    ).apply {
-                        hint = "Tasker task name"
-                        contentDescription = "Tasker task name"
-                        setSingleLine(true)
-                    }
-                    registerAutomationView(
-                        "policy:bridges:tasker:task-name", taskField,
-                    )
-                    addView(taskField)
-                    addView(policyDialogButton(
-                        "Add allowlisted task",
-                        "policy:bridges:tasker:add-task",
-                    ) {
-                        val task = taskField.text.toString().trim()
-                        if (task.isEmpty()) {
-                            Toast.makeText(
-                                this@DikcizHomeActivity,
-                                "Enter a task name first",
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                        } else {
-                            bridgesUpdateFromUi(
-                                JSONObject().put(
-                                    "tasker",
-                                    JSONObject().put(
-                                        "allowedTasks",
-                                        JSONArray(
-                                            (
-                                                input
-                                                    .taskerAllowedTasks +
-                                                    task
-                                                ).distinct(),
-                                        ),
-                                    ),
-                                ),
-                            )
-                            showBridgesSettings(
-                                settingsBack = SettingsBack.Keep,
-                            )
-                        }
-                    })
-                }
-            }
-            val tasker = state.optJSONObject("tasker") ?: JSONObject()
-            label(
-                "Tasker inbound: " +
-                    if (tasker.optBoolean("inboundEnabled")) {
-                        "on"
-                    } else {
-                        "off"
-                    } +
-                    ". Accepted/rejected events: " +
-                    "${tasker.optLong("inboundAccepted")}/" +
-                    "${tasker.optLong("inboundRejected")}.",
-            )
-            addView(
-                policyDialogButton(
-                    if (tasker.optBoolean("inboundEnabled")) {
-                        "Turn off Tasker inbound"
-                    } else {
-                        "Turn on Tasker inbound"
-                    },
-                    "policy:bridges:tasker:inbound",
-                ) {
-                    bridgesUpdateFromUi(
-                        JSONObject().put(
-                            "tasker",
-                            JSONObject().put(
-                                "inboundEnabled",
-                                !tasker.optBoolean("inboundEnabled"),
-                            ),
-                        ),
-                    )
-                    showBridgesSettings(settingsBack = SettingsBack.Keep)
-                },
-            )
-            addView(
-                policyDialogButton(
-                    "Rotate Tasker secret",
-                    "policy:bridges:tasker:rotate",
-                ) {
-                    val result = bridgesUpdateFromUi(
-                        JSONObject().put(
-                            "tasker",
-                            JSONObject().put("rotateSecret", true),
-                        ),
-                    )
-                    showBridgesSettings(
-                        result?.optString("taskerSecretOnce")
-                            ?.ifEmpty { null },
-                    )
-                },
-            )
-            val mappings = tasker.optJSONArray("pluginMappings")
-            if (mappings != null) {
-                for (index in 0 until mappings.length()) {
-                    val mapping = mappings.optJSONObject(index) ?: continue
-                    val id = mapping.optString("id")
-                    addView(
-                        policyDialogButton(
-                            "Revoke plugin " +
-                                mapping.optString("eventName"),
-                            "policy:bridges:tasker:revoke:$id",
-                        ) {
-                            bridgesUpdateFromUi(
-                                JSONObject().put(
-                                    "tasker",
-                                    JSONObject().put(
-                                        "revokePluginMappings",
-                                        JSONArray().put(id),
-                                    ),
-                                ),
-                            )
-                            showBridgesSettings(settingsBack = SettingsBack.Keep)
-                        },
-                    )
-                }
             }
             if (state.optBoolean("corrupt")) {
                 addView(
@@ -3593,6 +3459,26 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             reloadConfiguration(false)
             homeConfiguration?.let(::syncAutomationService)
+        }
+        if (requestCode == TASKER_PERMISSION_REQUEST_CODE) {
+            // Tasker chrome-tile grant prompt: refresh the tile
+            // state in place; no dialog hijack.
+            val grantedNow = checkSelfPermission(
+                DikcizBridges.TASKER_PERMISSION,
+            ) == android.content.pm.PackageManager
+                .PERMISSION_GRANTED
+            Toast.makeText(
+                this,
+                if (grantedNow) {
+                    "Tasker run-tasks permission granted"
+                } else {
+                    "Tasker run-tasks permission not granted; " +
+                        "grant it in Bridges settings"
+                },
+                Toast.LENGTH_LONG,
+            ).show()
+            renderedChromeShortcuts = null
+            configureLauncherControl()
         }
         if (requestCode == FULL_DEVICE_ACCESS_PERMISSION_REQUEST_CODE) {
             reloadConfiguration(false)
@@ -16287,6 +16173,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                 R.drawable.dikciz_icon_toggle_shizuku
                             DikcizDockToggle.Termux ->
                                 R.drawable.dikciz_icon_toggle_termux
+                            DikcizDockToggle.Tasker ->
+                                R.drawable.dikciz_icon_toggle_tasker
                         },
                         densityPixels(CHROME_GLYPH_SIZE_DP),
                         R.color.dikciz_foreground,
@@ -16303,6 +16191,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     onLongPressed = {
                         if (toggle == DikcizDockToggle.Termux) {
                             // Long-press: Bridges settings/detail.
+                            showBridgesSettings()
+                        } else if (toggle == DikcizDockToggle.Tasker &&
+                            dockToggles().settingsIntent(toggle) == null
+                        ) {
+                            // Tasker not installed: Bridges
+                            // settings explains the bridge.
                             showBridgesSettings()
                         } else {
                             dockToggles().settingsIntent(toggle)

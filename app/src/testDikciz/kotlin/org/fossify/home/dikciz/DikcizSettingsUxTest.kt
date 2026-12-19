@@ -460,22 +460,39 @@ class DikcizSettingsUxTest {
     }
 
     @Test
-    fun taskerTestNeedsAllowlistedTask() {
+    fun taskerRowIsGeneralBridgeWithLegacyNotice() {
         val base = DikcizBridgeUx.Input(
             taskerEnabled = true,
             taskerInstalled = true,
             taskerPermissionGranted = true,
         )
+        val ready = DikcizBridgeUx.row(base, "tasker")
+        // No allowlist prerequisite: test asks for a task name.
+        assertNull(ready.test.blockedReason)
+        assertTrue(ready.whatChanged.contains("any named"))
         assertTrue(
-            DikcizBridgeUx.row(base, "tasker")
-                .test.blockedReason!!.contains("allowlisted"),
+            ready.prereqs.none {
+                it.label.contains("allowlist", ignoreCase = true)
+            },
         )
-        val ready = DikcizBridgeUx.row(
-            base.copy(taskerAllowedTasks = listOf("Morning")),
+        val legacy = DikcizBridgeUx.row(
+            base.copy(
+                taskerLegacyAllowedTasks = listOf("Morning"),
+                taskerLegacyInboundEnabled = true,
+                taskerLastRun = "\"Morning\" submitted",
+            ),
             "tasker",
         )
-        assertNull(ready.test.blockedReason)
-        assertTrue(ready.whereAppears.contains("Morning"))
+        assertTrue(legacy.whereAppears.contains("Morning"))
+        assertTrue(legacy.whereAppears.contains("allowlisted"))
+        assertTrue(legacy.whereAppears.contains("Inbound"))
+        assertTrue(legacy.whereAppears.contains("Last run"))
+        val off = DikcizBridgeUx.row(
+            base.copy(taskerEnabled = false), "tasker",
+        )
+        assertTrue(
+            off.test.blockedReason!!.contains("Turn the Tasker"),
+        )
     }
 
     @Test

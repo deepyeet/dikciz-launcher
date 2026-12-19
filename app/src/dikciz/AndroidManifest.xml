@@ -243,39 +243,13 @@
         </activity-alias>
 
         <!-- T6 bridges: exported surface is checked per component
-             (HMAC/nonce for Tasker events, mapping secret for the
-             Locale plugin fire, bounded ask-first share target,
-             closed-kind own shortcuts). The Termux result receiver
-             is non-exported and token-bound. -->
+             (bounded ask-first share target, closed-kind own
+             shortcuts). The Termux result receiver is non-exported
+             and token-bound. Tasker is outbound-only (0.98.0): no
+             inbound receiver or Locale plugin components. -->
         <receiver
             android:name=".dikciz.DikcizTermuxResultReceiver"
             android:exported="false" />
-        <receiver
-            android:name=".dikciz.DikcizTaskerInboundReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action
-                    android:name="eu.psyb0t.dikciz.launcher.TASKER_EVENT" />
-            </intent-filter>
-        </receiver>
-        <activity
-            android:name=".dikciz.DikcizTaskerPluginEditActivity"
-            android:exported="true"
-            android:label="Frecency event"
-            android:theme="@style/LauncherTheme">
-            <intent-filter>
-                <action
-                    android:name="com.twofortyfouram.locale.intent.action.EDIT_SETTING" />
-            </intent-filter>
-        </activity>
-        <receiver
-            android:name=".dikciz.DikcizTaskerPluginFireReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action
-                    android:name="com.twofortyfouram.locale.intent.action.FIRE_SETTING" />
-            </intent-filter>
-        </receiver>
         <activity
             android:name=".dikciz.DikcizShareActivity"
             android:exported="true"

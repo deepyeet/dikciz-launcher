@@ -438,8 +438,11 @@ disabled by default, owner-enabled on the phone, and classified
 like every other command: explicit grants or the new
 `apps.read.v4`/`apps.launch.v2` bundles, dedicated script
 buckets, widget/custom denial, dormant-holder suspension on
-enablement. See [Bridges](bridges.md) for enrolment, allowlists
-and honest outcomes.
+enablement. Tasker is a general bridge (0.98.0): any named
+task behind the phone-only gate, no per-task allowlist and no
+inbound path; `taskerStatus` is read-only. See
+[Bridges](bridges.md) for gates, allowlists and honest
+outcomes.
 
 ## Policy core (0.45.0)
 
@@ -698,7 +701,7 @@ server-side from the patch keys: every key is classified admin or
 enrolment, unknown keys deny, and a client-supplied `fieldClass`
 claim that disagrees denies. An absent claim is accepted for
 admin-class patches only. Enrolment-class patches (second gates,
-confirmations, reaffirmations, resets, Tasker secret rotation,
+confirmations, reaffirmations, resets,
 bridge/accessibility/notification/content enrolments) are
 phone-only: direct owner UI only, nested job wrappers
 deny, checked in the actor pipeline before the owner branch.

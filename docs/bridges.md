@@ -1,6 +1,6 @@
 ---
 title: "Bridges"
-description: "Termux, Tasker, Muse, roles, shortcuts and share routing: enrolment, allowlists, dormant grants and honest outcomes."
+description: "Termux, Tasker, Muse, roles, shortcuts and share routing: phone-only gates, allowlists, dormant grants and honest outcomes."
 permalink: /bridges/
 nav_order: 14
 parent: "Remote control"
@@ -11,8 +11,8 @@ parent: "Remote control"
 T6 bridges connect Frecency to Termux, Tasker, the Muse app,
 Android roles/shortcuts and the share sheet. Every bridge is
 **disabled by default**; the owner enables it on the phone in
-Settings > Automation > Bridges. Enablement, allowlists,
-destinations and secrets are private security-policy state
+Settings > Automation > Bridges. Enablement, allowlists and
+destinations are private security-policy state
 (`filesDir/control/bridges.json`), never public config, backup or
 sync. Corrupt state fails closed (all bridges disabled) and is
 reset from the phone.
@@ -23,8 +23,9 @@ prerequisite checklist with Done/Missing/Unknown states
 (Termux `allow-external-apps` and Tasker Allow External
 Access cannot be read by Frecency and stay Unknown until a
 test proves them), and a Test button: open Muse, run `echo`
-in Termux, run an allowlisted Tasker task (completion is
-never claimed), or check the share inbox including its empty
+in Termux, run a Tasker task the owner names in the dialog
+(completion is never claimed), or check the share inbox
+including its empty
 state. A blocked test explains the missing prerequisite in
 place instead of failing silently. The Tasker run permission
 gets an in-app grant button that asks Android to show the
@@ -34,7 +35,7 @@ Termux build actually defines that permission (see Termux
 below). If Android shows no prompt and does not list the
 permission under Frecency, Frecency cannot grant another
 app's permission from its own UI and the dialog says so
-plainly. The Tasker task allowlist is editable in the dialog.
+plainly.
 
 Enabling a bridge bumps its dormant-grant epoch: scoped tokens
 created before enablement and script/rule holders are suspended
@@ -52,8 +53,8 @@ publishing and the received-share inbox are owner-only and
 non-delegable: explicit `command.*` grants and the
 `commandBridges`/`commandShareInbox` script buckets are inert.
 Allowlist/destination edits are owner commands under
-compare-and-swap; enable/disable, Tasker secret rotation, plugin
-revocation, reaffirmation and reset are phone-only owner-UI acts
+compare-and-swap; enable/disable, reaffirmation and reset are
+phone-only owner-UI acts
 (owner tokens and jobs are refused). All bridge commands are
 denied to HTML widgets.
 
@@ -100,40 +101,55 @@ Muse SSH route into Termux is unaffected by the variant.
 
 ## Tasker
 
-`taskerRun` broadcasts to Tasker's external access for
-**allowlisted task names only** — the allowlist binds every
-actor, owner included. Explicit `command.taskerRun` only;
-scripts need `commandTasker`. Variables are bounded lowercase
-local variables. The outcome is `submitted`, never delivered:
+Tasker is a **general bridge** (0.98.0), like the Shizuku pure
+bridge: the phone-only enable gate is the whole control. There
+is no per-task allowlist, no HMAC secret, no plugin mappings
+and no inbound Tasker-to-Frecency path; the pre-0.98 facade
+(allowlist, secret rotation, replay nonces, Locale plugin
+enrolment, signed inbound events) is removed, and its three
+exported components are gone from the manifest. The gate flips
+in Bridges settings or from the Tasker chrome tile (add it
+from the dock editor or `chromeSet`; it is not seeded into
+existing layouts or the fresh defaults). The tile shows live
+state — not installed / gate off / permission required / ready
+— tap toggles the gate (enabling with the permission missing
+fires the runtime prompt), long-press opens Tasker, or Bridges
+settings when Tasker is not installed. Disabling needs no
+confirm: it is the kill switch, independent of MCP.
+
+`taskerRun` broadcasts to Tasker's external access for **any
+named task**. Explicit `command.taskerRun` only, in no bundle;
+the gate must be on. Variables are bounded lowercase local
+variables with string/number/boolean values, sent as Tasker
+`%name` values; `parameters` map to `%par1`..`%par8`. The
+outcome is `submitted`, never delivered or completed:
 Tasker's completion broadcast is unauthenticated and is not
-trusted. Requires the bridge enabled, Tasker Misc > Allow
-External Access, and `net.dinglisch.android.tasker.PERMISSION_RUN_TASKS`
-granted.
+trusted. Requires Tasker Misc > Allow External Access and
+`net.dinglisch.android.tasker.PERMISSION_RUN_TASKS` granted;
+gate-off, not-installed and permission-missing refusals are
+plain errors, and the last outcome (task and variable names
+only) is kept for status/settings. Audit records the task
+name and variable names, never values.
 
-Inbound events enter only through declared, checked components
-and enqueue `custom` automation events (actor `bridge:tasker`,
-no command authority):
+`taskerStatus` (explicit `command.taskerStatus` only,
+read-only) reports installed/package/version, run-tasks
+permission, gate state, `externalAccess: "unknown"` (Tasker's
+Allow External Access setting cannot be read and is never
+probed with a real task), proxy state (`not_configured`, port
+1821, until the vendored-proxy tranche), `inbound: "removed"`
+and the last run. It is callable with the gate off so the
+gate state itself is reportable.
 
-- Signed broadcasts to
-  `eu.psyb0t.dikciz.launcher.TASKER_EVENT` carrying event name,
-  timestamp (±120 s), nonce (persisted replay cache) and an
-  HMAC-SHA256 signature over the canonical payload. The secret is
-  provisioned on the phone, shown once on rotation (previous
-  secret honoured for at most 24 h), and never appears in config,
-  backup or sync. Rejections are counted in aggregate for the
-  owner; nothing is reflected or forwarded.
-- Locale/Tasker plugin actions: enrolment is honoured only when
-  Tasker itself started the edit activity for result (the calling
-  package is shown to the owner), requires owner confirmation on
-  the phone before a mapping and its per-mapping secret are
-  generated, and rechecks enabled/corrupt/mapping-cap state at
-  confirm time; the fire receiver checks the secret digest in
-  constant time and is rate-limited. Mappings are
-  revocable in Bridges settings. The plugin secret is a static
-  bearer credential held by Tasker; observation of the
-  explicit-component broadcast needs a privileged or rooted
-  observer, and replay by such an observer is the documented
-  residual.
+Migration: a pre-0.98 bridges document loads with the facade
+fields dropped; the next save writes the new shape, so secrets
+in an old document cannot resurrect. Previously allowlisted
+task names (and whether inbound was on) surface once in
+Bridges settings and `bridgesGet` as a migration notice,
+because the bridge now runs any named task. Downgrading after
+migration loses the allowlist/secret. Tasker profiles that
+sent signed events or plugin actions to Frecency no longer
+reach it; Tasker can still reach Muse or Termux by its own
+means.
 
 ## Muse
 
@@ -276,8 +292,9 @@ declarations the bridges could never function. The
 `RUN_COMMAND` declaration is kept even though the Google Play
 Termux build does not define it: it is required for the
 F-Droid/GitHub builds and harmless otherwise. Merged permission
-total goes from 22 to 24. New exported components are the Tasker
-inbound receiver, Locale plugin edit/fire pair, share activity
-and own-shortcut activity, each checked as described above; the
-Termux result receiver and the share FileProvider are
-non-exported.
+total goes from 22 to 24. Exported bridge components are the
+share activity and own-shortcut activity, each checked as
+described above; the Termux result receiver and the share
+FileProvider are non-exported. The Tasker inbound receiver and
+Locale plugin edit/fire pair were removed in 0.98.0; no new
+permission was added.

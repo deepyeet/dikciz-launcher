@@ -64,17 +64,18 @@ internal object DikcizBridgeCommands {
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_GET, "frecency_bridges_get",
-            "Read bridge enablement, allowlists, destinations, dormant-holder suspension and inbound counters. " +
-                "Owner-only and non-delegable: explicit command.bridgesGet grants are inert. Secrets are never returned " +
-                "(presence and rotation time only). Works in safe mode.",
+            "Read bridge enablement, allowlists, destinations and dormant-holder suspension. " +
+                "Owner-only and non-delegable: explicit command.bridgesGet grants are inert. " +
+                "Tasker is a general bridge: its section is the gate plus last-run outcome and any " +
+                "pre-0.98 migration notice (previously allowlisted task names; inbound removed). Works in safe mode.",
             emptyMap(), readOnly = true,
         ),
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_UPDATE, "frecency_bridges_update",
-            "Update bridge allowlists/destinations (owner only, sensitive admin). Enabling or disabling a bridge, Tasker secret rotation, " +
+            "Update bridge allowlists/destinations (owner only, sensitive admin). Enabling or disabling a bridge, " +
                 "dormant-holder reaffirmation and corrupt-state reset are phone-only enrolment acts " +
                 "and are refused for owner tokens and jobs. patch fields: termux{enabled,allowedRoots}, " +
-                "tasker{enabled,inboundEnabled,allowedTasks,rotateSecret,revokePluginMappings}, muse{enabled,deepLinkTemplate}, " +
+                "tasker{enabled}, muse{enabled,deepLinkTemplate}, " +
                 "share{enabled,destinations,autoForwardTextDestinationId}, reaffirmHolders (bridge:holder ids), reset. " +
                 "Optional expectedRevision CAS from bridgesGet. Enabling bumps the dormant-grant epoch: pre-existing " +
                 "scoped holders are suspended until reaffirmed on the phone.",
@@ -122,17 +123,32 @@ internal object DikcizBridgeCommands {
         ),
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_TASKER_RUN, "frecency_tasker_run",
-            "Run an allowlisted Tasker task by exact name via Tasker's external-access broadcast. Tasker tasks are arbitrary " +
-                "automation: explicit command.taskerRun grant only, no bundle. Only tasks on the " +
-                "private allowlist run, for every actor including the owner. Variables are bounded lowercase local variables. " +
-                "Outcome is submitted, never delivered: Tasker completion broadcasts are unauthenticated and are not trusted.",
+            "Run any named Tasker task via Tasker's external-access broadcast (general bridge, 0.98.0: " +
+                "no per-task allowlist). Tasker tasks are arbitrary automation: explicit command.taskerRun " +
+                "grant only, no bundle, and the phone-only Tasker gate (Bridges settings or the Tasker " +
+                "chrome switch) must be on. Variables are bounded lowercase local variables with " +
+                "string/number/boolean values, sent as Tasker %name values; parameters map to %par1..%par8. " +
+                "Outcome is submitted, never delivered or completed: Tasker completion broadcasts are " +
+                "unauthenticated and are not trusted. Audit records the task name and variable names, never values.",
             mapOf(
                 "taskName" to text(128),
-                "variables" to objectField("Lowercase local variable name to string value, at most 16."),
+                "variables" to objectField(
+                    "Lowercase local variable name to string, number or boolean value, at most 16.",
+                ),
                 "parameters" to stringArray(8, 1024),
                 "priority" to integer(0, 10),
             ),
             setOf("taskName"), readOnly = false,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_TASKER_STATUS, "frecency_tasker_status",
+            "Tasker bridge posture, read-only: installed, package, version, run-tasks permission granted, " +
+                "phone-only gate enabled, externalAccess (always unknown: Tasker's Allow External Access " +
+                "setting cannot be read and is never probed with a real task), proxy state (not_configured " +
+                "until the vendored-proxy tranche), inbound (removed in 0.98.0) and the last run outcome " +
+                "(task and variable names only). Callable with the gate off so the gate state itself is " +
+                "reportable. Explicit command.taskerStatus grant only; no bundle.",
+            emptyMap(), readOnly = true,
         ),
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_MUSE_STATUS, "frecency_muse_status",
@@ -422,10 +438,19 @@ internal object DikcizBridgeCommands {
                         "variable names must be lowercase [a-z][a-z0-9_]{0,31}",
                     )
                 }
-                val value = variables.opt(name) as? String
-                    ?: DikcizNativeCommands.invalid("variable values must be strings")
-                if (value.length > 4096) {
-                    DikcizNativeCommands.invalid("variable value too large")
+                when (val value = variables.opt(name)) {
+                    is String -> if (value.length > 4096) {
+                        DikcizNativeCommands.invalid("variable value too large")
+                    }
+                    is Boolean -> Unit
+                    is Number -> if (!value.toDouble().isFinite()) {
+                        DikcizNativeCommands.invalid(
+                            "variable values must be finite numbers",
+                        )
+                    }
+                    else -> DikcizNativeCommands.invalid(
+                        "variable values must be strings, numbers or booleans",
+                    )
                 }
             }
         }
@@ -613,6 +638,7 @@ internal object DikcizBridgeCommands {
             DikcizBridges.TYPE_TERMUX_STATUS -> termuxStatus(context, actor)
             DikcizBridges.TYPE_TERMUX_RUN -> termuxRun(context, request, actor)
             DikcizBridges.TYPE_TASKER_RUN -> taskerRun(context, request, actor)
+            DikcizBridges.TYPE_TASKER_STATUS -> taskerStatus(context)
             DikcizBridges.TYPE_MUSE_STATUS -> museStatus(context, actor)
             DikcizBridges.TYPE_MUSE_OPEN -> museOpen(context, request, actor)
             DikcizBridges.TYPE_ROLES_LIST -> rolesList(context)
@@ -665,7 +691,8 @@ internal object DikcizBridgeCommands {
         if (!bridgeState.enabled) return emptyList()
         val grants = when (bridge) {
             DikcizBridges.BRIDGE_TERMUX -> setOf("command.termuxRun")
-            DikcizBridges.BRIDGE_TASKER -> setOf("command.taskerRun")
+            DikcizBridges.BRIDGE_TASKER ->
+                setOf("command.taskerRun", "command.taskerStatus")
             DikcizBridges.BRIDGE_MUSE -> setOf("command.museOpen")
             else -> setOf("command.shareSend")
         }
@@ -695,29 +722,16 @@ internal object DikcizBridgeCommands {
             .put(
                 "tasker",
                 bridgeJson(context, DikcizBridges.BRIDGE_TASKER, state)
-                    .put("inboundEnabled", state.taskerInboundEnabled)
-                    .put("allowedTasks", JSONArray(state.taskerTasks))
-                    .put("secretConfigured", state.taskerSecret != null)
-                    .put("secretRotatedAt", state.taskerSecretRotatedAt)
+                    .put("inbound", "removed")
                     .put(
-                        "previousSecretActiveUntil",
-                        state.taskerPreviousSecretUntil,
+                        "legacyAllowedTasks",
+                        JSONArray(state.legacyTaskerAllowedTasks),
                     )
                     .put(
-                        "pluginMappings",
-                        JSONArray(state.pluginMappings.map { mapping ->
-                            JSONObject()
-                                .put("id", mapping.id)
-                                .put("eventName", mapping.eventName)
-                                .put(
-                                    "variableNames",
-                                    JSONArray(mapping.variables.keys.sorted()),
-                                )
-                                .put("createdAt", mapping.createdAt)
-                        }),
+                        "legacyInboundEnabled",
+                        state.legacyTaskerInboundEnabled,
                     )
-                    .put("inboundAccepted", DikcizBridgeCounters.inboundAccepted.get())
-                    .put("inboundRejected", DikcizBridgeCounters.inboundRejected.get()),
+                    .put("lastRun", lastTaskerRunJson()),
             )
             .put(
                 "muse",
@@ -758,8 +772,7 @@ internal object DikcizBridgeCommands {
 
     /**
      * Phone-only transitions a patch would make against [state]:
-     * enablement flips, Tasker inbound flips, secret rotation,
-     * plugin revocation and dormant-holder reaffirmation.
+     * enablement flips and dormant-holder reaffirmation.
      */
     internal fun phoneOnlyTransitions(
         patch: JSONObject,
@@ -773,18 +786,6 @@ internal object DikcizBridgeCommands {
             ) {
                 phoneOnly += "$bridge enablement"
             }
-        }
-        patch.optJSONObject("tasker")?.let { tasker ->
-            if (tasker.has("inboundEnabled") &&
-                tasker.optBoolean("inboundEnabled") !=
-                state.taskerInboundEnabled
-            ) {
-                phoneOnly += "Tasker inbound enablement"
-            }
-            if (tasker.optBoolean("rotateSecret", false)) {
-                phoneOnly += "Tasker secret rotation"
-            }
-            // revokePluginMappings is admin (narrowing), not phone-only.
         }
         if ((patch.optJSONArray("reaffirmHolders")?.length() ?: 0) > 0) {
             phoneOnly += "dormant-holder reaffirmation"
@@ -849,11 +850,10 @@ internal object DikcizBridgeCommands {
         // rechecked inside the update against the state actually
         // being mutated (B6): a concurrent disable must not let an
         // owner-token patch that looked like a no-op enable a
-        // bridge, rotate a secret or reaffirm a holder.
+        // bridge or reaffirm a holder.
         phoneOnlyTransitions(patch, current)
             .forEach { requirePhoneOnly(actor, it) }
 
-        var rotatedSecret: String? = null
         val expectedRevision =
             request.optString("expectedRevision").ifEmpty { null }
         val next = DikcizBridges.update { state ->
@@ -899,54 +899,6 @@ internal object DikcizBridgeCommands {
                         )
                     }
                     updated = updated.copy(termuxRoots = roots)
-                }
-            }
-            patch.optJSONObject("tasker")?.let { section ->
-                if (section.has("allowedTasks")) {
-                    val tasks = DikcizBridges.stringList(
-                        section, "allowedTasks",
-                        DikcizBridges.MAXIMUM_TASKS, 128,
-                    )
-                    if (tasks.any { it.isBlank() } ||
-                        tasks.distinct().size != tasks.size
-                    ) {
-                        throw DikcizAutomationRequestException(
-                            "validation_failed",
-                            "allowedTasks must be distinct non-blank task names",
-                        )
-                    }
-                    updated = updated.copy(taskerTasks = tasks)
-                }
-                if (section.has("inboundEnabled")) {
-                    updated = updated.copy(
-                        taskerInboundEnabled =
-                            section.optBoolean("inboundEnabled"),
-                    )
-                }
-                if (section.optBoolean("rotateSecret", false)) {
-                    val now = System.currentTimeMillis()
-                    val secret = DikcizBridges.newSecret()
-                    rotatedSecret = secret
-                    updated = updated.copy(
-                        taskerPreviousSecret = updated.taskerSecret,
-                        taskerPreviousSecretUntil = if (
-                            updated.taskerSecret != null
-                        ) {
-                            now + DikcizBridges.TASKER_SECRET_OVERLAP_MILLISECONDS
-                        } else {
-                            0
-                        },
-                        taskerSecret = secret,
-                        taskerSecretRotatedAt = now,
-                    )
-                }
-                section.optJSONArray("revokePluginMappings")?.let { revoke ->
-                    val ids = (0 until revoke.length())
-                        .map { revoke.optString(it) }.toSet()
-                    updated = updated.copy(
-                        pluginMappings = updated.pluginMappings
-                            .filterNot { it.id in ids },
-                    )
                 }
             }
             patch.optJSONObject("muse")?.let { section ->
@@ -1058,9 +1010,6 @@ internal object DikcizBridgeCommands {
             updated
         }
         val result = bridgesGet(context)
-        // The rotated secret is shown exactly once, to the phone
-        // owner UI that rotated it, for entry into Tasker.
-        rotatedSecret?.let { result.put("taskerSecretOnce", it) }
         result.put("revision", DikcizBridges.revision(next))
         return result
     }
@@ -1072,10 +1021,7 @@ internal object DikcizBridgeCommands {
     ): DikcizBridges.State {
         val allowed = when (bridge) {
             DikcizBridges.BRIDGE_TERMUX -> setOf("enabled", "allowedRoots")
-            DikcizBridges.BRIDGE_TASKER -> setOf(
-                "enabled", "inboundEnabled", "allowedTasks",
-                "rotateSecret", "revokePluginMappings",
-            )
+            DikcizBridges.BRIDGE_TASKER -> setOf("enabled")
             DikcizBridges.BRIDGE_MUSE -> setOf(
                 "enabled", "deepLinkTemplate",
             )
@@ -1514,6 +1460,12 @@ internal object DikcizBridgeCommands {
     }
 
     // ---- Tasker -------------------------------------------------------
+    //
+    // General bridge (0.98.0): any named task runs when the
+    // phone-only gate is on and the caller holds the explicit
+    // command.taskerRun grant. No per-task allowlist, no inbound
+    // path. The outcome is honestly "submitted": Tasker gives no
+    // authenticated completion signal, so none is claimed.
 
     internal fun installedTaskerPackage(context: Context): String? =
         listOf(
@@ -1521,47 +1473,113 @@ internal object DikcizBridgeCommands {
             DikcizBridges.TASKER_PACKAGE_MARKET,
         ).firstOrNull { packageInfo(context, it) != null }
 
-    private fun taskerRun(
-        context: Context,
+    /** Last Tasker run outcome, process-local, names only. */
+    internal data class TaskerRunRecord(
+        val taskName: String,
+        val outcome: String,
+        val variableNames: List<String>,
+        val at: Long,
+    )
+
+    @Volatile private var lastTaskerRun: TaskerRunRecord? = null
+
+    internal fun lastTaskerRunJson(): Any {
+        val record = lastTaskerRun ?: return JSONObject.NULL
+        return JSONObject()
+            .put("taskName", record.taskName)
+            .put("outcome", record.outcome)
+            .put("variableNames", JSONArray(record.variableNames))
+            .put("at", record.at)
+    }
+
+    internal fun resetTaskerRunForTest() {
+        lastTaskerRun = null
+    }
+
+    private fun recordTaskerRun(
+        taskName: String,
+        outcome: String,
+        variableNames: List<String>,
+    ) {
+        lastTaskerRun = TaskerRunRecord(
+            taskName, outcome, variableNames.take(16),
+            System.currentTimeMillis(),
+        )
+    }
+
+    /**
+     * Pure variable mapping for a taskerRun request: parameters
+     * become %par1.. in order, variables become %name with typed
+     * values rendered as Tasker strings (booleans true/false,
+     * integral numbers without a decimal point). Returns
+     * (varNames, varValues, bareVariableNames). Values are for
+     * the broadcast only; audit/result carry names, never values.
+     */
+    internal fun taskerVariableEntries(
         request: JSONObject,
-        actor: DikcizActor?,
-    ): JSONObject {
-        DikcizBridges.requireBridge(actor, DikcizBridges.BRIDGE_TASKER)
-        val state = DikcizBridges.state()
-        val taskName = request.getString("taskName")
-        if (taskName !in state.taskerTasks) {
-            throw DikcizAutomationRequestException(
-                DikcizBridges.ERROR_NOT_ENROLLED,
-                "Task is not on the private Tasker allowlist",
-            )
-        }
-        val taskerPackage = installedTaskerPackage(context)
-            ?: throw DikcizAutomationRequestException(
-                "bridge_target_unavailable",
-                "Tasker is not visible or not installed",
-            )
-        if (context.checkSelfPermission(DikcizBridges.TASKER_PERMISSION) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            throw DikcizAutomationRequestException(
-                "bridge_permission_required",
-                "Grant net.dinglisch.android.tasker.PERMISSION_RUN_TASKS " +
-                    "and enable Tasker Misc > Allow External Access",
-            )
-        }
-        val names = arrayListOf<String>()
-        val values = arrayListOf<String>()
+    ): Triple<List<String>, List<String>, List<String>> {
+        val names = mutableListOf<String>()
+        val values = mutableListOf<String>()
         request.optJSONArray("parameters")?.let { parameters ->
             for (index in 0 until parameters.length()) {
                 names += "%par${index + 1}"
                 values += parameters.getString(index)
             }
         }
+        val bare = mutableListOf<String>()
         request.optJSONObject("variables")?.let { variables ->
             variables.keys().asSequence().sorted().forEach { name ->
+                bare += name
                 names += "%$name"
-                values += variables.getString(name)
+                values += when (val value = variables.opt(name)) {
+                    is Boolean -> value.toString()
+                    is Number -> {
+                        val double = value.toDouble()
+                        if (double == Math.floor(double) &&
+                            Math.abs(double) < 1e15
+                        ) {
+                            double.toLong().toString()
+                        } else {
+                            value.toString()
+                        }
+                    }
+                    else -> value.toString()
+                }
             }
+        }
+        return Triple(names, values, bare)
+    }
+
+    private fun taskerRun(
+        context: Context,
+        request: JSONObject,
+        actor: DikcizActor?,
+    ): JSONObject {
+        val taskName = request.getString("taskName")
+        val (names, values, bareNames) = taskerVariableEntries(request)
+        try {
+            DikcizBridges.requireBridge(actor, DikcizBridges.BRIDGE_TASKER)
+        } catch (exception: DikcizAutomationRequestException) {
+            recordTaskerRun(taskName, "refused_gate", bareNames)
+            throw exception
+        }
+        val taskerPackage = installedTaskerPackage(context)
+        if (taskerPackage == null) {
+            recordTaskerRun(taskName, "not_installed", bareNames)
+            throw DikcizAutomationRequestException(
+                "bridge_target_unavailable",
+                "Tasker is not visible or not installed",
+            )
+        }
+        if (context.checkSelfPermission(DikcizBridges.TASKER_PERMISSION) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            recordTaskerRun(taskName, "refused_permission", bareNames)
+            throw DikcizAutomationRequestException(
+                "bridge_permission_required",
+                "Grant net.dinglisch.android.tasker.PERMISSION_RUN_TASKS " +
+                    "and enable Tasker Misc > Allow External Access",
+            )
         }
         val intent = Intent("$taskerPackage.ACTION_TASK")
             .setPackage(taskerPackage)
@@ -1573,22 +1591,94 @@ internal object DikcizBridgeCommands {
             .putExtra("version_number", "1.1")
             .putExtra("task_name", taskName)
         if (names.isNotEmpty()) {
-            intent.putStringArrayListExtra("varNames", names)
-            intent.putStringArrayListExtra("varValues", values)
+            intent.putStringArrayListExtra(
+                "varNames", ArrayList(names),
+            )
+            intent.putStringArrayListExtra(
+                "varValues", ArrayList(values),
+            )
         }
         if (request.has("priority")) {
             intent.putExtra("task_priority", request.getInt("priority"))
         }
         context.sendBroadcast(intent)
+        recordTaskerRun(taskName, "submitted", bareNames)
         return JSONObject()
+            .put("outcome", "submitted")
             .put("state", "submitted")
             .put("delivered", false)
+            .put("task", taskName)
             .put("taskName", taskName)
+            .put("variablesSent", JSONArray(bareNames))
+            .put(
+                "parametersSent",
+                request.optJSONArray("parameters")?.length() ?: 0,
+            )
             .put(
                 "detail",
                 "Broadcast sent to Tasker external access. Completion " +
-                    "is not authenticated by Tasker and is not claimed.",
+                    "is not authenticated by Tasker and is not claimed; " +
+                    "if nothing fires, check Tasker Misc > Allow " +
+                    "External Access.",
             )
+    }
+
+    /**
+     * Pure status document (unit-testable). externalAccess is
+     * honestly "unknown": Tasker's Allow External Access setting
+     * is not readable and status never probes it with a real task.
+     */
+    internal fun taskerStatusJson(
+        installedPackage: String?,
+        versionName: String?,
+        permissionGranted: Boolean,
+        gateEnabled: Boolean,
+        corrupt: Boolean,
+        lastRun: Any,
+    ): JSONObject = JSONObject()
+        .put("installed", installedPackage != null)
+        .put("package", installedPackage ?: JSONObject.NULL)
+        .put("version", versionName ?: JSONObject.NULL)
+        .put("runTasksPermission", permissionGranted)
+        .put("externalAccess", "unknown")
+        .put(
+            "externalAccessDetail",
+            "Tasker Misc > Allow External Access cannot be read " +
+                "by Frecency and is not probed; a submitted run " +
+                "that does not fire usually means it is off.",
+        )
+        .put("gateEnabled", gateEnabled)
+        .put("bridgeEnabled", gateEnabled)
+        .put("corrupt", corrupt)
+        .put(
+            "proxy",
+            JSONObject()
+                .put("state", "not_configured")
+                .put("port", 1821),
+        )
+        .put("inbound", "removed")
+        .put("lastRun", lastRun)
+
+    private fun taskerStatus(context: Context): JSONObject {
+        // No requireBridge: status must report the gate state
+        // itself, including gate-off. The explicit
+        // command.taskerStatus grant is the pipeline gate.
+        val state = DikcizBridges.state()
+        val taskerPackage = installedTaskerPackage(context)
+        return taskerStatusJson(
+            installedPackage = taskerPackage,
+            versionName = taskerPackage?.let {
+                packageInfo(context, it)?.versionName
+            },
+            permissionGranted =
+                context.checkSelfPermission(
+                    DikcizBridges.TASKER_PERMISSION,
+                ) == PackageManager.PERMISSION_GRANTED,
+            gateEnabled = state.tasker.enabled &&
+                !DikcizBridges.isCorrupt(),
+            corrupt = DikcizBridges.isCorrupt(),
+            lastRun = lastTaskerRunJson(),
+        )
     }
 
     // ---- Muse -----------------------------------------------------------

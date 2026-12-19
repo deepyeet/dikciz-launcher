@@ -481,9 +481,11 @@ internal object DikcizBridgeUx {
         val taskerEnabled: Boolean = false,
         val taskerInstalled: Boolean = false,
         val taskerPermissionGranted: Boolean = false,
-        val taskerInboundEnabled: Boolean = false,
-        val taskerSecretConfigured: Boolean = false,
-        val taskerAllowedTasks: List<String> = emptyList(),
+        /** Pre-0.98 allowlist names, migration notice only. */
+        val taskerLegacyAllowedTasks: List<String> = emptyList(),
+        val taskerLegacyInboundEnabled: Boolean = false,
+        /** Plain last-run line, or empty when nothing ran yet. */
+        val taskerLastRun: String = "",
         val museEnabled: Boolean = false,
         val museInstalled: Boolean = false,
         val museLaunchable: Boolean = false,
@@ -670,11 +672,29 @@ internal object DikcizBridgeUx {
                     "Android shows no prompt, allow it under " +
                     "Android Settings > Apps > Frecency > " +
                     "Permissions."
-            input.taskerAllowedTasks.isEmpty() ->
-                "No task is allowlisted yet. Add a task name " +
-                    "below (it must match a task in Tasker) — " +
-                    "only allowlisted tasks can ever run."
             else -> null
+        }
+        val legacyNote = buildString {
+            if (input.taskerLegacyAllowedTasks.isNotEmpty()) {
+                append(
+                    "These tasks were allowlisted before " +
+                        "0.98.0: " +
+                        input.taskerLegacyAllowedTasks
+                            .joinToString(", ") +
+                        ". The bridge now runs any named " +
+                        "task; the gate above is the control.",
+                )
+            }
+            if (input.taskerLegacyInboundEnabled) {
+                if (isNotEmpty()) append(" ")
+                append(
+                    "Inbound Tasker events were on before " +
+                        "0.98.0 and are removed; Tasker " +
+                        "profiles that sent signed events or " +
+                        "plugin actions to Frecency no " +
+                        "longer reach it.",
+                )
+            }
         }
         return Row(
             bridge = DikcizBridges.BRIDGE_TASKER,
@@ -682,22 +702,28 @@ internal object DikcizBridgeUx {
             enabled = input.taskerEnabled,
             whatChanged = if (input.taskerEnabled) {
                 "On: Muse (with an explicit Tasker grant) can " +
-                    "run the allowlisted tasks below" +
-                    if (input.taskerInboundEnabled) {
-                        ", and Tasker can send signed events " +
-                            "into Frecency."
-                    } else {
-                        ". Inbound events from Tasker are off."
-                    }
+                    "run any named Tasker task, with " +
+                    "variables. There is no per-task " +
+                    "allowlist; this switch (or the Tasker " +
+                    "chrome tile) is the kill switch."
             } else {
                 "Off: no Tasker task can run through " +
-                    "Frecency and inbound events are refused."
+                    "Frecency, whatever grants exist."
             },
             whereAppears =
                 "Nowhere visible — tasks run inside Tasker. " +
-                    "Allowlisted tasks: " +
-                    input.taskerAllowedTasks.joinToString(", ")
-                        .ifEmpty { "(none yet)" } + ".",
+                    "Add the Tasker tile from the dock " +
+                    "editor for a one-tap switch." +
+                    if (legacyNote.isEmpty()) {
+                        ""
+                    } else {
+                        " " + legacyNote
+                    } +
+                    if (input.taskerLastRun.isEmpty()) {
+                        ""
+                    } else {
+                        " Last run: " + input.taskerLastRun + "."
+                    },
             prereqs = listOf(
                 enabledPrereq(input.taskerEnabled, "Tasker"),
                 Prereq(
@@ -721,41 +747,13 @@ internal object DikcizBridgeUx {
                         "(Misc settings)",
                     PrereqState.Unknown,
                     "Frecency cannot read Tasker's setting; " +
-                        "the test proves it only as far as " +
-                        "Tasker accepting the broadcast.",
-                ),
-                Prereq(
-                    "At least one allowlisted task",
-                    if (input.taskerAllowedTasks.isNotEmpty()) {
-                        PrereqState.Done
-                    } else {
-                        PrereqState.Missing
-                    },
-                ),
-                Prereq(
-                    "Inbound events (optional)",
-                    if (input.taskerInboundEnabled &&
-                        input.taskerSecretConfigured
-                    ) {
-                        PrereqState.Done
-                    } else {
-                        PrereqState.Unknown
-                    },
-                    when {
-                        !input.taskerInboundEnabled ->
-                            "off; only needed for Tasker to " +
-                                "trigger Frecency"
-                        !input.taskerSecretConfigured ->
-                            "on, but no secret is configured — " +
-                                "rotate one below and enter " +
-                                "it in Tasker"
-                        else -> "on, secret configured"
-                    },
+                        "a submitted run that does not fire " +
+                        "usually means it is off.",
                 ),
             ),
             test = TestPlan(
                 action = TestAction.TaskerRun,
-                label = "Test: run an allowlisted task",
+                label = "Test: run a named task",
                 blockedReason = blocked,
             ),
         )

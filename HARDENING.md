@@ -340,6 +340,13 @@ says Frecency.
   and no deny — an empty unmet set does not vacuously qualify.
 
 ## Bridges (T6, 0.46.0; review fixes 0.46.1, 0.46.2, 0.46.3)
+- Superseded in part by 0.98.0 (Tasker general bridge): the
+  Tasker per-task allowlist, HMAC secret/rotation, replay
+  nonces, Locale plugin mappings and inbound events below are
+  removed, with their exported components; the phone-only gate
+  is the control and `taskerRun` runs any named task for
+  explicit-grant callers. Old state loads with facade fields
+  dropped and secrets never re-saved. No new permission.
 - Two new declared permissions (merged total 22 -> 24):
   `com.termux.permission.RUN_COMMAND` and
   `net.dinglisch.android.tasker.PERMISSION_RUN_TASKS`. Both are

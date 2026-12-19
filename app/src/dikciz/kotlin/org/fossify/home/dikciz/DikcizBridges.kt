@@ -6,8 +6,6 @@ import java.io.File
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicLong
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -20,12 +18,20 @@ import org.json.JSONObject
  * public config document, backup, sync or undo, so a config
  * writer, restore or rollback can neither enable a bridge nor
  * widen its allowlist. Every bridge defaults disabled; enabling
- * (and Tasker secret rotation, plugin-mapping revocation and
- * dormant-holder reaffirmation) is a phone-only owner-UI act.
- * Allowlist/destination edits are owner-only (owner UI or owner
- * token); explicit `command.bridges*` grants and the
- * `commandBridges` script bucket are inert, exactly like policy
- * authoring.
+ * (and dormant-holder reaffirmation) is a phone-only owner-UI
+ * act. Allowlist/destination edits are owner-only (owner UI or
+ * owner token); explicit `command.bridges*` grants are inert,
+ * exactly like policy authoring.
+ *
+ * Tasker is a general bridge (0.98.0, owner decision): the
+ * phone-only enable gate is the whole control, like Shizuku.
+ * The pre-0.98 per-task allowlist, HMAC secret/rotation, replay
+ * nonces, Locale plugin mappings and inbound Tasker-to-Frecency
+ * events are removed. Old documents load with those fields
+ * dropped (never re-saved, so secrets cannot resurrect from a
+ * restore of an old document); the previously allowlisted task
+ * names are surfaced once in Bridges settings / bridgesGet as a
+ * migration notice, because the bridge now runs any named task.
  *
  * Dormant grants (R4): enabling a bridge bumps its private
  * feature epoch and clears reaffirmations. A scoped token created
@@ -46,6 +52,7 @@ internal object DikcizBridges {
     const val TYPE_TERMUX_STATUS = "termuxStatus"
     const val TYPE_TERMUX_RUN = "termuxRun"
     const val TYPE_TASKER_RUN = "taskerRun"
+    const val TYPE_TASKER_STATUS = "taskerStatus"
     const val TYPE_MUSE_STATUS = "museStatus"
     const val TYPE_MUSE_OPEN = "museOpen"
     const val TYPE_ROLES_LIST = "rolesList"
@@ -61,7 +68,8 @@ internal object DikcizBridges {
 
     val TYPES = setOf(
         TYPE_GET, TYPE_UPDATE, TYPE_TERMUX_STATUS, TYPE_TERMUX_RUN,
-        TYPE_TASKER_RUN, TYPE_MUSE_STATUS, TYPE_MUSE_OPEN,
+        TYPE_TASKER_RUN, TYPE_TASKER_STATUS,
+        TYPE_MUSE_STATUS, TYPE_MUSE_OPEN,
         TYPE_ROLES_LIST, TYPE_ROLE_REQUEST, TYPE_APP_SHORTCUTS,
         TYPE_SHORTCUT_LAUNCH, TYPE_SHORTCUT_PIN,
         TYPE_OWN_SHORTCUTS_PUBLISH, TYPE_SHARE_SEND,
@@ -199,14 +207,9 @@ internal object DikcizBridges {
     const val ERROR_CORRUPT = "bridges_state_corrupt"
 
     const val MAXIMUM_ROOTS = 16
-    const val MAXIMUM_TASKS = 64
     const val MAXIMUM_DESTINATIONS = 32
-    const val MAXIMUM_PLUGIN_MAPPINGS = 32
     const val MAXIMUM_REAFFIRMED = 256
     const val MAXIMUM_DOCUMENT_BYTES = 256 * 1024
-    const val TASKER_TIMESTAMP_WINDOW_MILLISECONDS = 120_000L
-    const val TASKER_SECRET_OVERLAP_MILLISECONDS = 24L * 60 * 60 * 1000
-    const val MAXIMUM_REPLAY_NONCES = 512
 
     val DEFAULT_TERMUX_ROOTS = listOf(
         "/data/data/com.termux/files/home",
@@ -243,14 +246,6 @@ internal object DikcizBridges {
             }
     }
 
-    data class PluginMapping(
-        val id: String,
-        val eventName: String,
-        val variables: Map<String, String>,
-        val secretDigest: String,
-        val createdAt: Long,
-    )
-
     data class BridgeState(
         val enabled: Boolean = false,
         val epoch: Long = 0,
@@ -261,16 +256,13 @@ internal object DikcizBridges {
         val termux: BridgeState = BridgeState(),
         val termuxRoots: List<String> = DEFAULT_TERMUX_ROOTS,
         val tasker: BridgeState = BridgeState(),
-        val taskerInboundEnabled: Boolean = false,
-        val taskerTasks: List<String> = emptyList(),
-        // HMAC secrets: current plus previous inside its overlap
-        // window. Never returned by any command; bridgesGet reports
-        // presence and rotation time only.
-        val taskerSecret: String? = null,
-        val taskerSecretRotatedAt: Long = 0,
-        val taskerPreviousSecret: String? = null,
-        val taskerPreviousSecretUntil: Long = 0,
-        val pluginMappings: List<PluginMapping> = emptyList(),
+        // Migration notice only (0.98.0): names that were on the
+        // removed per-task allowlist, and whether inbound events
+        // were on, in a pre-0.98 document. Parsed for the one-time
+        // Bridges-settings notice; never written back by
+        // toDocument, so the next save drops them for good.
+        val legacyTaskerAllowedTasks: List<String> = emptyList(),
+        val legacyTaskerInboundEnabled: Boolean = false,
         val muse: BridgeState = BridgeState(),
         // Owner-configured Muse chat deep-link template
         // (0.57.0); private state, never in public config.
@@ -286,7 +278,6 @@ internal object DikcizBridges {
         // Auto-forward applies to text only, never streams, and
         // only to this allowlisted destination id.
         val shareAutoForwardTextDestinationId: String? = null,
-        val replayNonces: List<Pair<String, Long>> = emptyList(),
     ) {
         fun bridge(name: String): BridgeState = when (name) {
             BRIDGE_TERMUX -> termux
@@ -361,12 +352,18 @@ internal object DikcizBridges {
             document,
             setOf(
                 "version", "termux", "termuxRoots", "tasker",
+                "muse", "share", "shareDestinations",
+                "shareAutoForwardTextDestinationId",
+                "museDeepLinkTemplate",
+                // Pre-0.98 Tasker facade fields: accepted on load
+                // and dropped, never re-saved (migration). Secrets
+                // in an old document are ignored unread beyond
+                // this key check, so restoring one cannot
+                // resurrect them.
                 "taskerInboundEnabled", "taskerTasks", "taskerSecret",
                 "taskerSecretRotatedAt", "taskerPreviousSecret",
-                "taskerPreviousSecretUntil", "pluginMappings", "muse",
-                "share", "shareDestinations",
-                "shareAutoForwardTextDestinationId", "replayNonces",
-                "museDeepLinkTemplate",
+                "taskerPreviousSecretUntil", "pluginMappings",
+                "replayNonces",
                 "inboundRejected", "inboundAccepted",
                 "termuxResultRejected",
             ),
@@ -380,39 +377,18 @@ internal object DikcizBridges {
         if (destinations.map { it.id.lowercase() }.distinct().size != destinations.size) {
             throw IllegalStateException("duplicate destination id")
         }
-        val mappings = objectList(document, "pluginMappings", MAXIMUM_PLUGIN_MAPPINGS)
-            .map { entry ->
-                requireKeys(
-                    entry,
-                    setOf("id", "eventName", "variables", "secretDigest", "createdAt"),
-                    "pluginMapping",
-                )
-                PluginMapping(
-                    id = boundedString(entry, "id", 64),
-                    eventName = boundedString(entry, "eventName", 64),
-                    variables = stringMap(entry.optJSONObject("variables"), 16, 512),
-                    secretDigest = boundedString(entry, "secretDigest", 128),
-                    createdAt = entry.optLong("createdAt", 0),
-                )
-            }
-        val nonces = objectList(document, "replayNonces", MAXIMUM_REPLAY_NONCES)
-            .map {
-                boundedString(it, "nonce", 128) to it.optLong("seenAt", 0)
-            }
         return State(
             termux = parseBridge(document.optJSONObject("termux")),
             termuxRoots = stringList(document, "termuxRoots", MAXIMUM_ROOTS, 512)
                 .ifEmpty { DEFAULT_TERMUX_ROOTS },
             tasker = parseBridge(document.optJSONObject("tasker")),
-            taskerInboundEnabled = document.optBoolean("taskerInboundEnabled", false),
-            taskerTasks = stringList(document, "taskerTasks", MAXIMUM_TASKS, 128),
-            taskerSecret = document.optString("taskerSecret").ifEmpty { null },
-            taskerSecretRotatedAt = document.optLong("taskerSecretRotatedAt", 0),
-            taskerPreviousSecret =
-                document.optString("taskerPreviousSecret").ifEmpty { null },
-            taskerPreviousSecretUntil =
-                document.optLong("taskerPreviousSecretUntil", 0),
-            pluginMappings = mappings,
+            // Migration notice only; a malformed legacy list is
+            // ignored rather than failing the whole document.
+            legacyTaskerAllowedTasks = runCatching {
+                stringList(document, "taskerTasks", 64, 128)
+            }.getOrDefault(emptyList()),
+            legacyTaskerInboundEnabled =
+                document.optBoolean("taskerInboundEnabled", false),
             muse = parseBridge(document.optJSONObject("muse")),
             museDeepLinkTemplate =
                 document.optString("museDeepLinkTemplate")
@@ -426,7 +402,6 @@ internal object DikcizBridges {
             shareAutoForwardTextDestinationId =
                 document.optString("shareAutoForwardTextDestinationId")
                     .ifEmpty { null },
-            replayNonces = nonces,
             // Legacy inbound/termux counters in pre-0.46.1 documents
             // are accepted and ignored: counters are in-memory only
             // (B3), never persisted by exported receivers.
@@ -532,23 +507,6 @@ internal object DikcizBridges {
             .put("termux", bridge(state.termux))
             .put("termuxRoots", JSONArray(state.termuxRoots))
             .put("tasker", bridge(state.tasker))
-            .put("taskerInboundEnabled", state.taskerInboundEnabled)
-            .put("taskerTasks", JSONArray(state.taskerTasks))
-            .put("taskerSecret", state.taskerSecret ?: "")
-            .put("taskerSecretRotatedAt", state.taskerSecretRotatedAt)
-            .put("taskerPreviousSecret", state.taskerPreviousSecret ?: "")
-            .put("taskerPreviousSecretUntil", state.taskerPreviousSecretUntil)
-            .put(
-                "pluginMappings",
-                JSONArray(state.pluginMappings.map { mapping ->
-                    JSONObject()
-                        .put("id", mapping.id)
-                        .put("eventName", mapping.eventName)
-                        .put("variables", JSONObject(mapping.variables))
-                        .put("secretDigest", mapping.secretDigest)
-                        .put("createdAt", mapping.createdAt)
-                }),
-            )
             .put("muse", bridge(state.muse))
             .put("museDeepLinkTemplate", state.museDeepLinkTemplate ?: "")
             .put("share", bridge(state.share))
@@ -560,31 +518,11 @@ internal object DikcizBridges {
                 "shareAutoForwardTextDestinationId",
                 state.shareAutoForwardTextDestinationId ?: "",
             )
-            .put(
-                "replayNonces",
-                JSONArray(state.replayNonces.map { (nonce, seenAt) ->
-                    JSONObject().put("nonce", nonce).put("seenAt", seenAt)
-                }),
-            )
     }
 
-    /** Revision over the non-secret projection (CAS for updates). */
-    fun revision(state: State = state()): String {
-        val document = toDocument(state)
-        // Secrets and replay/counter churn are not part of the
-        // authoring revision: an inbound Tasker call must not make
-        // the owner's next bridgesUpdate conflict.
-        document.remove("taskerSecret")
-        document.remove("taskerPreviousSecret")
-        document.remove("replayNonces")
-        val mappings = document.optJSONArray("pluginMappings")
-        if (mappings != null) {
-            for (index in 0 until mappings.length()) {
-                mappings.optJSONObject(index)?.remove("secretDigest")
-            }
-        }
-        return sha256Hex(canonical(document))
-    }
+    /** Revision over the stored projection (CAS for updates). */
+    fun revision(state: State = state()): String =
+        sha256Hex(canonical(toDocument(state)))
 
     internal fun canonical(value: Any?): String = when (value) {
         null, JSONObject.NULL -> "null"
@@ -601,12 +539,6 @@ internal object DikcizBridges {
 
     fun sha256Hex(text: String): String =
         DikcizCanonicalJson.sha256Hex(text.toByteArray(Charsets.UTF_8))
-
-    fun hmacHex(secret: String, canonicalPayload: String): String {
-        val mac = Mac.getInstance("HmacSHA256")
-        mac.init(SecretKeySpec(secret.toByteArray(Charsets.UTF_8), "HmacSHA256"))
-        return DikcizCanonicalJson.hex(mac.doFinal(canonicalPayload.toByteArray(Charsets.UTF_8)))
-    }
 
     fun constantTimeEquals(left: String, right: String): Boolean =
         MessageDigest.isEqual(
@@ -822,58 +754,11 @@ internal object DikcizBridges {
     }
 
     /**
-     * B2: Locale plugin enrolment is only honoured when the
-     * activity was started for result by Tasker itself. Any other
-     * caller (or a direct launch with no calling package) could
-     * otherwise harvest the per-mapping secret the owner confirms.
+     * B3 recheck predicate, evaluated again immediately before
+     * storing a received share: a bridge disabled (or state
+     * corrupted) between the first check and the effect must not
+     * let the effect through. Pure for unit tests.
      */
-    internal fun localeCallerAllowed(callingPackage: String?): Boolean =
-        callingPackage == TASKER_PACKAGE ||
-            callingPackage == TASKER_PACKAGE_MARKET
-
-    /**
-     * B2 enrolment recheck, evaluated at confirm time (and again
-     * inside the state update): bridge + inbound still enabled,
-     * state not corrupt, and the mapping cap not reached. Returns
-     * an owner-facing error or null. Pure for unit tests.
-     */
-    internal fun pluginEnrolmentError(
-        state: State,
-        corrupt: Boolean,
-    ): String? = when {
-        corrupt -> "Bridge state is corrupt; reset it in Bridges settings first"
-        !state.tasker.enabled || !state.taskerInboundEnabled ->
-            "Enable the Tasker bridge and inbound events first"
-        state.pluginMappings.size >= MAXIMUM_PLUGIN_MAPPINGS ->
-            "Plugin mapping limit reached; revoke a mapping first"
-        else -> null
-    }
-
-    /**
-     * B3 recheck predicates, evaluated again inside the state
-     * update that persists a replay nonce and again immediately
-     * before enqueueing an accepted event / storing a received
-     * share: a bridge disabled (or state corrupted, or a plugin
-     * mapping revoked) between the first check and the effect
-     * must not let the effect through. Pure for unit tests.
-     */
-    internal fun taskerInboundAllowed(
-        state: State,
-        corrupt: Boolean,
-    ): Boolean =
-        !corrupt && state.tasker.enabled && state.taskerInboundEnabled
-
-    internal fun pluginFireAllowed(
-        state: State,
-        corrupt: Boolean,
-        mappingId: String,
-        secretDigest: String,
-    ): Boolean = taskerInboundAllowed(state, corrupt) &&
-        state.pluginMappings.any { mapping ->
-            mapping.id == mappingId &&
-                constantTimeEquals(mapping.secretDigest, secretDigest)
-        }
-
     internal fun shareReceiveAllowed(
         state: State,
         corrupt: Boolean,
@@ -936,33 +821,8 @@ internal object DikcizBridges {
         }
     }
 
-    internal fun validEventName(value: String): Boolean =
-        Regex("[A-Za-z][A-Za-z0-9_.-]{0,63}").matches(value)
-
     internal fun validVariableName(value: String): Boolean =
         Regex("[a-z][a-z0-9_]{0,31}").matches(value)
-
-    /**
-     * Canonical Tasker inbound payload for HMAC: sorted
-     * `key=value` lines over the authenticated fields. Variables
-     * are sorted by name; values are length-prefixed so no
-     * concatenation ambiguity exists.
-     */
-    internal fun taskerCanonicalPayload(
-        nonce: String,
-        timestamp: Long,
-        eventName: String,
-        variables: Map<String, String>,
-    ): String = buildString {
-        append("v1\n")
-        append("nonce=").append(nonce.length).append(':').append(nonce).append('\n')
-        append("timestamp=").append(timestamp).append('\n')
-        append("event=").append(eventName.length).append(':').append(eventName)
-        for ((name, value) in variables.toSortedMap()) {
-            append('\n').append("var.").append(name).append('=')
-                .append(value.length).append(':').append(value)
-        }
-    }
 
     // ---- strict JSON helpers ---------------------------------------
 
@@ -1052,20 +912,16 @@ internal object DikcizBridges {
 }
 
 /**
- * B3: inbound bridge counters are process-local diagnostics only.
+ * B3: bridge counters are process-local diagnostics only.
  * Exported receivers must never persist state for unauthenticated,
- * disabled or rate-limited traffic, so accepted/rejected counts
- * live in memory and reset with the process; bridgesGet reports
- * the in-memory values.
+ * disabled or rate-limited traffic, so rejected counts live in
+ * memory and reset with the process; bridgesGet reports the
+ * in-memory values.
  */
 internal object DikcizBridgeCounters {
-    val inboundAccepted = AtomicLong(0)
-    val inboundRejected = AtomicLong(0)
     val termuxResultRejected = AtomicLong(0)
 
     internal fun resetForTest() {
-        inboundAccepted.set(0)
-        inboundRejected.set(0)
         termuxResultRejected.set(0)
     }
 }

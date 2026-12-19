@@ -206,7 +206,7 @@ internal object DikcizCapabilities {
         ),
         Feature(
             "bridge.tasker",
-            listOf("taskerRun"),
+            listOf("taskerRun", "taskerStatus"),
             bridge = "tasker",
         ),
         Feature(
@@ -405,14 +405,7 @@ internal object DikcizCapabilities {
                 .put(
                     "tasker",
                     bridgeBlock(DikcizBridges.BRIDGE_TASKER)
-                        .put(
-                            "inboundEnabled",
-                            bridgeState.taskerInboundEnabled,
-                        )
-                        .put(
-                            "allowedTaskCount",
-                            bridgeState.taskerTasks.size,
-                        ),
+                        .put("inbound", "removed"),
                 )
                 .put("muse", bridgeBlock(DikcizBridges.BRIDGE_MUSE))
                 .put(

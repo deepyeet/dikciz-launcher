@@ -74,6 +74,10 @@ internal object DikcizAuditProjection {
         "expectedRevision", "confirmationId", "decision", "commandType",
         "actorKind", "recordDryRun", "fieldClass", "scope",
         "websocketPort", "mcpPort", "maxLines", "maxBytes", "includeLogs",
+        // Tasker general bridge: which task ran is auditable;
+        // variable values never enter the projection (names only
+        // via FIELD_NAMES_ONLY below).
+        "taskName",
         "includeCrash", "includeTsnetLogs",
     )
     /** Allowlisted keys whose string values are enum/ID-like, never free text. */
@@ -89,7 +93,7 @@ internal object DikcizAuditProjection {
         "sourceWidgetAddress", "requirement", "dockMode", "pageIndicatorMode",
         "sensorType", "conditionField", "conditionOperator",
         "expectedRevision", "confirmationId", "decision", "commandType",
-        "actorKind", "fieldClass", "scope",
+        "actorKind", "fieldClass", "scope", "taskName",
     )
     private val ACTIVITY_READ_ONLY = setOf("command", "actor", "outcome")
     private val NESTED_COMMAND_FIELDS = setOf("command")
@@ -101,6 +105,8 @@ internal object DikcizAuditProjection {
         // in audit digests; values (destinations, secrets, script
         // source, style documents) never enter the projection.
         "patch", "record", "subscription", "policy", "fields",
+        // Tasker variables: names only, values may carry secrets.
+        "variables",
     )
     private val DOCUMENT_FIELDS = setOf(
         "config", "from", "to", "fromDocument", "toDocument", "document",

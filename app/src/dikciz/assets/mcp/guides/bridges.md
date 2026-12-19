@@ -22,16 +22,19 @@ posture; allow-external-apps is unverifiable before a run.
 
 ## Tasker
 
-taskerRun runs only allowlisted task names (every actor, owner
-included): explicit command.taskerRun.
-Outcome is submitted, never delivered (Tasker completion is
-unauthenticated). Inbound: HMAC-SHA256 signed broadcasts
-(eu.psyb0t.dikciz.launcher.TASKER_EVENT) with timestamp/nonce
-replay checks, or Locale plugin actions enrolled only from
-Tasker itself with owner confirmation on the phone. Accepted events enqueue custom
-automation events as bridge:tasker; they carry no command
-authority. The secret is phone-provisioned, shown once on
-rotation, never in config/backup.
+General bridge (0.98.0): taskerRun runs any named task when
+the phone-only gate is on (Bridges settings or Tasker chrome
+tile): explicit command.taskerRun, no per-task allowlist.
+Variables are bounded lowercase local variables with
+string/number/boolean values (%name); parameters map to
+%par1..%par8. Outcome is submitted, never delivered or
+completed (Tasker completion is unauthenticated). Audit
+records task and variable names, never values. taskerStatus
+(explicit command.taskerStatus, read-only) reports
+installed/package/version, permission, gate,
+externalAccess unknown (unreadable, never probed), proxy
+not_configured port 1821, inbound removed, last run. There
+is no inbound Tasker-to-Frecency path.
 
 ## Muse
 

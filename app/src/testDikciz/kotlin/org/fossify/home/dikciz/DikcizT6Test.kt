@@ -16,7 +16,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * T6 bridges: path allowlists, Tasker HMAC canonicalisation,
+ * T6 bridges: path allowlists, Tasker variables,
  * dormant-holder suspension, destination validation, share
  * bounds, registry denial matrix and G1 grant non-widening.
  * Pure-logic only.
@@ -104,45 +104,14 @@ class DikcizT6Test {
         )
     }
 
-    // ---- Tasker HMAC ------------------------------------------------
+    // ---- Tasker variables -------------------------------------------
 
     @Test
-    fun taskerCanonicalPayloadIsUnambiguousAndStable() {
-        val a = DikcizBridges.taskerCanonicalPayload(
-            "nonce-1234567890", 1_700_000_000_000, "tasker.door",
-            mapOf("b" to "2", "a" to "1"),
-        )
-        val b = DikcizBridges.taskerCanonicalPayload(
-            "nonce-1234567890", 1_700_000_000_000, "tasker.door",
-            mapOf("a" to "1", "b" to "2"),
-        )
-        assertEquals(a, b)
-        // Length prefixes prevent concatenation ambiguity.
-        val c = DikcizBridges.taskerCanonicalPayload(
-            "nonce-1234567890", 1_700_000_000_000, "tasker.door",
-            mapOf("a" to "1\nvar.b=1:2"),
-        )
-        assertFalse(a == c)
-        val secret = "s".repeat(64)
-        val signature = DikcizBridges.hmacHex(secret, a)
-        assertEquals(64, signature.length)
-        assertTrue(DikcizBridges.constantTimeEquals(signature, signature))
-        assertFalse(
-            DikcizBridges.constantTimeEquals(
-                signature, DikcizBridges.hmacHex(secret, c),
-            ),
-        )
-    }
-
-    @Test
-    fun taskerVariableAndEventNamesAreBounded() {
+    fun taskerVariableNamesAreBounded() {
         assertTrue(DikcizBridges.validVariableName("door_state"))
         assertFalse(DikcizBridges.validVariableName("Door"))
         assertFalse(DikcizBridges.validVariableName("%door"))
         assertFalse(DikcizBridges.validVariableName("1door"))
-        assertTrue(DikcizBridges.validEventName("tasker.doorbell"))
-        assertFalse(DikcizBridges.validEventName("tasker door"))
-        assertFalse(DikcizBridges.validEventName(""))
     }
 
     // ---- Dormant holders (R4) ----------------------------------------
@@ -540,30 +509,26 @@ class DikcizT6Test {
     }
 
     @Test
-    fun bridgesStateRoundTripsAndRevisionExcludesSecrets() {
+    fun bridgesStateRoundTrips() {
         val state = DikcizBridges.State(
             termux = DikcizBridges.BridgeState(
                 enabled = true, epoch = 42,
                 reaffirmedHolders = setOf("token:aaaaaaaaaaaaaaaa"),
             ),
-            taskerTasks = listOf("Doorbell"),
-            taskerSecret = "a".repeat(64),
+            tasker = DikcizBridges.BridgeState(
+                enabled = true, epoch = 43,
+            ),
         )
         val parsed = DikcizBridges.parse(DikcizBridges.toDocument(state))
         assertEquals(state.termux, parsed.termux)
-        assertEquals(state.taskerTasks, parsed.taskerTasks)
-        assertEquals(state.taskerSecret, parsed.taskerSecret)
-        // Secret rotation does not move the authoring
-        // revision; allowlist edits do.
-        val rotated = state.copy(taskerSecret = "b".repeat(64))
-        assertEquals(
-            DikcizBridges.revision(state),
-            DikcizBridges.revision(rotated),
+        assertEquals(state.tasker, parsed.tasker)
+        // Gate flips move the authoring revision.
+        val flipped = state.copy(
+            tasker = state.tasker.copy(enabled = false),
         )
-        val edited = state.copy(taskerTasks = listOf("Other"))
         assertFalse(
             DikcizBridges.revision(state) ==
-                DikcizBridges.revision(edited),
+                DikcizBridges.revision(flipped),
         )
     }
 

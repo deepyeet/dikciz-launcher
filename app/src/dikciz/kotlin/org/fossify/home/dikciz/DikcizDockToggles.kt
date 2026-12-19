@@ -44,6 +44,13 @@ internal enum class DikcizDockToggle(
     // inside Termux's private config and honestly reported as
     // unverifiable before a run.
     Termux("termux", "Termux", "Termux"),
+    // 0.98.0 Tasker general bridge switch. Tap toggles the
+    // phone-only bridge gate, long-press opens Tasker (Bridges
+    // settings when not installed). Picker-only: not seeded into
+    // existing layouts and not in the fresh defaults; the owner
+    // adds it from the dock editor / chrome_set. No confirm on
+    // disable: turning it off is the kill switch.
+    Tasker("tasker", "Tasker", "Tasker"),
     ;
 
     companion object {
@@ -227,6 +234,49 @@ internal object DikcizToggleLogic {
         )
     }
 
+    /**
+     * Tasker tile state from live observations. `on` only when
+     * the gate is enabled, Tasker is installed and the
+     * run-tasks permission is granted. Allow External Access
+     * inside Tasker is unreadable, so ready still names it as
+     * unverifiable rather than claiming a run will fire.
+     */
+    fun taskerState(
+        bridgeEnabled: Boolean,
+        corrupt: Boolean,
+        installed: Boolean,
+        permissionGranted: Boolean,
+    ): DikcizToggleState {
+        val detail = when {
+            corrupt ->
+                "Bridge state is corrupt and fails closed; " +
+                    "reset it in Bridges settings"
+            !installed ->
+                "Tasker is not installed (or not visible); " +
+                    "tap toggles the gate, long-press opens " +
+                    "Bridges settings"
+            !bridgeEnabled ->
+                "Tasker bridge disabled; tap to enable on " +
+                    "the phone. Any named task can then run " +
+                    "for explicit-grant callers"
+            !permissionGranted ->
+                "Tasker bridge on, run-tasks permission not " +
+                    "granted; tap again or long-press for " +
+                    "Bridges settings to grant it"
+            else ->
+                "Tasker bridge ready; Allow External Access " +
+                    "in Tasker (Misc) is unverifiable " +
+                    "before a run"
+        }
+        return state(
+            DikcizDockToggle.Tasker,
+            bridgeEnabled && !corrupt && installed &&
+                permissionGranted,
+            DikcizToggleAvailability.Available,
+            detail,
+        )
+    }
+
     fun safeModeState(safeMode: Boolean): DikcizToggleState = state(
         DikcizDockToggle.SafeMode, safeMode,
         DikcizToggleAvailability.ReadOnly,
@@ -299,6 +349,20 @@ internal class DikcizDockToggleController(
             DikcizToggleLogic.shizukuState(
                 DikcizShizukuClient.status(context),
             )
+        DikcizDockToggle.Tasker -> {
+            DikcizBridges.attach(context)
+            DikcizToggleLogic.taskerState(
+                bridgeEnabled =
+                    DikcizBridges.state().tasker.enabled,
+                corrupt = DikcizBridges.isCorrupt(),
+                installed = DikcizBridgeCommands
+                    .installedTaskerPackage(context) != null,
+                permissionGranted = context.checkSelfPermission(
+                    DikcizBridges.TASKER_PERMISSION,
+                ) == android.content.pm.PackageManager
+                    .PERMISSION_GRANTED,
+            )
+        }
         DikcizDockToggle.Termux -> {
             DikcizBridges.attach(context)
             DikcizToggleLogic.termuxState(
@@ -321,6 +385,9 @@ internal class DikcizDockToggleController(
         }
         if (toggle == DikcizDockToggle.Termux) {
             return toggleTermux()
+        }
+        if (toggle == DikcizDockToggle.Tasker) {
+            return toggleTasker()
         }
         val current = state(toggle)
         if (current.availability != DikcizToggleAvailability.Available) {
@@ -376,6 +443,7 @@ internal class DikcizDockToggleController(
                 DikcizDockToggle.SafeMode -> current.detail
                 DikcizDockToggle.Shizuku -> current.detail
                 DikcizDockToggle.Termux -> current.detail
+                DikcizDockToggle.Tasker -> current.detail
             }
         }.getOrElse { error ->
             error.message ?: "Toggle failed"
@@ -462,6 +530,61 @@ internal class DikcizDockToggleController(
             state(DikcizDockToggle.Termux).detail
     }
 
+    /**
+     * Tasker tap: flip the phone-only bridge gate through the
+     * bridgesUpdate owner-UI path (epoch bump + dormant
+     * suspension on enable). Enabling with the run-tasks
+     * permission missing also fires the runtime permission
+     * request when the controller's context is an activity, so
+     * one tap walks the owner to ready; otherwise the outcome
+     * names the Bridges-settings grant route. Disabling is
+     * immediate and needs nothing remote.
+     */
+    private fun toggleTasker(): String {
+        DikcizBridges.attach(context)
+        if (DikcizBridges.isCorrupt()) {
+            return "Bridge state is corrupt and fails closed; " +
+                "reset it in Bridges settings"
+        }
+        val enabled = DikcizBridges.state().tasker.enabled
+        val result = runCatching {
+            DikcizBridgeCommands.execute(
+                context,
+                DikcizBridges.TYPE_UPDATE,
+                org.json.JSONObject().put(
+                    "patch",
+                    org.json.JSONObject().put(
+                        "tasker",
+                        org.json.JSONObject()
+                            .put("enabled", !enabled),
+                    ),
+                ),
+                DikcizActor.ownerUi("dock-tasker"),
+            )
+        }
+        if (result.isFailure) return "Tasker bridge update failed"
+        if (enabled) return "Tasker bridge disabled"
+        val permissionGranted = context.checkSelfPermission(
+            DikcizBridges.TASKER_PERMISSION,
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val activity = context as? android.app.Activity
+        if (!permissionGranted && activity != null &&
+            DikcizBridgeCommands.installedTaskerPackage(context) != null
+        ) {
+            DikcizPermissionUx.markRequested(
+                context, DikcizBridges.TASKER_PERMISSION,
+            )
+            activity.requestPermissions(
+                arrayOf(DikcizBridges.TASKER_PERMISSION),
+                TASKER_PERMISSION_REQUEST_CODE,
+            )
+            return "Tasker bridge enabled; grant the " +
+                "run-tasks permission in the prompt"
+        }
+        return "Tasker bridge enabled. " +
+            state(DikcizDockToggle.Tasker).detail
+    }
+
     fun settingsIntent(toggle: DikcizDockToggle): Intent? = when (toggle) {
         DikcizDockToggle.AccessibilityGate ->
             Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
@@ -473,6 +596,14 @@ internal class DikcizDockToggleController(
             context.packageManager.getLaunchIntentForPackage(
                 DikcizShizukuClient.PACKAGE,
             )
+        // Long-press: Tasker itself; null when not installed,
+        // and the activity falls back to Bridges settings.
+        DikcizDockToggle.Tasker ->
+            DikcizBridgeCommands.installedTaskerPackage(context)
+                ?.let {
+                    context.packageManager
+                        .getLaunchIntentForPackage(it)
+                }
         else -> null
     }
 
@@ -541,3 +672,6 @@ internal class DikcizDockToggleController(
         }
     }
 }
+
+/** Runtime-permission request code for the Tasker tile grant. */
+internal const val TASKER_PERMISSION_REQUEST_CODE = 18

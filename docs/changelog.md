@@ -7,6 +7,38 @@ nav_order: 10
 
 # Changelog
 
+## [0.98.0] - 2026-12-20
+
+### Changed
+
+- **Tasker general bridge** (tranche T-A): Tasker is now a
+  general bridge like Shizuku. The per-task allowlist, HMAC
+  secret and rotation, replay nonces, Locale plugin mappings
+  and inbound Tasker-to-Frecency events are removed, with
+  their three exported manifest components; no new permission
+  is added (`PERMISSION_RUN_TASKS` stays). The phone-only
+  enable gate — Bridges settings or the new Tasker chrome
+  tile (picker-only, not seeded into existing layouts or the
+  fresh defaults; live not-installed/gate-off/permission/
+  ready state, tap flips the gate and fires the permission
+  prompt when missing, long-press opens Tasker) — is the
+  control. `frecency_tasker_run` runs any named task with
+  typed string/number/boolean variables and an honest
+  `submitted` outcome; audit records task and variable
+  names, never values. New read-only
+  `frecency_tasker_status` (186 -> 187 tools) reports
+  installed/package/version, permission, gate,
+  `externalAccess: "unknown"`, proxy `not_configured` on
+  port 1821, `inbound: "removed"` and the last run.
+  `bridgesUpdate` Tasker section shrinks to `{enabled}`;
+  removed fields are rejected as unknown. Migration: old
+  bridges documents load with facade fields dropped and
+  secrets never re-saved; previously allowlisted names
+  surface once in Bridges settings/`bridgesGet`. Downgrading
+  after migration loses the allowlist/secret, and Tasker
+  profiles that sent signed/plugin events to Frecency no
+  longer reach it. Other bridges are unchanged.
+
 ## [0.97.0] - 2026-12-20
 
 ### Removed

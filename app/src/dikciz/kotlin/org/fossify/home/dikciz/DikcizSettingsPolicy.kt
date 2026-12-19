@@ -19,8 +19,8 @@ import org.json.JSONObject
  * pipeline (handlers validate again; this is the classification
  * layer, not a replacement for handler checks).
  *
- * Phone-only (enrolment) rows, exhaustive: bridge enablement /
- * Tasker inbound enablement / Tasker secret rotation, privileged
+ * Phone-only (enrolment) rows, exhaustive: bridge enablement,
+ * privileged
  * gates (accessibility/notification), data-surface domain
  * enrolments / widget consents / file-index enablement+roots,
  * dormant
@@ -31,8 +31,8 @@ import org.json.JSONObject
  *
  * Admin (sensitive, owner-only, non-delegable) rows: everything
  * else in these patches, including policy emergencyDisabled,
- * privileged notification policy, bridge allowlists and
- * plugin-mapping revocation, data-surface limits.
+ * privileged notification policy, bridge allowlists,
+ * data-surface limits.
  * `policyUpdate` deliberately has no fieldClass fragmentation: the
  * whole document is one admin class.
  */
@@ -70,7 +70,6 @@ internal object DikcizSettingsPolicy {
      */
     data class StateSnapshot(
         val bridgeEnabled: Map<String, Boolean> = emptyMap(),
-        val taskerInboundEnabled: Boolean = false,
         val tsnetEnrolled: Boolean = false,
     )
 
@@ -79,9 +78,6 @@ internal object DikcizSettingsPolicy {
             val state = DikcizBridges.state()
             DikcizBridges.BRIDGES.associateWith { state.bridge(it).enabled }
         }.getOrDefault(emptyMap()),
-        taskerInboundEnabled = runCatching {
-            DikcizBridges.state().taskerInboundEnabled
-        }.getOrDefault(false),
         tsnetEnrolled = DikcizTsnetNode.enrolledSnapshot(),
     )
 
@@ -151,10 +147,7 @@ internal object DikcizSettingsPolicy {
 
     private val BRIDGE_SECTION_KEYS = mapOf(
         "termux" to setOf("enabled", "allowedRoots"),
-        "tasker" to setOf(
-            "enabled", "inboundEnabled", "allowedTasks",
-            "rotateSecret", "revokePluginMappings",
-        ),
+        "tasker" to setOf("enabled"),
         "muse" to setOf("enabled", "deepLinkTemplate"),
         "share" to setOf("enabled", "destinations", "autoForwardTextDestinationId"),
     )
@@ -190,24 +183,6 @@ internal object DikcizSettingsPolicy {
                         if (current == null || current != enabled) {
                             result = enrolment(result)
                         }
-                    }
-                    if (key == "tasker") {
-                        if (section.has("inboundEnabled")) {
-                            val inbound = section.opt("inboundEnabled") as? Boolean
-                                ?: return FieldClass.Unknown
-                            if (inbound != snapshot.taskerInboundEnabled) {
-                                result = enrolment(result)
-                            }
-                        }
-                        if (section.has("rotateSecret")) {
-                            if (section.opt("rotateSecret") !is Boolean) {
-                                return FieldClass.Unknown
-                            }
-                            if (section.optBoolean("rotateSecret")) {
-                                result = enrolment(result)
-                            }
-                        }
-                        // revokePluginMappings is admin (narrowing).
                     }
                 }
                 else -> return FieldClass.Unknown
