@@ -333,24 +333,28 @@
         }
         const scrollBefore = grid.scrollTop || 0;
         const filtering = !!query || !!groupFilter;
-        // Tall cell: one most-used grid, frecency first, with
-        // category as a weak local grouping — divider chips
-        // sit inline in the flow between clusters (a b c |
-        // d e | f g h), never as separate sections or an
-        // index below the grid. The whole pool scrolls in
-        // the one grid; icons stay lazy, so off-screen
-        // clusters fetch nothing. Filtering re-runs the same
-        // grouping over the filtered set, so dividers refill
-        // to match what is shown; the render stays capped
-        // while filtering so a broad letter never builds
-        // hundreds of tiles, with a "+N more" note.
+        // Tall cell: one most-used flow, frecency first, with
+        // category as a weak local grouping — slim vertical
+        // divider rails sit inline between clusters
+        // (|Travel a b c |Work d e), never as separate
+        // sections, an index below the grid, or a whole tile
+        // slot per label. The whole pool scrolls in the one
+        // flow; icons stay lazy, so off-screen clusters
+        // fetch nothing. Filtering re-runs the same grouping
+        // over the filtered set, so dividers refill to match
+        // what is shown; the render stays capped while
+        // filtering so a broad letter never builds hundreds
+        // of tiles, with a "+N more" note.
         const grouped = cardHeight >= GROUPED_MIN_HEIGHT;
         grid.classList.toggle("grouped", grouped);
         grid.replaceChildren();
         if (grouped) {
-            grid.style.gridTemplateColumns =
-                "repeat(" + cols + ",minmax(0,1fr))";
+            // Flex-wrap flow (see style.css): tile width is
+            // derived from --cols with one divider rail's
+            // width reserved per row.
+            grid.style.gridTemplateColumns = "";
             grid.style.gridTemplateRows = "";
+            grid.style.setProperty("--cols", String(cols));
             const shown = filtering ? visible.slice(0, 64) : visible;
             for (const cluster of weaklyGrouped(shown, cols * 3)) {
                 const divider = document.createElement("div");

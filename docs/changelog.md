@@ -7,6 +7,19 @@ nav_order: 10
 
 # Changelog
 
+## [0.79.0] - 2026-12-19
+
+### Changed
+
+- **Frequent category dividers are slim vertical rails**:
+  the weak-grouping divider no longer takes a whole tile
+  slot. The tall layout is a flex-wrap flow and each
+  divider is an 18px hairline rail with a vertical
+  category label between clusters
+  (|Travel a b c |Work d e), with tile width derived
+  from the column count and one rail's width reserved
+  per row.
+
 ## [0.78.0] - 2026-12-19
 
 ### Added

@@ -34,8 +34,13 @@ assert.match(css, /\.app-grid\{flex:1 1 auto;min-height:0/);
 assert.match(css, /\.app-grid\[hidden\]\{display:none\}/);
 assert.match(css, /\.group-chip\.selected\{/);
 assert.match(css, /\.radial-centre\{/);
-assert.match(css, /\.app-grid\.grouped\{overflow-y:auto/);
-assert.match(css, /\.category-divider\{/);
+assert.match(css, /\.app-grid\.grouped\{display:flex;flex-wrap:wrap;[^}]*overflow-y:auto/);
+// Dividers are slim vertical rails, not a whole tile slot:
+// fixed 18px flex basis, vertical label, hairline.
+assert.match(css, /\.category-divider\{flex:0 0 18px;[^}]*writing-mode:vertical-rl/);
+assert.doesNotMatch(css, /\.category-divider\{[^}]*border-radius:999px/);
+assert.match(css, /\.app-grid\.grouped button\{flex:1 1 calc\(\(100% - \(var\(--cols,4\)/);
+assert.match(script, /setProperty\("--cols", String\(cols\)\)/);
 // No separate category sections or collapsed index remain.
 assert.doesNotMatch(css, /category-row|section-header|section-grid/);
 assert.doesNotMatch(script, /category-row|expandedCategories|sectionsOf/);

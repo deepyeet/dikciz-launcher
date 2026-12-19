@@ -151,6 +151,10 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // 0.79.0: category dividers are slim vertical
+            // rails in a flex-wrap flow, not a whole tile
+            // slot per label. Fields version unchanged.
+            "3bbcedb77f2975a1971e64b5bc7426ff7bbccd28c928a767b79353df1c6e472a",
             // 0.78.0: weak category grouping in the tall
             // layout (inline divider chips in one most-used
             // grid; no category sections/index). Fields
