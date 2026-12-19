@@ -57,7 +57,8 @@ internal class DikcizOperationsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        mode = savedInstanceState?.getString("mode") ?: intent.getStringExtra("section") ?: "activity"
+        mode = (savedInstanceState?.getString("mode") ?: intent.getStringExtra("section") ?: "activity")
+            .takeIf { it in MODES } ?: "activity"
         historyOffset = savedInstanceState?.getInt("historyOffset") ?: 0
         historyKind = savedInstanceState?.getString("historyKind") ?: "event"
         resourcesTab = savedInstanceState?.getBoolean("resources") ?: false
@@ -66,13 +67,13 @@ internal class DikcizOperationsActivity : Activity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val root = column().apply { setPadding(dp(20), dp(12), dp(20), 0); setBackgroundColor(BACKGROUND) }
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        header.addView(label("Frecency tools", 24, TEXT, true), LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(label("Diagnostics", 24, TEXT, true), LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(button("Close") { finish() }.also { views["operations:close"] = it })
         root.addView(header)
         sectionButton = button("Choose section") {
-            DikcizDialogs.builder(this).setTitle("Frecency tools")
-                .setItems(arrayOf("Automation debugger", "Skills, agents & rules", "Command activity", "Resources")) { _, selected ->
-                    mode = listOf("history", "library", "activity", "resources")[selected]
+            DikcizDialogs.builder(this).setTitle("Diagnostics")
+                .setItems(arrayOf("Automation debugger", "Command activity", "Resources")) { _, selected ->
+                    mode = listOf("history", "activity", "resources")[selected]
                     resourcesTab = mode == "resources"; historyOffset = 0; updateTabs(); refresh(true)
                 }.setNegativeButton("Cancel", null).show().also(::showModal)
         }
@@ -115,7 +116,6 @@ internal class DikcizOperationsActivity : Activity() {
         scroll = ScrollView(this).apply { isFillViewport = true; addView(content); contentDescription = "Activity history" }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         tools = DikcizOperationsTools(this, content, status, views, worker, handler, ::showModal) { refresh(true) }
-        tools.restore(savedInstanceState)
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -128,7 +128,6 @@ internal class DikcizOperationsActivity : Activity() {
     override fun onPause() { foreground = null; visible = false; handler.removeCallbacks(tick); super.onPause() }
     override fun onDestroy() { modal?.dismiss(); handler.removeCallbacksAndMessages(null); worker.shutdown(); super.onDestroy() }
     override fun onSaveInstanceState(out: Bundle) {
-        tools.save(out)
         out.putString("mode", mode); out.putInt("historyOffset", historyOffset); out.putString("historyKind", historyKind)
         out.putBoolean("resources", resourcesTab); out.putBoolean("failures", failuresOnly); out.putInt("filter", filterMode)
         super.onSaveInstanceState(out)
@@ -143,7 +142,6 @@ internal class DikcizOperationsActivity : Activity() {
         worker.execute {
             try {
                 val request = JSONObject()
-                if (showingMode == "library") request.put("action", "inspect")
                 if (showingMode == "history") {
                     request.put("limit", HISTORY_PAGE_SIZE).put("offset", historyOffset)
                     if (historyKind.isNotBlank()) request.put("kind", historyKind)
@@ -156,7 +154,6 @@ internal class DikcizOperationsActivity : Activity() {
                 }
                 val result = DikcizUiCommands.execute("settings:operations",
                     when (showingMode) {
-                        "library" -> DikcizAssistantLibrary.TYPE
                         "history" -> DikcizAutomationDebugger.TYPE_HISTORY
                         "resources" -> DikcizOperations.TYPE_RESOURCES
                         else -> DikcizOperations.TYPE_READ
@@ -169,11 +166,10 @@ internal class DikcizOperationsActivity : Activity() {
                     if (!showingResources && !force && fingerprint == previousActivity) return@post
                     previousActivity = fingerprint
                     val y = scroll.scrollY
-                    views.keys.filter { it.startsWith("operations:row:") || it.startsWith("operations:label:") || it.startsWith("operations:library:") || it.startsWith("operations:history:") }.forEach(views::remove)
+                    views.keys.filter { it.startsWith("operations:row:") || it.startsWith("operations:label:") || it.startsWith("operations:history:") }.forEach(views::remove)
                     labelSequence = 0
                     content.removeAllViews()
                     when (showingMode) {
-                        "library" -> tools.renderLibrary(result)
                         "history" -> tools.renderHistory(result,
                             { historyOffset += HISTORY_PAGE_SIZE; scroll.scrollTo(0, 0); refresh(true) },
                             { historyOffset = (historyOffset - HISTORY_PAGE_SIZE).coerceAtLeast(0); scroll.scrollTo(0, 0); refresh(true) })
@@ -378,13 +374,12 @@ internal class DikcizOperationsActivity : Activity() {
         DikcizUiStyle.button(resourceTab, resourcesTab)
         activityTabs.visibility = if (mode in setOf("activity", "resources")) View.VISIBLE else View.GONE
         sectionButton.text = when (mode) {
-            "library" -> "Skills, agents & rules ▾"
             "history" -> "Automation debugger ▾"
             "resources" -> "Resources ▾"
             else -> "Command activity ▾"
         }
         filterButton.text = if (mode == "history") (if (historyKind == "event") "Events" else historyKind.ifBlank { "All records" }.replaceFirstChar(Char::uppercase)) + " ▾" else FILTERS[filterMode] + " ▾"
-        filterButton.visibility = if (mode in setOf("resources", "library")) View.GONE else View.VISIBLE
+        filterButton.visibility = if (mode == "resources") View.GONE else View.VISIBLE
     }
 
     private fun friendlyActor(value: String): String = when {
@@ -414,7 +409,7 @@ internal class DikcizOperationsActivity : Activity() {
         for ((name, buttonId) in mapOf("confirm" to AlertDialog.BUTTON_POSITIVE, "cancel" to AlertDialog.BUTTON_NEGATIVE)) {
             dialog.getButton(buttonId)?.takeIf { it.visibility == View.VISIBLE }?.let { result["operations:dialog:" + name] = it }
         }
-        views.filterKeys { (it.startsWith("operations:editor:") || it.startsWith("operations:trace:")) }.forEach { (key, view) -> if (view.isAttachedToWindow) result[key] = view }
+        views.filterKeys { it.startsWith("operations:trace:") }.forEach { (key, view) -> if (view.isAttachedToWindow) result[key] = view }
         dialog.findViewById<TextView>(android.R.id.message)?.let { result["operations:dialog:message"] = it }
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.takeIf { it.visibility == View.VISIBLE }?.let { result["operations:dialog:neutral"] = it }
         dialog.listView?.let { list ->
@@ -445,6 +440,7 @@ internal class DikcizOperationsActivity : Activity() {
         private var foreground: WeakReference<DikcizOperationsActivity>? = null
         fun current(): DikcizOperationsActivity? = foreground?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
         private val FILTERS = listOf("Actions", "All activity", "Problems", "Running")
+        private val MODES = setOf("history", "activity", "resources")
         const val REFRESH_MILLISECONDS = 3000L
         const val PAGE_SIZE = 100
         private const val HISTORY_PAGE_SIZE = 30

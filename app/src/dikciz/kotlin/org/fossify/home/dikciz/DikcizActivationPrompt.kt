@@ -13,7 +13,7 @@ import org.json.JSONObject
  *
  * An inactive widget used to render dead text ("Inactive until
  * re-activated by the owner") with no button: the only
- * activation path was Settings > Activity & resources, which
+ * activation path was Settings > Diagnostics > Resources, which
  * the owner had to discover. The widget frame now shows a
  * native Activate / Not now card in place of the dead text.
  * Activate opens an owner-UI confirmation naming the unit and
@@ -89,7 +89,7 @@ internal object DikcizActivationPrompt {
                 "does not grant access to your data; a data " +
                 "widget still asks for consent separately. You " +
                 "can review inactive units any time in " +
-                "Settings > Activity & resources.",
+                "Settings > Diagnostics > Resources.",
         )
     }
 

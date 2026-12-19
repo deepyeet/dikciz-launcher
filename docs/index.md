@@ -10,7 +10,7 @@ seo:
 # Frecency Launcher documentation
 
 
-Teach the assistant your own tricks with [skills, named agents and rules](assistant-library.md). [Encrypted backups](backups.md) keep those files along with your apps and their state.
+[Encrypted backups](backups.md) keep your home, widget files and scripts.
 
 When a script does something weird, open the [automation debugger](automation-debugger.md) to see which event fired and what the handler did.
 

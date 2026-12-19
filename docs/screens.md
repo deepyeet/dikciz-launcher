@@ -100,7 +100,7 @@ Cold start goes straight to the home screen; there is no startup splash. The lau
 
 ## Assistant
 
-Tap the assistant button beside the Home controls to open the Muse app (`com.facebook.aura`). If it is not installed, Frecency says so and opens the app drawer instead. There is no built-in chat, provider configuration or conversation history in the launcher; assistant skills, agents and rules live in the [assistant library](assistant-library.md) for external agents.
+Tap the assistant button beside the Home controls to open the Muse app (`com.facebook.aura`). If it is not installed, Frecency says so and opens the app drawer instead. There is no built-in chat, provider configuration, conversation history or instruction library in the launcher (the skills/agents/rules library was removed in 0.96.0); the owner drives the phone through Muse.
 
 ## Remote access tokens
 
@@ -127,7 +127,7 @@ Open Settings, Automation, Configure remote bearer authentication, then Access t
 
 ## Activity, resources and rules
 
-Open Settings, Activity & resources. Choose the activity filter to inspect completed work as well as problems. A result records what the command reported; check the operation's own observed outcome when needed. Resources shows measured process usage and supported work that can be paused. Review the exact target before confirming. Open Settings, Automation rules to create a trigger, condition and action, preview its result, then save it. See [operations](operations.md) for measurement scope and rule behavior.
+Open Settings, Diagnostics, Command activity. Choose the activity filter to inspect completed work as well as problems. A result records what the command reported; check the operation's own observed outcome when needed. Resources shows measured process usage and supported work that can be paused. Review the exact target before confirming. Open Settings, Automation rules to create a trigger, condition and action, preview its result, then save it. See [operations](operations.md) for measurement scope and rule behavior.
 
 <details>
 <summary>View the screens</summary>
@@ -297,11 +297,10 @@ Open **Settings**, **Manage scripts**. Choose a script language and enter a titl
 </details>
 
 
-## Assistant instructions and automation debugger
+## Diagnostics and automation debugger
 
-Open **Frecency > Skills, agents & rules** to create or edit instructions. Open **Frecency > Automation debugger** to browse retained history, inspect a causal trace or simulate a current handler without phone effects. The [instruction walkthrough](assistant-library.md#manage-instructions-on-the-phone) and [debugger walkthrough](automation-debugger.md) explain the screens and access boundaries.
+Open **Settings > Diagnostics** for the section picker: Overview (tsnet/MCP status, recent logs, shareable bundle), Automation debugger, Command activity, Resources, script logs and logging configuration. The debugger browses retained history, inspects a causal trace and simulates a current handler without phone effects. The [debugger walkthrough](automation-debugger.md) explains the screens and access boundaries.
 
 <div class="docs-gallery">
-<figure><img width="280" src="images/automation-workbench/library.png" alt="Skills, agents and rules manager with owner examples and built-in authoring guides"><figcaption>Assistant instruction manager.</figcaption></figure>
 <figure><img width="280" src="images/automation-workbench/trace.png" alt="Example device inspection trace linking an event, app and native command"><figcaption>Automation trace.</figcaption></figure>
 </div>

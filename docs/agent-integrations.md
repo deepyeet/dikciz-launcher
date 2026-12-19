@@ -14,7 +14,6 @@ The Android APK is the MCP server. Each owner supplies a reachable phone endpoin
 
 The launcher's assistant button opens the Muse app (`com.facebook.aura`) when installed, and falls back to the app drawer otherwise. There is no built-in chat or provider configuration in the launcher.
 
-Install the launcher's own [skills, named agents and rules](assistant-library.md) under `/sdcard/Frecency/assistant/`. Portable Markdown conventions are supported; copying files does not install an external harness or its hooks. External agents read the library through the `frecency_assistant_library` tools.
 
 ## Find procedures and tool contracts
 

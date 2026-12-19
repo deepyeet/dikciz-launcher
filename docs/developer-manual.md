@@ -30,7 +30,6 @@ The browser API is `window.frecency` and `window.selfWidget`. A headless backend
 | [Token permission reference](token-permissions.md) | Every grant ID and definition, exact operation/action/resource coverage, broad authority and limits. |
 | [Configuration schema](configuration.md) | Home/page/widget/script files, policies, subscriptions, validation, persistence and reload. |
 | [Android access](android-access.md) | Runtime grants, special access, foreground requirements, roles and platform limits. |
-| [Assistant library](assistant-library.md) | SD-card skills, named agents, owner rules, on-demand instructions and inherited access restrictions. |
 | [MCP resources](mcp-resources.md) | Short packaged guides and searchable manual sections for agents. |
 
 Schemas from the installed build are authoritative. A new APK can add commands that an older build does not expose. Unknown commands/fields and unsupported enum values are errors. Treat optional defaults as defined by each schema, rather than inventing arguments from a similar API.
@@ -62,4 +61,4 @@ Remote scopes authorize commands and finite action/resource choices. They do not
 Local HTML, Lua and JavaScript bindings use the owner authority already granted to Frecency. An HTML widget is not a separately isolated Android package. Keep secrets out of shared state, screenshots and reusable app source. Use the existing protected provider/authentication storage for credentials. A token's scope cannot undo effects already submitted to Android.
 
 
-Open **Frecency > Skills, agents & rules** to edit and validate assistant instructions. The bundled guides teach self-authoring through revision-checked tools. Use **Frecency > Automation debugger** for paged event, handler and command traces, retained payloads and effect-free Lua/JavaScript simulation. Read [instruction management](assistant-library.md#manage-instructions-on-the-phone) and [the debugger guide](automation-debugger.md).
+Use **Settings > Diagnostics > Automation debugger** for paged event, handler and command traces, retained payloads and effect-free Lua/JavaScript simulation. Read [the debugger guide](automation-debugger.md).

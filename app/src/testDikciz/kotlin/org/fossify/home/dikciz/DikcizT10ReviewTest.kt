@@ -53,7 +53,7 @@ class DikcizT10ReviewTest {
         val baseFiles = files(
             "config.json" to "c".repeat(64),
             "themes/coastal/theme.json" to "a".repeat(64),
-            "assistant/rules.md" to "b".repeat(64),
+            "fonts/rules.md" to "b".repeat(64),
         )
         val base = DikcizBackups.archiveRevision(configuration(), baseFiles)
         assertTrue(base.startsWith("sha256:"))
@@ -67,7 +67,7 @@ class DikcizT10ReviewTest {
                 files(
                     "config.json" to "c".repeat(64),
                     "themes/coastal/theme.json" to "d".repeat(64),
-                    "assistant/rules.md" to "b".repeat(64),
+                    "fonts/rules.md" to "b".repeat(64),
                 ),
             ),
         )
@@ -79,7 +79,7 @@ class DikcizT10ReviewTest {
                 files(
                     "config.json" to "e".repeat(64),
                     "themes/coastal/theme.json" to "a".repeat(64),
-                    "assistant/rules.md" to "b".repeat(64),
+                    "fonts/rules.md" to "b".repeat(64),
                     "scripts/s1/state.json" to "f".repeat(64),
                     "pages/home/widgets/w1/state.json" to "f".repeat(64),
                 ),
@@ -91,7 +91,7 @@ class DikcizT10ReviewTest {
             DikcizBackups.archiveRevision(
                 configuration(),
                 files(
-                    "assistant/rules.md" to "b".repeat(64),
+                    "fonts/rules.md" to "b".repeat(64),
                     "themes/coastal/theme.json" to "a".repeat(64),
                     "config.json" to "c".repeat(64),
                 ),

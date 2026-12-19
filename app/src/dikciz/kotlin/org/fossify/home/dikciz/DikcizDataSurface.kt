@@ -557,8 +557,7 @@ internal object DikcizDataSurface {
     /**
      * True for `/sdcard/Frecency` (and legacy `/sdcard/Dikciz`) and descendants (and the
      * `/storage/emulated/0/Dikciz` spelling), case-insensitively:
-     * the config tree holds scripts, policies and the assistant
-     * library and is refused by construction (design §9.3 B11).
+     * the config tree holds scripts and policies and is refused by construction (design §9.3 B11).
      */
     internal fun isDikcizTreePath(normalizedPath: String): Boolean {
         val lower = normalizedPath.lowercase()

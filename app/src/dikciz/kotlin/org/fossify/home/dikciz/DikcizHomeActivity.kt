@@ -19264,8 +19264,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
         when (action) {
             DikcizLauncherControlAction.AppDrawer -> openAppDrawer(DRAWER_SOURCE_CONTROL)
-            DikcizLauncherControlAction.AutomationDebugger -> startActivity(Intent(this, DikcizOperationsActivity::class.java).putExtra("section", "history"))
-            DikcizLauncherControlAction.AssistantLibrary -> startActivity(Intent(this, DikcizOperationsActivity::class.java).putExtra("section", "library"))
             DikcizLauncherControlAction.AddToPage -> showWidgetPicker(page, page.widgets.size)
             DikcizLauncherControlAction.ManagePage -> showPageMenu(page)
             DikcizLauncherControlAction.AddPageRight ->
@@ -20468,7 +20466,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         R.string.dikciz_diagnostics_button,
                     ),
                 ) {
-                    showDiagnosticsSettings(
+                    showDiagnosticsPicker(
                         SettingsBack.To(settingsReopen(::showSettingsDialog)),
                     )
                 }.also { registerAutomationView("settings:diagnostics", it) },
@@ -20581,40 +20579,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         firstBackupDialog = false
                     }.show()
                 }.also { registerAutomationView("settings:backups", it) },
-                panelRouteLayoutParameters(),
-            )
-            addView(
-                createSettingsNavRow(
-                    title = getString(R.string.dikciz_settings_operations),
-                    subtitle = getString(
-                        R.string.dikciz_settings_operations_subtitle,
-                    ),
-                    contentDescription = "Activity history and resource usage",
-                ) {
-                    startActivity(
-                        Intent(
-                            this@DikcizHomeActivity,
-                            DikcizOperationsActivity::class.java,
-                        ),
-                    )
-                }.also { registerAutomationView("settings:operations", it) },
-                panelRouteLayoutParameters(),
-            )
-            addView(createSettingsSectionHeading(getString(R.string.dikciz_settings_logging)))
-            addView(
-                createSettingsNavRow(
-                    title = getString(R.string.dikciz_settings_logging_button),
-                    contentDescription = getString(R.string.dikciz_settings_logging_button),
-                ) { showLoggingSettings(SettingsBack.To(settingsReopen(::showSettingsDialog))) }
-                    .also { registerAutomationView(SEMANTIC_SETTINGS_LOGGING, it) },
-                panelRouteLayoutParameters(),
-            )
-            addView(
-                createSettingsNavRow(
-                    title = getString(R.string.dikciz_settings_script_logs_button),
-                    contentDescription = getString(R.string.dikciz_settings_script_logs_button),
-                ) { showScriptLogViewer(settingsBack = SettingsBack.To(settingsReopen(::showSettingsDialog))) }
-                    .also { registerAutomationView(SEMANTIC_SETTINGS_SCRIPT_LOGS, it) },
                 panelRouteLayoutParameters(),
             )
             addView(createSettingsSectionHeading(getString(R.string.dikciz_settings_automation)))
@@ -21591,7 +21555,103 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
 
     /**
-     * Settings diagnostics page (Settings root -> Diagnostics).
+     * Settings -> Diagnostics section picker (0.96.0): the one
+     * entry for every developer/diagnostic surface — health
+     * overview (tsnet/MCP status, logs, shareable bundle),
+     * automation debugger, command activity, resources, script
+     * logs and logging configuration. These used to be scattered
+     * across the Control panel top, an Activity & resources row
+     * and a Logging section. MCP diagnostic tools are unchanged.
+     */
+    private fun showDiagnosticsPicker(
+        settingsBack: SettingsBack = SettingsBack.Clear,
+    ) {
+        val backToPicker = SettingsBack.To(
+            settingsReopen(::showDiagnosticsPicker),
+        )
+        fun section(
+            id: String,
+            title: String,
+            subtitle: String,
+            onSelected: () -> Unit,
+        ) = createSettingsNavRow(
+            title = title,
+            subtitle = subtitle,
+            contentDescription = title,
+            onSelected = onSelected,
+        ).also { registerAutomationView("diagnostics:section:$id", it) }
+        val form = createPanelColumn().apply {
+            addView(section(
+                "overview",
+                getString(R.string.dikciz_diagnostics_overview),
+                getString(R.string.dikciz_diagnostics_overview_subtitle),
+            ) { showDiagnosticsSettings(backToPicker) },
+                panelRouteLayoutParameters())
+            addView(section(
+                "debugger",
+                getString(R.string.dikciz_diagnostics_debugger),
+                getString(R.string.dikciz_diagnostics_debugger_subtitle),
+            ) {
+                startActivity(
+                    Intent(
+                        this@DikcizHomeActivity,
+                        DikcizOperationsActivity::class.java,
+                    ).putExtra("section", "history"),
+                )
+            }, panelRouteLayoutParameters())
+            addView(section(
+                "activity",
+                getString(R.string.dikciz_diagnostics_activity),
+                getString(R.string.dikciz_diagnostics_activity_subtitle),
+            ) {
+                startActivity(
+                    Intent(
+                        this@DikcizHomeActivity,
+                        DikcizOperationsActivity::class.java,
+                    ).putExtra("section", "activity"),
+                )
+            }, panelRouteLayoutParameters())
+            addView(section(
+                "resources",
+                getString(R.string.dikciz_diagnostics_resources),
+                getString(R.string.dikciz_diagnostics_resources_subtitle),
+            ) {
+                startActivity(
+                    Intent(
+                        this@DikcizHomeActivity,
+                        DikcizOperationsActivity::class.java,
+                    ).putExtra("section", "resources"),
+                )
+            }, panelRouteLayoutParameters())
+            addView(section(
+                "script-logs",
+                getString(R.string.dikciz_settings_script_logs_button),
+                getString(R.string.dikciz_diagnostics_script_logs_subtitle),
+            ) { showScriptLogViewer(settingsBack = backToPicker) },
+                panelRouteLayoutParameters())
+            addView(section(
+                "logging",
+                getString(R.string.dikciz_settings_logging_button),
+                getString(R.string.dikciz_diagnostics_logging_subtitle),
+            ) { showLoggingSettings(backToPicker) },
+                panelRouteLayoutParameters())
+        }
+        val dialog = panelDialogBuilder()
+            .setTitle(R.string.dikciz_diagnostics_title)
+            .setView(ScrollView(this).apply { addView(form) })
+            .setNegativeButton(R.string.dikciz_dialog_close, null)
+            .create()
+        showActiveDialog(dialog, settingsBack = settingsBack) {
+            automationViews.keys
+                .filter { it.startsWith("diagnostics:section:") }
+                .toList()
+                .forEach(automationViews::remove)
+            publishAutomationUIRendered()
+        }
+    }
+
+    /**
+     * Diagnostics overview page (Settings -> Diagnostics -> Overview).
      * Reuses the diagnostics bundle assembly in-process, so the page
      * shows exactly the redacted projection remote callers get: no
      * auth URL, no tokens, no absolute paths. Copy/share use the

@@ -238,4 +238,4 @@ A controller can ask for one Android permission or special access. Frecency name
 
 ## Activity, rules and backups
 
-Activity & resources shows command outcomes and pause controls. Automation rules opens the visual trigger/condition/action editor. See [the guide](operations.md).
+Settings > Diagnostics shows command outcomes (Command activity) and pause controls (Resources), plus the health overview, automation debugger, script logs and logging configuration. Automation rules opens the visual trigger/condition/action editor. See [the guide](operations.md).

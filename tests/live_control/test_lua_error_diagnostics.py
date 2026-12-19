@@ -168,6 +168,8 @@ def test_lua_failure_diagnostics_keep_source_lines_redacted_and_visible(
         AUTOMATION.TYPE_TAP,
         semanticId=COMMAND_SETTINGS_SEMANTIC_ID,
     )
+    wait_for_snapshot_node(websocket_control, "settings:diagnostics")
+    AUTOMATION.request(websocket_control, AUTOMATION.TYPE_TAP, semanticId="settings:diagnostics")
     wait_for_snapshot_node(websocket_control, SCRIPT_DIAGNOSTICS_VIEWER_SEMANTIC_ID)
     AUTOMATION.request(
         websocket_control,

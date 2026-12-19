@@ -728,12 +728,9 @@ NATIVE_COMMAND_FIELDS.update({key: value[1] for key, value in COMPANION_COMMANDS
 NATIVE_READ_COMMANDS.update(key for key, value in COMPANION_COMMANDS.items() if value[2])
 
 CUSTOM_APP_COMMANDS = {
-    "assistantLibraryManage": ("dikciz_assistant_library_manage", ("action", "path", "text", "expectedRevision", "enabled"), False),
-    "assistantLibraryValidate": ("dikciz_assistant_library_validate", ("path", "text"), True),
     "automationHistory": ("dikciz_automation_history", ("kind", "name", "outcome", "traceId", "recordId", "limit", "offset"), True),
     "automationHistoryEvent": ("dikciz_automation_history_event", ("recordId",), True),
     "automationSimulate": ("dikciz_automation_simulate", ("source", "language", "scriptId", "appId", "recordId", "event", "replies"), True),
-    "assistantLibrary": ("dikciz_assistant_library", ("action", "path", "name"), True),
     "customAppsList": ("dikciz_custom_apps_list", ("offset", "limit"), True),
     "customAppRead": ("dikciz_custom_app_read", ("appId",), True),
     "customAppInstall": ("dikciz_custom_app_install", ("manifest", "html", "css", "javascript", "backgroundSource", "expectedRevision", "confirm"), False),
@@ -932,7 +929,7 @@ LIVE_COMMAND_TYPES = frozenset({
     "accessibilityAction", "accessibilityGesture", "accessibilityGlobalAction", "accessibilitySnapshot", "activityCancel", "activityConfigure",
     "activityRead", "addWidget", "agentCardManage", "agentCardPost", "agentCardsList", "agentCardsPolicy",
     "appAction", "appCatalogue", "appIcon", "appShortcuts", "appearanceGet", "appearanceSet",
-    "assistantLibrary", "assistantLibraryManage", "assistantLibraryValidate", "automationDispatch", "automationHistory", "automationHistoryEvent",
+    "automationDispatch", "automationHistory", "automationHistoryEvent",
     "automationServiceSync", "automationSimulate", "automationStatus", "automationTrigger", "backupCreate", "backupPreview",
     "backupRestore", "backupsList", "bridgesGet", "bridgesUpdate", "capabilities", "categoriesList", "categoryManage", "categorySuggest", "chromeGet",
     "chromeSet", "configDiff", "configGet", "configReplace", "reset", "configSeed",

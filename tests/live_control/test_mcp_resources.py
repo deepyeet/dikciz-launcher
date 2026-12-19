@@ -118,7 +118,7 @@ def test_mcp_resources_walk_all_pages_and_read_each_section(websocket_control):
     uris = {item["uri"] for item in descriptors}
     assert len(uris) == len(descriptors) == SECTION_COUNT
     assert descriptors[0]["uri"] == INDEX_URI
-    assert {RESOURCE_PREFIX + "guides/javascript", RESOURCE_PREFIX + "guides/developer-manual", RESOURCE_PREFIX + "guides/assistant-manager", RESOURCE_PREFIX + "guides/automation-debugger"} <= uris
+    assert {RESOURCE_PREFIX + "guides/javascript", RESOURCE_PREFIX + "guides/developer-manual", RESOURCE_PREFIX + "guides/logging", RESOURCE_PREFIX + "guides/automation-debugger"} <= uris
     for descriptor in descriptors:
         assert descriptor["name"] and descriptor["title"] and descriptor["description"]
         text = read_resource(descriptor["name"])

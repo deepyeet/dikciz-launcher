@@ -207,6 +207,8 @@ def test_script_failures_are_logged_viewable_notified_and_rate_limited(
         AUTOMATION.TYPE_TAP,
         semanticId=COMMAND_SETTINGS_SEMANTIC_ID,
     )
+    wait_for_snapshot_node(script_diagnostics_websocket_control, "settings:diagnostics")
+    AUTOMATION.request(script_diagnostics_websocket_control, AUTOMATION.TYPE_TAP, semanticId="settings:diagnostics")
     wait_for_snapshot_node(script_diagnostics_websocket_control, SCRIPT_DIAGNOSTICS_VIEWER_SEMANTIC_ID)
     AUTOMATION.request(
         script_diagnostics_websocket_control,

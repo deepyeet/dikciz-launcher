@@ -40,10 +40,12 @@ internal object DikcizBackups {
     private val MAGIC = "DIKCIZB1".toByteArray(Charsets.US_ASCII)
     private val RANDOM = SecureRandom()
     private val LEGACY_ROOTS = setOf("pages", "scripts", "widget-library", "themes", "fonts", "wallpapers", "automation")
-    // "apps" (custom-app runtime, removed in 0.53) is not archived;
-    // old archives carrying apps/ files or an appRuntime section
-    // restore with those sections ignored, never staged.
-    private val ROOTS = LEGACY_ROOTS + setOf("assistant")
+    // "apps" (custom-app runtime, removed in 0.53) and "assistant"
+    // (skills/agents/rules library, removed in 0.96) are not
+    // archived; old archives carrying apps/ or assistant/ files
+    // restore with those sections ignored, never staged, and an
+    // existing assistant/ directory on disk is left untouched.
+    private val ROOTS = LEGACY_ROOTS
     private val ROOT_FILES = setOf("config.json", ".bundled-starter")
     private val restoreOwner = ThreadLocal<Boolean>()
     private val backupLock = Any()
@@ -185,7 +187,7 @@ internal object DikcizBackups {
      * state and selected page stripped, as in
      * [DikcizCanonicalJson.structuralRevision]) plus every
      * archived file's path/sha256 and the custom-app install
-     * records. A theme, script, automation, assistant or app
+     * records. A theme, script, automation or app
      * change that leaves config.json untouched therefore still
      * moves the sync revision. Known runtime churn is excluded
      * for the same reason structural revision strips it:
@@ -384,7 +386,7 @@ internal object DikcizBackups {
                 val entry = files.getJSONObject(index)
                 if (entry.keys().asSequence().toSet() != setOf("path", "sha256", "data")) DikcizNativeCommands.invalid("Invalid file manifest")
                 val path = entry.getString("path")
-                if (path.startsWith("apps/")) continue
+                if (path.startsWith("apps/") || path.startsWith("assistant/")) continue
                 validatePath(path, if (version == 2) ROOTS else LEGACY_ROOTS)
                 if (!paths.add(path)) DikcizNativeCommands.invalid("Duplicate backup path")
                 val data = Base64.decode(entry.getString("data"), Base64.DEFAULT)
@@ -410,14 +412,13 @@ internal object DikcizBackups {
                 .put("files", files.length()).put("bytes", total).put("pages", configuration.pages.size)
                 .put("widgets", configuration.pages.sumOf { it.widgets.size }).put("scripts", configuration.scripts.size)
                 .put("legacyChatIgnored", legacyChatIgnored).put("version", version)
-                .put("assistantFiles", paths.count { it.startsWith("assistant/") })
                 .put("configurationRevision", archiveRevision(
                     snapshot.getJSONObject("configuration"),
                     snapshot.getJSONArray("files"),
                 ))
             atomicWrite(File(stage, "preview.json"), metadata.toString().toByteArray(Charsets.UTF_8))
             return metadata.put("previewId", id).put("state", "ready_for_confirmation")
-                .put("message", "Restore replaces home, plus apps and assistant files in format 2. Older archives preserve those directories, and any legacy chat section in them is ignored. Remote authentication and listener settings remain. Automation stays disabled unless activateAutomation=true. Imported pending app timers always require review.")
+                .put("message", "Restore replaces home in format 2. Removed apps/ and assistant/ sections in older archives are ignored, as is any legacy chat section. Remote authentication and listener settings remain. Automation stays disabled unless activateAutomation=true. Imported pending app timers always require review.")
         } catch (exception: Exception) {
             stage.deleteRecursively()
             throw exception
@@ -655,7 +656,7 @@ internal object DikcizBackups {
     private val PASSWORD = text(1024).put("minLength", 12).put("description", "Backup encryption passphrase. Never log or put it in prompts.")
     private val BOOLEAN = JSONObject().put("type", "boolean").put("default", false)
     val DEFINITIONS = listOf(
-        DikcizNativeCommands.Definition(TYPE_CREATE, "frecency_backup_create", "Create an AES-GCM encrypted portable home, widget-state, Lua, custom-app files/state/runtime and assistant skills/rules/agents snapshot. Passphrase required. Remote credentials and control ports always remain outside backups. Requires the matching explicit operation grant for scoped remote clients.",
+        DikcizNativeCommands.Definition(TYPE_CREATE, "frecency_backup_create", "Create an AES-GCM encrypted portable home, widget-state and Lua snapshot. Passphrase required. Remote credentials and control ports always remain outside backups. Requires the matching explicit operation grant for scoped remote clients.",
             mapOf("passphrase" to PASSWORD), setOf("passphrase"), readOnly = false),
         DikcizNativeCommands.Definition(TYPE_PREVIEW, "frecency_backup_preview", "Decrypt and validate an archive into protected staging without replacing current state. Returns counts, previewId and sha256 for explicit restore confirmation. Preview expires after 15 minutes. Requires the matching explicit operation grant for scoped remote clients.",
             mapOf("path" to text(4096), "passphrase" to PASSWORD), setOf("path", "passphrase"), readOnly = false),

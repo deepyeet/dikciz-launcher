@@ -386,9 +386,9 @@ These captures show the bundled documents as separate WebViews. The starter abov
 
 ## Inspect activity and preserve a setup
 
-Use Settings, Activity & resources to inspect callers, failures and resource measurements. Pause a script, HTML widget or event rule there. Create an encrypted backup, preview its counts and confirm the exact archive before replacing home, apps and assistant instructions. Imported pending or claimed app timers require review and explicit re-arming. See [the guide](backups.md).
+Use Settings, Diagnostics (Command activity and Resources sections) to inspect callers, failures and resource measurements. Pause a script, HTML widget or event rule there. Create an encrypted backup, preview its counts and confirm the exact archive before replacing home. Imported pending or claimed app timers require review and explicit re-arming. See [the guide](backups.md).
 
 
 
 
-Open **Frecency > Skills, agents & rules** to edit and validate assistant instructions. The bundled guides teach self-authoring through revision-checked tools. Use **Frecency > Automation debugger** for paged event, handler and command traces, retained payloads and effect-free Lua/JavaScript simulation. Read [instruction management](assistant-library.md#manage-instructions-on-the-phone) and [the debugger guide](automation-debugger.md).
+Use **Settings > Diagnostics > Automation debugger** for paged event, handler and command traces, retained payloads and effect-free Lua/JavaScript simulation. Read [the debugger guide](automation-debugger.md).

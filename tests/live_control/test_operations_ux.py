@@ -31,7 +31,7 @@ def tap(connection, semantic_id):
     ("settings:appearance:widget", "appearance"),
     ("settings:themes", "themes"),
     ("settings:scripts", "scripts"),
-    ("settings:logging", "logging"),
+    ("settings:diagnostics", "diagnostics"),
     ("settings:automation", "automation"),
     ("settings:backups", "backups"),
 ])
@@ -63,7 +63,8 @@ def test_operations_ux_visual_rule_form(websocket_control):
 
 def test_operations_ux_activity_and_resources(websocket_control):
     settings(websocket_control)
-    tap(websocket_control, "settings:operations")
+    tap(websocket_control, "settings:diagnostics")
+    tap(websocket_control, "diagnostics:section:activity")
     wait_for_snapshot_node(websocket_control, "operations:filter")
     capture("activity")
     AUTOMATION.request(websocket_control, "tap", semanticId="operations:filter")

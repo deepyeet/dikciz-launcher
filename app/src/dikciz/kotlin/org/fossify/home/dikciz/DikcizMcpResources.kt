@@ -155,8 +155,6 @@ internal class DikcizMcpResources(
         private val DEFINITIONS = listOf(
             "index" to "Start here",
 
-            "guides/assistant-manager" to "Author and manage assistant instructions",
-            "guides/assistant-library" to "Owner skills, agents and rules",
             "guides/connect" to "Connect to the phone",
             "guides/discovery" to "Discover the running build",
             "guides/developer-manual" to "Complete language, command and token references",

@@ -166,14 +166,16 @@ def capture_access_and_logs(websocket_control):
         capture(name)
     close_setup()
     settings(websocket_control)
-    tap(websocket_control, "settings:script-logs")
+    tap(websocket_control, "settings:diagnostics")
+    tap(websocket_control, "diagnostics:section:script-logs")
     capture("log-viewer")
     back()
 
 
 def capture_operation_details(websocket_control):
     settings(websocket_control)
-    tap(websocket_control, "settings:operations")
+    tap(websocket_control, "settings:diagnostics")
+    tap(websocket_control, "diagnostics:section:activity")
     deadline = time.monotonic() + 30
     loaded = False
     while time.monotonic() < deadline:

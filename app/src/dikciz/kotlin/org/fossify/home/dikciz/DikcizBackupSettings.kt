@@ -26,7 +26,7 @@ internal class DikcizBackupSettings(
         val form = column()
         val views = linkedMapOf<String, View>()
         form.addView(TextView(context).apply {
-            text = "Encrypted backups include your home, widget files, scripts, custom apps and their state/files, and assistant instructions. Keep the passphrase safe. Remote credentials and control ports stay on this device."
+            text = "Encrypted backups include your home, widget files and scripts. Keep the passphrase safe. Remote credentials and control ports stay on this device."
         })
         val password = EditText(context).apply {
             hint = "Backup passphrase, at least 12 characters"; contentDescription = hint
@@ -107,8 +107,7 @@ internal class DikcizBackupSettings(
             text = "${preview.getInt("pages")} pages · ${preview.getInt("widgets")} widgets\n" +
                 "${preview.getInt("scripts")} scripts\n" +
                 (if (preview.optBoolean("legacyChatIgnored")) "Legacy chat data in this archive will be ignored.\n" else "") +
-                "${preview.optInt("customApps")} custom apps, ${preview.optInt("assistantFiles")} assistant files\n\n" +
-                (if (preview.optInt("version", 1) >= 2) "This replaces your home, apps and assistant files. " else "This replaces your home; existing apps and assistant files are preserved. ") +
+                (if (preview.optInt("version", 1) >= 2) "This replaces your home. " else "This replaces your home; directories outside the archive are preserved. ") +
                 "Control listener addresses and remote credentials stay unchanged. Restored pending app timers always require review and explicit rearming."
         }
         form.addView(summary)

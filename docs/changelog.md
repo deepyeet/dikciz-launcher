@@ -7,6 +7,50 @@ nav_order: 10
 
 # Changelog
 
+## [0.96.0] - 2026-12-20
+
+### Removed
+
+- **Skills, agents & rules library**: the inherited Dikciz
+  assistant instruction-library surface is gone — the Control
+  panel "Skills, agents & rules" link, the Operations library
+  section, the native Markdown editor/manager, the bundled
+  authoring guides (write-skill/write-agent/write-script/
+  write-widget/debug-automation), the `assistant-manager` and
+  `assistant-library` MCP guides, and the
+  `assistantLibrary`/`assistantLibraryManage`/
+  `assistantLibraryValidate` commands (MCP
+  `frecency_assistant_library*`; 194 -> 191 tools). The owner
+  drives the phone through Muse and the library was unused:
+  a read-only device check before removal found only the five
+  bundled guides and no `/sdcard/Frecency/assistant` directory
+  at all, so no owner data was deleted; any such files on
+  other installs are left untouched on disk, and old backups
+  carrying an `assistant/` section restore with it ignored
+  (new backups no longer archive it). There is no in-app
+  assistant chat to keep or remove — it was already removed
+  earlier; the Assistant button still launches the Muse app.
+
+### Changed
+
+- **Diagnostics merged under Settings > Diagnostics**: one
+  entry with a section picker — Overview (tsnet/MCP status,
+  recent logs, shareable bundle), Automation debugger,
+  Command activity, Resources, script logs and logging
+  configuration. The Automation debugger and Skills links no
+  longer sit at the top of the Control panel, the separate
+  Activity & resources row and Logging section leave the
+  Settings root, and the debugger/activity/resources screens
+  are titled Diagnostics with a matching section selector
+  (unknown/legacy sections fall back to Command activity).
+  MCP diagnostic tools (`frecency_automation_history`,
+  `frecency_automation_simulate`, log/diagnostics endpoints)
+  are unchanged; only UI organization moved. New semantic
+  IDs: `diagnostics:section:overview|debugger|activity|
+  resources|script-logs|logging`; `settings:operations`,
+  `settings:logging` and `settings:script-logs` rows are
+  gone.
+
 ## [0.95.0] - 2026-12-19
 
 ### Fixed

@@ -8,8 +8,9 @@ import java.security.KeyStore
 /**
  * One-time cleanup of the removed built-in chat's private data on first run
  * after upgrade: its database, draft preferences, credential keystore entry,
- * notification channels and posted notifications. Assistant library files
- * under /sdcard/Dikciz/assistant are kept. Every step is idempotent and
+ * notification channels and posted notifications. Files under
+ * /sdcard/Frecency/assistant (library removed in 0.96) are kept.
+ * Every step is idempotent and
  * failure-isolated; the marker is written only after all steps succeed, so
  * a transient failure retries on the next launch instead of blocking it.
  */

@@ -1,104 +1,24 @@
-"""Assistant authoring and causal history through the production Android host."""
+"""Causal automation history and the Diagnostics debugger screen.
+
+The assistant instruction library (skills/agents/rules) and its
+assistantLibrary* tools were removed in 0.96.0; the debugger now
+lives under Settings > Diagnostics.
+"""
 
 import concurrent.futures
-import json
-import shlex
 import time
 import uuid
 
-import pytest
-
 from . import *
-from .test_native_data import native_call, PROTOCOLS
-from .test_remote_tokens import token_owner, create as token_create, call as token_call, catalogue as token_catalogue
-from .test_assistant_platform import write_text, remove_path, ASSISTANT_ROOT
-from .test_operations_ux import tap, capture
+from .test_native_data import native_call
+from .test_operations_ux import tap, capture, settings
 
 
-@pytest.fixture
-def workbench_files(websocket_control):
-    name = "workbench-" + uuid.uuid4().hex[:12]
-    paths = []
-    def candidate(kind="skill"):
-        path = {"skill": f"skills/{name}/SKILL.md", "agent": f"agents/{name}.md", "rule": f"rules/{name}.md"}[kind]
-        paths.append(path)
-        text = "# Test rule\n\nDescribe the observed outcome. ☃" if kind == "rule" else f'---\nname: "{name}"\ndescription: "Inspect a private emulator fixture."\n---\n\nRead the current tool schema. ☃'
-        return path, text
-    yield candidate
-    for path in paths:
-        device_command("rm -f -- " + shlex.quote(ASSISTANT_ROOT + "/" + path))
-        device_command("rm -f -- " + shlex.quote(ASSISTANT_ROOT + "/" + path + ".disabled"))
-        if path.startswith("skills/"):
-            device_command("rm -rf -- " + shlex.quote(ASSISTANT_ROOT + "/" + path.rsplit("/", 1)[0]))
-
-
-def library_read(path, protocol="http"):
-    return native_call(protocol, "assistantLibrary", {"action": "read", "path": path})
-
-
-@pytest.mark.parametrize("protocol", PROTOCOLS)
-@pytest.mark.parametrize("kind", ["skill", "agent", "rule"])
-def test_automation_workbench_authoring_lifecycle(workbench_files, protocol, kind):
-    path, text = workbench_files(kind)
-    assert native_call(protocol, "assistantLibraryValidate", {"path": path, "text": text})["valid"]
-    saved = native_call(protocol, "assistantLibraryManage", {"action": "save", "path": path, "text": text, "expectedRevision": ""})
-    assert library_read(path, protocol)["text"] == text
-    assert library_read(path)["revision"] == saved["revision"]
-    native_call(protocol, "assistantLibraryManage", {"action": "save", "path": path, "text": text + " changed", "expectedRevision": ""}, error="assistant_revision_conflict")
-    saved = native_call(protocol, "assistantLibraryManage", {"action": "save", "path": path, "text": text + " changed", "expectedRevision": saved["revision"]})
-    disabled = native_call(protocol, "assistantLibraryManage", {"action": "setEnabled", "path": path, "enabled": False, "expectedRevision": saved["revision"]})
-    assert disabled["path"] == path + ".disabled"
-    assert path not in [row["path"] for row in native_call(protocol, "assistantLibrary", {"action": "list"})["entries"]]
-    assert any(row["path"] == disabled["path"] and not row["enabled"] for row in native_call(protocol, "assistantLibrary", {"action": "inspect"})["entries"])
-    native_call(protocol, "assistantLibraryManage", {"action": "setEnabled", "path": disabled["path"], "enabled": True, "expectedRevision": saved["revision"]})
-    assert library_read(path)["text"] == text + " changed"
-    native_call(protocol, "assistantLibraryManage", {"action": "delete", "path": path, "expectedRevision": saved["revision"]})
-    native_call(protocol, "assistantLibrary", {"action": "read", "path": path}, error="assistant_file_missing")
-
-
-@pytest.mark.parametrize("path", ["../AGENTS.md", "/sdcard/AGENTS.md", "rules/../AGENTS.md", "rules\\evil.md", "@builtin/dikciz-write-skill/SKILL.md", "config.json"])
-def test_automation_workbench_authoring_paths(workbench_files, path):
-    native_call("http", "assistantLibraryManage", {"action": "save", "path": path, "text": "Unsafe", "expectedRevision": ""}, error="validation_failed")
-
-
-@pytest.mark.parametrize("text", ["", "---\nname: wrong-name\ndescription: Bad.\n---\nBody", "---\nname: broken\n---\nBody", "---\nname: broken\ndescription: Bad.\nhooks: run\n---\nBody", "x" * 65537], ids=["empty", "wrong-name", "missing-description", "hooks", "oversize"])
-def test_automation_workbench_authoring_invalid_is_atomic(workbench_files, text):
-    path, original = workbench_files()
-    saved = native_call("http", "assistantLibraryManage", {"action": "save", "path": path, "text": original, "expectedRevision": ""})
-    native_call("http", "assistantLibraryManage", {"action": "save", "path": path, "text": text, "expectedRevision": saved["revision"]}, error=("validation_failed", "assistant_library_too_large"))
-    assert library_read(path)["text"] == original
-
-
-def test_automation_workbench_authoring_repair_support_and_race(workbench_files):
-    path, text = workbench_files()
-    write_text(ASSISTANT_ROOT + "/" + path, "broken")
-    reference = path.rsplit("/", 1)[0] + "/references/check.md"
-    write_text(ASSISTANT_ROOT + "/" + reference, "Keep support.")
-    assert any(row["path"] == path and not row["valid"] for row in native_call("http", "assistantLibrary", {"action": "inspect"})["entries"])
-    revision = library_read(path)["revision"]
-    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-        futures = [pool.submit(native_call, "http", "assistantLibraryManage", {"action": "save", "path": path, "text": text + str(index), "expectedRevision": revision}, allowed_errors=("assistant_revision_conflict",)) for index in range(2)]
-        results = [future.result() for future in futures]
-    assert sum(result.get("state") == "saved" for result in results) == 1
-    assert sum(result.get("code") == "assistant_revision_conflict" for result in results) == 1
-    native_call("http", "assistantLibraryManage", {"action": "delete", "path": path, "expectedRevision": library_read(path)["revision"]})
-    assert library_read(reference)["text"] == "Keep support."
-
-
-def test_automation_workbench_bundled_guides(websocket_control):
-    rows = native_call("http", "assistantLibrary", {"action": "list"})["builtins"]
-    assert {row["name"] for row in rows} == {"dikciz-write-skill", "dikciz-write-agent", "dikciz-write-rule", "dikciz-debug-automation"}
-    for row in rows:
-        assert row["name"] in library_read(row["path"])["text"]
-
-
-@pytest.mark.parametrize("protocol", PROTOCOLS)
-def test_automation_workbench_scoped_read_cannot_write(workbench_files, token_owner, protocol):
-    secret, _ = token_create(token_owner, ["command.assistantLibrary.action.inspect"])
-    assert "dikciz_assistant_library_manage" not in token_catalogue(secret)
-    assert "entries" in token_call(secret, "assistantLibrary", {"action": "inspect"}, protocol=protocol)
-    path, text = workbench_files("rule")
-    token_call(secret, "assistantLibraryManage", {"action": "save", "path": path, "text": text, "expectedRevision": ""}, protocol=protocol, error="remote_permission_denied")
+def open_debugger(connection):
+    settings(connection)
+    tap(connection, "settings:diagnostics")
+    tap(connection, "diagnostics:section:debugger")
+    workbench_wait_history_row(connection)
 
 
 
@@ -110,8 +30,6 @@ def wait_history(**fields):
             return result
         time.sleep(.1)
     raise AssertionError("History was not recorded")
-
-
 
 def test_automation_workbench_history_pages_and_validation(websocket_control):
     name = "fixture.pages." + uuid.uuid4().hex[:10]
@@ -135,35 +53,15 @@ def test_automation_workbench_history_pages_and_validation(websocket_control):
     result = native_call("http", "automationSimulate", {**valid, "source": "function onEvent(event){ throw new Error('fixture'); }"})
     assert result["outcome"] == "failed" and result["commands"] == []
 
-
-def test_automation_workbench_rendered_manager_and_debugger(workbench_files, websocket_control):
-    path, text = workbench_files("rule")
-    native_call("http", "assistantLibraryManage", {"action": "save", "path": path, "text": text, "expectedRevision": ""})
-    restore_system_home()
-    tap(websocket_control, "launcher:controls")
-    tap(websocket_control, "launcher:controls:assistant-library")
-    wait_for_snapshot_node(websocket_control, "operations:library:new")
-    capture("library-manager")
-    tap(websocket_control, "operations:library:new")
-    tap(websocket_control, "operations:filter:2")
-    wait_for_snapshot_node(websocket_control, "operations:editor:text")
-    AUTOMATION.request(websocket_control, "setText", semanticId="operations:editor:text", text="")
-    tap(websocket_control, "operations:dialog:neutral")
-    time.sleep(.5)
-    assert wait_for_snapshot_node(websocket_control, "operations:editor:text")
-    capture("library-editor-invalid")
-    device_command("input keyevent 4")
-    device_command("input keyevent 4")
-    restore_system_home()
-    tap(websocket_control, "launcher:controls")
-    tap(websocket_control, "launcher:controls:automation-debugger")
-    workbench_wait_history_row(websocket_control)
+def test_automation_workbench_rendered_debugger(websocket_control):
+    open_debugger(websocket_control)
     capture("automation-debugger")
     tap(websocket_control, workbench_wait_history_row(websocket_control)["semanticId"])
     wait_for_snapshot_node(websocket_control, "operations:dialog:cancel")
     capture("automation-trace")
     device_command("input keyevent 4")
     device_command("input keyevent 4")
+
 
 
 def test_automation_workbench_expired_payload_keeps_metadata(websocket_control):
@@ -180,54 +78,6 @@ def test_automation_workbench_expired_payload_keeps_metadata(websocket_control):
         native_call("http", "automationHistoryEvent", {"recordId": first["id"]}, error="event_payload_expired")
     finally:
         native_call("http", "eventJournalConfigure", {key: original[key] for key in ("maximumEvents", "bufferBytes", "retentionMinutes")})
-
-
-def test_automation_workbench_library_unreadable_recovery(workbench_files):
-    path, _ = workbench_files("rule")
-    native_call("http", "fileMkdir", {"path": ASSISTANT_ROOT + "/rules", "parents": True})
-    native_call("http", "fileWrite", {"path": ASSISTANT_ROOT + "/" + path, "dataBase64": "/w==", "overwrite": True})
-    row = next(row for row in native_call("http", "assistantLibrary", {"action": "inspect"})["entries"] if row["path"] == path)
-    assert not row["valid"] and len(row["revision"]) == 64
-    native_call("http", "assistantLibraryManage", {"action": "setEnabled", "path": path, "enabled": False, "expectedRevision": row["revision"]})
-    native_call("http", "assistantLibrary", {"action": "list"})
-    native_call("http", "assistantLibraryManage", {"action": "delete", "path": path + ".disabled", "expectedRevision": row["revision"]})
-
-
-@pytest.mark.parametrize("layout", ["landscape", "large-text"])
-def test_automation_workbench_alternate_layout_editor(workbench_files, websocket_control, layout):
-    connection = None
-    try:
-        if layout == "landscape":
-            device_command("settings put system accelerometer_rotation 0")
-            device_command("settings put system user_rotation 1")
-        else:
-            device_command("settings put system font_scale 1.5")
-        time.sleep(1)
-        restore_system_home()
-        connection = wait_for_restarted_websocket_control()
-        tap(connection, "launcher:controls")
-        tap(connection, "launcher:controls:assistant-library")
-        wait_for_snapshot_node(connection, "operations:library:new")
-        capture("library-" + layout)
-        tap(connection, "operations:library:new")
-        tap(connection, "operations:filter:2")
-        wait_for_snapshot_node(connection, "operations:editor:text")
-        AUTOMATION.request(connection, "setText", semanticId="operations:editor:text", text="Draft survives layout changes.")
-        tap(connection, "operations:editor:text")
-        capture("editor-" + layout)
-        tap(connection, "operations:dialog:neutral")
-        time.sleep(.5)
-        wait_for_snapshot_node(connection, "operations:dialog:confirm")
-        device_command("input keyevent 4")
-        device_command("input keyevent 4")
-    finally:
-        if connection is not None:
-            connection.close()
-        device_command("settings put system user_rotation 0")
-        device_command("settings put system accelerometer_rotation 1")
-        device_command("settings put system font_scale 1.0")
-        restore_system_home()
-
 
 def test_automation_workbench_real_process_recovery(websocket_control):
     from .test_native_data import wait_native_control
@@ -250,26 +100,6 @@ def test_automation_workbench_real_process_recovery(websocket_control):
     assert retained["outcome"] == "interrupted" and retained["code"] == "process_restarted"
     assert native_call("http", "automationHistoryEvent", {"recordId": event["id"]})["payload"] == {"retained": True}
 
-
-
-
-def test_automation_workbench_dialog_builtin_guide_scroll(websocket_control):
-    entries = native_call("http", "assistantLibrary", {"action": "inspect"})["entries"]
-    instruction_id = next(item["id"] for item in entries if item["path"] == "@builtin/dikciz-write-skill/SKILL.md")
-    restore_system_home()
-    tap(websocket_control, "launcher:controls")
-    tap(websocket_control, "launcher:controls:assistant-library")
-    wait_for_snapshot_node(websocket_control, "operations:library:new")
-    tap(websocket_control, "operations:library:item:" + instruction_id)
-    wait_for_snapshot_node(websocket_control, "operations:editor:text")
-    before = AUTOMATION.request(websocket_control, "scrollBy", deltaY=0)
-    after = AUTOMATION.request(websocket_control, "scrollBy", deltaY=1200)
-    assert after["y"] > before["y"]
-    capture("builtin-guide-scrolled")
-    tap(websocket_control, "operations:dialog:cancel")
-    device_command("input keyevent 4")
-
-
 def workbench_wait_history_row(connection):
     deadline = time.monotonic() + 20
     while True:
@@ -280,15 +110,13 @@ def workbench_wait_history_row(connection):
         assert time.monotonic() < deadline
         time.sleep(.2)
 
-
 def workbench_open_history_kind(connection, index):
-    restore_system_home()
-    tap(connection, "launcher:controls")
-    tap(connection, "launcher:controls:automation-debugger")
+    open_debugger(connection)
     wait_for_snapshot_node(connection, "operations:filter")
     tap(connection, "operations:filter")
     tap(connection, "operations:filter:" + str(index))
     workbench_wait_history_row(connection)
+
 
 
 def test_automation_workbench_dialog_trace_error_without_trigger(websocket_control):
@@ -307,8 +135,6 @@ def test_automation_workbench_dialog_trace_error_without_trigger(websocket_contr
     assert "custom_app_not_found" in AUTOMATION.require_node(snapshot, "operations:dialog:message")["text"]
     tap(websocket_control, "operations:dialog:cancel")
     device_command("input keyevent 4")
-
-
 
 def test_automation_workbench_omitted_payload(websocket_control):
     from .test_event_replay import emit_replay, await_replay

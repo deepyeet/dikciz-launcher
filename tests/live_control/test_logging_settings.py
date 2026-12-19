@@ -8,7 +8,7 @@ from .test_app_drawer import (
 from .test_remote_bearer_auth import connected_mcp, mcp_tool
 
 
-SETTINGS_LOGGING = "settings:logging"
+SETTINGS_LOGGING = "diagnostics:section:logging"
 LOGGING_LEVEL_PREFIX = "logging:level:"
 LOGGING_RETENTION = "logging:retention-days"
 LOGGING_SAVE = "logging:save"
@@ -38,6 +38,8 @@ def open_logging(connection: socket.socket, from_home: bool = False) -> None:
             AUTOMATION.TYPE_TAP,
             semanticId="launcher:controls:dikciz-settings",
         )
+    wait_for_snapshot_node(connection, "settings:diagnostics")
+    AUTOMATION.request(connection, AUTOMATION.TYPE_TAP, semanticId="settings:diagnostics")
     wait_for_snapshot_node(connection, SETTINGS_LOGGING)
     AUTOMATION.request(connection, AUTOMATION.TYPE_TAP, semanticId=SETTINGS_LOGGING)
     wait_for_snapshot_node(connection, LOGGING_SAVE)

@@ -8,7 +8,7 @@ nav_order: 1
 
 # Automation debugger
 
-Your script was supposed to do something. Did the event even fire? Open **Frecency > Automation debugger**, find the event and follow it through the handler to the phone command. To edit the assistant's instructions, open **Frecency > Skills, agents & rules**.
+Your script was supposed to do something. Did the event even fire? Open **Settings > Diagnostics > Automation debugger**, find the event and follow it through the handler to the phone command.
 
 ## Browse what happened
 
@@ -69,4 +69,4 @@ Records contain `id`, `traceId`, `parentId`, `kind`, `name`, `sourceRevision`, `
 
 Remote clients need explicit operation grants. Event-payload and simulation grants can disclose every retained event source and current source/state-derived values, subject to Android access. Simulation remains read-only because it intercepts all effects. Instruction management is mutating and remains hidden and blocked for read-only actors.
 
-Read the built-in `dikciz-debug-automation` skill through `assistantLibrary` for the assistant's diagnostic procedure. The [instruction manager](assistant-library.md#manage-instructions-on-the-phone) teaches self-authoring; the [command reference](command-reference.md) contains the installed input schemas.
+The [command reference](command-reference.md) contains the installed input schemas.

@@ -9,8 +9,6 @@ Search with frecency_search_query; read relevant URIs. [Search](frecency://docs/
 - [actions-ui](frecency://docs/guides/actions-ui).
 - [agent-cards](frecency://docs/guides/agent-cards).
 - [apps](frecency://docs/guides/apps).
-- [assistant-library](frecency://docs/guides/assistant-library).
-- [assistant-manager](frecency://docs/guides/assistant-manager).
 - [automation-debugger](frecency://docs/guides/automation-debugger).
 - [backups](frecency://docs/guides/backups).
 - [bridges](frecency://docs/guides/bridges).
