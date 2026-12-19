@@ -77,12 +77,34 @@ class DikcizBundledWidgetChromeTest {
         // Fuzzy subsequence filter over the frequent items,
         // still one frecency projection (fields unchanged).
         assertTrue(script.contains("fuzzyMatches"))
-        assertTrue(script.contains("kind: \"frecency\", limit: 24"))
-        // Gesture: pointer capture, consecutive-letter dedupe,
-        // release applies, cancel discards.
+        assertTrue(script.contains("kind: \"frecency\", limit: 48"))
+        // Gesture: pointer capture, release applies only
+        // committed letters, cancel discards. Nothing
+        // registers on pointerdown; a letter pends only in
+        // its cell centre and commits on dwell or exit.
         assertTrue(script.contains("setPointerCapture"))
         assertTrue(script.contains("gestureEnd(true)"))
         assertTrue(script.contains("gestureEnd(false)"))
+        assertTrue(script.contains("DWELL_MS = 180"))
+        val pointerDown = script
+            .substringAfter("addEventListener(\"pointerdown\"")
+            .substringBefore("addEventListener(\"pointermove\"")
+        assertFalse(
+            "pointerdown must not register the starting cell",
+            pointerDown.contains("gestureTrack(event);"),
+        )
+        // Bridge-ready safety: the inline script runs before
+        // the host injects window.frecency, so host calls go
+        // through the guarded helper, loading paints first,
+        // and frecency-ready triggers the load. (0.72 threw
+        // at init and the grid never loaded.)
+        assertTrue(script.contains("hostCommand"))
+        assertTrue(script.contains("\"not_ready\""))
+        assertTrue(script.contains("frecency-ready"))
+        assertTrue(html.contains("Loading frequent apps"))
+        assertTrue(css.contains(".app-grid[hidden]{display:none}"))
+        assertTrue(css.contains(".letter.pending"))
+        assertTrue(css.contains(".letter.trail"))
         // Fit-to-cell accounts for the search row height.
         assertTrue(script.contains("SEARCH_ROW_HEIGHT"))
         assertTrue(css.contains(".search-row"))

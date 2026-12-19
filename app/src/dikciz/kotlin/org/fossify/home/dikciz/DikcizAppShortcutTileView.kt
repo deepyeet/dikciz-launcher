@@ -18,12 +18,28 @@ import android.view.ViewGroup
  *
  * The first child is the icon and the last is the label. A tile whose app has no icon
  * carries the label alone.
+ *
+ * A tile squeezed into a narrower cell than its lattice slot (a legacy span-1 tile
+ * among span-2 neighbours) still renders at slot geometry: the icon keeps its capped
+ * size and the single-line label measures against twice the icon cap, both centred
+ * on the cell and overflowing symmetrically into the grid gap instead of shrinking,
+ * wrapping to two lines and shifting off the row baseline (0.73.0). Callers disable
+ * clipping on the tile's ancestors for icon tiles so the overflow paints.
  */
 internal class DikcizAppShortcutTileView(
     context: Context,
     private val iconLabelGapPixels: Int,
     private val maximumIconSidePixels: Int = Int.MAX_VALUE,
+    // Home-grid tiles render at lattice-slot geometry even
+    // in a narrower cell; fixed-size dialog tiles must not
+    // overflow their box.
+    private val slotGeometry: Boolean = false,
 ) : ViewGroup(context) {
+
+    init {
+        clipChildren = false
+        clipToPadding = false
+    }
 
     private val iconView: View?
         get() = if (childCount > SINGLE_CHILD) getChildAt(FIRST_CHILD_INDEX) else null
@@ -35,15 +51,42 @@ internal class DikcizAppShortcutTileView(
         val availableWidth = MeasureSpec.getSize(widthMeasureSpec)
         val availableHeight = MeasureSpec.getSize(heightMeasureSpec)
         val label = labelView
+        // Label width floor: the lattice slot an icon tile
+        // belongs in is about twice the icon cap wide, so a
+        // narrow cell does not truncate a label its slot
+        // would have shown whole.
+        val labelWidth = if (
+            slotGeometry && maximumIconSidePixels != Int.MAX_VALUE
+        ) {
+            maxOf(
+                availableWidth,
+                maximumIconSidePixels * LABEL_WIDTH_ICON_MULTIPLE,
+            )
+        } else {
+            availableWidth
+        }
         label?.measure(
-            MeasureSpec.makeMeasureSpec(availableWidth, MeasureSpec.AT_MOST),
+            MeasureSpec.makeMeasureSpec(labelWidth, MeasureSpec.AT_MOST),
             MeasureSpec.makeMeasureSpec(availableHeight, MeasureSpec.AT_MOST),
         )
         val icon = iconView
         if (icon != null) {
             val labelHeight = label?.measuredHeight ?: NO_SIZE
+            // Width may overflow the cell by up to half again
+            // (span-1 cell, span-2 icon) so the icon matches
+            // its neighbours; a genuinely tiny cell still
+            // shrinks it instead of covering the row.
+            val widthAllowance = if (slotGeometry) {
+                maxOf(
+                    availableWidth,
+                    availableWidth * ICON_OVERFLOW_NUMERATOR /
+                        ICON_OVERFLOW_DENOMINATOR,
+                )
+            } else {
+                availableWidth
+            }
             val iconSide = minOf(
-                availableWidth,
+                widthAllowance,
                 availableHeight - labelHeight - gapFor(icon, label),
                 maximumIconSidePixels,
             ).coerceAtLeast(NO_SIZE)
@@ -63,14 +106,16 @@ internal class DikcizAppShortcutTileView(
         val gap = gapFor(icon, label)
         var childTop = ((height - iconSide - gap - labelHeight) / HALF).coerceAtLeast(NO_SIZE)
         if (icon != null) {
-            val iconLeft = ((width - iconSide) / HALF).coerceAtLeast(NO_SIZE)
+            // No coerceAtLeast: an overflowing icon centres
+            // on the cell instead of hugging its left edge.
+            val iconLeft = (width - iconSide) / HALF
             icon.layout(iconLeft, childTop, iconLeft + iconSide, childTop + iconSide)
             childTop += iconSide + gap
         }
         if (label == null) {
             return
         }
-        val labelLeft = ((width - label.measuredWidth) / HALF).coerceAtLeast(NO_SIZE)
+        val labelLeft = (width - label.measuredWidth) / HALF
         label.layout(
             labelLeft,
             childTop,
@@ -92,5 +137,8 @@ internal class DikcizAppShortcutTileView(
         const val SINGLE_CHILD = 1
         const val FIRST_CHILD_INDEX = 0
         const val HALF = 2
+        const val LABEL_WIDTH_ICON_MULTIPLE = 2
+        const val ICON_OVERFLOW_NUMERATOR = 3
+        const val ICON_OVERFLOW_DENOMINATOR = 2
     }
 }

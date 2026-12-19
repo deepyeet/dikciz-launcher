@@ -663,6 +663,33 @@ internal object DikcizChromeCodec {
     }
 }
 
+/**
+ * The packages actually shown in the predictive dock row,
+ * published by each dock refresh (0.73.0). The frecency
+ * data projection excludes these so a Frequent apps widget
+ * does not duplicate the dock row above it; the widget
+ * itself never learns usage data, only that its ranked
+ * list already omits the dock. Empty in every other dock
+ * mode and until the first predictive refresh lands.
+ */
+internal object DikcizDockRowState {
+    @Volatile
+    var predictivePackages: Set<String> = emptySet()
+        private set
+
+    fun publish(mode: DikcizDockMode, packages: Collection<String>) {
+        predictivePackages = if (mode == DikcizDockMode.Predictive) {
+            packages.filter { it.isNotBlank() }.toSet()
+        } else {
+            emptySet()
+        }
+    }
+
+    fun clear() {
+        predictivePackages = emptySet()
+    }
+}
+
 /** One package's usage summary over the dock window, before ranking. */
 internal data class DikcizDockUsageSample(
     val packageName: String,
@@ -681,6 +708,20 @@ internal object DikcizDockRanking {
     private const val MILLISECONDS_PER_HOUR = 3_600_000.0
     private const val MILLISECONDS_PER_MINUTE = 60_000.0
     private const val FOREGROUND_WEIGHT = 0.5
+
+    // Second-recency-slot bar (0.73.0): the runner-up recent
+    // app earns a reserved slot only on an extremely strong
+    // alternation signal — resumed within this window, hot
+    // on the heels of the most-recent app, with real use
+    // behind it. Anything weaker and the slot stays
+    // predictive/frecency; the dock is not a recents list.
+    private const val SECOND_RECENT_MAX_AGE_MILLISECONDS =
+        30L * 60 * 1000
+    private const val SECOND_RECENT_MAX_GAP_MILLISECONDS =
+        10L * 60 * 1000
+    private const val SECOND_RECENT_MIN_RESUMES = 3
+    private const val SECOND_RECENT_MIN_FOREGROUND_MILLISECONDS =
+        5L * 60 * 1000
 
     fun rank(
         samples: List<DikcizDockUsageSample>,
@@ -719,28 +760,43 @@ internal object DikcizDockRanking {
     }
 
     /**
-     * Predictive dock order (0.72.0): suggestion packages first, in
-     * suggestion-engine order, then the frecency ranking fills the
-     * remaining slots. Duplicates keep their first (suggestion)
-     * position; [excludedPackages] (hidden/excluded/dont-learn/
-     * self) never appears from either source, so a dont-learn app
-     * cannot sneak back in through the fill. [count] is a
-     * candidate count: callers pass dockCount plus overscan and
-     * truncate after dropping unlaunchable entries, exactly like
-     * the recents path.
+     * Predictive dock order (0.72.0, recency slots 0.73.0):
+     * exactly one slot is reserved for the most-recent app
+     * (the previous app, for home -> back), first in the
+     * row. A second recency slot is reserved only when the
+     * runner-up's alternation signal is extremely strong
+     * (see the SECOND_RECENT_* bar); otherwise every
+     * remaining slot is prediction: suggestion packages in
+     * suggestion-engine order, then the frecency ranking
+     * fills. This is not a recents list — recency beyond
+     * the reserved slot(s) earns nothing here. Duplicates
+     * keep their first position; [excludedPackages]
+     * (hidden/excluded/dont-learn/self) never appears from
+     * any source, so a dont-learn app cannot sneak back in
+     * through the fill or the recency slot. [count] is a
+     * candidate count: callers pass dockCount plus overscan
+     * and truncate after dropping unlaunchable entries,
+     * exactly like the recents path; the reserved slot is
+     * first, so truncation can never drop it.
      */
     fun predictiveOrder(
         suggestionPackages: List<String>,
         frecencyPackages: List<String>,
         count: Int,
         excludedPackages: Set<String>,
+        recentSamples: List<DikcizDockUsageSample> = emptyList(),
+        nowMilliseconds: Long = 0,
     ): List<String> {
         if (count <= 0) {
             return emptyList()
         }
+        val reserved = reservedRecentPackages(
+            recentSamples, nowMilliseconds, excludedPackages,
+        )
         val seen = mutableSetOf<String>()
         val ordered = mutableListOf<String>()
-        for (packageName in suggestionPackages + frecencyPackages) {
+        for (packageName in reserved + suggestionPackages +
+            frecencyPackages) {
             if (packageName.isBlank() ||
                 packageName in excludedPackages ||
                 !seen.add(packageName)
@@ -753,6 +809,49 @@ internal object DikcizDockRanking {
             }
         }
         return ordered
+    }
+
+    /**
+     * The reserved recency slot(s): the most-recent eligible
+     * app always, the runner-up only past the extremely
+     * strong alternation bar. Eligible means not excluded
+     * and resumed at a real past instant.
+     */
+    fun reservedRecentPackages(
+        recentSamples: List<DikcizDockUsageSample>,
+        nowMilliseconds: Long,
+        excludedPackages: Set<String>,
+    ): List<String> {
+        if (nowMilliseconds <= 0) {
+            return emptyList()
+        }
+        val recents = recentSamples.filter { sample ->
+            sample.packageName.isNotBlank() &&
+                sample.packageName !in excludedPackages &&
+                sample.lastResumedMilliseconds > 0 &&
+                sample.lastResumedMilliseconds <= nowMilliseconds
+        }.sortedWith(
+            compareByDescending<DikcizDockUsageSample> {
+                it.lastResumedMilliseconds
+            }.thenBy { it.packageName },
+        ).distinctBy { it.packageName }
+        val mostRecent = recents.firstOrNull() ?: return emptyList()
+        val runnerUp = recents.getOrNull(1)
+            ?: return listOf(mostRecent.packageName)
+        val extremelyStrong =
+            nowMilliseconds - runnerUp.lastResumedMilliseconds <=
+                SECOND_RECENT_MAX_AGE_MILLISECONDS &&
+                mostRecent.lastResumedMilliseconds -
+                    runnerUp.lastResumedMilliseconds <=
+                    SECOND_RECENT_MAX_GAP_MILLISECONDS &&
+                (runnerUp.resumeCount >= SECOND_RECENT_MIN_RESUMES ||
+                    runnerUp.foregroundMilliseconds >=
+                        SECOND_RECENT_MIN_FOREGROUND_MILLISECONDS)
+        return if (extremelyStrong) {
+            listOf(mostRecent.packageName, runnerUp.packageName)
+        } else {
+            listOf(mostRecent.packageName)
+        }
     }
 
     /**

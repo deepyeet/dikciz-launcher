@@ -5561,6 +5561,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
         return DikcizWidgetFrameLayout(this).apply {
             val widgetFrame = this
+            if (widget is AppHomeWidget || widget is AppGroupHomeWidget) {
+                // Icon tiles render at lattice-slot geometry
+                // even in a narrower legacy cell; the centred
+                // overflow into the grid gap must paint.
+                clipChildren = false
+                clipToPadding = false
+            }
             layoutParams = widgetLayoutParams(widget).apply {
                 if (drawsNativeFrame) {
                     dikcizStyleRenderer.applyMargins(this, frameStyle)
@@ -5607,6 +5614,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 orientation = LinearLayout.VERTICAL
                 if (widget is AppHomeWidget || widget is AppGroupHomeWidget) {
                     gravity = Gravity.CENTER
+                    clipChildren = false
+                    clipToPadding = false
                 }
                 setPadding(
                     if (appliesContentPadding) frameStyle.padding.left else NO_PADDING,
@@ -7487,12 +7496,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             addView(preview)
             addView(TextView(this@DikcizHomeActivity).apply {
                 layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                 ).apply {
                     topMargin = densityPixels(APP_SHORTCUT_ICON_LABEL_GAP_DP)
                 }
                 gravity = Gravity.CENTER_HORIZONTAL
+                maxLines = APP_TILE_LABEL_LINES
+                ellipsize = TextUtils.TruncateAt.END
                 text = widget.title
                 setTextColor(getColor(R.color.dikciz_foreground))
                 dikcizStyleRenderer.applyTextStyle(this, style)
@@ -7885,7 +7896,24 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             if (page == null || group == null || group.locked || component == null) {
                 throw HomeConfigException(getString(R.string.dikciz_app_group_move_unavailable))
             }
-            val placement = DikcizGridLayoutEngine.place(configuration.nativeGrid, page.occupiedCells(), cell)
+            // No drop cell: the extracted tile takes a full
+            // lattice slot like any new app tile. place()
+            // with no rectangle used to hand it a single
+            // cell, misaligned beside four-across neighbours.
+            val placement = if (cell != null) {
+                DikcizGridLayoutEngine.place(
+                    configuration.nativeGrid, page.occupiedCells(), cell,
+                )
+            } else {
+                DikcizGridLayoutEngine.placePreferredSpan(
+                    grid = configuration.nativeGrid,
+                    occupied = page.occupiedCells(),
+                    preferred = DikcizWidgetSpans.app(
+                        configuration.nativeGrid,
+                    ),
+                    requireLatticeSpan = true,
+                )
+            }
             if (page.widgets.size >= configuration.limits.maxWidgetsPerPage || placement !is DikcizGridPlacement.Placed) {
                 throw HomeConfigException(getString(R.string.dikciz_grid_page_full))
             }
@@ -7974,6 +8002,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             this,
             densityPixels(APP_SHORTCUT_ICON_LABEL_GAP_DP),
             densityPixels(APP_SHORTCUT_ICON_MAXIMUM_DP),
+            slotGeometry = true,
         ).apply {
             contentDescription = appShortcutContentDescription(widget)
             icon?.let { drawable ->
@@ -7990,7 +8019,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             addView(TextView(this@DikcizHomeActivity).apply {
                 text = widget.title
-                maxLines = APP_GROUP_MEMBER_LABEL_LINES
+                // One line, always: a wrapped second line
+                // shrinks the icon and drops the tile off the
+                // row baseline beside single-line neighbours.
+                maxLines = APP_TILE_LABEL_LINES
                 ellipsize = TextUtils.TruncateAt.END
                 setTextColor(getColor(R.color.dikciz_foreground))
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -9300,6 +9332,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             grid = configuration.nativeGrid,
             occupied = page.occupiedCells(),
             preferred = templatePackage?.defaultSpan ?: automationWidgetSpan(widgetType),
+            requireLatticeSpan = widgetType ==
+                DikcizAutomationControlPlane.WIDGET_TYPE_APP_GROUP,
         )
         if (placement is DikcizGridPlacement.Rejected) {
             dikcizLogger.warn(
@@ -9711,6 +9745,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     occupied = target.occupiedCells(),
                     preferred = templatePackage?.defaultSpan
                         ?: automationWidgetSpan(widgetType),
+                    requireLatticeSpan = widgetType ==
+                        DikcizAutomationControlPlane.WIDGET_TYPE_APP_GROUP,
                 )
                 if (placement is DikcizGridPlacement.Rejected) {
                     throw gridFailure(placement.failure)
@@ -16495,6 +16531,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             lastSuggestionEntries = emptyList()
             bindSuggestionsWidgets()
             dockVariablePackage = null
+            DikcizDockRowState.clear()
             return
         }
         // Coalesce: home return, package changes and configuration
@@ -16648,6 +16685,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 emptyList()
             }
         if (chrome.dockMode == DikcizDockMode.Static) {
+            DikcizDockRowState.clear()
             return DockRefreshResult(
                 emptyList(), usageAvailable, suggestionEntries, null,
             )
@@ -16753,15 +16791,25 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             rankedPackages = planned.order
             variablePackage = planned.variablePackage
         } else if (chrome.dockMode == DikcizDockMode.Predictive) {
-            // Suggestions first (hidden/excluded/dont-learn
-            // already filtered by buildSuggestionEntries),
-            // frecency ranking fills the rest. No stability
-            // state and no variable slot: the whole row is
-            // the prediction, variablePackage stays null so
-            // the mis-tap guard never arms, and switching
-            // back to frecency mode resumes its saved order.
-            // Dont-learn is excluded from the fill too, so
-            // it cannot re-enter through the back door.
+            // One reserved slot for the most-recent app
+            // (home -> back), a second only on an extremely
+            // strong alternation signal; suggestions next
+            // (hidden/excluded/dont-learn already filtered by
+            // buildSuggestionEntries), frecency ranking fills
+            // the rest. No stability state and no variable
+            // slot: apart from the reserved recency slot the
+            // row is the prediction, variablePackage stays
+            // null so the mis-tap guard never arms, and
+            // switching back to frecency mode resumes its
+            // saved order. Dont-learn is excluded from the
+            // recency slot and the fill too, so it cannot
+            // re-enter through the back door.
+            val recentUsage = DikcizAppUsage.dockSamples(
+                applicationContext,
+            )
+            if (recentUsage.available) {
+                usageAvailable = true
+            }
             rankedPackages = DikcizDockRanking.predictiveOrder(
                 suggestionPackages = suggestionEntries.map {
                     it.key.substringBefore('/')
@@ -16776,6 +16824,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     MAXIMUM_DOCK_CANDIDATE_OVERSCAN,
                 excludedPackages = blocked +
                     frecency.dontLearnPackages,
+                recentSamples = if (recentUsage.available) {
+                    recentUsage.samples
+                } else {
+                    emptyList()
+                },
+                nowMilliseconds = System.currentTimeMillis(),
             )
         } else {
             val usage = DikcizAppUsage.dockSamples(applicationContext)
@@ -16846,6 +16900,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val renderedVariable = entries
             .firstOrNull { it.isVariable }
             ?.key?.substringBefore('/')
+        // Publish the row actually shown so the frecency
+        // projection can keep Frequent apps from duplicating
+        // the predictive dock (0.73.0).
+        DikcizDockRowState.publish(
+            chrome.dockMode,
+            entries.map { it.key.substringBefore('/') },
+        )
         return DockRefreshResult(
             entries, usageAvailable, suggestionEntries,
             renderedVariable,
@@ -23184,6 +23245,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             grid = configuration.nativeGrid,
             occupied = page.occupiedCells(),
             preferred = DikcizGridSpan(widget.cell.columnSpan, widget.cell.rowSpan),
+            // Icon tiles keep their full lattice slot or the
+            // insert is rejected; squeezing one into a single
+            // cell misaligns it against its neighbours.
+            requireLatticeSpan = widget is AppHomeWidget ||
+                widget is AppGroupHomeWidget,
         )
         if (placement is DikcizGridPlacement.Rejected) {
             reportGridRejection(
@@ -24963,6 +25029,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val APP_GROUP_MEMBER_SIZE_DP = 76
         const val APP_GROUP_MEMBER_GAP_DP = 4
         const val APP_GROUP_MEMBER_LABEL_LINES = 2
+        const val APP_TILE_LABEL_LINES = 1
         const val APP_GROUP_PANEL_MARGIN_DP = 8
         const val APP_GROUP_PANEL_MINIMUM_WIDTH_DP = 216
         const val APP_GROUP_PANEL_OPEN_SCALE = 0.82f

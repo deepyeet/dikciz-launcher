@@ -377,6 +377,145 @@ class DikcizChromeTest {
     }
 
     @Test
+    fun predictiveOrderReservesExactlyOneRecencySlot() {
+        val now = 10_000_000L
+        val minute = 60_000L
+        val ordered = DikcizDockRanking.predictiveOrder(
+            suggestionPackages = listOf("com.example.maps"),
+            frecencyPackages = listOf(
+                "com.example.chat", "com.example.bank",
+                "com.example.news",
+            ),
+            count = 6,
+            excludedPackages = emptySet(),
+            recentSamples = listOf(
+                sample("com.example.prev", now - minute, 5),
+                // Runner-up an hour back: no second slot, and
+                // it does not enter through recency at all.
+                sample("com.example.older", now - 60 * minute, 9),
+                sample("com.example.oldest", now - 90 * minute, 9),
+            ),
+            nowMilliseconds = now,
+        )
+        assertEquals(
+            listOf(
+                "com.example.prev", "com.example.maps",
+                "com.example.chat", "com.example.bank",
+                "com.example.news",
+            ),
+            ordered,
+        )
+    }
+
+    @Test
+    fun predictiveSecondRecencySlotNeedsExtremelyStrongAlternation() {
+        val now = 10_000_000L
+        val minute = 60_000L
+        fun order(runnerUp: DikcizDockUsageSample) =
+            DikcizDockRanking.predictiveOrder(
+                suggestionPackages = listOf("com.example.maps"),
+                frecencyPackages = listOf("com.example.chat"),
+                count = 6,
+                excludedPackages = emptySet(),
+                recentSamples = listOf(
+                    sample("com.example.prev", now - minute, 5),
+                    runnerUp,
+                ),
+                nowMilliseconds = now,
+            )
+        // Just alternated, with real use behind it: reserved.
+        assertEquals(
+            listOf(
+                "com.example.prev", "com.example.partner",
+                "com.example.maps", "com.example.chat",
+            ),
+            order(
+                sample(
+                    "com.example.partner", now - 3 * minute,
+                    resumeCount = 4,
+                ),
+            ),
+        )
+        // Same timing, no use behind it: not reserved.
+        assertEquals(
+            listOf(
+                "com.example.prev", "com.example.maps",
+                "com.example.chat",
+            ),
+            order(
+                sample(
+                    "com.example.partner", now - 3 * minute,
+                    resumeCount = 1,
+                ),
+            ),
+        )
+        // Strong use but stale: not reserved.
+        assertEquals(
+            listOf(
+                "com.example.prev", "com.example.maps",
+                "com.example.chat",
+            ),
+            order(
+                sample(
+                    "com.example.partner", now - 45 * minute,
+                    resumeCount = 20,
+                    foregroundMilliseconds = 60 * minute,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun predictiveRecencySlotHonoursExclusions() {
+        val now = 10_000_000L
+        val ordered = DikcizDockRanking.predictiveOrder(
+            suggestionPackages = emptyList(),
+            frecencyPackages = listOf("com.example.chat"),
+            count = 6,
+            excludedPackages = setOf(
+                "com.example.dontlearn",
+                "eu.psyb0t.dikciz.launcher",
+            ),
+            recentSamples = listOf(
+                sample(
+                    "eu.psyb0t.dikciz.launcher", now - 1_000, 99,
+                ),
+                sample("com.example.dontlearn", now - 2_000, 99),
+                sample("com.example.prev", now - 3_000, 2),
+            ),
+            nowMilliseconds = now,
+        )
+        assertEquals(
+            listOf("com.example.prev", "com.example.chat"),
+            ordered,
+        )
+    }
+
+    @Test
+    fun dockRowStatePublishesOnlyPredictivePackages() {
+        try {
+            DikcizDockRowState.publish(
+                DikcizDockMode.Predictive,
+                listOf("com.example.maps", "", "com.example.chat"),
+            )
+            assertEquals(
+                setOf("com.example.maps", "com.example.chat"),
+                DikcizDockRowState.predictivePackages,
+            )
+            DikcizDockRowState.publish(
+                DikcizDockMode.Recents,
+                listOf("com.example.maps"),
+            )
+            assertEquals(
+                emptySet<String>(),
+                DikcizDockRowState.predictivePackages,
+            )
+        } finally {
+            DikcizDockRowState.clear()
+        }
+    }
+
+    @Test
     fun predictiveModeNeedsSuggestionsWithoutWidget() {
         assertTrue(
             dikcizDockNeedsSuggestionEntries(

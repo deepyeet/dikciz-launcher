@@ -7,6 +7,64 @@ nav_order: 10
 
 # Changelog
 
+## [0.73.0] - 2026-12-19
+
+### Fixed
+
+- **Frequent apps widget blank grid**: the 0.72 widget
+  script declared its gesture region at init, before the
+  host had injected the bridge API, so it threw and aborted
+  before ever loading its apps — search bar and **Aa**
+  painted, the grid stayed an empty box. Host calls are now
+  bridge-ready-safe, the widget paints a visible loading
+  state immediately, loads on `frecency-ready` (and on
+  becoming visible again), re-renders on resize even before
+  items arrive, and keeps the icon grid from collapsing or
+  stacking under the empty panel. Icon tiles keep their
+  initial-letter fallback until a real icon loads.
+- **Gesture letter pad redesign**: holding **Aa** no longer
+  registers the starting cell or every cell crossed. A
+  letter becomes pending only when the finger enters the
+  centre of its cell and commits after a ~180 ms dwell or
+  on leaving the cell; corner crossings and boundary wobble
+  add nothing. Committed letters, the pending letter and
+  the trail are shown distinctly, **Del**/**Clear** cells
+  and a swipe off the left edge delete, release applies
+  only committed letters, and a plain hold changes nothing.
+  The native gesture-region carve-out is unchanged. Placed
+  copies refresh on upgrade and keep their data consent
+  (projection fields unchanged).
+- **App tile lattice alignment**: an icon tile could land
+  in a single eighth-width cell beside its four-across
+  neighbours (extracting a group member to the page placed
+  a single cell, and insert fallbacks could narrow or
+  offset a tile), leaving its icon shrunk and its label
+  wrapped/truncated off the row baseline. Icon/group
+  inserts now take a full lattice slot or are rejected,
+  group-member extraction places a proper app slot, tile
+  labels are single-line, and a legacy narrow tile renders
+  at slot geometry (full-size icon, full label, centred
+  overflow into the grid gap) instead of shrinking.
+- **Predictive dock recency slot**: exactly one dock slot
+  is reserved for the most-recent app (home -> back),
+  first in the row. A second recency slot is reserved
+  only on an extremely strong alternation signal (runner-up
+  resumed within 30 minutes, within 10 minutes of the
+  most-recent app, with repeated or sustained use behind
+  it); every other slot stays predictive/frecency — the
+  dock is not a recents list. Hidden, excluded and
+  dont-learn apps never take the reserved slot.
+- **Frequent apps selection**: the frecency projection
+  behind the Frequent apps widget now omits packages
+  already shown in the predictive dock row (filtered
+  before the limit, same label/component/package fields,
+  consent unchanged), so expanding Frequent to a full
+  front page complements the dock instead of duplicating
+  it. Selection is otherwise frecency rank (pins, then
+  score) with hidden/excluded apps out. The widget
+  requests a full page (48) and its grid rows stretch to
+  fill a taller cell with more rows of apps.
+
 ## [0.72.0] - 2026-12-19
 
 ### Added

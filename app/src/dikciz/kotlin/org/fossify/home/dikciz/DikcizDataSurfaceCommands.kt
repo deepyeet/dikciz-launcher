@@ -29,6 +29,10 @@ import org.json.JSONObject
  * dedicated script bucket. There is no data bundle.
  */
 internal object DikcizDataSurfaceCommands {
+    // A full-page Frequent widget asks for 48; the cap keeps
+    // a projection request from enumerating the catalogue.
+    private const val MAXIMUM_FRECENCY_PROJECTION_LIMIT = 64
+
     private fun text(maximum: Int, description: String? = null): JSONObject =
         JSONObject().put("type", "string").put("maxLength", maximum)
             .apply { description?.let { put("description", it) } }
@@ -853,9 +857,20 @@ internal object DikcizDataSurfaceCommands {
                 application, signals, frecency, now,
             )
         }
+        // Frequent selection (0.73.0): frecency rank (pins,
+        // then score), hidden/excluded out, and packages
+        // already shown in the predictive dock row out, so
+        // a full-page Frequent widget complements the dock
+        // instead of duplicating it. Filtering happens
+        // before the limit so the widget still gets a full
+        // page of apps. No dock/usage detail leaves: the
+        // items are the same label/component/package fields.
+        val dockPackages = DikcizDockRowState.predictivePackages
         val ranked = DikcizFrecencyScoring.rank(breakdowns)
             .filter { !it.hidden && !it.excluded }
-            .take(limit)
+            .filter { it.packageName !in dockPackages }
+            .distinctBy { it.packageName }
+            .take(limit.coerceIn(0, MAXIMUM_FRECENCY_PROJECTION_LIMIT))
         // Ranked labels/components only: no counts, scores or
         // timing leave through the projection (design R2).
         return JSONObject()
