@@ -901,9 +901,10 @@ internal object DikcizDataSurfaceCommands {
         // `category` is the title of the first effective app
         // category containing the component (0.78.0:
         // first-class categories, implicit from enabled app
-        // groups until materialised), or null when the app
-        // is in no category; the widget sections a tall cell
-        // by it, frecency order preserved inside a section.
+        // groups until materialised); ungrouped apps fall
+        // back to the local suggester's best title (0.80.0)
+        // so no giant Other bucket forms, and only truly
+        // unknown apps stay null.
         // The dock flag is usage-derived (predictive-dock
         // membership) and is named in the consent text; no
         // counts, scores or timing leave.
@@ -911,12 +912,44 @@ internal object DikcizDataSurfaceCommands {
         // Keyed by package: group members may store the short
         // component form (pkg/.Main) while the catalogue
         // flattens long (pkg/pkg.Main).
+        val categories = DikcizCategories.effective(configuration)
         val categoryByPackage = mutableMapOf<String, String>()
-        for (category in DikcizCategories.effective(configuration)) {
+        for (category in categories) {
             for (component in category.components) {
                 categoryByPackage.putIfAbsent(
                     component.substringBefore('/'), category.title,
                 )
+            }
+        }
+        // Ungrouped fallback (0.80.0): an app in no category
+        // used to land in one giant Ungrouped/Other bucket
+        // (68 apps), which made top-N categorization
+        // meaningless. Run the same local suggester the
+        // category_suggest tool exposes and use its best
+        // existing-category or canonical-new-category title
+        // as the projection category. Advisory only: config
+        // membership is not written; truly unknown apps
+        // stay null/Ungrouped.
+        val ungroupedApps = applications.filter {
+            it.packageName !in categoryByPackage
+        }
+        if (ungroupedApps.isNotEmpty()) {
+            val byPackage = applications.associateBy { it.packageName }
+            val suggestions = DikcizCategorySuggester.suggest(
+                ungroupedApps, categories,
+            ) { category ->
+                category.components.mapNotNull {
+                    byPackage[it.substringBefore('/')]
+                }
+            }
+            for (suggestion in suggestions) {
+                val title = suggestion.categoryTitle
+                    ?: suggestion.suggestedNewCategory
+                if (title != null) {
+                    categoryByPackage.putIfAbsent(
+                        suggestion.packageName, title,
+                    )
+                }
             }
         }
         val pool = DikcizFrecencyScoring.rank(breakdowns)

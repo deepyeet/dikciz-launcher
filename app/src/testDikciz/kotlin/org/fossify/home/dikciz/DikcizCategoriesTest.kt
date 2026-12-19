@@ -321,6 +321,35 @@ class DikcizCategoriesTest {
     }
 
     @Test
+    fun suggesterAiDevSystemLexicon() {
+        // 0.80.0: the owner's actual category titles (AI,
+        // Dev, System, Productivity) are lexicon canonicals,
+        // so ungrouped apps land in them instead of one
+        // giant Other/Ungrouped bucket.
+        val suggestions = DikcizCategorySuggester.suggest(
+            listOf(
+                app("Gemini", "com.google.android.apps.bard"),
+                app("Termux", "com.termux"),
+                app("Settings", "com.android.settings"),
+                app("Fastmail", "com.fastmail.app"),
+                app("WeChat", "com.tencent.mm"),
+                app("Lutron", "com.lutron.mmw"),
+            ),
+            emptyList(),
+        ) { emptyList() }
+        val byLabel = suggestions.associateBy { it.label }
+        assertEquals("AI", byLabel["Gemini"]?.suggestedNewCategory)
+        assertEquals("Dev", byLabel["Termux"]?.suggestedNewCategory)
+        assertEquals("System", byLabel["Settings"]?.suggestedNewCategory)
+        assertEquals(
+            "Productivity",
+            byLabel["Fastmail"]?.suggestedNewCategory,
+        )
+        assertEquals("Social", byLabel["WeChat"]?.suggestedNewCategory)
+        assertEquals("Home", byLabel["Lutron"]?.suggestedNewCategory)
+    }
+
+    @Test
     fun suggesterMemberTokenOverlap() {
         val categories = listOf(
             DikcizAppCategory(

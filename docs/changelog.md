@@ -21,7 +21,12 @@ nav_order: 10
   overlay edge markers on the first tile of each cluster
   (rail in the column gap + tiny label chip), so they
   never consume a slot or shift a tile — every row holds
-  exactly the column count, aligned.
+  exactly the column count, aligned. Ungrouped apps no
+  longer form one giant Other bucket: the frecency
+  projection falls back to the local category suggester
+  (lexicon now covers AI/Dev/System/Productivity and
+  common apps), advisory only — config membership is
+  not written.
 
 ## [0.79.0] - 2026-12-19
 
