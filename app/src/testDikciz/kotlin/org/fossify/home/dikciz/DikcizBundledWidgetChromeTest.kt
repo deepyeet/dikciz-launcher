@@ -64,7 +64,7 @@ class DikcizBundledWidgetChromeTest {
     }
 
     @Test
-    fun frequentAppsHasSearchAndGestureLetterPad() {
+    fun frequentAppsHasSearchAndRadialLetterGroupFilter() {
         val html = source("frecency-apps", "index.html")
         val script = source("frecency-apps", "script.js")
         val css = source("frecency-apps", "style.css")
@@ -78,14 +78,17 @@ class DikcizBundledWidgetChromeTest {
         // still one frecency projection (fields unchanged).
         assertTrue(script.contains("fuzzyMatches"))
         assertTrue(script.contains("kind: \"frecency\", limit: 48"))
-        // Gesture: pointer capture, release applies only
-        // committed letters, cancel discards. Nothing
-        // registers on pointerdown; a letter pends only in
-        // its cell centre and commits on dwell or exit.
+        // Gesture: radial letter-group filter, not text
+        // input. Pointer capture, release keeps the group
+        // filter, cancel restores the previous filter.
+        // Nothing registers on pointerdown; direction from
+        // the hold point selects a group sector.
         assertTrue(script.contains("setPointerCapture"))
         assertTrue(script.contains("gestureEnd(true)"))
         assertTrue(script.contains("gestureEnd(false)"))
-        assertTrue(script.contains("DWELL_MS = 180"))
+        assertTrue(script.contains("GROUPS = [\"A-D\""))
+        assertTrue(script.contains("groupAt"))
+        assertTrue(script.contains("inGroup"))
         val pointerDown = script
             .substringAfter("addEventListener(\"pointerdown\"")
             .substringBefore("addEventListener(\"pointermove\"")
@@ -103,8 +106,8 @@ class DikcizBundledWidgetChromeTest {
         assertTrue(script.contains("frecency-ready"))
         assertTrue(html.contains("Loading frequent apps"))
         assertTrue(css.contains(".app-grid[hidden]{display:none}"))
-        assertTrue(css.contains(".letter.pending"))
-        assertTrue(css.contains(".letter.trail"))
+        assertTrue(css.contains(".group-chip"))
+        assertTrue(css.contains(".radial-centre"))
         // Fit-to-cell accounts for the search row height.
         assertTrue(script.contains("SEARCH_ROW_HEIGHT"))
         assertTrue(css.contains(".search-row"))
