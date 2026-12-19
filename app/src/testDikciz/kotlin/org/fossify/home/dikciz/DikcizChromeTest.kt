@@ -276,6 +276,32 @@ class DikcizChromeTest {
         )
     }
 
+    @Test
+    fun rememberLastPageAndGroupAutoSortDefaultOnPersistOnlyOff() {
+        val defaults = DikcizChromeCodec.parseOptional(
+            JSONObject(), "launcher",
+        )
+        assertTrue(defaults.rememberLastPage)
+        assertTrue(defaults.groupAutoSort)
+        val defaultJson = with(DikcizChromeCodec) { defaults.toJson() }
+        assertFalse(defaultJson.has("rememberLastPage"))
+        assertFalse(defaultJson.has("groupAutoSort"))
+        val off = defaults.copy(
+            rememberLastPage = false, groupAutoSort = false,
+        )
+        val offJson = with(DikcizChromeCodec) { off.toJson() }
+        assertEquals(false, offJson.getBoolean("rememberLastPage"))
+        assertEquals(false, offJson.getBoolean("groupAutoSort"))
+        val parsed = DikcizChromeCodec.parseOptional(
+            JSONObject().put("chrome", offJson), "launcher",
+        )
+        assertFalse(parsed.rememberLastPage)
+        assertFalse(parsed.groupAutoSort)
+        assertChromeRejected(
+            "{\"chrome\":{\"rememberLastPage\":\"yes\"}}",
+        )
+    }
+
     private fun sample(
         packageName: String,
         lastResumed: Long,

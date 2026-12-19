@@ -206,6 +206,64 @@ class DikcizPredictiveTest {
     }
 
     @Test
+    fun groupAutoSortPinsPredictionAndHysteresis() {
+        val members = listOf("com.a", "com.b", "com.pin", "com.c")
+        val scores = mapOf(
+            "com.a" to 3.0, "com.b" to 2.9,
+            "com.c" to 0.1, "com.pin" to 0.0,
+        )
+        // Pin first; prediction rank 0 lifts com.b (near peer)
+        // over com.a; com.c stays last despite no prediction.
+        val ordered = DikcizGroupOrdering.orderMembersAuto(
+            members,
+            key = { it },
+            packageName = { it },
+            label = { it },
+            scores = scores,
+            pinIndexByPackage = mapOf("com.pin" to 0),
+            predictionRankByPackage = mapOf("com.b" to 0),
+        )
+        assertEquals(
+            listOf("com.pin", "com.b", "com.a", "com.c"), ordered,
+        )
+        // Prediction alone never lifts a rarely-used app over
+        // a heavily-used one: boost caps at half the best.
+        val capped = DikcizGroupOrdering.orderMembersAuto(
+            members,
+            key = { it },
+            packageName = { it },
+            label = { it },
+            scores = scores,
+            predictionRankByPackage = mapOf("com.c" to 0),
+        )
+        assertEquals("com.a", capped.first())
+        // Hysteresis: com.b barely ahead on raw score does
+        // not swap past the previously shown com.a within
+        // the margin.
+        val held = DikcizGroupOrdering.orderMembersAuto(
+            listOf("com.a", "com.b"),
+            key = { it },
+            packageName = { it },
+            label = { it },
+            scores = mapOf("com.a" to 3.0, "com.b" to 3.05),
+            previousOrder = listOf("com.a", "com.b"),
+            margin = 0.15,
+        )
+        assertEquals(listOf("com.a", "com.b"), held)
+        // Clear win past the margin does swap.
+        val swapped = DikcizGroupOrdering.orderMembersAuto(
+            listOf("com.a", "com.b"),
+            key = { it },
+            packageName = { it },
+            label = { it },
+            scores = mapOf("com.a" to 3.0, "com.b" to 3.5),
+            previousOrder = listOf("com.a", "com.b"),
+            margin = 0.15,
+        )
+        assertEquals(listOf("com.b", "com.a"), swapped)
+    }
+
+    @Test
     fun dockAnchorsFixedAndOneVariableSlot() {
         val ranked = listOf(
             "com.pin", "com.a", "com.b", "com.c", "com.next",

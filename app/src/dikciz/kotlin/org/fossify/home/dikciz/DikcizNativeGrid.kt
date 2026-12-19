@@ -343,12 +343,57 @@ internal object DikcizGridLayoutEngine {
         occupied: List<DikcizGridRectangle>,
         preferred: DikcizGridSpan,
     ): DikcizGridPlacement {
-        findFirstFree(grid, occupied, preferred.boundedBy(grid).atOrigin())?.let { placed ->
+        val bounded = preferred.boundedBy(grid)
+        // Lattice-aligned anchors first (0.71.0): a span-2
+        // icon on an 8-column grid belongs at columns
+        // 0/2/4/6 (four across), not chucked into an odd
+        // eighth-width slot because a hole happened there.
+        findFirstFreeAligned(grid, occupied, bounded)?.let { placed ->
+            return DikcizGridPlacement.Placed(placed)
+        }
+        findFirstFree(grid, occupied, bounded.atOrigin())?.let { placed ->
             return DikcizGridPlacement.Placed(placed)
         }
         val fallback = findFirstFree(grid, occupied, SINGLE_CELL_RECTANGLE)
             ?: return DikcizGridPlacement.Rejected(DikcizGridFailure.PageFull)
         return DikcizGridPlacement.Placed(fallback)
+    }
+
+    /** First free rectangle whose anchor sits on the span lattice. */
+    fun findFirstFreeAligned(
+        grid: DikcizNativeGrid,
+        occupied: List<DikcizGridRectangle>,
+        span: DikcizGridSpan,
+    ): DikcizGridRectangle? {
+        if (span.columnSpan > grid.columns || span.rowSpan > grid.rows) {
+            return null
+        }
+        for (row in FIRST_INDEX..(grid.rows - span.rowSpan) step span.rowSpan) {
+            for (column in FIRST_INDEX..(grid.columns - span.columnSpan) step span.columnSpan) {
+                val candidate = DikcizGridRectangle(
+                    column, row, span.columnSpan, span.rowSpan,
+                )
+                if (!collides(candidate, occupied)) {
+                    return candidate
+                }
+            }
+        }
+        return null
+    }
+
+    /**
+     * Snaps an anchor to the span lattice (0.71.0): a span-2
+     * item dragged on an 8-column grid lands at columns
+     * 0/2/4/6, the 4-across positions, instead of any of the
+     * 8 eighth-width slots. Spans that do not divide the
+     * grid keep free placement.
+     */
+    fun snapAnchor(index: Int, span: Int, count: Int): Int {
+        if (span <= 1 || count % span != 0) {
+            return index.coerceIn(FIRST_INDEX, count - span)
+        }
+        val snapped = Math.round(index.toDouble() / span) * span
+        return snapped.coerceIn(FIRST_INDEX, count - span)
     }
 
     /**

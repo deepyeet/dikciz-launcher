@@ -2316,11 +2316,21 @@ internal class HomeConfigStore(
             id = requireIdentifier(ID_KEY, context, limits),
             title = requireTitle(TITLE_KEY, context, limits),
             components = components,
+            autoSort = parseOptionalAutoSort(context),
             enabled = requireBoolean(ENABLED_KEY, context),
             cell = requireWidgetCell(context),
             style = DikcizStyleCodec.parseOptionalStyle(this, context),
             locked = optionalBoolean(DikcizStyleCodec.LOCKED_KEY, context),
         )
+    }
+
+    private fun JSONObject.parseOptionalAutoSort(context: String): Boolean? {
+        if (!has(AUTO_SORT_KEY) || isNull(AUTO_SORT_KEY)) return null
+        val value = opt(AUTO_SORT_KEY)
+        if (value !is Boolean) {
+            throw HomeConfigException("$context.$AUTO_SORT_KEY must be a boolean or null")
+        }
+        return value
     }
 
     private fun JSONArray.parseAppGroupComponents(
@@ -3285,6 +3295,7 @@ internal class HomeConfigStore(
                 json.put(COMPONENTS_KEY, JSONArray().apply {
                     components.forEach(::put)
                 })
+                autoSort?.let { json.put(AUTO_SORT_KEY, it) }
             }
             is ProviderHomeWidget -> {
                 json.put(TYPE_KEY, PROVIDER_WIDGET_TYPE)
@@ -3725,6 +3736,7 @@ internal class HomeConfigStore(
         private const val STARTER_PRISTINE_KEY = "isPristine"
         private const val COMPONENT_KEY = "component"
         private const val COMPONENTS_KEY = "components"
+        private const val AUTO_SORT_KEY = "autoSort"
         private const val CSS_KEY = "css"
         private const val CELL_INDEX_LIMIT_OFFSET = 1
         private const val CURRENT_CONFIGURATION_VERSION = 4
@@ -4038,6 +4050,7 @@ internal class HomeConfigStore(
             TYPE_KEY,
             TITLE_KEY,
             COMPONENTS_KEY,
+            AUTO_SORT_KEY,
             ENABLED_KEY,
             CELL_KEY,
             DikcizStyleCodec.STYLE_KEY,

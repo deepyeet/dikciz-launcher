@@ -268,6 +268,92 @@ internal object DikcizGroupOrdering {
             .thenBy { packageName(it) },
     )
 
+    /**
+     * Effective member score: frecency plus a bounded
+     * prediction boost. A member in the current next-app
+     * prediction (rank 0 = most likely next) gains up to
+     * half the group's best frecency score, decaying by
+     * rank, so prediction reorders near peers but never
+     * lifts a rarely-used app over a heavily-used one on
+     * prediction alone. Pins are handled by ordering, not
+     * score.
+     */
+    fun effectiveMemberScore(
+        score: Double,
+        predictionRank: Int?,
+        groupBestScore: Double,
+    ): Double {
+        if (predictionRank == null || predictionRank < 0) return score
+        val boost = max(0.0, groupBestScore) * 0.5 /
+            (predictionRank + 1)
+        return score + boost
+    }
+
+    /**
+     * Auto-sort group members (0.71.0): pins first in pin
+     * order, then effective frecency+prediction score, then
+     * label. The ranked order then passes the stability
+     * engine against the previously shown order, so a
+     * challenger swaps past an incumbent only by beating it
+     * past [margin] (hysteresis) and at most [churnBudget]
+     * protected-window positions change per call. Keys are
+     * member identities (components), scores/pins/prediction
+     * are per package.
+     */
+    fun <T> orderMembersAuto(
+        members: List<T>,
+        key: (T) -> String,
+        packageName: (T) -> String,
+        label: (T) -> String,
+        scores: Map<String, Double>,
+        pinIndexByPackage: Map<String, Int> = emptyMap(),
+        predictionRankByPackage: Map<String, Int> = emptyMap(),
+        previousOrder: List<String> = emptyList(),
+        margin: Double = 0.15,
+        churnBudget: Int = 2,
+    ): List<T> {
+        if (members.size < 2) return members
+        val groupBest = members.maxOf { scores[packageName(it)] ?: 0.0 }
+        val effective = members.associate { member ->
+            key(member) to effectiveMemberScore(
+                scores[packageName(member)] ?: 0.0,
+                predictionRankByPackage[packageName(member)],
+                groupBest,
+            )
+        }
+        val ranked = orderMembers(
+            members,
+            packageName = packageName,
+            label = label,
+            scores = members.associate {
+                packageName(it) to (effective[key(it)] ?: 0.0)
+            },
+            pinIndexByPackage = pinIndexByPackage,
+        )
+        if (previousOrder.isEmpty()) return ranked
+        val pinnedKeys = members
+            .filter { packageName(it) in pinIndexByPackage }
+            .map { key(it) }.toSet()
+        val stabilized = DikcizStability.stabilize(
+            previousOrder = previousOrder,
+            ranked = ranked.map { key(it) },
+            scores = effective,
+            pinned = pinnedKeys,
+            margin = margin,
+            churnBudget = churnBudget,
+            protectedSlots = minOf(8, members.size),
+        )
+        val byKey = members.associateBy { key(it) }
+        val ordered = stabilized.order.mapNotNull { byKey[it] }
+        // Pins hold the front in pin order even if stability
+        // kept a stale position for one.
+        val pins = ordered
+            .filter { packageName(it) in pinIndexByPackage }
+            .sortedBy { pinIndexByPackage[packageName(it)] }
+        val rest = ordered.filter { packageName(it) !in pinIndexByPackage }
+        return pins + rest
+    }
+
     data class GroupRank(
         val title: String,
         val memberCount: Int,

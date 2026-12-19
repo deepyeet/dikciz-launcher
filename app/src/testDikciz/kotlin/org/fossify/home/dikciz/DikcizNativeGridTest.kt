@@ -594,4 +594,37 @@ class DikcizNativeGridTest {
 
         assertEquals((GRID_COLUMNS - 1) to (GRID_ROWS - 1), cell)
     }
+
+    @Test
+    fun `app icons span four-across and snap to the lattice`() {
+        val eight = DikcizNativeGrid(8, 6, 8, 12)
+        val four = DikcizNativeGrid(4, 6, 8, 12)
+        val five = DikcizNativeGrid(5, 6, 8, 12)
+        assertEquals(2, DikcizWidgetSpans.app(eight).columnSpan)
+        assertEquals(1, DikcizWidgetSpans.app(four).columnSpan)
+        assertEquals(1, DikcizWidgetSpans.app(five).columnSpan)
+        assertEquals(
+            DikcizWidgetSpans.app(eight),
+            DikcizWidgetSpans.appGroup(eight),
+        )
+        // Drag anchors snap to 0/2/4/6 on the 8-column grid.
+        assertEquals(0, DikcizGridLayoutEngine.snapAnchor(1, 2, 8))
+        assertEquals(2, DikcizGridLayoutEngine.snapAnchor(2, 2, 8))
+        assertEquals(4, DikcizGridLayoutEngine.snapAnchor(3, 2, 8))
+        assertEquals(6, DikcizGridLayoutEngine.snapAnchor(7, 2, 8))
+        // Non-dividing spans keep free placement.
+        assertEquals(3, DikcizGridLayoutEngine.snapAnchor(3, 2, 5))
+        // First-fit prefers a lattice slot over an odd hole:
+        // columns 0-1 occupied, an odd hole at column 3 is
+        // skipped for the aligned column 4 when 2-3 blocked.
+        val occupied = listOf(
+            DikcizGridRectangle(0, 0, 2, 1),
+            DikcizGridRectangle(2, 0, 1, 1),
+        )
+        val placed = DikcizGridLayoutEngine.placePreferredSpan(
+            eight, occupied, DikcizWidgetSpans.app(eight),
+        ) as DikcizGridPlacement.Placed
+        assertEquals(4, placed.rectangle.column)
+        assertEquals(2, placed.rectangle.columnSpan)
+    }
 }

@@ -122,6 +122,20 @@ internal data class DikcizChromeConfiguration(
      * recents dock row never labels (owner decision 2026-12-18).
      */
     val dockShowLabels: Boolean = false,
+    /**
+     * Returning Home keeps the last selected page instead of
+     * reselecting the home page (0.71.0, default on). The
+     * selected page already persists in the manifest, so this
+     * also survives process death; off restores the old
+     * Home-intent reselects-home behaviour.
+     */
+    val rememberLastPage: Boolean = true,
+    /**
+     * Global default for in-group member auto-sort by
+     * frecency + prediction (0.71.0, default on). A group's
+     * own autoSort field overrides this per group.
+     */
+    val groupAutoSort: Boolean = true,
     val pageIndicatorMode: DikcizPageIndicatorMode = DikcizPageIndicatorMode.AutoHide,
     val chromeShortcuts: List<DikcizChromeShortcut> = DEFAULT_SHORTCUTS,
 ) {
@@ -224,6 +238,8 @@ internal object DikcizChromeCodec {
     const val DOCK_COUNT_KEY = "dockCount"
     const val DOCK_HEIGHT_DP_KEY = "dockHeightDp"
     const val DOCK_SHOW_LABELS_KEY = "dockShowLabels"
+    const val REMEMBER_LAST_PAGE_KEY = "rememberLastPage"
+    const val GROUP_AUTO_SORT_KEY = "groupAutoSort"
     const val PAGE_INDICATOR_MODE_KEY = "pageIndicatorMode"
     const val CHROME_SHORTCUTS_KEY = "chromeShortcuts"
 
@@ -242,6 +258,8 @@ internal object DikcizChromeCodec {
         DOCK_COUNT_KEY,
         DOCK_HEIGHT_DP_KEY,
         DOCK_SHOW_LABELS_KEY,
+        REMEMBER_LAST_PAGE_KEY,
+        GROUP_AUTO_SORT_KEY,
         PAGE_INDICATOR_MODE_KEY,
         CHROME_SHORTCUTS_KEY,
     )
@@ -269,6 +287,14 @@ internal object DikcizChromeCodec {
             dockShowLabels = document.optionalBoolean(
                 DOCK_SHOW_LABELS_KEY, chromeContext,
                 defaults.dockShowLabels,
+            ),
+            rememberLastPage = document.optionalBoolean(
+                REMEMBER_LAST_PAGE_KEY, chromeContext,
+                defaults.rememberLastPage,
+            ),
+            groupAutoSort = document.optionalBoolean(
+                GROUP_AUTO_SORT_KEY, chromeContext,
+                defaults.groupAutoSort,
             ),
             pageIndicatorMode = document.optionalEnum(
                 PAGE_INDICATOR_MODE_KEY,
@@ -354,6 +380,16 @@ internal object DikcizChromeCodec {
             if (dockShowLabels) {
                 put(DOCK_SHOW_LABELS_KEY, true)
             }
+            // Default-on fields persist only when off, same
+            // downgrade rule: older strict codecs reject the
+            // unknown keys, so only owners who opted out break
+            // downgrade, and only until they opt back in.
+            if (!rememberLastPage) {
+                put(REMEMBER_LAST_PAGE_KEY, false)
+            }
+            if (!groupAutoSort) {
+                put(GROUP_AUTO_SORT_KEY, false)
+            }
         }
         .put(PAGE_INDICATOR_MODE_KEY, pageIndicatorMode.persistedValue)
         .put(CHROME_SHORTCUTS_KEY, JSONArray().apply {
@@ -365,6 +401,8 @@ internal object DikcizChromeCodec {
         toJson()
             .put(DOCK_HEIGHT_DP_KEY, dockHeightDp)
             .put(DOCK_SHOW_LABELS_KEY, dockShowLabels)
+            .put(REMEMBER_LAST_PAGE_KEY, rememberLastPage)
+            .put(GROUP_AUTO_SORT_KEY, groupAutoSort)
             .put("usageAccessAvailable", usageAccessAvailable)
 
     private fun DikcizChromeShortcut.toJson(): JSONObject = JSONObject()

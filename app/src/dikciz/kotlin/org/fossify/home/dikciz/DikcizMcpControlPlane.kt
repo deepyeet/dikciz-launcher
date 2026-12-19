@@ -1876,7 +1876,7 @@ internal class DikcizMcpControlPlane(
             ),
             ToolDefinition(
                 "frecency_chrome_get", "Read Frecency chrome settings",
-                "Read the native chrome configuration: dockMode (static, recents or frecency), dockCount, dockHeightDp, dockShowLabels, " +
+                "Read the native chrome configuration: dockMode (static, recents or frecency), dockCount, dockHeightDp, dockShowLabels, rememberLastPage, groupAutoSort, " +
                     "pageIndicatorMode (auto, compact, overlay, autoHide or hidden), the ordered chromeShortcuts " +
                     "mini-shortcut row, and usageAccessAvailable for the recents/frecency dock. " +
                     "Returns configuration only, never the dock app list or usage data.",
@@ -1887,7 +1887,7 @@ internal class DikcizMcpControlPlane(
                 "Partially update the native chrome configuration; at least one field is required and omitted fields keep their values. " +
                     "dockMode static hides the native dock row (page dock widgets only), recents shows most recently foregrounded apps, " +
                     "frecency ranks by frequency plus recency; both need Android usage access and exclude Frecency itself. " +
-                    "dockCount is 1 to 16 (the row scrolls horizontally past the screen width). dockHeightDp is the dock row height, 48 to 96, default 64; icons match the frequent-apps grid (48dp at the default height) with no pill background. dockShowLabels shows text labels under bottom chrome shortcut icons only (default false; toggle tiles always label; the frequent/recents dock row never labels). pageIndicatorMode auto is the full rail, compact shrinks it in layout, overlay floats it over the page, " +
+                    "dockCount is 1 to 16 (the row scrolls horizontally past the screen width). dockHeightDp is the dock row height, 48 to 96, default 64; icons match the frequent-apps grid (48dp at the default height) with no pill background. dockShowLabels shows text labels under bottom chrome shortcut icons only (default false; toggle tiles always label; the frequent/recents dock row never labels). rememberLastPage (default true) returns Home to the last selected page instead of the home page, across app launches and process death. groupAutoSort (default true) is the global default for in-group member order: pins first, then frecency plus next-app prediction, hysteresis-stable; a group widget autoSort field overrides it per group. pageIndicatorMode auto is the full rail, compact shrinks it in layout, overlay floats it over the page, " +
                     "autoHide (default) floats it over the page taking no layout space and fades it after page changes, hidden removes it. Both axes use the same mode; a rail appears only when its axis has at least two pages. chromeShortcuts replaces the whole bottom mini-shortcut row " +
                     "(0 to 8 entries; empty hides the row unless page indicators are also hidden, in which case one launcher-control pill stays as a touch path to settings): each entry is {kind:app, component, label?} with a component from " +
                     "frecency_app_catalogue, {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}, " +
@@ -1898,6 +1898,8 @@ internal class DikcizMcpControlPlane(
                     ToolArgument(DikcizAutomationControlPlane.KEY_DOCK_COUNT, "Dock entries to show, 1 to 16.", SCHEMA_TYPE_INTEGER, false, minimum = DikcizChromeConfiguration.MINIMUM_DOCK_COUNT, maximum = DikcizChromeConfiguration.MAXIMUM_DOCK_COUNT),
                     ToolArgument(DikcizAutomationControlPlane.KEY_DOCK_HEIGHT_DP, "Dock row height in dp, 48 to 96, default 64.", SCHEMA_TYPE_INTEGER, false, minimum = DikcizChromeConfiguration.MINIMUM_DOCK_HEIGHT_DP, maximum = DikcizChromeConfiguration.MAXIMUM_DOCK_HEIGHT_DP),
                     ToolArgument(DikcizAutomationControlPlane.KEY_DOCK_SHOW_LABELS, "Show text labels under dock icons.", SCHEMA_TYPE_BOOLEAN, false),
+                    ToolArgument(DikcizAutomationControlPlane.KEY_REMEMBER_LAST_PAGE, "Return Home to the last selected page (default true).", SCHEMA_TYPE_BOOLEAN, false),
+                    ToolArgument(DikcizAutomationControlPlane.KEY_GROUP_AUTO_SORT, "Global default: auto-sort group members by frecency and prediction (default true).", SCHEMA_TYPE_BOOLEAN, false),
                     ToolArgument(DikcizAutomationControlPlane.KEY_PAGE_INDICATOR_MODE, "Page indicator mode: auto, compact, overlay, autoHide or hidden.", SCHEMA_TYPE_STRING, false, maximumLength = 32),
                     ToolArgument(
                         DikcizAutomationControlPlane.KEY_CHROME_SHORTCUTS,
@@ -2088,7 +2090,7 @@ internal class DikcizMcpControlPlane(
                     "action delete: confirm true; provider widgets release their appWidgetId; the echoed title is null for a hidden placed app/provider widget without hidden authority. " +
                     "action patch: at least one of title, enabled, locked, style (object, or null to clear the override), " +
                     "component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), " +
-                    "components (appGroup only: 1 to 32 unique components in display order), " +
+                    "components (appGroup only: 1 to 32 unique components in configured order), autoSort (appGroup only: true frecency+prediction member order, false configured order, null global chrome groupAutoSort default; reported by frecency_widget_get), " +
                     "showTitle (HTML widgets only: native title label above the widget, default false; reported by frecency_widget_get), " +
                     "showWhyLabels and maxCount (suggestions widgets only: why-label visibility, default true, and a 1 to 8 cap or null for span-derived Auto; both reported by frecency_widget_get). " +
                     "Title patch also renames provider widgets. " +
@@ -2103,6 +2105,7 @@ internal class DikcizMcpControlPlane(
                     displayStyleArgument(), groupComponentsArgument(), packageIDArgument(),
                     showTitleArgument(), showWhyLabelsArgument(),
                     maxCountArgument(),
+                    autoSortArgument(),
                 ),
                 false, isDestructive = true,
             ),
@@ -2289,6 +2292,13 @@ internal class DikcizMcpControlPlane(
                 SCHEMA_TYPE_BOOLEAN,
                 false,
             )
+
+        private fun autoSortArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_AUTO_SORT,
+            "App-group member auto-sort for widgetManage patch: true forces frecency+prediction order, false keeps configured order, null follows the global chrome groupAutoSort default.",
+            SCHEMA_TYPE_BOOLEAN,
+            false,
+        )
 
         private fun maxCountArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_MAX_COUNT,

@@ -7,6 +7,34 @@ nav_order: 10
 
 # Changelog
 
+## [0.71.0] - 2026-12-19
+
+### Added
+
+- **Remember last page** (default on): returning Home
+  after opening an app lands on the page you left, not
+  the top-left home page, across app launches and process
+  death. Toggle via `chromeSet` `rememberLastPage`; off
+  restores Home-intent reselects-home.
+- **Group auto-sort** (default on): members inside a
+  group order by pins first, then frecency plus the
+  current next-app prediction, stabilized with hysteresis
+  against the last shown order so near peers do not swap
+  on noise. The tile preview matches the opened group.
+  Global toggle `chromeSet` `groupAutoSort`; per-group
+  override in the group edit dialog ("Auto-sort members
+  by use") or `widgetManage` patch `autoSort`
+  (true/false/null for global).
+
+### Fixed
+
+- App icons place four-across again: on the 8-column
+  grid a new icon spans 2 columns (1 on a 4-column grid)
+  instead of being chucked into an eighth-width span-1
+  slot. First-fit placement prefers lattice-aligned
+  anchors (columns 0/2/4/6) and dragging an icon snaps
+  to those positions.
+
 ## [0.70.0] - 2026-12-19
 
 ### Fixed

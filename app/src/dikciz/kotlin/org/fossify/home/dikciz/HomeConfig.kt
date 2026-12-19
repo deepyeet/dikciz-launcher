@@ -175,6 +175,27 @@ internal sealed interface HomeWidget {
 internal object DikcizWidgetSpans {
     val APP = DikcizGridSpan(columnSpan = 1, rowSpan = 1)
     val APP_GROUP = DikcizGridSpan(columnSpan = 2, rowSpan = 1)
+
+    /**
+     * App icons sit four across (0.71.0): on the default
+     * 8-column grid an icon spans 2 columns, on a 4-column
+     * grid 1, on 12 columns 3. Grids not divisible by four
+     * keep single-cell icons. Placing span-1 icons on an
+     * 8-column grid chucked them into eighth-width slots
+     * that never matched the 4-across layout.
+     */
+    fun app(grid: DikcizNativeGrid): DikcizGridSpan =
+        DikcizGridSpan(
+            columnSpan = if (grid.columns % 4 == 0) {
+                grid.columns / 4
+            } else {
+                1
+            },
+            rowSpan = 1,
+        )
+
+    /** A group tile is the same size as an app icon. */
+    fun appGroup(grid: DikcizNativeGrid): DikcizGridSpan = app(grid)
     val HTML = DikcizGridSpan(columnSpan = 2, rowSpan = 2)
     val PROVIDER = DikcizGridSpan(columnSpan = 2, rowSpan = 2)
     val SCRIPT_DASHBOARD = DikcizGridSpan(columnSpan = 4, rowSpan = 3)
@@ -245,6 +266,13 @@ internal data class AppGroupHomeWidget(
     override val id: String,
     override val title: String,
     val components: List<String>,
+    /**
+     * Per-group member auto-sort override (0.71.0): null
+     * follows the global chrome groupAutoSort default, true
+     * forces frecency+prediction order, false keeps the
+     * configured member order. Omitted from JSON when null.
+     */
+    val autoSort: Boolean? = null,
     override val enabled: Boolean,
     override val cell: DikcizGridRectangle,
     override val style: DikcizStyle? = null,

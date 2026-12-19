@@ -1438,7 +1438,7 @@ internal class DikcizAutomationControlPlane(
                     setOf(
                         KEY_ACTION, KEY_WIDGET_ADDRESS, KEY_TITLE, KEY_ENABLED, KEY_LOCKED, KEY_STYLE,
                         KEY_COMPONENT, KEY_DISPLAY_STYLE, KEY_COMPONENTS, KEY_SHOW_TITLE,
-                        KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT,
+                        KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT, KEY_AUTO_SORT,
                     ),
                     "widgetManage patch",
                 )
@@ -1446,7 +1446,7 @@ internal class DikcizAutomationControlPlane(
                 val patchFields = listOf(
                     KEY_TITLE, KEY_ENABLED, KEY_LOCKED, KEY_STYLE,
                     KEY_COMPONENT, KEY_DISPLAY_STYLE, KEY_COMPONENTS, KEY_SHOW_TITLE,
-                    KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT,
+                    KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT, KEY_AUTO_SORT,
                 ).filter(request::has)
                 if (patchFields.isEmpty()) {
                     throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "patch requires at least one field to change")
@@ -1457,6 +1457,11 @@ internal class DikcizAutomationControlPlane(
                 if (request.has(KEY_SHOW_TITLE)) request.requireBooleanField(KEY_SHOW_TITLE)
                 if (request.has(KEY_SHOW_WHY_LABELS)) {
                     request.requireBooleanField(KEY_SHOW_WHY_LABELS)
+                }
+                if (request.has(KEY_AUTO_SORT) &&
+                    !request.isNull(KEY_AUTO_SORT)
+                ) {
+                    request.requireBooleanField(KEY_AUTO_SORT)
                 }
                 if (request.has(KEY_MAX_COUNT) &&
                     !request.isNull(KEY_MAX_COUNT)
@@ -1803,14 +1808,16 @@ internal class DikcizAutomationControlPlane(
     private fun validateChromeSet(request: JSONObject) {
         val fields = listOf(
             KEY_DOCK_MODE, KEY_DOCK_COUNT, KEY_DOCK_HEIGHT_DP,
-            KEY_DOCK_SHOW_LABELS, KEY_PAGE_INDICATOR_MODE,
+            KEY_DOCK_SHOW_LABELS, KEY_REMEMBER_LAST_PAGE,
+            KEY_GROUP_AUTO_SORT, KEY_PAGE_INDICATOR_MODE,
             KEY_CHROME_SHORTCUTS,
         )
         if (fields.none { request.has(it) }) {
             throw DikcizAutomationRequestException(
                 ERROR_VALIDATION_FAILED,
                 "chromeSet requires at least one of dockMode, dockCount, " +
-                    "dockHeightDp, dockShowLabels, pageIndicatorMode, chromeShortcuts",
+                    "dockHeightDp, dockShowLabels, rememberLastPage, groupAutoSort, " +
+                    "pageIndicatorMode, chromeShortcuts",
             )
         }
         if (request.has(KEY_DOCK_MODE)) {
@@ -1843,6 +1850,14 @@ internal class DikcizAutomationControlPlane(
                 ERROR_VALIDATION_FAILED,
                 "field dockShowLabels must be a boolean",
             )
+        }
+        for (booleanKey in listOf(KEY_REMEMBER_LAST_PAGE, KEY_GROUP_AUTO_SORT)) {
+            if (request.has(booleanKey) && request.opt(booleanKey) !is Boolean) {
+                throw DikcizAutomationRequestException(
+                    ERROR_VALIDATION_FAILED,
+                    "field $booleanKey must be a boolean",
+                )
+            }
         }
         if (request.has(KEY_PAGE_INDICATOR_MODE)) {
             val value = request.requireBoundedString(
@@ -2496,6 +2511,7 @@ internal class DikcizAutomationControlPlane(
         const val KEY_NODE_ID = "nodeId"
         const val KEY_COMPONENT = "component"
         const val KEY_COMPONENTS = "components"
+        const val KEY_AUTO_SORT = "autoSort"
         const val KEY_PAGE_ID = "pageId"
         const val KEY_QUERY = "query"
         const val KEY_PROTOCOL_VERSION = "protocolVersion"
@@ -2536,6 +2552,8 @@ internal class DikcizAutomationControlPlane(
         const val KEY_DOCK_COUNT = DikcizChromeCodec.DOCK_COUNT_KEY
         const val KEY_DOCK_HEIGHT_DP = DikcizChromeCodec.DOCK_HEIGHT_DP_KEY
         const val KEY_DOCK_SHOW_LABELS = DikcizChromeCodec.DOCK_SHOW_LABELS_KEY
+        const val KEY_REMEMBER_LAST_PAGE = DikcizChromeCodec.REMEMBER_LAST_PAGE_KEY
+        const val KEY_GROUP_AUTO_SORT = DikcizChromeCodec.GROUP_AUTO_SORT_KEY
         const val KEY_PAGE_INDICATOR_MODE = DikcizChromeCodec.PAGE_INDICATOR_MODE_KEY
         const val KEY_CHROME_SHORTCUTS = DikcizChromeCodec.CHROME_SHORTCUTS_KEY
         const val KEY_PROVIDER = "provider"
@@ -2828,7 +2846,7 @@ internal class DikcizAutomationControlPlane(
                 KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION, KEY_WIDGET_ADDRESS, KEY_CONFIRM, KEY_TITLE,
                 KEY_ENABLED, KEY_LOCKED, KEY_STYLE, KEY_COMPONENT, KEY_DISPLAY_STYLE,
                 KEY_COMPONENTS, KEY_PACKAGE_ID, KEY_SHOW_TITLE,
-                KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT,
+                KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT, KEY_AUTO_SORT,
             ),
             TYPE_THEME_APPLY to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_THEME_ID),
             TYPE_LAUNCHER_CATALOGUE to setOf(KEY_REQUEST_ID, KEY_TYPE),
@@ -2853,6 +2871,8 @@ internal class DikcizAutomationControlPlane(
                 KEY_DOCK_COUNT,
                 KEY_DOCK_HEIGHT_DP,
                 KEY_DOCK_SHOW_LABELS,
+                KEY_REMEMBER_LAST_PAGE,
+                KEY_GROUP_AUTO_SORT,
                 KEY_PAGE_INDICATOR_MODE,
                 KEY_CHROME_SHORTCUTS,
             ),

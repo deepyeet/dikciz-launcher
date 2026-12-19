@@ -827,6 +827,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun reselectHomePageSynchronously() {
         if (!hasPendingDefaultHomePageSelection || isSafeMode) return
         val configuration = homeConfiguration ?: return
+        // Remember-last-page (0.71.0, default on): a Home
+        // intent returns to the page the owner left, not the
+        // home page. The selection already persists, so this
+        // holds across app launches and process death.
+        if (configuration.chrome.rememberLastPage) {
+            hasPendingDefaultHomePageSelection = false
+            return
+        }
         if (renderedHomeConfiguration == null) return
         if (configuration.selectedPageID == configuration.homePageID) {
             hasPendingDefaultHomePageSelection = false
@@ -4670,7 +4678,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         } else {
             homeConfigStore.loadOrCreate()
         }
-        if (!selectHome) {
+        if (!selectHome || configuration.chrome.rememberLastPage) {
             return configuration
         }
         if (configuration.selectedPageID == configuration.homePageID) {
@@ -7486,12 +7494,68 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         registerAutomationView(appGroupSemanticID(widget.id), folder)
     }
 
+    /**
+     * Shown member order for a group (0.71.0): configured
+     * order when auto-sort is off for the group (its own
+     * autoSort, else the global chrome default) or no scores
+     * are cached yet; otherwise pins, then frecency plus the
+     * current next-app prediction boost, stabilized against
+     * the last shown order (persisted per group) so near
+     * peers do not swap on noise. Preview and dialog share
+     * this order, so the tile face matches the opened group.
+     */
+    private fun orderedGroupMembers(
+        widget: AppGroupHomeWidget,
+        visibleMembers: List<DikcizLaunchableApp>,
+    ): List<DikcizLaunchableApp> {
+        val configuration = homeConfiguration ?: return visibleMembers
+        val autoSort = widget.autoSort ?: configuration.chrome.groupAutoSort
+        if (!autoSort || lastFrecencyScores.isEmpty() ||
+            visibleMembers.size < 2
+        ) {
+            return visibleMembers
+        }
+        val predictionRank = lastSuggestionEntries
+            .mapIndexed { index, entry ->
+                entry.key.substringBefore('/') to index
+            }.toMap()
+        val preferences = getSharedPreferences(
+            GROUP_ORDER_PREFERENCES, MODE_PRIVATE,
+        )
+        val previousOrder = preferences.getString(widget.id, null)
+            ?.split('\n')?.filter { it.isNotEmpty() }
+            ?: emptyList()
+        val ordered = DikcizGroupOrdering.orderMembersAuto(
+            visibleMembers,
+            key = { it.component.flattenToShortString() },
+            packageName = { it.component.packageName },
+            label = { it.label },
+            scores = lastFrecencyScores,
+            pinIndexByPackage = lastFrecencyPins,
+            predictionRankByPackage = predictionRank,
+            previousOrder = previousOrder,
+            margin = configuration.frecency.effectiveHysteresisMargin(),
+        )
+        val orderKeys = ordered.map {
+            it.component.flattenToShortString()
+        }
+        if (orderKeys != previousOrder) {
+            preferences.edit()
+                .putString(widget.id, orderKeys.joinToString("\n"))
+                .apply()
+        }
+        return ordered
+    }
+
     private fun refreshAppGroupTile(tile: AppGroupTile) {
         tile.applications = resolveAppGroupMembers(tile.widget.components)
         val hidden = homeConfiguration?.frecency?.hiddenPackages.orEmpty()
-        val previewApplications = tile.applications.filter {
-            it.component.packageName !in hidden
-        }
+        val previewApplications = orderedGroupMembers(
+            tile.widget,
+            tile.applications.filter {
+                it.component.packageName !in hidden
+            },
+        )
         tile.contentDescription = getString(
             R.string.dikciz_app_group_content_description,
             tile.widget.title,
@@ -7578,21 +7642,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val visibleMembers = tile.applications.filter {
             it.component.packageName !in hidden
         }
-        // Group internal order (0.55.0): pins, then frecency,
-        // then label, from the cached scores. No cache yet
-        // keeps configured order. The tile preview keeps
-        // configured order (spatial face of the group).
-        val applications = if (lastFrecencyScores.isEmpty()) {
-            visibleMembers
-        } else {
-            DikcizGroupOrdering.orderMembers(
-                visibleMembers,
-                packageName = { it.component.packageName },
-                label = { it.label },
-                scores = lastFrecencyScores,
-                pinIndexByPackage = lastFrecencyPins,
-            )
-        }
+        // Group internal order (0.71.0): auto-sort pins,
+        // frecency + prediction, hysteresis-stable; same
+        // order as the tile preview.
+        val applications = orderedGroupMembers(widget, visibleMembers)
         val visibleArea = Rect().also(pageCanvasHost::getWindowVisibleDisplayFrame)
         val margin = densityPixels(APP_GROUP_PANEL_MARGIN_DP)
         visibleArea.inset(margin, margin)
@@ -7785,7 +7838,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             return null
         }
         val (column, row) = widgetContainer.cellAt(gridX, gridY)
-        val cell = DikcizWidgetSpans.APP.atOrigin().copy(column = column, row = row)
+        val grid = nativeGrid()
+        val span = DikcizWidgetSpans.app(grid)
+        val cell = span.atOrigin().copy(
+            column = DikcizGridLayoutEngine.snapAnchor(
+                column, span.columnSpan, grid.columns,
+            ),
+            row = row.coerceIn(FIRST_CELL_INDEX, grid.rows - span.rowSpan),
+        )
         return cell.takeIf { page.occupiedCells().none(it::overlaps) }
     }
 
@@ -10020,7 +10080,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     )
                     .put(DikcizAutomationControlPlane.KEY_DISPLAY_STYLE, widget.displayStyle.persistedValue)
             }
-            is AppGroupHomeWidget -> document.put(
+            is AppGroupHomeWidget -> document
+                .put("autoSort", widget.autoSort ?: JSONObject.NULL)
+                .put(
                 KEY_GROUP_COMPONENTS,
                 JSONArray(widget.components.filter { component ->
                     !redactHidden ||
@@ -10276,6 +10338,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 rejectField("maxCount", type)
             }
         }
+        if (request.has(DikcizAutomationControlPlane.KEY_AUTO_SORT) &&
+            widget !is AppGroupHomeWidget
+        ) {
+            rejectField("autoSort", "non-appGroup")
+        }
         return when (widget) {
             is HtmlHomeWidget -> {
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENT)) rejectField("component", "html")
@@ -10328,6 +10395,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 if (request.has(DikcizAutomationControlPlane.KEY_DISPLAY_STYLE)) rejectField("displayStyle", "appGroup")
                 widget.copy(
                     title = title,
+                    autoSort = if (request.has(DikcizAutomationControlPlane.KEY_AUTO_SORT)) {
+                        if (request.isNull(DikcizAutomationControlPlane.KEY_AUTO_SORT)) {
+                            null
+                        } else {
+                            request.getBoolean(DikcizAutomationControlPlane.KEY_AUTO_SORT)
+                        }
+                    } else {
+                        widget.autoSort
+                    },
                     components = if (request.has(DikcizAutomationControlPlane.KEY_COMPONENTS)) {
                         val components = request.getJSONArray(DikcizAutomationControlPlane.KEY_COMPONENTS)
                         (0 until components.length()).map(components::getString)
@@ -10842,6 +10918,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         request.getBoolean(DikcizAutomationControlPlane.KEY_DOCK_SHOW_LABELS)
                     } else {
                         current.dockShowLabels
+                    },
+                    rememberLastPage = if (request.has(DikcizAutomationControlPlane.KEY_REMEMBER_LAST_PAGE)) {
+                        request.getBoolean(DikcizAutomationControlPlane.KEY_REMEMBER_LAST_PAGE)
+                    } else {
+                        current.rememberLastPage
+                    },
+                    groupAutoSort = if (request.has(DikcizAutomationControlPlane.KEY_GROUP_AUTO_SORT)) {
+                        request.getBoolean(DikcizAutomationControlPlane.KEY_GROUP_AUTO_SORT)
+                    } else {
+                        current.groupAutoSort
                     },
                     pageIndicatorMode = if (
                         request.has(DikcizAutomationControlPlane.KEY_PAGE_INDICATOR_MODE)
@@ -13087,7 +13173,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun automationWidgetSpan(widgetType: String): DikcizGridSpan {
         return when (widgetType) {
             AUTOMATION_WIDGET_TYPE_HTML -> DikcizWidgetSpans.HTML
-            DikcizAutomationControlPlane.WIDGET_TYPE_APP_GROUP -> DikcizWidgetSpans.APP_GROUP
+            DikcizAutomationControlPlane.WIDGET_TYPE_APP_GROUP -> DikcizWidgetSpans.appGroup(nativeGrid())
             AUTOMATION_WIDGET_TYPE_SCRIPT_DASHBOARD -> DikcizWidgetSpans.SCRIPT_DASHBOARD
             AUTOMATION_WIDGET_TYPE_SUGGESTIONS -> DikcizWidgetSpans.SUGGESTIONS
             else -> throw automationFailure(MESSAGE_UNSUPPORTED_WIDGET_TYPE)
@@ -15331,7 +15417,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             component = component,
             displayStyle = AppWidgetDisplayStyle.IconWithLabel,
             enabled = true,
-            cell = requestedCell(DikcizWidgetSpans.APP),
+            cell = requestedCell(DikcizWidgetSpans.app(nativeGrid())),
         )
         if (!insertWidget(target, shortcut)) {
             return false
@@ -16440,6 +16526,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         lastSuggestionEntries =
                             result.suggestionEntries
                         bindSuggestionsWidgets()
+                        // Fresh scores/prediction can reorder
+                        // group previews; refresh the tiles.
+                        cachedPageAutomationViews.values.forEach { views ->
+                            views.values
+                                .filterIsInstance<AppGroupTile>()
+                                .forEach { refreshAppGroupTile(it) }
+                        }
                         dikcizLogger.debug(
                             EVENT_DOCK_REFRESHED,
                             mapOf(
@@ -17964,7 +18057,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             shortcutId = shortcutId,
             displayStyle = AppWidgetDisplayStyle.IconWithLabel,
             enabled = true,
-            cell = requestedCell(DikcizWidgetSpans.APP),
+            cell = requestedCell(DikcizWidgetSpans.app(nativeGrid())),
         )
         val inserted = insertWidget(
             WidgetInsertionTarget(page.id, page.widgets.size),
@@ -21201,10 +21294,17 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             } to component
         }
         val visibleComponents = checkboxes.map { (_, component) -> component }.toSet()
+        val autoSortCheckbox = CheckBox(this).apply {
+            text = "Auto-sort members by use"
+            contentDescription = "Auto-sort group members by frecency and prediction"
+            isChecked = existingWidget?.autoSort
+                ?: configuration.chrome.groupAutoSort
+        }
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
             addView(titleInput)
+            addView(autoSortCheckbox)
             addView(TextView(this@DikcizHomeActivity).apply {
                 text = getString(R.string.dikciz_dialog_app_group_members)
             })
@@ -21246,8 +21346,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         id = widgetID,
                         title = titleInput.text.toString(),
                         components = components,
+                        autoSort = autoSortCheckbox.isChecked,
                         enabled = true,
-                        cell = requestedCell(DikcizWidgetSpans.APP_GROUP),
+                        cell = requestedCell(DikcizWidgetSpans.appGroup(nativeGrid())),
                     )
                     if (insertWidget(insertionTarget, appGroup)) {
                         dikcizLogger.info(
@@ -21263,6 +21364,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             (currentWidget as AppGroupHomeWidget).copy(
                                 title = titleInput.text.toString(),
                                 components = components,
+                                autoSort = autoSortCheckbox.isChecked,
                             )
                         }
                     }
@@ -23259,8 +23361,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
         val cell = activeMove.initialCell
         return cell.copy(
-            column = column.coerceIn(FIRST_CELL_INDEX, grid.columns - cell.columnSpan),
-            row = row.coerceIn(FIRST_CELL_INDEX, grid.rows - cell.rowSpan),
+            column = DikcizGridLayoutEngine.snapAnchor(
+                column, cell.columnSpan, grid.columns,
+            ),
+            row = DikcizGridLayoutEngine.snapAnchor(
+                row, cell.rowSpan, grid.rows,
+            ),
         )
     }
 
@@ -24189,6 +24295,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     private companion object {
 
+        const val GROUP_ORDER_PREFERENCES = "frecency_group_order"
         const val APP_WIDGET_BIND_REQUEST_CODE = 2
         const val APP_WIDGET_CONFIGURATION_REQUEST_CODE = 3
         const val APP_WIDGET_RECONFIGURATION_REQUEST_CODE = 4
