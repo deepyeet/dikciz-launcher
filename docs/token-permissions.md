@@ -24,7 +24,7 @@ Basic device/control/authentication status, self access information and packaged
 
 | Grant | Name | Definition | MCP operations |
 | --- | --- | --- | --- |
-| `owner` | Full owner access | All operations, including shell, scripting, configuration and access-token administration. | All operations |
+| `owner` | Full owner access | All operations, including shell, configuration and access-token administration. | All operations |
 | `contacts.read` | Read contacts | Read contacts, phone numbers, email addresses and contact data. | [frecency_content_query](command-reference.md#frecency_content_query) |
 | `contacts.write` | Edit contacts | Create, change or delete contact records. Does not grant contact reads. | [frecency_content_batch](command-reference.md#frecency_content_batch), [frecency_content_write](command-reference.md#frecency_content_write) |
 | `calendar.read` | Read calendars | Read calendars, agenda entries and reminders. | [frecency_content_query](command-reference.md#frecency_content_query) |
@@ -38,7 +38,7 @@ Basic device/control/authentication status, self access information and packaged
 | `notifications.read` | Read notifications | Read notification contents and action metadata. | [frecency_notifications_list](command-reference.md#frecency_notifications_list) |
 | `notifications.control` | Act on notifications | Read notifications, dismiss, snooze and send inline replies, which can send messages. | [frecency_notification_manage](command-reference.md#frecency_notification_manage), [frecency_notifications_list](command-reference.md#frecency_notifications_list) |
 | `files.read` | Read files | Read and search all files Frecency can access, excluding protected credentials. | [frecency_file_list](command-reference.md#frecency_file_list), [frecency_file_manage](command-reference.md#frecency_file_manage), [frecency_file_read](command-reference.md#frecency_file_read) |
-| `logs.read` | Read script logs | Read the sanitized script-log snapshot, which may contain script data. | [frecency_script_logs](command-reference.md#frecency_script_logs) |
+| `logs.read` | Read logs (legacy) | Legacy grant for the removed script-log snapshot (0.97.0); inert. Use diagnostics.read for the redacted launcher log tail. |  |
 | `events.read` | Read legacy automation events | Read dispatched event history and live launcher broadcasts from the legacy grant epoch, including payloads from every permitted Android source. Does not include T2 change-feed types (configChanged, appLaunched, agentCardPosted, agentCardAction) live or in the journal; those need events.read.v2. Holding both epochs reads the full journal. | [frecency_event_journal_read](command-reference.md#frecency_event_journal_read), [frecency_event_journal_status](command-reference.md#frecency_event_journal_status) |
 | `search.read` | Read owner search collections | Read explicitly indexed owner text in every custom search collection. | [frecency_search_query](command-reference.md#frecency_search_query), [frecency_search_read](command-reference.md#frecency_search_read) |
 | `search.write` | Edit owner search collections | Upsert, remove or clear custom indexes. Built-in documentation and tools remain protected. | [frecency_search_index](command-reference.md#frecency_search_index) |
@@ -62,7 +62,7 @@ Basic device/control/authentication status, self access information and packaged
 | `files.read.v2` | Read indexed file metadata | Read file-index status and search the metadata-only file index with frecency_search_query/frecency_search_read collection=files (name, path, size, modified time; never contents). Roots are owner-enrolled on the phone. Owner search collections, raw file reads and index rebuild are not included; files.read and search.read are unchanged and do not include the index. | [frecency_file_index_status](command-reference.md#frecency_file_index_status) |
 | `lifecycle.read` | Read lifecycle health | Read listener/watchdog health with frecency_lifecycle_status. Listener heal and token lifecycle need explicit command grants. No existing bundle gains lifecycle access. | [frecency_lifecycle_status](command-reference.md#frecency_lifecycle_status) |
 | `launcher.read.v5` | Read launcher structure and settings | Everything launcher.read.v4 permits, plus logging, limits, appearance (widgetDefault/background scopes) and control-ports reads. Appearance scope=themeFile is explicit-grant only and never bundle authority. launcher.read.v4 and earlier are unchanged. | [frecency_app_catalogue](command-reference.md#frecency_app_catalogue), [frecency_appearance_get](command-reference.md#frecency_appearance_get), [frecency_chrome_get](command-reference.md#frecency_chrome_get), [frecency_config_validate](command-reference.md#frecency_config_validate), [frecency_control_ports_get](command-reference.md#frecency_control_ports_get), [frecency_frecency_get](command-reference.md#frecency_frecency_get), [frecency_gestures_get](command-reference.md#frecency_gestures_get), [frecency_home_get](command-reference.md#frecency_home_get), [frecency_launcher_catalogue](command-reference.md#frecency_launcher_catalogue), [frecency_limits_get](command-reference.md#frecency_limits_get), [frecency_logging_get](command-reference.md#frecency_logging_get), [frecency_profiles_list](command-reference.md#frecency_profiles_list), [frecency_provider_catalogue](command-reference.md#frecency_provider_catalogue), [frecency_search_providers_get](command-reference.md#frecency_search_providers_get), [frecency_widget_get](command-reference.md#frecency_widget_get) |
-| `launcher.edit.v6` | Edit launcher structure and settings | Everything launcher.edit.v5 permits, plus the launcher.read.v5 settings reads and logging/appearance (widgetDefault/background) writes with hard caps. Limits set, script management, control-ports set, tsnet set and theme-file write are not included. launcher.edit.v5 and earlier are unchanged. | [frecency_add_widget](command-reference.md#frecency_add_widget), [frecency_app_catalogue](command-reference.md#frecency_app_catalogue), [frecency_appearance_get](command-reference.md#frecency_appearance_get), [frecency_appearance_set](command-reference.md#frecency_appearance_set), [frecency_chrome_get](command-reference.md#frecency_chrome_get), [frecency_chrome_set](command-reference.md#frecency_chrome_set), [frecency_config_validate](command-reference.md#frecency_config_validate), [frecency_control_ports_get](command-reference.md#frecency_control_ports_get), [frecency_frecency_get](command-reference.md#frecency_frecency_get), [frecency_frecency_update](command-reference.md#frecency_frecency_update), [frecency_gestures_get](command-reference.md#frecency_gestures_get), [frecency_gestures_update](command-reference.md#frecency_gestures_update), [frecency_grid_set](command-reference.md#frecency_grid_set), [frecency_home_get](command-reference.md#frecency_home_get), [frecency_launcher_catalogue](command-reference.md#frecency_launcher_catalogue), [frecency_layout_apply](command-reference.md#frecency_layout_apply), [frecency_limits_get](command-reference.md#frecency_limits_get), [frecency_logging_get](command-reference.md#frecency_logging_get), [frecency_logging_set](command-reference.md#frecency_logging_set), [frecency_page_manage](command-reference.md#frecency_page_manage), [frecency_profile_switch](command-reference.md#frecency_profile_switch), [frecency_profiles_list](command-reference.md#frecency_profiles_list), [frecency_profiles_update](command-reference.md#frecency_profiles_update), [frecency_provider_catalogue](command-reference.md#frecency_provider_catalogue), [frecency_provider_manage](command-reference.md#frecency_provider_manage), [frecency_search_providers_get](command-reference.md#frecency_search_providers_get), [frecency_search_providers_update](command-reference.md#frecency_search_providers_update), [frecency_select_page](command-reference.md#frecency_select_page), [frecency_theme_apply](command-reference.md#frecency_theme_apply), [frecency_widget_get](command-reference.md#frecency_widget_get), [frecency_widget_manage](command-reference.md#frecency_widget_manage), [frecency_widget_move](command-reference.md#frecency_widget_move), [frecency_widget_resize](command-reference.md#frecency_widget_resize) |
+| `launcher.edit.v6` | Edit launcher structure and settings | Everything launcher.edit.v5 permits, plus the launcher.read.v5 settings reads and logging/appearance (widgetDefault/background) writes with hard caps. Limits set, control-ports set, tsnet set and theme-file write are not included. launcher.edit.v5 and earlier are unchanged. | [frecency_add_widget](command-reference.md#frecency_add_widget), [frecency_app_catalogue](command-reference.md#frecency_app_catalogue), [frecency_appearance_get](command-reference.md#frecency_appearance_get), [frecency_appearance_set](command-reference.md#frecency_appearance_set), [frecency_chrome_get](command-reference.md#frecency_chrome_get), [frecency_chrome_set](command-reference.md#frecency_chrome_set), [frecency_config_validate](command-reference.md#frecency_config_validate), [frecency_control_ports_get](command-reference.md#frecency_control_ports_get), [frecency_frecency_get](command-reference.md#frecency_frecency_get), [frecency_frecency_update](command-reference.md#frecency_frecency_update), [frecency_gestures_get](command-reference.md#frecency_gestures_get), [frecency_gestures_update](command-reference.md#frecency_gestures_update), [frecency_grid_set](command-reference.md#frecency_grid_set), [frecency_home_get](command-reference.md#frecency_home_get), [frecency_launcher_catalogue](command-reference.md#frecency_launcher_catalogue), [frecency_layout_apply](command-reference.md#frecency_layout_apply), [frecency_limits_get](command-reference.md#frecency_limits_get), [frecency_logging_get](command-reference.md#frecency_logging_get), [frecency_logging_set](command-reference.md#frecency_logging_set), [frecency_page_manage](command-reference.md#frecency_page_manage), [frecency_profile_switch](command-reference.md#frecency_profile_switch), [frecency_profiles_list](command-reference.md#frecency_profiles_list), [frecency_profiles_update](command-reference.md#frecency_profiles_update), [frecency_provider_catalogue](command-reference.md#frecency_provider_catalogue), [frecency_provider_manage](command-reference.md#frecency_provider_manage), [frecency_search_providers_get](command-reference.md#frecency_search_providers_get), [frecency_search_providers_update](command-reference.md#frecency_search_providers_update), [frecency_select_page](command-reference.md#frecency_select_page), [frecency_theme_apply](command-reference.md#frecency_theme_apply), [frecency_widget_get](command-reference.md#frecency_widget_get), [frecency_widget_manage](command-reference.md#frecency_widget_manage), [frecency_widget_move](command-reference.md#frecency_widget_move), [frecency_widget_resize](command-reference.md#frecency_widget_resize) |
 | `launcher.read.v6` | Read launcher structure, settings and app categories | Everything launcher.read.v5 permits, plus reading app categories and ungrouped apps with frecency_categories_list and membership suggestions with frecency_category_suggest. Editing categories is not included. launcher.read.v5 and earlier are unchanged. | [frecency_app_catalogue](command-reference.md#frecency_app_catalogue), [frecency_appearance_get](command-reference.md#frecency_appearance_get), [frecency_categories_list](command-reference.md#frecency_categories_list), [frecency_category_suggest](command-reference.md#frecency_category_suggest), [frecency_chrome_get](command-reference.md#frecency_chrome_get), [frecency_config_validate](command-reference.md#frecency_config_validate), [frecency_control_ports_get](command-reference.md#frecency_control_ports_get), [frecency_frecency_get](command-reference.md#frecency_frecency_get), [frecency_gestures_get](command-reference.md#frecency_gestures_get), [frecency_home_get](command-reference.md#frecency_home_get), [frecency_launcher_catalogue](command-reference.md#frecency_launcher_catalogue), [frecency_limits_get](command-reference.md#frecency_limits_get), [frecency_logging_get](command-reference.md#frecency_logging_get), [frecency_profiles_list](command-reference.md#frecency_profiles_list), [frecency_provider_catalogue](command-reference.md#frecency_provider_catalogue), [frecency_search_providers_get](command-reference.md#frecency_search_providers_get), [frecency_widget_get](command-reference.md#frecency_widget_get) |
 | `launcher.edit.v7` | Edit launcher structure, settings and app categories | Everything launcher.edit.v6 permits, plus reading app categories, membership suggestions, and creating, renaming, deleting and assigning apps to categories with frecency_category_manage. launcher.edit.v6 and earlier are unchanged. | [frecency_add_widget](command-reference.md#frecency_add_widget), [frecency_app_catalogue](command-reference.md#frecency_app_catalogue), [frecency_appearance_get](command-reference.md#frecency_appearance_get), [frecency_appearance_set](command-reference.md#frecency_appearance_set), [frecency_categories_list](command-reference.md#frecency_categories_list), [frecency_category_manage](command-reference.md#frecency_category_manage), [frecency_category_suggest](command-reference.md#frecency_category_suggest), [frecency_chrome_get](command-reference.md#frecency_chrome_get), [frecency_chrome_set](command-reference.md#frecency_chrome_set), [frecency_config_validate](command-reference.md#frecency_config_validate), [frecency_control_ports_get](command-reference.md#frecency_control_ports_get), [frecency_frecency_get](command-reference.md#frecency_frecency_get), [frecency_frecency_update](command-reference.md#frecency_frecency_update), [frecency_gestures_get](command-reference.md#frecency_gestures_get), [frecency_gestures_update](command-reference.md#frecency_gestures_update), [frecency_grid_set](command-reference.md#frecency_grid_set), [frecency_home_get](command-reference.md#frecency_home_get), [frecency_launcher_catalogue](command-reference.md#frecency_launcher_catalogue), [frecency_layout_apply](command-reference.md#frecency_layout_apply), [frecency_limits_get](command-reference.md#frecency_limits_get), [frecency_logging_get](command-reference.md#frecency_logging_get), [frecency_logging_set](command-reference.md#frecency_logging_set), [frecency_page_manage](command-reference.md#frecency_page_manage), [frecency_profile_switch](command-reference.md#frecency_profile_switch), [frecency_profiles_list](command-reference.md#frecency_profiles_list), [frecency_profiles_update](command-reference.md#frecency_profiles_update), [frecency_provider_catalogue](command-reference.md#frecency_provider_catalogue), [frecency_provider_manage](command-reference.md#frecency_provider_manage), [frecency_search_providers_get](command-reference.md#frecency_search_providers_get), [frecency_search_providers_update](command-reference.md#frecency_search_providers_update), [frecency_select_page](command-reference.md#frecency_select_page), [frecency_theme_apply](command-reference.md#frecency_theme_apply), [frecency_widget_get](command-reference.md#frecency_widget_get), [frecency_widget_manage](command-reference.md#frecency_widget_manage), [frecency_widget_move](command-reference.md#frecency_widget_move), [frecency_widget_resize](command-reference.md#frecency_widget_resize) |
 | `diagnostics.read` | Read diagnostics | Redacted launcher log tail, crash logs, tsnet status (never the auth URL), listener status and the diagnostics bundle. Existing logs.read/lifecycle.read holders gain nothing. | [frecency_crash_logs](command-reference.md#frecency_crash_logs), [frecency_diagnostics_bundle](command-reference.md#frecency_diagnostics_bundle), [frecency_launcher_logs_tail](command-reference.md#frecency_launcher_logs_tail), [frecency_listener_status](command-reference.md#frecency_listener_status), [frecency_tsnet_status](command-reference.md#frecency_tsnet_status) |
@@ -95,9 +95,7 @@ Basic device/control/authentication status, self access information and packaged
 | [automationHistory](#automationhistory) | [frecency_automation_history](command-reference.md#frecency_automation_history) |
 | [automationHistoryEvent](#automationhistoryevent) | [frecency_automation_history_event](command-reference.md#frecency_automation_history_event) |
 | [automationServiceSync](#automationservicesync) | [frecency_automation_service_sync](command-reference.md#frecency_automation_service_sync) |
-| [automationSimulate](#automationsimulate) | [frecency_automation_simulate](command-reference.md#frecency_automation_simulate) |
 | [automationStatus](#automationstatus) | [frecency_automation_status](command-reference.md#frecency_automation_status) |
-| [automationTrigger](#automationtrigger) | [frecency_automation_trigger](command-reference.md#frecency_automation_trigger) |
 | [backupCreate](#backupcreate) | [frecency_backup_create](command-reference.md#frecency_backup_create) |
 | [backupPreview](#backuppreview) | [frecency_backup_preview](command-reference.md#frecency_backup_preview) |
 | [backupRestore](#backuprestore) | [frecency_backup_restore](command-reference.md#frecency_backup_restore) |
@@ -212,9 +210,6 @@ Basic device/control/authentication status, self access information and packaged
 | [roleRequest](#rolerequest) | [frecency_role_request](command-reference.md#frecency_role_request) |
 | [rolesList](#roleslist) | [frecency_roles_list](command-reference.md#frecency_roles_list) |
 | [screenshot](#screenshot) | [frecency_screenshot](command-reference.md#frecency_screenshot) |
-| [scriptAuthorityManage](#scriptauthoritymanage) | [frecency_script_authority](command-reference.md#frecency_script_authority) |
-| [scriptLogs](#scriptlogs) | [frecency_script_logs](command-reference.md#frecency_script_logs) |
-| [scriptManage](#scriptmanage) | [frecency_script_manage](command-reference.md#frecency_script_manage) |
 | [scrollBy](#scrollby) | [frecency_scroll_by](command-reference.md#frecency_scroll_by) |
 | [scrollTo](#scrollto) | [frecency_scroll_to](command-reference.md#frecency_scroll_to) |
 | [searchCollections](#searchcollections) | [frecency_search_collections](command-reference.md#frecency_search_collections) |
@@ -367,7 +362,6 @@ MCP: [`frecency_add_widget`](command-reference.md#frecency_add_widget). The link
 | `command.addWidget` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.addWidget.widgetType.html` | widgetType=html | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.addWidget.widgetType.appGroup` | widgetType=appGroup | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.addWidget.widgetType.scriptDashboard` | widgetType=scriptDashboard | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.addWidget.widgetType.suggestions` | widgetType=suggestions | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.addWidget.widgetType.categories` | widgetType=categories | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
@@ -432,7 +426,7 @@ MCP: [`frecency_app_action`](command-reference.md#frecency_app_action). The link
 
 ## appArchive
 
-Launcher-level app archive (freeze) beyond the hide list, and unused-app detection. action=list: archived apps with archivedAt and Android-archive state. action=archive/unarchive: move one package in/out of the archive; archived apps leave every Frecency surface (drawer/search/dock/groups/catalogue/snapshot/notifications/shortcuts) and frecency ranking. This is NOT an Android freeze: without root/device-owner Frecency cannot stop or disable another app, and the app stays launchable outside Frecency. requestAndroidArchive=true additionally asks Android's archive API (API 35+, installer-of-record only); the result reports requested/failed, never verified. action=unused: surfacing only, candidates not used in unusedDays (default 60) with reasons; nothing is archived automatically, and without usage access only install age is used and reported. Hidden/archived packages are excluded for actors without hidden authority. Explicit command.appArchive grant only; archive/unarchive need the launcher.frecency cell (commandFrecency for scripts).
+Launcher-level app archive (freeze) beyond the hide list, and unused-app detection. action=list: archived apps with archivedAt and Android-archive state. action=archive/unarchive: move one package in/out of the archive; archived apps leave every Frecency surface (drawer/search/dock/groups/catalogue/snapshot/notifications/shortcuts) and frecency ranking. This is NOT an Android freeze: without root/device-owner Frecency cannot stop or disable another app, and the app stays launchable outside Frecency. requestAndroidArchive=true additionally asks Android's archive API (API 35+, installer-of-record only); the result reports requested/failed, never verified. action=unused: surfacing only, candidates not used in unusedDays (default 60) with reasons; nothing is archived automatically, and without usage access only install age is used and reported. Hidden/archived packages are excluded for actors without hidden authority. Explicit command.appArchive grant only; archive/unarchive need the launcher.frecency cell.
 
 MCP: [`frecency_app_archive`](command-reference.md#frecency_app_archive). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -505,7 +499,7 @@ MCP: [`frecency_appearance_set`](command-reference.md#frecency_appearance_set). 
 
 ## automationDispatch
 
-Run the same typed action array used by an HTML widget or Lua script. Action fields: frecency://docs/guides/actions-state; Accessibility actions and humanized gestures: frecency://docs/guides/actions-ui.
+Run the typed action array used by HTML widgets. Action fields: frecency://docs/guides/actions-state; Accessibility actions and humanized gestures: frecency://docs/guides/actions-ui.
 
 MCP: [`frecency_automation_dispatch`](command-reference.md#frecency_automation_dispatch). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -515,7 +509,7 @@ MCP: [`frecency_automation_dispatch`](command-reference.md#frecency_automation_d
 
 ## automationHistory
 
-Browse persistent causal automation metadata with seven-day/20000-record retention. Exact optional kind/name/outcome/traceId/recordId filters; newest first, limit/offset pagination. Links event to handler and command via traceId and parentId. No request arguments or payloads. Payload retention is separate. History starts at installation; it is not an audit of every Android action.
+Browse persistent causal automation metadata with seven-day/20000-record retention. Exact optional kind/name/outcome/traceId/recordId filters; newest first, limit/offset pagination. Links event to handler and command via traceId and parentId. No request arguments or payloads. Payload retention is separate. History starts at installation; it is not an audit of every Android action. Script simulation was removed with the script runtime in 0.97.0.
 
 MCP: [`frecency_automation_history`](command-reference.md#frecency_automation_history). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -535,7 +529,7 @@ MCP: [`frecency_automation_history_event`](command-reference.md#frecency_automat
 
 ## automationServiceSync
 
-Re-evaluate the current automation policy and ask the private Android service to reload its public configuration.
+Ask the private Android service to reload its public configuration and re-register widget event subscriptions.
 
 MCP: [`frecency_automation_service_sync`](command-reference.md#frecency_automation_service_sync). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -543,21 +537,9 @@ MCP: [`frecency_automation_service_sync`](command-reference.md#frecency_automati
 | --- | --- | --- |
 | `command.automationServiceSync` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
-## automationSimulate
-
-Simulate current Lua/JavaScript source, scriptId or appId against event {type,payload,source?,timestampMilliseconds?,coalescingKey?} or recorded event recordId. Exactly one source target required. Never executes intercepted commands or returned actions and never saves state. Optional ordered replies [{type,result}] supply fake command results. Returns captured commands, action kinds, sourceRevision and outcome. A sample is untrusted data; replay uses current source, not historical source. This grant can read recorded event payloads from all sources subject to current Android permissions.
-
-MCP: [`frecency_automation_simulate`](command-reference.md#frecency_automation_simulate). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.automationSimulate` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.automationSimulate.language.lua` | language=lua | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.automationSimulate.language.javascript` | language=javascript | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
 ## automationStatus
 
-Read typed automation capabilities, event requirements, available sensors, and relevant Android access state.
+Read automation event types, widget subscription fields, Android access state and inactive widget units.
 
 MCP: [`frecency_automation_status`](command-reference.md#frecency_automation_status). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -565,19 +547,9 @@ MCP: [`frecency_automation_status`](command-reference.md#frecency_automation_sta
 | --- | --- | --- |
 | `command.automationStatus` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
-## automationTrigger
-
-Queue one fixed manual event for an enabled configured script with a matching policy and subscription.
-
-MCP: [`frecency_automation_trigger`](command-reference.md#frecency_automation_trigger). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.automationTrigger` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
 ## backupCreate
 
-Create an AES-GCM encrypted portable home, widget-state and Lua snapshot. Passphrase required. Remote credentials and control ports always remain outside backups. Requires the matching explicit operation grant for scoped remote clients.
+Create an AES-GCM encrypted portable home and widget-state snapshot. Passphrase required. Remote credentials and control ports always remain outside backups. Requires the matching explicit operation grant for scoped remote clients.
 
 MCP: [`frecency_backup_create`](command-reference.md#frecency_backup_create). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -597,7 +569,7 @@ MCP: [`frecency_backup_preview`](command-reference.md#frecency_backup_preview). 
 
 ## backupRestore
 
-Replace home from a validated preview, with rollback recovery and an undo-journal entry for the previous configuration document (partial scope: assets and custom-app runtime are not in the undo pre-image; owner allowWithoutUndo proceeds when the pre-image exceeds the journal cap). A legacy chat section in an older archive is ignored. Requires previewId, exact sha256 and confirm=true. Future automation remains disabled unless activateAutomation=true. Imported pending or claimed app timers always require review; active alerts and native sessions are not resumed. Remote auth and ports remain.
+Replace home from a validated preview, with rollback recovery and an undo-journal entry for the previous configuration document (partial scope: assets and custom-app runtime are not in the undo pre-image; owner allowWithoutUndo proceeds when the pre-image exceeds the journal cap). A legacy chat section in an older archive is ignored. Requires previewId, exact sha256 and confirm=true. Restored widgets remain inactive unless activateAutomation=true. Imported pending or claimed app timers always require review; active alerts and native sessions are not resumed. Remote auth and ports remain.
 
 MCP: [`frecency_backup_restore`](command-reference.md#frecency_backup_restore). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -627,7 +599,7 @@ MCP: [`frecency_bridges_get`](command-reference.md#frecency_bridges_get). The li
 
 ## bridgesUpdate
 
-Update bridge allowlists/destinations (owner only, sensitive admin). Enabling or disabling a bridge, Tasker secret rotation, dormant-holder reaffirmation and corrupt-state reset are phone-only enrolment acts and are refused for owner tokens and jobs. patch fields: termux{enabled,allowedRoots}, tasker{enabled,inboundEnabled,allowedTasks,rotateSecret,revokePluginMappings}, muse{enabled,deepLinkTemplate}, share{enabled,destinations,autoForwardTextDestinationId}, reaffirmHolders (bridge:holder ids), reset. Optional expectedRevision CAS from bridgesGet. Enabling bumps the dormant-grant epoch: pre-existing scoped/script holders are suspended until reaffirmed on the phone.
+Update bridge allowlists/destinations (owner only, sensitive admin). Enabling or disabling a bridge, Tasker secret rotation, dormant-holder reaffirmation and corrupt-state reset are phone-only enrolment acts and are refused for owner tokens and jobs. patch fields: termux{enabled,allowedRoots}, tasker{enabled,inboundEnabled,allowedTasks,rotateSecret,revokePluginMappings}, muse{enabled,deepLinkTemplate}, share{enabled,destinations,autoForwardTextDestinationId}, reaffirmHolders (bridge:holder ids), reset. Optional expectedRevision CAS from bridgesGet. Enabling bumps the dormant-grant epoch: pre-existing scoped holders are suspended until reaffirmed on the phone.
 
 MCP: [`frecency_bridges_update`](command-reference.md#frecency_bridges_update). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -702,7 +674,7 @@ MCP: [`frecency_chrome_set`](command-reference.md#frecency_chrome_set). The link
 
 ## configDiff
 
-Diff configuration documents by stable ID (pages/widgets/scripts/automation matched by ID, so moves read as moves). from defaults to current; fromRevision resolves a retained undo pre-image; to defaults to current. fromRevision resolves only pre-images visible to the caller (own entries, or any for the owner); another actor's pre-image reads as not-found. An invalid to document returns valid=false with the validation error instead of throwing. Script/HTML sources diff as hash+line counts unless includeSource and the caller is owner or holds configGet. Explicit command.configDiff grant only; never part of launcher.read.
+Diff configuration documents by stable ID (pages/widgets matched by ID, so moves read as moves). from defaults to current; fromRevision resolves a retained undo pre-image; to defaults to current. fromRevision resolves only pre-images visible to the caller (own entries, or any for the owner); another actor's pre-image reads as not-found. An invalid to document returns valid=false with the validation error instead of throwing. HTML sources diff as hash+line counts unless includeSource and the caller is owner or holds configGet. Explicit command.configDiff grant only; never part of launcher.read.
 
 MCP: [`frecency_config_diff`](command-reference.md#frecency_config_diff). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -732,7 +704,7 @@ MCP: [`frecency_config_replace`](command-reference.md#frecency_config_replace). 
 
 ## configSeed
 
-Validate, journal, atomically save, and reload a complete Frecency configuration document before scripted launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace.
+Validate, journal, atomically save, and reload a complete Frecency configuration document before launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace.
 
 MCP: [`frecency_config_seed`](command-reference.md#frecency_config_seed). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -742,7 +714,7 @@ MCP: [`frecency_config_seed`](command-reference.md#frecency_config_seed). The li
 
 ## configValidate
 
-Dry-run the strict configuration parse and validation used by configReplace, without saving, rendering or activating anything. Returns valid with page/widget/script counts, or a configuration_invalid error. Works in safe mode and while storage access blocks the saved configuration.
+Dry-run the strict configuration parse and validation used by configReplace, without saving, rendering or activating anything. Returns valid with page/widget counts, or a configuration_invalid error. Works in safe mode and while storage access blocks the saved configuration.
 
 MCP: [`frecency_config_validate`](command-reference.md#frecency_config_validate). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -955,7 +927,7 @@ MCP: [`frecency_diagnostics`](command-reference.md#frecency_diagnostics). The li
 
 ## diagnosticsBundle
 
-One redacted diagnostics bundle (256 KiB hard cap): status, listener and tsnet projections, launcher log tail, newest crash log, script logs. Components the caller may not read are omitted explicitly, never silently included. Never contains the config document, tokens, screenshots, file contents, absolute paths or the tsnet auth URL. diagnostics.read; not safe-mode allowed.
+One redacted diagnostics bundle (256 KiB hard cap): status, listener and tsnet projections, launcher log tail, newest crash log. Components the caller may not read are omitted explicitly, never silently included. Never contains the config document, tokens, screenshots, file contents, absolute paths or the tsnet auth URL. diagnostics.read; not safe-mode allowed.
 
 MCP: [`frecency_diagnostics_bundle`](command-reference.md#frecency_diagnostics_bundle). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -995,7 +967,7 @@ MCP: [`frecency_dnd_set`](command-reference.md#frecency_dnd_set). The linked ref
 
 ## eventConsumerAck
 
-Persist your actor-namespaced named consumer cursor after successful handling. Cursor must not move backwards or beyond the last dispatched event. Does not run actions. Requires the matching explicit operation grant, events.read.v2, or a script journal bucket for scoped clients.
+Persist your actor-namespaced named consumer cursor after successful handling. Cursor must not move backwards or beyond the last dispatched event. Does not run actions. Requires the matching explicit operation grant, events.read.v2, for scoped clients.
 
 MCP: [`frecency_event_consumer_ack`](command-reference.md#frecency_event_consumer_ack). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1005,7 +977,7 @@ MCP: [`frecency_event_consumer_ack`](command-reference.md#frecency_event_consume
 
 ## eventConsumerForget
 
-Delete one of your actor-namespaced consumers' acknowledgements. A subsequent read starts at zero and may report an expired history gap. Requires the matching explicit operation grant, events.read.v2, or a script journal bucket for scoped clients.
+Delete one of your actor-namespaced consumers' acknowledgements. A subsequent read starts at zero and may report an expired history gap. Requires the matching explicit operation grant, events.read.v2, for scoped clients.
 
 MCP: [`frecency_event_consumer_forget`](command-reference.md#frecency_event_consumer_forget). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1025,7 +997,7 @@ MCP: [`frecency_event_consumer_read`](command-reference.md#frecency_event_consum
 
 ## eventConsumersList
 
-List your actor-namespaced durable named event consumer cursors (owner sees all). Requires the matching explicit operation grant, events.read.v2, or a script journal bucket for scoped clients.
+List your actor-namespaced durable named event consumer cursors (owner sees all). Requires the matching explicit operation grant, events.read.v2, for scoped clients.
 
 MCP: [`frecency_event_consumers_list`](command-reference.md#frecency_event_consumers_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1130,7 +1102,7 @@ MCP: [`frecency_file_read`](command-reference.md#frecency_file_read). The linked
 
 ## fileWrite
 
-Create or explicitly overwrite a file at offset zero, or append a chunk only when offset equals its current size. Writing bytes does not directly execute them; changing watched script, app or configuration files can trigger reload and effects.
+Create or explicitly overwrite a file at offset zero, or append a chunk only when offset equals its current size. Writing bytes does not directly execute them; changing watched app or configuration files can trigger reload and effects.
 
 MCP: [`frecency_file_write`](command-reference.md#frecency_file_write). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1180,7 +1152,7 @@ MCP: [`frecency_frecency_update`](command-reference.md#frecency_frecency_update)
 
 ## gesturesGet
 
-Read effective home gesture mappings (base, active profile override) for swipeUp, swipeDown, swipeLeft, swipeRight, doubleTapEmpty, longPressEmpty, twoFingerSwipeUp and twoFingerSwipeDown. Actions: none, openDrawer, openSearch, selectPage, switchProfile, launchApp, toggleDnd (fires only when the mapping was pinned by a DND-authorized save; config-file/backup mappings are inert), runScript (activation-pinned scripts only, revalidated at fire time). Canvas swipes page (horizontal changes column, vertical changes row) whenever a neighbour page exists, yielding only to an explicit edgeOnly=false mapping; the drawer opens by swipe-up only from the dock/recents row, the bottom-edge zone, or the drawer button, never mid-canvas. Other gestures never fire over the dock, agent cards, chrome, or widgets (except bottom-zone swipeUp), nor over dialogs, the drawer, keyguard, editing or safe mode. Needs explicit command.gesturesGet, launcher.read.v4 or launcher.edit.v5.
+Read effective home gesture mappings (base, active profile override) for swipeUp, swipeDown, swipeLeft, swipeRight, doubleTapEmpty, longPressEmpty, twoFingerSwipeUp and twoFingerSwipeDown. Actions: none, openDrawer, openSearch, selectPage, switchProfile, launchApp, toggleDnd (fires only when the mapping was pinned by a DND-authorized save; config-file/backup mappings are inert), activateContextMode. Canvas swipes page (horizontal changes column, vertical changes row) whenever a neighbour page exists, yielding only to an explicit edgeOnly=false mapping; the drawer opens by swipe-up only from the dock/recents row, the bottom-edge zone, or the drawer button, never mid-canvas. Other gestures never fire over the dock, agent cards, chrome, or widgets (except bottom-zone swipeUp), nor over dialogs, the drawer, keyguard, editing or safe mode. Needs explicit command.gesturesGet, launcher.read.v4 or launcher.edit.v5.
 
 MCP: [`frecency_gestures_get`](command-reference.md#frecency_gestures_get). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1190,7 +1162,7 @@ MCP: [`frecency_gestures_get`](command-reference.md#frecency_gestures_get). The 
 
 ## gesturesUpdate
 
-Validated partial update: patch {mappings?{<gesture>:{kind,pageId?,profileId?,component?,scriptId?,modeId?,edgeOnly?} or null to clear}}. Optional expectedConfigRevision CAS. Journaled for undo. Blocked in safe mode. Needs explicit command.gesturesUpdate or launcher.edit.v5; introducing or changing a toggleDnd mapping additionally needs the owner or explicit command.dndSet (launcher.edit.v5 alone is denied).
+Validated partial update: patch {mappings?{<gesture>:{kind,pageId?,profileId?,component?,modeId?,edgeOnly?} or null to clear}}. Optional expectedConfigRevision CAS. Journaled for undo. Blocked in safe mode. Needs explicit command.gesturesUpdate or launcher.edit.v5; introducing or changing a toggleDnd mapping additionally needs the owner or explicit command.dndSet (launcher.edit.v5 alone is denied).
 
 MCP: [`frecency_gestures_update`](command-reference.md#frecency_gestures_update). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1342,7 +1314,7 @@ MCP: [`frecency_launcher_logs_tail`](command-reference.md#frecency_launcher_logs
 
 ## layoutApply
 
-Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/scriptDashboard/suggestions/categories, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.
+Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/suggestions/categories, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.
 
 MCP: [`frecency_layout_apply`](command-reference.md#frecency_layout_apply). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1422,7 +1394,7 @@ MCP: [`frecency_listener_status`](command-reference.md#frecency_listener_status)
 
 ## loggingGet
 
-Read launcher logging configuration (level, retention, size cap, script-error notification policy) with the config revision. launcher.read.v5. Works in safe mode.
+Read launcher logging configuration (level, retention, size cap) with the config revision. launcher.read.v5. Works in safe mode.
 
 MCP: [`frecency_logging_get`](command-reference.md#frecency_logging_get). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1432,7 +1404,7 @@ MCP: [`frecency_logging_get`](command-reference.md#frecency_logging_get). The li
 
 ## loggingSet
 
-Update launcher logging configuration. launcher.edit.v6. fields: level debug|info|warn|error, retentionDays 1..90, maxTotalBytes 65536..134217728, notifyOnScriptError, scriptErrorNotificationMinimumIntervalMilliseconds 10000..3600000. Hard caps are enforced server-side. Optional expectedConfigRevision CAS; undo-journalled.
+Update launcher logging configuration. launcher.edit.v6. fields: level debug|info|warn|error, retentionDays 1..90, maxTotalBytes 65536..134217728. Hard caps are enforced server-side. Optional expectedConfigRevision CAS; undo-journalled.
 
 MCP: [`frecency_logging_set`](command-reference.md#frecency_logging_set). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1452,7 +1424,7 @@ MCP: [`frecency_long_press`](command-reference.md#frecency_long_press). The link
 
 ## museOpen
 
-Open Muse: launch; shareText/processText to Muse's exported handlers when one exists; deepLink expands the owner-configured template (bridgesUpdate muse{deepLinkTemplate}) with chatId/text and resolves it package-pinned to Muse only; dictate starts the system speech recognizer and hands the transcript to Muse; askNotification posts Frecency's Ask-Muse notification (type/dictate/open actions). Every unavailable surface falls back to a plain launch or reports why, never a claimed success. Requires the Muse bridge enabled on the phone. Explicit command.museOpen grant only; scripts need commandMuse.
+Open Muse: launch; shareText/processText to Muse's exported handlers when one exists; deepLink expands the owner-configured template (bridgesUpdate muse{deepLinkTemplate}) with chatId/text and resolves it package-pinned to Muse only; dictate starts the system speech recognizer and hands the transcript to Muse; askNotification posts Frecency's Ask-Muse notification (type/dictate/open actions). Every unavailable surface falls back to a plain launch or reports why, never a claimed success. Requires the Muse bridge enabled on the phone. Explicit command.museOpen grant only.
 
 MCP: [`frecency_muse_open`](command-reference.md#frecency_muse_open). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1629,7 +1601,7 @@ MCP: [`frecency_privileged_get`](command-reference.md#frecency_privileged_get). 
 
 ## privilegedUpdate
 
-Update privileged surface state. Owner-only. Gate enablement, dormant-holder reaffirmation and reset are phone-only enrolment acts refused for owner tokens and jobs; notification policy is sensitive admin (owner token allowed). patch fields: reset, accessibility{enabled}, notification{enabled}, shizuku{enabled}, notificationPolicy{defaultMode,apps,replyAllowedApps,actionAllowedApps,mediaAllowedApps,importantWidgetAddresses}, reaffirmHolders (feature:holder ids). Optional expectedRevision CAS from privilegedGet. Enabling a gate bumps its dormant-grant epoch: pre-existing scoped/script holders are suspended until reaffirmed on the phone.
+Update privileged surface state. Owner-only. Gate enablement, dormant-holder reaffirmation and reset are phone-only enrolment acts refused for owner tokens and jobs; notification policy is sensitive admin (owner token allowed). patch fields: reset, accessibility{enabled}, notification{enabled}, shizuku{enabled}, notificationPolicy{defaultMode,apps,replyAllowedApps,actionAllowedApps,mediaAllowedApps,importantWidgetAddresses}, reaffirmHolders (feature:holder ids). Optional expectedRevision CAS from privilegedGet. Enabling a gate bumps its dormant-grant epoch: pre-existing scoped holders are suspended until reaffirmed on the phone.
 
 MCP: [`frecency_privileged_update`](command-reference.md#frecency_privileged_update). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1767,14 +1739,13 @@ MCP: [`frecency_config_reset`](command-reference.md#frecency_config_reset). The 
 
 ## resourceControl
 
-Stop one resource: target script/widget disables future configuration work. Supply target and id, plus pageId for widgets. Legacy scriptId is accepted alone. target activation is the explicit owner-only activation action: units lists exact inactive unit keys (script:<id>, widget:<id> from automationStatus.inactiveUnitDetails) to pin; expectedHashes maps each unit key to the currentHash reviewed and refuses the whole request if a unit changed since review; scoped tokens and placed content can never activate, and saving configuration never pins. Requires the matching explicit operation grant for scoped remote clients.
+Stop one resource: target widget disables future configuration work. Supply target, id and pageId. target activation is the explicit owner-only activation action: units lists exact inactive unit keys (widget:<id> from automationStatus.inactiveUnitDetails) to pin; expectedHashes maps each unit key to the currentHash reviewed and refuses the whole request if a unit changed since review; scoped tokens and placed content can never activate, and saving configuration never pins. Requires the matching explicit operation grant for scoped remote clients.
 
 MCP: [`frecency_resource_control`](command-reference.md#frecency_resource_control). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.resourceControl` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.resourceControl.target.script` | target=script | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.resourceControl.target.widget` | target=widget | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.resourceControl.target.activation` | target=activation | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
@@ -1832,45 +1803,6 @@ MCP: [`frecency_screenshot`](command-reference.md#frecency_screenshot). The link
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.screenshot` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
-## scriptAuthorityManage
-
-Manage automation policy and subscription authority: policyUpsert, policyDelete, subscriptionUpsert, subscriptionDelete. Owner-only and non-delegable: explicit grants are inert for scoped tokens. policy: {id,title,enabled,capabilities,actions,notificationActionPackages}. subscription: {scriptId,policyId,enabled,subscriptions:[{event,minimumIntervalMilliseconds,...}]}. Optional expectedConfigRevision CAS; undo-journalled.
-
-MCP: [`frecency_script_authority`](command-reference.md#frecency_script_authority). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.scriptAuthorityManage` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.scriptAuthorityManage.action.policyUpsert` | action=policyUpsert | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.scriptAuthorityManage.action.policyDelete` | action=policyDelete | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.scriptAuthorityManage.action.subscriptionUpsert` | action=subscriptionUpsert | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.scriptAuthorityManage.action.subscriptionDelete` | action=subscriptionDelete | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
-## scriptLogs
-
-Read the bounded, sanitized script-log snapshot.
-
-MCP: [`frecency_script_logs`](command-reference.md#frecency_script_logs). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.scriptLogs` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
-## scriptManage
-
-Manage script records: create, update, delete, enable, setSource. Sensitive explicit command.scriptManage grant only; no bundle. Source is syntax-checked before save. Automation policy/subscription authority is separate and owner-only (frecency_script_authority). record: {title, enabled, language lua|javascript, apiVersion}. Optional expectedConfigRevision CAS; undo-journalled.
-
-MCP: [`frecency_script_manage`](command-reference.md#frecency_script_manage). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.scriptManage` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.scriptManage.action.create` | action=create | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.scriptManage.action.update` | action=update | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.scriptManage.action.delete` | action=delete | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.scriptManage.action.enable` | action=enable | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.scriptManage.action.setSource` | action=setSource | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## scrollBy
 
@@ -2070,7 +2002,7 @@ MCP: [`frecency_shell_session_read`](command-reference.md#frecency_shell_session
 
 ## shellSessionStart
 
-Start a process-owned shell session using the existing shell-stream runner. Read incremental events from any ordinary binding, including HTML/Lua, after transport disconnects. root defaults false (app sandbox); set true only for explicit root. Output history is bounded and gaps are explicit. Sessions end with the app process.
+Start a process-owned shell session using the existing shell-stream runner. Read incremental events from any ordinary binding, including HTML widgets, after transport disconnects. root defaults false (app sandbox); set true only for explicit root. Output history is bounded and gaps are explicit. Sessions end with the app process.
 
 MCP: [`frecency_shell_session_start`](command-reference.md#frecency_shell_session_start). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2120,7 +2052,7 @@ MCP: [`frecency_shell_stream_stop`](command-reference.md#frecency_shell_stream_s
 
 ## shortcutLaunch
 
-Launch one app shortcut via LauncherApps.startShortcut, re-checking shortcut-host permission and hidden authority at launch time. Explicit command.shortcutLaunch grant or apps.launch.v2; scripts need commandShortcuts.
+Launch one app shortcut via LauncherApps.startShortcut, re-checking shortcut-host permission and hidden authority at launch time. Explicit command.shortcutLaunch grant or apps.launch.v2.
 
 MCP: [`frecency_shortcut_launch`](command-reference.md#frecency_shortcut_launch). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2180,7 +2112,7 @@ MCP: [`frecency_tap`](command-reference.md#frecency_tap). The linked reference c
 
 ## taskerRun
 
-Run an allowlisted Tasker task by exact name via Tasker's external-access broadcast. Tasker tasks are arbitrary automation: explicit command.taskerRun grant only, no bundle; scripts need commandTasker. Only tasks on the private allowlist run, for every actor including the owner. Variables are bounded lowercase local variables. Outcome is submitted, never delivered: Tasker completion broadcasts are unauthenticated and are not trusted.
+Run an allowlisted Tasker task by exact name via Tasker's external-access broadcast. Tasker tasks are arbitrary automation: explicit command.taskerRun grant only, no bundle. Only tasks on the private allowlist run, for every actor including the owner. Variables are bounded lowercase local variables. Outcome is submitted, never delivered: Tasker completion broadcasts are unauthenticated and are not trusted.
 
 MCP: [`frecency_tasker_run`](command-reference.md#frecency_tasker_run). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2190,7 +2122,7 @@ MCP: [`frecency_tasker_run`](command-reference.md#frecency_tasker_run). The link
 
 ## termuxRun
 
-Run an argv-only command in Termux via the RUN_COMMAND intent. This is arbitrary code execution as the Termux user: explicit command.termuxRun grant only, no bundle, denied to widgets/custom apps; scripts need commandTermux. path must be absolute under an allowlisted root (default Termux home/prefix); no shell form, no environment map, workdir under allowlisted roots. Requires the bridge enabled on the phone, the com.termux.permission.RUN_COMMAND permission granted, and Termux allow-external-apps=true. The Google Play Termux build lacks the RUN_COMMAND API entirely and fails bridge_target_unavailable before any permission check; install F-Droid/GitHub Termux for this bridge. Results return through a token-bound exactly-once PendingIntent; timeout reports outcome unknown, never success.
+Run an argv-only command in Termux via the RUN_COMMAND intent. This is arbitrary code execution as the Termux user: explicit command.termuxRun grant only, no bundle, denied to widgets. path must be absolute under an allowlisted root (default Termux home/prefix); no shell form, no environment map, workdir under allowlisted roots. Requires the bridge enabled on the phone, the com.termux.permission.RUN_COMMAND permission granted, and Termux allow-external-apps=true. The Google Play Termux build lacks the RUN_COMMAND API entirely and fails bridge_target_unavailable before any permission check; install F-Droid/GitHub Termux for this bridge. Results return through a token-bound exactly-once PendingIntent; timeout reports outcome unknown, never success.
 
 MCP: [`frecency_termux_run`](command-reference.md#frecency_termux_run). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2336,7 +2268,7 @@ MCP: [`frecency_widget_get`](command-reference.md#frecency_widget_get). The link
 
 ## widgetManage
 
-Widget structure management by widgetAddress from frecency_home_get or frecency_widget_get. action delete: confirm true; provider widgets release their appWidgetId; the echoed title is null for a hidden placed app/provider widget without hidden authority. action patch: at least one of title, enabled, locked, style (object, or null to clear the override), size {columnSpan?, rowSpan?} (every type: resize anchored at the current cell, either span may be omitted, validated against the grid and collisions like frecency_widget_resize), options {columns?, iconSizeDp?, showLabels?} (unified icon-grid density: columns 2 to 8 or null for auto, iconSizeDp 24 to 96 or null for auto, showLabels boolean or null for the default; html stores it in state.options, suggestions/appGroup/categories render it natively, app takes iconSizeDp/showLabels only, provider/scriptDashboard reject options as they have no icon grid; size and options are reported by frecency_widget_get and frecency_home_get for every widget), component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), components (appGroup only: 1 to 32 unique components in configured order), autoSort (appGroup only: true frecency+prediction member order, false configured order, null global chrome groupAutoSort default; reported by frecency_widget_get), showTitle (HTML widgets only: native title label above the widget, default false; reported by frecency_widget_get), showWhyLabels and maxCount (suggestions widgets only: why-label visibility, default true, and a 1 to 8 cap or null for span-derived Auto; both reported by frecency_widget_get), topCount and showSearch (categories widgets only: top-frecency row size 0 to 16 or null for one row of the column count, and search-field visibility, default true; both reported by frecency_widget_get). Title patch also renames provider widgets. Fields invalid for the widget type are rejected. action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. A locked page or widget refuses delete and patch, except a patch whose only field is locked false. Blocked in safe mode.
+Widget structure management by widgetAddress from frecency_home_get or frecency_widget_get. action delete: confirm true; provider widgets release their appWidgetId; the echoed title is null for a hidden placed app/provider widget without hidden authority. action patch: at least one of title, enabled, locked, style (object, or null to clear the override), size {columnSpan?, rowSpan?} (every type: resize anchored at the current cell, either span may be omitted, validated against the grid and collisions like frecency_widget_resize), options {columns?, iconSizeDp?, showLabels?} (unified icon-grid density: columns 2 to 8 or null for auto, iconSizeDp 24 to 96 or null for auto, showLabels boolean or null for the default; html stores it in state.options, suggestions/appGroup/categories render it natively, app takes iconSizeDp/showLabels only, provider widgets reject options as they have no icon grid; size and options are reported by frecency_widget_get and frecency_home_get for every widget), component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), components (appGroup only: 1 to 32 unique components in configured order), autoSort (appGroup only: true frecency+prediction member order, false configured order, null global chrome groupAutoSort default; reported by frecency_widget_get), showTitle (HTML widgets only: native title label above the widget, default false; reported by frecency_widget_get), showWhyLabels and maxCount (suggestions widgets only: why-label visibility, default true, and a 1 to 8 cap or null for span-derived Auto; both reported by frecency_widget_get), topCount and showSearch (categories widgets only: top-frecency row size 0 to 16 or null for one row of the column count, and search-field visibility, default true; both reported by frecency_widget_get). Title patch also renames provider widgets. Fields invalid for the widget type are rejected. action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. A locked page or widget refuses delete and patch, except a patch whose only field is locked false. Blocked in safe mode.
 
 MCP: [`frecency_widget_manage`](command-reference.md#frecency_widget_manage). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 

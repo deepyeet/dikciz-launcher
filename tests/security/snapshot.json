@@ -375,9 +375,7 @@
   "PERMISSION_LIFECYCLE_READ": [
    "frecency_lifecycle_status"
   ],
-  "PERMISSION_LOGS_READ": [
-   "frecency_script_logs"
-  ],
+  "PERMISSION_LOGS_READ": [],
   "PERMISSION_NOTIFICATIONS_CONTROL": [
    "frecency_notification_manage",
    "frecency_notifications_list"
@@ -445,7 +443,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "accessibilityClipboard",
-   "scriptGrant": "commandUiControl",
    "type": "accessibilityAction",
    "widgetAllowed": false
   },
@@ -457,7 +454,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "accessibilityClipboard",
-   "scriptGrant": "commandUiControl",
    "type": "accessibilityAction",
    "widgetAllowed": false
   },
@@ -469,7 +465,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "accessibilityClipboard",
-   "scriptGrant": "commandUiControl",
    "type": "accessibilityAction",
    "widgetAllowed": false
   },
@@ -481,7 +476,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "accessibilityClipboard",
-   "scriptGrant": "commandUiControl",
    "type": "accessibilityAction",
    "widgetAllowed": false
   },
@@ -493,7 +487,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "accessibilityClipboard",
-   "scriptGrant": "commandUiControl",
    "type": "accessibilityAction",
    "widgetAllowed": false
   },
@@ -505,7 +498,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "accessibilityClipboard",
-   "scriptGrant": "commandUiControl",
    "type": "accessibilityAction",
    "widgetAllowed": false
   },
@@ -517,7 +509,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "accessibilityClipboard",
-   "scriptGrant": "commandUiControl",
    "type": "accessibilityAction",
    "widgetAllowed": false
   },
@@ -529,7 +520,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "accessibilityClipboard",
-   "scriptGrant": "commandUiControl",
    "type": "accessibilityAction",
    "widgetAllowed": false
   },
@@ -541,7 +531,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "accessibilityClipboard",
-   "scriptGrant": "commandUiControl",
    "type": "accessibilityAction",
    "widgetAllowed": false
   },
@@ -553,7 +542,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "accessibilityClipboard",
-   "scriptGrant": "commandUiControl",
    "type": "accessibilityAction",
    "widgetAllowed": false
   },
@@ -565,7 +553,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandUiControl",
    "type": "accessibilitySnapshot",
    "widgetAllowed": false
   },
@@ -577,7 +564,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAgentCards",
    "type": "agentCardManage",
    "widgetAllowed": false
   },
@@ -589,7 +575,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAgentCards",
    "type": "agentCardManage",
    "widgetAllowed": false
   },
@@ -601,7 +586,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAgentCards",
    "type": "agentCardPost",
    "widgetAllowed": false
   },
@@ -613,7 +597,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAgentCards",
    "type": "agentCardsList",
    "widgetAllowed": false
   },
@@ -625,7 +608,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAgentCardsPolicy",
    "type": "agentCardsPolicy",
    "widgetAllowed": false
   },
@@ -637,7 +619,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAgentCardsPolicy",
    "type": "agentCardsPolicy",
    "widgetAllowed": false
   },
@@ -649,7 +630,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "activityCancel",
    "widgetAllowed": false
   },
@@ -661,7 +641,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "activityConfigure",
    "widgetAllowed": false
   },
@@ -673,7 +652,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "activityRead",
    "widgetAllowed": false
   },
@@ -685,7 +663,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "addWidget",
    "widgetAllowed": false
   },
@@ -697,19 +674,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
-   "type": "addWidget",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "LAUNCHER",
-   "policyFamily": "layoutMutation",
-   "predicate": "widgetType=scriptDashboard",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "addWidget",
    "widgetAllowed": false
   },
@@ -721,7 +685,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "addWidget",
    "widgetAllowed": false
   },
@@ -733,7 +696,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "addWidget",
    "widgetAllowed": false
   },
@@ -745,7 +707,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "appActionSubset",
-   "scriptGrant": "commandApps",
    "type": "appAction",
    "widgetAllowed": true
   },
@@ -757,7 +718,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "appActionSubset",
-   "scriptGrant": "commandLauncher",
    "type": "appAction",
    "widgetAllowed": false
   },
@@ -769,7 +729,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "appActionSubset",
-   "scriptGrant": "commandApps",
    "type": "appAction",
    "widgetAllowed": true
   },
@@ -781,7 +740,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "appActionSubset",
-   "scriptGrant": "commandDeviceControl",
    "type": "appAction",
    "widgetAllowed": false
   },
@@ -793,7 +751,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "appActionSubset",
-   "scriptGrant": "commandDeviceControl",
    "type": "appAction",
    "widgetAllowed": false
   },
@@ -805,7 +762,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.appInventory",
    "type": "appCatalogue",
    "widgetAllowed": true
   },
@@ -817,7 +773,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.appInventory",
    "type": "appCatalogue",
    "widgetAllowed": true
   },
@@ -829,7 +784,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandFrecency",
    "type": "appCatalogue",
    "widgetAllowed": false
   },
@@ -841,7 +795,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.usage",
    "type": "appCatalogue",
    "widgetAllowed": false
   },
@@ -853,7 +806,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.usage",
    "type": "appCatalogue",
    "widgetAllowed": false
   },
@@ -865,7 +817,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandFrecency",
    "type": "appCatalogue",
    "widgetAllowed": false
   },
@@ -877,7 +828,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandFrecencyRead",
    "type": "appCatalogue",
    "widgetAllowed": false
   },
@@ -889,7 +839,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandFrecencyRead",
    "type": "appCatalogue",
    "widgetAllowed": false
   },
@@ -901,7 +850,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandFrecency",
    "type": "appCatalogue",
    "widgetAllowed": false
   },
@@ -913,7 +861,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.appInventory",
    "type": "appCatalogue",
    "widgetAllowed": true
   },
@@ -925,7 +872,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.appInventory",
    "type": "appCatalogue",
    "widgetAllowed": true
   },
@@ -937,7 +883,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandFrecency",
    "type": "appCatalogue",
    "widgetAllowed": false
   },
@@ -949,7 +894,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.appInventory",
    "type": "appIcon",
    "widgetAllowed": true
   },
@@ -961,7 +905,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandWrapper",
    "type": "automationDispatch",
    "widgetAllowed": true
   },
@@ -973,7 +916,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "automationHistory",
    "widgetAllowed": false
   },
@@ -985,7 +927,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "automationHistoryEvent",
    "widgetAllowed": false
   },
@@ -997,44 +938,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAutomation",
    "type": "automationServiceSync",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "WRAPPER",
-   "policyFamily": "wrapper",
-   "predicate": "language=lua",
-   "readOnly": true,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandWrapper",
-   "type": "automationSimulate",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "WRAPPER",
-   "policyFamily": "wrapper",
-   "predicate": "language=javascript",
-   "readOnly": true,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandWrapper",
-   "type": "automationSimulate",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "WRAPPER",
-   "policyFamily": "wrapper",
-   "predicate": "language=<absent>",
-   "readOnly": true,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandWrapper",
-   "type": "automationSimulate",
    "widgetAllowed": false
   },
   {
@@ -1045,20 +949,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "automationStatus",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "WRAPPER",
-   "policyFamily": "wrapper",
-   "predicate": "",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandWrapper",
-   "type": "automationTrigger",
    "widgetAllowed": false
   },
   {
@@ -1069,7 +960,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandBackup",
    "type": "backupCreate",
    "widgetAllowed": false
   },
@@ -1081,7 +971,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandBackup",
    "type": "backupPreview",
    "widgetAllowed": false
   },
@@ -1093,7 +982,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandBackup",
    "type": "backupRestore",
    "widgetAllowed": false
   },
@@ -1105,7 +993,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandBackup",
    "type": "backupRestore",
    "widgetAllowed": false
   },
@@ -1117,7 +1004,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandBackup",
    "type": "backupRestore",
    "widgetAllowed": false
   },
@@ -1129,7 +1015,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandBackup",
    "type": "backupsList",
    "widgetAllowed": false
   },
@@ -1141,7 +1026,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandCapabilities",
    "type": "capabilities",
    "widgetAllowed": false
   },
@@ -1153,7 +1037,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncherChrome",
    "type": "chromeGet",
    "widgetAllowed": false
   },
@@ -1165,7 +1048,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandGestures",
    "type": "gesturesGet",
    "widgetAllowed": false
   },
@@ -1177,7 +1059,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandGestures",
    "type": "gesturesUpdate",
    "widgetAllowed": false
   },
@@ -1189,7 +1070,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandSearchProviders.update",
    "type": "searchProvidersGet",
    "widgetAllowed": false
   },
@@ -1201,7 +1081,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandSearchProviders.update",
    "type": "searchProvidersUpdate",
    "widgetAllowed": false
   },
@@ -1213,7 +1092,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandSearchProviders.query",
    "type": "searchProvidersQuery",
    "widgetAllowed": false
   },
@@ -1225,7 +1103,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandSearchProviders.execute",
    "type": "searchProviderExecute",
    "widgetAllowed": false
   },
@@ -1237,7 +1114,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandProfiles",
    "type": "profilesList",
    "widgetAllowed": false
   },
@@ -1249,7 +1125,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandProfiles",
    "type": "profileSwitch",
    "widgetAllowed": false
   },
@@ -1261,7 +1136,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandProfiles",
    "type": "profileSwitch",
    "widgetAllowed": false
   },
@@ -1273,7 +1147,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandProfiles",
    "type": "profileSwitch",
    "widgetAllowed": false
   },
@@ -1285,7 +1158,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandProfiles",
    "type": "profilesUpdate",
    "widgetAllowed": false
   },
@@ -1297,7 +1169,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandCategories",
    "type": "categoriesList",
    "widgetAllowed": false
   },
@@ -1309,7 +1180,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandCategories",
    "type": "categorySuggest",
    "widgetAllowed": false
   },
@@ -1321,7 +1191,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandCategories",
    "type": "categoryManage",
    "widgetAllowed": false
   },
@@ -1333,7 +1202,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandCategories",
    "type": "categoryManage",
    "widgetAllowed": false
   },
@@ -1345,7 +1213,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandCategories",
    "type": "categoryManage",
    "widgetAllowed": false
   },
@@ -1357,7 +1224,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandCategories",
    "type": "categoryManage",
    "widgetAllowed": false
   },
@@ -1369,7 +1235,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandCategories",
    "type": "categoryManage",
    "widgetAllowed": false
   },
@@ -1381,7 +1246,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDnd.read",
    "type": "dndGet",
    "widgetAllowed": false
   },
@@ -1393,7 +1257,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDnd",
    "type": "dndSet",
    "widgetAllowed": false
   },
@@ -1405,7 +1268,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncherChrome",
    "type": "chromeSet",
    "widgetAllowed": false
   },
@@ -1417,7 +1279,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncherLogging",
    "type": "loggingGet",
    "widgetAllowed": false
   },
@@ -1429,7 +1290,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncherLogging",
    "type": "loggingSet",
    "widgetAllowed": false
   },
@@ -1441,7 +1301,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncherLimits",
    "type": "limitsGet",
    "widgetAllowed": false
   },
@@ -1453,7 +1312,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandSettingsAdmin",
    "type": "limitsSet",
    "widgetAllowed": false
   },
@@ -1465,7 +1323,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncherAppearance",
    "type": "appearanceGet",
    "widgetAllowed": false
   },
@@ -1477,7 +1334,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncherAppearance",
    "type": "appearanceGet",
    "widgetAllowed": false
   },
@@ -1489,7 +1345,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncherAppearance",
    "type": "appearanceGet",
    "widgetAllowed": false
   },
@@ -1501,7 +1356,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncherAppearance",
    "type": "appearanceSet",
    "widgetAllowed": false
   },
@@ -1513,7 +1367,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncherAppearance",
    "type": "appearanceSet",
    "widgetAllowed": false
   },
@@ -1525,116 +1378,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandSettingsAdmin",
    "type": "appearanceSet",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "LAUNCHER.scripts",
-   "policyFamily": "settings",
-   "predicate": "action=create",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandScriptManage",
-   "type": "scriptManage",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "LAUNCHER.scripts",
-   "policyFamily": "settings",
-   "predicate": "action=update",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandScriptManage",
-   "type": "scriptManage",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "LAUNCHER.scripts",
-   "policyFamily": "settings",
-   "predicate": "action=delete",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandScriptManage",
-   "type": "scriptManage",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "LAUNCHER.scripts",
-   "policyFamily": "settings",
-   "predicate": "action=enable",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandScriptManage",
-   "type": "scriptManage",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "LAUNCHER.scripts",
-   "policyFamily": "settings",
-   "predicate": "action=setSource",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandScriptManage",
-   "type": "scriptManage",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "LAUNCHER.scripts",
-   "policyFamily": "settings",
-   "predicate": "action=policyUpsert",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandSettingsAdmin",
-   "type": "scriptAuthorityManage",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "LAUNCHER.scripts",
-   "policyFamily": "settings",
-   "predicate": "action=policyDelete",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandSettingsAdmin",
-   "type": "scriptAuthorityManage",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "LAUNCHER.scripts",
-   "policyFamily": "settings",
-   "predicate": "action=subscriptionUpsert",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandSettingsAdmin",
-   "type": "scriptAuthorityManage",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "LAUNCHER.scripts",
-   "policyFamily": "settings",
-   "predicate": "action=subscriptionDelete",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandSettingsAdmin",
-   "type": "scriptAuthorityManage",
    "widgetAllowed": false
   },
   {
@@ -1645,7 +1389,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncherPorts",
    "type": "controlPortsGet",
    "widgetAllowed": false
   },
@@ -1657,7 +1400,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandSettingsAdmin",
    "type": "controlPortsSet",
    "widgetAllowed": false
   },
@@ -1669,7 +1411,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandSettingsAdmin",
    "type": "tsnetSet",
    "widgetAllowed": false
   },
@@ -1681,7 +1422,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "launcherLogsTail",
    "widgetAllowed": false
   },
@@ -1693,7 +1433,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "crashLogs",
    "widgetAllowed": false
   },
@@ -1705,7 +1444,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "tsnetStatus",
    "widgetAllowed": false
   },
@@ -1717,7 +1455,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "listenerStatus",
    "widgetAllowed": false
   },
@@ -1729,7 +1466,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "diagnosticsBundle",
    "widgetAllowed": false
   },
@@ -1741,7 +1477,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandFrecency",
    "type": "frecencyGet",
    "widgetAllowed": false
   },
@@ -1753,7 +1488,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandFrecency",
    "type": "frecencyUpdate",
    "widgetAllowed": false
   },
@@ -1765,7 +1499,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandFrecencyRead",
    "type": "frecencyExplain",
    "widgetAllowed": false
   },
@@ -1777,7 +1510,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandFrecencyRead",
    "type": "frecencyExplain",
    "widgetAllowed": false
   },
@@ -1789,7 +1521,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandFrecency",
    "type": "frecencyExplain",
    "widgetAllowed": false
   },
@@ -1801,7 +1532,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandFrecency",
    "type": "appArchive",
    "widgetAllowed": false
   },
@@ -1813,7 +1543,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandFrecencyRead",
    "type": "appArchive",
    "widgetAllowed": false
   },
@@ -1825,7 +1554,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandFrecency",
    "type": "appArchive",
    "widgetAllowed": false
   },
@@ -1837,7 +1565,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandFrecency",
    "type": "appArchive",
    "widgetAllowed": false
   },
@@ -1849,7 +1576,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandConfigDiff",
    "type": "configDiff",
    "widgetAllowed": false
   },
@@ -1861,7 +1587,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandConfig",
    "type": "configGet",
    "widgetAllowed": false
   },
@@ -1873,7 +1598,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandConfig",
    "type": "configReplace",
    "widgetAllowed": false
   },
@@ -1885,7 +1609,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandConfig",
    "type": "configSeed",
    "widgetAllowed": false
   },
@@ -1897,7 +1620,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandConfig",
    "type": "configValidate",
    "widgetAllowed": false
   },
@@ -1909,7 +1631,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandWrapper",
    "type": "contentBatch",
    "widgetAllowed": false
   },
@@ -1921,7 +1642,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataRead.contacts",
    "type": "contentQuery",
    "widgetAllowed": false
   },
@@ -1933,7 +1653,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataRead.contacts",
    "type": "contentQuery",
    "widgetAllowed": false
   },
@@ -1945,7 +1664,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataRead.contacts",
    "type": "contentQuery",
    "widgetAllowed": false
   },
@@ -1957,7 +1675,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataRead.contacts",
    "type": "contentQuery",
    "widgetAllowed": false
   },
@@ -1969,7 +1686,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataRead.contacts",
    "type": "contentQuery",
    "widgetAllowed": false
   },
@@ -1981,7 +1697,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataRead.calendar",
    "type": "contentQuery",
    "widgetAllowed": false
   },
@@ -1993,7 +1708,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataRead.calendar",
    "type": "contentQuery",
    "widgetAllowed": false
   },
@@ -2005,7 +1719,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataRead.calendar",
    "type": "contentQuery",
    "widgetAllowed": false
   },
@@ -2017,7 +1730,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataRead.calendar",
    "type": "contentQuery",
    "widgetAllowed": false
   },
@@ -2029,7 +1741,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataWrite.contacts",
    "type": "contentWrite",
    "widgetAllowed": false
   },
@@ -2041,7 +1752,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataWrite.contacts",
    "type": "contentWrite",
    "widgetAllowed": false
   },
@@ -2053,7 +1763,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataWrite.calendar",
    "type": "contentWrite",
    "widgetAllowed": false
   },
@@ -2065,7 +1774,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataWrite.calendar",
    "type": "contentWrite",
    "widgetAllowed": false
   },
@@ -2077,7 +1785,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataWrite.contacts",
    "type": "contentWrite",
    "widgetAllowed": false
   },
@@ -2089,7 +1796,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataWrite.contacts",
    "type": "contentWrite",
    "widgetAllowed": false
   },
@@ -2101,7 +1807,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataWrite.calendar",
    "type": "contentWrite",
    "widgetAllowed": false
   },
@@ -2113,7 +1818,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataWrite.calendar",
    "type": "contentWrite",
    "widgetAllowed": false
   },
@@ -2125,7 +1829,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataWrite.contacts",
    "type": "contentWrite",
    "widgetAllowed": false
   },
@@ -2137,7 +1840,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataWrite.contacts",
    "type": "contentWrite",
    "widgetAllowed": false
   },
@@ -2149,7 +1851,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataWrite.calendar",
    "type": "contentWrite",
    "widgetAllowed": false
   },
@@ -2161,7 +1862,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "contentResource",
-   "scriptGrant": "commandDataWrite.calendar",
    "type": "contentWrite",
    "widgetAllowed": false
   },
@@ -2173,7 +1873,6 @@
    "resultFilterClass": "controlCommands",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "controlStatus",
    "widgetAllowed": false
   },
@@ -2185,7 +1884,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.deviceTelemetry",
    "type": "deviceInfo",
    "widgetAllowed": true
   },
@@ -2197,7 +1895,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.deviceTelemetry",
    "type": "deviceState",
    "widgetAllowed": true
   },
@@ -2209,7 +1906,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "diagnostics",
    "widgetAllowed": false
   },
@@ -2221,7 +1917,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandUiControl",
    "type": "displayScreenshot",
    "widgetAllowed": false
   },
@@ -2233,7 +1928,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "eventConsumerAck",
    "widgetAllowed": false
   },
@@ -2245,7 +1939,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "eventConsumerForget",
    "widgetAllowed": false
   },
@@ -2257,7 +1950,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "eventConsumerRead",
    "widgetAllowed": false
   },
@@ -2269,7 +1961,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "eventConsumersList",
    "widgetAllowed": false
   },
@@ -2281,7 +1972,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "eventJournalConfigure",
    "widgetAllowed": false
   },
@@ -2293,7 +1983,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "eventJournalRead",
    "widgetAllowed": false
   },
@@ -2305,7 +1994,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "eventJournalStatus",
    "widgetAllowed": false
   },
@@ -2317,7 +2005,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.files",
    "type": "fileList",
    "widgetAllowed": false
   },
@@ -2329,7 +2016,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "fileActionSubset",
-   "scriptGrant": "commandDataRead.files",
    "type": "fileManage",
    "widgetAllowed": false
   },
@@ -2341,7 +2027,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "fileActionSubset",
-   "scriptGrant": "commandDataWrite.files",
    "type": "fileManage",
    "widgetAllowed": false
   },
@@ -2353,7 +2038,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "fileActionSubset",
-   "scriptGrant": "commandDataWrite.files",
    "type": "fileManage",
    "widgetAllowed": false
   },
@@ -2365,7 +2049,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "fileActionSubset",
-   "scriptGrant": "commandDataWrite.files",
    "type": "fileManage",
    "widgetAllowed": false
   },
@@ -2377,7 +2060,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "fileActionSubset",
-   "scriptGrant": "commandDataRead.files",
    "type": "fileManage",
    "widgetAllowed": false
   },
@@ -2389,7 +2071,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataWrite.files",
    "type": "fileMkdir",
    "widgetAllowed": false
   },
@@ -2401,7 +2082,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.files",
    "type": "fileRead",
    "widgetAllowed": false
   },
@@ -2413,7 +2093,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataWrite.files",
    "type": "fileWrite",
    "widgetAllowed": false
   },
@@ -2425,7 +2104,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandUiControl",
    "type": "find",
    "widgetAllowed": false
   },
@@ -2437,7 +2115,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "gridSet",
    "widgetAllowed": false
   },
@@ -2449,7 +2126,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "homeGet",
    "widgetAllowed": false
   },
@@ -2461,7 +2137,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandUiControl",
    "type": "htmlWidgetRendererCrash",
    "widgetAllowed": false
   },
@@ -2473,7 +2148,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.intentCatalogue",
    "type": "intentCatalogue",
    "widgetAllowed": false
   },
@@ -2485,7 +2159,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandIntent",
    "type": "intent",
    "widgetAllowed": true
   },
@@ -2497,7 +2170,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandIntent",
    "type": "intent",
    "widgetAllowed": true
   },
@@ -2509,7 +2181,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandIntent",
    "type": "intent",
    "widgetAllowed": false
   },
@@ -2521,7 +2192,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandIntent",
    "type": "intent",
    "widgetAllowed": false
   },
@@ -2533,7 +2203,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandIntent",
    "type": "intent",
    "widgetAllowed": false
   },
@@ -2545,7 +2214,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandIntent",
    "type": "intent",
    "widgetAllowed": false
   },
@@ -2557,7 +2225,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandIntent",
    "type": "intent",
    "widgetAllowed": false
   },
@@ -2569,7 +2236,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandIntent",
    "type": "intent",
    "widgetAllowed": false
   },
@@ -2581,7 +2247,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandWrapper",
    "type": "jobCancel",
    "widgetAllowed": false
   },
@@ -2593,7 +2258,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandWrapper",
    "type": "jobStart",
    "widgetAllowed": false
   },
@@ -2605,7 +2269,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandWrapper",
    "type": "jobStatus",
    "widgetAllowed": false
   },
@@ -2617,7 +2280,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandWrapper",
    "type": "jobsList",
    "widgetAllowed": false
   },
@@ -2629,7 +2291,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLayoutApply",
    "type": "layoutApply",
    "widgetAllowed": false
   },
@@ -2641,7 +2302,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandApps",
    "type": "launchApp",
    "widgetAllowed": true
   },
@@ -2653,7 +2313,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.appInventory",
    "type": "launcherCatalogue",
    "widgetAllowed": true
   },
@@ -2665,7 +2324,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "launcherHandoff",
    "widgetAllowed": false
   },
@@ -2677,7 +2335,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandControlKeepalive",
    "type": "listenerKeepaliveGet",
    "widgetAllowed": false
   },
@@ -2689,7 +2346,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandControlKeepalive",
    "type": "listenerKeepaliveSet",
    "widgetAllowed": false
   },
@@ -2701,7 +2357,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandUiControl",
    "type": "longPress",
    "widgetAllowed": false
   },
@@ -2713,7 +2368,6 @@
    "resultFilterClass": "nativeResources",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "nativeDataStatus",
    "widgetAllowed": false
   },
@@ -2725,7 +2379,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataWrite.notifications",
    "type": "notificationManage",
    "widgetAllowed": false
   },
@@ -2737,7 +2390,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataWrite.notifications",
    "type": "notificationManage",
    "widgetAllowed": false
   },
@@ -2749,7 +2401,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataWrite.notifications",
    "type": "notificationManage",
    "widgetAllowed": false
   },
@@ -2761,7 +2412,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.notifications",
    "type": "notificationsList",
    "widgetAllowed": false
   },
@@ -2773,7 +2423,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDeviceControl",
    "type": "openAutomationSetup",
    "widgetAllowed": false
   },
@@ -2785,7 +2434,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.appInventory",
    "type": "packageInfo",
    "widgetAllowed": true
   },
@@ -2797,7 +2445,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "pageManage",
    "widgetAllowed": false
   },
@@ -2809,7 +2456,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "pageManage",
    "widgetAllowed": false
   },
@@ -2821,7 +2467,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "pageManage",
    "widgetAllowed": false
   },
@@ -2833,7 +2478,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "pageManage",
    "widgetAllowed": false
   },
@@ -2845,7 +2489,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "pageManage",
    "widgetAllowed": false
   },
@@ -2857,7 +2500,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "pageManage",
    "widgetAllowed": false
   },
@@ -2869,7 +2511,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandPolicy",
    "type": "policyConfirm",
    "widgetAllowed": false
   },
@@ -2881,7 +2522,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandPolicy",
    "type": "policyGet",
    "widgetAllowed": false
   },
@@ -2893,7 +2533,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandPolicy",
    "type": "policySimulate",
    "widgetAllowed": false
   },
@@ -2905,7 +2544,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandPolicy",
    "type": "policyUpdate",
    "widgetAllowed": false
   },
@@ -2917,7 +2555,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandPolicy",
    "type": "policyValidate",
    "widgetAllowed": false
   },
@@ -2929,7 +2566,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.appInventory",
    "type": "providerCatalogue",
    "widgetAllowed": true
   },
@@ -2941,7 +2577,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "providerManage",
    "widgetAllowed": false
   },
@@ -2953,7 +2588,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "providerManage",
    "widgetAllowed": false
   },
@@ -2965,7 +2599,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandTokens",
    "type": "remoteAccessInfo",
    "widgetAllowed": false
   },
@@ -2977,7 +2610,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandTokens",
    "type": "remoteAuthDisable",
    "widgetAllowed": false
   },
@@ -2989,7 +2621,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandTokens",
    "type": "remoteAuthEnable",
    "widgetAllowed": false
   },
@@ -3001,7 +2632,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandTokens",
    "type": "remoteAuthStatus",
    "widgetAllowed": false
   },
@@ -3013,7 +2643,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandTokens",
    "type": "remoteTokens",
    "widgetAllowed": false
   },
@@ -3025,7 +2654,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandTokens",
    "type": "remoteTokens",
    "widgetAllowed": false
   },
@@ -3037,7 +2665,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandTokens",
    "type": "remoteTokens",
    "widgetAllowed": false
   },
@@ -3049,7 +2676,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandTokens",
    "type": "remoteTokens",
    "widgetAllowed": false
   },
@@ -3061,7 +2687,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandTokens",
    "type": "remoteTokens",
    "widgetAllowed": false
   },
@@ -3073,7 +2698,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandTokens",
    "type": "remoteTokens",
    "widgetAllowed": false
   },
@@ -3085,7 +2709,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDeviceControl",
    "type": "requestDeviceAccess",
    "widgetAllowed": false
   },
@@ -3097,20 +2720,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandConfig",
    "type": "reset",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "AUDIT",
-   "policyFamily": "audit",
-   "predicate": "target=script",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
-   "type": "resourceControl",
    "widgetAllowed": false
   },
   {
@@ -3121,7 +2731,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "resourceControl",
    "widgetAllowed": false
   },
@@ -3133,7 +2742,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAutomation",
    "type": "resourceControl",
    "widgetAllowed": false
   },
@@ -3145,7 +2753,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "resourceControl",
    "widgetAllowed": false
   },
@@ -3157,7 +2764,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
    "type": "resourceUsage",
    "widgetAllowed": false
   },
@@ -3169,7 +2775,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "restartSafeMode",
-   "scriptGrant": "commandLauncher",
    "type": "restart",
    "widgetAllowed": false
   },
@@ -3181,7 +2786,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "restartSafeMode",
-   "scriptGrant": "commandLauncher",
    "type": "restart",
    "widgetAllowed": false
   },
@@ -3193,7 +2797,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "restartSafeMode",
-   "scriptGrant": "commandLauncher",
    "type": "restart",
    "widgetAllowed": false
   },
@@ -3205,20 +2808,7 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandUiControl",
    "type": "screenshot",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "AUDIT",
-   "policyFamily": "audit",
-   "predicate": "",
-   "readOnly": true,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandAudit",
-   "type": "scriptLogs",
    "widgetAllowed": false
   },
   {
@@ -3229,7 +2819,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandUiControl",
    "type": "scrollBy",
    "widgetAllowed": false
   },
@@ -3241,7 +2830,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandUiControl",
    "type": "scrollTo",
    "widgetAllowed": false
   },
@@ -3253,7 +2841,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.searchOwner",
    "type": "searchCollections",
    "widgetAllowed": false
   },
@@ -3265,7 +2852,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataWrite.searchOwner",
    "type": "searchIndex",
    "widgetAllowed": false
   },
@@ -3277,7 +2863,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataWrite.searchOwner",
    "type": "searchIndex",
    "widgetAllowed": false
   },
@@ -3289,7 +2874,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataWrite.searchOwner",
    "type": "searchIndex",
    "widgetAllowed": false
   },
@@ -3301,7 +2885,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataWrite.searchOwner",
    "type": "searchIndex",
    "widgetAllowed": false
   },
@@ -3313,7 +2896,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataWrite.searchOwner",
    "type": "searchIndex",
    "widgetAllowed": false
   },
@@ -3325,7 +2907,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataWrite.searchOwner",
    "type": "searchIndex",
    "widgetAllowed": false
   },
@@ -3337,7 +2918,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "searchCollection",
-   "scriptGrant": null,
    "type": "searchQuery",
    "widgetAllowed": true
   },
@@ -3349,7 +2929,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "searchCollection",
-   "scriptGrant": "commandAudit",
    "type": "searchQuery",
    "widgetAllowed": false
   },
@@ -3361,7 +2940,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "searchCollection",
-   "scriptGrant": "commandDataRead.searchOwner",
    "type": "searchQuery",
    "widgetAllowed": false
   },
@@ -3373,7 +2951,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "searchCollection",
-   "scriptGrant": "commandDataRead.searchOwner",
    "type": "searchQuery",
    "widgetAllowed": false
   },
@@ -3385,7 +2962,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "searchCollection",
-   "scriptGrant": null,
    "type": "searchRead",
    "widgetAllowed": true
   },
@@ -3397,7 +2973,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "searchCollection",
-   "scriptGrant": "commandAudit",
    "type": "searchRead",
    "widgetAllowed": false
   },
@@ -3409,7 +2984,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "searchCollection",
-   "scriptGrant": "commandDataRead.searchOwner",
    "type": "searchRead",
    "widgetAllowed": false
   },
@@ -3421,7 +2995,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "searchCollection",
-   "scriptGrant": "commandDataRead.searchOwner",
    "type": "searchRead",
    "widgetAllowed": false
   },
@@ -3433,7 +3006,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "searchCollection",
-   "scriptGrant": "commandDataRead.filesIndex",
    "type": "searchQuery",
    "widgetAllowed": false
   },
@@ -3445,7 +3017,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "searchCollection",
-   "scriptGrant": "commandDataRead.filesIndex",
    "type": "searchRead",
    "widgetAllowed": false
   },
@@ -3457,7 +3028,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": null,
    "type": "selectPage",
    "widgetAllowed": true
   },
@@ -3469,7 +3039,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandUiControl",
    "type": "setText",
    "widgetAllowed": false
   },
@@ -3481,7 +3050,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shell",
    "widgetAllowed": false
   },
@@ -3493,7 +3061,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shell",
    "widgetAllowed": false
   },
@@ -3505,7 +3072,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shell",
    "widgetAllowed": false
   },
@@ -3517,7 +3083,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shell",
    "widgetAllowed": false
   },
@@ -3529,7 +3094,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shell",
    "widgetAllowed": false
   },
@@ -3541,7 +3105,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shell",
    "widgetAllowed": false
   },
@@ -3553,7 +3116,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shell",
    "widgetAllowed": false
   },
@@ -3565,7 +3127,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shell",
    "widgetAllowed": false
   },
@@ -3577,7 +3138,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shell",
    "widgetAllowed": false
   },
@@ -3589,7 +3149,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shell",
    "widgetAllowed": false
   },
@@ -3601,7 +3160,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shell",
    "widgetAllowed": false
   },
@@ -3613,7 +3171,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shell",
    "widgetAllowed": false
   },
@@ -3625,7 +3182,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shellSessionForget",
    "widgetAllowed": false
   },
@@ -3637,7 +3193,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shellSessionRead",
    "widgetAllowed": false
   },
@@ -3649,7 +3204,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shellSessionStart",
    "widgetAllowed": false
   },
@@ -3661,7 +3215,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shellSessionStart",
    "widgetAllowed": false
   },
@@ -3673,7 +3226,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shellSessionStart",
    "widgetAllowed": false
   },
@@ -3685,7 +3237,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shellSessionStop",
    "widgetAllowed": false
   },
@@ -3697,7 +3248,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shellSessionsList",
    "widgetAllowed": false
   },
@@ -3709,7 +3259,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shellStream",
    "widgetAllowed": false
   },
@@ -3721,7 +3270,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shellStream",
    "widgetAllowed": false
   },
@@ -3733,7 +3281,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shellStream",
    "widgetAllowed": false
   },
@@ -3745,7 +3292,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShell",
    "type": "shellStreamStop",
    "widgetAllowed": false
   },
@@ -3757,7 +3303,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandUiControl",
    "type": "snapshot",
    "widgetAllowed": false
   },
@@ -3769,7 +3314,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.state",
    "type": "stateDiff",
    "widgetAllowed": false
   },
@@ -3781,7 +3325,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.state",
    "type": "stateSnapshot",
    "widgetAllowed": false
   },
@@ -3793,7 +3336,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandUiControl",
    "type": "tap",
    "widgetAllowed": false
   },
@@ -3805,7 +3347,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "themeApply",
    "widgetAllowed": false
   },
@@ -3817,7 +3358,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandUiControl",
    "type": "uiDump",
    "widgetAllowed": false
   },
@@ -3829,7 +3369,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandUndo",
    "type": "undoApply",
    "widgetAllowed": false
   },
@@ -3841,7 +3380,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandUndo",
    "type": "undoList",
    "widgetAllowed": false
   },
@@ -3853,7 +3391,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandUndo",
    "type": "undoPreview",
    "widgetAllowed": false
   },
@@ -3865,7 +3402,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandVerifiedAction",
    "type": "verifiedAction",
    "widgetAllowed": false
   },
@@ -3877,7 +3413,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandSequence",
    "type": "sequence",
    "widgetAllowed": false
   },
@@ -3889,7 +3424,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandUiControl",
    "type": "waitFor",
    "widgetAllowed": false
   },
@@ -3901,7 +3435,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandFrecencyRead",
    "type": "usageAnalytics",
    "widgetAllowed": false
   },
@@ -3913,7 +3446,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandFrecencyRead",
    "type": "usageAnalytics",
    "widgetAllowed": false
   },
@@ -3925,7 +3457,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandFrecency",
    "type": "usageAnalytics",
    "widgetAllowed": false
   },
@@ -3937,7 +3468,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "widgetGet",
    "widgetAllowed": false
   },
@@ -3949,7 +3479,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "widgetManage",
    "widgetAllowed": false
   },
@@ -3961,7 +3490,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "widgetManage",
    "widgetAllowed": false
   },
@@ -3973,7 +3501,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "widgetManage",
    "widgetAllowed": false
   },
@@ -3985,7 +3512,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "widgetMove",
    "widgetAllowed": false
   },
@@ -3997,7 +3523,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
    "type": "widgetResize",
    "widgetAllowed": false
   },
@@ -4009,7 +3534,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandBridges",
    "type": "bridgesGet",
    "widgetAllowed": false
   },
@@ -4021,7 +3545,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandBridges",
    "type": "bridgesUpdate",
    "widgetAllowed": false
   },
@@ -4033,7 +3556,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandTermux",
    "type": "termuxStatus",
    "widgetAllowed": false
   },
@@ -4045,7 +3567,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandTermux",
    "type": "termuxRun",
    "widgetAllowed": false
   },
@@ -4057,7 +3578,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandTasker",
    "type": "taskerRun",
    "widgetAllowed": false
   },
@@ -4069,7 +3589,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandMuse",
    "type": "museStatus",
    "widgetAllowed": false
   },
@@ -4081,7 +3600,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandMuse",
    "type": "museOpen",
    "widgetAllowed": false
   },
@@ -4093,7 +3611,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandMuse",
    "type": "museOpen",
    "widgetAllowed": false
   },
@@ -4105,7 +3622,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandMuse",
    "type": "museOpen",
    "widgetAllowed": false
   },
@@ -4117,7 +3633,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandMuse",
    "type": "museOpen",
    "widgetAllowed": false
   },
@@ -4129,7 +3644,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandMuse",
    "type": "museOpen",
    "widgetAllowed": false
   },
@@ -4141,7 +3655,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandMuse",
    "type": "museOpen",
    "widgetAllowed": false
   },
@@ -4153,7 +3666,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandRoles",
    "type": "rolesList",
    "widgetAllowed": false
   },
@@ -4165,7 +3677,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandRoles",
    "type": "roleRequest",
    "widgetAllowed": false
   },
@@ -4177,7 +3688,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandRoles",
    "type": "roleRequest",
    "widgetAllowed": false
   },
@@ -4189,7 +3699,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandRoles",
    "type": "roleRequest",
    "widgetAllowed": false
   },
@@ -4201,7 +3710,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandRoles",
    "type": "roleRequest",
    "widgetAllowed": false
   },
@@ -4213,7 +3721,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandRoles",
    "type": "roleRequest",
    "widgetAllowed": false
   },
@@ -4225,7 +3732,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShortcuts.read",
    "type": "appShortcuts",
    "widgetAllowed": false
   },
@@ -4237,7 +3743,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShortcuts",
    "type": "shortcutLaunch",
    "widgetAllowed": false
   },
@@ -4249,7 +3754,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShortcuts",
    "type": "shortcutPin",
    "widgetAllowed": false
   },
@@ -4261,7 +3765,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandBridges",
    "type": "ownShortcutsPublish",
    "widgetAllowed": false
   },
@@ -4273,7 +3776,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShare",
    "type": "shareSend",
    "widgetAllowed": false
   },
@@ -4285,7 +3787,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShareInbox",
    "type": "shareInboxList",
    "widgetAllowed": false
   },
@@ -4297,7 +3798,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShareInbox",
    "type": "shareInboxManage",
    "widgetAllowed": false
   },
@@ -4309,7 +3809,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShareInbox",
    "type": "shareInboxManage",
    "widgetAllowed": false
   },
@@ -4321,7 +3820,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandShareInbox",
    "type": "shareInboxManage",
    "widgetAllowed": false
   },
@@ -4333,7 +3831,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandIntentTyped",
    "type": "intentTyped",
    "widgetAllowed": false
   },
@@ -4345,7 +3842,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandIntentTyped",
    "type": "intentTyped",
    "widgetAllowed": false
   },
@@ -4357,7 +3853,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandPrivilegedAdmin",
    "type": "privilegedGet",
    "widgetAllowed": false
   },
@@ -4369,7 +3864,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandPrivilegedAdmin",
    "type": "privilegedUpdate",
    "widgetAllowed": false
   },
@@ -4381,7 +3875,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAccessibilityGesture",
    "type": "accessibilityGesture",
    "widgetAllowed": false
   },
@@ -4393,7 +3886,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAccessibilityGesture",
    "type": "accessibilityGesture",
    "widgetAllowed": false
   },
@@ -4405,7 +3897,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAccessibilityGesture",
    "type": "accessibilityGesture",
    "widgetAllowed": false
   },
@@ -4417,7 +3908,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAccessibilityGesture",
    "type": "accessibilityGesture",
    "widgetAllowed": false
   },
@@ -4429,7 +3919,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAccessibilityGesture",
    "type": "accessibilityGesture",
    "widgetAllowed": false
   },
@@ -4441,7 +3930,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAccessibilityGlobal",
    "type": "accessibilityGlobalAction",
    "widgetAllowed": false
   },
@@ -4453,7 +3941,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAccessibilityGlobal",
    "type": "accessibilityGlobalAction",
    "widgetAllowed": false
   },
@@ -4465,7 +3952,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAccessibilityGlobal",
    "type": "accessibilityGlobalAction",
    "widgetAllowed": false
   },
@@ -4477,7 +3963,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAccessibilityGlobal",
    "type": "accessibilityGlobalAction",
    "widgetAllowed": false
   },
@@ -4489,7 +3974,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAccessibilityGlobal",
    "type": "accessibilityGlobalAction",
    "widgetAllowed": false
   },
@@ -4501,7 +3985,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAccessibilityGlobal",
    "type": "accessibilityGlobalAction",
    "widgetAllowed": false
   },
@@ -4513,7 +3996,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandAccessibilityGlobal",
    "type": "accessibilityGlobalAction",
    "widgetAllowed": false
   },
@@ -4525,7 +4007,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.notificationsImportant",
    "type": "notificationsImportant",
    "widgetAllowed": true
   },
@@ -4537,7 +4018,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataSurfaceAdmin",
    "type": "dataSurfaceGet",
    "widgetAllowed": false
   },
@@ -4549,7 +4029,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataSurfaceAdmin",
    "type": "dataSurfaceUpdate",
    "widgetAllowed": false
   },
@@ -4561,7 +4040,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.projectionAgenda",
    "type": "dataProjection",
    "widgetAllowed": true
   },
@@ -4573,7 +4051,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.projectionContacts",
    "type": "dataProjection",
    "widgetAllowed": true
   },
@@ -4585,7 +4062,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.projectionFrecency",
    "type": "dataProjection",
    "widgetAllowed": true
   },
@@ -4597,7 +4073,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.projectionNotifications",
    "type": "dataProjection",
    "widgetAllowed": true
   },
@@ -4609,7 +4084,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.projectionDevice",
    "type": "dataProjection",
    "widgetAllowed": true
   },
@@ -4621,7 +4095,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.projectionClock",
    "type": "dataProjection",
    "widgetAllowed": true
   },
@@ -4633,7 +4106,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.projectionWeather",
    "type": "dataProjection",
    "widgetAllowed": true
   },
@@ -4645,7 +4117,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.projectionMuse",
    "type": "dataProjection",
    "widgetAllowed": true
   },
@@ -4657,7 +4128,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataRead.filesIndex",
    "type": "fileIndexStatus",
    "widgetAllowed": false
   },
@@ -4669,7 +4139,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandDataWrite.filesIndex",
    "type": "fileIndexRebuild",
    "widgetAllowed": false
   },
@@ -4681,7 +4150,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLifecycle.read",
    "type": "lifecycleStatus",
    "widgetAllowed": false
   },
@@ -4693,7 +4161,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandTokenLifecycle",
    "type": "tokenLifecycle",
    "widgetAllowed": false
   },
@@ -4705,7 +4172,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandTokenLifecycle",
    "type": "tokenLifecycle",
    "widgetAllowed": false
   },
@@ -4717,7 +4183,6 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": true,
    "schemaFilterClass": "standard",
-   "scriptGrant": "commandLifecycle.run",
    "type": "listenerHeal",
    "widgetAllowed": false
   }
@@ -4728,7 +4193,6 @@
   ],
   "contentRules": {
    "CalendarEvent": {
-    "capability": "CalendarEventsContent",
     "strippedWithoutConsent": [
      "description",
      "location",
@@ -4736,51 +4200,47 @@
     ]
    },
    "NotificationPosted": {
-    "capability": "NotificationsContent",
     "strippedWithoutConsent": [
      "text",
      "title"
     ]
    },
    "NotificationRemoved": {
-    "capability": "NotificationsContent",
     "strippedWithoutConsent": [
      "text",
      "title"
     ]
    }
   },
-  "types": {
-   "accessibilityServiceState": "Accessibility",
-   "accessibilityWindow": "Accessibility",
-   "agentCardAction": "AgentCardsMetadata",
-   "agentCardPosted": "AgentCardsMetadata",
-   "alarm": "Alarm",
-   "appLaunched": "AppUsageMetadata",
-   "battery": "Battery",
-   "calendarEvent": "CalendarEventsMetadata",
-   "charging": "Charging",
-   "configChanged": "ConfigMetadata",
-   "connectivity": "Connectivity",
-   "contactsChanged": "ContactsMetadata",
-   "custom": "ManualTrigger",
-   "deviceConfiguration": "DeviceConfiguration",
-   "deviceIdleMode": "DeviceIdleState",
-   "interruptionFilter": "InterruptionFilterState",
-   "manual": "ManualTrigger",
-   "nightMode": "NightModeState",
-   "notificationPosted": "NotificationsMetadata",
-   "notificationRemoved": "NotificationsMetadata",
-   "packageChanged": "AppPackagesMetadata",
-   "powerSaveMode": "PowerSaveState",
-   "profileChanged": "ProfileMetadata",
-   "ringerMode": "RingerModeState",
-   "screen": "Screen",
-   "thermalStatus": "ThermalState",
-   "time": "Time",
-   "userPresent": "UserPresence",
-   "widgetChanged": "WidgetState"
-  }
+  "types": [
+   "accessibilityServiceState",
+   "accessibilityWindow",
+   "agentCardAction",
+   "agentCardPosted",
+   "alarm",
+   "appLaunched",
+   "battery",
+   "calendarEvent",
+   "charging",
+   "configChanged",
+   "connectivity",
+   "contactsChanged",
+   "custom",
+   "deviceConfiguration",
+   "deviceIdleMode",
+   "interruptionFilter",
+   "nightMode",
+   "notificationPosted",
+   "notificationRemoved",
+   "packageChanged",
+   "powerSaveMode",
+   "profileChanged",
+   "ringerMode",
+   "screen",
+   "thermalStatus",
+   "time",
+   "userPresent"
+  ]
  },
  "explicitGrants": {
   "accessibilityAction": [
@@ -4831,7 +4291,6 @@
    "command.addWidget.widgetType.appGroup",
    "command.addWidget.widgetType.categories",
    "command.addWidget.widgetType.html",
-   "command.addWidget.widgetType.scriptDashboard",
    "command.addWidget.widgetType.suggestions"
   ],
   "agentCardManage": [
@@ -4901,16 +4360,8 @@
   "automationServiceSync": [
    "command.automationServiceSync"
   ],
-  "automationSimulate": [
-   "command.automationSimulate",
-   "command.automationSimulate.language.javascript",
-   "command.automationSimulate.language.lua"
-  ],
   "automationStatus": [
    "command.automationStatus"
-  ],
-  "automationTrigger": [
-   "command.automationTrigger"
   ],
   "backupCreate": [
    "command.backupCreate"
@@ -5349,7 +4800,6 @@
   "resourceControl": [
    "command.resourceControl",
    "command.resourceControl.target.activation",
-   "command.resourceControl.target.script",
    "command.resourceControl.target.widget"
   ],
   "resourceUsage": [
@@ -5371,24 +4821,6 @@
   ],
   "screenshot": [
    "command.screenshot"
-  ],
-  "scriptAuthorityManage": [
-   "command.scriptAuthorityManage",
-   "command.scriptAuthorityManage.action.policyDelete",
-   "command.scriptAuthorityManage.action.policyUpsert",
-   "command.scriptAuthorityManage.action.subscriptionDelete",
-   "command.scriptAuthorityManage.action.subscriptionUpsert"
-  ],
-  "scriptLogs": [
-   "command.scriptLogs"
-  ],
-  "scriptManage": [
-   "command.scriptManage",
-   "command.scriptManage.action.create",
-   "command.scriptManage.action.delete",
-   "command.scriptManage.action.enable",
-   "command.scriptManage.action.setSource",
-   "command.scriptManage.action.update"
   ],
   "scrollBy": [
    "command.scrollBy"
@@ -6473,7 +5905,6 @@
    "widgetType": [
     "html",
     "appGroup",
-    "scriptDashboard",
     "suggestions",
     "categories"
    ]
@@ -6526,12 +5957,6 @@
     "widgetDefault",
     "background",
     "themeFile"
-   ]
-  },
-  "frecency_automation_simulate": {
-   "language": [
-    "lua",
-    "javascript"
    ]
   },
   "frecency_category_manage": {
@@ -6651,7 +6076,6 @@
   },
   "frecency_resource_control": {
    "target": [
-    "script",
     "widget",
     "activation"
    ]
@@ -6663,23 +6087,6 @@
     "browser",
     "dialer",
     "assistant"
-   ]
-  },
-  "frecency_script_authority": {
-   "action": [
-    "policyUpsert",
-    "policyDelete",
-    "subscriptionUpsert",
-    "subscriptionDelete"
-   ]
-  },
-  "frecency_script_manage": {
-   "action": [
-    "create",
-    "update",
-    "delete",
-    "enable",
-    "setSource"
    ]
   },
   "frecency_search_index": {
@@ -7046,11 +6453,10 @@
      "type": "string"
     },
     "widgetType": {
-     "description": "Item type to create: html, appGroup, scriptDashboard, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list).",
+     "description": "Item type to create: html, appGroup, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list).",
      "enum": [
       "html",
       "appGroup",
-      "scriptDashboard",
       "suggestions",
       "categories"
      ],
@@ -7546,7 +6952,7 @@
      "type": "boolean"
     },
     "actions": {
-     "description": "Non-empty typed action array shared by Lua and HTML widgets.",
+     "description": "Non-empty typed action array for HTML widgets.",
      "type": "array"
     },
     "autoRequestPermissions": {
@@ -7642,91 +7048,6 @@
    },
    "type": "object"
   },
-  "frecency_automation_simulate": {
-   "additionalProperties": false,
-   "properties": {
-    "appId": {
-     "maxLength": 160,
-     "type": "string"
-    },
-    "autoRequestPermissions": {
-     "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
-     "type": "boolean"
-    },
-    "event": {
-     "additionalProperties": false,
-     "properties": {
-      "coalescingKey": {
-       "maxLength": 160,
-       "type": "string"
-      },
-      "payload": {
-       "type": "object"
-      },
-      "source": {
-       "maxLength": 160,
-       "type": "string"
-      },
-      "timestampMilliseconds": {
-       "maximum": 9007199254740991,
-       "minimum": 0,
-       "type": "integer"
-      },
-      "type": {
-       "maxLength": 160,
-       "type": "string"
-      }
-     },
-     "required": [
-      "type"
-     ],
-     "type": "object"
-    },
-    "language": {
-     "enum": [
-      "lua",
-      "javascript"
-     ],
-     "type": "string"
-    },
-    "recordId": {
-     "maxLength": 36,
-     "type": "string"
-    },
-    "replies": {
-     "items": {
-      "additionalProperties": false,
-      "properties": {
-       "result": {
-        "type": "object"
-       },
-       "type": {
-        "maxLength": 160,
-        "type": "string"
-       }
-      },
-      "required": [
-       "type",
-       "result"
-      ],
-      "type": "object"
-     },
-     "maxItems": 100,
-     "type": "array"
-    },
-    "scriptId": {
-     "maxLength": 160,
-     "type": "string"
-    },
-    "source": {
-     "maxLength": 65536,
-     "type": "string"
-    }
-   },
-   "required": [],
-   "type": "object"
-  },
   "frecency_automation_status": {
    "additionalProperties": false,
    "properties": {
@@ -7741,30 +7062,6 @@
      "type": "boolean"
     }
    },
-   "type": "object"
-  },
-  "frecency_automation_trigger": {
-   "additionalProperties": false,
-   "properties": {
-    "_ack": {
-     "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
-     "type": "boolean"
-    },
-    "autoRequestPermissions": {
-     "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-     "type": "boolean"
-    },
-    "scriptId": {
-     "description": "Stable configured Frecency script ID with a manual subscription.",
-     "maxLength": 256,
-     "type": "string"
-    }
-   },
-   "required": [
-    "scriptId"
-   ],
    "type": "object"
   },
   "frecency_backup_create": {
@@ -8679,10 +7976,6 @@
      "type": "boolean"
     },
     "includeLogs": {
-     "default": true,
-     "type": "boolean"
-    },
-    "includeScriptLogs": {
      "default": true,
      "type": "boolean"
     },
@@ -10288,13 +9581,6 @@
     "request": {
      "description": "Request arguments for selector and binding checks.",
      "type": "object"
-    },
-    "scriptGrants": {
-     "description": "Script grants for a simulated script actor.",
-     "items": {
-      "type": "string"
-     },
-     "type": "array"
     }
    },
    "required": [],
@@ -10709,13 +9995,8 @@
      "maxLength": 80,
      "type": "string"
     },
-    "scriptId": {
-     "maxLength": 80,
-     "type": "string"
-    },
     "target": {
      "enum": [
-      "script",
       "widget",
       "activation"
      ],
@@ -10818,108 +10099,6 @@
      "type": "boolean"
     }
    },
-   "type": "object"
-  },
-  "frecency_script_authority": {
-   "additionalProperties": false,
-   "properties": {
-    "action": {
-     "enum": [
-      "policyUpsert",
-      "policyDelete",
-      "subscriptionUpsert",
-      "subscriptionDelete"
-     ],
-     "maxLength": 64,
-     "type": "string"
-    },
-    "autoRequestPermissions": {
-     "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
-     "type": "boolean"
-    },
-    "expectedConfigRevision": {
-     "maxLength": 128,
-     "type": "string"
-    },
-    "id": {
-     "maxLength": 128,
-     "type": "string"
-    },
-    "policy": {
-     "description": "Automation policy document.",
-     "type": "object"
-    },
-    "subscription": {
-     "description": "Automation script subscription document.",
-     "type": "object"
-    }
-   },
-   "required": [
-    "action",
-    "id"
-   ],
-   "type": "object"
-  },
-  "frecency_script_logs": {
-   "additionalProperties": false,
-   "properties": {
-    "_ack": {
-     "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
-     "type": "boolean"
-    },
-    "autoRequestPermissions": {
-     "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-     "type": "boolean"
-    }
-   },
-   "type": "object"
-  },
-  "frecency_script_manage": {
-   "additionalProperties": false,
-   "properties": {
-    "action": {
-     "enum": [
-      "create",
-      "update",
-      "delete",
-      "enable",
-      "setSource"
-     ],
-     "maxLength": 64,
-     "type": "string"
-    },
-    "autoRequestPermissions": {
-     "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
-     "type": "boolean"
-    },
-    "enabled": {
-     "type": "boolean"
-    },
-    "expectedConfigRevision": {
-     "maxLength": 128,
-     "type": "string"
-    },
-    "id": {
-     "maxLength": 128,
-     "type": "string"
-    },
-    "record": {
-     "description": "Script record fields.",
-     "type": "object"
-    },
-    "source": {
-     "maxLength": 1000000,
-     "type": "string"
-    }
-   },
-   "required": [
-    "action",
-    "id"
-   ],
    "type": "object"
   },
   "frecency_scroll_by": {
@@ -12351,7 +11530,7 @@
     },
     "options": {
      "additionalProperties": false,
-     "description": "Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, showLabels?}; omitted fields keep their value, null resets to auto/default. HTML stores options in state.options (selfWidget.state.options); suggestions, appGroup and categories render columns/iconSizeDp/showLabels natively; app accepts iconSizeDp/showLabels only; provider and scriptDashboard reject options (no icon grid). Reported by frecency_widget_get/home_get with a supported flag.",
+     "description": "Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, showLabels?}; omitted fields keep their value, null resets to auto/default. HTML stores options in state.options (selfWidget.state.options); suggestions, appGroup and categories render columns/iconSizeDp/showLabels natively; app accepts iconSizeDp/showLabels only; provider widgets reject options (no icon grid). Reported by frecency_widget_get/home_get with a supported flag.",
      "properties": {
       "columns": {
        "description": "Icon-grid columns 2 to 8, or null for auto.",

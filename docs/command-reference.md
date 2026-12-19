@@ -10,7 +10,7 @@ parent: "Remote control"
 
 <!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. -->
 
-This reference contains 191 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 186 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket and HTML widgets. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -41,9 +41,7 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`automationHistory`](#frecency_automation_history) | [`frecency_automation_history`](#frecency_automation_history) |
 | [`automationHistoryEvent`](#frecency_automation_history_event) | [`frecency_automation_history_event`](#frecency_automation_history_event) |
 | [`automationServiceSync`](#frecency_automation_service_sync) | [`frecency_automation_service_sync`](#frecency_automation_service_sync) |
-| [`automationSimulate`](#frecency_automation_simulate) | [`frecency_automation_simulate`](#frecency_automation_simulate) |
 | [`automationStatus`](#frecency_automation_status) | [`frecency_automation_status`](#frecency_automation_status) |
-| [`automationTrigger`](#frecency_automation_trigger) | [`frecency_automation_trigger`](#frecency_automation_trigger) |
 | [`backupCreate`](#frecency_backup_create) | [`frecency_backup_create`](#frecency_backup_create) |
 | [`backupPreview`](#frecency_backup_preview) | [`frecency_backup_preview`](#frecency_backup_preview) |
 | [`backupRestore`](#frecency_backup_restore) | [`frecency_backup_restore`](#frecency_backup_restore) |
@@ -158,9 +156,6 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`roleRequest`](#frecency_role_request) | [`frecency_role_request`](#frecency_role_request) |
 | [`rolesList`](#frecency_roles_list) | [`frecency_roles_list`](#frecency_roles_list) |
 | [`screenshot`](#frecency_screenshot) | [`frecency_screenshot`](#frecency_screenshot) |
-| [`scriptAuthorityManage`](#frecency_script_authority) | [`frecency_script_authority`](#frecency_script_authority) |
-| [`scriptLogs`](#frecency_script_logs) | [`frecency_script_logs`](#frecency_script_logs) |
-| [`scriptManage`](#frecency_script_manage) | [`frecency_script_manage`](#frecency_script_manage) |
 | [`scrollBy`](#frecency_scroll_by) | [`frecency_scroll_by`](#frecency_scroll_by) |
 | [`scrollTo`](#frecency_scroll_to) | [`frecency_scroll_to`](#frecency_scroll_to) |
 | [`searchCollections`](#frecency_search_collections) | [`frecency_search_collections`](#frecency_search_collections) |
@@ -216,7 +211,7 @@ Run one supported action on a node from an unexpired accessibility snapshot.
 
 Ordinary command: `accessibilityAction`. [Token scope definitions](token-permissions.md#accessibilityaction). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("accessibilityAction", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "accessibilityAction"}))`. Lua: set `request.type = "accessibilityAction"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("accessibilityAction", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -291,7 +286,7 @@ Perform one accessibility gesture (tap, hold, doubleTap, swipe, twoFingerSwipe) 
 
 Ordinary command: `accessibilityGesture`. [Token scope definitions](token-permissions.md#accessibilitygesture). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("accessibilityGesture", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "accessibilityGesture"}))`. Lua: set `request.type = "accessibilityGesture"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("accessibilityGesture", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -422,7 +417,7 @@ Perform one accessibility global action (back, home, recents, notifications, qui
 
 Ordinary command: `accessibilityGlobalAction`. [Token scope definitions](token-permissions.md#accessibilityglobalaction). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("accessibilityGlobalAction", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "accessibilityGlobalAction"}))`. Lua: set `request.type = "accessibilityGlobalAction"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("accessibilityGlobalAction", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -467,7 +462,7 @@ Read a bounded snapshot of the active Android accessibility tree. The owner must
 
 Ordinary command: `accessibilitySnapshot`. [Token scope definitions](token-permissions.md#accessibilitysnapshot). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("accessibilitySnapshot", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "accessibilitySnapshot"}))`. Lua: set `request.type = "accessibilitySnapshot"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("accessibilitySnapshot", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -501,7 +496,7 @@ Request best-effort thread interruption of one running activity. Does not roll b
 
 Ordinary command: `activityCancel`. [Token scope definitions](token-permissions.md#activitycancel). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("activityCancel", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "activityCancel"}))`. Lua: set `request.type = "activityCancel"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("activityCancel", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -537,7 +532,7 @@ Configure audit retention (retentionDays 1..90, maximumRecords 100..100000) and 
 
 Ordinary command: `activityConfigure`. [Token scope definitions](token-permissions.md#activityconfigure). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("activityConfigure", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "activityConfigure"}))`. Lua: set `request.type = "activityConfigure"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("activityConfigure", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -583,7 +578,7 @@ Read persistent command metadata without arguments or payloads, joined with audi
 
 Ordinary command: `activityRead`. [Token scope definitions](token-permissions.md#activityread). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("activityRead", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "activityRead"}))`. Lua: set `request.type = "activityRead"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("activityRead", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -659,7 +654,7 @@ Place one new item in the first fitting free cells of pageId, or the selected pa
 
 Ordinary command: `addWidget`. [Token scope definitions](token-permissions.md#addwidget). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("addWidget", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "addWidget"}))`. Lua: set `request.type = "addWidget"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("addWidget", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -669,7 +664,7 @@ WebView invocation: `await frecency.command("addWidget", fields)`. Headless Java
 | `packageId` | No | `string` | `Not declared` | Widget-library template package ID from frecency_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package. {"maxLength": 80} |
 | `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from frecency_snapshot. {"maxLength": 256} |
 | `title` | No | `string` | `Not declared` | Optional appGroup/categories label. Omit it to use the default label. {"maxLength": 8192} |
-| `widgetType` | Yes | `string` | `Not declared` | Item type to create: html, appGroup, scriptDashboard, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list). {"enum": ["html", "appGroup", "scriptDashboard", "suggestions", "categories"], "maxLength": 256} |
+| `widgetType` | Yes | `string` | `Not declared` | Item type to create: html, appGroup, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list). {"enum": ["html", "appGroup", "suggestions", "categories"], "maxLength": 256} |
 
 
 
@@ -713,11 +708,10 @@ WebView invocation: `await frecency.command("addWidget", fields)`. Headless Java
       "type": "string"
     },
     "widgetType": {
-      "description": "Item type to create: html, appGroup, scriptDashboard, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list).",
+      "description": "Item type to create: html, appGroup, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list).",
       "enum": [
         "html",
         "appGroup",
-        "scriptDashboard",
         "suggestions",
         "categories"
       ],
@@ -738,7 +732,7 @@ Dismiss or snooze one of your own agent cards. Acting on a card (approve/decline
 
 Ordinary command: `agentCardManage`. [Token scope definitions](token-permissions.md#agentcardmanage). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("agentCardManage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "agentCardManage"}))`. Lua: set `request.type = "agentCardManage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("agentCardManage", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -790,7 +784,7 @@ Post a structured proactive agent card to the home surface: kind briefing/alert/
 
 Ordinary command: `agentCardPost`. [Token scope definitions](token-permissions.md#agentcardpost). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("agentCardPost", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "agentCardPost"}))`. Lua: set `request.type = "agentCardPost"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("agentCardPost", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -899,7 +893,7 @@ List agent cards visible to this actor (scoped actors see only their own; owner 
 
 Ordinary command: `agentCardsList`. [Token scope definitions](token-permissions.md#agentcardslist). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("agentCardsList", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "agentCardsList"}))`. Lua: set `request.type = "agentCardsList"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("agentCardsList", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -946,7 +940,7 @@ Get or set the owner agent-card posting policy: quiet hours (device-local minute
 
 Ordinary command: `agentCardsPolicy`. [Token scope definitions](token-permissions.md#agentcardspolicy). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("agentCardsPolicy", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "agentCardsPolicy"}))`. Lua: set `request.type = "agentCardsPolicy"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("agentCardsPolicy", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -1028,7 +1022,7 @@ Run one app action on a launchable component: launch, addShortcut, appInfo, unin
 
 Ordinary command: `appAction`. [Token scope definitions](token-permissions.md#appaction). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("appAction", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "appAction"}))`. Lua: set `request.type = "appAction"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("appAction", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -1081,11 +1075,11 @@ WebView invocation: `await frecency.command("appAction", fields)`. Headless Java
 
 ## frecency_app_archive
 
-Launcher-level app archive (freeze) beyond the hide list, and unused-app detection. action=list: archived apps with archivedAt and Android-archive state. action=archive/unarchive: move one package in/out of the archive; archived apps leave every Frecency surface (drawer/search/dock/groups/catalogue/snapshot/notifications/shortcuts) and frecency ranking. This is NOT an Android freeze: without root/device-owner Frecency cannot stop or disable another app, and the app stays launchable outside Frecency. requestAndroidArchive=true additionally asks Android's archive API (API 35+, installer-of-record only); the result reports requested/failed, never verified. action=unused: surfacing only, candidates not used in unusedDays (default 60) with reasons; nothing is archived automatically, and without usage access only install age is used and reported. Hidden/archived packages are excluded for actors without hidden authority. Explicit command.appArchive grant only; archive/unarchive need the launcher.frecency cell (commandFrecency for scripts).
+Launcher-level app archive (freeze) beyond the hide list, and unused-app detection. action=list: archived apps with archivedAt and Android-archive state. action=archive/unarchive: move one package in/out of the archive; archived apps leave every Frecency surface (drawer/search/dock/groups/catalogue/snapshot/notifications/shortcuts) and frecency ranking. This is NOT an Android freeze: without root/device-owner Frecency cannot stop or disable another app, and the app stays launchable outside Frecency. requestAndroidArchive=true additionally asks Android's archive API (API 35+, installer-of-record only); the result reports requested/failed, never verified. action=unused: surfacing only, candidates not used in unusedDays (default 60) with reasons; nothing is archived automatically, and without usage access only install age is used and reported. Hidden/archived packages are excluded for actors without hidden authority. Explicit command.appArchive grant only; archive/unarchive need the launcher.frecency cell.
 
 Ordinary command: `appArchive`. [Token scope definitions](token-permissions.md#apparchive). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("appArchive", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "appArchive"}))`. Lua: set `request.type = "appArchive"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("appArchive", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -1158,7 +1152,7 @@ List the launcher app catalogue with stable semantic IDs, human labels, package 
 
 Ordinary command: `appCatalogue`. [Token scope definitions](token-permissions.md#appcatalogue). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("appCatalogue", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "appCatalogue"}))`. Lua: set `request.type = "appCatalogue"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("appCatalogue", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -1238,7 +1232,7 @@ Read launchable activity icons as bounded encoded images. Use component for one 
 
 Ordinary command: `appIcon`. [Token scope definitions](token-permissions.md#appicon). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("appIcon", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "appIcon"}))`. Lua: set `request.type = "appIcon"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("appIcon", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -1297,7 +1291,7 @@ Launcher shortcut catalogue via LauncherApps. Requires Frecency to be the defaul
 
 Ordinary command: `appShortcuts`. [Token scope definitions](token-permissions.md#appshortcuts). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("appShortcuts", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "appShortcuts"}))`. Lua: set `request.type = "appShortcuts"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("appShortcuts", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -1350,7 +1344,7 @@ Read appearance by scope: widgetDefault (default widget style), background (laun
 
 Ordinary command: `appearanceGet`. [Token scope definitions](token-permissions.md#appearanceget). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("appearanceGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "appearanceGet"}))`. Lua: set `request.type = "appearanceGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("appearanceGet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -1396,7 +1390,7 @@ Write appearance by scope: widgetDefault or background (launcher.edit.v6). docum
 
 Ordinary command: `appearanceSet`. [Token scope definitions](token-permissions.md#appearanceset). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("appearanceSet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "appearanceSet"}))`. Lua: set `request.type = "appearanceSet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("appearanceSet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -1447,16 +1441,16 @@ WebView invocation: `await frecency.command("appearanceSet", fields)`. Headless 
 
 ## frecency_automation_dispatch
 
-Run the same typed action array used by an HTML widget or Lua script. Action fields: frecency://docs/guides/actions-state; Accessibility actions and humanized gestures: frecency://docs/guides/actions-ui.
+Run the typed action array used by HTML widgets. Action fields: frecency://docs/guides/actions-state; Accessibility actions and humanized gestures: frecency://docs/guides/actions-ui.
 
 Ordinary command: `automationDispatch`. [Token scope definitions](token-permissions.md#automationdispatch). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("automationDispatch", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "automationDispatch"}))`. Lua: set `request.type = "automationDispatch"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("automationDispatch", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `actions` | Yes | `array` | `Not declared` | Non-empty typed action array shared by Lua and HTML widgets. |
+| `actions` | Yes | `array` | `Not declared` | Non-empty typed action array for HTML widgets. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `sourceWidgetAddress` | Yes | `string` | `Not declared` | Stable source HTML widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
@@ -1472,7 +1466,7 @@ WebView invocation: `await frecency.command("automationDispatch", fields)`. Head
       "type": "boolean"
     },
     "actions": {
-      "description": "Non-empty typed action array shared by Lua and HTML widgets.",
+      "description": "Non-empty typed action array for HTML widgets.",
       "type": "array"
     },
     "autoRequestPermissions": {
@@ -1496,11 +1490,11 @@ WebView invocation: `await frecency.command("automationDispatch", fields)`. Head
 
 ## frecency_automation_history
 
-Browse persistent causal automation metadata with seven-day/20000-record retention. Exact optional kind/name/outcome/traceId/recordId filters; newest first, limit/offset pagination. Links event to handler and command via traceId and parentId. No request arguments or payloads. Payload retention is separate. History starts at installation; it is not an audit of every Android action.
+Browse persistent causal automation metadata with seven-day/20000-record retention. Exact optional kind/name/outcome/traceId/recordId filters; newest first, limit/offset pagination. Links event to handler and command via traceId and parentId. No request arguments or payloads. Payload retention is separate. History starts at installation; it is not an audit of every Android action. Script simulation was removed with the script runtime in 0.97.0.
 
 Ordinary command: `automationHistory`. [Token scope definitions](token-permissions.md#automationhistory). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("automationHistory", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "automationHistory"}))`. Lua: set `request.type = "automationHistory"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("automationHistory", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -1566,7 +1560,7 @@ Read a retained event payload by automationHistory event recordId. This grant di
 
 Ordinary command: `automationHistoryEvent`. [Token scope definitions](token-permissions.md#automationhistoryevent). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("automationHistoryEvent", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "automationHistoryEvent"}))`. Lua: set `request.type = "automationHistoryEvent"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("automationHistoryEvent", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -1598,11 +1592,11 @@ WebView invocation: `await frecency.command("automationHistoryEvent", fields)`. 
 
 ## frecency_automation_service_sync
 
-Re-evaluate the current automation policy and ask the private Android service to reload its public configuration.
+Ask the private Android service to reload its public configuration and re-register widget event subscriptions.
 
 Ordinary command: `automationServiceSync`. [Token scope definitions](token-permissions.md#automationservicesync). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("automationServiceSync", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "automationServiceSync"}))`. Lua: set `request.type = "automationServiceSync"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("automationServiceSync", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -1626,126 +1620,17 @@ WebView invocation: `await frecency.command("automationServiceSync", fields)`. H
       "type": "boolean"
     }
   },
-  "type": "object"
-}
-```
-
-## frecency_automation_simulate
-
-Simulate current Lua/JavaScript source, scriptId or appId against event {type,payload,source?,timestampMilliseconds?,coalescingKey?} or recorded event recordId. Exactly one source target required. Never executes intercepted commands or returned actions and never saves state. Optional ordered replies [{type,result}] supply fake command results. Returns captured commands, action kinds, sourceRevision and outcome. A sample is untrusted data; replay uses current source, not historical source. This grant can read recorded event payloads from all sources subject to current Android permissions.
-
-Ordinary command: `automationSimulate`. [Token scope definitions](token-permissions.md#automationsimulate). [Result envelope and task guides](developer-manual.md#result-contract).
-
-WebView invocation: `await frecency.command("automationSimulate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "automationSimulate"}))`. Lua: set `request.type = "automationSimulate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
-
-| Parameter | Required | Type | Default | Definition and bounds |
-| --- | --- | --- | --- | --- |
-| `appId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 160} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
-| `event` | No | `object` | `Not declared` | See the complete schema below. |
-| `language` | No | `string` | `Not declared` | See the complete schema below. {"enum": ["lua", "javascript"]} |
-| `recordId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 36} |
-| `replies` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 100} |
-| `scriptId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 160} |
-| `source` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 65536} |
-
-
-
-```json
-{
-  "additionalProperties": false,
-  "properties": {
-    "appId": {
-      "maxLength": 160,
-      "type": "string"
-    },
-    "autoRequestPermissions": {
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
-      "type": "boolean"
-    },
-    "event": {
-      "additionalProperties": false,
-      "properties": {
-        "coalescingKey": {
-          "maxLength": 160,
-          "type": "string"
-        },
-        "payload": {
-          "type": "object"
-        },
-        "source": {
-          "maxLength": 160,
-          "type": "string"
-        },
-        "timestampMilliseconds": {
-          "maximum": 9007199254740991,
-          "minimum": 0,
-          "type": "integer"
-        },
-        "type": {
-          "maxLength": 160,
-          "type": "string"
-        }
-      },
-      "required": [
-        "type"
-      ],
-      "type": "object"
-    },
-    "language": {
-      "enum": [
-        "lua",
-        "javascript"
-      ],
-      "type": "string"
-    },
-    "recordId": {
-      "maxLength": 36,
-      "type": "string"
-    },
-    "replies": {
-      "items": {
-        "additionalProperties": false,
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "type": {
-            "maxLength": 160,
-            "type": "string"
-          }
-        },
-        "required": [
-          "type",
-          "result"
-        ],
-        "type": "object"
-      },
-      "maxItems": 100,
-      "type": "array"
-    },
-    "scriptId": {
-      "maxLength": 160,
-      "type": "string"
-    },
-    "source": {
-      "maxLength": 65536,
-      "type": "string"
-    }
-  },
-  "required": [],
   "type": "object"
 }
 ```
 
 ## frecency_automation_status
 
-Read typed automation capabilities, event requirements, available sensors, and relevant Android access state.
+Read automation event types, widget subscription fields, Android access state and inactive widget units.
 
 Ordinary command: `automationStatus`. [Token scope definitions](token-permissions.md#automationstatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("automationStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "automationStatus"}))`. Lua: set `request.type = "automationStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("automationStatus", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -1769,60 +1654,17 @@ WebView invocation: `await frecency.command("automationStatus", fields)`. Headle
       "type": "boolean"
     }
   },
-  "type": "object"
-}
-```
-
-## frecency_automation_trigger
-
-Queue one fixed manual event for an enabled configured script with a matching policy and subscription.
-
-Ordinary command: `automationTrigger`. [Token scope definitions](token-permissions.md#automationtrigger). [Result envelope and task guides](developer-manual.md#result-contract).
-
-WebView invocation: `await frecency.command("automationTrigger", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "automationTrigger"}))`. Lua: set `request.type = "automationTrigger"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
-
-| Parameter | Required | Type | Default | Definition and bounds |
-| --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `scriptId` | Yes | `string` | `Not declared` | Stable configured Frecency script ID with a manual subscription. {"maxLength": 256} |
-
-
-
-```json
-{
-  "additionalProperties": false,
-  "properties": {
-    "_ack": {
-      "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
-      "type": "boolean"
-    },
-    "autoRequestPermissions": {
-      "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "type": "boolean"
-    },
-    "scriptId": {
-      "description": "Stable configured Frecency script ID with a manual subscription.",
-      "maxLength": 256,
-      "type": "string"
-    }
-  },
-  "required": [
-    "scriptId"
-  ],
   "type": "object"
 }
 ```
 
 ## frecency_backup_create
 
-Create an AES-GCM encrypted portable home, widget-state and Lua snapshot. Passphrase required. Remote credentials and control ports always remain outside backups. Requires the matching explicit operation grant for scoped remote clients.
+Create an AES-GCM encrypted portable home and widget-state snapshot. Passphrase required. Remote credentials and control ports always remain outside backups. Requires the matching explicit operation grant for scoped remote clients.
 
 Ordinary command: `backupCreate`. [Token scope definitions](token-permissions.md#backupcreate). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("backupCreate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "backupCreate"}))`. Lua: set `request.type = "backupCreate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("backupCreate", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -1860,7 +1702,7 @@ Decrypt and validate an archive into protected staging without replacing current
 
 Ordinary command: `backupPreview`. [Token scope definitions](token-permissions.md#backuppreview). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("backupPreview", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "backupPreview"}))`. Lua: set `request.type = "backupPreview"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("backupPreview", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -1900,11 +1742,11 @@ WebView invocation: `await frecency.command("backupPreview", fields)`. Headless 
 
 ## frecency_backup_restore
 
-Replace home from a validated preview, with rollback recovery and an undo-journal entry for the previous configuration document (partial scope: assets and custom-app runtime are not in the undo pre-image; owner allowWithoutUndo proceeds when the pre-image exceeds the journal cap). A legacy chat section in an older archive is ignored. Requires previewId, exact sha256 and confirm=true. Future automation remains disabled unless activateAutomation=true. Imported pending or claimed app timers always require review; active alerts and native sessions are not resumed. Remote auth and ports remain.
+Replace home from a validated preview, with rollback recovery and an undo-journal entry for the previous configuration document (partial scope: assets and custom-app runtime are not in the undo pre-image; owner allowWithoutUndo proceeds when the pre-image exceeds the journal cap). A legacy chat section in an older archive is ignored. Requires previewId, exact sha256 and confirm=true. Restored widgets remain inactive unless activateAutomation=true. Imported pending or claimed app timers always require review; active alerts and native sessions are not resumed. Remote auth and ports remain.
 
 Ordinary command: `backupRestore`. [Token scope definitions](token-permissions.md#backuprestore). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("backupRestore", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "backupRestore"}))`. Lua: set `request.type = "backupRestore"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("backupRestore", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -1962,7 +1804,7 @@ List encrypted archive paths and metadata without reading contents. Requires the
 
 Ordinary command: `backupsList`. [Token scope definitions](token-permissions.md#backupslist). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("backupsList", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "backupsList"}))`. Lua: set `request.type = "backupsList"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("backupsList", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -2003,7 +1845,7 @@ Read bridge enablement, allowlists, destinations, dormant-holder suspension and 
 
 Ordinary command: `bridgesGet`. [Token scope definitions](token-permissions.md#bridgesget). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("bridgesGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "bridgesGet"}))`. Lua: set `request.type = "bridgesGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("bridgesGet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -2028,11 +1870,11 @@ WebView invocation: `await frecency.command("bridgesGet", fields)`. Headless Jav
 
 ## frecency_bridges_update
 
-Update bridge allowlists/destinations (owner only, sensitive admin). Enabling or disabling a bridge, Tasker secret rotation, dormant-holder reaffirmation and corrupt-state reset are phone-only enrolment acts and are refused for owner tokens and jobs. patch fields: termux{enabled,allowedRoots}, tasker{enabled,inboundEnabled,allowedTasks,rotateSecret,revokePluginMappings}, muse{enabled,deepLinkTemplate}, share{enabled,destinations,autoForwardTextDestinationId}, reaffirmHolders (bridge:holder ids), reset. Optional expectedRevision CAS from bridgesGet. Enabling bumps the dormant-grant epoch: pre-existing scoped/script holders are suspended until reaffirmed on the phone.
+Update bridge allowlists/destinations (owner only, sensitive admin). Enabling or disabling a bridge, Tasker secret rotation, dormant-holder reaffirmation and corrupt-state reset are phone-only enrolment acts and are refused for owner tokens and jobs. patch fields: termux{enabled,allowedRoots}, tasker{enabled,inboundEnabled,allowedTasks,rotateSecret,revokePluginMappings}, muse{enabled,deepLinkTemplate}, share{enabled,destinations,autoForwardTextDestinationId}, reaffirmHolders (bridge:holder ids), reset. Optional expectedRevision CAS from bridgesGet. Enabling bumps the dormant-grant epoch: pre-existing scoped holders are suspended until reaffirmed on the phone.
 
 Ordinary command: `bridgesUpdate`. [Token scope definitions](token-permissions.md#bridgesupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("bridgesUpdate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "bridgesUpdate"}))`. Lua: set `request.type = "bridgesUpdate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("bridgesUpdate", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -2079,7 +1921,7 @@ Discover what this build can do, what is blocked and by what, and what the calle
 
 Ordinary command: `capabilities`. [Token scope definitions](token-permissions.md#capabilities). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("capabilities", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "capabilities"}))`. Lua: set `request.type = "capabilities"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("capabilities", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -2108,7 +1950,7 @@ List app categories (first-class named membership lists, independent of placed w
 
 Ordinary command: `categoriesList`. [Token scope definitions](token-permissions.md#categorieslist). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("categoriesList", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "categoriesList"}))`. Lua: set `request.type = "categoriesList"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("categoriesList", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -2149,7 +1991,7 @@ Create, rename, delete and assign apps to categories. action create: title, opti
 
 Ordinary command: `categoryManage`. [Token scope definitions](token-permissions.md#categorymanage). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("categoryManage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "categoryManage"}))`. Lua: set `request.type = "categoryManage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("categoryManage", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -2239,7 +2081,7 @@ Suggest a category for each ungrouped launchable app (hidden apps excluded witho
 
 Ordinary command: `categorySuggest`. [Token scope definitions](token-permissions.md#categorysuggest). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("categorySuggest", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "categorySuggest"}))`. Lua: set `request.type = "categorySuggest"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("categorySuggest", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -2280,7 +2122,7 @@ Read the native chrome configuration: dockMode (static, recents, frecency or pre
 
 Ordinary command: `chromeGet`. [Token scope definitions](token-permissions.md#chromeget). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("chromeGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "chromeGet"}))`. Lua: set `request.type = "chromeGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("chromeGet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -2314,7 +2156,7 @@ Partially update the native chrome configuration; at least one field is required
 
 Ordinary command: `chromeSet`. [Token scope definitions](token-permissions.md#chromeset). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("chromeSet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "chromeSet"}))`. Lua: set `request.type = "chromeSet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("chromeSet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -2425,11 +2267,11 @@ WebView invocation: `await frecency.command("chromeSet", fields)`. Headless Java
 
 ## frecency_config_diff
 
-Diff configuration documents by stable ID (pages/widgets/scripts/automation matched by ID, so moves read as moves). from defaults to current; fromRevision resolves a retained undo pre-image; to defaults to current. fromRevision resolves only pre-images visible to the caller (own entries, or any for the owner); another actor's pre-image reads as not-found. An invalid to document returns valid=false with the validation error instead of throwing. Script/HTML sources diff as hash+line counts unless includeSource and the caller is owner or holds configGet. Explicit command.configDiff grant only; never part of launcher.read.
+Diff configuration documents by stable ID (pages/widgets matched by ID, so moves read as moves). from defaults to current; fromRevision resolves a retained undo pre-image; to defaults to current. fromRevision resolves only pre-images visible to the caller (own entries, or any for the owner); another actor's pre-image reads as not-found. An invalid to document returns valid=false with the validation error instead of throwing. HTML sources diff as hash+line counts unless includeSource and the caller is owner or holds configGet. Explicit command.configDiff grant only; never part of launcher.read.
 
 Ordinary command: `configDiff`. [Token scope definitions](token-permissions.md#configdiff). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("configDiff", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "configDiff"}))`. Lua: set `request.type = "configDiff"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("configDiff", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -2476,7 +2318,7 @@ Read the complete validated Frecency configuration document with its structural 
 
 Ordinary command: `configGet`. [Token scope definitions](token-permissions.md#configget). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("configGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "configGet"}))`. Lua: set `request.type = "configGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("configGet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -2510,7 +2352,7 @@ Validate, journal, atomically save, and reload a complete Frecency configuration
 
 Ordinary command: `configReplace`. [Token scope definitions](token-permissions.md#configreplace). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("configReplace", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "configReplace"}))`. Lua: set `request.type = "configReplace"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("configReplace", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -2563,7 +2405,7 @@ Restore the bundled Frecency configuration while retaining permitted unknown roo
 
 Ordinary command: `reset`. [Token scope definitions](token-permissions.md#reset). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("reset", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "reset"}))`. Lua: set `request.type = "reset"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("reset", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -2604,11 +2446,11 @@ WebView invocation: `await frecency.command("reset", fields)`. Headless JavaScri
 
 ## frecency_config_seed
 
-Validate, journal, atomically save, and reload a complete Frecency configuration document before scripted launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace.
+Validate, journal, atomically save, and reload a complete Frecency configuration document before launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace.
 
 Ordinary command: `configSeed`. [Token scope definitions](token-permissions.md#configseed). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("configSeed", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "configSeed"}))`. Lua: set `request.type = "configSeed"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("configSeed", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -2657,11 +2499,11 @@ WebView invocation: `await frecency.command("configSeed", fields)`. Headless Jav
 
 ## frecency_config_validate
 
-Dry-run the strict configuration parse and validation used by configReplace, without saving, rendering or activating anything. Returns valid with page/widget/script counts, or a configuration_invalid error. Works in safe mode and while storage access blocks the saved configuration.
+Dry-run the strict configuration parse and validation used by configReplace, without saving, rendering or activating anything. Returns valid with page/widget counts, or a configuration_invalid error. Works in safe mode and while storage access blocks the saved configuration.
 
 Ordinary command: `configValidate`. [Token scope definitions](token-permissions.md#configvalidate). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("configValidate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "configValidate"}))`. Lua: set `request.type = "configValidate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("configValidate", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -2703,7 +2545,7 @@ Apply at most 32 validated writes atomically within one Android provider. Earlie
 
 Ordinary command: `contentBatch`. [Token scope definitions](token-permissions.md#contentbatch). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("contentBatch", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "contentBatch"}))`. Lua: set `request.type = "contentBatch"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("contentBatch", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -2784,7 +2626,7 @@ Read one bounded page from an allowlisted Android provider. Filter values use bo
 
 Ordinary command: `contentQuery`. [Token scope definitions](token-permissions.md#contentquery). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("contentQuery", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "contentQuery"}))`. Lua: set `request.type = "contentQuery"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("contentQuery", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -2868,7 +2710,7 @@ Create, update or delete a single Android provider row. Native data status lists
 
 Ordinary command: `contentWrite`. [Token scope definitions](token-permissions.md#contentwrite). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("contentWrite", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "contentWrite"}))`. Lua: set `request.type = "contentWrite"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("contentWrite", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -2934,7 +2776,7 @@ Read configured control listener ports, listen address, keepalive and record val
 
 Ordinary command: `controlPortsGet`. [Token scope definitions](token-permissions.md#controlportsget). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("controlPortsGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "controlPortsGet"}))`. Lua: set `request.type = "controlPortsGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("controlPortsGet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -2963,7 +2805,7 @@ Set control listener ports (1024..65535, distinct). Sensitive and owner-only. Th
 
 Ordinary command: `controlPortsSet`. [Token scope definitions](token-permissions.md#controlportsset). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("controlPortsSet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "controlPortsSet"}))`. Lua: set `request.type = "controlPortsSet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("controlPortsSet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3007,7 +2849,7 @@ Read the complete local command contract, limits, transports, and safe-mode stat
 
 Ordinary command: `controlStatus`. [Token scope definitions](token-permissions.md#controlstatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("controlStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "controlStatus"}))`. Lua: set `request.type = "controlStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("controlStatus", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3041,7 +2883,7 @@ List crash logs, or read one by name (crash-<epochMillis>-<pid>.log) with head-k
 
 Ordinary command: `crashLogs`. [Token scope definitions](token-permissions.md#crashlogs). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("crashLogs", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "crashLogs"}))`. Lua: set `request.type = "crashLogs"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("crashLogs", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3082,7 +2924,7 @@ Read one narrow data projection: agenda (calendar instances in the next hours, t
 
 Ordinary command: `dataProjection`. [Token scope definitions](token-permissions.md#dataprojection). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("dataProjection", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "dataProjection"}))`. Lua: set `request.type = "dataProjection"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("dataProjection", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3155,7 +2997,7 @@ Read data-surface state: per-domain content enrolments (calendar/contacts, read 
 
 Ordinary command: `dataSurfaceGet`. [Token scope definitions](token-permissions.md#datasurfaceget). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("dataSurfaceGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "dataSurfaceGet"}))`. Lua: set `request.type = "dataSurfaceGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("dataSurfaceGet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3184,7 +3026,7 @@ Update data-surface state. Owner-only. Enrolments, widget consents, file-index e
 
 Ordinary command: `dataSurfaceUpdate`. [Token scope definitions](token-permissions.md#datasurfaceupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("dataSurfaceUpdate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "dataSurfaceUpdate"}))`. Lua: set `request.type = "dataSurfaceUpdate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("dataSurfaceUpdate", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3230,7 +3072,7 @@ Read the running package, version, process and launcher instance, plus Android d
 
 Ordinary command: `deviceInfo`. [Token scope definitions](token-permissions.md#deviceinfo). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("deviceInfo", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "deviceInfo"}))`. Lua: set `request.type = "deviceInfo"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("deviceInfo", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3264,7 +3106,7 @@ Read screen, battery, charging, audio, network, RAM, storage and CPU samples. Sy
 
 Ordinary command: `deviceState`. [Token scope definitions](token-permissions.md#devicestate). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("deviceState", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "deviceState"}))`. Lua: set `request.type = "deviceState"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("deviceState", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3293,7 +3135,7 @@ Read local control-plane diagnostics.
 
 Ordinary command: `diagnostics`. [Token scope definitions](token-permissions.md#diagnostics). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("diagnostics", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "diagnostics"}))`. Lua: set `request.type = "diagnostics"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("diagnostics", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3323,18 +3165,17 @@ WebView invocation: `await frecency.command("diagnostics", fields)`. Headless Ja
 
 ## frecency_diagnostics_bundle
 
-One redacted diagnostics bundle (256 KiB hard cap): status, listener and tsnet projections, launcher log tail, newest crash log, script logs. Components the caller may not read are omitted explicitly, never silently included. Never contains the config document, tokens, screenshots, file contents, absolute paths or the tsnet auth URL. diagnostics.read; not safe-mode allowed.
+One redacted diagnostics bundle (256 KiB hard cap): status, listener and tsnet projections, launcher log tail, newest crash log. Components the caller may not read are omitted explicitly, never silently included. Never contains the config document, tokens, screenshots, file contents, absolute paths or the tsnet auth URL. diagnostics.read; not safe-mode allowed.
 
 Ordinary command: `diagnosticsBundle`. [Token scope definitions](token-permissions.md#diagnosticsbundle). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("diagnosticsBundle", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "diagnosticsBundle"}))`. Lua: set `request.type = "diagnosticsBundle"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("diagnosticsBundle", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
 | `includeCrash` | No | `boolean` | `true` | See the complete schema below. |
 | `includeLogs` | No | `boolean` | `true` | See the complete schema below. |
-| `includeScriptLogs` | No | `boolean` | `true` | See the complete schema below. |
 | `includeTsnetLogs` | No | `boolean` | `false` | See the complete schema below. |
 
 
@@ -3356,10 +3197,6 @@ WebView invocation: `await frecency.command("diagnosticsBundle", fields)`. Headl
       "default": true,
       "type": "boolean"
     },
-    "includeScriptLogs": {
-      "default": true,
-      "type": "boolean"
-    },
     "includeTsnetLogs": {
       "default": false,
       "type": "boolean"
@@ -3376,7 +3213,7 @@ Capture the visible Android display, including other apps, through owner-enabled
 
 Ordinary command: `displayScreenshot`. [Token scope definitions](token-permissions.md#displayscreenshot). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("displayScreenshot", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "displayScreenshot"}))`. Lua: set `request.type = "displayScreenshot"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("displayScreenshot", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3410,7 +3247,7 @@ Read the Do Not Disturb interruption filter (all, priority, none, alarms), wheth
 
 Ordinary command: `dndGet`. [Token scope definitions](token-permissions.md#dndget). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("dndGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "dndGet"}))`. Lua: set `request.type = "dndGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("dndGet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3444,7 +3281,7 @@ Set the Do Not Disturb interruption filter (all, priority, none, alarms). Requir
 
 Ordinary command: `dndSet`. [Token scope definitions](token-permissions.md#dndset). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("dndSet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "dndSet"}))`. Lua: set `request.type = "dndSet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("dndSet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3483,11 +3320,11 @@ WebView invocation: `await frecency.command("dndSet", fields)`. Headless JavaScr
 
 ## frecency_event_consumer_ack
 
-Persist your actor-namespaced named consumer cursor after successful handling. Cursor must not move backwards or beyond the last dispatched event. Does not run actions. Requires the matching explicit operation grant, events.read.v2, or a script journal bucket for scoped clients.
+Persist your actor-namespaced named consumer cursor after successful handling. Cursor must not move backwards or beyond the last dispatched event. Does not run actions. Requires the matching explicit operation grant, events.read.v2, for scoped clients.
 
 Ordinary command: `eventConsumerAck`. [Token scope definitions](token-permissions.md#eventconsumerack). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("eventConsumerAck", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "eventConsumerAck"}))`. Lua: set `request.type = "eventConsumerAck"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("eventConsumerAck", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3526,11 +3363,11 @@ WebView invocation: `await frecency.command("eventConsumerAck", fields)`. Headle
 
 ## frecency_event_consumer_forget
 
-Delete one of your actor-namespaced consumers' acknowledgements. A subsequent read starts at zero and may report an expired history gap. Requires the matching explicit operation grant, events.read.v2, or a script journal bucket for scoped clients.
+Delete one of your actor-namespaced consumers' acknowledgements. A subsequent read starts at zero and may report an expired history gap. Requires the matching explicit operation grant, events.read.v2, for scoped clients.
 
 Ordinary command: `eventConsumerForget`. [Token scope definitions](token-permissions.md#eventconsumerforget). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("eventConsumerForget", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "eventConsumerForget"}))`. Lua: set `request.type = "eventConsumerForget"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("eventConsumerForget", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3566,7 +3403,7 @@ Read durable events after a named consumer's last acknowledged cursor. Reading n
 
 Ordinary command: `eventConsumerRead`. [Token scope definitions](token-permissions.md#eventconsumerread). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("eventConsumerRead", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "eventConsumerRead"}))`. Lua: set `request.type = "eventConsumerRead"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("eventConsumerRead", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3621,11 +3458,11 @@ WebView invocation: `await frecency.command("eventConsumerRead", fields)`. Headl
 
 ## frecency_event_consumers_list
 
-List your actor-namespaced durable named event consumer cursors (owner sees all). Requires the matching explicit operation grant, events.read.v2, or a script journal bucket for scoped clients.
+List your actor-namespaced durable named event consumer cursors (owner sees all). Requires the matching explicit operation grant, events.read.v2, for scoped clients.
 
 Ordinary command: `eventConsumersList`. [Token scope definitions](token-permissions.md#eventconsumerslist). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("eventConsumersList", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "eventConsumersList"}))`. Lua: set `request.type = "eventConsumersList"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("eventConsumersList", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3666,7 +3503,7 @@ Adjust durable replay count, byte and age limits. Defaults are 2048 events, 8 Mi
 
 Ordinary command: `eventJournalConfigure`. [Token scope definitions](token-permissions.md#eventjournalconfigure). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("eventJournalConfigure", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "eventJournalConfigure"}))`. Lua: set `request.type = "eventJournalConfigure"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("eventJournalConfigure", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3713,7 +3550,7 @@ Replay actual automation events after cursor in the required journalId epoch, fi
 
 Ordinary command: `eventJournalRead`. [Token scope definitions](token-permissions.md#eventjournalread). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("eventJournalRead", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "eventJournalRead"}))`. Lua: set `request.type = "eventJournalRead"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("eventJournalRead", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3781,7 +3618,7 @@ Read durable automation-event replay epoch, cursors, retention and memory limits
 
 Ordinary command: `eventJournalStatus`. [Token scope definitions](token-permissions.md#eventjournalstatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("eventJournalStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "eventJournalStatus"}))`. Lua: set `request.type = "eventJournalStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("eventJournalStatus", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3810,7 +3647,7 @@ Rebuild the metadata-only file index from the enrolled roots: bounded walk (maxi
 
 Ordinary command: `fileIndexRebuild`. [Token scope definitions](token-permissions.md#fileindexrebuild). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("fileIndexRebuild", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "fileIndexRebuild"}))`. Lua: set `request.type = "fileIndexRebuild"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("fileIndexRebuild", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3839,7 +3676,7 @@ Read file-index status: enabled, enrolled roots with per-root state/counts, inde
 
 Ordinary command: `fileIndexStatus`. [Token scope definitions](token-permissions.md#fileindexstatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("fileIndexStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "fileIndexStatus"}))`. Lua: set `request.type = "fileIndexStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("fileIndexStatus", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3868,7 +3705,7 @@ List one directory page in filesystem enumeration order. Follow hasMore with off
 
 Ordinary command: `fileList`. [Token scope definitions](token-permissions.md#filelist). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("fileList", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "fileList"}))`. Lua: set `request.type = "fileList"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("fileList", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -3920,7 +3757,7 @@ Stat, copy one regular file, move without overwrite, explicitly delete, or searc
 
 Ordinary command: `fileManage`. [Token scope definitions](token-permissions.md#filemanage). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("fileManage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "fileManage"}))`. Lua: set `request.type = "fileManage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("fileManage", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4009,7 +3846,7 @@ Create a directory wherever Frecency can write. Optionally create missing parent
 
 Ordinary command: `fileMkdir`. [Token scope definitions](token-permissions.md#filemkdir). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("fileMkdir", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "fileMkdir"}))`. Lua: set `request.type = "fileMkdir"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("fileMkdir", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4056,7 +3893,7 @@ Read a bounded binary file chunk as base64. Follow nextOffset until eof is true.
 
 Ordinary command: `fileRead`. [Token scope definitions](token-permissions.md#fileread). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("fileRead", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "fileRead"}))`. Lua: set `request.type = "fileRead"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("fileRead", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4104,11 +3941,11 @@ WebView invocation: `await frecency.command("fileRead", fields)`. Headless JavaS
 
 ## frecency_file_write
 
-Create or explicitly overwrite a file at offset zero, or append a chunk only when offset equals its current size. Writing bytes does not directly execute them; changing watched script, app or configuration files can trigger reload and effects.
+Create or explicitly overwrite a file at offset zero, or append a chunk only when offset equals its current size. Writing bytes does not directly execute them; changing watched app or configuration files can trigger reload and effects.
 
 Ordinary command: `fileWrite`. [Token scope definitions](token-permissions.md#filewrite). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("fileWrite", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "fileWrite"}))`. Lua: set `request.type = "fileWrite"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("fileWrite", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4166,7 +4003,7 @@ Find one node by its stable semantic ID.
 
 Ordinary command: `find`. [Token scope definitions](token-permissions.md#find). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("find", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "find"}))`. Lua: set `request.type = "find"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("find", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4209,7 +4046,7 @@ Ranked launchable apps with the per-app score breakdown: score, rank, and compon
 
 Ordinary command: `frecencyExplain`. [Token scope definitions](token-permissions.md#frecencyexplain). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("frecencyExplain", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "frecencyExplain"}))`. Lua: set `request.type = "frecencyExplain"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("frecencyExplain", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4270,7 +4107,7 @@ Read the effective frecency configuration with defaults merged: weights (frequen
 
 Ordinary command: `frecencyGet`. [Token scope definitions](token-permissions.md#frecencyget). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("frecencyGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "frecencyGet"}))`. Lua: set `request.type = "frecencyGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("frecencyGet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4304,7 +4141,7 @@ Validated partial update of the frecency configuration; patch fields replace, ab
 
 Ordinary command: `frecencyUpdate`. [Token scope definitions](token-permissions.md#frecencyupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("frecencyUpdate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "frecencyUpdate"}))`. Lua: set `request.type = "frecencyUpdate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("frecencyUpdate", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4342,11 +4179,11 @@ WebView invocation: `await frecency.command("frecencyUpdate", fields)`. Headless
 
 ## frecency_gestures_get
 
-Read effective home gesture mappings (base, active profile override) for swipeUp, swipeDown, swipeLeft, swipeRight, doubleTapEmpty, longPressEmpty, twoFingerSwipeUp and twoFingerSwipeDown. Actions: none, openDrawer, openSearch, selectPage, switchProfile, launchApp, toggleDnd (fires only when the mapping was pinned by a DND-authorized save; config-file/backup mappings are inert), runScript (activation-pinned scripts only, revalidated at fire time). Canvas swipes page (horizontal changes column, vertical changes row) whenever a neighbour page exists, yielding only to an explicit edgeOnly=false mapping; the drawer opens by swipe-up only from the dock/recents row, the bottom-edge zone, or the drawer button, never mid-canvas. Other gestures never fire over the dock, agent cards, chrome, or widgets (except bottom-zone swipeUp), nor over dialogs, the drawer, keyguard, editing or safe mode. Needs explicit command.gesturesGet, launcher.read.v4 or launcher.edit.v5.
+Read effective home gesture mappings (base, active profile override) for swipeUp, swipeDown, swipeLeft, swipeRight, doubleTapEmpty, longPressEmpty, twoFingerSwipeUp and twoFingerSwipeDown. Actions: none, openDrawer, openSearch, selectPage, switchProfile, launchApp, toggleDnd (fires only when the mapping was pinned by a DND-authorized save; config-file/backup mappings are inert), activateContextMode. Canvas swipes page (horizontal changes column, vertical changes row) whenever a neighbour page exists, yielding only to an explicit edgeOnly=false mapping; the drawer opens by swipe-up only from the dock/recents row, the bottom-edge zone, or the drawer button, never mid-canvas. Other gestures never fire over the dock, agent cards, chrome, or widgets (except bottom-zone swipeUp), nor over dialogs, the drawer, keyguard, editing or safe mode. Needs explicit command.gesturesGet, launcher.read.v4 or launcher.edit.v5.
 
 Ordinary command: `gesturesGet`. [Token scope definitions](token-permissions.md#gesturesget). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("gesturesGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "gesturesGet"}))`. Lua: set `request.type = "gesturesGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("gesturesGet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4376,11 +4213,11 @@ WebView invocation: `await frecency.command("gesturesGet", fields)`. Headless Ja
 
 ## frecency_gestures_update
 
-Validated partial update: patch {mappings?{<gesture>:{kind,pageId?,profileId?,component?,scriptId?,modeId?,edgeOnly?} or null to clear}}. Optional expectedConfigRevision CAS. Journaled for undo. Blocked in safe mode. Needs explicit command.gesturesUpdate or launcher.edit.v5; introducing or changing a toggleDnd mapping additionally needs the owner or explicit command.dndSet (launcher.edit.v5 alone is denied).
+Validated partial update: patch {mappings?{<gesture>:{kind,pageId?,profileId?,component?,modeId?,edgeOnly?} or null to clear}}. Optional expectedConfigRevision CAS. Journaled for undo. Blocked in safe mode. Needs explicit command.gesturesUpdate or launcher.edit.v5; introducing or changing a toggleDnd mapping additionally needs the owner or explicit command.dndSet (launcher.edit.v5 alone is denied).
 
 Ordinary command: `gesturesUpdate`. [Token scope definitions](token-permissions.md#gesturesupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("gesturesUpdate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "gesturesUpdate"}))`. Lua: set `request.type = "gesturesUpdate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("gesturesUpdate", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4428,7 +4265,7 @@ Replace the page grid used by every page. Reflow widget rectangles to fit, reloc
 
 Ordinary command: `gridSet`. [Token scope definitions](token-permissions.md#gridset). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("gridSet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "gridSet"}))`. Lua: set `request.type = "gridSet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("gridSet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4496,7 +4333,7 @@ Read pages keyed by home alias, stable page ID, and H/V address, with each page'
 
 Ordinary command: `homeGet`. [Token scope definitions](token-permissions.md#homeget). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("homeGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "homeGet"}))`. Lua: set `request.type = "homeGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("homeGet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4530,7 +4367,7 @@ Crash one rendered HTML widget through Android's documented WebView test URL, th
 
 Ordinary command: `htmlWidgetRendererCrash`. [Token scope definitions](token-permissions.md#htmlwidgetrenderercrash). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("htmlWidgetRendererCrash", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "htmlWidgetRendererCrash"}))`. Lua: set `request.type = "htmlWidgetRendererCrash"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("htmlWidgetRendererCrash", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4573,7 +4410,7 @@ Dispatch an Android activity or broadcast intent using the launcher app's permis
 
 Ordinary command: `intent`. [Token scope definitions](token-permissions.md#intent). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("intent", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "intent"}))`. Lua: set `request.type = "intent"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("intent", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4629,7 +4466,7 @@ Read-only intent catalogue as data: exported activities, deep-link intent filter
 
 Ordinary command: `intentCatalogue`. [Token scope definitions](token-permissions.md#intentcatalogue). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("intentCatalogue", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "intentCatalogue"}))`. Lua: set `request.type = "intentCatalogue"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("intentCatalogue", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4688,7 +4525,7 @@ Send one explicit-component intent with typed extras (string/number/boolean/stri
 
 Ordinary command: `intentTyped`. [Token scope definitions](token-permissions.md#intenttyped). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("intentTyped", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "intentTyped"}))`. Lua: set `request.type = "intentTyped"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("intentTyped", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4764,7 +4601,7 @@ Cancel queued work or request interruption of running work. Cancellation never r
 
 Ordinary command: `jobCancel`. [Token scope definitions](token-permissions.md#jobcancel). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("jobCancel", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "jobCancel"}))`. Lua: set `request.type = "jobCancel"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("jobCancel", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4801,7 +4638,7 @@ Persist and run one ordinary Frecency command asynchronously. Required idempoten
 
 Ordinary command: `jobStart`. [Token scope definitions](token-permissions.md#jobstart). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("jobStart", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "jobStart"}))`. Lua: set `request.type = "jobStart"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("jobStart", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4851,7 +4688,7 @@ Read persisted job state and its full original command response. interrupted mea
 
 Ordinary command: `jobStatus`. [Token scope definitions](token-permissions.md#jobstatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("jobStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "jobStatus"}))`. Lua: set `request.type = "jobStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("jobStatus", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4888,7 +4725,7 @@ List retained job metadata newest first. Includes queued/running/completed/faile
 
 Ordinary command: `jobsList`. [Token scope definitions](token-permissions.md#jobslist). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("jobsList", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "jobsList"}))`. Lua: set `request.type = "jobsList"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("jobsList", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4931,7 +4768,7 @@ Launch an explicit app widget by semantic ID.
 
 Ordinary command: `launchApp`. [Token scope definitions](token-permissions.md#launchapp). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("launchApp", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "launchApp"}))`. Lua: set `request.type = "launchApp"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("launchApp", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -4974,7 +4811,7 @@ Read widget-library template packages (packageId, title, description, defaultSpa
 
 Ordinary command: `launcherCatalogue`. [Token scope definitions](token-permissions.md#launchercatalogue). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("launcherCatalogue", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "launcherCatalogue"}))`. Lua: set `request.type = "launcherCatalogue"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("launcherCatalogue", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5008,7 +4845,7 @@ Acknowledge, release listener ownership and launch an installed Frecency release
 
 Ordinary command: `launcherHandoff`. [Token scope definitions](token-permissions.md#launcherhandoff). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("launcherHandoff", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "launcherHandoff"}))`. Lua: set `request.type = "launcherHandoff"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("launcherHandoff", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5051,7 +4888,7 @@ Tail launcher logs, newest first, parsed and redacted at read time (auth URLs, s
 
 Ordinary command: `launcherLogsTail`. [Token scope definitions](token-permissions.md#launcherlogstail). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("launcherLogsTail", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "launcherLogsTail"}))`. Lua: set `request.type = "launcherLogsTail"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("launcherLogsTail", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5110,11 +4947,11 @@ WebView invocation: `await frecency.command("launcherLogsTail", fields)`. Headle
 
 ## frecency_layout_apply
 
-Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/scriptDashboard/suggestions/categories, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.
+Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/suggestions/categories, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.
 
 Ordinary command: `layoutApply`. [Token scope definitions](token-permissions.md#layoutapply). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("layoutApply", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "layoutApply"}))`. Lua: set `request.type = "layoutApply"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("layoutApply", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5173,7 +5010,7 @@ Lifecycle health: listener state, watchdog last check/restarts/degraded, config/
 
 Ordinary command: `lifecycleStatus`. [Token scope definitions](token-permissions.md#lifecyclestatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("lifecycleStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "lifecycleStatus"}))`. Lua: set `request.type = "lifecycleStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("lifecycleStatus", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5202,7 +5039,7 @@ Read launcher resource limits with the config revision. launcher.read.v5. Works 
 
 Ordinary command: `limitsGet`. [Token scope definitions](token-permissions.md#limitsget). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("limitsGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "limitsGet"}))`. Lua: set `request.type = "limitsGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("limitsGet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5231,7 +5068,7 @@ Update launcher resource limits. Sensitive and owner-only: explicit grants are i
 
 Ordinary command: `limitsSet`. [Token scope definitions](token-permissions.md#limitsset). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("limitsSet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "limitsSet"}))`. Lua: set `request.type = "limitsSet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("limitsSet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5272,7 +5109,7 @@ Manually rebind both control listeners to the configured address/ports (never wi
 
 Ordinary command: `listenerHeal`. [Token scope definitions](token-permissions.md#listenerheal). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("listenerHeal", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "listenerHeal"}))`. Lua: set `request.type = "listenerHeal"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("listenerHeal", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5301,7 +5138,7 @@ Read whether the foreground-service keepalive that holds Frecency at foreground 
 
 Ordinary command: `listenerKeepaliveGet`. [Token scope definitions](token-permissions.md#listenerkeepaliveget). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("listenerKeepaliveGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "listenerKeepaliveGet"}))`. Lua: set `request.type = "listenerKeepaliveGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("listenerKeepaliveGet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5335,7 +5172,7 @@ Enable or disable the foreground-service keepalive (ongoing notification) that k
 
 Ordinary command: `listenerKeepaliveSet`. [Token scope definitions](token-permissions.md#listenerkeepaliveset). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("listenerKeepaliveSet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "listenerKeepaliveSet"}))`. Lua: set `request.type = "listenerKeepaliveSet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("listenerKeepaliveSet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5377,7 +5214,7 @@ Control listener status: configured vs applied vs live accepting per plane (webs
 
 Ordinary command: `listenerStatus`. [Token scope definitions](token-permissions.md#listenerstatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("listenerStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "listenerStatus"}))`. Lua: set `request.type = "listenerStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("listenerStatus", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5402,11 +5239,11 @@ WebView invocation: `await frecency.command("listenerStatus", fields)`. Headless
 
 ## frecency_logging_get
 
-Read launcher logging configuration (level, retention, size cap, script-error notification policy) with the config revision. launcher.read.v5. Works in safe mode.
+Read launcher logging configuration (level, retention, size cap) with the config revision. launcher.read.v5. Works in safe mode.
 
 Ordinary command: `loggingGet`. [Token scope definitions](token-permissions.md#loggingget). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("loggingGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "loggingGet"}))`. Lua: set `request.type = "loggingGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("loggingGet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5431,11 +5268,11 @@ WebView invocation: `await frecency.command("loggingGet", fields)`. Headless Jav
 
 ## frecency_logging_set
 
-Update launcher logging configuration. launcher.edit.v6. fields: level debug|info|warn|error, retentionDays 1..90, maxTotalBytes 65536..134217728, notifyOnScriptError, scriptErrorNotificationMinimumIntervalMilliseconds 10000..3600000. Hard caps are enforced server-side. Optional expectedConfigRevision CAS; undo-journalled.
+Update launcher logging configuration. launcher.edit.v6. fields: level debug|info|warn|error, retentionDays 1..90, maxTotalBytes 65536..134217728. Hard caps are enforced server-side. Optional expectedConfigRevision CAS; undo-journalled.
 
 Ordinary command: `loggingSet`. [Token scope definitions](token-permissions.md#loggingset). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("loggingSet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "loggingSet"}))`. Lua: set `request.type = "loggingSet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("loggingSet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5476,7 +5313,7 @@ Long press one semantic ID.
 
 Ordinary command: `longPress`. [Token scope definitions](token-permissions.md#longpress). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("longPress", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "longPress"}))`. Lua: set `request.type = "longPress"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("longPress", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5515,11 +5352,11 @@ WebView invocation: `await frecency.command("longPress", fields)`. Headless Java
 
 ## frecency_muse_open
 
-Open Muse: launch; shareText/processText to Muse's exported handlers when one exists; deepLink expands the owner-configured template (bridgesUpdate muse{deepLinkTemplate}) with chatId/text and resolves it package-pinned to Muse only; dictate starts the system speech recognizer and hands the transcript to Muse; askNotification posts Frecency's Ask-Muse notification (type/dictate/open actions). Every unavailable surface falls back to a plain launch or reports why, never a claimed success. Requires the Muse bridge enabled on the phone. Explicit command.museOpen grant only; scripts need commandMuse.
+Open Muse: launch; shareText/processText to Muse's exported handlers when one exists; deepLink expands the owner-configured template (bridgesUpdate muse{deepLinkTemplate}) with chatId/text and resolves it package-pinned to Muse only; dictate starts the system speech recognizer and hands the transcript to Muse; askNotification posts Frecency's Ask-Muse notification (type/dictate/open actions). Every unavailable surface falls back to a plain launch or reports why, never a claimed success. Requires the Muse bridge enabled on the phone. Explicit command.museOpen grant only.
 
 Ordinary command: `museOpen`. [Token scope definitions](token-permissions.md#museopen). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("museOpen", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "museOpen"}))`. Lua: set `request.type = "museOpen"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("museOpen", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5573,7 +5410,7 @@ Muse app presence as verified at runtime: installed, version, launchable, export
 
 Ordinary command: `museStatus`. [Token scope definitions](token-permissions.md#musestatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("museStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "museStatus"}))`. Lua: set `request.type = "museStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("museStatus", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5602,7 +5439,7 @@ Discover direct Android data resources, columns, operations and permission state
 
 Ordinary command: `nativeDataStatus`. [Token scope definitions](token-permissions.md#nativedatastatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("nativeDataStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "nativeDataStatus"}))`. Lua: set `request.type = "nativeDataStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("nativeDataStatus", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5631,7 +5468,7 @@ Dismiss or snooze an active notification, or submit a free-form inline reply (me
 
 Ordinary command: `notificationManage`. [Token scope definitions](token-permissions.md#notificationmanage). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("notificationManage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "notificationManage"}))`. Lua: set `request.type = "notificationManage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("notificationManage", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5697,7 +5534,7 @@ Narrow important-notifications projection: policy-filtered (metadata-only by def
 
 Ordinary command: `notificationsImportant`. [Token scope definitions](token-permissions.md#notificationsimportant). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("notificationsImportant", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "notificationsImportant"}))`. Lua: set `request.type = "notificationsImportant"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("notificationsImportant", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5732,7 +5569,7 @@ Read current notifications directly through the enabled notification listener, i
 
 Ordinary command: `notificationsList`. [Token scope definitions](token-permissions.md#notificationslist). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("notificationsList", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "notificationsList"}))`. Lua: set `request.type = "notificationsList"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("notificationsList", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5775,7 +5612,7 @@ Open the native Frecency Automation access sheet so the phone owner can grant th
 
 Ordinary command: `openAutomationSetup`. [Token scope definitions](token-permissions.md#openautomationsetup). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("openAutomationSetup", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "openAutomationSetup"}))`. Lua: set `request.type = "openAutomationSetup"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("openAutomationSetup", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5809,7 +5646,7 @@ Publish Frecency's own dynamic shortcuts (closed kinds: home, drawer, askMuse, a
 
 Ordinary command: `ownShortcutsPublish`. [Token scope definitions](token-permissions.md#ownshortcutspublish). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("ownShortcutsPublish", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "ownShortcutsPublish"}))`. Lua: set `request.type = "ownShortcutsPublish"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("ownShortcutsPublish", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5877,7 +5714,7 @@ Read installed version and launch component through Android PackageManager witho
 
 Ordinary command: `packageInfo`. [Token scope definitions](token-permissions.md#packageinfo). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("packageInfo", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "packageInfo"}))`. Lua: set `request.type = "packageInfo"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("packageInfo", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -5920,7 +5757,7 @@ Page structure management. action create: optional pageId reference page (defaul
 
 Ordinary command: `pageManage`. [Token scope definitions](token-permissions.md#pagemanage). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("pageManage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "pageManage"}))`. Lua: set `request.type = "pageManage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("pageManage", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6011,7 +5848,7 @@ Approve or deny a pending policy owner-confirmation. Phone UI only; approvals ar
 
 Ordinary command: `policyConfirm`. [Token scope definitions](token-permissions.md#policyconfirm). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("policyConfirm", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "policyConfirm"}))`. Lua: set `request.type = "policyConfirm"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("policyConfirm", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6058,7 +5895,7 @@ Read the owner policy document (restrict-only rules), its revision, degraded sta
 
 Ordinary command: `policyGet`. [Token scope definitions](token-permissions.md#policyget). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("policyGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "policyGet"}))`. Lua: set `request.type = "policyGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("policyGet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6087,7 +5924,7 @@ Dry-run/explain a policy decision for a command type or automation action, optio
 
 Ordinary command: `policySimulate`. [Token scope definitions](token-permissions.md#policysimulate). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("policySimulate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "policySimulate"}))`. Lua: set `request.type = "policySimulate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("policySimulate", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6100,7 +5937,6 @@ WebView invocation: `await frecency.command("policySimulate", fields)`. Headless
 | `document` | No | `object` | `Not declared` | Hypothetical policy document instead of the stored one. |
 | `recordDryRun` | No | `boolean` | `Not declared` | Record this simulation as the bound dry run for a later dryRunFirst requirement (same actor/arguments). |
 | `request` | No | `object` | `Not declared` | Request arguments for selector and binding checks. |
-| `scriptGrants` | No | `array` | `Not declared` | Script grants for a simulated script actor. |
 
 
 
@@ -6148,13 +5984,6 @@ WebView invocation: `await frecency.command("policySimulate", fields)`. Headless
     "request": {
       "description": "Request arguments for selector and binding checks.",
       "type": "object"
-    },
-    "scriptGrants": {
-      "description": "Script grants for a simulated script actor.",
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
     }
   },
   "required": [],
@@ -6168,7 +5997,7 @@ Replace the owner policy document under compare-and-swap: expectedRevision must 
 
 Ordinary command: `policyUpdate`. [Token scope definitions](token-permissions.md#policyupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("policyUpdate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "policyUpdate"}))`. Lua: set `request.type = "policyUpdate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("policyUpdate", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6211,7 +6040,7 @@ Validate a candidate policy document without storing it: errors, warnings (inclu
 
 Ordinary command: `policyValidate`. [Token scope definitions](token-permissions.md#policyvalidate). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("policyValidate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "policyValidate"}))`. Lua: set `request.type = "policyValidate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("policyValidate", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6247,7 +6076,7 @@ Read privileged surface state: accessibility/notification/Shizuku gates and epoc
 
 Ordinary command: `privilegedGet`. [Token scope definitions](token-permissions.md#privilegedget). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("privilegedGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "privilegedGet"}))`. Lua: set `request.type = "privilegedGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("privilegedGet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6272,11 +6101,11 @@ WebView invocation: `await frecency.command("privilegedGet", fields)`. Headless 
 
 ## frecency_privileged_update
 
-Update privileged surface state. Owner-only. Gate enablement, dormant-holder reaffirmation and reset are phone-only enrolment acts refused for owner tokens and jobs; notification policy is sensitive admin (owner token allowed). patch fields: reset, accessibility{enabled}, notification{enabled}, shizuku{enabled}, notificationPolicy{defaultMode,apps,replyAllowedApps,actionAllowedApps,mediaAllowedApps,importantWidgetAddresses}, reaffirmHolders (feature:holder ids). Optional expectedRevision CAS from privilegedGet. Enabling a gate bumps its dormant-grant epoch: pre-existing scoped/script holders are suspended until reaffirmed on the phone.
+Update privileged surface state. Owner-only. Gate enablement, dormant-holder reaffirmation and reset are phone-only enrolment acts refused for owner tokens and jobs; notification policy is sensitive admin (owner token allowed). patch fields: reset, accessibility{enabled}, notification{enabled}, shizuku{enabled}, notificationPolicy{defaultMode,apps,replyAllowedApps,actionAllowedApps,mediaAllowedApps,importantWidgetAddresses}, reaffirmHolders (feature:holder ids). Optional expectedRevision CAS from privilegedGet. Enabling a gate bumps its dormant-grant epoch: pre-existing scoped holders are suspended until reaffirmed on the phone.
 
 Ordinary command: `privilegedUpdate`. [Token scope definitions](token-permissions.md#privilegedupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("privilegedUpdate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "privilegedUpdate"}))`. Lua: set `request.type = "privilegedUpdate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("privilegedUpdate", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6322,7 +6151,7 @@ Switch the active profile in one journaled config revision: active profile, its 
 
 Ordinary command: `profileSwitch`. [Token scope definitions](token-permissions.md#profileswitch). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("profileSwitch", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "profileSwitch"}))`. Lua: set `request.type = "profileSwitch"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("profileSwitch", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6376,7 +6205,7 @@ List layout profiles (named views over the shared page set): id, title, pageIds,
 
 Ordinary command: `profilesList`. [Token scope definitions](token-permissions.md#profileslist). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("profilesList", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "profilesList"}))`. Lua: set `request.type = "profilesList"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("profilesList", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6410,7 +6239,7 @@ Validated partial update: patch {upsert?[profile], delete?[profileId], activePro
 
 Ordinary command: `profilesUpdate`. [Token scope definitions](token-permissions.md#profilesupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("profilesUpdate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "profilesUpdate"}))`. Lua: set `request.type = "profilesUpdate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("profilesUpdate", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6458,7 +6287,7 @@ List installed Android app-widget providers with provider component, package, la
 
 Ordinary command: `providerCatalogue`. [Token scope definitions](token-permissions.md#providercatalogue). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("providerCatalogue", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "providerCatalogue"}))`. Lua: set `request.type = "providerCatalogue"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("providerCatalogue", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6514,7 +6343,7 @@ action add: provider component from frecency_provider_catalogue, optional pageId
 
 Ordinary command: `providerManage`. [Token scope definitions](token-permissions.md#providermanage). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("providerManage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "providerManage"}))`. Lua: set `request.type = "providerManage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("providerManage", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6585,7 +6414,7 @@ Read the verified caller identity, effective grants, expiresAt and requestsPerMi
 
 Ordinary command: `remoteAccessInfo`. [Token scope definitions](token-permissions.md#remoteaccessinfo). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("remoteAccessInfo", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "remoteAccessInfo"}))`. Lua: set `request.type = "remoteAccessInfo"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("remoteAccessInfo", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6614,7 +6443,7 @@ Allow headerless local-tunnel control while retaining the existing phone-configu
 
 Ordinary command: `remoteAuthDisable`. [Token scope definitions](token-permissions.md#remoteauthdisable). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("remoteAuthDisable", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "remoteAuthDisable"}))`. Lua: set `request.type = "remoteAuthDisable"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("remoteAuthDisable", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6648,7 +6477,7 @@ Require the existing phone-configured remote bearer credential on both remote co
 
 Ordinary command: `remoteAuthEnable`. [Token scope definitions](token-permissions.md#remoteauthenable). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("remoteAuthEnable", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "remoteAuthEnable"}))`. Lua: set `request.type = "remoteAuthEnable"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("remoteAuthEnable", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6682,7 +6511,7 @@ Read remote WebSocket and MCP bearer-auth state without exposing its verifier.
 
 Ordinary command: `remoteAuthStatus`. [Token scope definitions](token-permissions.md#remoteauthstatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("remoteAuthStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "remoteAuthStatus"}))`. Lua: set `request.type = "remoteAuthStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("remoteAuthStatus", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6716,7 +6545,7 @@ Remote access-token administration. Explicit command/action grants can delegate 
 
 Ordinary command: `remoteTokens`. [Token scope definitions](token-permissions.md#remotetokens). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("remoteTokens", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "remoteTokens"}))`. Lua: set `request.type = "remoteTokens"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("remoteTokens", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6802,7 +6631,7 @@ Ask the phone owner to grant one deviceAccess requirement from automationStatus.
 
 Ordinary command: `requestDeviceAccess`. [Token scope definitions](token-permissions.md#requestdeviceaccess). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("requestDeviceAccess", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "requestDeviceAccess"}))`. Lua: set `request.type = "requestDeviceAccess"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("requestDeviceAccess", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6841,11 +6670,11 @@ WebView invocation: `await frecency.command("requestDeviceAccess", fields)`. Hea
 
 ## frecency_resource_control
 
-Stop one resource: target script/widget disables future configuration work. Supply target and id, plus pageId for widgets. Legacy scriptId is accepted alone. target activation is the explicit owner-only activation action: units lists exact inactive unit keys (script:<id>, widget:<id> from automationStatus.inactiveUnitDetails) to pin; expectedHashes maps each unit key to the currentHash reviewed and refuses the whole request if a unit changed since review; scoped tokens and placed content can never activate, and saving configuration never pins. Requires the matching explicit operation grant for scoped remote clients.
+Stop one resource: target widget disables future configuration work. Supply target, id and pageId. target activation is the explicit owner-only activation action: units lists exact inactive unit keys (widget:<id> from automationStatus.inactiveUnitDetails) to pin; expectedHashes maps each unit key to the currentHash reviewed and refuses the whole request if a unit changed since review; scoped tokens and placed content can never activate, and saving configuration never pins. Requires the matching explicit operation grant for scoped remote clients.
 
 Ordinary command: `resourceControl`. [Token scope definitions](token-permissions.md#resourcecontrol). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("resourceControl", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "resourceControl"}))`. Lua: set `request.type = "resourceControl"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("resourceControl", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6853,8 +6682,7 @@ WebView invocation: `await frecency.command("resourceControl", fields)`. Headles
 | `expectedHashes` | No | `object` | `Not declared` | See the complete schema below. |
 | `id` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 160} |
 | `pageId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
-| `scriptId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
-| `target` | No | `string` | `Not declared` | See the complete schema below. {"enum": ["script", "widget", "activation"]} |
+| `target` | No | `string` | `Not declared` | See the complete schema below. {"enum": ["widget", "activation"]} |
 | `units` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 512, "minItems": 1} |
 
 
@@ -6883,13 +6711,8 @@ WebView invocation: `await frecency.command("resourceControl", fields)`. Headles
       "maxLength": 80,
       "type": "string"
     },
-    "scriptId": {
-      "maxLength": 80,
-      "type": "string"
-    },
     "target": {
       "enum": [
-        "script",
         "widget",
         "activation"
       ],
@@ -6917,7 +6740,7 @@ Read measured process CPU/RAM/storage, UID network counters and command executor
 
 Ordinary command: `resourceUsage`. [Token scope definitions](token-permissions.md#resourceusage). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("resourceUsage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "resourceUsage"}))`. Lua: set `request.type = "resourceUsage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("resourceUsage", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6946,7 +6769,7 @@ Acknowledge, then recreate the launcher and listeners without killing the proces
 
 Ordinary command: `restart`. [Token scope definitions](token-permissions.md#restart). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("restart", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "restart"}))`. Lua: set `request.type = "restart"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("restart", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -6985,7 +6808,7 @@ Request the HOME role through the system dialog (owner confirms on the phone; re
 
 Ordinary command: `roleRequest`. [Token scope definitions](token-permissions.md#rolerequest). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("roleRequest", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "roleRequest"}))`. Lua: set `request.type = "roleRequest"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("roleRequest", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -7028,7 +6851,7 @@ RoleManager roles relevant to a launcher (home, sms, browser, dialer, assistant)
 
 Ordinary command: `rolesList`. [Token scope definitions](token-permissions.md#roleslist). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("rolesList", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "rolesList"}))`. Lua: set `request.type = "rolesList"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("rolesList", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -7057,7 +6880,7 @@ Capture a bounded PNG of the launcher.
 
 Ordinary command: `screenshot`. [Token scope definitions](token-permissions.md#screenshot). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("screenshot", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "screenshot"}))`. Lua: set `request.type = "screenshot"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("screenshot", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -7081,171 +6904,6 @@ WebView invocation: `await frecency.command("screenshot", fields)`. Headless Jav
       "type": "boolean"
     }
   },
-  "type": "object"
-}
-```
-
-## frecency_script_authority
-
-Manage automation policy and subscription authority: policyUpsert, policyDelete, subscriptionUpsert, subscriptionDelete. Owner-only and non-delegable: explicit grants are inert for scoped tokens. policy: {id,title,enabled,capabilities,actions,notificationActionPackages}. subscription: {scriptId,policyId,enabled,subscriptions:[{event,minimumIntervalMilliseconds,...}]}. Optional expectedConfigRevision CAS; undo-journalled.
-
-Ordinary command: `scriptAuthorityManage`. [Token scope definitions](token-permissions.md#scriptauthoritymanage). [Result envelope and task guides](developer-manual.md#result-contract).
-
-WebView invocation: `await frecency.command("scriptAuthorityManage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "scriptAuthorityManage"}))`. Lua: set `request.type = "scriptAuthorityManage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
-
-| Parameter | Required | Type | Default | Definition and bounds |
-| --- | --- | --- | --- | --- |
-| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["policyUpsert", "policyDelete", "subscriptionUpsert", "subscriptionDelete"], "maxLength": 64} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
-| `expectedConfigRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
-| `id` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
-| `policy` | No | `object` | `Not declared` | Automation policy document. |
-| `subscription` | No | `object` | `Not declared` | Automation script subscription document. |
-
-
-
-```json
-{
-  "additionalProperties": false,
-  "properties": {
-    "action": {
-      "enum": [
-        "policyUpsert",
-        "policyDelete",
-        "subscriptionUpsert",
-        "subscriptionDelete"
-      ],
-      "maxLength": 64,
-      "type": "string"
-    },
-    "autoRequestPermissions": {
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
-      "type": "boolean"
-    },
-    "expectedConfigRevision": {
-      "maxLength": 128,
-      "type": "string"
-    },
-    "id": {
-      "maxLength": 128,
-      "type": "string"
-    },
-    "policy": {
-      "description": "Automation policy document.",
-      "type": "object"
-    },
-    "subscription": {
-      "description": "Automation script subscription document.",
-      "type": "object"
-    }
-  },
-  "required": [
-    "action",
-    "id"
-  ],
-  "type": "object"
-}
-```
-
-## frecency_script_logs
-
-Read the bounded, sanitized script-log snapshot.
-
-Ordinary command: `scriptLogs`. [Token scope definitions](token-permissions.md#scriptlogs). [Result envelope and task guides](developer-manual.md#result-contract).
-
-WebView invocation: `await frecency.command("scriptLogs", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "scriptLogs"}))`. Lua: set `request.type = "scriptLogs"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
-
-| Parameter | Required | Type | Default | Definition and bounds |
-| --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-
-
-
-```json
-{
-  "additionalProperties": false,
-  "properties": {
-    "_ack": {
-      "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
-      "type": "boolean"
-    },
-    "autoRequestPermissions": {
-      "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
-      "type": "boolean"
-    }
-  },
-  "type": "object"
-}
-```
-
-## frecency_script_manage
-
-Manage script records: create, update, delete, enable, setSource. Sensitive explicit command.scriptManage grant only; no bundle. Source is syntax-checked before save. Automation policy/subscription authority is separate and owner-only (frecency_script_authority). record: {title, enabled, language lua|javascript, apiVersion}. Optional expectedConfigRevision CAS; undo-journalled.
-
-Ordinary command: `scriptManage`. [Token scope definitions](token-permissions.md#scriptmanage). [Result envelope and task guides](developer-manual.md#result-contract).
-
-WebView invocation: `await frecency.command("scriptManage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "scriptManage"}))`. Lua: set `request.type = "scriptManage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
-
-| Parameter | Required | Type | Default | Definition and bounds |
-| --- | --- | --- | --- | --- |
-| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["create", "update", "delete", "enable", "setSource"], "maxLength": 64} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
-| `enabled` | No | `boolean` | `Not declared` | See the complete schema below. |
-| `expectedConfigRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
-| `id` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
-| `record` | No | `object` | `Not declared` | Script record fields. |
-| `source` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 1000000} |
-
-
-
-```json
-{
-  "additionalProperties": false,
-  "properties": {
-    "action": {
-      "enum": [
-        "create",
-        "update",
-        "delete",
-        "enable",
-        "setSource"
-      ],
-      "maxLength": 64,
-      "type": "string"
-    },
-    "autoRequestPermissions": {
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
-      "type": "boolean"
-    },
-    "enabled": {
-      "type": "boolean"
-    },
-    "expectedConfigRevision": {
-      "maxLength": 128,
-      "type": "string"
-    },
-    "id": {
-      "maxLength": 128,
-      "type": "string"
-    },
-    "record": {
-      "description": "Script record fields.",
-      "type": "object"
-    },
-    "source": {
-      "maxLength": 1000000,
-      "type": "string"
-    }
-  },
-  "required": [
-    "action",
-    "id"
-  ],
   "type": "object"
 }
 ```
@@ -7256,7 +6914,7 @@ Scroll the selected page by an exact pixel delta.
 
 Ordinary command: `scrollBy`. [Token scope definitions](token-permissions.md#scrollby). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("scrollBy", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "scrollBy"}))`. Lua: set `request.type = "scrollBy"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("scrollBy", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -7300,7 +6958,7 @@ Scroll the selected page to a semantic ID.
 
 Ordinary command: `scrollTo`. [Token scope definitions](token-permissions.md#scrollto). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("scrollTo", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "scrollTo"}))`. Lua: set `request.type = "scrollTo"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("scrollTo", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -7343,7 +7001,7 @@ List local search collections and document counts. docs and tools are protected,
 
 Ordinary command: `searchCollections`. [Token scope definitions](token-permissions.md#searchcollections). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("searchCollections", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "searchCollections"}))`. Lua: set `request.type = "searchCollections"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("searchCollections", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -7386,7 +7044,7 @@ Atomically upsert, remove or clear owner search documents. Reserved docs/tools c
 
 Ordinary command: `searchIndex`. [Token scope definitions](token-permissions.md#searchindex). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("searchIndex", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "searchIndex"}))`. Lua: set `request.type = "searchIndex"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("searchIndex", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -7492,7 +7150,7 @@ Execute one result by providerId and actionId from frecency_search_providers_que
 
 Ordinary command: `searchProviderExecute`. [Token scope definitions](token-permissions.md#searchproviderexecute). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("searchProviderExecute", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "searchProviderExecute"}))`. Lua: set `request.type = "searchProviderExecute"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("searchProviderExecute", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -7548,7 +7206,7 @@ Read the ordered search provider registry (apps, contacts, files, web, settings,
 
 Ordinary command: `searchProvidersGet`. [Token scope definitions](token-permissions.md#searchprovidersget). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("searchProvidersGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "searchProvidersGet"}))`. Lua: set `request.type = "searchProvidersGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("searchProvidersGet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -7582,7 +7240,7 @@ Run one query across enabled providers and return ranked results (exact title, p
 
 Ordinary command: `searchProvidersQuery`. [Token scope definitions](token-permissions.md#searchprovidersquery). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("searchProvidersQuery", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "searchProvidersQuery"}))`. Lua: set `request.type = "searchProvidersQuery"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("searchProvidersQuery", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -7632,7 +7290,7 @@ Validated partial update: patch {providers?[{id,kind,enabled,title}], customActi
 
 Ordinary command: `searchProvidersUpdate`. [Token scope definitions](token-permissions.md#searchprovidersupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("searchProvidersUpdate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "searchProvidersUpdate"}))`. Lua: set `request.type = "searchProvidersUpdate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("searchProvidersUpdate", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -7680,7 +7338,7 @@ Search offline collections with weighted BM25, exact identifier boosts, prefixes
 
 Ordinary command: `searchQuery`. [Token scope definitions](token-permissions.md#searchquery). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("searchQuery", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "searchQuery"}))`. Lua: set `request.type = "searchQuery"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("searchQuery", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -7745,7 +7403,7 @@ Read the full text of one exact search result ID in a collection. docs is the de
 
 Ordinary command: `searchRead`. [Token scope definitions](token-permissions.md#searchread). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("searchRead", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "searchRead"}))`. Lua: set `request.type = "searchRead"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("searchRead", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -7791,7 +7449,7 @@ Select one page by its stable ID.
 
 Ordinary command: `selectPage`. [Token scope definitions](token-permissions.md#selectpage). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("selectPage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "selectPage"}))`. Lua: set `request.type = "selectPage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("selectPage", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -7834,7 +7492,7 @@ Execute 1 to 64 allowlisted steps locally on the phone in one round trip, each s
 
 Ordinary command: `sequence`. [Token scope definitions](token-permissions.md#sequence). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("sequence", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "sequence"}))`. Lua: set `request.type = "sequence"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("sequence", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -7886,7 +7544,7 @@ Set an editable text input or text widget by semantic ID.
 
 Ordinary command: `setText`. [Token scope definitions](token-permissions.md#settext). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("setText", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "setText"}))`. Lua: set `request.type = "setText"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("setText", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -7936,7 +7594,7 @@ List pending received shares (owner-only): metadata, text digest and, for the ow
 
 Ordinary command: `shareInboxList`. [Token scope definitions](token-permissions.md#shareinboxlist). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("shareInboxList", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "shareInboxList"}))`. Lua: set `request.type = "shareInboxList"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("shareInboxList", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -7965,7 +7623,7 @@ Forward a received share to an allowlisted destination, save it as a searchable 
 
 Ordinary command: `shareInboxManage`. [Token scope definitions](token-permissions.md#shareinboxmanage). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("shareInboxManage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "shareInboxManage"}))`. Lua: set `request.type = "shareInboxManage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("shareInboxManage", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8017,7 +7675,7 @@ Send text and/or files through ACTION_SEND/SEND_MULTIPLE to an allowlisted desti
 
 Ordinary command: `shareSend`. [Token scope definitions](token-permissions.md#sharesend). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("shareSend", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "shareSend"}))`. Lua: set `request.type = "shareSend"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("shareSend", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8090,7 +7748,7 @@ Run a shell command. backend selects the identity: app (launcher user), root (su
 
 Ordinary command: `shell`. [Token scope definitions](token-permissions.md#shell). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("shell", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "shell"}))`. Lua: set `request.type = "shell"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("shell", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8160,7 +7818,7 @@ Remove one terminal shell session and its retained output. Refuses active sessio
 
 Ordinary command: `shellSessionForget`. [Token scope definitions](token-permissions.md#shellsessionforget). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("shellSessionForget", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "shellSessionForget"}))`. Lua: set `request.type = "shellSessionForget"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("shellSessionForget", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8196,7 +7854,7 @@ Read retained shell events from an integer cursor. Follow nextCursor/hasMore; hi
 
 Ordinary command: `shellSessionRead`. [Token scope definitions](token-permissions.md#shellsessionread). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("shellSessionRead", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "shellSessionRead"}))`. Lua: set `request.type = "shellSessionRead"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("shellSessionRead", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8249,11 +7907,11 @@ WebView invocation: `await frecency.command("shellSessionRead", fields)`. Headle
 
 ## frecency_shell_session_start
 
-Start a process-owned shell session using the existing shell-stream runner. Read incremental events from any ordinary binding, including HTML/Lua, after transport disconnects. root defaults false (app sandbox); set true only for explicit root. Output history is bounded and gaps are explicit. Sessions end with the app process.
+Start a process-owned shell session using the existing shell-stream runner. Read incremental events from any ordinary binding, including HTML widgets, after transport disconnects. root defaults false (app sandbox); set true only for explicit root. Output history is bounded and gaps are explicit. Sessions end with the app process.
 
 Ordinary command: `shellSessionStart`. [Token scope definitions](token-permissions.md#shellsessionstart). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("shellSessionStart", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "shellSessionStart"}))`. Lua: set `request.type = "shellSessionStart"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("shellSessionStart", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8329,7 +7987,7 @@ Request cancellation of one process-owned shell session. Read until active=false
 
 Ordinary command: `shellSessionStop`. [Token scope definitions](token-permissions.md#shellsessionstop). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("shellSessionStop", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "shellSessionStop"}))`. Lua: set `request.type = "shellSessionStop"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("shellSessionStop", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8365,7 +8023,7 @@ List process-owned active and retained terminal shell sessions, newest first, wi
 
 Ordinary command: `shellSessionsList`. [Token scope definitions](token-permissions.md#shellsessionslist). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("shellSessionsList", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "shellSessionsList"}))`. Lua: set `request.type = "shellSessionsList"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("shellSessionsList", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8408,7 +8066,7 @@ Stream command output through SSE log notifications. Opt in with params._meta io
 
 Ordinary command: `shellStream`. [Token scope definitions](token-permissions.md#shellstream). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("shellStream", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "shellStream"}))`. Lua: set `request.type = "shellStream"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("shellStream", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8472,7 +8130,7 @@ Stop a stream owned by the same MCP session.
 
 Ordinary command: `shellStreamStop`. [Token scope definitions](token-permissions.md#shellstreamstop). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("shellStreamStop", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "shellStreamStop"}))`. Lua: set `request.type = "shellStreamStop"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("shellStreamStop", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8511,11 +8169,11 @@ WebView invocation: `await frecency.command("shellStreamStop", fields)`. Headles
 
 ## frecency_shortcut_launch
 
-Launch one app shortcut via LauncherApps.startShortcut, re-checking shortcut-host permission and hidden authority at launch time. Explicit command.shortcutLaunch grant or apps.launch.v2; scripts need commandShortcuts.
+Launch one app shortcut via LauncherApps.startShortcut, re-checking shortcut-host permission and hidden authority at launch time. Explicit command.shortcutLaunch grant or apps.launch.v2.
 
 Ordinary command: `shortcutLaunch`. [Token scope definitions](token-permissions.md#shortcutlaunch). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("shortcutLaunch", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "shortcutLaunch"}))`. Lua: set `request.type = "shortcutLaunch"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("shortcutLaunch", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8557,7 +8215,7 @@ Pin or unpin one app shortcut for this launcher via LauncherApps.pinShortcuts (s
 
 Ordinary command: `shortcutPin`. [Token scope definitions](token-permissions.md#shortcutpin). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("shortcutPin", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "shortcutPin"}))`. Lua: set `request.type = "shortcutPin"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("shortcutPin", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8609,7 +8267,7 @@ Read the current semantic launcher UI tree.
 
 Ordinary command: `snapshot`. [Token scope definitions](token-permissions.md#snapshot). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("snapshot", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "snapshot"}))`. Lua: set `request.type = "snapshot"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("snapshot", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8643,7 +8301,7 @@ Diff two of your state snapshots (fromId/toId) or two client-supplied documents 
 
 Ordinary command: `stateDiff`. [Token scope definitions](token-permissions.md#statediff). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("stateDiff", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "stateDiff"}))`. Lua: set `request.type = "stateDiff"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("stateDiff", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8690,7 +8348,7 @@ Capture a bounded, actor-bound state snapshot (device, launcher, foreground, not
 
 Ordinary command: `stateSnapshot`. [Token scope definitions](token-permissions.md#statesnapshot). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("stateSnapshot", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "stateSnapshot"}))`. Lua: set `request.type = "stateSnapshot"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("stateSnapshot", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8736,7 +8394,7 @@ Tap one actionable semantic ID.
 
 Ordinary command: `tap`. [Token scope definitions](token-permissions.md#tap). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("tap", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "tap"}))`. Lua: set `request.type = "tap"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("tap", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8775,11 +8433,11 @@ WebView invocation: `await frecency.command("tap", fields)`. Headless JavaScript
 
 ## frecency_tasker_run
 
-Run an allowlisted Tasker task by exact name via Tasker's external-access broadcast. Tasker tasks are arbitrary automation: explicit command.taskerRun grant only, no bundle; scripts need commandTasker. Only tasks on the private allowlist run, for every actor including the owner. Variables are bounded lowercase local variables. Outcome is submitted, never delivered: Tasker completion broadcasts are unauthenticated and are not trusted.
+Run an allowlisted Tasker task by exact name via Tasker's external-access broadcast. Tasker tasks are arbitrary automation: explicit command.taskerRun grant only, no bundle. Only tasks on the private allowlist run, for every actor including the owner. Variables are bounded lowercase local variables. Outcome is submitted, never delivered: Tasker completion broadcasts are unauthenticated and are not trusted.
 
 Ordinary command: `taskerRun`. [Token scope definitions](token-permissions.md#taskerrun). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("taskerRun", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "taskerRun"}))`. Lua: set `request.type = "taskerRun"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("taskerRun", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8831,11 +8489,11 @@ WebView invocation: `await frecency.command("taskerRun", fields)`. Headless Java
 
 ## frecency_termux_run
 
-Run an argv-only command in Termux via the RUN_COMMAND intent. This is arbitrary code execution as the Termux user: explicit command.termuxRun grant only, no bundle, denied to widgets/custom apps; scripts need commandTermux. path must be absolute under an allowlisted root (default Termux home/prefix); no shell form, no environment map, workdir under allowlisted roots. Requires the bridge enabled on the phone, the com.termux.permission.RUN_COMMAND permission granted, and Termux allow-external-apps=true. The Google Play Termux build lacks the RUN_COMMAND API entirely and fails bridge_target_unavailable before any permission check; install F-Droid/GitHub Termux for this bridge. Results return through a token-bound exactly-once PendingIntent; timeout reports outcome unknown, never success.
+Run an argv-only command in Termux via the RUN_COMMAND intent. This is arbitrary code execution as the Termux user: explicit command.termuxRun grant only, no bundle, denied to widgets. path must be absolute under an allowlisted root (default Termux home/prefix); no shell form, no environment map, workdir under allowlisted roots. Requires the bridge enabled on the phone, the com.termux.permission.RUN_COMMAND permission granted, and Termux allow-external-apps=true. The Google Play Termux build lacks the RUN_COMMAND API entirely and fails bridge_target_unavailable before any permission check; install F-Droid/GitHub Termux for this bridge. Results return through a token-bound exactly-once PendingIntent; timeout reports outcome unknown, never success.
 
 Ordinary command: `termuxRun`. [Token scope definitions](token-permissions.md#termuxrun). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("termuxRun", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "termuxRun"}))`. Lua: set `request.type = "termuxRun"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("termuxRun", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8914,7 +8572,7 @@ Termux bridge posture: installed, version, variant (google_play/run_command/unkn
 
 Ordinary command: `termuxStatus`. [Token scope definitions](token-permissions.md#termuxstatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("termuxStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "termuxStatus"}))`. Lua: set `request.type = "termuxStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("termuxStatus", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8943,7 +8601,7 @@ Apply a themeId from frecency_launcher_catalogue. Like the native theme picker t
 
 Ordinary command: `themeApply`. [Token scope definitions](token-permissions.md#themeapply). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("themeApply", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "themeApply"}))`. Lua: set `request.type = "themeApply"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("themeApply", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -8986,7 +8644,7 @@ Token lifecycle completion. action=status lists visible tokens (owner: all; scop
 
 Ordinary command: `tokenLifecycle`. [Token scope definitions](token-permissions.md#tokenlifecycle). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("tokenLifecycle", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "tokenLifecycle"}))`. Lua: set `request.type = "tokenLifecycle"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("tokenLifecycle", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -9037,7 +8695,7 @@ Set embedded tsnet node enabled/hostname/tags. Sensitive and owner-only when enr
 
 Ordinary command: `tsnetSet`. [Token scope definitions](token-permissions.md#tsnetset). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("tsnetSet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "tsnetSet"}))`. Lua: set `request.type = "tsnetSet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("tsnetSet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -9081,7 +8739,7 @@ Embedded tsnet node status: enabled/compiledIn/supportedAbi/enrolled/running, ho
 
 Ordinary command: `tsnetStatus`. [Token scope definitions](token-permissions.md#tsnetstatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("tsnetStatus", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "tsnetStatus"}))`. Lua: set `request.type = "tsnetStatus"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("tsnetStatus", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -9110,7 +8768,7 @@ Read the current semantic launcher UI tree.
 
 Ordinary command: `uiDump`. [Token scope definitions](token-permissions.md#uidump). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("uiDump", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "uiDump"}))`. Lua: set `request.type = "uiDump"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("uiDump", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -9144,7 +8802,7 @@ Apply one undo entry. Requires confirm=true and expectedCurrentRevision (mandato
 
 Ordinary command: `undoApply`. [Token scope definitions](token-permissions.md#undoapply). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("undoApply", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "undoApply"}))`. Lua: set `request.type = "undoApply"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("undoApply", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -9197,7 +8855,7 @@ List undo journal entries (metadata only, never documents). Non-owners see only 
 
 Ordinary command: `undoList`. [Token scope definitions](token-permissions.md#undolist). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("undoList", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "undoList"}))`. Lua: set `request.type = "undoList"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("undoList", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -9243,7 +8901,7 @@ Preview restoring one undo entry: structural config diff from current to the pre
 
 Ordinary command: `undoPreview`. [Token scope definitions](token-permissions.md#undopreview). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("undoPreview", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "undoPreview"}))`. Lua: set `request.type = "undoPreview"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("undoPreview", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -9284,7 +8942,7 @@ Aggregate per-package usage over windowDays (default: configured frecency window
 
 Ordinary command: `usageAnalytics`. [Token scope definitions](token-permissions.md#usageanalytics). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("usageAnalytics", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "usageAnalytics"}))`. Lua: set `request.type = "usageAnalytics"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("usageAnalytics", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -9360,7 +9018,7 @@ Execute one allowlisted inner command (launcher mutations, appAction launch/appI
 
 Ordinary command: `verifiedAction`. [Token scope definitions](token-permissions.md#verifiedaction). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("verifiedAction", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "verifiedAction"}))`. Lua: set `request.type = "verifiedAction"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("verifiedAction", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -9424,7 +9082,7 @@ Wait up to a bounded interval for one semantic ID to appear in the launcher snap
 
 Ordinary command: `waitFor`. [Token scope definitions](token-permissions.md#waitfor). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("waitFor", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "waitFor"}))`. Lua: set `request.type = "waitFor"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("waitFor", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -9475,7 +9133,7 @@ Read one widget by its stable H/V widget address.
 
 Ordinary command: `widgetGet`. [Token scope definitions](token-permissions.md#widgetget). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("widgetGet", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "widgetGet"}))`. Lua: set `request.type = "widgetGet"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("widgetGet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -9514,11 +9172,11 @@ WebView invocation: `await frecency.command("widgetGet", fields)`. Headless Java
 
 ## frecency_widget_manage
 
-Widget structure management by widgetAddress from frecency_home_get or frecency_widget_get. action delete: confirm true; provider widgets release their appWidgetId; the echoed title is null for a hidden placed app/provider widget without hidden authority. action patch: at least one of title, enabled, locked, style (object, or null to clear the override), size {columnSpan?, rowSpan?} (every type: resize anchored at the current cell, either span may be omitted, validated against the grid and collisions like frecency_widget_resize), options {columns?, iconSizeDp?, showLabels?} (unified icon-grid density: columns 2 to 8 or null for auto, iconSizeDp 24 to 96 or null for auto, showLabels boolean or null for the default; html stores it in state.options, suggestions/appGroup/categories render it natively, app takes iconSizeDp/showLabels only, provider/scriptDashboard reject options as they have no icon grid; size and options are reported by frecency_widget_get and frecency_home_get for every widget), component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), components (appGroup only: 1 to 32 unique components in configured order), autoSort (appGroup only: true frecency+prediction member order, false configured order, null global chrome groupAutoSort default; reported by frecency_widget_get), showTitle (HTML widgets only: native title label above the widget, default false; reported by frecency_widget_get), showWhyLabels and maxCount (suggestions widgets only: why-label visibility, default true, and a 1 to 8 cap or null for span-derived Auto; both reported by frecency_widget_get), topCount and showSearch (categories widgets only: top-frecency row size 0 to 16 or null for one row of the column count, and search-field visibility, default true; both reported by frecency_widget_get). Title patch also renames provider widgets. Fields invalid for the widget type are rejected. action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. A locked page or widget refuses delete and patch, except a patch whose only field is locked false. Blocked in safe mode.
+Widget structure management by widgetAddress from frecency_home_get or frecency_widget_get. action delete: confirm true; provider widgets release their appWidgetId; the echoed title is null for a hidden placed app/provider widget without hidden authority. action patch: at least one of title, enabled, locked, style (object, or null to clear the override), size {columnSpan?, rowSpan?} (every type: resize anchored at the current cell, either span may be omitted, validated against the grid and collisions like frecency_widget_resize), options {columns?, iconSizeDp?, showLabels?} (unified icon-grid density: columns 2 to 8 or null for auto, iconSizeDp 24 to 96 or null for auto, showLabels boolean or null for the default; html stores it in state.options, suggestions/appGroup/categories render it natively, app takes iconSizeDp/showLabels only, provider widgets reject options as they have no icon grid; size and options are reported by frecency_widget_get and frecency_home_get for every widget), component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), components (appGroup only: 1 to 32 unique components in configured order), autoSort (appGroup only: true frecency+prediction member order, false configured order, null global chrome groupAutoSort default; reported by frecency_widget_get), showTitle (HTML widgets only: native title label above the widget, default false; reported by frecency_widget_get), showWhyLabels and maxCount (suggestions widgets only: why-label visibility, default true, and a 1 to 8 cap or null for span-derived Auto; both reported by frecency_widget_get), topCount and showSearch (categories widgets only: top-frecency row size 0 to 16 or null for one row of the column count, and search-field visibility, default true; both reported by frecency_widget_get). Title patch also renames provider widgets. Fields invalid for the widget type are rejected. action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. A locked page or widget refuses delete and patch, except a patch whose only field is locked false. Blocked in safe mode.
 
 Ordinary command: `widgetManage`. [Token scope definitions](token-permissions.md#widgetmanage). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("widgetManage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "widgetManage"}))`. Lua: set `request.type = "widgetManage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("widgetManage", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -9533,7 +9191,7 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. Headless J
 | `enabled` | No | `boolean` | `Not declared` | New enabled state for widgetManage patch. |
 | `locked` | No | `boolean` | `Not declared` | New lock state. Required for pageManage lock; optional patch field for widgetManage. |
 | `maxCount` | No | `integer` | `Not declared` | Suggestions widget maximum shown count for widgetManage patch: 1 to 8, or null for Auto (span-derived capacity). {"maximum": 8, "minimum": 1} |
-| `options` | No | `object` | `Not declared` | Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, showLabels?}; omitted fields keep their value, null resets to auto/default. HTML stores options in state.options (selfWidget.state.options); suggestions, appGroup and categories render columns/iconSizeDp/showLabels natively; app accepts iconSizeDp/showLabels only; provider and scriptDashboard reject options (no icon grid). Reported by frecency_widget_get/home_get with a supported flag. |
+| `options` | No | `object` | `Not declared` | Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, showLabels?}; omitted fields keep their value, null resets to auto/default. HTML stores options in state.options (selfWidget.state.options); suggestions, appGroup and categories render columns/iconSizeDp/showLabels natively; app accepts iconSizeDp/showLabels only; provider widgets reject options (no icon grid). Reported by frecency_widget_get/home_get with a supported flag. |
 | `packageId` | No | `string` | `Not declared` | Widget-library template package ID from frecency_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package. {"maxLength": 80} |
 | `showSearch` | No | `boolean` | `Not declared` | Categories widget search-field visibility for widgetManage patch (default true). |
 | `showTitle` | No | `boolean` | `Not declared` | HTML widget native title label visibility for widgetManage patch (default false). |
@@ -9614,7 +9272,7 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. Headless J
     },
     "options": {
       "additionalProperties": false,
-      "description": "Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, showLabels?}; omitted fields keep their value, null resets to auto/default. HTML stores options in state.options (selfWidget.state.options); suggestions, appGroup and categories render columns/iconSizeDp/showLabels natively; app accepts iconSizeDp/showLabels only; provider and scriptDashboard reject options (no icon grid). Reported by frecency_widget_get/home_get with a supported flag.",
+      "description": "Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, showLabels?}; omitted fields keep their value, null resets to auto/default. HTML stores options in state.options (selfWidget.state.options); suggestions, appGroup and categories render columns/iconSizeDp/showLabels natively; app accepts iconSizeDp/showLabels only; provider widgets reject options (no icon grid). Reported by frecency_widget_get/home_get with a supported flag.",
       "properties": {
         "columns": {
           "description": "Icon-grid columns 2 to 8, or null for auto.",
@@ -9706,7 +9364,7 @@ Move one widget to an explicit grid rectangle. Rejects with grid_collision or gr
 
 Ordinary command: `widgetMove`. [Token scope definitions](token-permissions.md#widgetmove). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("widgetMove", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "widgetMove"}))`. Lua: set `request.type = "widgetMove"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("widgetMove", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
@@ -9755,7 +9413,7 @@ Resize one widget to an explicit grid rectangle. Rejects with grid_collision or 
 
 Ordinary command: `widgetResize`. [Token scope definitions](token-permissions.md#widgetresize). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("widgetResize", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "widgetResize"}))`. Lua: set `request.type = "widgetResize"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+WebView invocation: `await frecency.command("widgetResize", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
