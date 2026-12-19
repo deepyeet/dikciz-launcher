@@ -404,7 +404,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             )
             true
         }
-        tile.setOnTouchListener { _, event ->
+        tile.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = event.rawX
