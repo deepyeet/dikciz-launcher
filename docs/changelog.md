@@ -7,6 +7,29 @@ nav_order: 10
 
 # Changelog
 
+## [0.89.0] - 2026-12-19
+
+### Changed
+
+- **Categories widget top row is unlabelled**: the
+  "Top apps" header above the most-used row is gone;
+  the row itself stays. The second page is all apps
+  categorized, so the label only confused.
+
+### Fixed
+
+- **Termux RUN_COMMAND grant no longer dead-ends**:
+  Android silently swallows the permission prompt after
+  a permanent denial, so tapping "Grant Termux
+  permission" appeared to do nothing and no dialog ever
+  showed. The grant button now detects permanent denial,
+  says so plainly, and deep-links to Frecency's Android
+  app settings; the prompt result (granted / denied /
+  permanently denied) is toasted and Bridges settings
+  reopen. `termux_status` also reports whether the
+  permission was requested before and its protection
+  level, so the state is diagnosable over MCP.
+
 ## [0.88.0] - 2026-12-19
 
 ### Fixed

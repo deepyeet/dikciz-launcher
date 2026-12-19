@@ -1324,6 +1324,20 @@ internal object DikcizBridgeCommands {
                 context.checkSelfPermission(DikcizBridges.TERMUX_PERMISSION) ==
                     PackageManager.PERMISSION_GRANTED,
             )
+            .put(
+                "runCommandPermissionRequestedBefore",
+                DikcizPermissionUx.requestedBefore(
+                    context, DikcizBridges.TERMUX_PERMISSION,
+                ),
+            )
+            .put(
+                "runCommandPermissionProtectionLevel",
+                runCatching {
+                    context.packageManager.getPermissionInfo(
+                        DikcizBridges.TERMUX_PERMISSION, 0,
+                    ).protectionLevel
+                }.getOrNull() ?: JSONObject.NULL,
+            )
             .put("allowedRoots", JSONArray(state.termuxRoots))
             .put(
                 "allowExternalApps",

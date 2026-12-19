@@ -180,6 +180,24 @@ internal object DikcizPermissionUx {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
             .getBoolean(permission, false)
 
+    /** Live grant state for any permission, from the activity. */
+    fun grantState(activity: Activity, permission: String): GrantState {
+        val granted = activity.checkSelfPermission(permission) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            activity.getSharedPreferences(
+                PREFERENCES, Context.MODE_PRIVATE,
+            ).edit().remove(permission).apply()
+            return GrantState.Granted
+        }
+        return grantState(
+            granted = false,
+            rationale = activity
+                .shouldShowRequestPermissionRationale(permission),
+            requestedBefore = requestedBefore(activity, permission),
+        )
+    }
+
     /** Live grant state for one domain, from the activity. */
     fun grantState(activity: Activity, domain: Domain): GrantState {
         val granted = activity.checkSelfPermission(domain.permission) ==

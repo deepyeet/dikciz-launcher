@@ -120,4 +120,25 @@ class DikcizCategoriesWidgetLayoutTest {
             ),
         )
     }
+
+    @Test
+    fun topRowHasNoLabel() {
+        val view = source("DikcizCategoriesWidgetView.kt")
+        // Row stays, "Top apps" header does not render.
+        assertTrue(view.contains("addTileGrid(top.entries)"))
+        assertFalse(view.contains("sectionHeader(top.title)"))
+        assertFalse(view.contains("fun sectionHeader"))
+    }
+
+    @Test
+    fun bridgePermissionPermanentDenialIsExplicit() {
+        val activity = source("DikcizHomeActivity.kt")
+        assertTrue(activity.contains("GrantState.PermanentlyDenied"))
+        assertTrue(activity.contains("openAutomationAppSettings()"))
+        assertTrue(
+            activity.contains(
+                "BRIDGE_TERMUX_PERMISSION_REQUEST_CODE",
+            ),
+        )
+    }
 }

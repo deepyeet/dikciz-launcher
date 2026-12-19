@@ -1545,6 +1545,26 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             showBridgesSettings(settingsBack = SettingsBack.Keep)
             return
         }
+        // Android silently swallows requestPermissions after a
+        // permanent denial: no dialog, immediate denied result.
+        // That was the Termux RUN_COMMAND dead end (2026-12-19):
+        // tapping Grant appeared to do nothing. Detect it and
+        // deep-link to app settings with the reason stated.
+        if (DikcizPermissionUx.grantState(this, permission) ==
+            DikcizPermissionUx.GrantState.PermanentlyDenied
+        ) {
+            activeDialog?.dismiss()
+            Toast.makeText(
+                this,
+                "Android won't show the $permission prompt " +
+                    "again (permanently denied). Allow it for " +
+                    "Frecency under Permissions / Additional " +
+                    "permissions.",
+                Toast.LENGTH_LONG,
+            ).show()
+            openAutomationAppSettings()
+            return
+        }
         DikcizPermissionUx.markRequested(this, permission)
         activeDialog?.dismiss()
         requestPermissions(arrayOf(permission), requestCode)
@@ -3456,6 +3476,35 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     // below does not re-run their reads.
                     reloadWidgetsForGrantedDomain(domain)
                 }
+            }
+            if (requestCode == BRIDGE_TERMUX_PERMISSION_REQUEST_CODE ||
+                requestCode == BRIDGE_TASKER_PERMISSION_REQUEST_CODE
+            ) {
+                val permission = permissions.firstOrNull()
+                val grantedNow = permission != null &&
+                    checkSelfPermission(permission) ==
+                    android.content.pm.PackageManager
+                        .PERMISSION_GRANTED
+                Toast.makeText(
+                    this,
+                    when {
+                        grantedNow ->
+                            "Permission granted. Run the " +
+                                "bridge test to verify."
+                        permission != null &&
+                            DikcizPermissionUx.grantState(
+                                this, permission,
+                            ) == DikcizPermissionUx.GrantState
+                                .PermanentlyDenied ->
+                            "Permission permanently denied. " +
+                                "Android won't prompt again; " +
+                                "allow it in Android settings " +
+                                "for Frecency."
+                        else -> "Permission not granted."
+                    },
+                    Toast.LENGTH_LONG,
+                ).show()
+                showBridgesSettings(settingsBack = SettingsBack.Keep)
             }
             reloadConfiguration(false)
             homeConfiguration?.let(::syncAutomationService)

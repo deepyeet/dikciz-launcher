@@ -382,7 +382,8 @@ internal class DikcizCategoriesWidgetView(context: Context) :
     private fun renderBubbles() {
         val top = sections.firstOrNull { it.isTopRow }
         if (top != null && top.entries.isNotEmpty()) {
-            content.addView(sectionHeader(top.title))
+            // No "Top apps" label: the row sits above the
+            // categories unlabelled (owner, 2026-12-19).
             addTileGrid(top.entries)
         }
         val categories = sections.filter { !it.isTopRow }
@@ -648,15 +649,6 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         bubbleViews += section.key to bubble
         return bubble
     }
-
-    private fun sectionHeader(title: String): TextView =
-        TextView(context).apply {
-            text = title
-            textSize = 15f
-            setTextColor(context.getColor(R.color.dikciz_foreground))
-            setPadding(dp(6), dp(6), dp(6), dp(2))
-            contentDescription = text
-        }
 
     private fun mutedText(value: String): TextView = TextView(context).apply {
         text = value
