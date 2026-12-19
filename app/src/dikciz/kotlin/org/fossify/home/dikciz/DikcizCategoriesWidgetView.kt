@@ -2,15 +2,17 @@ package org.fossify.home.dikciz
 
 import android.content.Context
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.text.Editable
+import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.widget.EditText
-import android.text.TextUtils
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -19,16 +21,17 @@ import org.fossify.home.R
 import kotlin.math.abs
 
 /**
- * Native categories widget (0.78.0): the second-page app
- * catalogue rendered from first-class category config, never
- * from manually placed tiles. Top-frecency row first, then
- * one section per category (members frecency-ordered by the
- * host), then Ungrouped. Tiles are the native group/icon
- * interface ([DikcizAppShortcutTileView]); long-press arms a
- * drag and dropping on another section edits the underlying
- * category membership through [onMove] (host persists config,
- * so MCP list output reflects the move). Long-press without
- * moving opens the host menu (accessible alternative).
+ * Native categories widget: compact group bubbles like the
+ * original appGroup tiles (circular preview of the most
+ * frecent members + title), rendered from first-class
+ * category config instead of manually placed tiles. Top
+ * frecency row first, then one bubble per category.
+ * Tapping a bubble expands its members (frecency-ordered
+ * by the host) in place; long-press drags a member onto
+ * another category chip, or release opens the move menu.
+ * Both edit the underlying category membership through
+ * [onMove], so MCP category output reflects the change.
+ * Search shows flat matching apps across categories.
  */
 internal data class DikcizCategoryTileEntry(
     val label: String,
@@ -48,25 +51,31 @@ internal data class DikcizCategorySection(
     val entries: List<DikcizCategoryTileEntry>,
     val isTopRow: Boolean = false,
     val isUngrouped: Boolean = false,
-)
+) {
+    /** Stable identity for expand state / automation. */
+    val key: String
+        get() = when {
+            isTopRow -> TOP_KEY
+            isUngrouped -> UNGROUPED_KEY
+            else -> categoryId ?: UNGROUPED_KEY
+        }
+
+    companion object {
+        const val TOP_KEY = "top"
+        const val UNGROUPED_KEY = "ungrouped"
+    }
+}
 
 internal class DikcizCategoriesWidgetView(context: Context) :
     FrameLayout(context) {
 
     var onLaunch: (DikcizCategoryTileEntry) -> Unit = {}
     var onTileMenu: (DikcizCategoryTileEntry) -> Unit = {}
-    /**
-     * Drag drop: move [entry] from [fromCategoryId] (null =
-     * top row or Ungrouped, distinguished by
-     * [DikcizCategoryTileEntry.ungrouped]) to [toCategoryId]
-     * (null = Ungrouped section).
-     */
     var onMove: (
         entry: DikcizCategoryTileEntry,
         toCategoryId: String?,
     ) -> Unit = { _, _ -> }
     var onWidgetLongPressed: () -> Unit = {}
-    /** Fired after a re-render so the host can register tiles. */
     var onRendered: () -> Unit = {}
 
     /** Drag/menu edits allowed (unlocked, not safe mode). */
@@ -85,21 +94,26 @@ internal class DikcizCategoriesWidgetView(context: Context) :
     private var showLabels: Boolean = true
     private var showSearch: Boolean = true
     private var query: String = ""
+    /** Expanded category key, null = bubble grid. */
+    private var expandedKey: String? = null
 
-    /** Tile views of the current render, in render order. */
+    /** App tile views of the current render, in render order. */
     val tileViews = mutableListOf<Pair<DikcizCategoryTileEntry, View>>()
+    /** Category bubble views by section key. */
+    val bubbleViews = mutableListOf<Pair<String, View>>()
 
-    private data class SectionHolder(
+    private data class DropTarget(
         val section: DikcizCategorySection,
-        val container: LinearLayout,
+        val container: View,
     )
 
-    private val sectionHolders = mutableListOf<SectionHolder>()
+    private val dropTargets = mutableListOf<DropTarget>()
+
+    /** Live scroll state for the home gesture detector. */
+    fun canScrollUp(): Boolean = scrollView.canScrollVertically(-1)
+    fun canScrollDown(): Boolean = scrollView.canScrollVertically(1)
 
     init {
-        // Panel surface like the Frequent widget: bare
-        // white text over wallpaper was unreadable and
-        // gave no cue where the widget/scroll area ends.
         setBackgroundResource(R.drawable.dikciz_panel_background)
         searchField = EditText(context).apply {
             hint = context.getString(R.string.dikciz_categories_search_hint)
@@ -143,12 +157,11 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         }
         scrollView = ScrollView(context).apply {
             isFillViewport = true
-            // Internal scroll wins over page paging while
-            // the content can actually move in the drag
-            // direction; at the edge the gesture falls
-            // through to the page swipe. Without this the
-            // launcher's paging detector steals vertical
-            // drags and the catalogue never scrolls.
+            // Belt and braces: the home gesture detector
+            // yields to this widget via homeGestureContext
+            // (native scrollable declaration); disallowing
+            // intercept also stops any ViewGroup parent
+            // from stealing the drag mid-scroll.
             var downY = 0f
             setOnTouchListener { _, event ->
                 when (event.actionMasked) {
@@ -223,106 +236,292 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         this.iconSizeDp = iconSizeDp ?: DEFAULT_ICON_DP
         this.showLabels = showLabels
         this.showSearch = showSearch
+        if (expandedKey != null &&
+            sections.none { it.key == expandedKey }
+        ) {
+            expandedKey = null
+        }
         render()
     }
 
-    /** Effective column count (host top-row sizing). */
     fun effectiveColumns(): Int = columns
 
-    private fun matches(entry: DikcizCategoryTileEntry): Boolean {
-        if (query.isEmpty()) return true
-        return entry.label.lowercase().contains(query) ||
+    private fun matches(entry: DikcizCategoryTileEntry): Boolean =
+        entry.label.lowercase().contains(query) ||
             entry.packageName.lowercase().contains(query)
-    }
 
     private fun render() {
         searchField.visibility = if (showSearch) VISIBLE else GONE
         content.removeAllViews()
         tileViews.clear()
-        sectionHolders.clear()
-        var anyVisible = false
-        for (section in sections) {
-            val visible = section.entries.filter(::matches)
-            if (query.isNotEmpty() && visible.isEmpty()) continue
-            anyVisible = true
-            val container = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(4), dp(8), dp(4), dp(6))
-            }
-            container.addView(sectionHeader(section, visible.size))
-            if (visible.isEmpty()) {
-                container.addView(mutedText(
-                    context.getString(R.string.dikciz_categories_empty),
-                ))
-            } else {
-                var index = 0
-                while (index < visible.size) {
-                    val row = LinearLayout(context).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                    }
-                    for (slot in 0 until columns) {
-                        val entry = visible.getOrNull(index + slot)
-                        if (entry == null) {
-                            row.addView(
-                                View(context),
-                                LinearLayout.LayoutParams(0, 1, 1f),
-                            )
-                        } else {
-                            row.addView(
-                                tileView(entry),
-                                LinearLayout.LayoutParams(0,
-                                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                                    1f),
-                            )
-                        }
-                    }
-                    container.addView(
-                        row,
-                        LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.MATCH_PARENT,
-                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                        ),
-                    )
-                    index += columns
-                }
-            }
-            content.addView(
-                container,
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                ),
-            )
-            sectionHolders += SectionHolder(section, container)
-        }
-        if (!anyVisible) {
-            content.addView(mutedText(
-                context.getString(
-                    if (query.isEmpty()) {
-                        R.string.dikciz_categories_no_apps
-                    } else {
-                        R.string.dikciz_categories_no_matches
-                    },
-                ),
-            ))
+        bubbleViews.clear()
+        dropTargets.clear()
+        when {
+            query.isNotEmpty() -> renderSearch()
+            expandedKey != null -> renderExpanded()
+            else -> renderBubbles()
         }
         onRendered()
     }
 
-    private fun sectionHeader(
-        section: DikcizCategorySection,
-        visibleCount: Int,
-    ): TextView = TextView(context).apply {
-        text = if (section.isTopRow) {
-            section.title
-        } else {
-            "${section.title}  $visibleCount"
+    private fun renderSearch() {
+        val seen = mutableSetOf<String>()
+        val results = sections
+            .filter { !it.isTopRow }
+            .flatMap { it.entries }
+            .filter { matches(it) && seen.add(it.component) }
+        if (results.isEmpty()) {
+            content.addView(mutedText(
+                context.getString(R.string.dikciz_categories_no_matches),
+            ))
+            return
         }
-        textSize = 15f
-        setTextColor(context.getColor(R.color.dikciz_foreground))
-        setPadding(dp(6), dp(2), dp(6), dp(4))
-        contentDescription = text
+        addTileGrid(results)
     }
+
+    private fun renderBubbles() {
+        val top = sections.firstOrNull { it.isTopRow }
+        if (top != null && top.entries.isNotEmpty()) {
+            content.addView(sectionHeader(top.title))
+            addTileGrid(top.entries)
+        }
+        val categories = sections.filter { !it.isTopRow }
+        if (categories.isEmpty()) {
+            content.addView(mutedText(
+                context.getString(R.string.dikciz_categories_no_apps),
+            ))
+            return
+        }
+        var index = 0
+        while (index < categories.size) {
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            for (slot in 0 until columns) {
+                val section = categories.getOrNull(index + slot)
+                if (section == null) {
+                    row.addView(
+                        View(context),
+                        LinearLayout.LayoutParams(0, 1, 1f),
+                    )
+                } else {
+                    row.addView(
+                        bubbleView(section),
+                        LinearLayout.LayoutParams(
+                            0,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            1f,
+                        ),
+                    )
+                }
+            }
+            content.addView(row, matchWrap())
+            index += columns
+        }
+    }
+
+    private fun renderExpanded() {
+        val section = sections.firstOrNull { it.key == expandedKey }
+        if (section == null) {
+            expandedKey = null
+            renderBubbles()
+            return
+        }
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(TextView(context).apply {
+            text = "‹"
+            textSize = 22f
+            setTextColor(context.getColor(R.color.dikciz_foreground))
+            setPadding(dp(8), dp(2), dp(8), dp(2))
+            contentDescription =
+                context.getString(R.string.dikciz_categories_title)
+            isClickable = true
+            isFocusable = true
+            foreground = context.getDrawable(R.drawable.dikciz_drawer_row)
+            setOnClickListener {
+                expandedKey = null
+                render()
+                scrollView.scrollTo(0, 0)
+            }
+        })
+        header.addView(TextView(context).apply {
+            text = "${section.title}  ${section.entries.size}"
+            textSize = 16f
+            setTextColor(context.getColor(R.color.dikciz_foreground))
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        })
+        content.addView(header, matchWrap())
+        if (editingEnabled) {
+            content.addView(dropChipRow(section), matchWrap())
+        }
+        if (section.entries.isEmpty()) {
+            content.addView(mutedText(
+                context.getString(R.string.dikciz_categories_empty),
+            ))
+        } else {
+            addTileGrid(section.entries)
+        }
+    }
+
+    /** Other categories as drag drop targets while expanded. */
+    private fun dropChipRow(
+        current: DikcizCategorySection,
+    ): HorizontalScrollView {
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(2), dp(4), dp(2), dp(6))
+        }
+        for (section in sections) {
+            if (section.isTopRow || section.key == current.key) {
+                continue
+            }
+            val chip = TextView(context).apply {
+                text = section.title
+                textSize = 13f
+                setTextColor(
+                    context.getColor(R.color.dikciz_foreground),
+                )
+                setBackgroundResource(R.drawable.dikciz_search_field)
+                setPadding(dp(10), dp(5), dp(10), dp(5))
+                contentDescription = context.getString(
+                    R.string.dikciz_categories_move_to,
+                    section.title,
+                )
+            }
+            val params = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { setMargins(dp(3), 0, dp(3), 0) }
+            row.addView(chip, params)
+            dropTargets += DropTarget(section, chip)
+        }
+        return HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row)
+        }
+    }
+
+    private fun addTileGrid(entries: List<DikcizCategoryTileEntry>) {
+        var index = 0
+        while (index < entries.size) {
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            for (slot in 0 until columns) {
+                val entry = entries.getOrNull(index + slot)
+                if (entry == null) {
+                    row.addView(
+                        View(context),
+                        LinearLayout.LayoutParams(0, 1, 1f),
+                    )
+                } else {
+                    row.addView(
+                        tileView(entry),
+                        LinearLayout.LayoutParams(
+                            0,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            1f,
+                        ),
+                    )
+                }
+            }
+            content.addView(row, matchWrap())
+            index += columns
+        }
+    }
+
+    private fun matchWrap() = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT,
+    )
+
+    /** Original native group bubble: circular 2x2 preview. */
+    private fun bubbleView(section: DikcizCategorySection): View {
+        val bubble = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(4), dp(8), dp(4), dp(8))
+            isClickable = true
+            isFocusable = true
+            foreground = context.getDrawable(R.drawable.dikciz_drawer_row)
+            contentDescription = "${section.title}, " +
+                "${section.entries.size}"
+            setOnClickListener {
+                expandedKey = section.key
+                render()
+                scrollView.scrollTo(0, 0)
+            }
+            setOnLongClickListener {
+                onWidgetLongPressed()
+                true
+            }
+        }
+        val previewSize = dp(BUBBLE_PREVIEW_DP)
+        val preview = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                previewSize,
+                previewSize,
+            )
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(DikcizUiStyle.SURFACE)
+            }
+            val mini = dp(BUBBLE_MINI_ICON_DP)
+            section.entries.take(PREVIEW_COUNT)
+                .chunked(PREVIEW_COLUMNS)
+                .forEach { entries ->
+                    addView(LinearLayout(context).apply {
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        entries.forEach { entry ->
+                            addView(ImageView(context).apply {
+                                layoutParams = LinearLayout.LayoutParams(
+                                    mini,
+                                    mini,
+                                )
+                                scaleType = ImageView.ScaleType.FIT_CENTER
+                                contentDescription = entry.label
+                                setImageDrawable(entry.icon)
+                            })
+                        }
+                    })
+                }
+        }
+        bubble.addView(preview)
+        bubble.addView(TextView(context).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            text = section.title
+            textSize = 12f
+            visibility = if (showLabels) VISIBLE else GONE
+            setTextColor(context.getColor(R.color.dikciz_foreground))
+            setPadding(0, dp(4), 0, 0)
+        })
+        bubble.addView(TextView(context).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            text = section.entries.size.toString()
+            textSize = 11f
+            setTextColor(
+                context.getColor(R.color.dikciz_muted_foreground),
+            )
+        })
+        bubbleViews += section.key to bubble
+        return bubble
+    }
+
+    private fun sectionHeader(title: String): TextView =
+        TextView(context).apply {
+            text = title
+            textSize = 15f
+            setTextColor(context.getColor(R.color.dikciz_foreground))
+            setPadding(dp(6), dp(6), dp(6), dp(2))
+            contentDescription = text
+        }
 
     private fun mutedText(value: String): TextView = TextView(context).apply {
         text = value
@@ -363,11 +562,9 @@ internal class DikcizCategoriesWidgetView(context: Context) :
     }
 
     /**
-     * Tap launches; long-press arms drag (or opens the menu
-     * when released without moving). While dragging, the tile
-     * follows the finger, the section under the finger is
-     * highlighted, edges auto-scroll, and the drop reports
-     * the target section to the host.
+     * Tap launches; long-press arms drag (drop on a category
+     * chip edits membership) or opens the move menu when
+     * released without moving.
      */
     private fun attachTileTouch(
         tile: View,
@@ -378,20 +575,24 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         var downY = 0f
         var armed = false
         var dragging = false
-        var highlighted: SectionHolder? = null
+        var highlighted: DropTarget? = null
 
         fun clearHighlight() {
-            highlighted?.container?.background = null
+            highlighted?.container?.alpha = 1f
             highlighted = null
         }
 
-        fun holderAt(rawY: Float): SectionHolder? {
+        fun targetAt(rawX: Float, rawY: Float): DropTarget? {
             val location = IntArray(2)
-            for (holder in sectionHolders) {
-                holder.container.getLocationOnScreen(location)
-                val top = location[1]
-                val bottom = top + holder.container.height
-                if (rawY >= top && rawY <= bottom) return holder
+            for (target in dropTargets) {
+                target.container.getLocationOnScreen(location)
+                if (rawX >= location[0] &&
+                    rawX <= location[0] + target.container.width &&
+                    rawY >= location[1] &&
+                    rawY <= location[1] + target.container.height
+                ) {
+                    return target
+                }
             }
             return null
         }
@@ -429,13 +630,11 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                     if (dragging) {
                         view.translationX = event.rawX - downX
                         view.translationY = event.rawY - downY
-                        val holder = holderAt(event.rawY)
-                        if (holder !== highlighted) {
+                        val target = targetAt(event.rawX, event.rawY)
+                        if (target !== highlighted) {
                             clearHighlight()
-                            highlighted = holder
-                            holder?.container?.setBackgroundResource(
-                                R.drawable.dikciz_panel_background,
-                            )
+                            highlighted = target
+                            target?.container?.alpha = 0.6f
                         }
                         val location = IntArray(2)
                         scrollView.getLocationOnScreen(location)
@@ -456,7 +655,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                     val wasDragging = dragging
                     val wasArmed = armed
                     val target = if (wasDragging) {
-                        holderAt(event.rawY)
+                        targetAt(event.rawX, event.rawY)
                     } else {
                         null
                     }
@@ -468,8 +667,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                     dragging = false
                     parent?.requestDisallowInterceptTouchEvent(false)
                     when {
-                        wasDragging && target != null &&
-                            !target.section.isTopRow -> {
+                        wasDragging && target != null -> {
                             onMove(
                                 entry,
                                 if (target.section.isUngrouped) {
@@ -501,5 +699,10 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         const val DEFAULT_COLUMNS = 4
         const val DEFAULT_ICON_DP = 48
         const val ICON_LABEL_GAP_DP = 4
+        // Same geometry as the original appGroup bubble.
+        const val BUBBLE_PREVIEW_DP = 50
+        const val BUBBLE_MINI_ICON_DP = 18
+        const val PREVIEW_COUNT = 4
+        const val PREVIEW_COLUMNS = 2
     }
 }

@@ -7264,6 +7264,19 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         return null
     }
 
+    private fun View.findCategoriesWidgetView():
+        DikcizCategoriesWidgetView? {
+        if (this is DikcizCategoriesWidgetView) {
+            return this
+        }
+        val group = this as? ViewGroup ?: return null
+        for (index in 0 until group.childCount) {
+            group.getChildAt(index)
+                .findCategoriesWidgetView()?.let { return it }
+        }
+        return null
+    }
+
     private fun View.collectHtmlWidgetViews(): List<DikcizHtmlWidgetView> {
         if (this is DikcizHtmlWidgetView) {
             return listOf(this)
@@ -15939,7 +15952,22 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         catalogueExecutor.execute {
             try {
-                launchableApps()
+                val applications = launchableApps()
+                // Warm icon caches off the main thread so
+                // first home render / Frequent fill is
+                // cache hits, not per-tile decode+encode.
+                applications.forEach { application ->
+                    appIconCache.icon(
+                        application.component,
+                        densityPixels(
+                            APP_SHORTCUT_ICON_MAXIMUM_DP,
+                        ),
+                    )
+                }
+                DikcizAppIcon.preload(
+                    this,
+                    applications.map { it.component },
+                )
             } finally {
                 synchronized(appCatalogueLock) {
                     if (cataloguePrewarmGeneration == generation) {
@@ -17007,6 +17035,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 registerAutomationView(tileID, tile)
                 registeredCategorySemanticIDs += tileID
             }
+            view.bubbleViews.forEach { (key, bubble) ->
+                val bubbleID = "$containerID:category:$key"
+                registerAutomationView(bubbleID, bubble)
+                registeredCategorySemanticIDs += bubbleID
+            }
         }
     }
 
@@ -17861,6 +17894,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         var startOnWidget = false
         var scrollDeclaration: DikcizHtmlWidgetView
             .ScrollDeclaration? = null
+        var nativeCanScrollUp = false
+        var nativeCanScrollDown = false
+        var nativeScrollable = false
         var startInWidgetEdgeStrip = false
         var startOnWidgetGestureRegion = false
         if (::widgetContainer.isInitialized) {
@@ -17873,6 +17909,30 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     val htmlView = child.findHtmlWidgetView()
                     startOnWidgetGestureRegion =
                         htmlView?.isGestureRegionStart(rawX, rawY) == true
+                    // Native categories widget scrolls too:
+                    // without this declaration the paging
+                    // detector claimed its vertical drags
+                    // and bounced to the page below (the
+                    // ScrollView's disallow-intercept does
+                    // not reach the activity detector).
+                    val categoriesView =
+                        child.findCategoriesWidgetView()
+                    if (categoriesView != null) {
+                        nativeScrollable = true
+                        nativeCanScrollUp =
+                            categoriesView.canScrollUp()
+                        nativeCanScrollDown =
+                            categoriesView.canScrollDown()
+                        val location = IntArray(2)
+                        categoriesView.getLocationOnScreen(location)
+                        val strip = densityPixels(
+                            WIDGET_EDGE_STRIP_DP,
+                        )
+                        startInWidgetEdgeStrip =
+                            rawX < location[0] + strip ||
+                            rawX >= location[0] +
+                            categoriesView.width - strip
+                    }
                     val declaration = htmlView?.scrollDeclaration
                     if (htmlView != null && declaration != null) {
                         scrollDeclaration = declaration
@@ -17923,11 +17983,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 contains(launcherControl)) ||
                 (::bottomChromeRow.isInitialized && contains(bottomChromeRow)),
             startOnWidget = startOnWidget,
-            startOnScrollableWidget = scrollDeclaration != null,
+            startOnScrollableWidget =
+                scrollDeclaration != null || nativeScrollable,
             widgetCanScrollUp =
-                scrollDeclaration?.canScrollUp == true,
+                scrollDeclaration?.canScrollUp == true ||
+                nativeCanScrollUp,
             widgetCanScrollDown =
-                scrollDeclaration?.canScrollDown == true,
+                scrollDeclaration?.canScrollDown == true ||
+                nativeCanScrollDown,
             startInWidgetEdgeStrip = startInWidgetEdgeStrip,
             startOnWidgetGestureRegion = startOnWidgetGestureRegion,
             startInBottomZone = bottomZone,

@@ -47,6 +47,33 @@ class DikcizCategoriesWidgetLayoutTest {
     }
 
     @Test
+    fun categoriesAreCompactBubblesNotSections() {
+        val view = source("DikcizCategoriesWidgetView.kt")
+        // Original native group bubble geometry.
+        assertTrue(view.contains("BUBBLE_PREVIEW_DP = 50"))
+        assertTrue(view.contains("GradientDrawable.OVAL"))
+        assertTrue(view.contains("renderBubbles()"))
+        assertTrue(view.contains("renderExpanded()"))
+        // No full member section per category on the
+        // bubble page: members render only expanded.
+        assertFalse(view.contains("sectionHolders"))
+    }
+
+    @Test
+    fun nativeWidgetScrollDeclaredToGestureDetector() {
+        val activity = source("DikcizHomeActivity.kt")
+        assertTrue(activity.contains("findCategoriesWidgetView()"))
+        assertTrue(activity.contains("nativeScrollable = true"))
+        assertTrue(
+            activity.contains(
+                "scrollDeclaration != null || nativeScrollable",
+            ),
+        )
+        val view = source("DikcizCategoriesWidgetView.kt")
+        assertTrue(view.contains("fun canScrollDown()"))
+    }
+
+    @Test
     fun categoriesWidgetDrawsPanel() {
         val view = source("DikcizCategoriesWidgetView.kt")
         assertTrue(

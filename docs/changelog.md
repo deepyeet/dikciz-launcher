@@ -7,6 +7,39 @@ nav_order: 10
 
 # Changelog
 
+## [0.85.0] - 2026-12-19
+
+### Changed
+
+- **Categories widget is compact group bubbles again**:
+  like the original native appGroup tiles — circular
+  preview of the most frecent members, title, count —
+  one bubble per category under the top-apps row, tied
+  to first-class category config. Tap a bubble to expand
+  its members (frecency-ordered) in place; drag a member
+  onto another category chip or use the long-press menu
+  to edit membership. Search shows flat matching apps.
+  No more huge per-category sections.
+- **Icon loading**: the Frequent widget fetches visible
+  icons in one batch bridge round trip (up to 24, WebP)
+  instead of one PNG round trip per tile. Encoded icons
+  persist in a disk cache keyed by package update time,
+  sizes bucket so surfaces share cache entries, and
+  catalogue prewarm warms native + encoded icon caches
+  off the main thread.
+
+### Fixed
+
+- **Categories widget scroll bouncing to the next
+  screen**: the home gesture detector only knew HTML
+  widgets as scrollable, so it claimed the native
+  widget's vertical drags for page paging (the
+  ScrollView disallow-intercept never reaches the
+  activity detector). The categories widget now
+  declares its live scroll state to the detector, which
+  yields while content can move and pages only at the
+  edge.
+
 ## [0.84.0] - 2026-12-19
 
 ### Fixed

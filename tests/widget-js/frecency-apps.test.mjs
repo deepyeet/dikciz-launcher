@@ -240,6 +240,16 @@ function mockBridge(items) {
             if (type === "dataProjection") {
                 return Promise.resolve({state: "available", items});
             }
+            if (type === "appIcon" && fields.components) {
+                const icons = {};
+                for (const component of fields.components) {
+                    icons[component] = {
+                        pngBase64: "UklGRg==",
+                        mimeType: "image/webp",
+                    };
+                }
+                return Promise.resolve({icons});
+            }
             if (type === "appIcon") return Promise.resolve({pngBase64: "iVBORw0KGgo="});
             return Promise.resolve({declared: true});
         },
@@ -287,7 +297,14 @@ async function loadedWidget() {
     assert.equal(labels(w).length, 3, "dock app hidden in unfiltered view");
     const first = w.byId.apps.children[0];
     assert.equal(first.children[0].tagName, "img", "real icon replaces the letter tile");
-    assert.match(first.children[0].src, /^data:image\/png;base64,/, "icon is a PNG data URI");
+    assert.match(first.children[0].src, /^data:image\/webp;base64,/, "icon is a WebP data URI");
+    const iconCalls = w.sandbox.frecency.calls
+        .filter(c => c.type === "appIcon");
+    assert.equal(iconCalls.length, 1,
+        "visible icons fetched in one batch round trip");
+    assert.ok(Array.isArray(iconCalls[0].fields.components),
+        "batch request carries components");
+    assert.equal(iconCalls[0].fields.format, "webp");
     assert.equal(first.children[1].textContent, "Google Maps", "label visible");
     assert.match(w.byId.apps.style.gridTemplateColumns, /repeat\(4,/,
         "four columns at full width");
@@ -766,6 +783,16 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
             }
             if (type === "dataProjection") {
                 return Promise.resolve({state: "available", items: ITEMS});
+            }
+            if (type === "appIcon" && fields.components) {
+                const icons = {};
+                for (const component of fields.components) {
+                    icons[component] = {
+                        pngBase64: "UklGRg==",
+                        mimeType: "image/webp",
+                    };
+                }
+                return Promise.resolve({icons});
             }
             if (type === "appIcon") {
                 return Promise.resolve({pngBase64: "iVBORw0KGgo="});

@@ -1237,7 +1237,7 @@ WebView invocation: `await frecency.command("appCatalogue", fields)`. Headless J
 
 ## frecency_app_icon
 
-Read a launchable activity icon as a bounded PNG. Use a component from appCatalogue. sizePixels defaults to 64 and accepts 16 through 128. Works through the shared HTML and network command API.
+Read launchable activity icons as bounded encoded images. Use `component` for one icon or `components` (up to 32) for a batch in one round trip; batch results are keyed by component under `icons`. `sizePixels` defaults to 64, accepts 16 through 128, and buckets to 64/96/128. `format` is `png` (default) or `webp` (smaller). Works through the shared HTML and network command API.
 
 Ordinary command: `appIcon`. [Token scope definitions](token-permissions.md#appicon). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -1246,38 +1246,12 @@ WebView invocation: `await frecency.command("appIcon", fields)`. Headless JavaSc
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
-| `component` | Yes | `string` | `Not declared` | Exact launchable component from appCatalogue. {"maxLength": 512} |
-| `sizePixels` | No | `integer` | `64` | See the complete schema below. {"maximum": 128, "minimum": 16} |
+| `component` | No | `string` | `Not declared` | Exact launchable component from appCatalogue. {"maxLength": 512} |
+| `components` | No | `array` | `Not declared` | Up to 32 exact launchable components from appCatalogue. |
+| `format` | No | `string` | `png` | `png` or `webp`. |
+| `sizePixels` | No | `integer` | `64` | {"maximum": 128, "minimum": 16} |
 
-
-
-```json
-{
-  "additionalProperties": false,
-  "properties": {
-    "autoRequestPermissions": {
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
-      "type": "boolean"
-    },
-    "component": {
-      "description": "Exact launchable component from appCatalogue.",
-      "maxLength": 512,
-      "type": "string"
-    },
-    "sizePixels": {
-      "default": 64,
-      "maximum": 128,
-      "minimum": 16,
-      "type": "integer"
-    }
-  },
-  "required": [
-    "component"
-  ],
-  "type": "object"
-}
-```
+One of `component` or `components` is required.
 
 ## frecency_app_shortcuts
 

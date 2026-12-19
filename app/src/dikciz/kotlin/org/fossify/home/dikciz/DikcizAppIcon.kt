@@ -6,21 +6,38 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Build
 import android.util.Base64
 import android.util.LruCache
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.security.MessageDigest
+import org.json.JSONArray
 import org.json.JSONObject
 
+/**
+ * Encoded app icons for HTML widgets / MCP.
+ *
+ * Speed history: originally every call re-ran a MATCH_ALL
+ * launcher query and re-encoded a PNG. 0.77.0 added a
+ * memory cache and package-scoped query, but a cold
+ * process still paid loadIcon + rasterize + PNG encode
+ * per tile, one bridge round trip per tile, and exact
+ * sizes fragmented the cache (88/96/128px copies of the
+ * same icon). Now:
+ * - sizes bucket to 64/96/128 so surfaces share entries;
+ * - encoded bytes persist in filesDir/icon-cache keyed
+ *   by component + bucket + format + package
+ *   lastUpdateTime, so a restart is a file read, and an
+ *   app update naturally misses;
+ * - `components` batches up to 32 icons into one bridge
+ *   round trip;
+ * - `format:"webp"` encodes far smaller than PNG for
+ *   the Frequent widget (PNG remains the default);
+ * - [preload] warms memory+disk off the main thread at
+ *   catalogue prewarm.
+ */
 internal object DikcizAppIcon {
-    // Encoded-icon cache keyed "component@size". Before 0.77.0
-    // every appIcon call re-ran a MATCH_ALL launcher query over
-    // every package, reloaded the drawable and re-encoded the
-    // PNG — the Frequent widget alone queued the whole pool
-    // through that path, so icons trickled in. The widget now
-    // also renders far fewer tiles, but repeat renders (page
-    // returns, refreshes) should be cache hits, not re-encodes.
-    // Bounded by encoded bytes; evicted per package on package
-    // change via [evictPackage].
     private val cache = object : LruCache<String, String>(MAXIMUM_CACHE_BYTES) {
         override fun sizeOf(key: String, value: String): Int = value.length
     }
@@ -32,60 +49,227 @@ internal object DikcizAppIcon {
             .forEach(cache::remove)
     }
 
+    /** Bucket requested pixels so surfaces share cache entries. */
+    internal fun bucketSize(sizePixels: Int): Int = when {
+        sizePixels <= 64 -> 64
+        sizePixels <= 96 -> 96
+        else -> 128
+    }
+
     fun read(context: Context, request: JSONObject): JSONObject {
-        val component = ComponentName.unflattenFromString(request.getString(DikcizNativeCommands.KEY_COMPONENT))
-            ?: DikcizNativeCommands.invalid("Invalid app component")
-        val size = request.optInt(DikcizNativeCommands.KEY_ICON_SIZE, DikcizNativeCommands.DEFAULT_ICON_SIZE)
-            .coerceIn(1, MAXIMUM_ICON_PIXELS)
-        val cacheKey = "${component.flattenToString()}@$size"
-        cache.get(cacheKey)?.let { pngBase64 ->
-            return result(component, size, pngBase64)
+        val size = bucketSize(
+            request.optInt(
+                DikcizNativeCommands.KEY_ICON_SIZE,
+                DikcizNativeCommands.DEFAULT_ICON_SIZE,
+            ).coerceIn(1, MAXIMUM_ICON_PIXELS),
+        )
+        val format = request.optString(KEY_FORMAT, FORMAT_PNG)
+        val components = request.optJSONArray(KEY_COMPONENTS)
+        if (components != null) {
+            val icons = JSONObject()
+            for (index in 0 until minOf(
+                components.length(),
+                MAXIMUM_BATCH,
+            )) {
+                val raw = components.optString(index)
+                val component =
+                    ComponentName.unflattenFromString(raw) ?: continue
+                val encoded = try {
+                    encodedIcon(context, component, size, format)
+                } catch (exception: RuntimeException) {
+                    null
+                }
+                if (encoded != null) {
+                    icons.put(
+                        raw,
+                        JSONObject()
+                            .put("pngBase64", encoded)
+                            .put("mimeType", mimeType(format)),
+                    )
+                }
+            }
+            return JSONObject()
+                .put("icons", icons)
+                .put("width", size)
+                .put("height", size)
+                .put("mimeType", mimeType(format))
         }
-        // Package-scoped query instead of scanning every
-        // launcher activity on the device: same gate as
-        // before (MAIN/LAUNCHER match, not our own package),
-        // but PackageManager only walks this one package.
-        // Deliberately not resolveActivity on the component:
-        // that adds CATEGORY_DEFAULT semantics and misses
-        // launcher activities without DEFAULT (the Lutron
-        // tile bug), while the query matches them.
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val component = ComponentName.unflattenFromString(
+            request.getString(DikcizNativeCommands.KEY_COMPONENT),
+        ) ?: DikcizNativeCommands.invalid("Invalid app component")
+        val encoded = encodedIcon(context, component, size, format)
+            ?: DikcizNativeCommands.failure(
+                DikcizNativeCommands.ERROR_NOT_FOUND,
+                "Launchable app was not found",
+            )
+        return JSONObject()
+            .put(
+                DikcizNativeCommands.KEY_COMPONENT,
+                component.flattenToString(),
+            )
+            .put("mimeType", mimeType(format))
+            .put("width", size)
+            .put("height", size)
+            .put("pngBase64", encoded)
+    }
+
+    /**
+     * Warm memory + disk caches for [components] at the
+     * Frequent widget's size/format. Call off the main
+     * thread; failures are per-icon and silent.
+     */
+    fun preload(context: Context, components: List<ComponentName>) {
+        for (component in components) {
+            try {
+                encodedIcon(context, component, 96, FORMAT_WEBP)
+            } catch (exception: RuntimeException) {
+                // Preload is best-effort.
+            }
+        }
+    }
+
+    private fun mimeType(format: String): String =
+        if (format == FORMAT_WEBP) "image/webp" else "image/png"
+
+    private fun encodedIcon(
+        context: Context,
+        component: ComponentName,
+        size: Int,
+        format: String,
+    ): String? {
+        val cacheKey =
+            "${component.flattenToString()}@$size.$format"
+        cache.get(cacheKey)?.let { return it }
+        val diskFile = diskFile(context, component, size, format)
+        if (diskFile != null && diskFile.isFile) {
+            try {
+                val encoded = Base64.encodeToString(
+                    diskFile.readBytes(),
+                    Base64.NO_WRAP,
+                )
+                cache.put(cacheKey, encoded)
+                return encoded
+            } catch (exception: Exception) {
+                diskFile.delete()
+            }
+        }
+        // Package-scoped query: same MAIN/LAUNCHER gate as
+        // before, deliberately not resolveActivity (that
+        // adds CATEGORY_DEFAULT and misses launcher
+        // activities without DEFAULT — the Lutron bug).
+        val intent = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
             .setPackage(component.packageName)
-        val resolved = context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+        val resolved = context.packageManager
+            .queryIntentActivities(intent, PackageManager.MATCH_ALL)
             .firstOrNull { candidate ->
                 val info = candidate.activityInfo
-                info != null && info.packageName != context.packageName &&
-                    info.packageName == component.packageName && info.name == component.className
-            } ?: DikcizNativeCommands.failure(DikcizNativeCommands.ERROR_NOT_FOUND, "Launchable app was not found")
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+                info != null &&
+                    info.packageName != context.packageName &&
+                    info.packageName == component.packageName &&
+                    info.name == component.className
+            } ?: return null
+        val bitmap = Bitmap.createBitmap(
+            size,
+            size,
+            Bitmap.Config.ARGB_8888,
+        )
         val bytes = try {
             val icon = resolved.loadIcon(context.packageManager).mutate()
             icon.setBounds(0, 0, size, size)
             icon.draw(Canvas(bitmap))
             ByteArrayOutputStream().use { output ->
-                if (!bitmap.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, output)) {
-                    DikcizNativeCommands.failure(DikcizNativeCommands.ERROR_FAILED, "Could not encode app icon")
+                val compressFormat = when {
+                    format != FORMAT_WEBP ->
+                        Bitmap.CompressFormat.PNG
+                    Build.VERSION.SDK_INT >= 30 ->
+                        Bitmap.CompressFormat.WEBP_LOSSY
+                    else -> @Suppress("DEPRECATION")
+                        Bitmap.CompressFormat.WEBP
+                }
+                if (!bitmap.compress(
+                        compressFormat,
+                        if (format == FORMAT_WEBP) 90 else 100,
+                        output,
+                    )
+                ) {
+                    return null
                 }
                 output.toByteArray()
             }
         } finally {
             bitmap.recycle()
         }
-        val pngBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
-        cache.put(cacheKey, pngBase64)
-        return result(component, size, pngBase64)
+        if (diskFile != null) {
+            try {
+                diskFile.parentFile?.mkdirs()
+                val temporary = File(
+                    diskFile.parentFile,
+                    diskFile.name + ".tmp",
+                )
+                temporary.writeBytes(bytes)
+                temporary.renameTo(diskFile)
+                pruneDiskCache(context)
+            } catch (exception: Exception) {
+                // Disk cache is best-effort.
+            }
+        }
+        val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
+        cache.put(cacheKey, encoded)
+        return encoded
     }
 
-    private fun result(component: ComponentName, size: Int, pngBase64: String): JSONObject =
-        JSONObject()
-            .put(DikcizNativeCommands.KEY_COMPONENT, component.flattenToString())
-            .put("mimeType", PNG_MIME_TYPE)
-            .put("width", size)
-            .put("height", size)
-            .put("pngBase64", pngBase64)
+    private fun diskFile(
+        context: Context,
+        component: ComponentName,
+        size: Int,
+        format: String,
+    ): File? {
+        val updated = try {
+            context.packageManager
+                .getPackageInfo(component.packageName, 0)
+                .lastUpdateTime
+        } catch (exception: Exception) {
+            return null
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(
+                "${component.flattenToString()}@$size.$format.$updated"
+                    .toByteArray(Charsets.UTF_8),
+            )
+            .joinToString("") { "%02x".format(it) }
+        // Per-package directory so eviction/update cleanup
+        // is one delete; package names are path-safe.
+        return File(
+            File(
+                File(context.filesDir, "icon-cache"),
+                component.packageName,
+            ),
+            "$digest.$format",
+        )
+    }
 
-    private const val PNG_QUALITY = 100
-    private const val PNG_MIME_TYPE = "image/png"
+    /** Bound disk cache; oldest files go first. */
+    private fun pruneDiskCache(context: Context) {
+        val root = File(context.filesDir, "icon-cache")
+        val files = root.listFiles()
+            ?.flatMap { it.listFiles()?.toList().orEmpty() }
+            .orEmpty()
+        var total = files.sumOf { it.length() }
+        if (total <= MAXIMUM_DISK_BYTES) return
+        for (file in files.sortedBy { it.lastModified() }) {
+            if (total <= MAXIMUM_DISK_BYTES) break
+            total -= file.length()
+            file.delete()
+        }
+    }
+
+    const val KEY_COMPONENTS = "components"
+    const val KEY_FORMAT = "format"
+    const val FORMAT_PNG = "png"
+    const val FORMAT_WEBP = "webp"
+    private const val MAXIMUM_BATCH = 32
     private const val MAXIMUM_ICON_PIXELS = 256
     private const val MAXIMUM_CACHE_BYTES = 8 * 1024 * 1024
+    private const val MAXIMUM_DISK_BYTES = 16L * 1024 * 1024
 }

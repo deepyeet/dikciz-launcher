@@ -151,6 +151,9 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // 0.85.0: batch WebP icon fetch (one bridge
+            // round trip per 24 icons). Fields unchanged.
+            "5e7c05c3f1769e6029b2fcd0163cebf24bc114b64dfaa72ad637addf1a2108bc",
             // 0.83.0: every category earns a radial sector
             // (compact staggered chips), denser gesture-
             // filtered grid. Fields version unchanged.

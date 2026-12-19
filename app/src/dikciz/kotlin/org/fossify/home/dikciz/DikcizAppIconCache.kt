@@ -93,7 +93,12 @@ internal class DikcizAppIconCache(context: Context) {
     private fun bitmap(key: String, requestedSizePixels: Int, load: () -> Drawable): Bitmap? {
         // Bound the raster: no caller needs an icon past this, and an
         // unbounded size is an OOM with a config value's help.
-        val sizePixels = requestedSizePixels.coerceIn(1, MAXIMUM_ICON_PIXELS)
+        // Bucket sizes so surfaces (preview 47px, tile
+        // 125px, dock) share entries instead of decoding
+        // one copy per exact size; ImageView scales down.
+        val sizePixels = bucketSize(
+            requestedSizePixels.coerceIn(1, MAXIMUM_ICON_PIXELS),
+        )
         val sizedKey = "$key@$sizePixels"
         cache.get(sizedKey)?.let { return it.bitmap }
         val packageName = key.removePrefix("package:").substringBefore('/')
@@ -121,6 +126,14 @@ internal class DikcizAppIconCache(context: Context) {
     }
 
     companion object {
+        internal fun bucketSize(sizePixels: Int): Int = when {
+            sizePixels <= 64 -> 64
+            sizePixels <= 128 -> 128
+            sizePixels <= 192 -> 192
+            sizePixels <= 256 -> 256
+            else -> 384
+        }
+
         private const val MAXIMUM_CACHE_BYTES = 8 * 1024 * 1024
         private const val MISS_ENTRY_BYTES = 64
         private const val MAXIMUM_ICON_PIXELS = 512

@@ -94,8 +94,8 @@ internal object DikcizNativeCommands {
             mapOf(KEY_OPERATIONS to JSONObject().put("type", TYPE_ARRAY).put("minItems", 1).put("maxItems", MAXIMUM_BATCH)
                 .put("items", JSONObject().put("type", TYPE_OBJECT).put("properties", JSONObject(WRITE_FIELDS)).put("required", JSONArray(listOf(KEY_RESOURCE, KEY_OPERATION))).put("additionalProperties", false))), setOf(KEY_OPERATIONS), false),
         Definition(TYPE_NOTIFICATIONS, "frecency_notifications_list", "Read current notifications directly through the enabled notification listener, including bounded text and short-lived action tokens.", PAGE_FIELDS),
-        Definition(TYPE_APP_ICON, "frecency_app_icon", "Read a launchable activity icon as a bounded PNG. Use a component from appCatalogue. sizePixels defaults to 64 and accepts 16 through 128. Works through the shared HTML and network command API.",
-            mapOf(KEY_COMPONENT to string("Exact launchable component from appCatalogue.", 512), KEY_ICON_SIZE to integer(MINIMUM_ICON_SIZE, MAXIMUM_ICON_SIZE, DEFAULT_ICON_SIZE)), setOf(KEY_COMPONENT)),
+        Definition(TYPE_APP_ICON, "frecency_app_icon", "Read launchable activity icons as bounded encoded images. Use component for one icon or components (up to 32) for a batch in one round trip; results keyed by component under icons. sizePixels defaults to 64, accepts 16 through 128, and buckets to 64/96/128. format png (default) or webp (smaller). Works through the shared HTML and network command API.",
+            mapOf(KEY_COMPONENT to string("Exact launchable component from appCatalogue.", 512), DikcizAppIcon.KEY_COMPONENTS to JSONObject().put("type", TYPE_ARRAY).put("maxItems", 32).put("minItems", 1).put("items", string("Exact launchable component from appCatalogue.", 512)), DikcizAppIcon.KEY_FORMAT to string("png or webp.", 8), KEY_ICON_SIZE to integer(MINIMUM_ICON_SIZE, MAXIMUM_ICON_SIZE, DEFAULT_ICON_SIZE))),
         Definition(TYPE_DEVICE_STATE, "frecency_device_state", "Read screen, battery, charging, audio, network, RAM, storage and CPU samples. System CPU may be unavailable under Android restrictions.", emptyMap()),
     ).plus(DikcizBackups.DEFINITIONS).plus(DikcizOperations.DEFINITIONS).plus(DikcizAutomationDebugger.DEFINITIONS).plus(DikcizRemotePolicy.DEFINITIONS).plus(DikcizSearch.DEFINITIONS).plus(DikcizEventJournal.DEFINITIONS).plus(DikcizShellSessions.DEFINITIONS).plus(DikcizNotificationControl.DEFINITIONS).plus(DikcizFileManagement.DEFINITIONS).plus(DikcizCommandJobs.DEFINITIONS).plus(DikcizAssistantLibrary.DEFINITIONS).plus(listOf(DikcizCapabilities.DEFINITION)).plus(DikcizStateSnapshot.DEFINITIONS).plus(DikcizUndoCommands.DEFINITIONS).plus(listOf(DikcizIntentCatalogue.DEFINITION)).plus(DikcizAgentCards.DEFINITIONS).plus(DikcizPolicy.DEFINITIONS).plus(DikcizBridgeCommands.DEFINITIONS).plus(DikcizPrivilegedCommands.DEFINITIONS).plus(DikcizDataSurfaceCommands.DEFINITIONS).plus(DikcizLifecycleCommands.DEFINITIONS).plus(DikcizSettingsCommands.DEFINITIONS).plus(DikcizDiagnosticsCommands.DEFINITIONS).plus(DikcizAppArchive.DEFINITIONS).associateBy(Definition::type)
     val FIELDS = DEFINITIONS.mapValues { (_, definition) -> definition.fields.keys }
@@ -124,7 +124,19 @@ internal object DikcizNativeCommands {
             DikcizNotificationControl.TYPE -> DikcizNotificationControl.validate(request)
 
 
-            TYPE_APP_ICON -> if (android.content.ComponentName.unflattenFromString(request.getString(KEY_COMPONENT)) == null) invalid("Invalid app component")
+            TYPE_APP_ICON -> {
+                val format = request.optString(DikcizAppIcon.KEY_FORMAT, DikcizAppIcon.FORMAT_PNG)
+                if (format != DikcizAppIcon.FORMAT_PNG && format != DikcizAppIcon.FORMAT_WEBP) invalid("Invalid icon format")
+                val batch = request.optJSONArray(DikcizAppIcon.KEY_COMPONENTS)
+                if (batch != null) {
+                    if (batch.length() !in 1..32) invalid("Invalid icon batch")
+                    for (index in 0 until batch.length()) {
+                        if (android.content.ComponentName.unflattenFromString(batch.optString(index)) == null) invalid("Invalid app component")
+                    }
+                } else if (android.content.ComponentName.unflattenFromString(request.optString(KEY_COMPONENT)) == null) {
+                    invalid("Invalid app component")
+                }
+            }
             TYPE_QUERY -> DikcizContentData.validateQuery(request)
             TYPE_WRITE -> DikcizContentData.validateWrite(request, false)
             TYPE_BATCH -> {

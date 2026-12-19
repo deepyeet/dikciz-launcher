@@ -277,7 +277,9 @@
                 image.addEventListener("error", () => {
                     if (image.parentNode) image.replaceWith(initial);
                 });
-                image.src = "data:image/png;base64," + pngBase64;
+                image.src = pngBase64.startsWith("data:")
+                    ? pngBase64
+                    : "data:image/png;base64," + pngBase64;
                 // Replace even while detached (0.73 bug).
                 if (initial.parentNode) initial.replaceWith(image);
             };
@@ -404,7 +406,7 @@
     const iconQueue = [];
     const iconQueued = new Set();
     const iconFailedAt = new Map();
-    let iconsInFlight = 0;
+    let iconBatchInFlight = false;
     function queueIcon(component, showIcon, icon) {
         // Dedupe queued/in-flight jobs: re-renders during the
         // initial fill must not re-queue the whole pool
@@ -417,35 +419,74 @@
         iconQueue.push({component, showIcon, icon});
         pumpIcons();
     }
+    // One bridge round trip per batch of up to 24 icons
+    // (WebP, host disk/memory cached) instead of one
+    // PNG round trip per tile; tiles trickling in was
+    // mostly round-trip + encode latency. Falls back to
+    // single-icon requests if the host rejects batching.
     function pumpIcons() {
-        while (iconsInFlight < 10 && iconQueue.length) {
+        if (iconBatchInFlight) return;
+        const jobs = [];
+        while (iconQueue.length && jobs.length < 24) {
             const job = iconQueue.shift();
             if (iconCache.has(job.component)) {
                 job.showIcon(iconCache.get(job.component));
+                iconQueued.delete(job.component);
                 continue;
             }
-            iconsInFlight += 1;
-            hostCommand("appIcon", {component: job.component,
-                    sizePixels: Math.min(96, Math.max(48, (job.icon || 48) * 2))})
-                .then(iconResult => {
-                    const png = iconResult && iconResult.pngBase64;
+            jobs.push(job);
+        }
+        if (!jobs.length) return;
+        iconBatchInFlight = true;
+        const sizePixels = Math.min(96, Math.max(48,
+            (jobs[0].icon || 48) * 2));
+        const finish = () => {
+            iconBatchInFlight = false;
+            for (const job of jobs) {
+                iconQueued.delete(job.component);
+            }
+            pumpIcons();
+        };
+        hostCommand("appIcon", {
+            components: jobs.map(job => job.component),
+            sizePixels, format: "webp",
+        }).then(result => {
+            const icons = (result && result.icons) || {};
+            for (const job of jobs) {
+                const entry = icons[job.component];
+                const encoded = entry && entry.pngBase64;
+                if (typeof encoded === "string" && encoded) {
+                    const uri = "data:" +
+                        (entry.mimeType || "image/webp") +
+                        ";base64," + encoded;
+                    iconCache.set(job.component, uri);
+                    iconFailedAt.delete(job.component);
+                    job.showIcon(uri);
+                } else {
+                    iconFailedAt.set(job.component, Date.now());
+                }
+            }
+        }).catch(() => {
+            // Older host without batch support: one
+            // request per icon, as before.
+            return Promise.all(jobs.map(job =>
+                hostCommand("appIcon", {
+                    component: job.component, sizePixels,
+                }).then(iconResult => {
+                    const png = iconResult &&
+                        iconResult.pngBase64;
                     if (typeof png === "string" && png) {
                         iconCache.set(job.component, png);
                         iconFailedAt.delete(job.component);
+                        job.showIcon(png);
                     } else {
-                        iconFailedAt.set(job.component, Date.now());
+                        iconFailedAt.set(
+                            job.component, Date.now());
                     }
-                    job.showIcon(png);
-                })
-                .catch(() => {
+                }).catch(() => {
                     iconFailedAt.set(job.component, Date.now());
-                })
-                .finally(() => {
-                    iconsInFlight -= 1;
-                    iconQueued.delete(job.component);
-                    pumpIcons();
-                });
-        }
+                })));
+        }).finally(finish);
     }
     function applyQuery(value) {
         query = value;
